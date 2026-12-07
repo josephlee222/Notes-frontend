@@ -66,6 +66,16 @@ export const Api = {
   updateMe: (body) => api('/api/auth/me', { method: 'PUT', body }),
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : ''}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
+  purgeNote: (id) => api(`/api/notes/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }),
+  emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
+  versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions`),
+  share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),
+  unshare: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'DELETE' }),
+  shared: (shareId) => api(`/api/shared/${encodeURIComponent(shareId)}`, { auth: false }),
+  vapidKey: () => api('/api/push/vapid-public-key'),
+  pushSubscribe: (subscription) => api('/api/push/subscribe', { method: 'POST', body: { subscription } }),
+  pushUnsubscribe: (endpoint) => api('/api/push/unsubscribe', { method: 'POST', body: { endpoint } }),
+  deleteAccount: (password) => api('/api/auth/me', { method: 'DELETE', body: { password } }),
   upload: (file) => {
     const form = new FormData();
     form.append('file', file);

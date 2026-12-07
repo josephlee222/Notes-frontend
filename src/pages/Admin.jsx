@@ -33,8 +33,11 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
+import { formatBytes } from '../format';
+import { InputAdornment, LinearProgress } from '@mui/material';
 
-const emptyForm = { username: '', display_name: '', password: '', is_admin: false };
+const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
+const toBytes = (mb) => (String(mb).trim() === '' ? null : Math.round(Number(mb) * 1024 * 1024));
 
 export default function Admin() {
   const { user } = useAuth();
@@ -49,6 +52,8 @@ export default function Admin() {
   const [pwUser, setPwUser] = useState(null);
   const [newPw, setNewPw] = useState('');
   const [delUser, setDelUser] = useState(null);
+  const [quotaUser, setQuotaUser] = useState(null);
+  const [quotaMb, setQuotaMb] = useState('');
 
   const load = useCallback(() => {
     setError('');
@@ -77,7 +82,8 @@ export default function Admin() {
     e.preventDefault();
     setFormError('');
     try {
-      await Api.createUser({ ...form, display_name: form.display_name || undefined });
+      const { quota_mb, ...rest } = form;
+      await Api.createUser({ ...rest, display_name: form.display_name || undefined, storage_quota: toBytes(quota_mb) });
       setCreateOpen(false);
       setForm(emptyForm);
       toast('User created');
@@ -129,7 +135,21 @@ export default function Admin() {
                         {u.id === user.id && <Chip size="small" variant="outlined" label="You" />}
                       </Stack>
                     }
-                    secondary={`@${u.username}${u.created_at ? ` · joined ${new Date(u.created_at).toLocaleDateString()}` : ''}`}
+                    secondary={
+                      <>
+                        {`@${u.username}${u.created_at ? ` · joined ${new Date(u.created_at).toLocaleDateString()}` : ''}`}
+                        <br />
+                        {`${formatBytes(u.storage_used || 0)} of ${u.storage_quota != null ? formatBytes(u.storage_quota) : 'unlimited'}`}
+                        {u.storage_quota != null && (
+                          <LinearProgress
+                            component="span"
+                            variant="determinate"
+                            value={Math.min(100, ((u.storage_used || 0) / Math.max(u.storage_quota, 1)) * 100)}
+                            sx={{ display: 'block', mt: 0.5, maxWidth: 220, borderRadius: '4px' }}
+                          />
+                        )}
+                      </>
+                    }
                   />
                 </ListItem>
               ))}
@@ -165,6 +185,16 @@ export default function Admin() {
             }}
           >
             {m.is_active === false ? 'Enable account' : 'Disable account'}
+          </MenuItem>,
+          <MenuItem
+            key="quota"
+            onClick={() => {
+              setMenu(null);
+              setQuotaMb(m.storage_quota != null ? String(Math.round(m.storage_quota / 1048576)) : '');
+              setQuotaUser(m);
+            }}
+          >
+            Set storage quota
           </MenuItem>,
           <MenuItem
             key="pw"
@@ -220,6 +250,14 @@ export default function Admin() {
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 autoComplete="new-password"
               />
+              <TextField
+                label="Storage quota"
+                type="number"
+                value={form.quota_mb}
+                onChange={(e) => setForm({ ...form, quota_mb: e.target.value })}
+                helperText="Leave empty for unlimited"
+                slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
+              />
               <FormControlLabel
                 control={<Switch checked={form.is_admin} onChange={(e) => setForm({ ...form, is_admin: e.target.checked })} />}
                 label="Administrator"
@@ -262,6 +300,38 @@ export default function Admin() {
               const u = pwUser;
               setPwUser(null);
               act(() => Api.updateUser(u.id, { password: newPw }), 'Password updated');
+            }}
+          >
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!quotaUser} onClose={() => setQuotaUser(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Storage quota for @{quotaUser?.username}</DialogTitle>
+        <DialogContent>
+          <TextField
+            sx={{ mt: 1 }}
+            fullWidth
+            label="Quota"
+            type="number"
+            value={quotaMb}
+            onChange={(e) => setQuotaMb(e.target.value)}
+            helperText={`Currently using ${formatBytes(quotaUser?.storage_used || 0)}. Leave empty for unlimited.`}
+            slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
+            autoFocus
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setQuotaUser(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              const u = quotaUser;
+              setQuotaUser(null);
+              act(() => Api.updateUser(u.id, { storage_quota: toBytes(quotaMb) }), 'Quota updated');
             }}
           >
             Save

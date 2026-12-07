@@ -22,11 +22,17 @@ import NotesList from './pages/NotesList';
 import Editor from './pages/Editor';
 import Admin from './pages/Admin';
 import Settings from './pages/Settings';
+import Trash from './pages/Trash';
+import SharedNote from './pages/SharedNote';
+import { checkLocalReminders, refreshPush } from './push';
+import { listNotes } from './notes';
+import { useLocation } from 'react-router-dom';
 import { sync } from './sync';
 import { getDirtyNotes } from './db';
 
 function Shell({ themePref, setThemePref }) {
   const { user, logout } = useAuth();
+  const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirmLogout, setConfirmLogout] = useState(0);
@@ -43,14 +49,20 @@ function Shell({ themePref, setThemePref }) {
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
+    refreshPush().catch(() => {});
+    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
+    remind();
+    const iv2 = setInterval(remind, 30000);
     return () => {
+      clearInterval(iv2);
       window.removeEventListener('online', sync);
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
     };
   }, [user]);
 
-  const requestLogout = async () => {
+  const requestLogout = async (force) => {
+    if (force === true) return logout();
     await sync();
     const dirty = await getDirtyNotes();
     if (dirty.length) setConfirmLogout(dirty.length);
@@ -61,7 +73,11 @@ function Shell({ themePref, setThemePref }) {
 
   return (
     <ShellContext.Provider value={shell}>
-      {!user ? (
+      {loc.pathname.startsWith('/s/') ? (
+        <Routes>
+          <Route path="/s/:shareId" element={<SharedNote />} />
+        </Routes>
+      ) : !user ? (
         <Login />
       ) : (
         <>
@@ -69,6 +85,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/trash" element={<Trash />} />
             <Route
               path="/settings"
               element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}

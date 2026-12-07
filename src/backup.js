@@ -1,0 +1,126 @@
+import JSZip from 'jszip';
+import { allNotes, createNote } from './notes';
+
+const q = (s) => JSON.stringify(String(s ?? ''));
+
+function toMarkdown(n) {
+  const fm = [
+    '---',
+    `title: ${q(n.title)}`,
+    `tags: [${(n.tags || []).map(q).join(', ')}]`,
+    n.folder ? `folder: ${q(n.folder)}` : null,
+    `pinned: ${!!n.pinned}`,
+    n.reminder_at ? `reminder_at: ${q(n.reminder_at)}` : null,
+    `created_at: ${q(n.created_at)}`,
+    `updated_at: ${q(n.updated_at)}`,
+    '---',
+    '',
+  ]
+    .filter((l) => l !== null)
+    .join('\n');
+  return fm + (n.content || '');
+}
+
+function safeName(s) {
+  return (s || 'Untitled').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'Untitled';
+}
+
+export async function exportNotes() {
+  const notes = (await allNotes()).filter((n) => !n.deleted);
+  const zip = new JSZip();
+  const used = new Set();
+  for (const n of notes) {
+    const dir = n.folder ? `${safeName(n.folder)}/` : '';
+    let base = `${dir}${safeName(n.title)}`;
+    let name = `${base}.md`;
+    for (let i = 2; used.has(name); i++) name = `${base} (${i}).md`;
+    used.add(name);
+    zip.file(name, toMarkdown(n), { date: new Date(n.updated_at) });
+  }
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `notes-${new Date().toISOString().slice(0, 10)}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return notes.length;
+}
+
+function parseValue(v) {
+  v = v.trim();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (v.startsWith('[')) {
+    try {
+      return JSON.parse(v);
+    } catch {
+      return v
+        .slice(1, -1)
+        .split(',')
+        .map((x) => x.trim().replace(/^["']|["']$/g, ''))
+        .filter(Boolean);
+    }
+  }
+  if (v.startsWith('"')) {
+    try {
+      return JSON.parse(v);
+    } catch {
+      /* fall through */
+    }
+  }
+  return v.replace(/^'|'$/g, '');
+}
+
+export function parseMarkdown(text, filename = '', folderFromPath = null) {
+  let meta = {};
+  let body = text.replace(/^﻿/, '');
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(body);
+  if (m) {
+    body = body.slice(m[0].length);
+    for (const line of m[1].split(/\r?\n/)) {
+      const i = line.indexOf(':');
+      if (i > 0) meta[line.slice(0, i).trim()] = parseValue(line.slice(i + 1));
+    }
+  }
+  let title = typeof meta.title === 'string' ? meta.title : '';
+  if (!m && !title) {
+    const h = /^#\s+(.+)\r?\n?/.exec(body);
+    if (h) {
+      title = h[1].trim();
+      body = body.slice(h[0].length).replace(/^\r?\n/, '');
+    } else title = filename.replace(/\.(md|markdown|txt)$/i, '');
+  }
+  const t = new Date().toISOString();
+  return {
+    title,
+    content: body,
+    tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
+    folder: (typeof meta.folder === 'string' && meta.folder) || folderFromPath || null,
+    pinned: meta.pinned === true,
+    reminder_at: typeof meta.reminder_at === 'string' ? meta.reminder_at : null,
+    created_at: typeof meta.created_at === 'string' ? meta.created_at : t,
+  };
+}
+
+export async function importFiles(files) {
+  let count = 0;
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      const zip = await JSZip.loadAsync(f);
+      for (const entry of Object.values(zip.files)) {
+        if (entry.dir || !/\.(md|markdown|txt)$/i.test(entry.name) || entry.name.startsWith('__MACOSX')) continue;
+        const parts = entry.name.split('/');
+        const fname = parts.pop();
+        const folder = parts.filter(Boolean).join('/') || null;
+        await createNote(parseMarkdown(await entry.async('string'), fname, folder));
+        count++;
+      }
+    } else if (/\.(md|markdown|txt)$/i.test(f.name)) {
+      await createNote(parseMarkdown(await f.text(), f.name));
+      count++;
+    }
+  }
+  return count;
+}

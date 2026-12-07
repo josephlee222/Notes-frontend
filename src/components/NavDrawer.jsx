@@ -3,25 +3,73 @@ import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
+import FolderOutlined from '@mui/icons-material/FolderOutlined';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import { ListSubheader } from '@mui/material';
+import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useNotes } from '../hooks';
+import { collectLabels } from '../notes';
 import { useAuth } from '../AuthContext';
 
 export default function NavDrawer({ open, onClose, onLogout }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  const notes = useNotes();
+  const labels = useMemo(() => collectLabels(notes), [notes]);
+  const here = loc.pathname + loc.search;
   const go = (p) => {
     onClose();
     nav(p);
   };
-  const items = [
+  const top = [
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },
+    { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
+  ];
+  const folders = labels.folders.map((f) => ({
+    to: `/?folder=${encodeURIComponent(f.name)}`,
+    label: f.name,
+    count: f.count,
+    icon: <FolderOutlined />,
+  }));
+  const tags = labels.tags.map((t) => ({
+    to: `/?tag=${encodeURIComponent(t.name)}`,
+    label: t.name,
+    count: t.count,
+    icon: <LabelOutlined />,
+  }));
+  const bottom = [
+    { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
     ...(user?.is_admin ? [{ to: '/admin', label: 'Manage users', icon: <AdminPanelSettingsOutlined /> }] : []),
     { to: '/settings', label: 'Settings', icon: <SettingsOutlined /> },
   ];
+  const item = (i) => (
+    <ListItemButton
+      key={i.to}
+      selected={here === i.to}
+      onClick={() => go(i.to)}
+      sx={{ '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.light', color: 'primary.contrastText' } }}
+    >
+      <ListItemIcon sx={{ color: 'inherit' }}>{i.icon}</ListItemIcon>
+      <ListItemText primary={i.label} slotProps={{ primary: { noWrap: true } }} />
+      {i.count != null && (
+        <Typography variant="caption" color="inherit" sx={{ opacity: 0.7 }}>
+          {i.count}
+        </Typography>
+      )}
+    </ListItemButton>
+  );
+  const sub = (t) => (
+    <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
+      {t}
+    </ListSubheader>
+  );
   return (
     <Drawer open={open} onClose={onClose}>
-      <Box sx={{ width: 300, p: 1.5 }} role="navigation">
+      <Box sx={{ width: 300, p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }} role="navigation">
         <Box sx={{ px: 2, py: 2 }}>
           <Typography sx={{ fontWeight: 600 }} variant="h6">
             Cloud Notepad
@@ -33,17 +81,13 @@ export default function NavDrawer({ open, onClose, onLogout }) {
         </Box>
         <Divider sx={{ mb: 1 }} />
         <List>
-          {items.map((i) => (
-            <ListItemButton
-              key={i.to}
-              selected={loc.pathname === i.to}
-              onClick={() => go(i.to)}
-              sx={{ '&.Mui-selected': { bgcolor: 'primary.light', color: 'primary.contrastText' } }}
-            >
-              <ListItemIcon sx={{ color: 'inherit' }}>{i.icon}</ListItemIcon>
-              <ListItemText primary={i.label} />
-            </ListItemButton>
-          ))}
+          {top.map(item)}
+          {folders.length > 0 && sub('Folders')}
+          {folders.map(item)}
+          {tags.length > 0 && sub('Labels')}
+          {tags.map(item)}
+          <Divider sx={{ my: 1 }} />
+          {bottom.map(item)}
           <ListItemButton
             onClick={() => {
               onClose();

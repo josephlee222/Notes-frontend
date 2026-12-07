@@ -29,6 +29,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        importScripts: ['/push-sw.js'],
+        navigateFallbackDenylist: [/^\/uploads\//],
         runtimeCaching: [
           {
             // Uploaded images, so they still show offline once seen.

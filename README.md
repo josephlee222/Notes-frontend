@@ -6,7 +6,15 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Markdown editing with a formatting toolbar and preview (GitHub-flavoured: tables, checklists).
 - Image upload by button, paste or drag and drop. Viewed images are cached for offline use.
 - Sign in and sign up, profile and password change, light/dark/system theme.
-- Admin mode: list, create, disable, promote, reset passwords and delete users.
+- Folders and labels, with filters in the side menu.
+- Tappable Markdown checklists in preview.
+- Trash with restore and delete forever (works offline, syncs later).
+- Version history with restore.
+- Share a note by public read-only link (`/s/<id>`) or through the device share sheet.
+- Export all notes as a zip of Markdown files with front matter, and import .md or .zip files.
+- Reminders with Web Push notifications (plus an on-device fallback while the app is open).
+- Storage quota display in settings; admins can set quotas per user.
+- Admin mode: list, create, disable, promote, reset passwords, set quotas and delete users.
 
 Backend: [Notes-backend](https://github.com/josephlee222/Notes-backend).
 

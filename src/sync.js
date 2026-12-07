@@ -33,13 +33,16 @@ function toPayload(n) {
     content: n.content,
     pinned: !!n.pinned,
     deleted: !!n.deleted,
+    tags: n.tags || [],
+    folder: n.folder || null,
+    reminder_at: n.reminder_at || null,
     created_at: n.created_at,
     updated_at: n.updated_at,
   };
 }
 
 async function storeRemote(remote) {
-  if (remote.deleted) await db.deleteNoteLocal(remote.id);
+  if (remote.purged) await db.deleteNoteLocal(remote.id);
   else await db.putNote({ ...remote, dirty: false });
 }
 
@@ -52,6 +55,13 @@ async function runSync() {
   try {
     const dirty = await db.getDirtyNotes();
     for (const n of dirty) {
+      if (n.purge) {
+        await Api.purgeNote(n.id).catch((e) => {
+          if (e.status !== 404) throw e;
+        });
+        await db.deleteNoteLocal(n.id);
+        continue;
+      }
       const stored = await Api.putNote(toPayload(n));
       const local = await db.getNote(n.id);
       // Only overwrite if the note wasn't edited again while the request was in flight.

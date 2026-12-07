@@ -29,11 +29,21 @@ import Code from '@mui/icons-material/Code';
 import FormatQuote from '@mui/icons-material/FormatQuote';
 import LinkIcon from '@mui/icons-material/Link';
 import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
+import MoreVert from '@mui/icons-material/MoreVert';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import ShareOutlined from '@mui/icons-material/ShareOutlined';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
+import FolderOutlined from '@mui/icons-material/FolderOutlined';
+import { Chip, ListItemIcon, Menu, MenuItem } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
+import { toggleTask } from '../components/Markdown';
+import { putNote } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { getNote } from '../db';
-import { deleteNote, updateNote } from '../notes';
+import { deleteNote, purgeNote, updateNote } from '../notes';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
@@ -50,6 +60,8 @@ export default function Editor() {
   const [preview, setPreview] = useState(!loc.state?.isNew);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [menuEl, setMenuEl] = useState(null);
+  const [dialog, setDialog] = useState(null);
   const textRef = useRef(null);
   const fileRef = useRef(null);
   const latest = useRef({ title: '', content: '', loaded: false, deleted: false });
@@ -83,7 +95,7 @@ export default function Editor() {
       const l = latest.current;
       if (!l.loaded || l.deleted) return;
       if (!l.title.trim() && !l.content.trim()) {
-        deleteNote(id);
+        purgeNote(id);
       } else {
         flush().then(() => sync());
       }
@@ -155,11 +167,36 @@ export default function Editor() {
     setNote(n);
   };
 
+  const saveMeta = async (patch) => {
+    await flush();
+    const n = await updateNote(id, patch);
+    setNote(n);
+    setDialog(null);
+  };
+
+  const setShareId = async (share_id) => {
+    const cur = await getNote(id);
+    const n = { ...cur, share_id };
+    await putNote(n);
+    setNote(n);
+  };
+
+  const restoreVersion = async (v) => {
+    change({ title: v.title || '', content: v.content || '' });
+    await flush();
+    setDialog(null);
+    toast('Version restored');
+  };
+
+  const onToggleTask = (offset) => {
+    change({ content: toggleTask(latest.current.content, offset) });
+  };
+
   const doDelete = async () => {
     latest.current.deleted = true;
     clearTimeout(saveTimer.current);
     await deleteNote(id);
-    toast('Note deleted');
+    toast('Moved to trash');
     nav('/', { replace: true });
   };
 
@@ -205,21 +242,63 @@ export default function Editor() {
             {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
           </IconButton>
         </Tooltip>
-        <Tooltip title="Delete">
-          <IconButton color="inherit" onClick={() => setConfirmDelete(true)} aria-label="Delete">
-            <DeleteOutline />
-          </IconButton>
-        </Tooltip>
+        <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
+          <MoreVert />
+        </IconButton>
       </TopBar>
+      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        {[
+          ['labels', 'Folder and labels', <LabelOutlined key="i" />],
+          ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+          ['share', 'Share', <ShareOutlined key="i" />],
+          ['history', 'Version history', <HistoryOutlined key="i" />],
+          ['delete', 'Move to trash', <DeleteOutline key="i" />],
+        ].map(([key, label, icon]) => (
+          <MenuItem
+            key={key}
+            onClick={async () => {
+              setMenuEl(null);
+              if (key === 'delete') setConfirmDelete(true);
+              else {
+                await flush();
+                setDialog(key);
+              }
+            }}
+          >
+            <ListItemIcon>{icon}</ListItemIcon>
+            {label}
+          </MenuItem>
+        ))}
+      </Menu>
 
       <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: preview ? 4 : 10 }}>
+        {(note.folder || note.tags?.length > 0 || note.reminder_at || note.share_id) && (
+          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
+            {note.folder && <Chip size="small" icon={<FolderOutlined />} label={note.folder} onClick={() => setDialog('labels')} />}
+            {(note.tags || []).map((t) => (
+              <Chip key={t} size="small" icon={<LabelOutlined />} label={t} onClick={() => setDialog('labels')} />
+            ))}
+            {note.reminder_at && (
+              <Chip
+                size="small"
+                icon={<AlarmOutlined />}
+                label={new Date(note.reminder_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                color={new Date(note.reminder_at) < new Date() ? 'default' : 'primary'}
+                variant="outlined"
+                onClick={() => setDialog('reminder')}
+                onDelete={() => saveMeta({ reminder_at: null })}
+              />
+            )}
+            {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}
+          </Stack>
+        )}
         {preview ? (
           <Box onDoubleClick={() => setPreview(false)}>
             <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
               {title || 'Untitled'}
             </Typography>
             {content ? (
-              <Markdown>{content}</Markdown>
+              <Markdown onToggleTask={onToggleTask}>{content}</Markdown>
             ) : (
               <Typography color="text.secondary">Empty note. Tap the pencil to start writing.</Typography>
             )}
@@ -304,17 +383,27 @@ export default function Editor() {
         }}
       />
 
+      <LabelsDialog open={dialog === 'labels'} note={note} onClose={() => setDialog(null)} onSave={saveMeta} />
+      <ReminderDialog
+        open={dialog === 'reminder'}
+        note={note}
+        onClose={() => setDialog(null)}
+        onSave={(reminder_at) => saveMeta({ reminder_at, reminder_sent: false })}
+      />
+      <ShareDialog open={dialog === 'share'} note={{ ...note, title, content }} onClose={() => setDialog(null)} onShareId={setShareId} />
+      <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />
+
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
-        <DialogTitle>Delete this note?</DialogTitle>
+        <DialogTitle>Move this note to trash?</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">It will be removed from all your devices.</Typography>
+          <Typography color="text.secondary">You can restore it from Trash for 30 days.</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)} color="inherit">
             Cancel
           </Button>
           <Button onClick={doDelete} variant="contained">
-            Delete
+            Move to trash
           </Button>
         </DialogActions>
       </Dialog>

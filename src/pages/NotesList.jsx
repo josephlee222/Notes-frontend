@@ -5,7 +5,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import Close from '@mui/icons-material/Close';
 import PushPin from '@mui/icons-material/PushPin';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
-import { useNavigate } from 'react-router-dom';
+import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import { Chip } from '@mui/material';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import SyncIndicator from '../components/SyncIndicator';
 import { useNotes } from '../hooks';
@@ -55,6 +57,21 @@ function NoteCard({ note, onClick }) {
               {text}
             </Typography>
           )}
+          {(note.tags?.length > 0 || note.reminder_at) && (
+            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 1 }}>
+              {note.reminder_at && (
+                <Chip
+                  size="small"
+                  icon={<AlarmOutlined />}
+                  label={new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  sx={{ height: 22, fontSize: 11 }}
+                />
+              )}
+              {(note.tags || []).slice(0, 3).map((t) => (
+                <Chip key={t} size="small" label={t} sx={{ height: 22, fontSize: 11 }} />
+              ))}
+            </Stack>
+          )}
           <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
             {fmt(note.updated_at)}
             {note.dirty ? ' · not synced' : ''}
@@ -70,19 +87,29 @@ export default function NotesList() {
   const nav = useNavigate();
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const tag = params.get('tag');
+  const folder = params.get('folder');
+  const reminders = params.get('view') === 'reminders';
+  const heading = tag || folder || (reminders ? 'Reminders' : 'Notes');
 
   const filtered = useMemo(() => {
     if (!notes) return [];
+    let list = notes;
+    if (tag) list = list.filter((n) => (n.tags || []).includes(tag));
+    if (folder) list = list.filter((n) => n.folder === folder);
+    if (reminders)
+      list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
     const s = q.trim().toLowerCase();
-    if (!s) return notes;
-    return notes.filter((n) => `${n.title}\n${n.content}`.toLowerCase().includes(s));
-  }, [notes, q]);
+    if (!s) return list;
+    return list.filter((n) => `${n.title}\n${n.content}\n${(n.tags || []).join(' ')}`.toLowerCase().includes(s));
+  }, [notes, q, tag, folder, reminders]);
 
   const pinned = filtered.filter((n) => n.pinned);
   const others = filtered.filter((n) => !n.pinned);
 
   const newNote = async () => {
-    const n = await createNote();
+    const n = await createNote({ ...(tag ? { tags: [tag] } : {}), ...(folder ? { folder } : {}) });
     nav(`/note/${n.id}`, { state: { isNew: true } });
   };
 
@@ -96,7 +123,7 @@ export default function NotesList() {
 
   return (
     <>
-      <TopBar title={searching ? '' : 'Notes'}>
+      <TopBar title={searching ? '' : heading}>
         {searching ? (
           <Box sx={{ position: 'absolute', left: 56, right: 96, display: 'flex' }}>
             <InputBase
@@ -121,6 +148,11 @@ export default function NotesList() {
         <SyncIndicator />
       </TopBar>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
+        {notes && notes.length > 0 && filtered.length === 0 && !q && (
+          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+            {reminders ? 'No notes with reminders.' : 'No notes here yet.'}
+          </Typography>
+        )}
         {notes && notes.length === 0 && (
           <Stack spacing={1} sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }}>
             <StickyNote2Outlined sx={{ fontSize: 72, color: 'primary.main' }} />
@@ -128,7 +160,7 @@ export default function NotesList() {
             <Typography variant="body2">Tap the + button to write your first note.</Typography>
           </Stack>
         )}
-        {notes && notes.length > 0 && filtered.length === 0 && (
+        {notes && notes.length > 0 && filtered.length === 0 && q && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             No notes match “{q}”
           </Typography>

@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
-import { listNotes } from './notes';
+import { listNotes, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
 
-export function useNotes() {
+export function useNotes({ trash = false } = {}) {
   const [notes, setNotes] = useState(null);
   useEffect(() => {
     let alive = true;
-    const load = () => listNotes().then((n) => alive && setNotes(n));
+    const load = () => (trash ? listTrash() : listNotes()).then((n) => alive && setNotes(n));
     load();
     const off = onNotesChanged(load);
     return () => {
       alive = false;
       off();
     };
-  }, []);
+  }, [trash]);
   return notes;
 }
 

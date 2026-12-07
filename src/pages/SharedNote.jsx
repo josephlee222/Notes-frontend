@@ -1,0 +1,50 @@
+import { useEffect, useState } from 'react';
+import { AppBar, Box, Button, CircularProgress, Toolbar, Typography } from '@mui/material';
+import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
+import { useParams } from 'react-router-dom';
+import { Api } from '../api';
+import Markdown from '../components/Markdown';
+
+export default function SharedNote() {
+  const { shareId } = useParams();
+  const [note, setNote] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    Api.shared(shareId)
+      .then((n) => {
+        setNote(n);
+        document.title = `${n.title || 'Shared note'} · Cloud Notepad`;
+      })
+      .catch((e) => setError(e.status === 404 ? 'This note is no longer shared.' : e.status === 0 ? 'You are offline.' : e.message));
+  }, [shareId]);
+  return (
+    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.paper' }}>
+      <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
+        <Toolbar>
+          <EditNoteRounded sx={{ color: 'primary.main', mr: 1.5 }} />
+          <Typography variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
+            Shared note
+          </Typography>
+          <Button variant="contained" size="small" href="/">
+            Open Cloud Notepad
+          </Button>
+        </Toolbar>
+      </AppBar>
+      <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
+        {!note && !error && <CircularProgress />}
+        {error && <Typography color="text.secondary">{error}</Typography>}
+        {note && (
+          <>
+            <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
+              {note.title || 'Untitled'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+              {note.author_name ? `By ${note.author_name} · ` : ''}Updated {new Date(note.updated_at).toLocaleString()}
+            </Typography>
+            <Markdown>{note.content}</Markdown>
+          </>
+        )}
+      </Box>
+    </Box>
+  );
+}
