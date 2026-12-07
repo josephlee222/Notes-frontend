@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { collectLabels } from '../notes';
+import { navTransition } from '../motion';
 import { useAuth } from '../AuthContext';
 
 export default function NavDrawer({ open, onClose, onLogout }) {
@@ -23,7 +24,9 @@ export default function NavDrawer({ open, onClose, onLogout }) {
   const here = loc.pathname + loc.search;
   const go = (p) => {
     onClose();
-    nav(p);
+    if (p === loc.pathname + loc.search) return;
+    // Let the drawer start closing, then fade through to the new section.
+    setTimeout(() => navTransition('fade', () => nav(p)), 220);
   };
   const top = [
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },

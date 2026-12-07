@@ -34,7 +34,7 @@ import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
 import { formatBytes } from '../format';
-import { InputAdornment, LinearProgress } from '@mui/material';
+import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
 
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
 const toBytes = (mb) => (String(mb).trim() === '' ? null : Math.round(Number(mb) * 1024 * 1024));
@@ -107,6 +107,19 @@ export default function Admin() {
           <Alert severity="warning" sx={{ mb: 2 }}>
             {error}
           </Alert>
+        )}
+        {!users && !error && (
+          <Paper sx={{ borderRadius: '16px', p: 2 }} variant="outlined">
+            {[0, 1, 2].map((i) => (
+              <Stack key={i} direction="row" spacing={2} sx={{ alignItems: 'center', py: 1 }}>
+                <Skeleton variant="circular" width={40} height={40} />
+                <Box sx={{ flex: 1 }}>
+                  <Skeleton variant="text" sx={{ width: '40%' }} />
+                  <Skeleton variant="text" sx={{ width: '65%' }} />
+                </Box>
+              </Stack>
+            ))}
+          </Paper>
         )}
         {users && (
           <Paper sx={{ borderRadius: '16px', overflow: 'hidden' }} variant="outlined">

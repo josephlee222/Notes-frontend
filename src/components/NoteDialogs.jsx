@@ -15,6 +15,7 @@ import {
   ListItemText,
   Stack,
   TextField,
+  Skeleton,
   Typography,
   useMediaQuery,
 } from '@mui/material';
@@ -288,8 +289,13 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
       <DialogContent dividers>
         {error && <Alert severity="warning">{error}</Alert>}
         {!error && !versions && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-            <CircularProgress />
+          <Box aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <Box key={i} sx={{ py: 1, px: 2 }}>
+                <Skeleton variant="text" sx={{ width: '45%' }} />
+                <Skeleton variant="text" sx={{ width: '80%' }} />
+              </Box>
+            ))}
           </Box>
         )}
         {versions && !sel && versions.length === 0 && (

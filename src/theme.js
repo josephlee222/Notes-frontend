@@ -1,7 +1,7 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
 
-export function buildTheme(mode) {
+export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
   return createTheme({
     palette: {
@@ -14,6 +14,7 @@ export function buildTheme(mode) {
       grey,
     },
     shape: { borderRadius: 16 },
+    ...(reduced ? { transitions: { create: () => 'none' } } : {}),
     typography: {
       fontFamily: 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
       button: { textTransform: 'none', fontWeight: 600, letterSpacing: 0.2 },

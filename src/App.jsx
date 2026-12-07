@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Box } from '@mui/material';
+import { notifyLocationChanged, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
   Button,
@@ -26,13 +28,20 @@ import Trash from './pages/Trash';
 import SharedNote from './pages/SharedNote';
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { sync } from './sync';
 import { getDirtyNotes } from './db';
 
 function Shell({ themePref, setThemePref }) {
   const { user, logout } = useAuth();
   const loc = useLocation();
+  const navType = useNavigationType();
+  const popAnim = useRef(false);
+  // Pages reached with the system back button get a simple enter animation.
+  popAnim.current = navType === 'POP' && !transitionActive();
+  useLayoutEffect(() => {
+    notifyLocationChanged();
+  }, [loc.key]);
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirmLogout, setConfirmLogout] = useState(0);
@@ -69,7 +78,10 @@ function Shell({ themePref, setThemePref }) {
     else logout();
   };
 
-  const shell = useMemo(() => ({ openDrawer: () => setDrawer(true), toast: (m) => setMsg(m) }), []);
+  const shell = useMemo(
+    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }) }),
+    [],
+  );
 
   return (
     <ShellContext.Provider value={shell}>
@@ -81,6 +93,7 @@ function Shell({ themePref, setThemePref }) {
         <Login />
       ) : (
         <>
+          <Box key={loc.pathname} className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}>
           <Routes>
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />
@@ -92,14 +105,29 @@ function Shell({ themePref, setThemePref }) {
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Box>
           <NavDrawer open={drawer} onClose={() => setDrawer(false)} onLogout={requestLogout} />
         </>
       )}
       <Snackbar
+        key={msg?.key}
         open={!!msg}
-        autoHideDuration={3500}
-        onClose={() => setMsg(null)}
-        message={msg}
+        autoHideDuration={msg?.action ? 5000 : 3500}
+        onClose={(_, reason) => reason !== 'clickaway' && setMsg(null)}
+        message={msg?.text}
+        action={
+          msg?.action && (
+            <Button
+              color="primary"
+              onClick={() => {
+                msg.action.onClick();
+                setMsg(null);
+              }}
+            >
+              {msg.action.label}
+            </Button>
+          )
+        }
         sx={{ bottom: { xs: 96 } }}
       />
       <Snackbar
@@ -141,13 +169,14 @@ function Shell({ themePref, setThemePref }) {
 
 export default function App() {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [themePref, setThemePrefState] = useState(() => localStorage.getItem('notes.theme') || 'system');
   const setThemePref = (v) => {
     localStorage.setItem('notes.theme', v);
     setThemePrefState(v);
   };
   const mode = themePref === 'system' ? (prefersDark ? 'dark' : 'light') : themePref;
-  const theme = useMemo(() => buildTheme(mode), [mode]);
+  const theme = useMemo(() => buildTheme(mode, reduced), [mode, reduced]);
 
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#424242');

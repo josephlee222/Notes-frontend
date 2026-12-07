@@ -35,7 +35,7 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import FolderOutlined from '@mui/icons-material/FolderOutlined';
-import { Chip, ListItemIcon, Menu, MenuItem } from '@mui/material';
+import { Chip, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
@@ -43,7 +43,8 @@ import { putNote } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { getNote } from '../db';
-import { deleteNote, purgeNote, updateNote } from '../notes';
+import { deleteNote, purgeNote, restoreNote, updateNote } from '../notes';
+import { navTransition } from '../motion';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
@@ -53,18 +54,23 @@ export default function Editor() {
   const loc = useLocation();
   const nav = useNavigate();
   const { toast } = useShell();
-  const [note, setNote] = useState(null);
+  const initial = loc.state?.note?.id === id ? loc.state.note : null;
+  const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [preview, setPreview] = useState(!loc.state?.isNew);
+  const [title, setTitle] = useState(initial?.title || '');
+  const [content, setContent] = useState(initial?.content || '');
+  const [preview, setPreview] = useState(!loc.state?.isNew && !!(initial ? initial.title || initial.content : true));
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menuEl, setMenuEl] = useState(null);
   const [dialog, setDialog] = useState(null);
   const textRef = useRef(null);
   const fileRef = useRef(null);
-  const latest = useRef({ title: '', content: '', loaded: false, deleted: false });
+  const latest = useRef(
+    initial
+      ? { title: initial.title || '', content: initial.content || '', loaded: true, deleted: false, saved: true }
+      : { title: '', content: '', loaded: false, deleted: false },
+  );
   const saveTimer = useRef(null);
 
   useEffect(() => {
@@ -74,6 +80,7 @@ export default function Editor() {
         return;
       }
       setNote(n);
+      if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
       setTitle(n.title || '');
       setContent(n.content || '');
       if (!n.title && !n.content) setPreview(false);
@@ -196,8 +203,8 @@ export default function Editor() {
     latest.current.deleted = true;
     clearTimeout(saveTimer.current);
     await deleteNote(id);
-    toast('Moved to trash');
-    nav('/', { replace: true });
+    toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(id) });
+    navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
   };
 
   if (missing) {
@@ -210,7 +217,18 @@ export default function Editor() {
       </>
     );
   }
-  if (!note) return <TopBar title="" back />;
+  if (!note)
+    return (
+      <>
+        <TopBar title="" back />
+        <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, pt: 3 }}>
+          <Skeleton variant="text" sx={{ fontSize: 32, width: '60%' }} />
+          {[90, 75, 85, 40].map((w, i) => (
+            <Skeleton key={i} variant="text" sx={{ width: `${w}%` }} />
+          ))}
+        </Box>
+      </>
+    );
 
   const tools = [
     { label: 'Bold', icon: <FormatBold />, run: () => insert('**', '**', 'bold') },
@@ -230,7 +248,16 @@ export default function Editor() {
   ];
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
+    <Box
+      sx={{
+        minHeight: '100dvh',
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: 'background.paper',
+        viewTransitionName: `note-${id}`,
+        viewTransitionClass: 'note',
+      }}
+    >
       <TopBar title="" back>
         <Tooltip title={preview ? 'Edit' : 'Preview'}>
           <IconButton color="inherit" onClick={() => setPreview(!preview)} aria-label={preview ? 'Edit' : 'Preview'}>
@@ -293,7 +320,7 @@ export default function Editor() {
           </Stack>
         )}
         {preview ? (
-          <Box onDoubleClick={() => setPreview(false)}>
+          <Box key="preview" className="anim-fade-in" onDoubleClick={() => setPreview(false)}>
             <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
               {title || 'Untitled'}
             </Typography>
@@ -304,7 +331,7 @@ export default function Editor() {
             )}
           </Box>
         ) : (
-          <Stack spacing={1}>
+          <Stack spacing={1} key="edit" className="anim-fade-in">
             <InputBase
               placeholder="Title"
               value={title}
@@ -341,6 +368,7 @@ export default function Editor() {
 
       {!preview && (
         <Paper
+          className="anim-rise-in"
           square
           elevation={6}
           sx={{

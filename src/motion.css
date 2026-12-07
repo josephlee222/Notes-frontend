@@ -1,0 +1,75 @@
+/* Material 3 motion tokens */
+:root {
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emph-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emph-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-group(*) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease-emph);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-emph);
+}
+
+/* The top app bar stays put; only its contents cross-fade. */
+::view-transition-group(appbar) { animation-duration: 250ms; }
+
+/* Shared axis X: forward / back */
+html[data-vt='forward']::view-transition-old(root) { animation-name: vt-fade-out, vt-slide-to-left; }
+html[data-vt='forward']::view-transition-new(root) { animation-name: vt-fade-in, vt-slide-from-right; }
+html[data-vt='back']::view-transition-old(root) { animation-name: vt-fade-out, vt-slide-to-right; }
+html[data-vt='back']::view-transition-new(root) { animation-name: vt-fade-in, vt-slide-from-left; }
+
+/* Fade through: switching sections from the drawer */
+html[data-vt='fade']::view-transition-old(root) { animation: 90ms var(--ease-emph-accel) both vt-fade-out; }
+html[data-vt='fade']::view-transition-new(root) { animation: 210ms var(--ease-emph-decel) 90ms both vt-fade-in, 210ms var(--ease-emph-decel) 90ms both vt-scale-in; }
+
+/* Container transform: note card <-> editor. The rest of the page fades. */
+html[data-vt='open']::view-transition-old(root),
+html[data-vt='close']::view-transition-old(root) { animation: 150ms var(--ease-emph-accel) both vt-fade-out; }
+html[data-vt='open']::view-transition-new(root),
+html[data-vt='close']::view-transition-new(root) { animation: 250ms var(--ease-emph-decel) 100ms both vt-fade-in; }
+::view-transition-group(*.note) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-emph);
+  border-radius: 16px;
+  overflow: clip;
+}
+::view-transition-image-pair(*.note) { overflow: clip; }
+::view-transition-old(*.note),
+::view-transition-new(*.note) {
+  height: auto;
+  width: 100%;
+  object-fit: none;
+  object-position: top left;
+  animation-duration: 250ms;
+}
+html[data-vt='list']::view-transition-group(*.note) { animation-duration: 300ms; }
+html[data-vt='list']::view-transition-old(root),
+html[data-vt='list']::view-transition-new(root) { animation: none; }
+
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-scale-in { from { transform: scale(0.94); } }
+@keyframes vt-slide-from-right { from { transform: translateX(30px); } }
+@keyframes vt-slide-to-left { to { transform: translateX(-30px); } }
+@keyframes vt-slide-from-left { from { transform: translateX(-30px); } }
+@keyframes vt-slide-to-right { to { transform: translateX(30px); } }
+
+/* Enter animations for pages reached with the system back button, and for swapped content. */
+.anim-pop-enter { animation: 250ms var(--ease-emph-decel) both vt-fade-in, 250ms var(--ease-emph-decel) both vt-slide-from-left; }
+.anim-fade-in { animation: 200ms var(--ease-std) both vt-fade-in; }
+.anim-rise-in { animation: 260ms var(--ease-emph-decel) both vt-fade-in, 260ms var(--ease-emph-decel) both vt-rise; }
+@keyframes vt-rise { from { transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+  .anim-pop-enter, .anim-fade-in, .anim-rise-in { animation: none !important; }
+}
