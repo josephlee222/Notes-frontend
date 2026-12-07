@@ -10,6 +10,7 @@ export default function Login() {
   const [allowReg, setAllowReg] = useState(true);
   const [form, setForm] = useState({ username: '', password: '', confirm: '', display_name: '' });
   const [error, setError] = useState('');
+  const [expired] = useState(() => sessionStorage.getItem('notes.sessionExpired') === '1');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -71,6 +72,9 @@ export default function Login() {
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
+            {!error && expired && mode === 'login' && (
+              <Alert severity="info">You were signed out, for example after a password change on another device. Sign in again; notes on this device are kept.</Alert>
+            )}
             <TextField label="Username" value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
             {mode === 'register' && (
               <TextField label="Display name (optional)" value={form.display_name} onChange={set('display_name')} />

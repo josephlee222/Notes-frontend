@@ -31,6 +31,7 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import PasswordOutlined from '@mui/icons-material/PasswordOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import DevicesOtherOutlined from '@mui/icons-material/DevicesOtherOutlined';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import { usePref } from '../prefs';
 import { hasPin } from '../lock';
@@ -198,7 +199,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     try {
       await Api.updateMe({ current_password: pw.current, new_password: pw.next });
       setPw({ current: '', next: '', confirm: '' });
-      toast('Password changed');
+      toast('Password changed. Other devices were signed out.');
       return true;
     } catch (err) {
       setPwError(err.message);
@@ -359,6 +360,20 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           </Stack>
           <List sx={{ mx: -3, mt: 1 }}>
             <Row icon={<PasswordOutlined />} primary="Change password" onClick={() => setPage('password')} disabled={!online} />
+            <Row
+              icon={<DevicesOtherOutlined />}
+              primary="Sign out other devices"
+              secondary="Keeps you signed in here"
+              disabled={!online}
+              onClick={async () => {
+                try {
+                  await Api.logoutAll();
+                  toast('Other devices were signed out');
+                } catch (e) {
+                  toast(e.message || 'Could not sign out other devices');
+                }
+              }}
+            />
             <Row icon={<LogoutOutlined />} primary="Sign out" onClick={() => onLogout()} />
             <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>Delete account</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
           </List>

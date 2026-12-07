@@ -23,6 +23,22 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn;
 }
 
+// A 401 can come from a request that was already in flight when this device got a new token
+// (password change, "sign out other devices"), so check again with the current token before
+// treating the session as ended.
+let verifying = null;
+function verifySession() {
+  verifying ||= new Promise((r) => setTimeout(r, 800))
+    .then(async () => {
+      const t = getToken();
+      if (!t) return;
+      const res = await fetch(`${API_BASE}/api/auth/me`, { headers: { Authorization: `Bearer ${t}` } });
+      if (res.status === 401 && getToken() === t) onUnauthorized();
+    })
+    .catch(() => {})
+    .finally(() => (verifying = null));
+}
+
 export async function api(path, { method = 'GET', body, form, auth = true } = {}) {
   const headers = {};
   const token = getToken();
@@ -49,11 +65,20 @@ export async function api(path, { method = 'GET', body, form, auth = true } = {}
     }
   }
   if (!res.ok) {
-    if (auth && (res.status === 401 || res.status === 403) && path !== '/api/auth/me' && token) {
-      if (res.status === 401) onUnauthorized();
+    // 401 means the session ended (signed out elsewhere or password changed): sign in again.
+    if (auth && res.status === 401 && token) verifySession();
+    if (res.status === 429) {
+      const wait = Number(res.headers.get('Retry-After'));
+      const mins = wait > 0 ? Math.ceil(wait / 60) : 0;
+      throw new ApiError(
+        mins ? `Too many attempts. Try again in ${mins} minute${mins > 1 ? 's' : ''}.` : data?.error || 'Too many attempts. Please wait a few minutes and try again.',
+        429,
+      );
     }
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
   }
+  // A password change or "sign out other devices" returns a fresh token for this device.
+  if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
   return data;
 }
 
@@ -64,6 +89,7 @@ export const Api = {
     api('/api/auth/register', { method: 'POST', body: { username, password, display_name }, auth: false }),
   me: () => api('/api/auth/me'),
   updateMe: (body) => api('/api/auth/me', { method: 'PUT', body }),
+  logoutAll: () => api('/api/auth/logout-all', { method: 'POST', body: { keep_current: true } }),
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : ''}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
   purgeNote: (id) => api(`/api/notes/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }),

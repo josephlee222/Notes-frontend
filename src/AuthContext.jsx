@@ -29,9 +29,18 @@ export function AuthProvider({ children }) {
     await db.clearAll();
   }, [saveUser]);
 
+  // The session ended on the server. Keep this device's notes (unsynced edits included) so they
+  // sync after signing back in as the same user; a different user's sign-in clears them.
+  const expire = useCallback(() => {
+    if (!getToken()) return;
+    setToken(null);
+    sessionStorage.setItem('notes.sessionExpired', '1');
+    setUser(null);
+  }, []);
+
   useEffect(() => {
-    setUnauthorizedHandler(() => logout());
-  }, [logout]);
+    setUnauthorizedHandler(() => expire());
+  }, [expire]);
 
   // Refresh profile when online; offline keeps the cached user.
   useEffect(() => {
@@ -39,14 +48,15 @@ export function AuthProvider({ children }) {
     Api.me()
       .then((res) => saveUser(res.user || res))
       .catch((e) => {
-        if (e.status === 401 || e.status === 403) logout();
+        if (e.status === 401) expire();
       });
-  }, [saveUser, logout]);
+  }, [saveUser, expire]);
 
   const finishAuth = useCallback(
     async (res) => {
       const prev = loadUser();
       if (prev && prev.id !== res.user.id) await db.clearAll();
+      sessionStorage.removeItem('notes.sessionExpired');
       setToken(res.token);
       saveUser(res.user);
       sync();
