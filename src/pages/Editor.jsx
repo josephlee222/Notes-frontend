@@ -683,6 +683,9 @@ export default function Editor() {
               sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
             >
               <CloudOffOutlined sx={{ fontSize: 18 }} />
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                Offline
+              </Box>
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
                 Saved on this device
               </Box>

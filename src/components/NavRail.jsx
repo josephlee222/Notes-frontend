@@ -1,4 +1,5 @@
-import { Box, ButtonBase, Fab, IconButton, Tooltip, Typography } from '@mui/material';
+import { Badge, Box, ButtonBase, Fab, IconButton, Tooltip, Typography } from '@mui/material';
+import { useNotes } from '../hooks';
 import MenuIcon from '@mui/icons-material/Menu';
 import Add from '@mui/icons-material/Add';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
@@ -27,6 +28,7 @@ const DESTINATIONS = [
 export default function NavRail({ onMenu, wide }) {
   const loc = useLocation();
   const nav = useNavigate();
+  const trashCount = useNotes({ trash: true })?.length || 0;
   const newNote = async () => {
     const tag = new URLSearchParams(loc.search).get('tag');
     const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
@@ -40,6 +42,7 @@ export default function NavRail({ onMenu, wide }) {
         key={d.to}
         onClick={() => nav(d.to)}
         aria-current={on ? 'page' : undefined}
+        aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
         sx={{ flexDirection: 'column', gap: 0.5, width: RAIL_WIDTH, py: 0.75, borderRadius: '16px' }}
       >
         <Box
@@ -55,7 +58,13 @@ export default function NavRail({ onMenu, wide }) {
             transition: 'background-color 150ms',
           }}
         >
-          {d.icon}
+          {d.to === '/trash' && trashCount ? (
+            <Badge badgeContent={trashCount} max={99} color="default" sx={{ '& .MuiBadge-badge': { bgcolor: 'text.secondary', color: 'background.paper', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
+              {d.icon}
+            </Badge>
+          ) : (
+            d.icon
+          )}
         </Box>
         <Typography variant="caption" sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary' }}>
           {d.label}

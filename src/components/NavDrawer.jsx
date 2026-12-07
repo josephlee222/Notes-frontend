@@ -29,6 +29,9 @@ const COLLAPSE_AT = 5;
 
 export function isHere(loc, to) {
   const [path, query = ''] = to.split('?');
+  // An open note (two-pane layout) keeps the list it was opened from highlighted.
+  const pathname = loc.pathname.startsWith('/note/') ? '/' : loc.pathname;
+  loc = { ...loc, pathname };
   if (path !== loc.pathname && !(path === '/admin' && loc.pathname.startsWith('/admin')) && !(path === '/templates' && loc.pathname === '/marketplace')) return false;
   const want = new URLSearchParams(query);
   const have = new URLSearchParams(loc.search);
@@ -43,6 +46,7 @@ export default function NavDrawer({ open, onClose }) {
   const nav = useNavigate();
   const loc = useLocation();
   const notes = useNotes();
+  const trashCount = useNotes({ trash: true })?.length || 0;
   const labels = useMemo(() => collectLabels(notes), [notes]);
   const sync = useSyncSummary();
   const [showAll, setShowAll] = useState(() => localStorage.getItem('notes.drawer.allLabels') === '1');
@@ -74,7 +78,7 @@ export default function NavDrawer({ open, onClose }) {
   const shownTags = collapsible && !showAll ? tags.slice(0, COLLAPSE_AT) : tags;
   const bottom = [
     { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
-    { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
+    { to: '/trash', label: 'Trash', icon: <DeleteOutlined />, count: trashCount || null },
     { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
     ...(user?.is_admin ? [{ to: '/admin', label: 'Admin', icon: <AdminPanelSettingsOutlined /> }] : []),
     { to: '/settings', label: 'Settings', icon: <SettingsOutlined /> },

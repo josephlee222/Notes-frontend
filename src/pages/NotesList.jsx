@@ -119,22 +119,34 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
   const [settling, setSettling] = useState(false);
 
   const pressTimer = useRef(null);
-  const swallowClick = () => {
-    const stop = (ev) => {
-      ev.stopPropagation();
-      ev.preventDefault();
-    };
-    ref.current?.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => ref.current?.removeEventListener('click', stop, { capture: true }), 400);
+  // Set once a long press has selected the card during this press. The click that follows when
+  // the finger lifts is then swallowed, however long the hold was. Cleared on the next press.
+  const longPressed = useRef(false);
+  const pressType = useRef('mouse');
+  const onClickCapture = (e) => {
+    if (!longPressed.current) return;
+    longPressed.current = false;
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  const onContextMenu = (e) => {
+    e.preventDefault();
+    // Android also sends contextmenu during a long hold; only the first trigger of a press counts.
+    if (longPressed.current) return;
+    if (pressType.current !== 'mouse') longPressed.current = true;
+    onLongPress();
   };
   const onPointerDown = (e) => {
+    longPressed.current = false;
+    pressType.current = e.pointerType;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, moved: false };
     clearTimeout(pressTimer.current);
     pressTimer.current = setTimeout(() => {
       drag.current = null;
+      if (longPressed.current) return;
+      longPressed.current = true;
       navigator.vibrate?.(15);
-      swallowClick();
       onLongPress();
     }, 480);
   };
@@ -250,9 +262,14 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onClickCapture={onClickCapture}
       sx={{
         position: 'relative',
         touchAction: 'pan-y',
+        // No system text selection or link menu on a long hold.
+        WebkitTouchCallout: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
         ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
         ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
         transform: dx ? `translateX(${dx}px)` : undefined,
@@ -264,7 +281,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
         WebkitUserSelect: 'none',
       }}
     >
-      <CardActionArea onClick={onClick} onContextMenu={(e) => { e.preventDefault(); onLongPress(); }} aria-pressed={selecting ? !!selected : undefined}>
+      <CardActionArea onClick={onClick} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
         {img && <Box component="img" src={img} alt="" sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', display: 'block' }} />}
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
@@ -580,6 +597,8 @@ export default function NotesList({ pane = false, activeId = null }) {
       else n.add(id);
       return n;
     });
+  // A long press only ever selects, so a repeated trigger from one hold can't deselect.
+  const addSel = (id) => setSelected((s) => (s.has(id) ? s : new Set(s).add(id)));
   const clearSel = () => setSelected(new Set());
   useBackToClose(selecting, clearSel);
   useEffect(() => {
@@ -713,7 +732,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           selecting={selecting}
           selected={selected.has(n.id)}
           active={activeId === n.id}
-          onLongPress={() => toggleSel(n.id)}
+          onLongPress={() => addSel(n.id)}
           onClick={() => (selecting ? toggleSel(n.id) : open(n))}
           onSwipe={(a) => onSwipe(n, a)}
           onToggleTask={(offset) => updateNote(n.id, { content: toggleTask(n.content, offset) })}

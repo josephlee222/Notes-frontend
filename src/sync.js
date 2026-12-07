@@ -76,7 +76,10 @@ async function runSync() {
       // Only overwrite if the note wasn't edited again while the request was in flight.
       if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
     }
-    const since = await db.getMeta('since');
+    // Devices that did their first full sync before trashed notes were included run one more
+    // full listing, so notes trashed elsewhere appear in Trash.
+    const backfilled = await db.getMeta('trashBackfilled');
+    const since = backfilled ? await db.getMeta('since') : null;
     const res = await Api.listNotes(since);
     for (const remote of res?.notes || []) {
       const local = await db.getNote(remote.id);
@@ -84,6 +87,7 @@ async function runSync() {
       await storeRemote(remote);
     }
     if (res?.server_time) await db.setMeta('since', res.server_time);
+    if (!backfilled) await db.setMeta('trashBackfilled', true);
     set({ status: 'synced', lastSync: new Date().toISOString() });
   } catch (e) {
     set({ status: e.status === 0 ? 'offline' : 'error', error: e.message });
