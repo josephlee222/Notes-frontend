@@ -39,7 +39,7 @@ function StatTile({ label, value, sub }) {
       <Typography variant="body2" color="text.secondary">
         {label}
       </Typography>
-      <Typography variant="h4" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5 }}>
+      <Typography variant="h4" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
       {sub && (
@@ -114,7 +114,7 @@ function BarChart({ title, data, unit }) {
         </Box>
       ) : (
         <Box ref={box} sx={{ position: 'relative', overflow: 'hidden' }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last 30 days`} onMouseLeave={() => setHover(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last 30 days`} onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={grid} strokeWidth="1" />
@@ -248,6 +248,7 @@ function BackupCard() {
             </Box>
           )}
           {b.history?.length > 0 && (
+            <Box sx={{ overflowX: 'auto' }}>
             <Table size="small" sx={{ mt: 1 }}>
               <TableHead>
                 <TableRow>
@@ -266,6 +267,7 @@ function BackupCard() {
                 ))}
               </TableBody>
             </Table>
+            </Box>
           )}
         </>
       )}
@@ -383,9 +385,9 @@ export default function Dashboard({ embedded = false }) {
           </IconButton>
         </TopBar>
       )}
-      <Box sx={{ p: 2, pb: 6, maxWidth: 900, mx: 'auto', display: 'grid', gap: 2 }}>
+      <Box sx={{ p: 2, pb: 6, maxWidth: 900, mx: 'auto', display: 'grid', gap: 2, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {error && <Alert severity="warning">{error}</Alert>}
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
           {stats ? (
             <>
               <StatTile label="Users" value={stats.users_total} sub={`${stats.users_active_7d ?? 0} active this week`} />
