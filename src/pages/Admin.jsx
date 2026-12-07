@@ -39,7 +39,7 @@ import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
 const toBytes = (mb) => (String(mb).trim() === '' ? null : Math.round(Number(mb) * 1024 * 1024));
 
-export default function Admin() {
+export default function Admin({ embedded = false }) {
   const { user } = useAuth();
   const online = useOnline();
   const { toast } = useShell();
@@ -97,11 +97,13 @@ export default function Admin() {
 
   return (
     <>
-      <TopBar title="Manage users">
-        <IconButton color="inherit" onClick={load} aria-label="Refresh">
-          <Refresh />
-        </IconButton>
-      </TopBar>
+      {!embedded && (
+        <TopBar title="Manage users">
+          <IconButton color="inherit" onClick={load} aria-label="Refresh">
+            <Refresh />
+          </IconButton>
+        </TopBar>
+      )}
       <Box sx={{ p: 2, pb: 12, maxWidth: 760, mx: 'auto' }}>
         {error && (
           <Alert severity="warning" sx={{ mb: 2 }}>
@@ -135,7 +137,7 @@ export default function Admin() {
                   }
                 >
                   <ListItemAvatar>
-                    <Avatar sx={{ bgcolor: u.is_admin ? 'primary.main' : 'grey.500', color: u.is_admin ? 'primary.contrastText' : '#fff' }}>
+                    <Avatar sx={{ bgcolor: u.is_admin ? 'accent.main' : 'grey.500', color: u.is_admin ? 'accent.contrastText' : '#fff' }}>
                       {(u.display_name || u.username || '?')[0].toUpperCase()}
                     </Avatar>
                   </ListItemAvatar>
@@ -152,7 +154,7 @@ export default function Admin() {
                       <>
                         {`@${u.username}${u.created_at ? ` · joined ${new Date(u.created_at).toLocaleDateString()}` : ''}`}
                         <br />
-                        {`${formatBytes(u.storage_used || 0)} of ${u.storage_quota != null ? formatBytes(u.storage_quota) : 'unlimited'}`}
+                        {u.storage_quota != null ? `${formatBytes(u.storage_used || 0)} of ${formatBytes(u.storage_quota)}` : `${formatBytes(u.storage_used || 0)} used · No limit`}
                         {u.storage_quota != null && (
                           <LinearProgress
                             component="span"
@@ -268,7 +270,7 @@ export default function Admin() {
                 type="number"
                 value={form.quota_mb}
                 onChange={(e) => setForm({ ...form, quota_mb: e.target.value })}
-                helperText="Leave empty for unlimited"
+                helperText="Leave empty for no limit"
                 slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
               />
               <FormControlLabel
@@ -330,7 +332,7 @@ export default function Admin() {
             type="number"
             value={quotaMb}
             onChange={(e) => setQuotaMb(e.target.value)}
-            helperText={`Currently using ${formatBytes(quotaUser?.storage_used || 0)}. Leave empty for unlimited.`}
+            helperText={`Currently using ${formatBytes(quotaUser?.storage_used || 0)}. Leave empty for no limit.`}
             slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
             autoFocus
           />

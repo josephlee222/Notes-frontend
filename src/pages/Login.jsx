@@ -52,7 +52,7 @@ export default function Login() {
     >
       <Paper sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: '28px' }} elevation={0}>
         <Stack spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
-          <Box sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
+          <Box sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
             <EditNoteRounded fontSize="large" />
           </Box>
           <Typography sx={{ fontWeight: 600 }} variant="h5">

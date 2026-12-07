@@ -29,7 +29,7 @@ export default function Calendar() {
       map.get(k)[kind].push(n);
     };
     for (const n of notes || []) {
-      if (!n.title && !n.content && !n.encrypted) continue;
+      if ((!n.title && !n.content && !n.encrypted) || n.archived) continue;
       if (n[by]) add(dayKey(new Date(n[by])), 'notes', n);
       if (n.reminder_at) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
     }
@@ -53,7 +53,7 @@ export default function Calendar() {
   const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const upcoming = (notes || [])
-    .filter((n) => n.reminder_at && new Date(n.reminder_at) >= today)
+    .filter((n) => n.reminder_at && !n.archived && new Date(n.reminder_at) >= today)
     .sort((a, b) => a.reminder_at.localeCompare(b.reminder_at))
     .slice(0, 5);
 
@@ -128,8 +128,8 @@ export default function Calendar() {
                   borderRadius: '12px',
                   flexDirection: 'column',
                   gap: 0.5,
-                  bgcolor: isSel ? 'primary.main' : 'transparent',
-                  color: isSel ? 'primary.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
+                  bgcolor: isSel ? 'accent.main' : 'transparent',
+                  color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
                   outline: isToday && !isSel ? '2px solid' : 'none',
                   outlineColor: 'primary.main',
                   transition: 'background-color 150ms',
@@ -139,8 +139,8 @@ export default function Calendar() {
                   {d.getDate()}
                 </Typography>
                 <Stack direction="row" spacing={0.4} sx={{ height: 6 }}>
-                  {e?.notes.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'primary.contrastText' : 'text.secondary' }} />}
-                  {e?.reminders.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'primary.contrastText' : 'primary.main' }} />}
+                  {e?.notes.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'text.secondary' }} />}
+                  {e?.reminders.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
                 </Stack>
               </ButtonBase>
             );

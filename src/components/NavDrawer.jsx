@@ -1,33 +1,52 @@
-import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { Box, Button, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Typography } from '@mui/material';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
-import { ListSubheader } from '@mui/material';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ExpandLess from '@mui/icons-material/ExpandLess';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
-import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
-import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
-import { useMemo } from 'react';
+import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
+import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined';
+import SyncProblemOutlined from '@mui/icons-material/SyncProblemOutlined';
+import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
-import { collectLabels } from '../notes';
+import { collectLabels, labelKey } from '../notes';
 import { navTransition } from '../motion';
 import { useAuth } from '../AuthContext';
+import { useSyncSummary } from './SyncIndicator';
+import EditLabelsDialog from './EditLabelsDialog';
 
-export default function NavDrawer({ open, onClose, onLogout }) {
+const COLLAPSE_AT = 5;
+
+export function isHere(loc, to) {
+  const [path, query = ''] = to.split('?');
+  if (path !== loc.pathname && !(path === '/admin' && loc.pathname.startsWith('/admin')) && !(path === '/templates' && loc.pathname === '/marketplace')) return false;
+  const want = new URLSearchParams(query);
+  const have = new URLSearchParams(loc.search);
+  for (const k of ['view', 'tag']) {
+    if (labelKey(want.get(k)) !== labelKey(have.get(k))) return false;
+  }
+  return true;
+}
+
+export default function NavDrawer({ open, onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const notes = useNotes();
   const labels = useMemo(() => collectLabels(notes), [notes]);
-  const here = loc.pathname + loc.search;
+  const sync = useSyncSummary();
+  const [showAll, setShowAll] = useState(() => localStorage.getItem('notes.drawer.allLabels') === '1');
+  const [editLabels, setEditLabels] = useState(false);
   const go = (p) => {
     onClose();
     if (p === loc.pathname + loc.search) return;
@@ -40,37 +59,32 @@ export default function NavDrawer({ open, onClose, onLogout }) {
     { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];
-  const folders = labels.folders.map((f) => ({
-    to: `/?folder=${encodeURIComponent(f.name)}`,
-    label: f.name,
-    count: f.count,
-    icon: <FolderOutlined />,
-  }));
   const tags = labels.tags.map((t) => ({
     to: `/?tag=${encodeURIComponent(t.name)}`,
-    label: t.name,
-    count: t.count,
+    label: t.leaf,
+    depth: t.depth,
+    count: t.count || null,
     icon: <LabelOutlined />,
   }));
+  const collapsible = tags.length > COLLAPSE_AT + 1;
+  const shownTags = collapsible && !showAll ? tags.slice(0, COLLAPSE_AT) : tags;
   const bottom = [
-    { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
-    { to: '/marketplace', label: 'Template marketplace', icon: <StorefrontOutlined /> },
     { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
     { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
-    ...(user?.is_admin
-      ? [
-          { to: '/admin/dashboard', label: 'Dashboard', icon: <InsightsOutlined /> },
-          { to: '/admin', label: 'Manage users', icon: <AdminPanelSettingsOutlined /> },
-        ]
-      : []),
+    { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
+    ...(user?.is_admin ? [{ to: '/admin', label: 'Admin', icon: <AdminPanelSettingsOutlined /> }] : []),
     { to: '/settings', label: 'Settings', icon: <SettingsOutlined /> },
   ];
   const item = (i) => (
     <ListItemButton
       key={i.to}
-      selected={here === i.to}
+      selected={isHere(loc, i.to)}
       onClick={() => go(i.to)}
-      sx={{ '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primary.light', color: 'primary.contrastText' } }}
+      sx={{
+        minHeight: 48,
+        pl: 2 + (i.depth || 0) * 2.5,
+        '&.Mui-selected, &.Mui-selected:hover': { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' },
+      }}
     >
       <ListItemIcon sx={{ color: 'inherit' }}>{i.icon}</ListItemIcon>
       <ListItemText primary={i.label} slotProps={{ primary: { noWrap: true } }} />
@@ -81,45 +95,63 @@ export default function NavDrawer({ open, onClose, onLogout }) {
       )}
     </ListItemButton>
   );
-  const sub = (t) => (
-    <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
-      {t}
-    </ListSubheader>
-  );
+  const syncIcon = { offline: <CloudOffOutlined />, error: <SyncProblemOutlined />, pending: <CloudUploadOutlined />, synced: <CloudDoneOutlined /> }[sync.kind];
   return (
-    <Drawer open={open} onClose={onClose}>
-      <Box sx={{ width: 300, p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }} role="navigation">
-        <Box sx={{ px: 2, py: 2 }}>
-          <Typography sx={{ fontWeight: 600 }} variant="h6">
-            Cloud Notepad
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {user?.display_name || user?.username}
-            {user?.is_admin ? ' · Admin' : ''}
-          </Typography>
+    <>
+      <Drawer open={open} onClose={onClose}>
+        <Box sx={{ width: 300, p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }} role="navigation">
+          <Box sx={{ px: 2, py: 1.5 }}>
+            <Typography sx={{ fontWeight: 600 }} variant="h6">
+              Cloud Notepad
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {user?.display_name || user?.username}
+              {user?.is_admin ? ' · Admin' : ''}
+            </Typography>
+            {sync.text && (
+              <Typography
+                variant="caption"
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, color: sync.kind === 'error' ? 'error.main' : 'text.secondary', '& svg': { fontSize: 16 } }}
+              >
+                {syncIcon}
+                {sync.text}
+              </Typography>
+            )}
+          </Box>
+          <Divider sx={{ mb: 1 }} />
+          <List>
+            {top.map(item)}
+            <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '40px', display: 'flex', alignItems: 'center', pr: 0.5 }} disableSticky>
+              <Box sx={{ flex: 1 }}>Labels</Box>
+              <Button size="small" onClick={() => setEditLabels(true)}>
+                Edit
+              </Button>
+            </ListSubheader>
+            {shownTags.map(item)}
+            {collapsible && (
+              <ListItemButton
+                sx={{ minHeight: 48 }}
+                onClick={() => {
+                  localStorage.setItem('notes.drawer.allLabels', showAll ? '0' : '1');
+                  setShowAll(!showAll);
+                }}
+              >
+                <ListItemIcon>{showAll ? <ExpandLess /> : <ExpandMore />}</ListItemIcon>
+                <ListItemText primary={showAll ? 'Show fewer' : `Show ${tags.length - COLLAPSE_AT} more`} />
+              </ListItemButton>
+            )}
+            <ListItemButton sx={{ minHeight: 48 }} onClick={() => setEditLabels(true)}>
+              <ListItemIcon>
+                <EditOutlined />
+              </ListItemIcon>
+              <ListItemText primary={tags.length ? 'Edit labels' : 'Create a label'} />
+            </ListItemButton>
+            <Divider sx={{ my: 1 }} />
+            {bottom.map(item)}
+          </List>
         </Box>
-        <Divider sx={{ mb: 1 }} />
-        <List>
-          {top.map(item)}
-          {folders.length > 0 && sub('Folders')}
-          {folders.map(item)}
-          {tags.length > 0 && sub('Labels')}
-          {tags.map(item)}
-          <Divider sx={{ my: 1 }} />
-          {bottom.map(item)}
-          <ListItemButton
-            onClick={() => {
-              onClose();
-              onLogout();
-            }}
-          >
-            <ListItemIcon>
-              <LogoutOutlined />
-            </ListItemIcon>
-            <ListItemText primary="Sign out" />
-          </ListItemButton>
-        </List>
-      </Box>
-    </Drawer>
+      </Drawer>
+      <EditLabelsDialog open={editLabels} onClose={() => setEditLabels(false)} labels={labels.tags} />
+    </>
   );
 }

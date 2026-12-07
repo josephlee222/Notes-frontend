@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Chip,
@@ -26,7 +25,10 @@ import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
-import { collectLabels } from '../notes';
+import { addLabel, collectLabels, dedupeLabels, labelKey } from '../notes';
+import { Checkbox, ListItemIcon } from '@mui/material';
+import AddRounded from '@mui/icons-material/AddRounded';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
 
@@ -34,46 +36,75 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const notes = useNotes();
   const labels = useMemo(() => collectLabels(notes), [notes]);
   const [tags, setTags] = useState([]);
-  const [folder, setFolder] = useState('');
+  const [q, setQ] = useState('');
+  const full = useMediaQuery('(max-width:599px)');
   useEffect(() => {
     if (open) {
-      setTags(note?.tags || []);
-      setFolder(note?.folder || '');
+      setTags(dedupeLabels(note?.tags));
+      setQ('');
     }
   }, [open, note]);
+  const has = (name) => tags.some((t) => labelKey(t) === labelKey(name));
+  const toggle = (name) => setTags(has(name) ? tags.filter((t) => labelKey(t) !== labelKey(name)) : addLabel(tags, name));
+  const names = dedupeLabels([...labels.tags.map((t) => t.name), ...tags]);
+  const shown = names.filter((n) => labelKey(n).includes(labelKey(q)));
+  const canCreate = q.trim() && !names.some((n) => labelKey(n) === labelKey(q));
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Folder and labels</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2.5} sx={{ pt: 1 }}>
-          <Autocomplete
-            freeSolo
-            options={labels.folders.map((f) => f.name)}
-            value={folder}
-            onInputChange={(_, v) => setFolder(v)}
-            renderInput={(p) => <TextField {...p} label="Folder" placeholder="No folder" />}
-          />
-          <Autocomplete
-            multiple
-            freeSolo
-            options={labels.tags.map((t) => t.name)}
-            value={tags}
-            onChange={(_, v) => setTags([...new Set(v.map((x) => x.trim()).filter(Boolean))])}
-            renderValue={(value, getItemProps) =>
-              value.map((option, index) => {
-                const { key, ...rest } = getItemProps({ index });
-                return <Chip key={key} label={option} size="small" {...rest} />;
-              })
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full}>
+      <DialogTitle>Labels</DialogTitle>
+      <DialogContent sx={{ px: 1.5 }}>
+        <TextField
+          fullWidth
+          size="small"
+          autoFocus={!full}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && q.trim()) {
+              e.preventDefault();
+              setTags(addLabel(tags, q));
+              setQ('');
             }
-            renderInput={(p) => <TextField {...p} label="Labels" placeholder="Type and press Enter" />}
-          />
-        </Stack>
+          }}
+          placeholder="Search or create a label"
+          helperText='Use "/" to nest, for example Work/Projects'
+          sx={{ px: 1, mt: 1, mb: 1 }}
+        />
+        <List dense>
+          {canCreate && (
+            <ListItemButton
+              onClick={() => {
+                setTags(addLabel(tags, q));
+                setQ('');
+              }}
+            >
+              <ListItemIcon>
+                <AddRounded />
+              </ListItemIcon>
+              <ListItemText primary={`Create "${q.trim()}"`} />
+            </ListItemButton>
+          )}
+          {shown.map((name) => (
+            <ListItemButton key={labelKey(name)} onClick={() => toggle(name)}>
+              <ListItemIcon>
+                <LabelOutlined />
+              </ListItemIcon>
+              <ListItemText primary={name} />
+              <Checkbox edge="end" checked={has(name)} tabIndex={-1} slotProps={{ input: { 'aria-label': name } }} />
+            </ListItemButton>
+          ))}
+          {!shown.length && !canCreate && (
+            <Typography color="text.secondary" sx={{ px: 2, py: 1 }}>
+              No labels yet. Type a name to create one.
+            </Typography>
+          )}
+        </List>
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="contained" onClick={() => onSave({ tags, folder: folder.trim() || null })}>
+        <Button variant="contained" onClick={() => onSave({ tags: q.trim() ? addLabel(tags, q) : tags, folder: null })}>
           Save
         </Button>
       </DialogActions>

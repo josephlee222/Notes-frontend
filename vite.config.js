@@ -12,7 +12,7 @@ export default defineConfig({
         name: 'Cloud Notepad',
         short_name: 'Notes',
         description: 'A simple cloud notepad with Markdown, images and offline support.',
-        theme_color: '#424242',
+        theme_color: '#f5f5f5',
         background_color: '#f5f5f5',
         display: 'standalone',
         orientation: 'any',

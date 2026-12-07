@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { allNotes, createNote } from './notes';
+import { addLabel, allNotes, createNote, dedupeLabels } from './notes';
 import { decryptNote, getDek } from './lock';
 
 const q = (s) => JSON.stringify(String(s ?? ''));
@@ -9,7 +9,6 @@ function toMarkdown(n) {
     '---',
     `title: ${q(n.title)}`,
     `tags: [${(n.tags || []).map(q).join(', ')}]`,
-    n.folder ? `folder: ${q(n.folder)}` : null,
     `pinned: ${!!n.pinned}`,
     n.reminder_at ? `reminder_at: ${q(n.reminder_at)}` : null,
     `created_at: ${q(n.created_at)}`,
@@ -37,8 +36,7 @@ export async function exportNotes() {
   const zip = new JSZip();
   const used = new Set();
   for (const n of notes) {
-    const dir = n.folder ? `${safeName(n.folder)}/` : '';
-    let base = `${dir}${safeName(n.title)}`;
+    let base = safeName(n.title);
     let name = `${base}.md`;
     for (let i = 2; used.has(name); i++) name = `${base} (${i}).md`;
     used.add(name);
@@ -103,8 +101,11 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
   return {
     title,
     content: body,
-    tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
-    folder: (typeof meta.folder === 'string' && meta.folder) || folderFromPath || null,
+    // Folders from older exports (front matter or zip sub-folders) become labels.
+    tags: [meta.folder, folderFromPath].reduce(
+      (acc, f) => (typeof f === 'string' && f ? addLabel(acc, f) : acc),
+      dedupeLabels(Array.isArray(meta.tags) ? meta.tags.map(String) : []),
+    ),
     pinned: meta.pinned === true,
     reminder_at: typeof meta.reminder_at === 'string' ? meta.reminder_at : null,
     created_at: typeof meta.created_at === 'string' ? meta.created_at : t,

@@ -15,8 +15,6 @@ import {
   InputAdornment,
   Skeleton,
   Stack,
-  Tab,
-  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -25,6 +23,7 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
+import Check from '@mui/icons-material/Check';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
@@ -40,7 +39,20 @@ import { useOnline } from '../hooks';
 export const CATEGORIES = ['work', 'personal', 'study', 'planning', 'other'];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function Marketplace() {
+function FilterChip({ selected, label, onClick }) {
+  return (
+    <Chip
+      label={label}
+      onClick={onClick}
+      variant={selected ? 'filled' : 'outlined'}
+      icon={selected ? <Check /> : undefined}
+      aria-pressed={selected}
+      sx={selected ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon': { color: 'inherit' }, '&:hover': { bgcolor: 'primaryContainer.main' } } : undefined}
+    />
+  );
+}
+
+export default function Marketplace({ embedded = false }) {
   const { user } = useAuth();
   const { toast } = useShell();
   const online = useOnline();
@@ -108,13 +120,10 @@ export default function Marketplace() {
 
   return (
     <>
-      <TopBar title="Template marketplace" />
+      {!embedded && <TopBar title="Templates" />}
       <Box sx={{ p: 2, pb: 6, maxWidth: 960, mx: 'auto' }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
-          <Tab value="browse" label="Browse" />
-          <Tab value="mine" label="My published" />
-        </Tabs>
-        {tab === 'browse' && (
+        {(
+
           <Stack spacing={1.5} sx={{ mb: 2 }}>
             <TextField
               size="small"
@@ -124,10 +133,11 @@ export default function Marketplace() {
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }}
             />
             <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', pb: 0.5, alignItems: 'center' }}>
-              <Chip label="All" color={!category ? 'primary' : 'default'} onClick={() => setCategory('')} />
+              <FilterChip label="All" selected={tab === 'browse' && !category} onClick={() => { setTab('browse'); setCategory(''); }} />
               {CATEGORIES.map((c) => (
-                <Chip key={c} label={cap(c)} color={category === c ? 'primary' : 'default'} onClick={() => setCategory(c)} />
+                <FilterChip key={c} label={cap(c)} selected={tab === 'browse' && category === c} onClick={() => { setTab('browse'); setCategory(c); }} />
               ))}
+              <FilterChip label="Published by me" selected={tab === 'mine'} onClick={() => setTab(tab === 'mine' ? 'browse' : 'mine')} />
               <Box sx={{ flex: 1 }} />
               <ToggleButtonGroup size="small" exclusive value={sort} onChange={(_, v) => v && setSort(v)}>
                 <ToggleButton value="popular">Popular</ToggleButton>
@@ -138,7 +148,7 @@ export default function Marketplace() {
         )}
         {tab === 'mine' && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            To publish, open Templates in the side menu and choose Publish on one of your templates.
+            To publish, go to the Mine tab and choose Publish on one of your templates.
           </Typography>
         )}
         {error && <Alert severity="warning">{error}</Alert>}
@@ -155,8 +165,8 @@ export default function Marketplace() {
                     {t.description || (t.content || '').replace(/\s+/g, ' ').slice(0, 120)}
                   </Typography>
                   <Stack direction="row" spacing={1} sx={{ mt: 1.5, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                    {t.category && <Chip size="small" label={cap(t.category)} />}
-                    {t.hidden && <Chip size="small" color="warning" label="Hidden" />}
+                    {t.category && <Chip size="small" variant="outlined" label={cap(t.category)} />}
+                    {t.hidden && <Chip size="small" variant="outlined" color="warning" label="Hidden" />}
                     <Typography variant="caption" color="text.secondary">
                       {t.author_name ? `by ${t.author_name} · ` : ''}
                       {t.installs || 0} install{t.installs === 1 ? '' : 's'}

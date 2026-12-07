@@ -34,7 +34,7 @@ function toPayload(n) {
     pinned: !!n.pinned,
     deleted: !!n.deleted,
     tags: n.tags || [],
-    folder: n.folder || null,
+    folder: null,
     reminder_at: n.reminder_at || null,
     archived: !!n.archived,
     color: n.color || null,

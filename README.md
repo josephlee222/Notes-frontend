@@ -6,7 +6,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Markdown editing with a formatting toolbar and preview (GitHub-flavoured: tables, checklists).
 - Image upload by button, paste or drag and drop. Viewed images are cached for offline use.
 - Sign in and sign up, profile and password change, light/dark/system theme.
-- Folders and labels, with filters in the side menu.
+- Labels (case-insensitive, nestable with "/", e.g. Work/Projects), with filters and an "Edit labels" screen in the side menu. Folders from older versions are migrated to labels automatically.
 - Tappable Markdown checklists in preview.
 - Trash with restore and delete forever (works offline, syncs later).
 - Version history with restore.

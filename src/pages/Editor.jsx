@@ -34,7 +34,6 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
-import FolderOutlined from '@mui/icons-material/FolderOutlined';
 import { Chip, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
@@ -71,6 +70,11 @@ import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
+import { getPref, usePref } from '../prefs';
+import MarkdownField from '../components/MarkdownField';
+import TemplateStarter from '../components/TemplateStarter';
+import InsertSheet from '../components/InsertSheet';
+import AddRounded from '@mui/icons-material/AddRounded';
 
 export default function Editor() {
   const { id } = useParams();
@@ -80,9 +84,15 @@ export default function Editor() {
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
+  const [reload, setReload] = useState(0);
   const [title, setTitle] = useState(initial?.title || '');
   const [content, setContent] = useState(initial?.content || '');
-  const [preview, setPreview] = useState(!loc.state?.isNew && !!(initial ? initial.title || initial.content : true));
+  // Notes open ready to edit unless the person chose preview in Settings.
+  const [preview, setPreview] = useState(
+    () => initial?.permission === 'view' || (getPref('openIn') === 'preview' && !loc.state?.isNew && !!(initial ? initial.title || initial.content : true)),
+  );
+  const [mdStyling] = usePref('mdStyling');
+  const caretRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menuEl, setMenuEl] = useState(null);
@@ -92,6 +102,7 @@ export default function Editor() {
   const [unlocked, setUnlocked] = useState(isUnlocked());
   const [editors, setEditors] = useState([]);
   const textRef = useRef(null);
+  const titleRef = useRef(null);
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const latest = useRef(
@@ -107,13 +118,37 @@ export default function Editor() {
   const pane = usePane();
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
+  const [insertOpen, setInsertOpen] = useState(false);
 
   useEffect(() => onLockChange(() => setUnlocked(isUnlocked())), []);
 
   useEffect(() => {
-    getNote(id).then((n) => {
+    let alive = true;
+    // A note opened from a link may not be on this device yet: sync, then ask the server, before giving up.
+    const load = async () => {
+      let n = await getNote(id);
+      if (!n && navigator.onLine) {
+        await sync().catch(() => {});
+        n = await getNote(id);
+        if (!n) {
+          try {
+            const remote = await Api.getNote(id);
+            if (remote?.id) {
+              n = { ...remote, dirty: false };
+              await putNote(n);
+              sync();
+            }
+          } catch {
+            /* not found or no access */
+          }
+        }
+      }
+      return n;
+    };
+    load().then((n) => {
+      if (!alive) return;
       if (!n || n.deleted) {
-        setMissing(true);
+        setMissing(navigator.onLine ? 'gone' : 'offline');
         return;
       }
       setNote(n);
@@ -130,9 +165,23 @@ export default function Editor() {
       setTitle(n.title || '');
       setContent(n.content || '');
       if (!n.title && !n.content) setPreview(false);
+      if (n.permission === 'view') setPreview(true);
       latest.current = { title: n.title || '', content: n.content || '', loaded: true, deleted: false, saved: true, base: n.updated_at };
     });
-  }, [id]);
+    return () => {
+      alive = false;
+    };
+  }, [id, reload]);
+
+  useEffect(() => {
+    if (missing !== 'offline') return;
+    const retry = () => {
+      setMissing(false);
+      setReload((r) => r + 1);
+    };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [missing]);
 
   // Unlocked: decrypt (or, for notes locked before encryption existed, encrypt them now).
   useEffect(() => {
@@ -153,7 +202,7 @@ export default function Editor() {
       setContent(plain.content || '');
       latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
       setDecrypted(true);
-      setPreview(true);
+      setPreview(getPref('openIn') === 'preview');
       if (!note.encrypted) migrateLockedNotes();
     })();
     return () => {
@@ -330,6 +379,14 @@ export default function Editor() {
     }
   };
 
+  const applyTemplate = async (t) => {
+    change({ title: t.title || '', content: t.content || '' });
+    await flush();
+    const n = await updateNote(id, { tags: t.tags || note.tags || [], color: t.color || note.color || null });
+    if (n) setNote(n);
+    requestAnimationFrame(() => textRef.current?.focus());
+  };
+
   const saveAsTemplate = async () => {
     await flush();
     await createNote({ is_template: true, title: title, content, tags: note.tags || [], color: note.color || null });
@@ -472,6 +529,39 @@ export default function Editor() {
     change({ content: toggleTask(latest.current.content, offset) });
   };
 
+  // Tapping the preview switches to editing with the caret near the tapped word.
+  const editAtTap = (e) => {
+    if (readOnly || e.defaultPrevented) return;
+    if (e.target.closest('a, button, input, img, audio, video, .mermaid, pre, table, [role="button"]')) return;
+    if (window.getSelection()?.toString()) return; // the person is selecting text to copy
+    let caret = null;
+    let field = 'content';
+    if (e.target.closest('[data-field="title"]')) field = 'title';
+    const pos = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+    const range = !pos && document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const node = pos ? pos.offsetNode : range?.startContainer;
+    const offset = pos ? pos.offset : range?.startOffset;
+    const text = latest.current[field] || '';
+    if (node?.nodeType === 3 && node.textContent) {
+      const i = text.indexOf(node.textContent);
+      if (i >= 0) caret = i + (offset || 0);
+    }
+    caretRef.current = { field, caret: caret ?? text.length };
+    setPreview(false);
+  };
+  useEffect(() => {
+    if (preview || !caretRef.current) return;
+    const { field, caret } = caretRef.current;
+    caretRef.current = null;
+    requestAnimationFrame(() => {
+      const el = field === 'title' ? titleRef.current : textRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(caret, caret);
+      selRef.current = [caret, caret];
+    });
+  }, [preview]);
+
   const doDelete = async () => {
     latest.current.deleted = true;
     clearTimeout(saveTimer.current);
@@ -485,9 +575,15 @@ export default function Editor() {
     return (
       <>
         <TopBar title="" back />
-        <Typography sx={{ p: 4 }} align="center" color="text.secondary">
-          This note no longer exists.
-        </Typography>
+        <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
+          <Typography variant="h6">{missing === 'offline' ? "This note isn't on this device yet" : "Can't find this note"}</Typography>
+          <Typography variant="body2">
+            {missing === 'offline'
+              ? 'Connect to the internet and it will open once your notes sync.'
+              : 'It may have been deleted, or it was shared with you and then unshared.'}
+          </Typography>
+          <Button onClick={() => nav('/', { replace: true })}>Go to notes</Button>
+        </Stack>
       </>
     );
   }
@@ -525,20 +621,18 @@ export default function Editor() {
     { label: 'Italic', icon: <FormatItalic />, run: () => insert('_', '_', 'italic') },
     { label: 'Heading', icon: <Title />, run: () => linePrefix('## ') },
     { label: 'Bulleted list', icon: <FormatListBulleted />, run: () => linePrefix('- ') },
-    { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
     { label: 'Checklist', icon: <CheckBoxOutlined />, run: () => linePrefix('- [ ] ') },
+    { label: 'Link', icon: <LinkIcon />, run: () => insert('[', '](https://)', 'link text') },
+  ];
+  const insertItems = [
+    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+    { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
+    { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
+    { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
+    { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
+    { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
     { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> ') },
     { label: 'Code', icon: <Code />, run: () => insert('`', '`', 'code') },
-    { label: 'Link', icon: <LinkIcon />, run: () => insert('[', '](https://)', 'link text') },
-    {
-      label: 'Insert image',
-      icon: uploading ? <CircularProgress size={20} /> : <AddPhotoAlternateOutlined />,
-      run: () => fileRef.current?.click(),
-    },
-    { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
-    { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
-    { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
-    { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
   ];
 
   return (
@@ -552,12 +646,12 @@ export default function Editor() {
         ...(pane ? {} : { viewTransitionName: `note-${id}`, viewTransitionClass: 'note' }),
       }}
     >
-      <TopBar title="" back>
+      <TopBar title="" back bg={tint || "background.paper"}>
         {editors.length > 0 && (
           <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} here`}>
-            <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'grey.800' } }}>
+            <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
               {editors.map((e) => (
-                <Avatar key={e.user_id} sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }}>
+                <Avatar key={e.user_id} sx={{ bgcolor: 'accent.main', color: 'accent.contrastText' }}>
                   {(e.display_name || '?')[0].toUpperCase()}
                 </Avatar>
               ))}
@@ -584,7 +678,7 @@ export default function Editor() {
         {[
           !note.locked && ['people', isOwner ? 'Share with people' : 'People', <PersonAddAltOutlined key="i" />],
           !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
-          !readOnly && ['labels', 'Folder and labels', <LabelOutlined key="i" />],
+          !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
           !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
           !note.locked && ['share', 'Share link or text', <ShareOutlined key="i" />],
           !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
@@ -616,23 +710,21 @@ export default function Editor() {
       </Menu>
 
       <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: preview ? 4 : 10 }}>
-        {(note.folder || note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked) && (
+        {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked) && (
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
-            {note.is_template && <Chip size="small" color="primary" icon={<DashboardCustomizeOutlined />} label="Template" />}
+            {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
             {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
             {!isOwner && (
               <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
             )}
-            {note.folder && <Chip size="small" icon={<FolderOutlined />} label={note.folder} onClick={() => setDialog('labels')} />}
             {(note.tags || []).map((t) => (
-              <Chip key={t} size="small" icon={<LabelOutlined />} label={t} onClick={() => setDialog('labels')} />
+              <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t} onClick={() => !readOnly && setDialog('labels')} />
             ))}
             {note.reminder_at && (
               <Chip
                 size="small"
                 icon={<AlarmOutlined />}
                 label={new Date(note.reminder_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
-                color={new Date(note.reminder_at) < new Date() ? 'default' : 'primary'}
                 variant="outlined"
                 onClick={() => setDialog('reminder')}
                 onDelete={() => saveMeta({ reminder_at: null })}
@@ -642,8 +734,8 @@ export default function Editor() {
           </Stack>
         )}
         {preview ? (
-          <Box key="preview" className="anim-fade-in" onDoubleClick={() => !readOnly && setPreview(false)}>
-            <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
+          <Box key="preview" className="anim-fade-in" onClick={editAtTap} sx={{ cursor: readOnly ? 'auto' : 'text' }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }} data-field="title">
               {title || 'Untitled'}
             </Typography>
             {content ? (
@@ -651,20 +743,23 @@ export default function Editor() {
                 {content}
               </Markdown>
             ) : (
-              <Typography color="text.secondary">Empty note. Tap the pencil to start writing.</Typography>
+              <Typography color="text.secondary">Empty note. Tap here to start writing.</Typography>
             )}
           </Box>
         ) : (
           <Stack spacing={1} key="edit" className="anim-fade-in">
             <InputBase
+              inputRef={titleRef}
               placeholder="Title"
               value={title}
               onChange={(e) => change({ title: e.target.value })}
               sx={{ fontSize: 24, fontWeight: 600 }}
               inputProps={{ 'aria-label': 'Title' }}
             />
-            <InputBase
-              inputRef={textRef}
+            {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
+            <MarkdownField
+              ref={textRef}
+              styled={mdStyling}
               placeholder="Write in Markdown…"
               value={content}
               onChange={(e) => {
@@ -692,10 +787,8 @@ export default function Editor() {
                   uploadFiles(e.dataTransfer.files);
                 }
               }}
-              multiline
               minRows={12}
               autoFocus={!!loc.state?.isNew}
-              sx={{ fontSize: 16, lineHeight: 1.6, alignItems: 'flex-start', fontFamily: 'inherit' }}
               inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
             />
           </Stack>
@@ -710,6 +803,7 @@ export default function Editor() {
                 <Chip
                   key={b.id}
                   icon={<Link />}
+                  variant="outlined"
                   label={b.title || 'Untitled'}
                   onClick={async () => {
                     await flush();
@@ -751,7 +845,17 @@ export default function Editor() {
               )}
             </Stack>
           )}
-          <Stack direction="row" sx={{ overflowX: 'auto', px: 1, py: 0.5, maxWidth: 860, mx: 'auto' }}>
+          <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
+            <Tooltip title="Insert">
+              <IconButton
+                aria-label="Insert"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setInsertOpen(true)}
+                sx={{ bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }}
+              >
+                {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
+              </IconButton>
+            </Tooltip>
             {tools.map((t) => (
               <Tooltip key={t.label} title={t.label}>
                 <span>
@@ -759,7 +863,6 @@ export default function Editor() {
                     aria-label={t.label}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={t.run}
-                    disabled={t.label === 'Insert image' && uploading}
                   >
                     {t.icon}
                   </IconButton>
@@ -770,6 +873,7 @@ export default function Editor() {
         </Paper>
       )}
 
+      <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
       <input
         ref={fileRef}
         type="file"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Avatar,
@@ -20,6 +20,8 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import { Dialog, DialogActions, DialogTitle } from '@mui/material';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
@@ -55,9 +57,17 @@ function BarChart({ title, data, unit }) {
   const theme = useTheme();
   const [hover, setHover] = useState(null);
   const [table, setTable] = useState(false);
-  const W = 640;
+  // Draw at the real pixel width so axis text stays 12 px on phones instead of being scaled down.
+  const box = useRef(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    if (!box.current) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [table]);
   const H = 180;
-  const pad = { l: 28, r: 8, t: 12, b: 22 };
+  const pad = { l: 32, r: 8, t: 12, b: 26 };
   const max = Math.max(1, ...data.map((d) => d.count));
   const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
   const n = data.length || 1;
@@ -103,12 +113,12 @@ function BarChart({ title, data, unit }) {
           </Table>
         </Box>
       ) : (
-        <Box sx={{ position: 'relative' }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${title}: ${total} over the last 30 days`} onMouseLeave={() => setHover(null)}>
+        <Box ref={box} sx={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last 30 days`} onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={grid} strokeWidth="1" />
-                <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill={ink}>
+                <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill={ink}>
                   {t}
                 </text>
               </g>
@@ -142,7 +152,7 @@ function BarChart({ title, data, unit }) {
             })}
             {data.length > 0 &&
               [0, Math.floor((data.length - 1) / 2), data.length - 1].map((i) => (
-                <text key={i} x={pad.l + i * slot + slot / 2} y={H - 6} textAnchor="middle" fontSize="11" fill={ink}>
+                <text key={i} x={pad.l + i * slot + slot / 2} y={H - 6} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize="12" fill={ink}>
                   {shortDate(data[i].date)}
                 </text>
               ))}
@@ -230,9 +240,12 @@ function BackupCard() {
             {b.enabled === false ? 'Automatic backups are off' : `Schedule: ${b.schedule || 'nightly'}`} · Stored on {b.destination === 'local' ? 'this server only' : b.destination}
           </Typography>
           {b.destination === 'local' && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.
-            </Alert>
+            <Box sx={{ mt: 1, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
+              <InfoOutlined sx={{ color: 'primary.main', mt: '1px' }} fontSize="small" />
+              <Typography variant="body2" color="text.secondary">
+                Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.
+              </Typography>
+            </Box>
           )}
           {b.history?.length > 0 && (
             <Table size="small" sx={{ mt: 1 }}>
@@ -264,11 +277,89 @@ const ACTIVITY = {
   signup: 'signed up',
   login: 'signed in',
   note_created: 'created a note',
+  note_deleted: 'deleted a note',
   upload: 'uploaded a file',
   share: 'shared a note',
+  template_published: 'published a template',
 };
+const describe = (a) => ACTIVITY[a.type] || (a.type || '').replace(/_/g, ' ');
 
-export default function Dashboard() {
+function ActivityRow({ a }) {
+  return (
+    <ListItem disableGutters>
+      <ListItemAvatar>
+        <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: 'grey.500' }}>{(a.username || '?')[0].toUpperCase()}</Avatar>
+      </ListItemAvatar>
+      <ListItemText
+        primary={`@${a.username} ${describe(a)}`}
+        secondary={`${a.detail && a.type !== 'signup' ? `${a.detail} · ` : ''}${new Date(a.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`}
+        slotProps={{ secondary: { noWrap: true } }}
+      />
+    </ListItem>
+  );
+}
+
+function ActivityCard() {
+  const [items, setItems] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [all, setAll] = useState(null);
+  const [more, setMore] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    Api.activity(10, 0)
+      .then((r) => {
+        setItems(r.activity || []);
+        setTotal(r.total || 0);
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+  const loadMore = async () => {
+    const offset = all ? all.length : 0;
+    const r = await Api.activity(50, offset);
+    setAll([...(all || []), ...(r.activity || [])]);
+    setMore(!!r.has_more);
+  };
+  return (
+    <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
+          Recent activity
+        </Typography>
+        {total > 10 && (
+          <Button size="small" onClick={() => (all ? setAll(all) : loadMore())}>
+            View all
+          </Button>
+        )}
+      </Box>
+      {err && <Alert severity="warning">{err}</Alert>}
+      {!items && !err && <Skeleton variant="rounded" height={120} sx={{ borderRadius: '12px' }} />}
+      <List dense disablePadding>
+        {(items || []).map((a, i) => (
+          <ActivityRow key={i} a={a} />
+        ))}
+        {items && !items.length && (
+          <Typography variant="body2" color="text.secondary">
+            No activity yet.
+          </Typography>
+        )}
+      </List>
+      <Dialog open={!!all} onClose={() => setAll(null)} fullWidth maxWidth="sm" scroll="paper">
+        <DialogTitle>All activity</DialogTitle>
+        <List dense sx={{ px: 3, overflowY: 'auto' }}>
+          {(all || []).map((a, i) => (
+            <ActivityRow key={i} a={a} />
+          ))}
+        </List>
+        <DialogActions>
+          {more && <Button onClick={loadMore}>Load more</Button>}
+          <Button onClick={() => setAll(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+    </Paper>
+  );
+}
+
+export default function Dashboard({ embedded = false }) {
   const { user } = useAuth();
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
@@ -285,11 +376,13 @@ export default function Dashboard() {
 
   return (
     <>
-      <TopBar title="Dashboard">
-        <IconButton color="inherit" aria-label="Refresh" onClick={load}>
-          <Refresh />
-        </IconButton>
-      </TopBar>
+      {!embedded && (
+        <TopBar title="Dashboard">
+          <IconButton color="inherit" aria-label="Refresh" onClick={load}>
+            <Refresh />
+          </IconButton>
+        </TopBar>
+      )}
       <Box sx={{ p: 2, pb: 6, maxWidth: 900, mx: 'auto', display: 'grid', gap: 2 }}>
         {error && <Alert severity="warning">{error}</Alert>}
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
@@ -309,29 +402,7 @@ export default function Dashboard() {
             <BarChart title="New users" unit="Sign-ups" data={stats.signups_by_day || []} />
             <BarChart title="Notes created" unit="Notes" data={stats.notes_by_day || []} />
             <BackupCard />
-            <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
-                Recent activity
-              </Typography>
-              <List dense disablePadding>
-                {(stats.recent_activity || []).map((a, i) => (
-                  <ListItem key={i} disableGutters>
-                    <ListItemAvatar>
-                      <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: 'grey.500' }}>{(a.username || '?')[0].toUpperCase()}</Avatar>
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={`@${a.username} ${ACTIVITY[a.type] || a.type}${a.detail ? ` · ${a.detail}` : ''}`}
-                      secondary={new Date(a.at).toLocaleString()}
-                    />
-                  </ListItem>
-                ))}
-                {!(stats.recent_activity || []).length && (
-                  <Typography variant="body2" color="text.secondary">
-                    No activity yet.
-                  </Typography>
-                )}
-              </List>
-            </Paper>
+            <ActivityCard />
           </>
         ) : (
           !error && <Skeleton variant="rounded" height={220} sx={{ borderRadius: '16px' }} />

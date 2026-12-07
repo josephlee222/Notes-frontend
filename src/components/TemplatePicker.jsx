@@ -1,66 +1,98 @@
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogTitle,
-  List,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
-  ListSubheader,
-} from '@mui/material';
+import { AppBar, Box, Button, Card, CardActionArea, Dialog, DialogActions, DialogTitle, IconButton, Toolbar, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import Circle from '@mui/icons-material/Circle';
+import Close from '@mui/icons-material/Close';
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { BUILT_IN_TEMPLATES } from '../templates';
 import { noteColor } from '../notes';
+import Markdown from './Markdown';
+
+export function TemplateCard({ t, onClick }) {
+  const theme = useTheme();
+  const tint = noteColor(t.color, theme.palette.mode);
+  return (
+    <Card sx={{ breakInside: 'avoid', mb: 1.5, ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}) }}>
+      <CardActionArea onClick={onClick} sx={{ p: 1.75, display: 'block' }}>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+          {t.title || 'Untitled template'}
+        </Typography>
+        <Box
+          aria-hidden
+          sx={{
+            maxHeight: 132,
+            overflow: 'hidden',
+            pointerEvents: 'none',
+            fontSize: 13,
+            color: 'text.secondary',
+            maskImage: 'linear-gradient(#000 70%, transparent)',
+            '& h1, & h2, & h3': { fontSize: 14, my: 0.5 },
+            '& p, & ul, & ol': { my: 0.25 },
+            '& *': { fontSize: 'inherit !important' },
+          }}
+        >
+          <Markdown>{t.content || ''}</Markdown>
+        </Box>
+      </CardActionArea>
+    </Card>
+  );
+}
 
 export default function TemplatePicker({ open, onClose, onPick }) {
-  const mine = useNotes({ templates: true }) || [];
-  const theme = useTheme();
+  const mine = (useNotes({ templates: true }) || []).filter((t) => t.title || t.content);
   const nav = useNavigate();
-  const row = (t) => (
-    <ListItemButton key={t.id} onClick={() => onPick({ title: t.title, content: t.content, tags: t.tags, color: t.color })}>
-      <ListItemIcon sx={{ minWidth: 36 }}>
-        <Circle sx={{ color: noteColor(t.color, theme.palette.mode) || 'grey.400', fontSize: 18 }} />
-      </ListItemIcon>
-      <ListItemText primary={t.title || 'Untitled template'} secondary={(t.content || '').replace(/\s+/g, ' ').slice(0, 60)} slotProps={{ secondary: { noWrap: true } }} />
-    </ListItemButton>
-  );
+  const full = useMediaQuery('(max-width:599px)');
+  const pick = (t) => onPick({ title: t.title, content: t.content, tags: t.tags, color: t.color });
+  const section = (label, list) =>
+    list.length > 0 && (
+      <>
+        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', px: 0.5 }}>
+          {label}
+        </Typography>
+        <Box sx={{ columnCount: { xs: 2, sm: 2 }, columnGap: 1.5 }}>
+          {list.map((t) => (
+            <TemplateCard key={t.id} t={t} onClick={() => pick(t)} />
+          ))}
+        </Box>
+      </>
+    );
+  const browse = () => {
+    onClose();
+    nav('/templates?tab=browse');
+  };
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>New from template</DialogTitle>
-      <List sx={{ pt: 0 }}>
-        {mine.length > 0 && <ListSubheader disableSticky>Your templates</ListSubheader>}
-        {mine.map(row)}
-        <ListSubheader disableSticky>Built in</ListSubheader>
-        {BUILT_IN_TEMPLATES.map(row)}
-      </List>
-      <DialogActions>
-        <Button
-          color="inherit"
-          onClick={() => {
-            onClose();
-            nav('/marketplace');
-          }}
-        >
-          Browse more
-        </Button>
-        <Button
-          color="inherit"
-          sx={{ mr: 'auto' }}
-          onClick={() => {
-            onClose();
-            nav('/templates');
-          }}
-        >
-          Manage templates
-        </Button>
-        <Button color="inherit" onClick={onClose}>
-          Cancel
-        </Button>
-      </DialogActions>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={full}>
+      {full ? (
+        <AppBar position="sticky">
+          <Toolbar>
+            <IconButton edge="start" color="inherit" aria-label="Close" onClick={onClose}>
+              <Close />
+            </IconButton>
+            <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
+              Start from a template
+            </Typography>
+            <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
+              Browse
+            </Button>
+          </Toolbar>
+        </AppBar>
+      ) : (
+        <DialogTitle>Start from a template</DialogTitle>
+      )}
+      <Box sx={{ px: 2, pb: 2, overflowY: 'auto' }}>
+        {section('Your templates', mine)}
+        {section('Built in', BUILT_IN_TEMPLATES)}
+      </Box>
+      {!full && (
+        <DialogActions>
+          <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse} sx={{ mr: 'auto' }}>
+            Browse marketplace
+          </Button>
+          <Button color="inherit" onClick={onClose}>
+            Close
+          </Button>
+        </DialogActions>
+      )}
     </Dialog>
   );
 }

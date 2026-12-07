@@ -1,16 +1,26 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
 
+// Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
+// focus rings and selected tabs use a dark amber that passes WCAG contrast on light surfaces.
+export const AMBER_FILL = amber[600]; // #FFB300
+const AMBER_TEXT_LIGHT = '#8A5A00'; // 5.9:1 on white
+
 export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
+  const surface = dark ? grey[900] : grey[100];
+  const fill = { backgroundColor: AMBER_FILL, color: '#1f1a00' };
   return createTheme({
     palette: {
       mode,
-      primary: { main: amber[600], dark: amber[800], light: amber[300], contrastText: '#1f1a00' },
+      primary: dark
+        ? { main: AMBER_FILL, dark: amber[800], light: amber[300], contrastText: '#1f1a00' }
+        : { main: AMBER_TEXT_LIGHT, dark: '#6B4500', light: '#FFE082', contrastText: '#ffffff' },
+      accent: { main: AMBER_FILL, contrastText: '#1f1a00' },
+      primaryContainer: dark ? { main: '#4d3d10', contrastText: '#FFE082' } : { main: '#FFE082', contrastText: '#261900' },
       secondary: { main: grey[600] },
-      background: dark
-        ? { default: '#1c1c1c', paper: '#262626' }
-        : { default: grey[100], paper: '#ffffff' },
+      background: dark ? { default: '#1c1c1c', paper: '#262626' } : { default: grey[100], paper: '#ffffff' },
+      surface: { main: surface, scrolled: dark ? '#2a2a2a' : grey[200], search: dark ? '#2f2f2f' : '#e6e6e6' },
       grey,
     },
     shape: { borderRadius: 16 },
@@ -26,14 +36,36 @@ export function buildTheme(mode, reduced = false) {
       MuiAppBar: {
         defaultProps: { elevation: 0, color: 'default' },
         styleOverrides: {
-          root: { backgroundColor: dark ? grey[900] : grey[800], color: '#fff' },
+          root: { backgroundColor: surface, color: dark ? '#fff' : 'rgba(0,0,0,0.87)', transition: 'background-color 200ms linear' },
         },
+      },
+      // Android and Material ask for 48 px touch targets.
+      MuiIconButton: {
+        styleOverrides: { root: { minWidth: 48, minHeight: 48 }, sizeSmall: { minWidth: 40, minHeight: 40 } },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
-        styleOverrides: { root: { borderRadius: 20, paddingInline: 20 } },
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            borderRadius: 20,
+            paddingInline: 20,
+            minHeight: 40,
+            ...(ownerState.variant === 'contained' && ownerState.color === 'primary' && !dark
+              ? { ...fill, '&:hover': { backgroundColor: amber[700] } }
+              : {}),
+          }),
+        },
       },
-      MuiFab: { styleOverrides: { root: { borderRadius: 16, boxShadow: '0 3px 8px rgba(0,0,0,.25)' } } },
+      MuiFab: {
+        styleOverrides: {
+          root: ({ ownerState }) => ({
+            borderRadius: 16,
+            boxShadow: '0 3px 8px rgba(0,0,0,.25)',
+            ...(ownerState.color === 'primary' ? { ...fill, '&:hover': { backgroundColor: amber[700] } } : {}),
+          }),
+        },
+      },
+      MuiSnackbarContent: { styleOverrides: { action: { '& .MuiButton-root': { color: amber[400] } } } },
       MuiCard: {
         defaultProps: { elevation: 0 },
         styleOverrides: {
@@ -44,6 +76,7 @@ export function buildTheme(mode, reduced = false) {
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
       MuiDrawer: { styleOverrides: { paper: { borderTopRightRadius: 16, borderBottomRightRadius: 16 } } },
+      MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },
     },
   });
 }

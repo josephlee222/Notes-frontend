@@ -13,7 +13,6 @@ export async function createNote(init = {}) {
     pinned: false,
     deleted: false,
     tags: [],
-    folder: null,
     reminder_at: null,
     archived: false,
     color: null,
@@ -76,15 +75,105 @@ export async function listTrash() {
     .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at));
 }
 
-export function collectLabels(notes) {
-  const tags = new Map();
-  const folders = new Map();
-  for (const n of notes || []) {
-    for (const t of n.tags || []) tags.set(t, (tags.get(t) || 0) + 1);
-    if (n.folder) folders.set(n.folder, (folders.get(n.folder) || 0) + 1);
+// Labels are case-insensitive and can nest with "/" (e.g. "Work/Projects").
+export const labelKey = (t) => (t || '').trim().toLowerCase();
+
+export function addLabel(tags, label) {
+  const l = (label || '').trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!l) return tags || [];
+  const list = tags || [];
+  return list.some((t) => labelKey(t) === labelKey(l)) ? list : [...list, l];
+}
+
+export function dedupeLabels(tags) {
+  return (tags || []).reduce((acc, t) => addLabel(acc, t), []);
+}
+
+// True when a note has the label or one nested under it.
+export function hasLabel(note, label) {
+  const k = labelKey(label);
+  return (note.tags || []).some((t) => {
+    const tk = labelKey(t);
+    return tk === k || tk.startsWith(`${k}/`);
+  });
+}
+
+const extraKey = 'notes.extraLabels';
+export function getExtraLabels() {
+  try {
+    return JSON.parse(localStorage.getItem(extraKey) || '[]');
+  } catch {
+    return [];
   }
-  const sort = (m) => [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }));
-  return { tags: sort(tags), folders: sort(folders) };
+}
+export function setExtraLabels(list) {
+  localStorage.setItem(extraKey, JSON.stringify(dedupeLabels(list)));
+  emitNotesChanged();
+}
+
+// Returns labels as a flat, sorted list with depth, so the drawer can indent nested ones.
+export function collectLabels(notes) {
+  const map = new Map();
+  const touch = (name, add) => {
+    const parts = name.split('/').filter(Boolean);
+    for (let i = 1; i <= parts.length; i++) {
+      const path = parts.slice(0, i).join('/');
+      const k = labelKey(path);
+      const cur = map.get(k) || { name: path, count: 0, depth: i - 1, leaf: parts[i - 1] };
+      if (i === parts.length) cur.count += add;
+      map.set(k, cur);
+    }
+  };
+  for (const n of notes || []) for (const t of dedupeLabels(n.tags)) touch(t, 1);
+  for (const t of getExtraLabels()) touch(t, 0);
+  const tags = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return { tags };
+}
+
+// Rename a label (and anything nested under it) across all notes.
+export async function renameLabel(from, to) {
+  const fk = labelKey(from);
+  const all = await allNotes();
+  for (const n of all) {
+    if (n.permission === 'view' || !(n.tags || []).some((t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`))) continue;
+    const tags = dedupeLabels(
+      (n.tags || []).map((t) => (labelKey(t) === fk ? to : labelKey(t).startsWith(`${fk}/`) ? to + t.slice(from.length) : t)).filter(Boolean),
+    );
+    await updateNote(n.id, { tags });
+  }
+  setExtraLabels(getExtraLabels().map((t) => (labelKey(t) === fk ? to : t)).filter(Boolean));
+}
+
+export async function deleteLabel(label) {
+  const k = labelKey(label);
+  const all = await allNotes();
+  for (const n of all) {
+    if (n.permission === 'view' || !(n.tags || []).some((t) => labelKey(t) === k)) continue;
+    await updateNote(n.id, { tags: n.tags.filter((t) => labelKey(t) !== k) });
+  }
+  setExtraLabels(getExtraLabels().filter((t) => labelKey(t) !== k));
+}
+
+// Folders were merged into labels: move any folder onto the note's labels. Safe to run repeatedly.
+export async function migrateFolders() {
+  const all = await allNotes();
+  let n = 0;
+  for (const note of all) {
+    const dup = (note.tags || []).length !== dedupeLabels(note.tags).length;
+    if (!note.folder && !dup) continue;
+    if (note.permission === 'view') continue;
+    const tags = addLabel(dedupeLabels(note.tags), note.folder || '');
+    const existing = await db.getNote(note.id);
+    // Nudge updated_at by 1 ms so the server accepts it without moving the note to the top of the list.
+    const updated_at = new Date(Date.parse(existing.updated_at || 0) + 1).toISOString();
+    await db.putNote({ ...existing, tags, folder: null, updated_at, dirty: true });
+    n++;
+  }
+  if (n) {
+    emitNotesChanged();
+    scheduleSync(500);
+  }
+  return n;
 }
 
 export async function listTemplates() {

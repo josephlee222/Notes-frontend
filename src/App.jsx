@@ -22,14 +22,13 @@ import NavDrawer from './components/NavDrawer';
 import Login from './pages/Login';
 import NotesList from './pages/NotesList';
 import Editor from './pages/Editor';
-import Admin from './pages/Admin';
+import AdminHub from './pages/AdminHub';
+import NavRail, { RAIL_WIDTH } from './components/NavRail';
 import Settings from './pages/Settings';
 import Trash from './pages/Trash';
 import Templates from './pages/Templates';
 import Calendar from './pages/Calendar';
-import Marketplace from './pages/Marketplace';
 import NewNote from './pages/NewNote';
-import Dashboard from './pages/Dashboard';
 import SharedNote from './pages/SharedNote';
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
@@ -38,7 +37,8 @@ import { PaneContext } from './components/pane';
 import ShortcutsDialog from './components/ShortcutsDialog';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { createNote } from './notes';
-import { sync } from './sync';
+import { subscribeSync, sync } from './sync';
+import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 
 function EditorKeyed() {
@@ -50,7 +50,10 @@ function Shell({ themePref, setThemePref }) {
   const { user, logout } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
-  const wide = useMediaQuery('(min-width:900px)');
+  // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
+  const medium = useMediaQuery('(min-width:600px)');
+  const wide = useMediaQuery('(min-width:840px)');
+  const rail = !!user && medium && !loc.pathname.startsWith('/s/');
   const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
@@ -72,6 +75,12 @@ function Shell({ themePref, setThemePref }) {
   useEffect(() => {
     if (!user) return;
     sync();
+    let lastStatus = null;
+    const unsubSync = subscribeSync((st) => {
+      if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
+      lastStatus = st.status;
+    });
+    migrateFolders().catch(() => {});
     const onFocus = () => document.visibilityState === 'visible' && sync();
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', onFocus);
@@ -81,6 +90,7 @@ function Shell({ themePref, setThemePref }) {
     remind();
     const iv2 = setInterval(remind, 30000);
     return () => {
+      unsubSync();
       clearInterval(iv2);
       window.removeEventListener('online', sync);
       document.removeEventListener('visibilitychange', onFocus);
@@ -121,8 +131,8 @@ function Shell({ themePref, setThemePref }) {
   };
 
   const shell = useMemo(
-    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }) }),
-    [],
+    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail }),
+    [rail],
   );
 
   return (
@@ -135,10 +145,12 @@ function Shell({ themePref, setThemePref }) {
         <Login />
       ) : (
         <>
+          {rail && <NavRail onMenu={() => setDrawer(true)} wide={wide} />}
+          <Box sx={{ ml: rail ? `${RAIL_WIDTH}px` : 0 }}>
           {split ? (
             <PaneContext.Provider value={true}>
               <Box sx={{ display: 'flex', height: '100dvh', overflow: 'hidden' }}>
-                <Box id="list-pane" sx={{ width: { md: 380, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
+                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
                   <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
                 </Box>
                 <Box sx={{ flex: 1, overflowY: 'auto', position: 'relative' }} id="editor-pane">
@@ -165,13 +177,13 @@ function Shell({ themePref, setThemePref }) {
           <Routes>
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />
-            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin" element={<AdminHub />} />
             <Route path="/trash" element={<Trash />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/calendar" element={<Calendar />} />
-            <Route path="/marketplace" element={<Marketplace />} />
+            <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
             <Route path="/new" element={<NewNote />} />
-            <Route path="/admin/dashboard" element={<Dashboard />} />
+            <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
             <Route
               path="/settings"
               element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
@@ -180,8 +192,9 @@ function Shell({ themePref, setThemePref }) {
           </Routes>
           </Box>
           )}
+          </Box>
           <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
-          <NavDrawer open={drawer} onClose={() => setDrawer(false)} onLogout={requestLogout} />
+          <NavDrawer open={drawer} onClose={() => setDrawer(false)} />
         </>
       )}
       <Snackbar
@@ -255,7 +268,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#424242');
+    // The Android status bar blends into the surface-coloured top bar.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#f5f5f5');
   }, [mode]);
 
   return (

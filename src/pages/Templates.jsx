@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { AppBar, Tab, Tabs } from '@mui/material';
+import { useSearchParams } from 'react-router-dom';
+import Marketplace from './Marketplace';
+import Markdown from '../components/Markdown';
 import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Fab, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { Api } from '../api';
@@ -15,6 +19,8 @@ import { navTransition } from '../motion';
 
 export default function Templates() {
   const templates = useNotes({ templates: true });
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'browse' ? 'browse' : 'mine';
   const nav = useNavigate();
   const theme = useTheme();
   const { toast } = useShell();
@@ -32,10 +38,22 @@ export default function Templates() {
   const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   return (
     <>
-      <TopBar title="Templates" />
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
+        <TopBar title="Templates" />
+        <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
+          <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
+            <Tab value="mine" label="Mine" />
+            <Tab value="browse" label="Browse" />
+          </Tabs>
+        </AppBar>
+      </Box>
+      {tab === 'browse' ? (
+        <Marketplace embedded />
+      ) : (
+      <>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
-          Templates are starting points for new notes. Tap the small button above + on the notes screen to use one.
+          Templates are starting points for new notes. Start a new note and pick one under the title.
         </Typography>
         {templates?.length === 0 && (
           <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
@@ -57,9 +75,12 @@ export default function Templates() {
                     <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                       {t.title || 'Untitled template'}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {(t.content || '').replace(/\s+/g, ' ')}
-                    </Typography>
+                    <Box
+                      aria-hidden
+                      sx={{ maxHeight: 110, overflow: 'hidden', fontSize: 13, color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
+                    >
+                      <Markdown>{t.content || ''}</Markdown>
+                    </Box>
                   </CardContent>
                 </CardActionArea>
                 <CardActions sx={{ pt: 0, justifyContent: 'flex-end' }}>
@@ -117,6 +138,8 @@ export default function Templates() {
       >
         <Add fontSize="large" />
       </Fab>
+      </>
+      )}
     </>
   );
 }

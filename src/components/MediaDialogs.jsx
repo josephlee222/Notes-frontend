@@ -128,7 +128,7 @@ export function VoiceDialog({ open, onClose, onSave }) {
               <IconButton
                 aria-label={state === 'recording' ? 'Stop recording' : 'Start recording'}
                 onClick={state === 'recording' ? stop : start}
-                sx={{ position: 'absolute', inset: 8, bgcolor: 'primary.main', color: 'primary.contrastText', '&:hover': { bgcolor: 'primary.dark' } }}
+                sx={{ position: 'absolute', inset: 8, bgcolor: 'accent.main', color: 'accent.contrastText', '&:hover': { bgcolor: 'primary.dark', color: '#fff' } }}
               >
                 {state === 'recording' ? <Stop fontSize="large" /> : <Mic fontSize="large" />}
               </IconButton>

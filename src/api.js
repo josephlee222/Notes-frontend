@@ -84,6 +84,7 @@ export const Api = {
   presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST' }),
   getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
   stats: () => api('/api/admin/stats'),
+  activity: (limit = 10, offset = 0) => api(`/api/admin/activity?limit=${limit}&offset=${offset}`),
   marketplace: ({ q = '', category = '', sort = 'popular', page = 1 } = {}) =>
     api(`/api/marketplace?${new URLSearchParams({ q, category, sort, page: String(page), per_page: '30' })}`),
   myListings: () => api('/api/marketplace/mine'),

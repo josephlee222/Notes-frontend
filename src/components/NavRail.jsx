@@ -1,0 +1,101 @@
+import { Box, ButtonBase, Fab, IconButton, Tooltip, Typography } from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
+import Add from '@mui/icons-material/Add';
+import NotesOutlined from '@mui/icons-material/NotesOutlined';
+import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
+import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { isHere } from './NavDrawer';
+import { addLabel, createNote } from '../notes';
+
+export const RAIL_WIDTH = 80;
+
+const DESTINATIONS = [
+  { to: '/', label: 'Notes', icon: <NotesOutlined /> },
+  { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
+  { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
+  { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
+  { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
+  { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
+];
+
+// Material 3 navigation rail for tablets and desktops.
+export default function NavRail({ onMenu, wide }) {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const newNote = async () => {
+    const tag = new URLSearchParams(loc.search).get('tag');
+    const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
+    const keep = wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/')) ? loc.search : '';
+    nav(`/note/${n.id}${keep}`, { state: { isNew: true, note: n } });
+  };
+  const dest = (d) => {
+    const on = isHere(loc, d.to);
+    return (
+      <ButtonBase
+        key={d.to}
+        onClick={() => nav(d.to)}
+        aria-current={on ? 'page' : undefined}
+        sx={{ flexDirection: 'column', gap: 0.5, width: RAIL_WIDTH, py: 0.75, borderRadius: '16px' }}
+      >
+        <Box
+          sx={{
+            width: 56,
+            height: 32,
+            borderRadius: '16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: on ? 'primaryContainer.main' : 'transparent',
+            color: on ? 'primaryContainer.contrastText' : 'text.secondary',
+            transition: 'background-color 150ms',
+          }}
+        >
+          {d.icon}
+        </Box>
+        <Typography variant="caption" sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary' }}>
+          {d.label}
+        </Typography>
+      </ButtonBase>
+    );
+  };
+  return (
+    <Box
+      component="nav"
+      aria-label="Main"
+      sx={{
+        position: 'fixed',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: RAIL_WIDTH,
+        zIndex: 1100,
+        bgcolor: 'surface.main',
+        borderRight: 1,
+        borderColor: 'divider',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 0.5,
+        pt: 'calc(8px + env(safe-area-inset-top))',
+        overflowY: 'auto',
+      }}
+    >
+      <IconButton aria-label="Open menu" onClick={onMenu}>
+        <MenuIcon />
+      </IconButton>
+      <Tooltip title="New note" placement="right">
+        <Fab color="primary" aria-label="New note" onClick={newNote} sx={{ my: 1.5, boxShadow: 'none' }}>
+          <Add />
+        </Fab>
+      </Tooltip>
+      {DESTINATIONS.map(dest)}
+      <Box sx={{ flex: 1 }} />
+      <Box sx={{ pb: 2 }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
+    </Box>
+  );
+}

@@ -23,16 +23,26 @@ import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import SortIcon from '@mui/icons-material/Sort';
-import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
 import Check from '@mui/icons-material/Check';
-import TemplatePicker from '../components/TemplatePicker';
-import { AppBar, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Toolbar, Tooltip } from '@mui/material';
+import MenuIcon from '@mui/icons-material/Menu';
+import MoreVert from '@mui/icons-material/MoreVert';
+import CheckBox from '@mui/icons-material/CheckBox';
+import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
+import { Avatar } from '@mui/material';
+import { useScrolled } from '../components/TopBar';
+import { usePane } from '../components/pane';
+import { useAuth } from '../AuthContext';
+import { LabelsDialog } from '../components/NoteDialogs';
+import { toggleTask } from '../components/Markdown';
+import { previewLines } from '../preview';
+import { addLabel, hasLabel } from '../notes';
+import { AppBar, Toolbar, Tooltip } from '@mui/material';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
 import { ColorDialog } from '../components/MediaDialogs';
-import { NOTE_COLORS, collectLabels } from '../notes';
+import { NOTE_COLORS } from '../notes';
 
 const SWIPE_AT = 0.35;
 
@@ -64,7 +74,7 @@ function Highlight({ text, q }) {
   const re = new RegExp(`(${terms.join('|')})`, 'ig');
   return text.split(re).map((part, i) =>
     i % 2 ? (
-      <Box component="mark" key={i} sx={{ bgcolor: 'primary.light', color: 'inherit', borderRadius: '3px', px: 0.25 }}>
+      <Box component="mark" key={i} sx={{ bgcolor: '#FFE082', color: '#1f1a00', borderRadius: '3px', px: 0.25 }}>
         {part}
       </Box>
     ) : (
@@ -94,11 +104,17 @@ function fmt(iso) {
   return sameDay ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
 }
 
-function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active }) {
+// Material 3 assist chips for metadata: outlined, with an icon.
+const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
+
+function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask }) {
   const theme = useTheme();
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
-  const text = locked ? '' : snippet(plain(note.content), q);
+  // While searching, show the flat text around the match; otherwise keep the note's shape.
+  const text = locked || !q ? '' : snippet(plain(note.content), q);
+  const lines = locked || q ? [] : previewLines(note.content);
+  const canTick = !selecting && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
   const drag = useRef(null);
@@ -180,6 +196,32 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
 
   return (
     <Box sx={{ position: 'relative', breakInside: 'avoid', mb: 1.5 }}>
+      {selecting && (
+        <Box
+          sx={{
+            position: 'absolute',
+            // Laid out inside the card's column, then nudged over the corner (a negative top would spill into the previous column).
+            top: 0,
+            left: 0,
+            transform: 'translate(-6px, -6px)',
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            zIndex: 2,
+            pointerEvents: 'none',
+            boxShadow: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '2px solid',
+            borderColor: selected ? 'accent.main' : 'text.disabled',
+            bgcolor: selected ? 'accent.main' : 'background.paper',
+            color: 'accent.contrastText',
+          }}
+        >
+          {selected && <Check sx={{ fontSize: 16 }} />}
+        </Box>
+      )}
       {dx !== 0 && (
         <Box
           aria-hidden
@@ -227,28 +269,6 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
       }}
     >
       <CardActionArea onClick={onClick} onContextMenu={(e) => { e.preventDefault(); onLongPress(); }} aria-pressed={selecting ? !!selected : undefined}>
-        {selecting && (
-          <Box
-            sx={{
-              position: 'absolute',
-              top: 8,
-              right: 8,
-              width: 22,
-              height: 22,
-              borderRadius: '50%',
-              zIndex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '2px solid',
-              borderColor: selected ? 'primary.main' : 'text.disabled',
-              bgcolor: selected ? 'primary.main' : 'background.paper',
-              color: 'primary.contrastText',
-            }}
-          >
-            {selected && <Check sx={{ fontSize: 16 }} />}
-          </Box>
-        )}
         {img && <Box component="img" src={img} alt="" sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', display: 'block' }} />}
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
@@ -266,6 +286,60 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
             >
               <Highlight text={text} q={q} />
             </Typography>
+          )}
+          {lines.length > 0 && (
+            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2' }}>
+              {lines.map((l, i) =>
+                l.type === 'gap' ? (
+                  <Box key={i} sx={{ height: 6 }} />
+                ) : l.type === 'task' ? (
+                  <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, ml: '-6px' }}>
+                    <Box
+                      component="span"
+                      role="checkbox"
+                      aria-checked={l.checked}
+                      aria-label={l.text || 'Checklist item'}
+                      tabIndex={canTick ? 0 : -1}
+                      onPointerDown={(e) => canTick && e.stopPropagation()}
+                      onClick={(e) => {
+                        if (!canTick) return;
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onToggleTask(l.offset);
+                      }}
+                      onKeyDown={(e) => {
+                        if (canTick && (e.key === ' ' || e.key === 'Enter')) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onToggleTask(l.offset);
+                        }
+                      }}
+                      sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {} }}
+                    >
+                      {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
+                    </Box>
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { textDecoration: 'line-through', opacity: 0.7 } : {}) }}>
+                      {l.text}
+                    </Box>
+                  </Box>
+                ) : l.type === 'heading' ? (
+                  <Typography key={i} variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }} noWrap>
+                    {l.text}
+                  </Typography>
+                ) : l.type === 'bullet' ? (
+                  <Box key={i} sx={{ display: 'flex', gap: 0.75, pl: l.indent ? 1.5 : 0 }}>
+                    <span>{l.marker}</span>
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {l.text}
+                    </Box>
+                  </Box>
+                ) : (
+                  <Box key={i} sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {l.text}
+                  </Box>
+                ),
+              )}
+            </Box>
           )}
           {q && !locked && note.ocr_text && (() => {
             const first = q.split(/\s+/)[0].toLowerCase();
@@ -295,13 +369,14 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
               {note.reminder_at && (
                 <Chip
                   size="small"
+                  variant="outlined"
                   icon={<AlarmOutlined />}
                   label={new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  sx={{ height: 22, fontSize: 11 }}
+                  sx={metaChip}
                 />
               )}
               {(note.tags || []).slice(0, 3).map((t) => (
-                <Chip key={t} size="small" label={t} sx={{ height: 22, fontSize: 11 }} />
+                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').pop()} sx={metaChip} />
               ))}
             </Stack>
           )}
@@ -350,39 +425,80 @@ function useHideOnScroll() {
   return hidden;
 }
 
-function BulkLabelDialog({ open, onClose, onApply, labels }) {
-  const [tag, setTag] = useState('');
-  const [folder, setFolder] = useState('');
-  useEffect(() => {
-    if (open) {
-      setTag('');
-      setFolder('');
-    }
-  }, [open]);
+// Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
+function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar }) {
+  const { openDrawer } = useShell();
+  const pane = usePane();
+  const scrolled = useScrolled();
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Label or move</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Autocomplete freeSolo options={labels.tags.map((t) => t.name)} inputValue={tag} onInputChange={(_, v) => setTag(v)} renderInput={(p) => <TextField {...p} label="Add label" />} />
-          <Autocomplete
-            freeSolo
-            options={labels.folders.map((f) => f.name)}
-            inputValue={folder}
-            onInputChange={(_, v) => setFolder(v)}
-            renderInput={(p) => <TextField {...p} label="Move to folder" placeholder="Leave empty to keep" />}
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="contained" disabled={!tag.trim() && !folder.trim()} onClick={() => onApply({ tag: tag.trim(), folder: folder.trim() })}>
-          Apply
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <Box
+      component="header"
+      sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 1100,
+        px: 1.5,
+        pt: 'calc(8px + env(safe-area-inset-top))',
+        pb: 1,
+        bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
+        transition: 'background-color 200ms linear',
+        viewTransitionName: pane ? 'none' : 'appbar',
+      }}
+    >
+      <Box
+        role="search"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          height: 56,
+          borderRadius: '28px',
+          bgcolor: 'surface.search',
+          pl: 0.5,
+          pr: 0.5,
+          maxWidth: 1200 - 24,
+          mx: 'auto',
+        }}
+      >
+        {rail ? (
+          <SearchIcon sx={{ mx: 1.5, color: 'text.secondary' }} />
+        ) : (
+          <IconButton aria-label="Open menu" onClick={openDrawer}>
+            <MenuIcon />
+          </IconButton>
+        )}
+        <InputBase
+          inputRef={inputRef}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQ('');
+              e.currentTarget.querySelector('input')?.blur();
+            }
+          }}
+          placeholder="Search your notes"
+          sx={{ flex: 1, fontSize: 16, ml: 0.5 }}
+          inputProps={{ 'aria-label': 'Search your notes', type: 'search', enterKeyHint: 'search' }}
+        />
+        {q ? (
+          <IconButton aria-label="Clear search" onClick={() => setQ('')}>
+            <Close />
+          </IconButton>
+        ) : (
+          <>
+            <SyncIndicator />
+            {sortButton}
+          </>
+        )}
+        <Tooltip title="Account and settings">
+          <IconButton aria-label="Account and settings" onClick={onAvatar}>
+            <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: 'accent.main', color: 'accent.contrastText' }}>
+              {(user?.display_name || user?.username || '?')[0].toUpperCase()}
+            </Avatar>
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
   );
 }
 
@@ -396,25 +512,25 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [q, setQ] = useState('');
   const [params] = useSearchParams();
   const tag = params.get('tag');
-  const folder = params.get('folder');
   const view = params.get('view');
+  const { rail } = useShell();
+  const { user } = useAuth();
+  const [menuEl, setMenuEl] = useState(null);
   const reminders = view === 'reminders';
   const archiveView = view === 'archive';
   const sharedView = view === 'shared';
-  const heading =
-    tag || folder || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
+  const heading = tag || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
+  const mainView = !tag && !view;
   const [sort, setSortState] = useState(() => localStorage.getItem('notes.sort') || 'updated');
   const setSort = (v) => {
     localStorage.setItem('notes.sort', v);
     setSortState(v);
   };
   const [sortEl, setSortEl] = useState(null);
-  const [pickTemplate, setPickTemplate] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [bulkDialog, setBulkDialog] = useState(null);
   const selecting = selected.size > 0;
   const theme = useTheme();
-  const labels = useMemo(() => collectLabels(notes), [notes]);
   const toggleSel = (id) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -440,17 +556,16 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
     if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-    if (tag) list = list.filter((n) => (n.tags || []).includes(tag));
-    if (folder) list = list.filter((n) => n.folder === folder);
+    if (tag) list = list.filter((n) => hasLabel(n, tag));
     if (reminders)
       list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
-      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.folder || ''}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
+      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
-  }, [notes, q, tag, folder, reminders, archiveView, sharedView, sort]);
+  }, [notes, q, tag, reminders, archiveView, sharedView, sort]);
 
   const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
   const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
@@ -458,7 +573,7 @@ export default function NotesList({ pane = false, activeId = null }) {
 
   const newNote = async (fromTemplate) => {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
-    const n = await createNote({ ...base, ...(tag ? { tags: [...new Set([...(base.tags || []), tag])] } : {}), ...(folder ? { folder } : {}) });
+    const n = await createNote({ ...base, ...(tag ? { tags: addLabel(base.tags || [], tag) } : {}) });
     // The FAB expands into the new note.
     if (pane) {
       nav(`/note/${n.id}${location.search}`, { state: { isNew: true, note: n } });
@@ -473,8 +588,12 @@ export default function NotesList({ pane = false, activeId = null }) {
 
   const open = (n) =>
     pane ? nav(`/note/${n.id}${location.search}`, { state: { note: n } }) : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+  const searchRef = useRef(null);
   useEffect(() => {
-    const onSearch = () => setSearching(true);
+    const onSearch = () => {
+      setSearching(true);
+      requestAnimationFrame(() => searchRef.current?.focus());
+    };
     window.addEventListener('notes:search', onSearch);
     return () => window.removeEventListener('notes:search', onSearch);
   }, []);
@@ -508,6 +627,34 @@ export default function NotesList({ pane = false, activeId = null }) {
     toast(`${label} ${list.length} note${list.length === 1 ? '' : 's'}`, undo && { label: 'Undo', onClick: () => before.forEach((b) => undo(b)) });
   };
   const allPinned = selecting && selNotes().every((n) => n.pinned);
+  const sortButton = (
+    <>
+      <Tooltip title="Sort">
+        <IconButton color="inherit" aria-label="Sort" onClick={(e) => setSortEl(e.currentTarget)}>
+          <SortIcon />
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
+        {[
+          ['updated', 'Last edited'],
+          ['created', 'Date created'],
+          ['title', 'Title A to Z'],
+        ].map(([k, label]) => (
+          <MenuItem
+            key={k}
+            selected={sort === k}
+            onClick={() => {
+              setSort(k);
+              setSortEl(null);
+            }}
+          >
+            <ListItemIcon>{sort === k && <Check fontSize="small" />}</ListItemIcon>
+            {label}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
 
   const grid = (list) => (
     <Box sx={{ columnCount: pane ? 1 : { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
@@ -524,25 +671,21 @@ export default function NotesList({ pane = false, activeId = null }) {
           onLongPress={() => toggleSel(n.id)}
           onClick={() => (selecting ? toggleSel(n.id) : open(n))}
           onSwipe={(a) => onSwipe(n, a)}
+          onToggleTask={(offset) => updateNote(n.id, { content: toggleTask(n.content, offset) })}
         />
       ))}
     </Box>
   );
 
   const selectionBar = selecting && (
-    <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'grey.700' }}>
+    <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
       <Toolbar>
         <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
           <Close />
         </IconButton>
         <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
-          {selected.size}
+          {selected.size} selected
         </Typography>
-        <Tooltip title="Select all">
-          <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>
-            <SelectAll />
-          </IconButton>
-        </Tooltip>
         {!archiveView && (
           <Tooltip title={allPinned ? 'Unpin' : 'Pin'}>
             <IconButton
@@ -554,16 +697,6 @@ export default function NotesList({ pane = false, activeId = null }) {
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title="Colour">
-          <IconButton color="inherit" aria-label="Colour selected" onClick={() => setBulkDialog('color')}>
-            <PaletteOutlined />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title="Label or move">
-          <IconButton color="inherit" aria-label="Label selected" onClick={() => setBulkDialog('label')}>
-            <LabelOutlined />
-          </IconButton>
-        </Tooltip>
         <Tooltip title={archiveView ? 'Unarchive' : 'Archive'}>
           <IconButton
             color="inherit"
@@ -586,6 +719,23 @@ export default function NotesList({ pane = false, activeId = null }) {
             <DeleteOutlined />
           </IconButton>
         </Tooltip>
+        <IconButton color="inherit" edge="end" aria-label="More actions" onClick={(e) => setMenuEl(e.currentTarget)}>
+          <MoreVert />
+        </IconButton>
+        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+          <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('color'); }}>
+            <ListItemIcon><PaletteOutlined /></ListItemIcon>
+            Colour
+          </MenuItem>
+          <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('label'); }}>
+            <ListItemIcon><LabelOutlined /></ListItemIcon>
+            Add labels
+          </MenuItem>
+          <MenuItem onClick={() => { setMenuEl(null); setSelected(new Set(filtered.map((n) => n.id))); }}>
+            <ListItemIcon><SelectAll /></ListItemIcon>
+            Select all
+          </MenuItem>
+        </Menu>
       </Toolbar>
     </AppBar>
   );
@@ -604,66 +754,58 @@ export default function NotesList({ pane = false, activeId = null }) {
           bulk('Coloured', (n) => updateNote(n.id, { color }), (b) => updateNote(b.id, { color: b.color }));
         }}
       />
-      <BulkLabelDialog
+      <LabelsDialog
         open={bulkDialog === 'label'}
-        labels={labels}
+        note={null}
         onClose={() => setBulkDialog(null)}
-        onApply={({ tag, folder }) => {
+        onSave={({ tags }) => {
           setBulkDialog(null);
+          if (!tags.length) return;
           bulk(
-            'Updated',
-            (n) => updateNote(n.id, { ...(tag ? { tags: [...new Set([...(n.tags || []), tag])] } : {}), ...(folder ? { folder } : {}) }),
-            (b) => updateNote(b.id, { tags: b.tags, folder: b.folder }),
+            'Labelled',
+            (n) => updateNote(n.id, { tags: tags.reduce((acc, t) => addLabel(acc, t), n.tags || []) }),
+            (b) => updateNote(b.id, { tags: b.tags }),
           );
         }}
       />
-      {!selecting && (
-      <TopBar title={searching ? '' : heading}>
-        {searching ? (
-          <Box sx={{ position: 'absolute', left: 56, right: 144, display: 'flex' }}>
-            <InputBase
-              autoFocus
-              placeholder="Search notes"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              sx={{ color: 'inherit', flex: 1, fontSize: 18 }}
-            />
-          </Box>
-        ) : null}
-        <IconButton color="inherit" aria-label="Sort" onClick={(e) => setSortEl(e.currentTarget)}>
-          <SortIcon />
-        </IconButton>
-        <Menu anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
-          {[
-            ['updated', 'Last edited'],
-            ['created', 'Date created'],
-            ['title', 'Title A to Z'],
-          ].map(([k, label]) => (
-            <MenuItem
-              key={k}
-              selected={sort === k}
-              onClick={() => {
-                setSort(k);
-                setSortEl(null);
-              }}
-            >
-              <ListItemIcon>{sort === k && <Check fontSize="small" />}</ListItemIcon>
-              {label}
-            </MenuItem>
-          ))}
-        </Menu>
-        <IconButton
-          color="inherit"
-          aria-label={searching ? 'Close search' : 'Search'}
-          onClick={() => {
-            setSearching(!searching);
-            setQ('');
-          }}
-        >
-          {searching ? <Close /> : <SearchIcon />}
-        </IconButton>
-        <SyncIndicator />
-      </TopBar>
+      {!selecting && mainView && (
+        <SearchHeader
+          inputRef={searchRef}
+          q={q}
+          setQ={setQ}
+          rail={rail}
+          sortButton={sortButton}
+          user={user}
+          onAvatar={() => nav('/settings')}
+        />
+      )}
+      {!selecting && !mainView && (
+        <TopBar title={searching ? '' : heading}>
+          {searching ? (
+            <Box sx={{ position: 'absolute', left: rail ? 16 : 64, right: 144, display: 'flex' }}>
+              <InputBase
+                autoFocus
+                placeholder={`Search ${heading.toLowerCase() === 'notes' ? 'notes' : heading}`}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                sx={{ color: 'inherit', flex: 1, fontSize: 18 }}
+                inputProps={{ 'aria-label': 'Search' }}
+              />
+            </Box>
+          ) : null}
+          <IconButton
+            color="inherit"
+            aria-label={searching ? 'Close search' : 'Search'}
+            onClick={() => {
+              setSearching(!searching);
+              setQ('');
+            }}
+          >
+            {searching ? <Close /> : <SearchIcon />}
+          </IconButton>
+          {sortButton}
+          <SyncIndicator />
+        </TopBar>
       )}
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
         {notes && total > 0 && filtered.length === 0 && !q && (
@@ -705,6 +847,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         )}
         {grid(others)}
       </Box>
+      {!rail && (
       <Fab
         ref={fabRef}
         color="primary"
@@ -723,31 +866,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       >
         <Add fontSize="large" />
       </Fab>
-      <Fab
-        size="small"
-        aria-label="New from template"
-        onClick={() => setPickTemplate(true)}
-        sx={{
-          position: pane ? 'sticky' : 'fixed',
-          ...(pane ? { float: 'right', mr: 1, mb: 3.5, bottom: 28 } : { right: 32, bottom: 'calc(100px + env(safe-area-inset-bottom))' }),
-          bgcolor: 'background.paper',
-          color: 'text.primary',
-          transform: fabHidden || selecting ? 'translateY(calc(100% + 120px)) scale(0.6)' : 'none',
-          opacity: fabHidden || selecting ? 0 : 1,
-          transition: 'transform 250ms cubic-bezier(0.2,0,0,1), opacity 200ms linear',
-          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-        }}
-      >
-        <DashboardCustomizeOutlined fontSize="small" />
-      </Fab>
-      <TemplatePicker
-        open={pickTemplate}
-        onClose={() => setPickTemplate(false)}
-        onPick={(t) => {
-          setPickTemplate(false);
-          newNote(t);
-        }}
-      />
+      )}
     </>
   );
 }

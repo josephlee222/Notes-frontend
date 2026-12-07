@@ -1,15 +1,39 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  AppBar,
+  Avatar,
   Box,
   Button,
-  Paper,
+  IconButton,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Radio,
+  RadioGroup,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
+  Toolbar,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
+import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
+import LockOutlined from '@mui/icons-material/LockOutlined';
+import StorageOutlined from '@mui/icons-material/StorageOutlined';
+import PersonOutlined from '@mui/icons-material/PersonOutlined';
+import PasswordOutlined from '@mui/icons-material/PasswordOutlined';
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
+import { usePref } from '../prefs';
+import { hasPin } from '../lock';
 import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
@@ -27,14 +51,54 @@ import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
 import { API_BASE } from '../config';
 
-function Section({ title, children }) {
+function Header({ children }) {
   return (
-    <Paper variant="outlined" sx={{ p: 2.5, borderRadius: '16px' }}>
-      <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-        {title}
-      </Typography>
+    <ListSubheader disableSticky sx={{ bgcolor: 'transparent', color: 'primary.main', fontWeight: 600, lineHeight: '40px', mt: 1.5, px: 2 }}>
       {children}
-    </Paper>
+    </ListSubheader>
+  );
+}
+
+function Row({ icon, primary, secondary, onClick, end, disabled }) {
+  return (
+    <ListItemButton onClick={onClick} disabled={disabled} sx={{ borderRadius: 0, minHeight: 56, py: 1.25, px: 2 }}>
+      <ListItemIcon>{icon}</ListItemIcon>
+      <ListItemText primary={primary} secondary={secondary} />
+      {end}
+    </ListItemButton>
+  );
+}
+
+// A settings sub-page: full screen on phones, a dialog on larger screens.
+function SubPage({ open, title, onClose, children, actions, small }) {
+  const phone = useMediaQuery('(max-width:599px)');
+  const full = phone && !small;
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full}>
+      {full ? (
+        <AppBar position="sticky">
+          <Toolbar>
+            <IconButton edge="start" color="inherit" aria-label="Back" onClick={onClose}>
+              <ArrowBack />
+            </IconButton>
+            <Typography variant="h6" sx={{ ml: 1, flex: 1 }}>
+              {title}
+            </Typography>
+          </Toolbar>
+        </AppBar>
+      ) : (
+        <DialogTitle>{title}</DialogTitle>
+      )}
+      <DialogContent sx={full ? { pt: 2 } : undefined}>{children}</DialogContent>
+      {(actions || !full) && (
+        <DialogActions>
+          <Button color="inherit" onClick={onClose}>
+            {actions ? 'Cancel' : 'Close'}
+          </Button>
+          {actions}
+        </DialogActions>
+      )}
+    </Dialog>
   );
 }
 
@@ -57,6 +121,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const [delPw, setDelPw] = useState('');
   const [delError, setDelError] = useState('');
   const importRef = useRef(null);
+  const [openIn, setOpenIn] = usePref('openIn');
+  const [mdStyling, setMdStyling] = usePref('mdStyling');
 
   useEffect(() => {
     pushState().then(setPush);
@@ -126,14 +192,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setPwError('');
     if (pw.next !== pw.confirm) {
       setPwError('New passwords do not match');
-      return;
+      return false;
     }
     try {
       await Api.updateMe({ current_password: pw.current, new_password: pw.next });
       setPw({ current: '', next: '', confirm: '' });
       toast('Password changed');
+      return true;
     } catch (err) {
       setPwError(err.message);
+      return false;
     }
   };
 
@@ -145,96 +213,82 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
+  const [page, setPage] = useState(null); // 'theme' | 'profile' | 'password' | 'lock' | 'openIn'
+  const close = () => setPage(null);
+  const themeLabel = { system: 'System default', light: 'Light', dark: 'Dark' }[themePref];
+
   return (
     <>
       <TopBar title="Settings" />
-      <Stack spacing={2} sx={{ p: 2, pb: 6, maxWidth: 640, mx: 'auto' }}>
-        <Section title="Appearance">
-          <ToggleButtonGroup
-            exclusive
-            fullWidth
-            value={themePref}
-            onChange={(_, v) => v && setThemePref(v)}
-            color="primary"
-          >
-            <ToggleButton value="system">System</ToggleButton>
-            <ToggleButton value="light">Light</ToggleButton>
-            <ToggleButton value="dark">Dark</ToggleButton>
-          </ToggleButtonGroup>
-        </Section>
+      <Box sx={{ pb: 6, maxWidth: 640, mx: 'auto' }}>
+        <List disablePadding>
+          <ListItemButton onClick={() => setPage('profile')} sx={{ py: 2, borderRadius: 0 }}>
+            <ListItemAvatar>
+              <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
+                {(user?.display_name || user?.username || '?')[0].toUpperCase()}
+              </Avatar>
+            </ListItemAvatar>
+            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ' · Admin' : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
+            <ChevronRight color="action" />
+          </ListItemButton>
 
-        {canInstall && (
-          <Section title="Install app">
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Add Cloud Notepad to your home screen. It works offline too.
-            </Typography>
-            <Button variant="contained" startIcon={<InstallMobile />} onClick={install}>
-              Install
-            </Button>
-          </Section>
-        )}
+          {canInstall && (
+            <Row icon={<InstallMobile />} primary="Install app" secondary="Add Cloud Notepad to your home screen. It works offline too." onClick={install} />
+          )}
 
-        <Section title="Notifications">
-          <FormControlLabel
-            control={
-              <Switch
-                checked={push === 'subscribed'}
-                disabled={push === 'unsupported' || push === 'denied' || !online}
-                onChange={(e) => togglePush(e.target.checked)}
-              />
-            }
-            label={
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <NotificationsActiveOutlined fontSize="small" />
-                <span>Reminder notifications on this device</span>
-              </Stack>
-            }
+          <Header>General</Header>
+          <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
+          <Row icon={<EditNoteOutlined />} primary="Open notes in" secondary={openIn === 'preview' ? 'Reading view' : 'Editing'} onClick={() => setPage('openIn')} />
+          <Row
+            icon={<FormatColorTextOutlined />}
+            primary="Format Markdown while editing"
+            secondary="Dim symbols like ## and |, and make headings stand out"
+            onClick={() => setMdStyling(!mdStyling)}
+            end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Format Markdown while editing' } }} />}
           />
-          {push === 'denied' && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Notifications are blocked. Allow them for this site in your browser settings.
-            </Typography>
-          )}
-          {push === 'unsupported' && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              This browser doesn't support push notifications. On iPhone, add the app to your home screen first.
-            </Typography>
-          )}
-        </Section>
+          <Row
+            icon={<NotificationsActiveOutlined />}
+            primary="Reminder notifications"
+            secondary={
+              push === 'denied'
+                ? 'Blocked. Allow notifications for this site in your browser settings.'
+                : push === 'unsupported'
+                  ? "Not supported here. On iPhone, add the app to your home screen first."
+                  : 'On this device'
+            }
+            disabled={push === 'unsupported' || push === 'denied' || !online}
+            onClick={() => togglePush(push !== 'subscribed')}
+            end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': 'Reminder notifications' } }} />}
+          />
 
-        <Section title="Note lock">
-          <LockSettings online={online} />
-        </Section>
+          <Header>Security</Header>
+          <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? 'PIN set · locked notes are encrypted' : 'Set a PIN to lock and encrypt notes'} onClick={() => setPage('lock')} />
 
-        <Section title="Storage">
-          <Typography variant="body2" sx={{ mb: 1 }}>
-            {formatBytes(used)} used{quota != null ? ` of ${formatBytes(quota)}` : ' · no limit'}
-          </Typography>
-          {quota != null && (
-            <LinearProgress
-              variant="determinate"
-              value={Math.min(100, (used / Math.max(quota, 1)) * 100)}
-              color={used / quota > 0.9 ? 'error' : 'primary'}
-              sx={{ height: 8, borderRadius: '4px' }}
+          <Header>Storage and data</Header>
+          <ListItem sx={{ py: 1.25, px: 2 }}>
+            <ListItemIcon>
+              <StorageOutlined />
+            </ListItemIcon>
+            <ListItemText
+              primary="Storage"
+              secondary={
+                <>
+                  {formatBytes(used)} used{quota != null ? ` of ${formatBytes(quota)}` : ' · No limit'}. Uploaded images count toward it.
+                  {quota != null && (
+                    <LinearProgress
+                      component="span"
+                      variant="determinate"
+                      value={Math.min(100, (used / Math.max(quota, 1)) * 100)}
+                      color={used / quota > 0.9 ? 'error' : 'primary'}
+                      sx={{ display: 'block', height: 6, borderRadius: '3px', mt: 1 }}
+                    />
+                  )}
+                </>
+              }
             />
-          )}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            Uploaded images count toward your storage.
-          </Typography>
-        </Section>
-
-        <Section title="Backup">
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Export all notes as Markdown files in a zip, or import .md files or a zip.
-          </Typography>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-            <Button variant="contained" startIcon={<FileDownloadOutlined />} onClick={doExport}>
-              Export
-            </Button>
-            <Button variant="outlined" color="inherit" startIcon={<FileUploadOutlined />} onClick={() => importRef.current?.click()}>
-              Import
-            </Button>
-          </Stack>
+          </ListItem>
+          <Row icon={<FileDownloadOutlined />} primary="Export notes" secondary="Download all notes as Markdown files in a zip" onClick={doExport} />
+          <Row icon={<FileUploadOutlined />} primary="Import notes" secondary="Add .md files or a zip of them" onClick={() => importRef.current?.click()} />
           <input
             ref={importRef}
             type="file"
@@ -246,44 +300,66 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               e.target.value = '';
             }}
           />
-        </Section>
 
-        <Section title="Profile">
-          <Stack spacing={2}>
+          <Header>Account</Header>
+          <Row icon={<PersonOutlined />} primary="Profile" secondary="Display name" onClick={() => setPage('profile')} />
+          <Row icon={<PasswordOutlined />} primary="Change password" onClick={() => setPage('password')} disabled={!online} />
+          <Row icon={<LogoutOutlined />} primary="Sign out" onClick={() => onLogout()} />
+          <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>Delete account</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
+        </List>
+
+        <SubPage open={page === 'theme'} title="Theme" onClose={close} small>
+          <RadioGroup value={themePref} onChange={(e) => { setThemePref(e.target.value); close(); }} sx={{ px: 1 }}>
+            {['system', 'light', 'dark'].map((v) => (
+              <FormControlLabel key={v} value={v} control={<Radio />} label={{ system: 'System default', light: 'Light', dark: 'Dark' }[v]} sx={{ minHeight: 48 }} />
+            ))}
+          </RadioGroup>
+        </SubPage>
+
+        <SubPage open={page === 'openIn'} title="Open notes in" onClose={close} small>
+          <RadioGroup value={openIn} onChange={(e) => { setOpenIn(e.target.value); close(); }} sx={{ px: 1 }}>
+            <FormControlLabel value="edit" control={<Radio />} label="Editing, ready to type" sx={{ minHeight: 48 }} />
+            <FormControlLabel value="preview" control={<Radio />} label="Reading view (tap text to edit)" sx={{ minHeight: 48 }} />
+          </RadioGroup>
+        </SubPage>
+
+        <SubPage open={page === 'lock'} title="Note lock" onClose={close}>
+          <LockSettings online={online} />
+        </SubPage>
+
+        <SubPage
+          open={page === 'profile'}
+          title="Profile"
+          onClose={close}
+          actions={
+            <Button variant="contained" onClick={async () => { await saveProfile(); close(); }} disabled={!online}>
+              Save
+            </Button>
+          }
+        >
+          <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField label="Username" value={user?.username || ''} disabled />
             <TextField label="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-            <Box>
-              <Button variant="contained" onClick={saveProfile} disabled={!online}>
-                Save
-              </Button>
-            </Box>
           </Stack>
-        </Section>
+        </SubPage>
 
-        <Section title="Change password">
-          <Stack spacing={2} component="form" onSubmit={changePw}>
+        <SubPage
+          open={page === 'password'}
+          title="Change password"
+          onClose={close}
+          actions={
+            <Button type="submit" form="pw-form" variant="contained" disabled={!online}>
+              Change password
+            </Button>
+          }
+        >
+          <Stack spacing={2} component="form" id="pw-form" onSubmit={async (e) => { if (await changePw(e)) close(); }} sx={{ pt: 1 }}>
             {pwError && <Alert severity="error">{pwError}</Alert>}
             <TextField label="Current password" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
             <TextField label="New password" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />
             <TextField label="Confirm new password" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
-            <Box>
-              <Button type="submit" variant="contained" disabled={!online}>
-                Change password
-              </Button>
-            </Box>
           </Stack>
-        </Section>
-
-        <Section title="Account">
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-            <Button variant="outlined" color="inherit" onClick={() => onLogout()}>
-              Sign out
-            </Button>
-            <Button color="error" onClick={() => setDelOpen(true)} disabled={!online}>
-              Delete account
-            </Button>
-          </Stack>
-        </Section>
+        </SubPage>
 
         <Dialog open={delOpen} onClose={() => setDelOpen(false)} fullWidth maxWidth="xs">
           <DialogTitle>Delete your account?</DialogTitle>
@@ -304,10 +380,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           </DialogActions>
         </Dialog>
 
-        <Typography variant="caption" color="text.disabled" align="center">
+        <Typography variant="caption" color="text.disabled" align="center" sx={{ display: 'block', mt: 3 }}>
           Cloud Notepad · API {API_BASE}
         </Typography>
-      </Stack>
+      </Box>
     </>
   );
 }
