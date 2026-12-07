@@ -19,6 +19,23 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         categories: ['productivity'],
+        shortcuts: [
+          { name: 'New note', short_name: 'Note', url: '/new', icons: [{ src: 'shortcut-note.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'New checklist', short_name: 'Checklist', url: '/new?type=checklist', icons: [{ src: 'shortcut-checklist.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Voice note', short_name: 'Voice', url: '/new?type=voice', icons: [{ src: 'shortcut-voice.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Search notes', short_name: 'Search', url: '/?search=1', icons: [{ src: 'shortcut-search.png', sizes: '96x96', type: 'image/png' }] },
+        ],
+        share_target: {
+          action: '/share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [{ name: 'files', accept: ['image/*', 'audio/*', 'text/plain', 'text/markdown', '.md', '.txt'] }],
+          },
+        },
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -30,7 +47,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         importScripts: ['/push-sw.js'],
-        navigateFallbackDenylist: [/^\/uploads\//],
+        navigateFallbackDenylist: [/^\/uploads\//, /^\/share-target/],
         runtimeCaching: [
           {
             // Uploaded images, so they still show offline once seen.

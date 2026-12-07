@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { listNotes, listTrash } from './notes';
+import { listNotes, listTemplates, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
 import { listTransition } from './motion';
 
 const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}`).join(',');
 
-export function useNotes({ trash = false, animate = false } = {}) {
+export function useNotes({ trash = false, templates = false, animate = false } = {}) {
   const [notes, setNotes] = useState(null);
   useEffect(() => {
     let alive = true;
     let last = null;
     let first = true;
     const load = () =>
-      (trash ? listTrash() : listNotes()).then((n) => {
+      (trash ? listTrash() : templates ? listTemplates() : listNotes()).then((n) => {
         if (!alive) return;
         const s = sig(n);
         // Animate only when notes were added, removed or reordered.
@@ -27,7 +27,7 @@ export function useNotes({ trash = false, animate = false } = {}) {
       alive = false;
       off();
     };
-  }, [trash, animate]);
+  }, [trash, templates, animate]);
   return notes;
 }
 

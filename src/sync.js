@@ -36,6 +36,10 @@ function toPayload(n) {
     tags: n.tags || [],
     folder: n.folder || null,
     reminder_at: n.reminder_at || null,
+    archived: !!n.archived,
+    color: n.color || null,
+    is_template: !!n.is_template,
+    locked: !!n.locked,
     created_at: n.created_at,
     updated_at: n.updated_at,
   };
@@ -55,6 +59,10 @@ async function runSync() {
   try {
     const dirty = await db.getDirtyNotes();
     for (const n of dirty) {
+      if (n.permission === 'view') {
+        await db.putNote({ ...n, dirty: false });
+        continue;
+      }
       if (n.purge) {
         await Api.purgeNote(n.id).catch((e) => {
           if (e.status !== 404) throw e;

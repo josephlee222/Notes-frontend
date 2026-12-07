@@ -16,13 +16,23 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import SyncIndicator from '../components/SyncIndicator';
 import { useNotes } from '../hooks';
-import { createNote } from '../notes';
+import { createNote, noteColor } from '../notes';
+import { useTheme } from '@mui/material/styles';
+import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
+import LockOutlined from '@mui/icons-material/LockOutlined';
+import PeopleOutline from '@mui/icons-material/PeopleOutlined';
+import SortIcon from '@mui/icons-material/Sort';
+import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
+import { ListItemIcon, Menu, MenuItem } from '@mui/material';
+import Check from '@mui/icons-material/Check';
+import TemplatePicker from '../components/TemplatePicker';
 
 const SWIPE_AT = 0.35;
 
 function plain(md) {
   return (md || '')
-    .replace(/!\[[^\]]*]\([^)]*\)/g, '🖼 ')
+    .replace(/!\[[^\]]*]\(([^)]*)\)/g, (_, u) => (/\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i.test(u) ? '🎤 ' : '🖼 '))
     .replace(/^\s*[-*]\s+\[( |x)]\s*/gim, (_, c) => (c === ' ' ? '☐ ' : '☑ '))
     .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
     .replace(/[#>*_`~-]+/g, ' ')
@@ -30,9 +40,39 @@ function plain(md) {
     .trim();
 }
 
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function Highlight({ text, q }) {
+  if (!q) return text;
+  const terms = q.split(/\s+/).filter(Boolean).map(escapeRe);
+  if (!terms.length) return text;
+  const re = new RegExp(`(${terms.join('|')})`, 'ig');
+  return text.split(re).map((part, i) =>
+    i % 2 ? (
+      <Box component="mark" key={i} sx={{ bgcolor: 'primary.light', color: 'inherit', borderRadius: '3px', px: 0.25 }}>
+        {part}
+      </Box>
+    ) : (
+      part
+    ),
+  );
+}
+
+// When searching, show the part of the note around the first match.
+function snippet(text, q) {
+  if (!q) return text;
+  const first = q.split(/\s+/).filter(Boolean)[0];
+  const i = first ? text.toLowerCase().indexOf(first.toLowerCase()) : -1;
+  return i > 60 ? '…' + text.slice(i - 40) : text;
+}
+
 function firstImage(md) {
-  const m = /!\[[^\]]*]\(([^)\s]+)/.exec(md || '');
-  return m ? m[1] : null;
+  const re = /!\[[^\]]*]\(([^)\s]+)/g;
+  let m;
+  while ((m = re.exec(md || ''))) if (!/\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i.test(m[1])) return m[1];
+  return null;
 }
 
 function fmt(iso) {
@@ -41,9 +81,12 @@ function fmt(iso) {
   return sameDay ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
 }
 
-function NoteCard({ note, onClick, onSwipe, named }) {
-  const img = firstImage(note.content);
-  const text = plain(note.content);
+function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
+  const theme = useTheme();
+  const locked = note.locked;
+  const img = locked ? null : firstImage(note.content);
+  const text = locked ? '' : snippet(plain(note.content), q);
+  const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
   const drag = useRef(null);
   const [dx, setDx] = useState(0);
@@ -84,7 +127,7 @@ function NoteCard({ note, onClick, onSwipe, named }) {
       setLeaving(dir);
       setDx(dir * (w + 40));
       setTimeout(() => {
-        onSwipe(dir > 0 ? 'pin' : 'trash');
+        onSwipe(dir > 0 ? 'pin' : 'archive');
         setLeaving(0);
         setSettling(false);
         setDx(0);
@@ -116,14 +159,17 @@ function NoteCard({ note, onClick, onSwipe, named }) {
             justifyContent: pinSide ? 'flex-start' : 'flex-end',
             px: 2.5,
             bgcolor: pinSide ? 'primary.main' : 'grey.700',
+            ...(archiveView && pinSide ? { opacity: 0 } : {}),
             color: pinSide ? 'primary.contrastText' : '#fff',
             opacity: 0.35 + progress * 0.65,
           }}
         >
           {pinSide ? (
             note.pinned ? <PushPinOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} /> : <PushPin sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
+          ) : archiveView ? (
+            <UnarchiveOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
           ) : (
-            <DeleteOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
+            <ArchiveOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
           )}
         </Box>
       )}
@@ -136,6 +182,7 @@ function NoteCard({ note, onClick, onSwipe, named }) {
       sx={{
         position: 'relative',
         touchAction: 'pan-y',
+        ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
         transform: dx ? `translateX(${dx}px)` : undefined,
         opacity: leaving ? 0 : 1,
         transition: settling ? 'transform 200ms cubic-bezier(0.2,0,0,1), opacity 180ms linear' : 'none',
@@ -150,8 +197,9 @@ function NoteCard({ note, onClick, onSwipe, named }) {
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, lineHeight: 1.3 }}>
-              {note.title || (text ? '' : 'Untitled')}
+              <Highlight text={note.title || (text || locked ? '' : 'Untitled')} q={q} />
             </Typography>
+            {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
             {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
           </Stack>
           {text && (
@@ -160,7 +208,19 @@ function NoteCard({ note, onClick, onSwipe, named }) {
               color="text.secondary"
               sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
             >
-              {text}
+              <Highlight text={text} q={q} />
+            </Typography>
+          )}
+          {locked && (
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, color: 'text.secondary' }}>
+              <LockOutlined fontSize="small" />
+              <Typography variant="body2">Locked</Typography>
+            </Stack>
+          )}
+          {note.permission && note.permission !== 'owner' && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              Shared by {note.owner_name}
+              {note.permission === 'view' ? ' · view only' : ''}
             </Typography>
           )}
           {(note.tags?.length > 0 || note.reminder_at) && (
@@ -229,35 +289,56 @@ export default function NotesList() {
   const fabHidden = useHideOnScroll();
   const fabRef = useRef(null);
   const nav = useNavigate();
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(() => new URLSearchParams(location.search).get('search') === '1');
   const [q, setQ] = useState('');
   const [params] = useSearchParams();
   const tag = params.get('tag');
   const folder = params.get('folder');
-  const reminders = params.get('view') === 'reminders';
-  const heading = tag || folder || (reminders ? 'Reminders' : 'Notes');
+  const view = params.get('view');
+  const reminders = view === 'reminders';
+  const archiveView = view === 'archive';
+  const sharedView = view === 'shared';
+  const heading =
+    tag || folder || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
+  const [sort, setSortState] = useState(() => localStorage.getItem('notes.sort') || 'updated');
+  const setSort = (v) => {
+    localStorage.setItem('notes.sort', v);
+    setSortState(v);
+  };
+  const [sortEl, setSortEl] = useState(null);
+  const [pickTemplate, setPickTemplate] = useState(false);
 
   const filtered = useMemo(() => {
     if (!notes) return [];
     // Blank notes only exist while being written; they're dropped when the editor closes.
     let list = notes.filter((n) => n.title || n.content);
+    const s = q.trim().toLowerCase();
+    // Search looks everywhere, including the archive. Otherwise the archive has its own view.
+    if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
+    if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
+    if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     if (tag) list = list.filter((n) => (n.tags || []).includes(tag));
     if (folder) list = list.filter((n) => n.folder === folder);
     if (reminders)
       list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
-    const s = q.trim().toLowerCase();
     if (!s) return list;
-    return list.filter((n) => `${n.title}\n${n.content}\n${(n.tags || []).join(' ')}`.toLowerCase().includes(s));
-  }, [notes, q, tag, folder, reminders]);
+    const terms = s.split(/\s+/).filter(Boolean);
+    return list.filter((n) => {
+      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.folder || ''}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }, [notes, q, tag, folder, reminders, archiveView, sharedView, sort]);
 
   const total = notes ? notes.filter((n) => n.title || n.content).length : 0;
-  const pinned = filtered.filter((n) => n.pinned);
-  const others = filtered.filter((n) => !n.pinned);
+  const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
+  const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
 
-  const newNote = async () => {
-    const n = await createNote({ ...(tag ? { tags: [tag] } : {}), ...(folder ? { folder } : {}) });
+  const newNote = async (fromTemplate) => {
+    const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
+    const n = await createNote({ ...base, ...(tag ? { tags: [...new Set([...(base.tags || []), tag])] } : {}), ...(folder ? { folder } : {}) });
     // The FAB expands into the new note.
-    if (fabRef.current) {
+    if (fabRef.current && !base.content) {
       fabRef.current.style.viewTransitionName = `note-${n.id}`;
       fabRef.current.style.viewTransitionClass = 'note';
     }
@@ -267,10 +348,18 @@ export default function NotesList() {
   const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
 
   const onSwipe = async (n, action) => {
-    if (action === 'trash') {
+    if (action === 'archive') {
+      const archived = !n.archived;
+      await updateNote(n.id, { archived, pinned: archived ? false : n.pinned });
+      toast(archived ? 'Archived' : 'Moved back to notes', {
+        label: 'Undo',
+        onClick: () => updateNote(n.id, { archived: n.archived, pinned: n.pinned }),
+      });
+    } else if (action === 'trash') {
       await deleteNote(n.id);
       toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(n.id) });
     } else {
+      if (archiveView) return;
       await updateNote(n.id, { pinned: !n.pinned });
       toast(n.pinned ? 'Unpinned' : 'Pinned', { label: 'Undo', onClick: () => updateNote(n.id, { pinned: n.pinned }) });
     }
@@ -281,7 +370,15 @@ export default function NotesList() {
   const grid = (list) => (
     <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
       {list.map((n) => (
-        <NoteCard key={n.id} note={n} named={namedIds.has(n.id)} onClick={() => open(n)} onSwipe={(a) => onSwipe(n, a)} />
+        <NoteCard
+          key={n.id}
+          note={n}
+          q={q.trim()}
+          archiveView={archiveView}
+          named={namedIds.has(n.id)}
+          onClick={() => open(n)}
+          onSwipe={(a) => onSwipe(n, a)}
+        />
       ))}
     </Box>
   );
@@ -290,7 +387,7 @@ export default function NotesList() {
     <>
       <TopBar title={searching ? '' : heading}>
         {searching ? (
-          <Box sx={{ position: 'absolute', left: 56, right: 96, display: 'flex' }}>
+          <Box sx={{ position: 'absolute', left: 56, right: 144, display: 'flex' }}>
             <InputBase
               autoFocus
               placeholder="Search notes"
@@ -300,6 +397,28 @@ export default function NotesList() {
             />
           </Box>
         ) : null}
+        <IconButton color="inherit" aria-label="Sort" onClick={(e) => setSortEl(e.currentTarget)}>
+          <SortIcon />
+        </IconButton>
+        <Menu anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
+          {[
+            ['updated', 'Last edited'],
+            ['created', 'Date created'],
+            ['title', 'Title A to Z'],
+          ].map(([k, label]) => (
+            <MenuItem
+              key={k}
+              selected={sort === k}
+              onClick={() => {
+                setSort(k);
+                setSortEl(null);
+              }}
+            >
+              <ListItemIcon>{sort === k && <Check fontSize="small" />}</ListItemIcon>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
         <IconButton
           color="inherit"
           aria-label={searching ? 'Close search' : 'Search'}
@@ -315,7 +434,13 @@ export default function NotesList() {
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
         {notes && total > 0 && filtered.length === 0 && !q && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
-            {reminders ? 'No notes with reminders.' : 'No notes here yet.'}
+            {reminders
+              ? 'No notes with reminders.'
+              : archiveView
+                ? 'Nothing archived. Swipe a note left to archive it.'
+                : sharedView
+                  ? 'Nobody has shared a note with you yet.'
+                  : 'No notes here yet.'}
           </Typography>
         )}
         {!notes && <SkeletonGrid />}
@@ -350,7 +475,7 @@ export default function NotesList() {
         ref={fabRef}
         color="primary"
         aria-label="New note"
-        onClick={newNote}
+        onClick={() => newNote()}
         sx={{
           position: 'fixed',
           right: 20,
@@ -365,6 +490,32 @@ export default function NotesList() {
       >
         <Add fontSize="large" />
       </Fab>
+      <Fab
+        size="small"
+        aria-label="New from template"
+        onClick={() => setPickTemplate(true)}
+        sx={{
+          position: 'fixed',
+          right: 32,
+          bottom: 'calc(100px + env(safe-area-inset-bottom))',
+          bgcolor: 'background.paper',
+          color: 'text.primary',
+          transform: fabHidden ? 'translateY(calc(100% + 120px)) scale(0.6)' : 'none',
+          opacity: fabHidden ? 0 : 1,
+          transition: 'transform 250ms cubic-bezier(0.2,0,0,1), opacity 200ms linear',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+        }}
+      >
+        <DashboardCustomizeOutlined fontSize="small" />
+      </Fab>
+      <TemplatePicker
+        open={pickTemplate}
+        onClose={() => setPickTemplate(false)}
+        onPick={(t) => {
+          setPickTemplate(false);
+          newNote(t);
+        }}
+      />
     </>
   );
 }

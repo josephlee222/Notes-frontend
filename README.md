@@ -14,6 +14,12 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Export all notes as a zip of Markdown files with front matter, and import .md or .zip files.
 - Reminders with Web Push notifications (plus an on-device fallback while the app is open).
 - Storage quota display in settings; admins can set quotas per user.
+- Archive (swipe left), note colours, templates, and sort plus highlighted search.
+- Real-time collaboration: share a note with other users (edit or view), with live updates and presence.
+- Lock notes behind a PIN or fingerprint/face unlock (a privacy lock; content is not encrypted).
+- Voice notes and finger drawings.
+- Home screen shortcuts and a share target, so other apps can share text, links, images and audio into a new note.
+- Admin dashboard with usage stats and recent activity.
 - Admin mode: list, create, disable, promote, reset passwords, set quotas and delete users.
 
 Backend: [Notes-backend](https://github.com/josephlee222/Notes-backend).

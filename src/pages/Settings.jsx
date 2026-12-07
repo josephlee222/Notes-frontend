@@ -19,6 +19,7 @@ import { useRef } from 'react';
 import { exportNotes, importFiles } from '../backup';
 import { disablePush, ensurePush, pushState } from '../push';
 import { formatBytes } from '../format';
+import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
 import { useAuth } from '../AuthContext';
 import { Api } from '../api';
@@ -199,6 +200,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               This browser doesn't support push notifications. On iPhone, add the app to your home screen first.
             </Typography>
           )}
+        </Section>
+
+        <Section title="Note lock">
+          <LockSettings online={online} />
         </Section>
 
         <Section title="Storage">

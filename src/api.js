@@ -76,6 +76,14 @@ export const Api = {
   pushSubscribe: (subscription) => api('/api/push/subscribe', { method: 'POST', body: { subscription } }),
   pushUnsubscribe: (endpoint) => api('/api/push/unsubscribe', { method: 'POST', body: { endpoint } }),
   deleteAccount: (password) => api('/api/auth/me', { method: 'DELETE', body: { password } }),
+  collaborators: (id) => api(`/api/notes/${encodeURIComponent(id)}/collaborators`),
+  addCollaborator: (id, username, permission) =>
+    api(`/api/notes/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: { username, permission } }),
+  removeCollaborator: (id, userId) => api(`/api/notes/${encodeURIComponent(id)}/collaborators/${userId}`, { method: 'DELETE' }),
+  leavePresence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'DELETE' }),
+  presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST' }),
+  getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
+  stats: () => api('/api/admin/stats'),
   upload: (file) => {
     const form = new FormData();
     form.append('file', file);

@@ -25,6 +25,9 @@ import Editor from './pages/Editor';
 import Admin from './pages/Admin';
 import Settings from './pages/Settings';
 import Trash from './pages/Trash';
+import Templates from './pages/Templates';
+import NewNote from './pages/NewNote';
+import Dashboard from './pages/Dashboard';
 import SharedNote from './pages/SharedNote';
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
@@ -99,6 +102,9 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/note/:id" element={<Editor />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/trash" element={<Trash />} />
+            <Route path="/templates" element={<Templates />} />
+            <Route path="/new" element={<NewNote />} />
+            <Route path="/admin/dashboard" element={<Dashboard />} />
             <Route
               path="/settings"
               element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}

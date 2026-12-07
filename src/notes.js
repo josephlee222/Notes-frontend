@@ -14,6 +14,10 @@ export async function createNote(init = {}) {
     tags: [],
     folder: null,
     reminder_at: null,
+    archived: false,
+    color: null,
+    is_template: false,
+    locked: false,
     created_at: t,
     updated_at: t,
     ...init,
@@ -60,7 +64,7 @@ export async function allNotes() {
 export async function listNotes() {
   const all = await allNotes();
   return all
-    .filter((n) => !n.deleted)
+    .filter((n) => !n.deleted && !n.is_template)
     .sort((a, b) => (b.pinned - a.pinned) || b.updated_at.localeCompare(a.updated_at));
 }
 
@@ -81,3 +85,19 @@ export function collectLabels(notes) {
   const sort = (m) => [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, count }));
   return { tags: sort(tags), folders: sort(folders) };
 }
+
+export async function listTemplates() {
+  const all = await allNotes();
+  return all.filter((n) => !n.deleted && n.is_template).sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+}
+
+export const NOTE_COLORS = {
+  red: { light: '#fde2e1', dark: '#5c2b29' },
+  amber: { light: '#fff1c2', dark: '#5c4a14' },
+  green: { light: '#e2f5d8', dark: '#2f4a2a' },
+  teal: { light: '#d6f3ef', dark: '#1f4744' },
+  blue: { light: '#dde9fb', dark: '#273b5a' },
+  purple: { light: '#ece2fb', dark: '#40305a' },
+  grey: { light: '#e8e8e8', dark: '#3a3a3a' },
+};
+export const noteColor = (c, mode) => (c && NOTE_COLORS[c] ? NOTE_COLORS[c][mode === 'dark' ? 'dark' : 'light'] : null);

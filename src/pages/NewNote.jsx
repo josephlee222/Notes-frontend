@@ -1,0 +1,79 @@
+import { useEffect, useRef } from 'react';
+import { Box, CircularProgress, Typography } from '@mui/material';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { createNote } from '../notes';
+import { Api } from '../api';
+import { useShell } from '../components/shell';
+
+async function readShared(id) {
+  const cache = await caches.open('share-target');
+  const metaRes = await cache.match(`/share-target/${id}/meta`);
+  if (!metaRes) return null;
+  const meta = await metaRes.json();
+  const files = [];
+  for (const f of meta.files) {
+    const r = await cache.match(f.key);
+    if (r) files.push(new File([await r.blob()], f.name || 'shared', { type: f.type }));
+    await cache.delete(f.key);
+  }
+  await cache.delete(`/share-target/${id}/meta`);
+  return { ...meta, files };
+}
+
+// Entry point for home screen shortcuts (/new?type=...) and the share sheet (/new?shared=...).
+export default function NewNote() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const { toast } = useShell();
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    (async () => {
+      const type = params.get('type');
+      const sharedId = params.get('shared');
+      let init = {};
+      let openDialog = null;
+      if (type === 'checklist') init = { content: '- [ ] ' };
+      if (type === 'voice') openDialog = 'voice';
+      if (sharedId) {
+        const s = await readShared(sharedId).catch(() => null);
+        if (s) {
+          const parts = [];
+          let title = s.title || '';
+          for (const f of s.files.filter((f) => /^text\/|\.md$|\.txt$/i.test(f.type || f.name))) {
+            parts.push(await f.text());
+            if (!title) title = f.name.replace(/\.(md|txt)$/i, '');
+          }
+          if (s.text) parts.push(s.text);
+          if (s.url && !(s.text || '').includes(s.url)) parts.push(s.url);
+          const media = s.files.filter((f) => /^(image|audio)\//.test(f.type));
+          for (const f of media) {
+            if (!navigator.onLine) {
+              toast('Shared images need an internet connection to upload');
+              break;
+            }
+            try {
+              const r = await Api.upload(f);
+              const alt = f.name.replace(/\.[^.]+$/, '');
+              parts.push(f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
+            } catch (e) {
+              toast(`Upload failed: ${e.message}`);
+            }
+          }
+          init = { title, content: parts.join('\n\n') };
+        }
+      }
+      const n = await createNote(init);
+      nav(`/note/${n.id}`, { replace: true, state: { isNew: true, note: n, openDialog } });
+    })();
+  }, [params, nav, toast]);
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 16, gap: 2 }}>
+      <CircularProgress />
+      <Typography color="text.secondary">Creating note…</Typography>
+    </Box>
+  );
+}

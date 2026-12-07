@@ -33,3 +33,28 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+/* Web Share Target: other apps share text, links, images or audio into a new note. */
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'POST' || url.origin !== self.location.origin || url.pathname !== '/share-target') return;
+  event.respondWith(
+    (async () => {
+      const form = await event.request.formData();
+      const cache = await caches.open('share-target');
+      const id = Date.now().toString(36);
+      const files = form.getAll('files').filter((f) => f && typeof f !== 'string' && f.size);
+      const meta = {
+        title: form.get('title') || '',
+        text: form.get('text') || '',
+        url: form.get('url') || '',
+        files: files.map((f, i) => ({ key: `/share-target/${id}/${i}`, name: f.name, type: f.type })),
+      };
+      await Promise.all(
+        files.map((f, i) => cache.put(`/share-target/${id}/${i}`, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream' } }))),
+      );
+      await cache.put(`/share-target/${id}/meta`, new Response(JSON.stringify(meta), { headers: { 'Content-Type': 'application/json' } }));
+      return Response.redirect(`/new?shared=${id}`, 303);
+    })(),
+  );
+});
