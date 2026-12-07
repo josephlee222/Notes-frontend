@@ -60,8 +60,14 @@ import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
 import CollaboratorsDialog from '../components/CollaboratorsDialog';
 import LockGate from '../components/LockGate';
-import { hasPin, isUnlocked, markUnlocked } from '../lock';
+import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, onLockChange } from '../lock';
+import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
+import { useNotes } from '../hooks';
+import { usePane } from '../components/pane';
+import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
+import Link from '@mui/icons-material/Link';
+import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
@@ -90,10 +96,19 @@ export default function Editor() {
   const fileRef = useRef(null);
   const latest = useRef(
     initial
-      ? { title: initial.title || '', content: initial.content || '', loaded: true, deleted: false, saved: true }
+      ? { title: initial.title || '', content: initial.content || '', loaded: !initial.locked, deleted: false, saved: true }
       : { title: '', content: '', loaded: false, deleted: false },
   );
   const saveTimer = useRef(null);
+  const noteRef = useRef(initial);
+  noteRef.current = note;
+  const [decrypted, setDecrypted] = useState(false);
+  const others = useNotes();
+  const pane = usePane();
+  const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
+  const [tableEdit, setTableEdit] = useState(null);
+
+  useEffect(() => onLockChange(() => setUnlocked(isUnlocked())), []);
 
   useEffect(() => {
     getNote(id).then((n) => {
@@ -102,6 +117,15 @@ export default function Editor() {
         return;
       }
       setNote(n);
+      if (n.locked) {
+        // Content shows only after unlocking (and decrypting, for encrypted notes).
+        latest.current = { ...latest.current, loaded: false, base: n.updated_at };
+        if (!n.encrypted) {
+          setTitle(n.title || '');
+          setContent(n.content || '');
+        }
+        return;
+      }
       if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
       setTitle(n.title || '');
       setContent(n.content || '');
@@ -110,13 +134,49 @@ export default function Editor() {
     });
   }, [id]);
 
+  // Unlocked: decrypt (or, for notes locked before encryption existed, encrypt them now).
+  useEffect(() => {
+    if (!note?.locked || !unlocked || decrypted) return;
+    let alive = true;
+    (async () => {
+      let plain = { title: note.title || '', content: note.content || '' };
+      if (note.encrypted) {
+        try {
+          plain = await decryptNote(note.encrypted);
+        } catch {
+          toast("Couldn't decrypt this note");
+          return;
+        }
+      }
+      if (!alive) return;
+      setTitle(plain.title || '');
+      setContent(plain.content || '');
+      latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
+      setDecrypted(true);
+      setPreview(true);
+      if (!note.encrypted) migrateLockedNotes();
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [note, unlocked, decrypted, toast]);
+
   const flush = useCallback(async () => {
     clearTimeout(saveTimer.current);
     const l = latest.current;
     if (!l.loaded || l.deleted || l.saved) return;
+    const cur = noteRef.current;
+    let patch = { title: l.title, content: l.content };
+    if (cur?.locked) {
+      if (!getDek()) return; // relocked mid-edit: keep the change pending until unlocked
+      patch = { title: '', content: '', encrypted: await encryptNote(patch) };
+    }
     l.saved = true;
-    const n = await updateNote(id, { title: l.title, content: l.content });
-    if (n && l.saved) l.base = n.updated_at;
+    const n = await updateNote(id, patch);
+    if (n) {
+      noteRef.current = n;
+      if (l.saved) l.base = n.updated_at;
+    }
   }, [id]);
 
   // Save on leave; drop notes left completely empty.
@@ -239,18 +299,35 @@ export default function Editor() {
     const was = note.archived;
     await updateNote(id, { archived: !was, pinned: was ? note.pinned : false });
     toast(was ? 'Moved back to notes' : 'Archived', { label: 'Undo', onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
-    navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
+    if (pane) nav(`/${location.search}`);
+    else navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
   };
 
   const toggleLock = async () => {
-    if (!note.locked && !hasPin(user)) {
-      toast('Set a PIN in Settings first', { label: 'Settings', onClick: () => nav('/settings') });
-      return;
+    if (!note.locked) {
+      if (!hasPin(user)) {
+        toast('Set a PIN in Settings first', { label: 'Settings', onClick: () => nav('/settings') });
+        return;
+      }
+      if (note.share_id || note.collaborator_count > 0) {
+        toast('Stop sharing this note before locking it');
+        return;
+      }
+      if (!getDek()) {
+        setDialog('unlock-to-lock');
+        return;
+      }
+      await flush();
+      const encrypted = await encryptNote({ title: latest.current.title, content: latest.current.content });
+      await saveMeta({ locked: true, encrypted, title: '', content: '' });
+      setDecrypted(true);
+      Object.assign(latest.current, { loaded: true, saved: true });
+      toast('Note locked and encrypted');
+    } else {
+      await flush();
+      await saveMeta({ locked: false, encrypted: null, title: latest.current.title, content: latest.current.content });
+      toast('Lock removed');
     }
-    markUnlocked();
-    setUnlocked(true);
-    await saveMeta({ locked: !note.locked });
-    toast(note.locked ? 'Note unlocked' : 'Note locked');
   };
 
   const saveAsTemplate = async () => {
@@ -292,6 +369,104 @@ export default function Editor() {
     toast('Version restored');
   };
 
+  const findByTitle = (t) => {
+    const k = t.trim().toLowerCase();
+    return (others || []).find((n) => n.id === t || (!n.encrypted && (n.title || '').trim().toLowerCase() === k));
+  };
+  const openWiki = async (t) => {
+    await flush();
+    let target = findByTitle(t);
+    const isNew = !target;
+    if (!target) target = await createNote({ title: t.trim() });
+    const to = `/note/${target.id}${pane ? location.search : ''}`;
+    if (pane) nav(to, { state: { note: target, isNew } });
+    else navTransition('forward', () => nav(to, { state: { note: target, isNew } }));
+  };
+  const backlinks = (() => {
+    if (!others || note?.encrypted) return [];
+    const t = (title || '').trim().toLowerCase();
+    return others.filter((n) => {
+      if (n.id === id || n.encrypted || !n.content) return false;
+      const c = n.content.toLowerCase();
+      return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
+    });
+  })();
+  const updateSuggest = (value, caret) => {
+    const before = value.slice(0, caret);
+    const m = /\[\[([^\]\n|]{0,40})$/.exec(before);
+    setSuggest(m ? { query: m[1], start: caret - m[1].length } : null);
+  };
+  const pickSuggestion = (t) => {
+    const el = textRef.current;
+    const c = latest.current.content;
+    const caret = el ? el.selectionStart : c.length;
+    const next = c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, '');
+    change({ content: next });
+    setSuggest(null);
+    const pos = suggest.start + t.length + 2;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(pos, pos);
+    });
+  };
+  const suggestions = suggest
+    ? (others || [])
+        .filter((n) => n.id !== id && !n.encrypted && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
+        .slice(0, 8)
+    : [];
+
+  const openTableEditor = () => {
+    const el = textRef.current;
+    const c = latest.current.content;
+    const caret = el && document.activeElement === el ? el.selectionStart : selRef.current?.[0] ?? c.length;
+    setTableEdit(findTableAt(c, caret) || { start: caret, end: caret, rows: null });
+  };
+  const saveTable = (md) => {
+    const c = latest.current.content;
+    const { start, end, rows } = tableEdit;
+    const pre = c.slice(0, start);
+    const block = rows ? md : `${pre && !pre.endsWith('\n\n') ? (pre.endsWith('\n') ? '\n' : '\n\n') : ''}${md}\n`;
+    change({ content: pre + block + c.slice(end) });
+    setTableEdit(null);
+  };
+
+  // Editor keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (e.key === 'Escape' && !dialog && !menuEl && !suggest) {
+        if (document.querySelector('.MuiDialog-root')) return;
+        const ae = document.activeElement;
+        if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) {
+          ae.blur(); // first Esc leaves the text field, the next one closes the note
+          return;
+        }
+        e.preventDefault();
+        flush().then(() => (pane ? nav(`/${location.search}`) : navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })))));
+      } else if (mod && k === 's') {
+        e.preventDefault();
+        flush().then(() => sync());
+        toast('Saved');
+      } else if (mod && k === 'e' && !readOnly) {
+        e.preventDefault();
+        setPreview((p) => !p);
+      } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
+        e.preventDefault();
+        if (k === 'b') insert('**', '**', 'bold');
+        else insert('_', '_', 'italic');
+      } else if (mod && e.shiftKey && k === 'k' && document.activeElement === textRef.current) {
+        e.preventDefault();
+        insert('[[', '', '');
+        const c = latest.current.content;
+        const pos = textRef.current.selectionStart;
+        updateSuggest(c, pos);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const onToggleTask = (offset) => {
     if (readOnly) return;
     change({ content: toggleTask(latest.current.content, offset) });
@@ -302,7 +477,8 @@ export default function Editor() {
     clearTimeout(saveTimer.current);
     await deleteNote(id);
     toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(id) });
-    navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
+    if (pane) nav(`/${location.search}`);
+    else navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
   };
 
   if (missing) {
@@ -328,15 +504,17 @@ export default function Editor() {
       </>
     );
 
-  if (note.locked && !unlocked)
+  if (note.locked && (!unlocked || !decrypted))
     return (
       <>
         <TopBar title="" back />
-        <LockGate
-          onUnlock={() => {
-            setUnlocked(true);
-          }}
-        />
+        {unlocked ? (
+          <Box sx={{ p: 4, textAlign: 'center' }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <LockGate onUnlock={() => setUnlocked(true)} />
+        )}
       </>
     );
 
@@ -357,6 +535,8 @@ export default function Editor() {
       icon: uploading ? <CircularProgress size={20} /> : <AddPhotoAlternateOutlined />,
       run: () => fileRef.current?.click(),
     },
+    { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
+    { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
     { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
     { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
   ];
@@ -364,13 +544,12 @@ export default function Editor() {
   return (
     <Box
       sx={{
-        minHeight: '100dvh',
+        minHeight: pane ? '100%' : '100dvh',
         display: 'flex',
         flexDirection: 'column',
         bgcolor: tint || 'background.paper',
         transition: 'background-color 250ms linear',
-        viewTransitionName: `note-${id}`,
-        viewTransitionClass: 'note',
+        ...(pane ? {} : { viewTransitionName: `note-${id}`, viewTransitionClass: 'note' }),
       }}
     >
       <TopBar title="" back>
@@ -403,12 +582,12 @@ export default function Editor() {
       </TopBar>
       <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
         {[
-          ['people', isOwner ? 'Share with people' : 'People', <PersonAddAltOutlined key="i" />],
+          !note.locked && ['people', isOwner ? 'Share with people' : 'People', <PersonAddAltOutlined key="i" />],
           !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
           !readOnly && ['labels', 'Folder and labels', <LabelOutlined key="i" />],
           !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
-          ['share', 'Share link or text', <ShareOutlined key="i" />],
-          !readOnly && ['history', 'Version history', <HistoryOutlined key="i" />],
+          !note.locked && ['share', 'Share link or text', <ShareOutlined key="i" />],
+          !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
           !readOnly && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
           !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
           !readOnly && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
@@ -468,7 +647,9 @@ export default function Editor() {
               {title || 'Untitled'}
             </Typography>
             {content ? (
-              <Markdown onToggleTask={onToggleTask}>{content}</Markdown>
+              <Markdown onToggleTask={onToggleTask} onWikiLink={openWiki} wikiExists={(t) => !!findByTitle(t)}>
+                {content}
+              </Markdown>
             ) : (
               <Typography color="text.secondary">Empty note. Tap the pencil to start writing.</Typography>
             )}
@@ -486,7 +667,16 @@ export default function Editor() {
               inputRef={textRef}
               placeholder="Write in Markdown…"
               value={content}
-              onChange={(e) => change({ content: e.target.value })}
+              onChange={(e) => {
+                change({ content: e.target.value });
+                updateSuggest(e.target.value, e.target.selectionStart);
+              }}
+              onKeyDown={(e) => {
+                if (suggest && suggestions.length && (e.key === 'Enter' || e.key === 'Tab')) {
+                  e.preventDefault();
+                  pickSuggestion(suggestions[0].title);
+                } else if (suggest && e.key === 'Escape') setSuggest(null);
+              }}
               onSelect={(e) => {
                 selRef.current = [e.target.selectionStart, e.target.selectionEnd];
               }}
@@ -510,6 +700,26 @@ export default function Editor() {
             />
           </Stack>
         )}
+        {backlinks.length > 0 && (
+          <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
+            <Typography variant="overline" color="text.secondary">
+              Linked from
+            </Typography>
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
+              {backlinks.map((b) => (
+                <Chip
+                  key={b.id}
+                  icon={<Link />}
+                  label={b.title || 'Untitled'}
+                  onClick={async () => {
+                    await flush();
+                    navTransition('forward', () => nav(`/note/${b.id}`, { state: { note: b } }));
+                  }}
+                />
+              ))}
+            </Stack>
+          </Box>
+        )}
       </Box>
 
       {!preview && (
@@ -526,6 +736,21 @@ export default function Editor() {
             borderRadius: 0,
           }}
         >
+          {suggest && (
+            <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label="Link suggestions">
+              {suggestions.map((n) => (
+                <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(n.title)} color="primary" variant="outlined" />
+              ))}
+              {suggest.query.trim() && !findByTitle(suggest.query) && (
+                <Chip label={`New: ${suggest.query.trim()}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(suggest.query.trim())} variant="outlined" />
+              )}
+              {!suggestions.length && !suggest.query.trim() && (
+                <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
+                  Type a note title to link it
+                </Typography>
+              )}
+            </Stack>
+          )}
           <Stack direction="row" sx={{ overflowX: 'auto', px: 1, py: 0.5, maxWidth: 860, mx: 'auto' }}>
             {tools.map((t) => (
               <Tooltip key={t.label} title={t.label}>
@@ -587,6 +812,22 @@ export default function Editor() {
           nav('/', { replace: true });
         }}
       />
+      <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
+        <LockGate
+          title="Enter your PIN to lock this note"
+          onUnlock={() => {
+            setDialog(null);
+            setUnlocked(true);
+            setTimeout(toggleLock, 0);
+          }}
+        />
+        <DialogActions>
+          <Button color="inherit" onClick={() => setDialog(null)}>
+            Cancel
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <TableEditor open={!!tableEdit} initial={tableEdit?.rows} onClose={() => setTableEdit(null)} onSave={saveTable} />
       <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
       <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />

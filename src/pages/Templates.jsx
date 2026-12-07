@@ -1,4 +1,9 @@
-import { Box, Card, CardActionArea, CardContent, Fab, Stack, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Fab, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import { Api } from '../api';
+import { useShell } from '../components/shell';
+import { CATEGORIES } from './Marketplace';
 import { useTheme } from '@mui/material/styles';
 import Add from '@mui/icons-material/Add';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
@@ -12,6 +17,18 @@ export default function Templates() {
   const templates = useNotes({ templates: true });
   const nav = useNavigate();
   const theme = useTheme();
+  const { toast } = useShell();
+  const [pub, setPub] = useState(null);
+  const [form, setForm] = useState({ title: '', description: '', category: 'other' });
+  const publish = async () => {
+    try {
+      await Api.publish({ ...form, content: pub.content, tags: pub.tags || [], color: pub.color || null });
+      toast('Published to the marketplace');
+      setPub(null);
+    } catch (e) {
+      toast(e.status === 0 ? 'Publishing needs an internet connection' : e.message);
+    }
+  };
   const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   return (
     <>
@@ -45,10 +62,50 @@ export default function Templates() {
                     </Typography>
                   </CardContent>
                 </CardActionArea>
+                <CardActions sx={{ pt: 0, justifyContent: 'flex-end' }}>
+                  <Button
+                    size="small"
+                    color="inherit"
+                    startIcon={<StorefrontOutlined />}
+                    onClick={() => {
+                      setForm({ title: t.title || '', description: '', category: 'other' });
+                      setPub(t);
+                    }}
+                  >
+                    Publish
+                  </Button>
+                </CardActions>
               </Card>
             ))}
         </Stack>
       </Box>
+      <Dialog open={!!pub} onClose={() => setPub(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Publish to the marketplace</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.
+            </Typography>
+            <TextField label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+            <TextField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
+            <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              {CATEGORIES.map((c) => (
+                <MenuItem key={c} value={c} sx={{ textTransform: 'capitalize' }}>
+                  {c}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setPub(null)}>
+            Cancel
+          </Button>
+          <Button variant="contained" disabled={!form.title.trim()} onClick={publish}>
+            Publish
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Fab
         color="primary"
         aria-label="New template"

@@ -27,11 +27,24 @@ import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOu
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
 import Check from '@mui/icons-material/Check';
 import TemplatePicker from '../components/TemplatePicker';
+import { AppBar, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Toolbar, Tooltip } from '@mui/material';
+import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import SelectAll from '@mui/icons-material/SelectAll';
+import { ColorDialog } from '../components/MediaDialogs';
+import { NOTE_COLORS, collectLabels } from '../notes';
 
 const SWIPE_AT = 0.35;
 
 function plain(md) {
   return (md || '')
+    .replace(/```mermaid[\s\S]*?```/g, '📊 ')
+    .replace(/```\w*\n?/g, '')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\$\$?/g, '')
+    .replace(/^\s*\|?\s*:?-{2,}.*$/gm, '')
+    .replace(/\|/g, ' ')
     .replace(/!\[[^\]]*]\(([^)]*)\)/g, (_, u) => (/\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i.test(u) ? '🎤 ' : '🖼 '))
     .replace(/^\s*[-*]\s+\[( |x)]\s*/gim, (_, c) => (c === ' ' ? '☐ ' : '☑ '))
     .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
@@ -81,7 +94,7 @@ function fmt(iso) {
   return sameDay ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
 }
 
-function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
+function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active }) {
   const theme = useTheme();
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
@@ -93,15 +106,34 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
   const [leaving, setLeaving] = useState(0);
   const [settling, setSettling] = useState(false);
 
+  const pressTimer = useRef(null);
+  const swallowClick = () => {
+    const stop = (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    ref.current?.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => ref.current?.removeEventListener('click', stop, { capture: true }), 400);
+  };
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, moved: false };
+    clearTimeout(pressTimer.current);
+    pressTimer.current = setTimeout(() => {
+      drag.current = null;
+      navigator.vibrate?.(15);
+      swallowClick();
+      onLongPress();
+    }, 480);
   };
+  useEffect(() => () => clearTimeout(pressTimer.current), []);
   const onPointerMove = (e) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
+    if (selecting) return; // no swiping while selecting
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // vertical scroll wins
@@ -117,6 +149,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
     setDx(mx);
   };
   const onPointerUp = () => {
+    clearTimeout(pressTimer.current);
     const d = drag.current;
     drag.current = null;
     if (!d?.active) return;
@@ -183,6 +216,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
         position: 'relative',
         touchAction: 'pan-y',
         ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
+        ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
         transform: dx ? `translateX(${dx}px)` : undefined,
         opacity: leaving ? 0 : 1,
         transition: settling ? 'transform 200ms cubic-bezier(0.2,0,0,1), opacity 180ms linear' : 'none',
@@ -192,7 +226,29 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
         WebkitUserSelect: 'none',
       }}
     >
-      <CardActionArea onClick={onClick}>
+      <CardActionArea onClick={onClick} onContextMenu={(e) => { e.preventDefault(); onLongPress(); }} aria-pressed={selecting ? !!selected : undefined}>
+        {selecting && (
+          <Box
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              width: 22,
+              height: 22,
+              borderRadius: '50%',
+              zIndex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '2px solid',
+              borderColor: selected ? 'primary.main' : 'text.disabled',
+              bgcolor: selected ? 'primary.main' : 'background.paper',
+              color: 'primary.contrastText',
+            }}
+          >
+            {selected && <Check sx={{ fontSize: 16 }} />}
+          </Box>
+        )}
         {img && <Box component="img" src={img} alt="" sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', display: 'block' }} />}
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
@@ -211,6 +267,17 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView }) {
               <Highlight text={text} q={q} />
             </Typography>
           )}
+          {q && !locked && note.ocr_text && (() => {
+            const first = q.split(/\s+/)[0].toLowerCase();
+            const inText = `${note.title}\n${note.content}`.toLowerCase().includes(first);
+            const i = note.ocr_text.toLowerCase().indexOf(first);
+            if (inText || i < 0) return null;
+            return (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                🖼 In image: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} />
+              </Typography>
+            );
+          })()}
           {locked && (
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, color: 'text.secondary' }}>
               <LockOutlined fontSize="small" />
@@ -283,7 +350,43 @@ function useHideOnScroll() {
   return hidden;
 }
 
-export default function NotesList() {
+function BulkLabelDialog({ open, onClose, onApply, labels }) {
+  const [tag, setTag] = useState('');
+  const [folder, setFolder] = useState('');
+  useEffect(() => {
+    if (open) {
+      setTag('');
+      setFolder('');
+    }
+  }, [open]);
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>Label or move</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Autocomplete freeSolo options={labels.tags.map((t) => t.name)} inputValue={tag} onInputChange={(_, v) => setTag(v)} renderInput={(p) => <TextField {...p} label="Add label" />} />
+          <Autocomplete
+            freeSolo
+            options={labels.folders.map((f) => f.name)}
+            inputValue={folder}
+            onInputChange={(_, v) => setFolder(v)}
+            renderInput={(p) => <TextField {...p} label="Move to folder" placeholder="Leave empty to keep" />}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="contained" disabled={!tag.trim() && !folder.trim()} onClick={() => onApply({ tag: tag.trim(), folder: folder.trim() })}>
+          Apply
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes({ animate: true });
   const { toast } = useShell();
   const fabHidden = useHideOnScroll();
@@ -307,11 +410,30 @@ export default function NotesList() {
   };
   const [sortEl, setSortEl] = useState(null);
   const [pickTemplate, setPickTemplate] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [bulkDialog, setBulkDialog] = useState(null);
+  const selecting = selected.size > 0;
+  const theme = useTheme();
+  const labels = useMemo(() => collectLabels(notes), [notes]);
+  const toggleSel = (id) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const clearSel = () => setSelected(new Set());
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e) => e.key === 'Escape' && clearSel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting]);
 
   const filtered = useMemo(() => {
     if (!notes) return [];
     // Blank notes only exist while being written; they're dropped when the editor closes.
-    let list = notes.filter((n) => n.title || n.content);
+    let list = notes.filter((n) => n.title || n.content || n.encrypted);
     const s = q.trim().toLowerCase();
     // Search looks everywhere, including the archive. Otherwise the archive has its own view.
     if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
@@ -325,12 +447,12 @@ export default function NotesList() {
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
-      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.folder || ''}`.toLowerCase();
+      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.folder || ''}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
   }, [notes, q, tag, folder, reminders, archiveView, sharedView, sort]);
 
-  const total = notes ? notes.filter((n) => n.title || n.content).length : 0;
+  const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
   const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
   const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
 
@@ -338,6 +460,10 @@ export default function NotesList() {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
     const n = await createNote({ ...base, ...(tag ? { tags: [...new Set([...(base.tags || []), tag])] } : {}), ...(folder ? { folder } : {}) });
     // The FAB expands into the new note.
+    if (pane) {
+      nav(`/note/${n.id}${location.search}`, { state: { isNew: true, note: n } });
+      return;
+    }
     if (fabRef.current && !base.content) {
       fabRef.current.style.viewTransitionName = `note-${n.id}`;
       fabRef.current.style.viewTransitionClass = 'note';
@@ -345,7 +471,13 @@ export default function NotesList() {
     navTransition('open', () => nav(`/note/${n.id}`, { state: { isNew: true, note: n } }));
   };
 
-  const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+  const open = (n) =>
+    pane ? nav(`/note/${n.id}${location.search}`, { state: { note: n } }) : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+  useEffect(() => {
+    const onSearch = () => setSearching(true);
+    window.addEventListener('notes:search', onSearch);
+    return () => window.removeEventListener('notes:search', onSearch);
+  }, []);
 
   const onSwipe = async (n, action) => {
     if (action === 'archive') {
@@ -367,8 +499,18 @@ export default function NotesList() {
 
   // Only the first cards get shared-element names, to keep transitions cheap.
   const namedIds = new Set(filtered.slice(0, 40).map((n) => n.id));
+  const selNotes = () => filtered.filter((n) => selected.has(n.id) && n.permission !== 'view');
+  const bulk = async (label, fn, undo) => {
+    const list = selNotes();
+    const before = list.map((n) => ({ ...n }));
+    for (const n of list) await fn(n);
+    clearSel();
+    toast(`${label} ${list.length} note${list.length === 1 ? '' : 's'}`, undo && { label: 'Undo', onClick: () => before.forEach((b) => undo(b)) });
+  };
+  const allPinned = selecting && selNotes().every((n) => n.pinned);
+
   const grid = (list) => (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
+    <Box sx={{ columnCount: pane ? 1 : { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
       {list.map((n) => (
         <NoteCard
           key={n.id}
@@ -376,15 +518,106 @@ export default function NotesList() {
           q={q.trim()}
           archiveView={archiveView}
           named={namedIds.has(n.id)}
-          onClick={() => open(n)}
+          selecting={selecting}
+          selected={selected.has(n.id)}
+          active={activeId === n.id}
+          onLongPress={() => toggleSel(n.id)}
+          onClick={() => (selecting ? toggleSel(n.id) : open(n))}
           onSwipe={(a) => onSwipe(n, a)}
         />
       ))}
     </Box>
   );
 
+  const selectionBar = selecting && (
+    <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'grey.700' }}>
+      <Toolbar>
+        <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
+          <Close />
+        </IconButton>
+        <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
+          {selected.size}
+        </Typography>
+        <Tooltip title="Select all">
+          <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>
+            <SelectAll />
+          </IconButton>
+        </Tooltip>
+        {!archiveView && (
+          <Tooltip title={allPinned ? 'Unpin' : 'Pin'}>
+            <IconButton
+              color="inherit"
+              aria-label={allPinned ? 'Unpin selected' : 'Pin selected'}
+              onClick={() => bulk(allPinned ? 'Unpinned' : 'Pinned', (n) => updateNote(n.id, { pinned: !allPinned }), (b) => updateNote(b.id, { pinned: b.pinned }))}
+            >
+              {allPinned ? <PushPinOutlined /> : <PushPin />}
+            </IconButton>
+          </Tooltip>
+        )}
+        <Tooltip title="Colour">
+          <IconButton color="inherit" aria-label="Colour selected" onClick={() => setBulkDialog('color')}>
+            <PaletteOutlined />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Label or move">
+          <IconButton color="inherit" aria-label="Label selected" onClick={() => setBulkDialog('label')}>
+            <LabelOutlined />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={archiveView ? 'Unarchive' : 'Archive'}>
+          <IconButton
+            color="inherit"
+            aria-label={archiveView ? 'Unarchive selected' : 'Archive selected'}
+            onClick={() =>
+              bulk(archiveView ? 'Unarchived' : 'Archived', (n) => updateNote(n.id, { archived: !archiveView, pinned: archiveView ? n.pinned : false }), (b) =>
+                updateNote(b.id, { archived: b.archived, pinned: b.pinned }),
+              )
+            }
+          >
+            {archiveView ? <UnarchiveOutlined /> : <ArchiveOutlined />}
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Move to trash">
+          <IconButton
+            color="inherit"
+            aria-label="Delete selected"
+            onClick={() => bulk('Moved to trash', (n) => (n.permission && n.permission !== 'owner' ? null : deleteNote(n.id)), (b) => restoreNote(b.id))}
+          >
+            <DeleteOutlined />
+          </IconButton>
+        </Tooltip>
+      </Toolbar>
+    </AppBar>
+  );
+
   return (
     <>
+      {selectionBar}
+      <ColorDialog
+        open={bulkDialog === 'color'}
+        value={null}
+        colors={NOTE_COLORS}
+        mode={theme.palette.mode}
+        onClose={() => setBulkDialog(null)}
+        onSave={(color) => {
+          setBulkDialog(null);
+          bulk('Coloured', (n) => updateNote(n.id, { color }), (b) => updateNote(b.id, { color: b.color }));
+        }}
+      />
+      <BulkLabelDialog
+        open={bulkDialog === 'label'}
+        labels={labels}
+        onClose={() => setBulkDialog(null)}
+        onApply={({ tag, folder }) => {
+          setBulkDialog(null);
+          bulk(
+            'Updated',
+            (n) => updateNote(n.id, { ...(tag ? { tags: [...new Set([...(n.tags || []), tag])] } : {}), ...(folder ? { folder } : {}) }),
+            (b) => updateNote(b.id, { tags: b.tags, folder: b.folder }),
+          );
+        }}
+      />
+      {!selecting && (
       <TopBar title={searching ? '' : heading}>
         {searching ? (
           <Box sx={{ position: 'absolute', left: 56, right: 144, display: 'flex' }}>
@@ -431,6 +664,7 @@ export default function NotesList() {
         </IconButton>
         <SyncIndicator />
       </TopBar>
+      )}
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
         {notes && total > 0 && filtered.length === 0 && !q && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
@@ -477,13 +711,12 @@ export default function NotesList() {
         aria-label="New note"
         onClick={() => newNote()}
         sx={{
-          position: 'fixed',
-          right: 20,
-          bottom: 'calc(20px + env(safe-area-inset-bottom))',
+          position: pane ? 'sticky' : 'fixed',
+          ...(pane ? { float: 'right', mr: 2.5, mb: 2.5, bottom: 20 } : { right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }),
           width: 64,
           height: 64,
-          transform: fabHidden ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',
-          opacity: fabHidden ? 0 : 1,
+          transform: fabHidden || selecting ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',
+          opacity: fabHidden || selecting ? 0 : 1,
           transition: 'transform 250ms cubic-bezier(0.2,0,0,1), opacity 200ms linear',
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}
@@ -495,13 +728,12 @@ export default function NotesList() {
         aria-label="New from template"
         onClick={() => setPickTemplate(true)}
         sx={{
-          position: 'fixed',
-          right: 32,
-          bottom: 'calc(100px + env(safe-area-inset-bottom))',
+          position: pane ? 'sticky' : 'fixed',
+          ...(pane ? { float: 'right', mr: 1, mb: 3.5, bottom: 28 } : { right: 32, bottom: 'calc(100px + env(safe-area-inset-bottom))' }),
           bgcolor: 'background.paper',
           color: 'text.primary',
-          transform: fabHidden ? 'translateY(calc(100% + 120px)) scale(0.6)' : 'none',
-          opacity: fabHidden ? 0 : 1,
+          transform: fabHidden || selecting ? 'translateY(calc(100% + 120px)) scale(0.6)' : 'none',
+          opacity: fabHidden || selecting ? 0 : 1,
           transition: 'transform 250ms cubic-bezier(0.2,0,0,1), opacity 200ms linear',
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}

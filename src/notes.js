@@ -1,4 +1,5 @@
 import * as db from './db';
+import { encryptNote, getDek } from './lock';
 import { emitNotesChanged, scheduleSync } from './sync';
 
 const now = () => new Date().toISOString();
@@ -101,3 +102,17 @@ export const NOTE_COLORS = {
   grey: { light: '#e8e8e8', dark: '#3a3a3a' },
 };
 export const noteColor = (c, mode) => (c && NOTE_COLORS[c] ? NOTE_COLORS[c][mode === 'dark' ? 'dark' : 'light'] : null);
+
+// Encrypt notes that were locked before encryption existed. Runs after each unlock.
+export async function migrateLockedNotes() {
+  if (!getDek()) return 0;
+  const all = await allNotes();
+  let n = 0;
+  for (const note of all) {
+    if (!note.locked || note.encrypted || note.permission === 'view') continue;
+    const encrypted = await encryptNote({ title: note.title || '', content: note.content || '' });
+    await updateNote(note.id, { title: '', content: '', encrypted });
+    n++;
+  }
+  return n;
+}

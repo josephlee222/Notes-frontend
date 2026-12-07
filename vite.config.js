@@ -43,12 +43,19 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // App code and styles are precached for offline use. Diagram (Mermaid) chunks are large,
+        // so they're cached the first time a note with a diagram is opened instead.
+        globPatterns: ['**/*.{css,html,svg,png,woff2}', 'assets/index-*.js', 'assets/markdownExtras-*.js', 'assets/Mermaid-*.js', 'assets/workbox-*.js'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         importScripts: ['/push-sw.js'],
         navigateFallbackDenylist: [/^\/uploads\//, /^\/share-target/],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && url.pathname.endsWith('.js'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'lazy-chunks', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
           {
             // Uploaded images, so they still show offline once seen.
             urlPattern: ({ url }) => url.pathname.startsWith('/uploads/'),

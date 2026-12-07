@@ -12,6 +12,8 @@ import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
@@ -35,6 +37,7 @@ export default function NavDrawer({ open, onClose, onLogout }) {
   const top = [
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },
     { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
+    { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];
   const folders = labels.folders.map((f) => ({
@@ -51,6 +54,7 @@ export default function NavDrawer({ open, onClose, onLogout }) {
   }));
   const bottom = [
     { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
+    { to: '/marketplace', label: 'Template marketplace', icon: <StorefrontOutlined /> },
     { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
     { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
     ...(user?.is_admin

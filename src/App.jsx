@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { notifyLocationChanged, transitionActive } from './motion';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
   Button,
   CssBaseline,
@@ -26,18 +26,33 @@ import Admin from './pages/Admin';
 import Settings from './pages/Settings';
 import Trash from './pages/Trash';
 import Templates from './pages/Templates';
+import Calendar from './pages/Calendar';
+import Marketplace from './pages/Marketplace';
 import NewNote from './pages/NewNote';
 import Dashboard from './pages/Dashboard';
 import SharedNote from './pages/SharedNote';
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
+import { PaneContext } from './components/pane';
+import ShortcutsDialog from './components/ShortcutsDialog';
+import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
+import { createNote } from './notes';
 import { sync } from './sync';
 import { getDirtyNotes } from './db';
+
+function EditorKeyed() {
+  const { id } = useParams();
+  return <Editor key={id} />;
+}
 
 function Shell({ themePref, setThemePref }) {
   const { user, logout } = useAuth();
   const loc = useLocation();
+  const navigate = useNavigate();
+  const wide = useMediaQuery('(min-width:900px)');
+  const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
+  const [help, setHelp] = useState(false);
   const navType = useNavigationType();
   const popAnim = useRef(false);
   // Pages reached with the system back button get a simple enter animation.
@@ -73,6 +88,30 @@ function Shell({ themePref, setThemePref }) {
     };
   }, [user]);
 
+  // Global keyboard shortcuts (ignored while typing in a field).
+  useEffect(() => {
+    if (!user) return;
+    const onKey = async (e) => {
+      const t = e.target;
+      const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      const mod = e.ctrlKey || e.metaKey;
+      if ((mod && e.key.toLowerCase() === 'k' && !e.shiftKey) || (!typing && e.key === '/')) {
+        e.preventDefault();
+        navigate('/?search=1');
+        window.dispatchEvent(new Event('notes:search'));
+      } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
+        e.preventDefault();
+        const n = await createNote();
+        navigate(`/note/${n.id}`, { state: { isNew: true, note: n } });
+      } else if (!typing && e.key === '?') {
+        e.preventDefault();
+        setHelp(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [user, navigate]);
+
   const requestLogout = async (force) => {
     if (force === true) return logout();
     await sync();
@@ -96,6 +135,32 @@ function Shell({ themePref, setThemePref }) {
         <Login />
       ) : (
         <>
+          {split ? (
+            <PaneContext.Provider value={true}>
+              <Box sx={{ display: 'flex', height: '100dvh', overflow: 'hidden' }}>
+                <Box id="list-pane" sx={{ width: { md: 380, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
+                  <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
+                </Box>
+                <Box sx={{ flex: 1, overflowY: 'auto', position: 'relative' }} id="editor-pane">
+                  <Routes>
+                    <Route path="/note/:id" element={<EditorKeyed />} />
+                    <Route
+                      path="*"
+                      element={
+                        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
+                          <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
+                          <Typography>Select a note, or press N to write a new one</Typography>
+                          <Button color="inherit" size="small" onClick={() => setHelp(true)}>
+                            Keyboard shortcuts
+                          </Button>
+                        </Box>
+                      }
+                    />
+                  </Routes>
+                </Box>
+              </Box>
+            </PaneContext.Provider>
+          ) : (
           <Box key={loc.pathname} className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}>
           <Routes>
             <Route path="/" element={<NotesList />} />
@@ -103,6 +168,8 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/admin" element={<Admin />} />
             <Route path="/trash" element={<Trash />} />
             <Route path="/templates" element={<Templates />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/marketplace" element={<Marketplace />} />
             <Route path="/new" element={<NewNote />} />
             <Route path="/admin/dashboard" element={<Dashboard />} />
             <Route
@@ -112,6 +179,8 @@ function Shell({ themePref, setThemePref }) {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Box>
+          )}
+          <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
           <NavDrawer open={drawer} onClose={() => setDrawer(false)} onLogout={requestLogout} />
         </>
       )}
@@ -185,6 +254,7 @@ export default function App() {
   const theme = useMemo(() => buildTheme(mode, reduced), [mode, reduced]);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = mode;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#424242');
   }, [mode]);
 

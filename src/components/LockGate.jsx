@@ -3,11 +3,16 @@ import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import Fingerprint from '@mui/icons-material/Fingerprint';
 import BackspaceOutlined from '@mui/icons-material/BackspaceOutlined';
-import { hasBiometric, hasPin, unlockWithBiometric, verifyPin } from '../lock';
+import { hasBiometric, hasPin, unlockWithBiometric, unlockWithPin } from '../lock';
+import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
 
 export default function LockGate({ onUnlock, title = 'This note is locked' }) {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
+  const done = () => {
+    migrateLockedNotes().catch(() => {});
+    onUnlock();
+  };
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
@@ -15,7 +20,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
 
   const tryBio = async () => {
     try {
-      if (await unlockWithBiometric()) onUnlock();
+      if (await unlockWithBiometric()) done();
     } catch {
       /* cancelled */
     }
@@ -29,11 +34,26 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
     setError('');
     const next = (pin + d).slice(0, 8);
     setPin(next);
-    if (next.length >= 4 && (await verifyPin(user, next))) onUnlock();
+    if (next.length >= 4 && user?.lock?.v === 2) {
+      const u = await unlockWithPin(user, next);
+      if (u) {
+        setUser(u);
+        done();
+      }
+    }
   };
   const submit = async () => {
-    if (await verifyPin(user, pin)) onUnlock();
-    else {
+    let u = null;
+    try {
+      u = await unlockWithPin(user, pin);
+    } catch {
+      setError('Connect to the internet once to finish setting up encryption');
+      return;
+    }
+    if (u) {
+      setUser(u);
+      done();
+    } else {
       setError('Wrong PIN');
       setPin('');
       setShake(true);

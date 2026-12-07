@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { allNotes, createNote } from './notes';
+import { decryptNote, getDek } from './lock';
 
 const q = (s) => JSON.stringify(String(s ?? ''));
 
@@ -26,7 +27,13 @@ function safeName(s) {
 }
 
 export async function exportNotes() {
-  const notes = (await allNotes()).filter((n) => !n.deleted);
+  const notes = [];
+  for (const n of (await allNotes()).filter((x) => !x.deleted && x.permission !== 'view')) {
+    if (n.encrypted) {
+      if (!getDek()) continue; // locked notes are exported only while unlocked
+      notes.push({ ...n, ...(await decryptNote(n.encrypted)) });
+    } else notes.push(n);
+  }
   const zip = new JSZip();
   const used = new Set();
   for (const n of notes) {

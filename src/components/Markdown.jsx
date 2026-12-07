@@ -1,9 +1,35 @@
-import { Children, cloneElement, isValidElement } from 'react';
-import ReactMarkdown from 'react-markdown';
+import { Children, cloneElement, isValidElement, lazy, Suspense, useEffect, useState } from 'react';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Box } from '@mui/material';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
+const Mermaid = lazy(() => import('./Mermaid'));
+
+let extras = null;
+let extrasPromise = null;
+const needsExtras = (md) => /```|\$|\\\(|\\\[/.test(md || '');
+function useExtras(md) {
+  const [, force] = useState(0);
+  const want = needsExtras(md);
+  useEffect(() => {
+    if (!want || extras) return;
+    extrasPromise ||= import('./markdownExtras').then((m) => (extras = m.default));
+    extrasPromise.then(() => force((x) => x + 1));
+  }, [want]);
+  return want ? extras : null;
+}
+
+// [[Title]] or [[Title|shown text]] -> a link the renderer turns into a note link.
+const WIKI_RE = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
+export function preprocessWiki(md) {
+  // leave fenced and inline code alone
+  return (md || '')
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(WIKI_RE, (_, t, alias) => `[${(alias || t).trim()}](wiki:${encodeURIComponent(t.trim())})`)))
+    .join('');
+}
+
 const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 
 export function toggleTask(content, offset) {
@@ -15,7 +41,8 @@ export function toggleTask(content, offset) {
   return content.slice(0, m.index) + next + content.slice(m.index + 3);
 }
 
-export default function Markdown({ children, onToggleTask }) {
+export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists }) {
+  const ex = useExtras(children);
   const media = {
     img({ src, alt, node: _node, ...props }) {
       if (AUDIO_RE.test(src || '')) {
@@ -27,6 +54,51 @@ export default function Markdown({ children, onToggleTask }) {
         );
       }
       return <img src={src} alt={alt} loading="lazy" {...props} />;
+    },
+    a({ href, children: kids, node: _node, ...props }) {
+      if (href?.startsWith('wiki:')) {
+        const t = decodeURIComponent(href.slice(5));
+        const exists = wikiExists ? wikiExists(t) : true;
+        return (
+          <a
+            href="#"
+            className={`wiki-link${exists ? '' : ' wiki-missing'}`}
+            title={exists ? `Open "${t}"` : `Create "${t}"`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onWikiLink?.(t);
+            }}
+          >
+            {kids}
+          </a>
+        );
+      }
+      return (
+        <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
+          {kids}
+        </a>
+      );
+    },
+    code({ className, children: kids, node: _node, ...props }) {
+      if (/language-mermaid/.test(className || '')) {
+        return (
+          <Suspense fallback={null}>
+            <Mermaid code={String(kids).trim()} />
+          </Suspense>
+        );
+      }
+      return (
+        <code className={className} {...props}>
+          {kids}
+        </code>
+      );
+    },
+    pre({ children: kids, node, ...props }) {
+      const c = node?.children?.[0];
+      const cls = c?.properties?.className;
+      if (Array.isArray(cls) && cls.includes('language-mermaid')) return <>{kids}</>;
+      return <pre {...props}>{kids}</pre>;
     },
   };
   const components = onToggleTask
@@ -79,6 +151,9 @@ export default function Markdown({ children, onToggleTask }) {
         '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5 },
         '& ul.contains-task-list': { listStyle: 'none', pl: 1 },
         '& h1, & h2, & h3': { lineHeight: 1.25 },
+        '& a.wiki-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark, fontWeight: 500, textDecoration: 'none', borderBottom: '1px solid currentColor' },
+        '& a.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
+        '& .katex-display': { overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
         '& .voice-note': {
           display: 'flex',
           flexDirection: 'column',
@@ -100,8 +175,13 @@ export default function Markdown({ children, onToggleTask }) {
         '& li.task-list-item:has(input:checked)': { color: 'text.secondary', textDecoration: 'line-through' },
       })}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {children || ''}
+      <ReactMarkdown
+        remarkPlugins={ex ? [remarkGfm, ex.remarkMath] : [remarkGfm]}
+        rehypePlugins={ex ? [[ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: ['mermaid'] }], ex.rehypeKatex] : []}
+        urlTransform={(url) => (url.startsWith('wiki:') ? url : defaultUrlTransform(url))}
+        components={components}
+      >
+        {preprocessWiki(children)}
       </ReactMarkdown>
     </Box>
   );

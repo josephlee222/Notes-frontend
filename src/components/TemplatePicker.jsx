@@ -40,6 +40,15 @@ export default function TemplatePicker({ open, onClose, onPick }) {
       <DialogActions>
         <Button
           color="inherit"
+          onClick={() => {
+            onClose();
+            nav('/marketplace');
+          }}
+        >
+          Browse more
+        </Button>
+        <Button
+          color="inherit"
           sx={{ mr: 'auto' }}
           onClick={() => {
             onClose();

@@ -20,6 +20,8 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
@@ -173,6 +175,91 @@ function BarChart({ title, data, unit }) {
   );
 }
 
+function BackupCard() {
+  const [b, setB] = useState(null);
+  const [err, setErr] = useState('');
+  const [running, setRunning] = useState(false);
+  const load = useCallback(() => {
+    Api.backups()
+      .then((r) => {
+        setB(r);
+        setErr('');
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const run = async () => {
+    setRunning(true);
+    try {
+      await Api.runBackup();
+      setTimeout(load, 2500);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setTimeout(() => setRunning(false), 2500);
+    }
+  };
+  const last = b?.last;
+  const ok = last?.status === 'success' || last?.status === 'ok' || last?.status === 'done';
+  const statusLabel = !last ? 'No backup yet' : ok ? 'Last backup succeeded' : last.status === 'running' ? 'Backup running' : 'Last backup failed';
+  return (
+    <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
+          Backups
+        </Typography>
+        <Button size="small" variant="contained" onClick={run} disabled={running || !b}>
+          {running ? 'Starting…' : 'Back up now'}
+        </Button>
+      </Box>
+      {err && <Alert severity="warning">{err}</Alert>}
+      {!b && !err && <Skeleton variant="text" sx={{ width: '60%' }} />}
+      {b && (
+        <>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+            {ok ? <CheckCircleOutline sx={{ color: 'success.main' }} fontSize="small" /> : <ErrorOutline sx={{ color: last ? 'error.main' : 'text.disabled' }} fontSize="small" />}
+            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+              {statusLabel}
+            </Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary">
+            {last?.at ? `${new Date(last.at).toLocaleString()}${last.size ? ` · ${formatBytes(last.size)}` : ''}` : ''}
+            {last?.error ? ` · ${last.error}` : ''}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {b.enabled === false ? 'Automatic backups are off' : `Schedule: ${b.schedule || 'nightly'}`} · Stored on {b.destination === 'local' ? 'this server only' : b.destination}
+          </Typography>
+          {b.destination === 'local' && (
+            <Alert severity="info" sx={{ mt: 1 }}>
+              Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.
+            </Alert>
+          )}
+          {b.history?.length > 0 && (
+            <Table size="small" sx={{ mt: 1 }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>When</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell align="right">Size</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {b.history.slice(0, 7).map((h, i) => (
+                  <TableRow key={i}>
+                    <TableCell>{new Date(h.at).toLocaleString()}</TableCell>
+                    <TableCell>{h.status}</TableCell>
+                    <TableCell align="right">{h.size ? formatBytes(h.size) : ''}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </>
+      )}
+    </Paper>
+  );
+}
+
 const ACTIVITY = {
   signup: 'signed up',
   login: 'signed in',
@@ -221,6 +308,7 @@ export default function Dashboard() {
           <>
             <BarChart title="New users" unit="Sign-ups" data={stats.signups_by_day || []} />
             <BarChart title="Notes created" unit="Notes" data={stats.notes_by_day || []} />
+            <BackupCard />
             <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
                 Recent activity

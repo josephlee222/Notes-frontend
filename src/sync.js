@@ -40,6 +40,7 @@ function toPayload(n) {
     color: n.color || null,
     is_template: !!n.is_template,
     locked: !!n.locked,
+    encrypted: n.encrypted || null,
     created_at: n.created_at,
     updated_at: n.updated_at,
   };

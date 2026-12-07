@@ -84,6 +84,16 @@ export const Api = {
   presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST' }),
   getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
   stats: () => api('/api/admin/stats'),
+  marketplace: ({ q = '', category = '', sort = 'popular', page = 1 } = {}) =>
+    api(`/api/marketplace?${new URLSearchParams({ q, category, sort, page: String(page), per_page: '30' })}`),
+  myListings: () => api('/api/marketplace/mine'),
+  publish: (body) => api('/api/marketplace', { method: 'POST', body }),
+  updateListing: (id, body) => api(`/api/marketplace/${id}`, { method: 'PUT', body }),
+  unpublish: (id) => api(`/api/marketplace/${id}`, { method: 'DELETE' }),
+  install: (id) => api(`/api/marketplace/${id}/install`, { method: 'POST' }),
+  report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
+  backups: () => api('/api/admin/backups'),
+  runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   upload: (file) => {
     const form = new FormData();
     form.append('file', file);
