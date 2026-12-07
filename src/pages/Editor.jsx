@@ -44,7 +44,8 @@ import Markdown from '../components/Markdown';
 import { getNote } from '../db';
 import { deleteNote, purgeNote, restoreNote, updateNote } from '../notes';
 import { navTransition } from '../motion';
-import { useTheme } from '@mui/material/styles';
+import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
+import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import { Avatar, AvatarGroup } from '@mui/material';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
@@ -59,10 +60,11 @@ import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
 import CollaboratorsDialog from '../components/CollaboratorsDialog';
 import LockGate from '../components/LockGate';
+import { SetPinDialog } from '../components/LockSettings';
 import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, onLockChange } from '../lock';
 import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
-import { useNotes } from '../hooks';
+import { useNotes, useOnline } from '../hooks';
 import { usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
@@ -117,6 +119,7 @@ export default function Editor() {
   noteRef.current = note;
   const [decrypted, setDecrypted] = useState(false);
   const others = useNotes();
+  const online = useOnline();
   const pane = usePane();
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
@@ -359,10 +362,10 @@ export default function Editor() {
     else navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
   };
 
-  const toggleLock = async () => {
+  const toggleLock = async (pinReady = false) => {
     if (!note.locked) {
-      if (!hasPin(user)) {
-        toast('Set a PIN in Settings first', { label: 'Settings', onClick: () => nav('/settings') });
+      if (!pinReady && !hasPin(user)) {
+        setDialog('set-pin');
         return;
       }
       if (note.share_id || note.collaborator_count > 0) {
@@ -622,6 +625,8 @@ export default function Editor() {
     );
 
   const tint = noteColor(note.color, theme.palette.mode);
+  // The bottom bar on a coloured note is the note colour, a shade darker (lighter in dark mode).
+  const barTint = tint && (theme.palette.mode === 'dark' ? lighten(tint, 0.07) : darken(tint, 0.06));
   // Notes that are only a checklist get Keep-style editing with real boxes.
   const checklistMode = !preview && !textMode && isChecklist(content);
 
@@ -669,6 +674,21 @@ export default function Editor() {
       }}
     >
       <TopBar title="" back bg={tint || "background.paper"}>
+        {!online && (
+          <Tooltip title="Offline. Changes are saved on this device and sync when you're back online.">
+            <Box
+              role="status"
+              tabIndex={0}
+              onClick={() => toast("You're offline. Changes are saved on this device and will sync later.")}
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
+            >
+              <CloudOffOutlined sx={{ fontSize: 18 }} />
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                Saved on this device
+              </Box>
+            </Box>
+          </Tooltip>
+        )}
         {editors.length > 0 && (
           <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} here`}>
             <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
@@ -861,6 +881,8 @@ export default function Editor() {
             borderTop: 1,
             borderColor: 'divider',
             borderRadius: 0,
+            transition: 'background-color 250ms linear',
+            ...(barTint ? { bgcolor: barTint, backgroundImage: 'none' } : {}),
           }}
         >
           {suggest && (
@@ -884,7 +906,11 @@ export default function Editor() {
                 aria-label="Insert"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setInsertOpen(true)}
-                sx={{ bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }}
+                sx={
+                  barTint
+                    ? { bgcolor: alpha(theme.palette.text.primary, 0.1), color: 'text.primary', borderRadius: '14px', '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.14) } }
+                    : { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }
+                }
               >
                 {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
               </IconButton>
@@ -966,7 +992,7 @@ export default function Editor() {
           onUnlock={() => {
             setDialog(null);
             setUnlocked(true);
-            setTimeout(toggleLock, 0);
+            setTimeout(() => toggleLock(true), 0);
           }}
         />
         <DialogActions>
@@ -975,6 +1001,14 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
+      <SetPinDialog
+        open={dialog === 'set-pin'}
+        onClose={() => setDialog(null)}
+        onDone={() => {
+          setDialog(null);
+          setTimeout(() => toggleLock(true), 0);
+        }}
+      />
       <TableEditor open={!!tableEdit} initial={tableEdit?.rows} onClose={() => setTableEdit(null)} onSave={saveTable} />
       <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
       <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />

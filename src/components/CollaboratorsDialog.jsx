@@ -77,15 +77,17 @@ export default function CollaboratorsDialog({ open, note, onClose, onChanged, on
         <Stack spacing={2}>
           {error && <Alert severity="warning">{error}</Alert>}
           {isOwner && (
-            <Stack direction="row" spacing={1} component="form" onSubmit={add} sx={{ alignItems: 'flex-start', pt: 1 }}>
-              <TextField size="small" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} sx={{ flex: 1 }} autoComplete="off" />
-              <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} aria-label="Permission">
-                <MenuItem value="edit">Can edit</MenuItem>
-                <MenuItem value="view">Can view</MenuItem>
-              </Select>
-              <Button type="submit" variant="contained" disabled={!username.trim()}>
-                Add
-              </Button>
+            <Stack spacing={1.5} component="form" onSubmit={add} sx={{ pt: 1 }}>
+              <TextField label="Username" placeholder="Their username" value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} inputProps={{ 'aria-label': 'Permission' }} sx={{ flex: 1 }}>
+                  <MenuItem value="edit">Can edit</MenuItem>
+                  <MenuItem value="view">Can view</MenuItem>
+                </Select>
+                <Button type="submit" variant="contained" disabled={!username.trim()}>
+                  Add
+                </Button>
+              </Stack>
             </Stack>
           )}
           {!isOwner && (

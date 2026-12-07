@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Typography } from '@mui/material';
+import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Typography } from '@mui/material';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
@@ -125,11 +125,8 @@ export default function NavDrawer({ open, onClose }) {
           <Divider sx={{ mb: 1 }} />
           <List>
             {top.map(item)}
-            <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '40px', display: 'flex', alignItems: 'center', pr: 0.5 }} disableSticky>
-              <Box sx={{ flex: 1 }}>Labels</Box>
-              <Button size="small" onClick={openEditLabels}>
-                Edit
-              </Button>
+            <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '40px' }} disableSticky>
+              Labels
             </ListSubheader>
             {shownTags.map(item)}
             {collapsible && (

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useAuth } from '../AuthContext';
 import { biometricAvailable, clearPin, decryptNote, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, relock, setPin } from '../lock';
-import { Dialog, DialogActions } from '@mui/material';
+import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import LockGate from './LockGate';
 import { allNotes, updateNote } from '../notes';
 import { useShell } from './shell';
@@ -139,5 +139,87 @@ export default function LockSettings({ online }) {
         </DialogActions>
       </Dialog>
     </Stack>
+  );
+}
+
+/** Set a first PIN in place (used when locking a note before a PIN exists). Calls onDone after the PIN is saved. */
+export function SetPinDialog({ open, onClose, onDone }) {
+  const { user, setUser } = useAuth();
+  const [pin, setPinVal] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const reset = () => {
+    setPinVal('');
+    setConfirm('');
+    setError('');
+  };
+  const save = async () => {
+    setError('');
+    if (!/^\d{4,8}$/.test(pin)) return setError('Use 4 to 8 digits');
+    if (pin !== confirm) return setError("PINs don't match");
+    setBusy(true);
+    try {
+      const u = await setPin(user, pin);
+      setUser(u);
+      reset();
+      onDone?.(u);
+    } catch (e) {
+      setError(navigator.onLine ? e.message : 'Connect to the internet to set a PIN');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={() => {
+        reset();
+        onClose();
+      }}
+      fullWidth
+      maxWidth="xs"
+    >
+      <DialogTitle>Set a PIN to lock notes</DialogTitle>
+      <DialogContent>
+        <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            Locked notes are encrypted with a key protected by this PIN. If you forget it, locked notes can't be recovered.
+          </Typography>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField
+            label="New PIN"
+            type="password"
+            autoFocus
+            value={pin}
+            onChange={(e) => setPinVal(e.target.value.replace(/\D/g, ''))}
+            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }}
+            helperText="4 to 8 digits"
+          />
+          <TextField
+            label="Confirm PIN"
+            type="password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))}
+            onKeyDown={(e) => e.key === 'Enter' && save()}
+            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button
+          color="inherit"
+          onClick={() => {
+            reset();
+            onClose();
+          }}
+        >
+          Cancel
+        </Button>
+        <Button variant="contained" onClick={save} disabled={busy}>
+          Set PIN and lock
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

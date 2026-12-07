@@ -123,6 +123,8 @@ function Shell({ themePref, setThemePref }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [user, navigate]);
 
+  const logoutRef = useRef(null);
+  logoutRef.current = () => requestLogout();
   const requestLogout = async (force) => {
     if (force === true) return logout();
     await sync();
@@ -132,7 +134,7 @@ function Shell({ themePref, setThemePref }) {
   };
 
   const shell = useMemo(
-    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail }),
+    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail, logout: () => logoutRef.current() }),
     [rail],
   );
 

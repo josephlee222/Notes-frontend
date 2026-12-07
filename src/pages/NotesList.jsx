@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Card, CardActionArea, CardContent, Fab, IconButton, InputBase, Stack, Typography } from '@mui/material';
+import { getPref } from '../prefs';
+import { Box, Button, Card, CardActionArea, CardContent, Fab, IconButton, InputBase, Stack, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import Close from '@mui/icons-material/Close';
+import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
 import PushPin from '@mui/icons-material/PushPin';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
@@ -28,7 +30,10 @@ import MenuIcon from '@mui/icons-material/Menu';
 import MoreVert from '@mui/icons-material/MoreVert';
 import CheckBox from '@mui/icons-material/CheckBox';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
-import { Avatar, Portal } from '@mui/material';
+import { Avatar, Divider, Portal } from '@mui/material';
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
 import { usePane } from '../components/pane';
 import { useAuth } from '../AuthContext';
@@ -104,7 +109,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
   // Previews keep the note's shape; while searching they start near the first matching line.
-  const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8), q);
+  const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8, getPref('tickedToBottom')), q);
   const canTick = !selecting && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
@@ -409,9 +414,10 @@ function useHideOnScroll() {
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
 function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle }) {
-  const { openDrawer } = useShell();
+  const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
+  const [accountEl, setAccountEl] = useState(null);
   return (
     <Box
       component="header"
@@ -483,12 +489,47 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, tit
           </>
         )}
         <Tooltip title="Account and settings">
-          <IconButton aria-label="Account and settings" onClick={onAvatar}>
+          <IconButton aria-label="Account and settings" onClick={(e) => setAccountEl(e.currentTarget)}>
             <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: 'accent.main', color: 'accent.contrastText' }}>
               {(user?.display_name || user?.username || '?')[0].toUpperCase()}
             </Avatar>
           </IconButton>
         </Tooltip>
+        <Menu
+          anchorEl={accountEl}
+          open={!!accountEl}
+          onClose={() => setAccountEl(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{ paper: { sx: { minWidth: 240, borderRadius: '16px' } } }}
+        >
+          <Box sx={{ px: 2, py: 1.25 }}>
+            <Typography sx={{ fontWeight: 600 }} noWrap>
+              {user?.display_name || user?.username}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" noWrap>
+              @{user?.username}
+            </Typography>
+          </Box>
+          <Divider />
+          {[
+            ['Manage account', <ManageAccountsOutlined key="i" />, () => onAvatar('account')],
+            ['Settings', <SettingsOutlined key="i" />, () => onAvatar()],
+            ['Sign out', <LogoutOutlined key="i" />, () => logout()],
+          ].map(([label, icon, run]) => (
+            <MenuItem
+              key={label}
+              onClick={() => {
+                setAccountEl(null);
+                run();
+              }}
+              sx={{ minHeight: 48 }}
+            >
+              <ListItemIcon>{icon}</ListItemIcon>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
       </Box>
     </Box>
   );
@@ -522,6 +563,15 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [selected, setSelected] = useState(() => new Set());
   const [bulkDialog, setBulkDialog] = useState(null);
   const selecting = selected.size > 0;
+  // One-time tip about multi-select, shown once a few notes exist.
+  const [tipSeen, setTipSeen] = useState(() => localStorage.getItem('notes.tip.longpress') === '1');
+  const dismissTip = () => {
+    localStorage.setItem('notes.tip.longpress', '1');
+    setTipSeen(true);
+  };
+  useEffect(() => {
+    if (selecting && !tipSeen) dismissTip();
+  }, [selecting, tipSeen]);
   const theme = useTheme();
   const toggleSel = (id) =>
     setSelected((s) => {
@@ -774,12 +824,30 @@ export default function NotesList({ pane = false, activeId = null }) {
           rail={rail}
           sortButton={sortButton}
           user={user}
-          onAvatar={() => nav('/settings')}
+          onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
           title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, icon: tag ? <LabelOutlined /> : viewIcon }}
           onClearTitle={() => navTransition('fade', () => nav('/'))}
         />
       )}
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
+        {!tipSeen && mainView && !q && !selecting && filtered.length >= 3 && (
+          <Card
+            variant="outlined"
+            role="note"
+            className="anim-fade-in"
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderColor: 'transparent' }}
+          >
+            <TouchAppOutlined />
+            <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
+              {window.matchMedia('(pointer: coarse)').matches
+                ? 'Long-press a note to select it, then pin, archive or label several at once.'
+                : 'Right-click a note to select it, then pin, archive or label several at once.'}
+            </Typography>
+            <Button color="inherit" onClick={dismissTip} sx={{ flexShrink: 0, fontWeight: 600 }}>
+              Got it
+            </Button>
+          </Card>
+        )}
         {notes && total > 0 && filtered.length === 0 && !q && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             {reminders
@@ -819,7 +887,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         )}
         {grid(others)}
       </Box>
-      {!rail && (
+      {!rail && !archiveView && !sharedView && (
       // Rendered at the end of <body> so page enter animations can't pull it away from the screen corner.
       <Portal disablePortal={pane}>
       <Fab

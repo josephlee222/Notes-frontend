@@ -47,7 +47,17 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const has = (name) => tags.some((t) => labelKey(t) === labelKey(name));
   const toggle = (name) => setTags(has(name) ? tags.filter((t) => labelKey(t) !== labelKey(name)) : addLabel(tags, name));
   const names = dedupeLabels([...labels.tags.map((t) => t.name), ...tags]);
-  const shown = names.filter((n) => labelKey(n).includes(labelKey(q)));
+  const shown = names
+    .filter((n) => labelKey(n).includes(labelKey(q)))
+    .sort((a, b) => {
+      const pa = labelKey(a).split('/');
+      const pb = labelKey(b).split('/');
+      for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+        if (pa[i] !== pb[i]) return pa[i].localeCompare(pb[i]);
+      }
+      return pa.length - pb.length;
+    });
+  const nested = !q.trim();
   const canCreate = q.trim() && !names.some((n) => labelKey(n) === labelKey(q));
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full}>
@@ -84,15 +94,20 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
               <ListItemText primary={`Create "${q.trim()}"`} />
             </ListItemButton>
           )}
-          {shown.map((name) => (
-            <ListItemButton key={labelKey(name)} onClick={() => toggle(name)}>
+          {shown.map((name) => {
+            const parts = name.split('/').map((p) => p.trim()).filter(Boolean);
+            const depth = nested ? parts.length - 1 : 0;
+            const text = nested ? parts[parts.length - 1] : parts.join(' › ');
+            return (
+            <ListItemButton key={labelKey(name)} onClick={() => toggle(name)} sx={{ pl: 2 + depth * 3 }}>
               <ListItemIcon>
-                <LabelOutlined />
+                <LabelOutlined fontSize={depth ? 'small' : 'medium'} />
               </ListItemIcon>
-              <ListItemText primary={name} />
-              <Checkbox edge="end" checked={has(name)} tabIndex={-1} slotProps={{ input: { 'aria-label': name } }} />
+              <ListItemText primary={text} title={parts.join(' › ')} />
+              <Checkbox edge="end" checked={has(name)} tabIndex={-1} slotProps={{ input: { 'aria-label': parts.join(' › ') } }} />
             </ListItemButton>
-          ))}
+            );
+          })}
           {!shown.length && !canCreate && (
             <Typography color="text.secondary" sx={{ px: 2, py: 1 }}>
               No labels yet. Type a name to create one.

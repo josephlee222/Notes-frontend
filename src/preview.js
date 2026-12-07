@@ -14,7 +14,12 @@ export function inlinePlain(s) {
     .trim();
 }
 
-export function previewLines(md, max = 8) {
+export function previewLines(md, max = 8, tickedLast = false) {
+  // A pure checklist with "ticked items to the bottom" on lists unticked items first.
+  if (tickedLast && max < Infinity) {
+    const all = previewLines(md, Infinity);
+    if (all.length && all.every((l) => l.type === 'task')) return [...all.filter((l) => !l.checked), ...all.filter((l) => l.checked)].slice(0, max);
+  }
   const out = [];
   const lines = (md || '').split('\n');
   let offset = 0;

@@ -25,10 +25,10 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
+import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
 import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
-import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import PasswordOutlined from '@mui/icons-material/PasswordOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
@@ -123,6 +123,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const importRef = useRef(null);
   const [openIn, setOpenIn] = usePref('openIn');
   const [mdStyling, setMdStyling] = usePref('mdStyling');
+  const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
 
   useEffect(() => {
     pushState().then(setPush);
@@ -213,7 +214,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  const [page, setPage] = useState(null); // 'theme' | 'profile' | 'password' | 'lock' | 'openIn'
+  // 'theme' | 'account' | 'password' | 'lock' | 'openIn'; the avatar menu's "Manage account" opens Account directly.
+  const [page, setPage] = useState(() => (new URLSearchParams(location.search).get('page') === 'account' ? 'account' : null));
   const close = () => setPage(null);
   const themeLabel = { system: 'System default', light: 'Light', dark: 'Dark' }[themePref];
 
@@ -222,7 +224,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
       <TopBar title="Settings" />
       <Box sx={{ pb: 6, maxWidth: 640, mx: 'auto' }}>
         <List disablePadding>
-          <ListItemButton onClick={() => setPage('profile')} sx={{ py: 2, borderRadius: 0 }}>
+          <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label="Account">
             <ListItemAvatar>
               <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
                 {(user?.display_name || user?.username || '?')[0].toUpperCase()}
@@ -245,6 +247,13 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             secondary="Dim symbols like ## and |, and make headings stand out"
             onClick={() => setMdStyling(!mdStyling)}
             end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Format Markdown while editing' } }} />}
+          />
+          <Row
+            icon={<PlaylistAddCheckOutlined />}
+            primary="Move ticked items to the bottom"
+            secondary="In checklists, group ticked items under the list"
+            onClick={() => setTickedToBottom(!tickedToBottom)}
+            end={<Switch edge="end" checked={!!tickedToBottom} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Move ticked items to the bottom' } }} />}
           />
           <Row
             icon={<NotificationsActiveOutlined />}
@@ -301,11 +310,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             }}
           />
 
-          <Header>Account</Header>
-          <Row icon={<PersonOutlined />} primary="Profile" secondary="Display name" onClick={() => setPage('profile')} />
-          <Row icon={<PasswordOutlined />} primary="Change password" onClick={() => setPage('password')} disabled={!online} />
-          <Row icon={<LogoutOutlined />} primary="Sign out" onClick={() => onLogout()} />
-          <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>Delete account</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
         </List>
 
         <SubPage open={page === 'theme'} title="Theme" onClose={close} small>
@@ -327,33 +331,50 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <LockSettings online={online} />
         </SubPage>
 
-        <SubPage
-          open={page === 'profile'}
-          title="Profile"
-          onClose={close}
-          actions={
-            <Button variant="contained" onClick={async () => { await saveProfile(); close(); }} disabled={!online}>
-              Save
-            </Button>
-          }
-        >
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField label="Username" value={user?.username || ''} disabled />
-            <TextField label="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        <SubPage open={page === 'account'} title="Account" onClose={close}>
+          <Stack spacing={2} sx={{ pt: 1, alignItems: 'center' }}>
+            <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 72, height: 72, fontSize: 32 }}>
+              {(displayName || user?.username || '?')[0].toUpperCase()}
+            </Avatar>
+            <Typography color="text.secondary">@{user?.username}{user?.is_admin ? ' · Admin' : ''}</Typography>
           </Stack>
+          <Stack spacing={2} sx={{ pt: 3 }}>
+            <TextField
+              label="Display name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && displayName !== (user?.display_name || '') && saveProfile()}
+              slotProps={{
+                input: {
+                  endAdornment: displayName !== (user?.display_name || '') && (
+                    <Button size="small" onClick={saveProfile} disabled={!online}>
+                      Save
+                    </Button>
+                  ),
+                },
+              }}
+              helperText="Shown to people you share notes with"
+            />
+            <TextField label="Username" value={user?.username || ''} disabled helperText="Usernames can't be changed" />
+          </Stack>
+          <List sx={{ mx: -3, mt: 1 }}>
+            <Row icon={<PasswordOutlined />} primary="Change password" onClick={() => setPage('password')} disabled={!online} />
+            <Row icon={<LogoutOutlined />} primary="Sign out" onClick={() => onLogout()} />
+            <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>Delete account</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
+          </List>
         </SubPage>
 
         <SubPage
           open={page === 'password'}
           title="Change password"
-          onClose={close}
+          onClose={() => setPage('account')}
           actions={
             <Button type="submit" form="pw-form" variant="contained" disabled={!online}>
               Change password
             </Button>
           }
         >
-          <Stack spacing={2} component="form" id="pw-form" onSubmit={async (e) => { if (await changePw(e)) close(); }} sx={{ pt: 1 }}>
+          <Stack spacing={2} component="form" id="pw-form" onSubmit={async (e) => { if (await changePw(e)) setPage('account'); }} sx={{ pt: 1 }}>
             {pwError && <Alert severity="error">{pwError}</Alert>}
             <TextField label="Current password" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
             <TextField label="New password" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />

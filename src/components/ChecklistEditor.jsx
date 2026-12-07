@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { Box, Button, Checkbox, IconButton, InputBase } from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Box, Button, ButtonBase, Checkbox, Collapse, Divider, IconButton, InputBase } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import Add from '@mui/icons-material/Add';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import { usePref } from '../prefs';
 
 const TASK = /^(\s*)[-*+]\s+\[( |x|X)\]\s?(.*)$/;
 
@@ -25,10 +27,19 @@ const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' :
 
 // Keep-style checklist editing: a tappable box per item, Enter adds the next item,
 // Backspace on an empty item removes it.
+// With "ticked items to the bottom" on, unticked items come first and ticked ones are grouped
+// under a collapsible "N ticked items" header, in the saved text as well as on screen.
 export default function ChecklistEditor({ content, onChange, readOnly, autoFocus }) {
+  const [toBottom] = usePref('tickedToBottom');
+  const [showTicked, setShowTicked] = useState(() => localStorage.getItem('notes.checklist.ticked') !== '0');
   const items = parseChecklist(content);
   const refs = useRef([]);
-  const focusNext = useRef(autoFocus ? { i: items.length - 1, at: 'end' } : null);
+  // Display order: item indexes, unticked first when grouping.
+  const order = items.map((_, i) => i);
+  if (toBottom) order.sort((a, b) => items[a].checked - items[b].checked);
+  const open = order.filter((i) => !toBottom || !items[i].checked);
+  const ticked = toBottom ? order.filter((i) => items[i].checked) : [];
+  const focusNext = useRef(autoFocus ? { i: open.length ? open[open.length - 1] : items.length - 1, at: 'end' } : null);
 
   useEffect(() => {
     const f = focusNext.current;
@@ -42,8 +53,18 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   });
 
   const set = (next, focus) => {
+    if (toBottom) {
+      // Stable sort, then follow the focused item to its new place.
+      const idx = next.map((_, k) => k).sort((a, b) => next[a].checked - next[b].checked);
+      if (focus) focus = { ...focus, i: Math.max(0, idx.indexOf(focus.i)) };
+      next = idx.map((k) => next[k]);
+    }
     if (focus) focusNext.current = focus;
     onChange(serialize(next));
+  };
+  const step = (i, d) => {
+    const p = order.indexOf(i) + d;
+    return p >= 0 && p < order.length ? order[p] : null;
   };
   const update = (i, patch) => set(items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
 
@@ -56,18 +77,18 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
       const next = [...items];
       next.splice(i, 1, { ...items[i], text: before }, { indent: items[i].indent, checked: false, text: after });
       set(next, { i: i + 1, at: 0 });
-    } else if (e.key === 'Backspace' && el.selectionStart === 0 && el.selectionEnd === 0 && i > 0) {
+    } else if (e.key === 'Backspace' && el.selectionStart === 0 && el.selectionEnd === 0 && i > 0 && (!toBottom || items[i - 1].checked === items[i].checked)) {
       e.preventDefault();
       const prev = items[i - 1];
       const next = [...items];
       next.splice(i - 1, 2, { ...prev, text: prev.text + items[i].text });
       set(next, { i: i - 1, at: prev.text.length });
-    } else if (e.key === 'ArrowUp' && i > 0 && el.selectionStart === 0) {
+    } else if (e.key === 'ArrowUp' && step(i, -1) != null && el.selectionStart === 0) {
       e.preventDefault();
-      refs.current[i - 1]?.focus();
-    } else if (e.key === 'ArrowDown' && i < items.length - 1 && el.selectionStart === el.value.length) {
+      refs.current[step(i, -1)]?.focus();
+    } else if (e.key === 'ArrowDown' && step(i, 1) != null && el.selectionStart === el.value.length) {
       e.preventDefault();
-      refs.current[i + 1]?.focus();
+      refs.current[step(i, 1)]?.focus();
     }
   };
 
@@ -82,9 +103,9 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
     set(next, { i: Math.min(next.length - 1, i + pasted.length - (items[i].text.trim() ? 0 : 1)), at: 'end' });
   };
 
-  return (
-    <Box role="list" aria-label="Checklist" sx={{ mx: -1.25 }}>
-      {items.map((it, i) => (
+  const row = (i) => {
+    const it = items[i];
+    return (
         <Box
           key={i}
           role="listitem"
@@ -118,7 +139,12 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             </IconButton>
           )}
         </Box>
-      ))}
+    );
+  };
+
+  return (
+    <Box role="list" aria-label="Checklist" sx={{ mx: -1.25 }}>
+      {open.map(row)}
       {!readOnly && (
         <Button
           startIcon={<Add />}
@@ -128,6 +154,23 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
         >
           List item
         </Button>
+      )}
+      {ticked.length > 0 && (
+        <>
+          <Divider sx={{ mx: 1.25, my: 1 }} />
+          <ButtonBase
+            onClick={() => {
+              localStorage.setItem('notes.checklist.ticked', showTicked ? '0' : '1');
+              setShowTicked(!showTicked);
+            }}
+            aria-expanded={showTicked}
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 48, px: 1.5, borderRadius: '24px', color: 'text.secondary', typography: 'body2', fontWeight: 500 }}
+          >
+            <ExpandMore sx={{ transition: 'transform .2s', transform: showTicked ? 'none' : 'rotate(-90deg)' }} />
+            {ticked.length} ticked item{ticked.length > 1 ? 's' : ''}
+          </ButtonBase>
+          <Collapse in={showTicked}>{ticked.map(row)}</Collapse>
+        </>
       )}
     </Box>
   );

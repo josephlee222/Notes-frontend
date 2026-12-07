@@ -70,19 +70,29 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
     <Dialog open={open} onClose={onClose} fullScreen={full} fullWidth maxWidth="md">
       <DialogTitle>{initial ? 'Edit table' : 'Insert table'}</DialogTitle>
       <DialogContent dividers>
-        <Stack direction="row" spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
-          <Button size="small" startIcon={<Add />} onClick={addRow} variant="outlined" color="inherit">
-            Row
-          </Button>
-          <Button size="small" startIcon={<Remove />} onClick={delRow} color="inherit" disabled={rows.length <= 2}>
-            Row
-          </Button>
-          <Button size="small" startIcon={<Add />} onClick={addCol} variant="outlined" color="inherit">
-            Column
-          </Button>
-          <Button size="small" startIcon={<Remove />} onClick={delCol} color="inherit" disabled={cols <= 1}>
-            Column
-          </Button>
+        <Stack direction="row" sx={{ mb: 1.5, flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+          {[
+            ['Rows', rows.length - 1, addRow, delRow, rows.length <= 2],
+            ['Columns', cols, addCol, delCol, cols <= 1],
+          ].map(([label, n, add, del, minDisabled]) => (
+            <Stack key={label} direction="row" sx={{ alignItems: 'center', border: 1, borderColor: 'divider', borderRadius: '24px', pl: 1.5 }}>
+              <Box component="span" sx={{ typography: 'body2', mr: 0.25, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                {label}: {n}
+              </Box>
+              <Tooltip title={`Remove ${label.toLowerCase().slice(0, -1)}`}>
+                <span>
+                  <IconButton size="small" onClick={del} disabled={minDisabled} aria-label={`Remove ${label.toLowerCase().slice(0, -1)}`}>
+                    <Remove fontSize="small" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={`Add ${label.toLowerCase().slice(0, -1)}`}>
+                <IconButton size="small" onClick={add} aria-label={`Add ${label.toLowerCase().slice(0, -1)}`}>
+                  <Add fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          ))}
         </Stack>
         <Box sx={{ overflowX: 'auto' }}>
           <Box component="table" sx={{ borderCollapse: 'collapse', minWidth: '100%' }}>
