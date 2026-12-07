@@ -62,9 +62,9 @@ html[data-vt='list']::view-transition-new(root) { animation: none; }
 @keyframes vt-slide-to-right { to { transform: translateX(30px); } }
 
 /* Enter animations for pages reached with the system back button, and for swapped content. */
-.anim-pop-enter { animation: 250ms var(--ease-emph-decel) both vt-fade-in, 250ms var(--ease-emph-decel) both vt-slide-from-left; }
-.anim-fade-in { animation: 200ms var(--ease-std) both vt-fade-in; }
-.anim-rise-in { animation: 260ms var(--ease-emph-decel) both vt-fade-in, 260ms var(--ease-emph-decel) both vt-rise; }
+.anim-pop-enter { animation: 250ms var(--ease-emph-decel) backwards vt-fade-in, 250ms var(--ease-emph-decel) backwards vt-slide-from-left; }
+.anim-fade-in { animation: 200ms var(--ease-std) backwards vt-fade-in; }
+.anim-rise-in { animation: 260ms var(--ease-emph-decel) backwards vt-fade-in, 260ms var(--ease-emph-decel) backwards vt-rise; }
 @keyframes vt-rise { from { transform: translateY(12px); } }
 
 @media (prefers-reduced-motion: reduce) {

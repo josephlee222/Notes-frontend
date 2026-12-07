@@ -29,7 +29,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import MoreVert from '@mui/icons-material/MoreVert';
 import CheckBox from '@mui/icons-material/CheckBox';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
-import { Avatar } from '@mui/material';
+import { Avatar, Portal } from '@mui/material';
 import { useScrolled } from '../components/TopBar';
 import { usePane } from '../components/pane';
 import { useAuth } from '../AuthContext';
@@ -848,6 +848,8 @@ export default function NotesList({ pane = false, activeId = null }) {
         {grid(others)}
       </Box>
       {!rail && (
+      // Rendered at the end of <body> so page enter animations can't pull it away from the screen corner.
+      <Portal disablePortal={pane}>
       <Fab
         ref={fabRef}
         color="primary"
@@ -866,6 +868,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       >
         <Add fontSize="large" />
       </Fab>
+      </Portal>
       )}
     </>
   );

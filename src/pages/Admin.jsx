@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Portal,
   Alert,
   Avatar,
   Box,
@@ -235,6 +236,7 @@ export default function Admin({ embedded = false }) {
         ]}
       </Menu>
 
+      <Portal>
       <Fab
         variant="extended"
         color="primary"
@@ -248,6 +250,7 @@ export default function Admin({ embedded = false }) {
       >
         <PersonAddAlt1 sx={{ mr: 1 }} /> New user
       </Fab>
+      </Portal>
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="xs">
         <Box component="form" onSubmit={create}>

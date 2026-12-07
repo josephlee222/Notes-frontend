@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AppBar, Tab, Tabs } from '@mui/material';
+import { AppBar, Portal, Tab, Tabs } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import Marketplace from './Marketplace';
 import Markdown from '../components/Markdown';
@@ -127,6 +127,7 @@ export default function Templates() {
           </Button>
         </DialogActions>
       </Dialog>
+      <Portal>
       <Fab
         color="primary"
         aria-label="New template"
@@ -138,6 +139,7 @@ export default function Templates() {
       >
         <Add fontSize="large" />
       </Fab>
+      </Portal>
       </>
       )}
     </>
