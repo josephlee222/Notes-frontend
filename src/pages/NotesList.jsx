@@ -13,7 +13,6 @@ import { navTransition, reducedMotion } from '../motion';
 import { useShell } from '../components/shell';
 import { deleteNote, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import TopBar from '../components/TopBar';
 import SyncIndicator from '../components/SyncIndicator';
 import { useNotes } from '../hooks';
 import { createNote, noteColor } from '../notes';
@@ -36,6 +35,7 @@ import { useAuth } from '../AuthContext';
 import { LabelsDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
 import { previewLines } from '../preview';
+import { useBackToClose } from '../backstack';
 import { addLabel, hasLabel } from '../notes';
 import { AppBar, Toolbar, Tooltip } from '@mui/material';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
@@ -45,23 +45,6 @@ import { ColorDialog } from '../components/MediaDialogs';
 import { NOTE_COLORS } from '../notes';
 
 const SWIPE_AT = 0.35;
-
-function plain(md) {
-  return (md || '')
-    .replace(/```mermaid[\s\S]*?```/g, '📊 ')
-    .replace(/```\w*\n?/g, '')
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/\$\$?/g, '')
-    .replace(/^\s*\|?\s*:?-{2,}.*$/gm, '')
-    .replace(/\|/g, ' ')
-    .replace(/!\[[^\]]*]\(([^)]*)\)/g, (_, u) => (/\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i.test(u) ? '🎤 ' : '🖼 '))
-    .replace(/^\s*[-*]\s+\[( |x)]\s*/gim, (_, c) => (c === ' ' ? '☐ ' : '☑ '))
-    .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`~-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -83,7 +66,16 @@ function Highlight({ text, q }) {
   );
 }
 
-// When searching, show the part of the note around the first match.
+// While searching, start the preview a line before the first line that matches.
+function matchLines(lines, q) {
+  if (!q) return lines;
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const i = lines.findIndex((l) => l.text && terms.some((t) => l.text.toLowerCase().includes(t)));
+  const from = i > 1 ? i - 1 : 0;
+  return lines.slice(from, from + 8).filter((l, k, a) => !(l.type === 'gap' && (k === 0 || k === a.length - 1)));
+}
+
+// When searching, show the part of the line around the first match.
 function snippet(text, q) {
   if (!q) return text;
   const first = q.split(/\s+/).filter(Boolean)[0];
@@ -111,9 +103,8 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
   const theme = useTheme();
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
-  // While searching, show the flat text around the match; otherwise keep the note's shape.
-  const text = locked || !q ? '' : snippet(plain(note.content), q);
-  const lines = locked || q ? [] : previewLines(note.content);
+  // Previews keep the note's shape; while searching they start near the first matching line.
+  const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8), q);
   const canTick = !selecting && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
@@ -272,23 +263,14 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
         {img && <Box component="img" src={img} alt="" sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', display: 'block' }} />}
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, lineHeight: 1.3 }}>
-              <Highlight text={note.title || (text || locked ? '' : 'Untitled')} q={q} />
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+              <Highlight text={note.title || (lines.length || locked ? '' : 'Untitled')} q={q} />
             </Typography>
             {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
             {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
           </Stack>
-          {text && (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-            >
-              <Highlight text={text} q={q} />
-            </Typography>
-          )}
           {lines.length > 0 && (
-            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2' }}>
+            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2', overflowWrap: 'anywhere' }}>
               {lines.map((l, i) =>
                 l.type === 'gap' ? (
                   <Box key={i} sx={{ height: 6 }} />
@@ -319,23 +301,23 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
                       {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
                     </Box>
                     <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { textDecoration: 'line-through', opacity: 0.7 } : {}) }}>
-                      {l.text}
+                      <Highlight text={l.text} q={q} />
                     </Box>
                   </Box>
                 ) : l.type === 'heading' ? (
                   <Typography key={i} variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }} noWrap>
-                    {l.text}
+                    <Highlight text={l.text} q={q} />
                   </Typography>
                 ) : l.type === 'bullet' ? (
                   <Box key={i} sx={{ display: 'flex', gap: 0.75, pl: l.indent ? 1.5 : 0 }}>
                     <span>{l.marker}</span>
                     <Box component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {l.text}
+                      <Highlight text={l.text} q={q} />
                     </Box>
                   </Box>
                 ) : (
                   <Box key={i} sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {l.text}
+                    <Highlight text={snippet(l.text, q)} q={q} />
                   </Box>
                 ),
               )}
@@ -376,7 +358,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
                 />
               )}
               {(note.tags || []).slice(0, 3).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').pop()} sx={metaChip} />
+                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').join(' › ')} sx={metaChip} />
               ))}
             </Stack>
           )}
@@ -426,7 +408,7 @@ function useHideOnScroll() {
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar }) {
+function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle }) {
   const { openDrawer } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -466,6 +448,16 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar }) {
             <MenuIcon />
           </IconButton>
         )}
+        {title && (
+          <Chip
+            label={title.label}
+            icon={title.icon}
+            onDelete={onClearTitle}
+            size="small"
+            sx={{ ml: 0.5, mr: 0.5, maxWidth: '45%', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
+            slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
+          />
+        )}
         <InputBase
           inputRef={inputRef}
           value={q}
@@ -476,9 +468,9 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar }) {
               e.currentTarget.querySelector('input')?.blur();
             }
           }}
-          placeholder="Search your notes"
-          sx={{ flex: 1, fontSize: 16, ml: 0.5 }}
-          inputProps={{ 'aria-label': 'Search your notes', type: 'search', enterKeyHint: 'search' }}
+          placeholder={title ? 'Search' : 'Search your notes'}
+          sx={{ flex: 1, minWidth: 0, fontSize: 16, ml: 0.5 }}
+          inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
           <IconButton aria-label="Clear search" onClick={() => setQ('')}>
@@ -508,7 +500,6 @@ export default function NotesList({ pane = false, activeId = null }) {
   const fabHidden = useHideOnScroll();
   const fabRef = useRef(null);
   const nav = useNavigate();
-  const [searching, setSearching] = useState(() => new URLSearchParams(location.search).get('search') === '1');
   const [q, setQ] = useState('');
   const [params] = useSearchParams();
   const tag = params.get('tag');
@@ -521,6 +512,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const sharedView = view === 'shared';
   const heading = tag || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
   const mainView = !tag && !view;
+  const viewIcon = reminders ? <AlarmOutlined /> : archiveView ? <ArchiveOutlined /> : sharedView ? <PeopleOutline /> : null;
   const [sort, setSortState] = useState(() => localStorage.getItem('notes.sort') || 'updated');
   const setSort = (v) => {
     localStorage.setItem('notes.sort', v);
@@ -539,6 +531,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       return n;
     });
   const clearSel = () => setSelected(new Set());
+  useBackToClose(selecting, clearSel);
   useEffect(() => {
     if (!selecting) return;
     const onKey = (e) => e.key === 'Escape' && clearSel();
@@ -589,11 +582,13 @@ export default function NotesList({ pane = false, activeId = null }) {
   const open = (n) =>
     pane ? nav(`/note/${n.id}${location.search}`, { state: { note: n } }) : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   const searchRef = useRef(null);
+  useBackToClose(!!q, () => {
+    setQ('');
+    searchRef.current?.blur();
+  });
   useEffect(() => {
-    const onSearch = () => {
-      setSearching(true);
-      requestAnimationFrame(() => searchRef.current?.focus());
-    };
+    const onSearch = () => requestAnimationFrame(() => searchRef.current?.focus());
+    if (new URLSearchParams(location.search).get('search') === '1') onSearch();
     window.addEventListener('notes:search', onSearch);
     return () => window.removeEventListener('notes:search', onSearch);
   }, []);
@@ -683,8 +678,11 @@ export default function NotesList({ pane = false, activeId = null }) {
         <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
           <Close />
         </IconButton>
-        <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
-          {selected.size} selected
+        <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+          {selected.size}
+          <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
+            {' '}selected
+          </Box>
         </Typography>
         {!archiveView && (
           <Tooltip title={allPinned ? 'Unpin' : 'Pin'}>
@@ -768,7 +766,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           );
         }}
       />
-      {!selecting && mainView && (
+      {!selecting && (
         <SearchHeader
           inputRef={searchRef}
           q={q}
@@ -777,35 +775,9 @@ export default function NotesList({ pane = false, activeId = null }) {
           sortButton={sortButton}
           user={user}
           onAvatar={() => nav('/settings')}
+          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, icon: tag ? <LabelOutlined /> : viewIcon }}
+          onClearTitle={() => navTransition('fade', () => nav('/'))}
         />
-      )}
-      {!selecting && !mainView && (
-        <TopBar title={searching ? '' : heading}>
-          {searching ? (
-            <Box sx={{ position: 'absolute', left: rail ? 16 : 64, right: 144, display: 'flex' }}>
-              <InputBase
-                autoFocus
-                placeholder={`Search ${heading.toLowerCase() === 'notes' ? 'notes' : heading}`}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                sx={{ color: 'inherit', flex: 1, fontSize: 18 }}
-                inputProps={{ 'aria-label': 'Search' }}
-              />
-            </Box>
-          ) : null}
-          <IconButton
-            color="inherit"
-            aria-label={searching ? 'Close search' : 'Search'}
-            onClick={() => {
-              setSearching(!searching);
-              setQ('');
-            }}
-          >
-            {searching ? <Close /> : <SearchIcon />}
-          </IconButton>
-          {sortButton}
-          <SyncIndicator />
-        </TopBar>
       )}
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
         {notes && total > 0 && filtered.length === 0 && !q && (

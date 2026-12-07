@@ -72,6 +72,8 @@ import { useShell } from '../components/shell';
 import { sync } from '../sync';
 import { getPref, usePref } from '../prefs';
 import MarkdownField from '../components/MarkdownField';
+import ChecklistEditor, { isChecklist } from '../components/ChecklistEditor';
+import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
 import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -119,6 +121,11 @@ export default function Editor() {
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
   const [insertOpen, setInsertOpen] = useState(false);
+  const [textMode, setTextMode] = useState(false);
+  const clFocus = useRef(false);
+  useEffect(() => {
+    clFocus.current = false; // only focus the checklist right after switching to it
+  });
 
   useEffect(() => onLockChange(() => setUnlocked(isUnlocked())), []);
 
@@ -493,7 +500,7 @@ export default function Editor() {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (e.key === 'Escape' && !dialog && !menuEl && !suggest) {
-        if (document.querySelector('.MuiDialog-root')) return;
+        if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
         const ae = document.activeElement;
         if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) {
           ae.blur(); // first Esc leaves the text field, the next one closes the note
@@ -615,13 +622,28 @@ export default function Editor() {
     );
 
   const tint = noteColor(note.color, theme.palette.mode);
+  // Notes that are only a checklist get Keep-style editing with real boxes.
+  const checklistMode = !preview && !textMode && isChecklist(content);
 
   const tools = [
     { label: 'Bold', icon: <FormatBold />, run: () => insert('**', '**', 'bold') },
     { label: 'Italic', icon: <FormatItalic />, run: () => insert('_', '_', 'italic') },
     { label: 'Heading', icon: <Title />, run: () => linePrefix('## ') },
     { label: 'Bulleted list', icon: <FormatListBulleted />, run: () => linePrefix('- ') },
-    { label: 'Checklist', icon: <CheckBoxOutlined />, run: () => linePrefix('- [ ] ') },
+    {
+      label: 'Checklist',
+      icon: <CheckBoxOutlined />,
+      run: () => {
+        if (!latest.current.content.trim()) {
+          clFocus.current = true;
+          setTextMode(false);
+          change({ content: '- [ ] ' });
+        } else if (textMode && isChecklist(latest.current.content)) {
+          clFocus.current = true;
+          setTextMode(false);
+        } else linePrefix('- [ ] ');
+      },
+    },
     { label: 'Link', icon: <LinkIcon />, run: () => insert('[', '](https://)', 'link text') },
   ];
   const insertItems = [
@@ -718,7 +740,7 @@ export default function Editor() {
               <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
             )}
             {(note.tags || []).map((t) => (
-              <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t} onClick={() => !readOnly && setDialog('labels')} />
+              <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} />
             ))}
             {note.reminder_at && (
               <Chip
@@ -752,11 +774,21 @@ export default function Editor() {
               inputRef={titleRef}
               placeholder="Title"
               value={title}
-              onChange={(e) => change({ title: e.target.value })}
-              sx={{ fontSize: 24, fontWeight: 600 }}
-              inputProps={{ 'aria-label': 'Title' }}
+              multiline
+              onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault(); // titles are one line: Enter moves on to the note
+                  (textRef.current || document.querySelector('[aria-label="Checklist"] textarea'))?.focus();
+                }
+              }}
+              sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere' }}
+              inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next' }}
             />
             {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
+            {checklistMode ? (
+              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} />
+            ) : (
             <MarkdownField
               ref={textRef}
               styled={mdStyling}
@@ -791,6 +823,7 @@ export default function Editor() {
               autoFocus={!!loc.state?.isNew}
               inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
             />
+            )}
           </Stack>
         )}
         {backlinks.length > 0 && (
@@ -856,7 +889,18 @@ export default function Editor() {
                 {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
               </IconButton>
             </Tooltip>
-            {tools.map((t) => (
+            {checklistMode && (
+              <Button
+                color="inherit"
+                startIcon={<NotesRounded />}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setTextMode(true)}
+                sx={{ ml: 'auto', color: 'text.secondary', fontWeight: 500 }}
+              >
+                Edit as text
+              </Button>
+            )}
+            {!checklistMode && tools.map((t) => (
               <Tooltip key={t.label} title={t.label}>
                 <span>
                   <IconButton

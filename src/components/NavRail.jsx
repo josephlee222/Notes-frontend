@@ -83,6 +83,10 @@ export default function NavRail({ onMenu, wide }) {
         gap: 0.5,
         pt: 'calc(8px + env(safe-area-inset-top))',
         overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        '& > *': { flexShrink: 0 },
+        // Short screens (phones in landscape): tighter spacing, and the rail scrolls.
+        '@media (max-height: 480px)': { gap: 0, '& .MuiFab-root': { my: 0.5 } },
       }}
     >
       <IconButton aria-label="Open menu" onClick={onMenu}>

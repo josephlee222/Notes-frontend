@@ -53,6 +53,7 @@ function Shell({ themePref, setThemePref }) {
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
   const medium = useMediaQuery('(min-width:600px)');
   const wide = useMediaQuery('(min-width:840px)');
+  const coarse = useMediaQuery('(pointer: coarse)');
   const rail = !!user && medium && !loc.pathname.startsWith('/s/');
   const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
   const [help, setHelp] = useState(false);
@@ -161,10 +162,12 @@ function Shell({ themePref, setThemePref }) {
                       element={
                         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
                           <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
-                          <Typography>Select a note, or press N to write a new one</Typography>
-                          <Button color="inherit" size="small" onClick={() => setHelp(true)}>
-                            Keyboard shortcuts
-                          </Button>
+                          <Typography>{coarse ? 'Select a note, or tap + to write a new one' : 'Select a note, or press N to write a new one'}</Typography>
+                          {!coarse && (
+                            <Button color="inherit" size="small" onClick={() => setHelp(true)}>
+                              Keyboard shortcuts
+                            </Button>
+                          )}
                         </Box>
                       }
                     />

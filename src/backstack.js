@@ -1,0 +1,112 @@
+// Android-style back: the back gesture (or browser back) closes the topmost overlay first —
+// drawers, dialogs, menus and bottom sheets (any MUI modal), plus selection mode and search —
+// instead of leaving the screen or closing the installed app.
+//
+// Each open overlay gets its own history entry with the same URL. Back pops that entry and we
+// close the overlay, hiding the popstate from React Router. When an overlay is closed some other
+// way, its entry is left in place and marked dead; going back through a dead entry is skipped.
+import { useEffect, useRef } from 'react';
+
+const stack = []; // { id, close, viaBack }
+const dead = new Map(); // id -> href of the entry
+let seq = 0;
+let last = history.state;
+
+const newId = () => `${Date.now().toString(36)}-${++seq}`;
+
+for (const m of ['pushState', 'replaceState']) {
+  const orig = history[m].bind(history);
+  history[m] = (state, ...rest) => {
+    orig(state, ...rest);
+    last = history.state;
+  };
+}
+
+// An overlay entry left over from before a reload has nothing to close: treat it as dead.
+if (history.state?.__overlay) dead.set(history.state.__overlay, location.href);
+
+function open(close) {
+  const entry = { id: newId(), close, viaBack: false, href: location.href };
+  history.pushState({ ...history.state, __overlay: entry.id }, '');
+  stack.push(entry);
+  return entry;
+}
+
+function closedElsewhere(entry) {
+  const i = stack.indexOf(entry);
+  if (i < 0) return;
+  stack.splice(i, 1);
+  dead.set(entry.id, entry.href);
+}
+
+// Registered before the router mounts, so it runs first and can stop the router seeing the pop.
+window.addEventListener('popstate', (e) => {
+  const prev = last;
+  last = history.state;
+  const curId = history.state?.__overlay;
+  const top = stack[stack.length - 1];
+  if (top && top.id !== curId) {
+    e.stopImmediatePropagation();
+    const keep = stack.findIndex((s) => s.id === curId);
+    const closing = stack.splice(keep + 1).reverse();
+    for (const s of closing) {
+      s.viaBack = true;
+      s.close();
+    }
+    return;
+  }
+  // Leaving a dead overlay entry backwards to the same page: skip it with one more step back.
+  if (prev?.__overlay && dead.get(prev.__overlay) === location.href && prev.__overlay !== curId) {
+    const d = prev.__overlay;
+    const prevIdx = prev.idx;
+    if (prevIdx === history.state?.idx) {
+      e.stopImmediatePropagation();
+      dead.delete(d);
+      history.back();
+    }
+  }
+});
+
+// Hook for overlays that aren't MUI modals (selection mode, search).
+export function useBackToClose(isOpen, onClose) {
+  const ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(() => {
+    if (!isOpen) return;
+    const entry = open(() => ref.current?.());
+    return () => {
+      if (!entry.viaBack) closedElsewhere(entry);
+    };
+  }, [isOpen]);
+}
+
+// Every MUI Modal (Dialog, Drawer, Menu, Popover, Select) is a direct child of <body> while open.
+function watchModals() {
+  const entries = new Map(); // element -> entry
+  const isOpen = (el) => el.isConnected && el.classList.contains('MuiModal-root') && !el.classList.contains('MuiModal-hidden');
+  const classWatch = new MutationObserver(() => sync());
+  const sync = () => {
+    for (const el of document.body.children) {
+      if (!entries.has(el) && isOpen(el)) {
+        const entry = open(() => {
+          // MUI closes the topmost modal on Escape, through its own onClose.
+          const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
+          target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+        });
+        entries.set(el, entry);
+        classWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
+      }
+    }
+    for (const [el, entry] of entries) {
+      if (!isOpen(el)) {
+        entries.delete(el);
+        if (!entry.viaBack) closedElsewhere(entry);
+      }
+    }
+  };
+  new MutationObserver(sync).observe(document.body, { childList: true });
+  sync();
+}
+
+if (document.body) watchModals();
+else document.addEventListener('DOMContentLoaded', watchModals);

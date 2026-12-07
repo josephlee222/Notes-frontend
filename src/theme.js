@@ -10,6 +10,8 @@ export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
   const surface = dark ? grey[900] : grey[100];
   const fill = { backgroundColor: AMBER_FILL, color: '#1f1a00' };
+  // On touch screens a tap counts as hover and focus, which left tooltips floating; long-press still shows them.
+  const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
   return createTheme({
     palette: {
       mode,
@@ -31,7 +33,10 @@ export function buildTheme(mode, reduced = false) {
     },
     components: {
       MuiCssBaseline: {
-        styleOverrides: { html: { backgroundColor: dark ? '#1c1c1c' : grey[100] } },
+        styleOverrides: {
+          html: { backgroundColor: dark ? '#1c1c1c' : grey[100] },
+          'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
+        },
       },
       MuiAppBar: {
         defaultProps: { elevation: 0, color: 'default' },
@@ -72,7 +77,9 @@ export function buildTheme(mode, reduced = false) {
           root: { border: `1px solid ${dark ? grey[800] : grey[300]}`, borderRadius: 16 },
         },
       },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: 28 } } },
+      // Full-screen dialogs on phones are square pages; floating ones keep the 28 px Material 3 corners.
+      MuiDialog: { styleOverrides: { paper: ({ ownerState }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28 }) } },
+      MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
       MuiDrawer: { styleOverrides: { paper: { borderTopRightRadius: 16, borderBottomRightRadius: 16 } } },

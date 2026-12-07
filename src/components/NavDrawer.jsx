@@ -47,6 +47,10 @@ export default function NavDrawer({ open, onClose }) {
   const sync = useSyncSummary();
   const [showAll, setShowAll] = useState(() => localStorage.getItem('notes.drawer.allLabels') === '1');
   const [editLabels, setEditLabels] = useState(false);
+  const openEditLabels = () => {
+    onClose();
+    setEditLabels(true);
+  };
   const go = (p) => {
     onClose();
     if (p === loc.pathname + loc.search) return;
@@ -87,9 +91,9 @@ export default function NavDrawer({ open, onClose }) {
       }}
     >
       <ListItemIcon sx={{ color: 'inherit' }}>{i.icon}</ListItemIcon>
-      <ListItemText primary={i.label} slotProps={{ primary: { noWrap: true } }} />
+      <ListItemText primary={i.label} sx={{ minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
       {i.count != null && (
-        <Typography variant="caption" color="inherit" sx={{ opacity: 0.7 }}>
+        <Typography variant="caption" color="inherit" sx={{ opacity: 0.7, ml: 1.5, flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
           {i.count}
         </Typography>
       )}
@@ -123,7 +127,7 @@ export default function NavDrawer({ open, onClose }) {
             {top.map(item)}
             <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '40px', display: 'flex', alignItems: 'center', pr: 0.5 }} disableSticky>
               <Box sx={{ flex: 1 }}>Labels</Box>
-              <Button size="small" onClick={() => setEditLabels(true)}>
+              <Button size="small" onClick={openEditLabels}>
                 Edit
               </Button>
             </ListSubheader>
@@ -140,7 +144,7 @@ export default function NavDrawer({ open, onClose }) {
                 <ListItemText primary={showAll ? 'Show fewer' : `Show ${tags.length - COLLAPSE_AT} more`} />
               </ListItemButton>
             )}
-            <ListItemButton sx={{ minHeight: 48 }} onClick={() => setEditLabels(true)}>
+            <ListItemButton sx={{ minHeight: 48 }} onClick={openEditLabels}>
               <ListItemIcon>
                 <EditOutlined />
               </ListItemIcon>

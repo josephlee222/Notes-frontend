@@ -75,7 +75,7 @@ function Row({ label, others }) {
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && save()}
         onBlur={(e) => !e.relatedTarget?.closest?.('[aria-label="Save label"]') && save()}
-        sx={{ flex: 1, mr: 6, borderBottom: editing ? 2 : 0, borderColor: 'primary.main' }}
+        sx={{ flex: 1, minWidth: 0, mr: 6, borderBottom: editing ? 2 : 0, borderColor: 'primary.main', '& input': { textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' } }}
         inputProps={{ 'aria-label': `Label ${label.name}` }}
       />
       <Dialog open={confirm} onClose={() => setConfirm(false)}>
