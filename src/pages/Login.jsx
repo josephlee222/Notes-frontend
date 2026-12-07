@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react';
+import { Alert, Box, Button, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
+import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
+import { useAuth } from '../AuthContext';
+import { Api } from '../api';
+
+export default function Login() {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState('login');
+  const [allowReg, setAllowReg] = useState(true);
+  const [form, setForm] = useState({ username: '', password: '', confirm: '', display_name: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    Api.config()
+      .then((c) => setAllowReg(c?.allow_registration !== false))
+      .catch(() => {});
+  }, []);
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (mode === 'register' && form.password !== form.confirm) {
+      setError('Passwords do not match');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === 'login') await login(form.username.trim(), form.password);
+      else await register(form.username.trim(), form.password, form.display_name.trim() || undefined);
+    } catch (err) {
+      setError(err.status === 0 ? 'You are offline. Connect to the internet to sign in.' : err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box
+      sx={{
+        minHeight: '100dvh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        p: 2,
+        background: (t) =>
+          t.palette.mode === 'dark' ? 'linear-gradient(180deg,#2b2b2b,#1c1c1c)' : 'linear-gradient(180deg,#e0e0e0,#f5f5f5)',
+      }}
+    >
+      <Paper sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: '28px' }} elevation={0}>
+        <Stack spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
+          <Box sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
+            <EditNoteRounded fontSize="large" />
+          </Box>
+          <Typography sx={{ fontWeight: 600 }} variant="h5">
+            Cloud Notepad
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Your notes, everywhere. Even offline.
+          </Typography>
+        </Stack>
+        {allowReg && (
+          <Tabs value={mode} onChange={(_, v) => setMode(v)} variant="fullWidth" sx={{ mb: 2 }}>
+            <Tab value="login" label="Sign in" />
+            <Tab value="register" label="Create account" />
+          </Tabs>
+        )}
+        <Box component="form" onSubmit={submit}>
+          <Stack spacing={2}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField label="Username" value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
+            {mode === 'register' && (
+              <TextField label="Display name (optional)" value={form.display_name} onChange={set('display_name')} />
+            )}
+            <TextField
+              label="Password"
+              type="password"
+              value={form.password}
+              onChange={set('password')}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              required
+            />
+            {mode === 'register' && (
+              <TextField label="Confirm password" type="password" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" required />
+            )}
+            <Button type="submit" variant="contained" size="large" disabled={busy}>
+              {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+            </Button>
+          </Stack>
+        </Box>
+      </Paper>
+    </Box>
+  );
+}

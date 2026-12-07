@@ -1,0 +1,95 @@
+import { Api } from './api';
+import * as db from './db';
+
+const listeners = new Set();
+let state = { status: 'idle', lastSync: null, error: null };
+let running = null;
+let again = false;
+
+function set(patch) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l(state));
+}
+
+export function subscribeSync(fn) {
+  listeners.add(fn);
+  fn(state);
+  return () => listeners.delete(fn);
+}
+
+const changeListeners = new Set();
+export function onNotesChanged(fn) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+export function emitNotesChanged() {
+  changeListeners.forEach((l) => l());
+}
+
+function toPayload(n) {
+  return {
+    id: n.id,
+    title: n.title,
+    content: n.content,
+    pinned: !!n.pinned,
+    deleted: !!n.deleted,
+    created_at: n.created_at,
+    updated_at: n.updated_at,
+  };
+}
+
+async function storeRemote(remote) {
+  if (remote.deleted) await db.deleteNoteLocal(remote.id);
+  else await db.putNote({ ...remote, dirty: false });
+}
+
+async function runSync() {
+  if (!navigator.onLine) {
+    set({ status: 'offline' });
+    return;
+  }
+  set({ status: 'syncing', error: null });
+  try {
+    const dirty = await db.getDirtyNotes();
+    for (const n of dirty) {
+      const stored = await Api.putNote(toPayload(n));
+      const local = await db.getNote(n.id);
+      // Only overwrite if the note wasn't edited again while the request was in flight.
+      if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
+    }
+    const since = await db.getMeta('since');
+    const res = await Api.listNotes(since);
+    for (const remote of res?.notes || []) {
+      const local = await db.getNote(remote.id);
+      if (local?.dirty) continue;
+      await storeRemote(remote);
+    }
+    if (res?.server_time) await db.setMeta('since', res.server_time);
+    set({ status: 'synced', lastSync: new Date().toISOString() });
+  } catch (e) {
+    set({ status: e.status === 0 ? 'offline' : 'error', error: e.message });
+  } finally {
+    emitNotesChanged();
+  }
+}
+
+export function sync() {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = runSync().finally(async () => {
+    running = null;
+    if (again) {
+      again = false;
+      await sync();
+    }
+  });
+  return running;
+}
+
+let timer = null;
+export function scheduleSync(delay = 1500) {
+  clearTimeout(timer);
+  timer = setTimeout(sync, delay);
+}

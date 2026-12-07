@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  Button,
+  CssBaseline,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Snackbar,
+  ThemeProvider,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+import { buildTheme } from './theme';
+import { AuthProvider, useAuth } from './AuthContext';
+import { ShellContext } from './components/shell';
+import NavDrawer from './components/NavDrawer';
+import Login from './pages/Login';
+import NotesList from './pages/NotesList';
+import Editor from './pages/Editor';
+import Admin from './pages/Admin';
+import Settings from './pages/Settings';
+import { sync } from './sync';
+import { getDirtyNotes } from './db';
+
+function Shell({ themePref, setThemePref }) {
+  const { user, logout } = useAuth();
+  const [drawer, setDrawer] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [confirmLogout, setConfirmLogout] = useState(0);
+  const {
+    needRefresh: [needRefresh],
+    updateServiceWorker,
+  } = useRegisterSW();
+
+  // Sync when the app opens, comes back online, regains focus, and every minute.
+  useEffect(() => {
+    if (!user) return;
+    sync();
+    const onFocus = () => document.visibilityState === 'visible' && sync();
+    window.addEventListener('online', sync);
+    document.addEventListener('visibilitychange', onFocus);
+    const iv = setInterval(sync, 60000);
+    return () => {
+      window.removeEventListener('online', sync);
+      document.removeEventListener('visibilitychange', onFocus);
+      clearInterval(iv);
+    };
+  }, [user]);
+
+  const requestLogout = async () => {
+    await sync();
+    const dirty = await getDirtyNotes();
+    if (dirty.length) setConfirmLogout(dirty.length);
+    else logout();
+  };
+
+  const shell = useMemo(() => ({ openDrawer: () => setDrawer(true), toast: (m) => setMsg(m) }), []);
+
+  return (
+    <ShellContext.Provider value={shell}>
+      {!user ? (
+        <Login />
+      ) : (
+        <>
+          <Routes>
+            <Route path="/" element={<NotesList />} />
+            <Route path="/note/:id" element={<Editor />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route
+              path="/settings"
+              element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <NavDrawer open={drawer} onClose={() => setDrawer(false)} onLogout={requestLogout} />
+        </>
+      )}
+      <Snackbar
+        open={!!msg}
+        autoHideDuration={3500}
+        onClose={() => setMsg(null)}
+        message={msg}
+        sx={{ bottom: { xs: 96 } }}
+      />
+      <Snackbar
+        open={needRefresh}
+        message="A new version is available"
+        action={
+          <Button color="primary" onClick={() => updateServiceWorker(true)}>
+            Reload
+          </Button>
+        }
+      />
+      <Dialog open={!!confirmLogout} onClose={() => setConfirmLogout(0)}>
+        <DialogTitle>Sign out with unsynced notes?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            {confirmLogout} note{confirmLogout > 1 ? 's have' : ' has'} not been synced to the cloud yet. Signing out now will
+            delete {confirmLogout > 1 ? 'them' : 'it'} from this device.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setConfirmLogout(0)}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() => {
+              setConfirmLogout(0);
+              logout();
+            }}
+          >
+            Sign out anyway
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </ShellContext.Provider>
+  );
+}
+
+export default function App() {
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const [themePref, setThemePrefState] = useState(() => localStorage.getItem('notes.theme') || 'system');
+  const setThemePref = (v) => {
+    localStorage.setItem('notes.theme', v);
+    setThemePrefState(v);
+  };
+  const mode = themePref === 'system' ? (prefersDark ? 'dark' : 'light') : themePref;
+  const theme = useMemo(() => buildTheme(mode), [mode]);
+
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#424242');
+  }, [mode]);
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <AuthProvider>
+        <BrowserRouter>
+          <Shell themePref={themePref} setThemePref={setThemePref} />
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}

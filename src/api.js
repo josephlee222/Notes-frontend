@@ -1,0 +1,78 @@
+import { API_BASE } from './config';
+
+const TOKEN_KEY = 'notes.token';
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+let onUnauthorized = () => {};
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn;
+}
+
+export async function api(path, { method = 'GET', body, form, auth = true } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+  let payload;
+  if (form) payload = form;
+  else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload });
+  } catch {
+    throw new ApiError('Network unavailable', 0);
+  }
+  let data = null;
+  const text = await res.text();
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+  if (!res.ok) {
+    if (auth && (res.status === 401 || res.status === 403) && path !== '/api/auth/me' && token) {
+      if (res.status === 401) onUnauthorized();
+    }
+    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+  }
+  return data;
+}
+
+export const Api = {
+  config: () => api('/api/config', { auth: false }),
+  login: (username, password) => api('/api/auth/login', { method: 'POST', body: { username, password }, auth: false }),
+  register: (username, password, display_name) =>
+    api('/api/auth/register', { method: 'POST', body: { username, password, display_name }, auth: false }),
+  me: () => api('/api/auth/me'),
+  updateMe: (body) => api('/api/auth/me', { method: 'PUT', body }),
+  listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+  putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
+  upload: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api('/api/uploads', { method: 'POST', form });
+  },
+  listUsers: () => api('/api/admin/users'),
+  createUser: (body) => api('/api/admin/users', { method: 'POST', body }),
+  updateUser: (id, body) => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),
+  deleteUser: (id) => api(`/api/admin/users/${id}`, { method: 'DELETE' }),
+};
