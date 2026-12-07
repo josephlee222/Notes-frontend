@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import DOMPurify from 'dompurify';
 
 let mermaidPromise = null;
 const loadMermaid = () => (mermaidPromise ||= import('mermaid').then((m) => m.default));
@@ -14,10 +15,12 @@ export default function Mermaid({ code }) {
     let alive = true;
     loadMermaid()
       .then(async (mermaid) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: theme.palette.mode === 'dark' ? 'dark' : 'neutral' });
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', maxTextSize: 50000, theme: theme.palette.mode === 'dark' ? 'dark' : 'neutral' });
         const { svg } = await mermaid.render(`m${id}${Date.now()}`, code);
+        // Mermaid's strict mode already cleans labels; sanitize the finished SVG again before inserting it.
+        const clean = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true, html: true }, ADD_TAGS: ['foreignobject'], HTML_INTEGRATION_POINTS: { foreignobject: true }, FORBID_TAGS: ['script', 'iframe', 'object', 'embed'], FORBID_ATTR: ['onerror', 'onload'] });
         if (alive) {
-          setSvg(svg);
+          setSvg(clean);
           setError(null);
         }
       })

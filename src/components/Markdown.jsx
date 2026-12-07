@@ -1,6 +1,7 @@
 import { Children, cloneElement, isValidElement, lazy, Suspense, useEffect, useState } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { Box } from '@mui/material';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
@@ -29,6 +30,22 @@ export function preprocessWiki(md) {
     .map((part, i) => (i % 2 ? part : part.replace(WIKI_RE, (_, t, alias) => `[${(alias || t).trim()}](wiki:${encodeURIComponent(t.trim())})`)))
     .join('');
 }
+
+// Notes can come from other people (shared notes, share links, marketplace templates), so the
+// Markdown tree is sanitized before anything renders it. Raw HTML is never parsed; this also strips
+// unsafe URLs and attributes. Highlighting and KaTeX run after sanitizing, on clean input.
+const MATH = ['math-inline', 'math-display'];
+const SCHEMA = {
+  ...defaultSchema,
+  protocols: { ...defaultSchema.protocols, href: [...defaultSchema.protocols.href, 'wiki'] },
+  attributes: {
+    ...defaultSchema.attributes,
+    code: [['className', /^language-./, ...MATH]],
+    span: [...(defaultSchema.attributes.span || []), ['className', ...MATH]],
+    div: [...(defaultSchema.attributes.div || []), ['className', ...MATH]],
+  },
+};
+const KATEX = { trust: false, strict: 'ignore', maxSize: 50, maxExpand: 500, output: 'htmlAndMathml' };
 
 const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 
@@ -177,7 +194,12 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     >
       <ReactMarkdown
         remarkPlugins={ex ? [remarkGfm, ex.remarkMath] : [remarkGfm]}
-        rehypePlugins={ex ? [[ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: ['mermaid'] }], ex.rehypeKatex] : []}
+        rehypePlugins={
+          ex
+            ? [[rehypeSanitize, SCHEMA], [ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: ['mermaid'] }], [ex.rehypeKatex, KATEX]]
+            : [[rehypeSanitize, SCHEMA]]
+        }
+        skipHtml
         urlTransform={(url) => (url.startsWith('wiki:') ? url : defaultUrlTransform(url))}
         components={components}
       >
