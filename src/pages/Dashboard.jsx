@@ -21,7 +21,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import { Dialog, DialogActions, DialogTitle, FormControlLabel, Menu, MenuItem, Switch } from '@mui/material';
+import { Chip, Dialog, DialogActions, DialogTitle, FormControlLabel, Menu, MenuItem, Stack, Switch } from '@mui/material';
 import MoreVert from '@mui/icons-material/MoreVert';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
@@ -276,12 +276,15 @@ function BackupCard() {
   );
 }
 
+const ms = (v) => (v == null ? '–' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`);
+
 function McpCard() {
   const [m, setM] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(null);
   const [rowMenu, setRowMenu] = useState(null);
+  const [showErrors, setShowErrors] = useState(false);
   const load = useCallback(() => {
     Api.adminMcp()
       .then((r) => {
@@ -337,6 +340,81 @@ function McpCard() {
           </Typography>
           {!m.env_enabled && (
             <Typography variant="body2" color="text.secondary">Turned off with MCP_ENABLED on the server.</Typography>
+          )}
+          {m.errors_24h != null && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.5 }} aria-label="Problems in the last 24 hours">
+              {[
+                ['Errors', m.errors_24h, 'error'],
+                ['Rate limited', m.limited_24h, 'warning'],
+                ['Not allowed', m.denied_24h, 'default'],
+              ].map(([label, n, tone]) => (
+                <Chip
+                  key={label}
+                  size="small"
+                  variant={n ? 'filled' : 'outlined'}
+                  color={n ? tone : 'default'}
+                  icon={n && tone === 'error' ? <ErrorOutline /> : undefined}
+                  label={`${label} · ${n || 0}`}
+                />
+              ))}
+              <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>in 24 hours</Typography>
+            </Stack>
+          )}
+          {m.tools_24h?.length > 0 && (
+            <Box sx={{ mt: 1.5 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Tools in the last 24 hours</Typography>
+              <Box sx={{ overflowX: 'auto' }}>
+                <Table size="small" aria-label="Tool calls in the last 24 hours">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ pl: 0 }}>Tool</TableCell>
+                      <TableCell align="right">Calls</TableCell>
+                      <TableCell align="right">Errors</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>Avg</TableCell>
+                      <TableCell align="right" sx={{ pr: 0, display: { xs: 'none', sm: 'table-cell' } }}>Max</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {[...m.tools_24h]
+                      .sort((a, b) => b.calls - a.calls)
+                      .map((t) => (
+                        <TableRow key={t.tool}>
+                          <TableCell sx={{ pl: 0, fontFamily: 'monospace', fontSize: 13, whiteSpace: 'nowrap' }}>{t.tool}</TableCell>
+                          <TableCell align="right">{t.calls}</TableCell>
+                          <TableCell align="right" sx={{ color: t.errors ? 'error.main' : undefined, fontWeight: t.errors ? 600 : undefined }}>{t.errors}</TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{ms(t.avg_ms)}</TableCell>
+                          <TableCell align="right" sx={{ pr: 0, whiteSpace: 'nowrap', display: { xs: 'none', sm: 'table-cell' } }}>{ms(t.max_ms)}</TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </Box>
+            </Box>
+          )}
+          {m.recent_errors?.length > 0 && (
+            <Box sx={{ mt: 1.5 }}>
+              <Button size="small" color="inherit" onClick={() => setShowErrors(!showErrors)} aria-expanded={showErrors} sx={{ ml: -1 }}>
+                {showErrors ? 'Hide' : 'Show'} recent errors ({m.recent_errors.length})
+              </Button>
+              {showErrors && (
+                <List dense disablePadding aria-label="Recent errors">
+                  {m.recent_errors.map((r, i) => (
+                    <ListItem key={i} disableGutters sx={{ alignItems: 'flex-start' }}>
+                      <ListItemText
+                        primary={<Box component="span" sx={{ fontFamily: 'monospace', fontSize: 13 }}>{r.tool}</Box>}
+                        secondary={
+                          <>
+                            {r.summary && <Box component="span" sx={{ display: 'block', color: 'text.primary', overflowWrap: 'anywhere' }}>{r.summary}</Box>}
+                            {[r.client_name, new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), r.duration_ms != null ? ms(r.duration_ms) : null].filter(Boolean).join(' · ')}
+                          </>
+                        }
+                        slotProps={{ secondary: { component: 'span' } }}
+                      />
+                    </ListItem>
+                  ))}
+                </List>
+              )}
+            </Box>
           )}
           {m.users.length > 0 ? (
             // One row per person so it fits a phone; Disconnect sits in each row's menu.

@@ -152,6 +152,7 @@ export const Api = {
   aiApps: () => api('/api/mcp/apps'),
   aiActivity: (grantId) => api(`/api/mcp/grants/${grantId}/activity`),
   disconnectAi: (grantId) => api(`/api/mcp/grants/${grantId}`, { method: 'DELETE' }),
+  updateAiGrant: (grantId, body) => api(`/api/mcp/grants/${grantId}`, { method: 'PATCH', body }),
   aiTokens: () => api('/api/mcp/tokens'),
   createAiToken: (body) => api('/api/mcp/tokens', { method: 'POST', body }),
   adminMcp: () => api('/api/admin/mcp'),
