@@ -83,6 +83,8 @@ export default function NavRail({ onMenu, wide }) {
         left: 0,
         top: 0,
         bottom: 0,
+        // Home screen app: size by the whole screen, not by the bottom of the viewport (see viewport.css).
+        '@media (display-mode: standalone)': { bottom: 'auto', height: 'var(--app-h)' },
         width: RAIL_WIDTH,
         zIndex: 1100,
         bgcolor: 'surface.main',

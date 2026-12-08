@@ -164,7 +164,7 @@ function Shell({ themePref, setThemePref }) {
           <Box sx={{ ml: rail ? `${RAIL_WIDTH}px` : 0 }}>
           {split ? (
             <PaneContext.Provider value={true}>
-              <Box sx={{ display: 'flex', height: '100dvh', overflow: 'hidden' }}>
+              <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>
                 <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
                   <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
                 </Box>
@@ -194,7 +194,7 @@ function Shell({ themePref, setThemePref }) {
             key={loc.pathname}
             id={rail ? 'page-scroll' : undefined}
             className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-            sx={rail ? { height: '100dvh', overflowY: 'auto', overflowX: 'hidden' } : undefined}
+            sx={rail ? { height: 'var(--app-h)', overflowY: 'auto', overflowX: 'hidden' } : undefined}
           >
           <Routes>
             <Route path="/" element={<NotesList />} />

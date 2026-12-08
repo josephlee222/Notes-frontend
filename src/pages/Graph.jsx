@@ -266,7 +266,7 @@ export default function Graph() {
   };
 
   return (
-    <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
+    <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <TopBar title="Graph">
         {(linked || showUnlinked) && (
           <Tooltip title="Find a note">

@@ -692,13 +692,13 @@ export default function Editor() {
   ];
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', minHeight: pane ? '100%' : '100dvh', bgcolor: tint || 'background.paper' }}>
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', minHeight: pane ? '100%' : 'var(--app-h)', bgcolor: tint || 'background.paper' }}>
     <Box
       sx={{
         flex: 1,
         minWidth: 0,
         alignSelf: 'stretch',
-        minHeight: pane ? '100%' : '100dvh',
+        minHeight: pane ? '100%' : 'var(--app-h)',
         display: 'flex',
         flexDirection: 'column',
         bgcolor: tint || 'background.paper',

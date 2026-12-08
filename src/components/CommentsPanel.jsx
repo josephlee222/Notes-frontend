@@ -320,7 +320,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   );
   if (inline)
     return (
-      <Box component="aside" role="complementary" aria-label="Comments" className="anim-fade-in" sx={{ width: { xs: 340, lg: 380 }, flexShrink: 0, position: 'sticky', top: 0, height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', borderLeft: 1, borderColor: 'divider' }}>
+      <Box component="aside" role="complementary" aria-label="Comments" className="anim-fade-in" sx={{ width: { xs: 340, lg: 380 }, flexShrink: 0, position: 'sticky', top: 0, height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', borderLeft: 1, borderColor: 'divider' }}>
         {content}
       </Box>
     );
