@@ -21,7 +21,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import { Dialog, DialogActions, DialogTitle } from '@mui/material';
+import { Dialog, DialogActions, DialogTitle, FormControlLabel, Switch } from '@mui/material';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
@@ -275,6 +275,105 @@ function BackupCard() {
   );
 }
 
+function McpCard() {
+  const [m, setM] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null);
+  const load = useCallback(() => {
+    Api.adminMcp()
+      .then((r) => {
+        setM(r);
+        setErr('');
+      })
+      .catch((e) => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      setM(await Api.setAdminMcp(!m.enabled));
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disconnect = async () => {
+    const u = ask;
+    setAsk(null);
+    try {
+      await Api.adminDisconnectAi(u.user_id);
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+  return (
+    <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1, gap: 1 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
+          AI apps (MCP)
+        </Typography>
+        {m && (
+          <FormControlLabel
+            labelPlacement="start"
+            control={<Switch checked={m.enabled} onChange={toggle} disabled={busy || !m.env_enabled} />}
+            label={m.enabled ? 'On' : 'Off'}
+          />
+        )}
+      </Box>
+      {err && <Alert severity="warning">{err}</Alert>}
+      {!m && !err && <Skeleton variant="text" sx={{ width: '60%' }} />}
+      {m && (
+        <>
+          <Typography variant="body2" color="text.secondary">
+            {m.calls_24h} call{m.calls_24h === 1 ? '' : 's'} in the last 24 hours · {m.calls_7d} in 7 days · {m.server_url}
+          </Typography>
+          {!m.env_enabled && (
+            <Typography variant="body2" color="text.secondary">Turned off with MCP_ENABLED on the server.</Typography>
+          )}
+          {m.users.length > 0 ? (
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size="small" sx={{ mt: 1 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>User</TableCell>
+                    <TableCell align="right">Connections</TableCell>
+                    <TableCell align="right">Calls (7 days)</TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {m.users.map((u) => (
+                    <TableRow key={u.user_id}>
+                      <TableCell>@{u.username}</TableCell>
+                      <TableCell align="right">{u.connections}</TableCell>
+                      <TableCell align="right">{u.calls_7d}</TableCell>
+                      <TableCell align="right" sx={{ py: 0 }}>
+                        <Button size="small" color="error" onClick={() => setAsk(u)}>Disconnect</Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>No one has connected an AI app yet.</Typography>
+          )}
+        </>
+      )}
+      <Dialog open={!!ask} onClose={() => setAsk(null)}>
+        <DialogTitle>Disconnect all of @{ask?.username}'s AI apps and tokens?</DialogTitle>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setAsk(null)}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={disconnect}>Disconnect</Button>
+        </DialogActions>
+      </Dialog>
+    </Paper>
+  );
+}
+
 const ACTIVITY = {
   signup: 'signed up',
   login: 'signed in',
@@ -404,6 +503,7 @@ export default function Dashboard({ embedded = false }) {
             <BarChart title="New users" unit="Sign-ups" data={stats.signups_by_day || []} />
             <BarChart title="Notes created" unit="Notes" data={stats.notes_by_day || []} />
             <BackupCard />
+            <McpCard />
             <ActivityCard />
           </>
         ) : (

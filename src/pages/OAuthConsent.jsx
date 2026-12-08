@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react';
+import { Alert, Avatar, Box, Button, Divider, List, ListItem, ListItemText, Paper, Skeleton, Stack, Switch, Typography } from '@mui/material';
+import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
+import LockOutlined from '@mui/icons-material/LockOutlined';
+import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
+import { Api } from '../api';
+import { useAuth } from '../AuthContext';
+
+const HINT = {
+  'notes:read': 'Search and read your notes, labels, comments and history',
+  'notes:write': 'Create notes, edit them, add comments and set reminders. Every edit saves a version you can restore.',
+  'notes:trash': 'Move notes to the trash. You can restore them for 30 days.',
+  'notes:share': 'Share notes with people or create public links',
+};
+
+// /oauth/authorize?request=... : an AI app (e.g. Claude) asks to connect to this account.
+export default function OAuthConsent() {
+  const { user } = useAuth();
+  const request = new URLSearchParams(location.search).get('request') || '';
+  const [info, setInfo] = useState(null);
+  const [error, setError] = useState('');
+  const [chosen, setChosen] = useState({});
+  const [enableAi, setEnableAi] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState('');
+
+  useEffect(() => {
+    document.title = 'Connect an app · Cloud Notepad';
+    if (window.top !== window.self) {
+      setError('For your safety this page can’t be shown inside another site. Open it in its own tab.');
+      return;
+    }
+    if (!request) {
+      setError('This sign-in link is incomplete. Go back to the app and try connecting again.');
+      return;
+    }
+    Api.oauthRequest(request)
+      .then((r) => {
+        setInfo(r);
+        setChosen(Object.fromEntries(r.scopes.filter((s) => s.requested).map((s) => [s.scope, s.required || s.default])));
+      })
+      .catch((e) => setError(e.status === 0 ? 'Connecting an app needs an internet connection.' : e.message));
+  }, [request]);
+
+  const answer = async (approve) => {
+    setBusy(true);
+    setError('');
+    try {
+      const scopes = Object.entries(chosen).filter(([, on]) => on).map(([s]) => s);
+      const r = await Api.oauthConsent({ request, approve, scopes, enable_ai: enableAi });
+      setDone(approve ? 'Connected. Returning you to the app…' : 'Cancelled. Returning you to the app…');
+      window.location.replace(r.redirect_url);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  };
+
+  const local = info?.redirect_kind !== 'web';
+  return (
+    <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'center', p: { xs: 0, sm: 3 }, bgcolor: 'background.default' }}>
+      <Paper
+        variant="outlined"
+        sx={{ width: '100%', maxWidth: 480, p: { xs: 2.5, sm: 3.5 }, borderRadius: { xs: 0, sm: '28px' }, border: { xs: 0, sm: 1 }, borderColor: 'divider', display: 'flex', flexDirection: 'column' }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'center', mb: 2.5, mt: { xs: 2, sm: 0 } }}>
+          <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48 }}>
+            <EditNoteRounded />
+          </Avatar>
+          <Box sx={{ width: 32, borderTop: 2, borderColor: 'divider', borderStyle: 'dashed' }} />
+          <Avatar sx={{ bgcolor: 'action.selected', color: 'text.primary', width: 48, height: 48 }}>
+            <SmartToyOutlined />
+          </Avatar>
+        </Stack>
+
+        {!info && !error && (
+          <Stack spacing={1} sx={{ alignItems: 'center' }}>
+            <Skeleton variant="text" sx={{ width: '70%', fontSize: 24 }} />
+            <Skeleton variant="rounded" sx={{ width: '100%', height: 180, mt: 2 }} />
+          </Stack>
+        )}
+
+        {error && !info && <Alert severity="error">{error}</Alert>}
+
+        {info && (
+          <>
+            <Typography variant="h5" align="center" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+              {info.client_name} wants to use your notes
+            </Typography>
+            <Typography align="center" color="text.secondary" sx={{ mt: 1 }}>
+              Signed in as <b>@{user?.username}</b>
+            </Typography>
+
+            <Box sx={{ mt: 2.5, p: 1.5, borderRadius: '16px', bgcolor: local ? 'warning.main' : 'action.hover', color: local ? 'warning.contrastText' : 'text.primary', display: 'flex', gap: 1.25 }}>
+              {local && <WarningAmberRounded sx={{ mt: '2px' }} />}
+              <Typography variant="body2">
+                {info.redirect_kind === 'web' ? (
+                  <>
+                    You'll be sent back to <b style={{ overflowWrap: 'anywhere' }}>{info.redirect_host}</b>
+                    {info.verified_identity && info.client_host && info.client_host !== info.redirect_host ? ` (app published by ${info.client_host})` : ''}.
+                  </>
+                ) : info.redirect_kind === 'loopback' ? (
+                  <>This app runs on your own computer (it returns to <b>{info.redirect_host}</b>). Only continue if you just started connecting it, for example from Claude Code.</>
+                ) : (
+                  <>This is an app on your device (<b>{info.redirect_host}</b>). Only continue if you just started connecting it.</>
+                )}
+              </Typography>
+            </Box>
+
+            <Typography variant="subtitle2" sx={{ mt: 2.5, mb: 0.5, fontWeight: 600 }}>
+              It will be able to
+            </Typography>
+            <List disablePadding sx={{ mx: -1 }}>
+              {info.scopes
+                .filter((s) => s.requested)
+                .map((s) => (
+                  <ListItem
+                    key={s.scope}
+                    sx={{ px: 1, alignItems: 'flex-start' }}
+                    secondaryAction={
+                      <Switch
+                        edge="end"
+                        checked={!!chosen[s.scope]}
+                        disabled={s.required || busy}
+                        onChange={(e) => setChosen({ ...chosen, [s.scope]: e.target.checked })}
+                        slotProps={{ input: { 'aria-label': s.label } }}
+                      />
+                    }
+                  >
+                    <ListItemText primary={s.label} secondary={HINT[s.scope]} sx={{ pr: 6 }} />
+                  </ListItem>
+                ))}
+            </List>
+            <Box sx={{ display: 'flex', gap: 1.25, mt: 1, color: 'text.secondary' }}>
+              <LockOutlined fontSize="small" sx={{ mt: '2px' }} />
+              <Typography variant="body2">
+                Locked notes stay private: they're encrypted with your PIN, so no app can read them. It can't delete notes for good or change your account.
+              </Typography>
+            </Box>
+
+            {!info.ai_globally_enabled && (
+              <Alert severity="warning" sx={{ mt: 2 }}>
+                AI app access is turned off on this server. Ask your admin to turn it on.
+              </Alert>
+            )}
+            {!info.ai_enabled && info.ai_globally_enabled && (
+              <>
+                <Divider sx={{ my: 2 }} />
+                <ListItem disablePadding secondaryAction={<Switch edge="end" checked={enableAi} onChange={(e) => setEnableAi(e.target.checked)} slotProps={{ input: { 'aria-label': 'Allow AI apps' } }} />}>
+                  <ListItemText primary="Allow AI apps" secondary="Turn on access for AI apps you connect. You can turn it off any time in Settings." sx={{ pr: 6 }} />
+                </ListItem>
+              </>
+            )}
+            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+            {done && <Alert severity="success" sx={{ mt: 2 }}>{done}</Alert>}
+
+            <Box sx={{ flex: 1 }} />
+            <Stack direction="row" spacing={1.5} sx={{ mt: 3, justifyContent: 'flex-end' }}>
+              <Button color="inherit" onClick={() => answer(false)} disabled={busy}>
+                Deny
+              </Button>
+              <Button
+                variant="contained"
+                onClick={() => answer(true)}
+                disabled={busy || !info.ai_globally_enabled || (!info.ai_enabled && !enableAi)}
+              >
+                Allow
+              </Button>
+            </Stack>
+            <Typography variant="caption" color="text.secondary" align="center" sx={{ mt: 2 }}>
+              You can disconnect it any time in Settings › Connected apps.
+            </Typography>
+          </>
+        )}
+      </Paper>
+    </Box>
+  );
+}
