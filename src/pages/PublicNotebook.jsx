@@ -343,7 +343,7 @@ function NotebookPage({ username, slug }) {
       for (const el of els) if (el.getBoundingClientRect().top < 140) cur = el.id;
       const keys = [...(root.notes.length ? ['__general'] : []), ...flatChapters(root).slice(1).map((c) => c.key)];
       // At the very bottom the last chapters can't reach the top, so trust the one picked from the contents.
-      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       const picked = new URLSearchParams(location.search).get('chapter')?.toLowerCase();
       if (atEnd && picked && keys.includes(picked)) return setActive(picked);
       setActive(keys.find((k) => anchor(k) === cur) || keys[0] || '');
