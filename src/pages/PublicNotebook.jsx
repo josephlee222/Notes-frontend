@@ -1,11 +1,14 @@
 // Public, read-only pages for published notebooks: /u/<username>, /u/<username>/<slug> and
 // /u/<username>/<slug>/<noteId>. No account is needed to read them.
-import { useEffect, useState } from 'react';
-import { AppBar, Box, Button, Card, CardActionArea, CardContent, CircularProgress, IconButton, Stack, Toolbar, Typography } from '@mui/material';
+import { useEffect, useMemo, useState } from 'react';
+import { AppBar, Box, Breadcrumbs, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, IconButton, Link, Stack, Toolbar, Typography, useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import ChevronLeft from '@mui/icons-material/ChevronLeft';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import PreviewLines from '../components/PreviewLines';
@@ -13,6 +16,55 @@ import { getToken } from '../api';
 
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const leaf = (label) => (label || '').split('/').pop();
+
+// Chapters: a published label's nested labels (travel/Japan 2027, travel/Japan 2027/Tokyo) become
+// chapters and sub-chapters. A note sits in its deepest label under the notebook's label.
+function chapterOf(tags, label) {
+  const lo = (label || '').toLowerCase();
+  let best = null;
+  for (const t of tags || []) {
+    const tl = t.toLowerCase();
+    if (tl === lo) best = best ?? '';
+    else if (tl.startsWith(lo + '/')) {
+      const rel = t.slice(lo.length + 1);
+      if (best == null || rel.split('/').length > best.split('/').length) best = rel;
+    }
+  }
+  return best ?? '';
+}
+
+function buildChapters(notes, label) {
+  const root = { name: '', path: '', key: '', notes: [], children: new Map(), depth: 0 };
+  for (const n of notes) {
+    let node = root;
+    const rel = chapterOf(n.tags, label);
+    if (rel)
+      for (const seg of rel.split('/')) {
+        const k = seg.toLowerCase();
+        if (!node.children.has(k)) {
+          const path = node.path ? `${node.path}/${seg}` : seg;
+          node.children.set(k, { name: seg, path, key: path.toLowerCase(), notes: [], children: new Map(), depth: node.depth + 1 });
+        }
+        node = node.children.get(k);
+      }
+    node.notes.push(n);
+  }
+  return root;
+}
+const kids = (node) => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+const countOf = (node) => node.notes.length + kids(node).reduce((a, c) => a + countOf(c), 0);
+const findChapter = (node, key) => {
+  if (node.key === key) return node;
+  for (const c of node.children.values()) {
+    const f = findChapter(c, key);
+    if (f) return f;
+  }
+  return null;
+};
+// Notes in reading order: a chapter's own notes, then its sub-chapters in order.
+const flatNotes = (node) => [...node.notes, ...kids(node).flatMap(flatNotes)];
+const anchor = (key) => 'c-' + key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+const chapterLink = (username, slug, key) => `/u/${username}/${slug}${key ? `?chapter=${encodeURIComponent(key)}` : ''}`;
 
 // Keeps the page's description and Open Graph tags in step for browsers and apps that run scripts
 // (crawlers that don't are served by the server-rendered preview route).
@@ -56,7 +108,7 @@ function useLoad(fn, deps) {
   return state;
 }
 
-function Shell({ back, title, children }) {
+function Shell({ back, title, children, wide }) {
   const nav = useNavigate();
   const signedIn = !!getToken();
   return (
@@ -79,7 +131,7 @@ function Shell({ back, title, children }) {
           </Button>
         </Toolbar>
       </AppBar>
-      <Box component="main" sx={{ maxWidth: 820, mx: 'auto', px: { xs: 2, sm: 3 }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
+      <Box component="main" sx={{ maxWidth: wide ? 1160 : 820, mx: 'auto', px: { xs: 2, sm: 3 }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
         {children}
       </Box>
       <Box component="footer" sx={{ textAlign: 'center', pb: 'calc(24px + env(safe-area-inset-bottom))', typography: 'caption', color: 'text.secondary' }}>
@@ -153,58 +205,240 @@ function UserPage({ username }) {
   );
 }
 
+function NoteCard({ n, to }) {
+  return (
+    <Card variant="outlined" sx={{ breakInside: 'avoid' }}>
+      <CardActionArea component={RouterLink} to={to}>
+        <CardContent>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+            {n.title || 'Untitled'}
+          </Typography>
+          {n.preview != null ? (
+            <Box sx={{ mt: 0.5 }}>
+              <PreviewLines md={n.preview} />
+            </Box>
+          ) : (
+            n.excerpt && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+                {n.excerpt.replace(/<[^>]*>?/g, '').replace(/[#*_`>[\]]+/g, '').replace(/\s+/g, ' ').trim()}
+              </Typography>
+            )
+          )}
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+            Updated {fmtDate(n.updated_at)}
+          </Typography>
+        </CardContent>
+      </CardActionArea>
+    </Card>
+  );
+}
+
+const cardGrid = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(280px, 1fr))' }, gap: 1.5 };
+
+// One chapter: its heading, its notes, then its sub-chapters.
+function Section({ node, username, slug, top }) {
+  const list = kids(node);
+  return (
+    <Box component="section" id={node.key ? anchor(node.key) : undefined} aria-labelledby={node.key ? `${anchor(node.key)}-h` : undefined} sx={{ scrollMarginTop: 80, mt: top ? 0 : node.depth > 1 ? 3 : 5 }}>
+      {node.key && (
+        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1.5 }}>
+          <Typography id={`${anchor(node.key)}-h`} variant={node.depth > 1 ? 'h6' : 'h5'} component={node.depth > 1 ? 'h3' : 'h2'} sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+            {node.depth > 1 ? node.path.split('/').slice(1).join(' › ') : node.name}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+            {countOf(node)} note{countOf(node) === 1 ? '' : 's'}
+          </Typography>
+        </Box>
+      )}
+      {node.notes.length > 0 && (
+        <Box sx={cardGrid}>
+          {node.notes.map((n) => (
+            <NoteCard key={n.id} n={n} to={`/u/${username}/${slug}/${n.id}`} />
+          ))}
+        </Box>
+      )}
+      {list.map((c) => (
+        <Section key={c.key} node={c} username={username} slug={slug} />
+      ))}
+    </Box>
+  );
+}
+
+// Wide screens: a contents list beside the chapters that follows your place on the page.
+function Contents({ root, username, slug, active }) {
+  const item = (node) => {
+    const on = active === node.key;
+    return (
+      <Box component="li" key={node.key} sx={{ listStyle: 'none' }}>
+        <Link
+          component={RouterLink}
+          to={chapterLink(username, slug, node.key)}
+          replace
+          underline="none"
+          aria-current={on ? 'location' : undefined}
+          sx={{
+            display: 'flex',
+            gap: 1,
+            py: 0.75,
+            pl: 1.5 + (node.depth - 1) * 1.5,
+            pr: 1.5,
+            borderRadius: '20px',
+            color: on ? 'primaryContainer.contrastText' : 'text.secondary',
+            bgcolor: on ? 'primaryContainer.main' : 'transparent',
+            fontWeight: on ? 600 : 400,
+            typography: 'body2',
+            '&:hover': { bgcolor: on ? 'primaryContainer.main' : 'action.hover' },
+          }}
+        >
+          <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{node.name}</Box>
+          <Box component="span" sx={{ opacity: 0.8 }}>{countOf(node)}</Box>
+        </Link>
+        {node.children.size > 0 && (
+          <Box component="ul" sx={{ m: 0, p: 0 }}>
+            {kids(node).map(item)}
+          </Box>
+        )}
+      </Box>
+    );
+  };
+  return (
+    <Box component="nav" aria-label="Contents" sx={{ position: 'sticky', top: 88, maxHeight: 'calc(100dvh - 112px)', overflowY: 'auto' }}>
+      <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: 'block' }}>
+        Contents
+      </Typography>
+      <Box component="ul" sx={{ m: 0, p: 0 }}>
+        {root.notes.length > 0 && item({ key: '__general', name: 'General', depth: 1, children: new Map(), notes: root.notes, path: '' })}
+        {kids(root).map(item)}
+      </Box>
+    </Box>
+  );
+}
+
 function NotebookPage({ username, slug }) {
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
+  const [params, setParams] = useSearchParams();
+  const chapter = (params.get('chapter') || '').toLowerCase();
   const { data, error } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
   const nb = data?.notebook;
+  const root = useMemo(() => (data ? buildChapters(data.notes, nb.label) : null), [data, nb]);
+  const chaptered = !!root && root.children.size > 0;
+  const [active, setActive] = useState('');
   useEffect(() => {
     if (nb) setMeta(`${nb.title || leaf(nb.label)} · by ${byline(data.user)}`, nb.description || `${data.notes.length} notes`);
   }, [nb, data]);
+  // Wide screens show every chapter and jump to the one in the address; phones show just that chapter.
+  useEffect(() => {
+    if (!chaptered || !wide) return;
+    if (!chapter) return;
+    const el = document.getElementById(anchor(chapter));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  }, [chapter, chaptered, wide]);
+  // Highlight the chapter being read in the contents list.
+  useEffect(() => {
+    if (!chaptered || !wide) return;
+    const els = [...document.querySelectorAll('main section[id^="c-"]')];
+    const onScroll = () => {
+      let cur = '';
+      for (const el of els) if (el.getBoundingClientRect().top < 140) cur = el.id;
+      const keys = [...(root.notes.length ? ['__general'] : []), ...flatChapters(root).slice(1).map((c) => c.key)];
+      // At the very bottom the last chapters can't reach the top, so trust the one picked from the contents.
+      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      const picked = new URLSearchParams(location.search).get('chapter')?.toLowerCase();
+      if (atEnd && picked && keys.includes(picked)) return setActive(picked);
+      setActive(keys.find((k) => anchor(k) === cur) || keys[0] || '');
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [chaptered, wide, root, chapter]);
+
+  const shown = chaptered && !wide && chapter ? findChapter(root, chapter) : null;
+  const top = chaptered && chapter ? chapter.split('/')[0] : '';
+  const topNode = top ? root.children.get(top) : null;
+  const pick = (key) => setParams(key ? { chapter: key } : {}, { replace: true });
+  const title = nb ? nb.title || leaf(nb.label) : 'Notebook';
   return (
-    <Shell back={`/u/${username}`} title={nb ? nb.title || leaf(nb.label) : 'Notebook'}>
+    <Shell back={`/u/${username}`} title={title} wide={chaptered && wide}>
       {!data ? (
         <Status error={error} />
       ) : (
-        <>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
-            {nb.title || leaf(nb.label)}
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: nb.description ? 1 : 3 }}>
-            By <RouterLink to={`/u/${username}`} style={{ color: 'inherit' }}>{byline(data.user)}</RouterLink> · {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
-          </Typography>
-          {nb.description && <Typography sx={{ mb: 3, whiteSpace: 'pre-wrap' }}>{nb.description}</Typography>}
-          {!data.notes.length && <Typography color="text.secondary">This notebook has no notes yet.</Typography>}
-          <Stack spacing={1.5}>
-            {data.notes.map((n) => (
-              <Card key={n.id} variant="outlined">
-                <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${n.id}`}>
-                  <CardContent>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                      {n.title || 'Untitled'}
+        <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
+          {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} />}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+              {title}
+            </Typography>
+            <Typography color="text.secondary" sx={{ mb: nb.description ? 1 : 3 }}>
+              By <RouterLink to={`/u/${username}`} style={{ color: 'inherit' }}>{byline(data.user)}</RouterLink> · {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
+              {chaptered ? ` in ${root.children.size} chapter${root.children.size === 1 ? '' : 's'}` : ''}
+            </Typography>
+            {nb.description && <Typography sx={{ mb: 3, whiteSpace: 'pre-wrap' }}>{nb.description}</Typography>}
+            {!data.notes.length && <Typography color="text.secondary">This notebook has no notes yet.</Typography>}
+
+            {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
+            {chaptered && !wide && (
+              <Box role="group" aria-label="Chapters" sx={{ mx: { xs: -2, sm: -3 }, mb: 2 }}>
+                <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: { xs: 2, sm: 3 }, pb: 0.5, scrollbarWidth: 'none' }}>
+                  <Chip label={`All · ${data.notes.length}`} onClick={() => pick('')} color={!chapter ? 'primary' : 'default'} variant={!chapter ? 'filled' : 'outlined'} aria-pressed={!chapter} />
+                  {root.notes.length > 0 && <Chip label={`General · ${root.notes.length}`} onClick={() => pick('__general')} color={chapter === '__general' ? 'primary' : 'default'} variant={chapter === '__general' ? 'filled' : 'outlined'} aria-pressed={chapter === '__general'} />}
+                  {kids(root).map((c) => {
+                    const on = top === c.key;
+                    return <Chip key={c.key} label={`${c.name} · ${countOf(c)}`} onClick={() => pick(c.key)} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} aria-pressed={on} />;
+                  })}
+                </Stack>
+                {topNode && topNode.children.size > 0 && (
+                  <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: { xs: 2, sm: 3 }, pt: 1, scrollbarWidth: 'none' }} aria-label={`Inside ${topNode.name}`}>
+                    {flatChapters(topNode).slice(1).map((c) => {
+                      const on = chapter === c.key;
+                      return <Chip key={c.key} size="small" label={`${c.path.split('/').slice(1).join(' › ')} · ${countOf(c)}`} onClick={() => pick(on ? topNode.key : c.key)} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} aria-pressed={on} />;
+                    })}
+                  </Stack>
+                )}
+              </Box>
+            )}
+
+            {!chaptered ? (
+              <Stack spacing={1.5}>
+                {data.notes.map((n) => (
+                  <NoteCard key={n.id} n={n} to={`/u/${username}/${slug}/${n.id}`} />
+                ))}
+              </Stack>
+            ) : chapter === '__general' && !wide ? (
+              <Box sx={cardGrid}>
+                {root.notes.map((n) => (
+                  <NoteCard key={n.id} n={n} to={`/u/${username}/${slug}/${n.id}`} />
+                ))}
+              </Box>
+            ) : shown ? (
+              <Section node={shown} username={username} slug={slug} top />
+            ) : (
+              <>
+                {root.notes.length > 0 && (
+                  <Box component="section" id="c-general" aria-labelledby="c-general-h" sx={{ scrollMarginTop: 80 }}>
+                    <Typography id="c-general-h" variant="h5" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
+                      General
                     </Typography>
-                    {n.preview != null ? (
-                      <Box sx={{ mt: 0.5 }}>
-                        <PreviewLines md={n.preview} />
-                      </Box>
-                    ) : (
-                      n.excerpt && (
-                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
-                          {n.excerpt.replace(/<[^>]*>?/g, '').replace(/[#*_`>[\]]+/g, '').replace(/\s+/g, ' ').trim()}
-                        </Typography>
-                      )
-                    )}
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                      Updated {fmtDate(n.updated_at)}
-                    </Typography>
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            ))}
-          </Stack>
-        </>
+                    <Box sx={cardGrid}>
+                      {root.notes.map((n) => (
+                        <NoteCard key={n.id} n={n} to={`/u/${username}/${slug}/${n.id}`} />
+                      ))}
+                    </Box>
+                  </Box>
+                )}
+                {kids(root).map((c, i) => (
+                  <Section key={c.key} node={c} username={username} slug={slug} top={i === 0 && !root.notes.length} />
+                ))}
+              </>
+            )}
+          </Box>
+        </Box>
       )}
     </Shell>
   );
 }
+
+const flatChapters = (node) => [node, ...kids(node).flatMap(flatChapters)];
 
 function NotePage({ username, slug, noteId }) {
   const nav = useNavigate();
@@ -217,12 +451,41 @@ function NotePage({ username, slug, noteId }) {
     window.scrollTo(0, 0);
   }, [note, data]);
   const find = (t) => (list?.notes || []).find((n) => n.id === t || (n.title || '').trim().toLowerCase() === t.trim().toLowerCase());
+  // Where this note sits: notebook › chapter › sub-chapter, and its neighbours in that chapter.
+  const nbLabel = data?.notebook.label;
+  const crumbs = useMemo(() => {
+    if (!note || !nbLabel) return [];
+    const rel = chapterOf(note.tags, nbLabel);
+    if (!rel) return [];
+    const segs = rel.split('/');
+    return segs.map((name, i) => ({ name, key: segs.slice(0, i + 1).join('/').toLowerCase() }));
+  }, [note, nbLabel]);
+  const [prev, next] = useMemo(() => {
+    if (!list || !note) return [null, null];
+    const root = buildChapters(list.notes, list.notebook.label);
+    const here = crumbs.length ? findChapter(root, crumbs[crumbs.length - 1].key) : root;
+    const order = here ? (here === root ? root.notes : flatNotes(here)) : [];
+    const i = order.findIndex((n) => n.id === note.id);
+    return i < 0 ? [null, null] : [order[i - 1] || null, order[i + 1] || null];
+  }, [list, note, crumbs]);
+  const nbTitle = data ? data.notebook.title || leaf(data.notebook.label) : '';
+  const here = crumbs.length ? crumbs[crumbs.length - 1] : null;
   return (
-    <Shell back={`/u/${username}/${slug}`} title={data ? data.notebook.title || leaf(data.notebook.label) : 'Note'}>
+    <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : 'Note'}>
       {!data ? (
         <Status error={error} />
       ) : (
         <Box component="article">
+          <Breadcrumbs aria-label="Breadcrumb" sx={{ mb: 1, typography: 'body2', '& .MuiBreadcrumbs-ol': { rowGap: 0.25 } }}>
+            <Link component={RouterLink} to={`/u/${username}/${slug}`} color="inherit" underline="hover">
+              {nbTitle}
+            </Link>
+            {crumbs.map((c) => (
+              <Link key={c.key} component={RouterLink} to={chapterLink(username, slug, c.key)} color="inherit" underline="hover">
+                {c.name}
+              </Link>
+            ))}
+          </Breadcrumbs>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
             {note.title || 'Untitled'}
           </Typography>
@@ -238,8 +501,36 @@ function NotePage({ username, slug, noteId }) {
           >
             {note.content}
           </Markdown>
-          <Button component={RouterLink} to={`/u/${username}/${slug}`} startIcon={<MenuBookOutlined />} color="inherit" sx={{ mt: 4, color: 'text.secondary' }}>
-            More in {data.notebook.title || leaf(data.notebook.label)}
+          {(prev || next) && (
+            <Box component="nav" aria-label={here ? `More in ${here.name}` : 'More notes'} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 5 }}>
+              {prev ? (
+                <Card variant="outlined">
+                  <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${prev.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-start' }}>
+                    <ChevronLeft color="action" />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="caption" color="text.secondary">Previous</Typography>
+                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{prev.title || 'Untitled'}</Typography>
+                    </Box>
+                  </CardActionArea>
+                </Card>
+              ) : (
+                <Box sx={{ display: { xs: 'none', sm: 'block' } }} />
+              )}
+              {next && (
+                <Card variant="outlined">
+                  <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${next.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-end', textAlign: 'right' }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="caption" color="text.secondary">Next</Typography>
+                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.title || 'Untitled'}</Typography>
+                    </Box>
+                    <ChevronRight color="action" />
+                  </CardActionArea>
+                </Card>
+              )}
+            </Box>
+          )}
+          <Button component={RouterLink} to={chapterLink(username, slug, here?.key || '')} startIcon={<MenuBookOutlined />} color="inherit" sx={{ mt: 3, color: 'text.secondary' }}>
+            More in {here ? here.name : nbTitle}
           </Button>
         </Box>
       )}
