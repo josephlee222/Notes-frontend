@@ -148,14 +148,26 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   useEffect(() => {
     if (!open) return;
     let alive = true;
+    let since = null; // after the first full load, fetch only changes (deletions come as tombstones)
     const load = () =>
       navigator.onLine &&
-      Api.comments(noteId)
+      Api.comments(noteId, since)
         .then((r) => {
           if (!alive) return;
-          setComments(r.comments || []);
+          const incoming = r.comments || [];
+          const full = !since;
+          since = r.server_time || null;
+          setComments((list) => {
+            let next = full ? [] : [...(list || [])];
+            for (const c of incoming) {
+              next = next.filter((x) => x.id !== c.id);
+              if (!c.deleted) next.push(c);
+            }
+            next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+            onCount?.(next.length);
+            return next;
+          });
           setError('');
-          onCount?.((r.comments || []).length);
         })
         .catch((e) => alive && setError(e.status === 409 ? 'Locked notes cannot have comments.' : e.status === 0 ? '' : e.message));
     load();
