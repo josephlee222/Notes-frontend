@@ -5,7 +5,7 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import { useNavigate } from 'react-router-dom';
 import { useShell } from './shell';
 import { navTransition } from '../motion';
-import { usePane } from './pane';
+import { pageScroller, scrollYOf, usePane } from './pane';
 import Close from '@mui/icons-material/Close';
 
 // True once the page (or the pane the bar sits in) has scrolled, so the bar can tint like Material 3.
@@ -13,10 +13,9 @@ export function useScrolled() {
   const pane = usePane();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const el = pane ? null : window;
-    const targets = el ? [window] : [document.getElementById('list-pane'), document.getElementById('editor-pane')].filter(Boolean);
+    const targets = pane ? [document.getElementById('list-pane'), document.getElementById('editor-pane')].filter(Boolean) : [pageScroller()];
     const onScroll = () => {
-      const y = el ? window.scrollY : Math.max(...targets.map((t) => t.scrollTop));
+      const y = Math.max(0, ...targets.map(scrollYOf));
       setScrolled(y > 4);
     };
     targets.forEach((t) => t.addEventListener('scroll', onScroll, { passive: true }));

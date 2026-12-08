@@ -190,7 +190,12 @@ function Shell({ themePref, setThemePref }) {
               </Box>
             </PaneContext.Provider>
           ) : (
-          <Box key={loc.pathname} className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}>
+          <Box
+            key={loc.pathname}
+            id={rail ? 'page-scroll' : undefined}
+            className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+            sx={rail ? { height: '100dvh', overflowY: 'auto', overflowX: 'hidden' } : undefined}
+          >
           <Routes>
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />

@@ -39,7 +39,7 @@ import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
-import { usePane } from '../components/pane';
+import { pageScroller, scrollYOf, usePane } from '../components/pane';
 import { useAuth } from '../AuthContext';
 import { LabelsDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
@@ -435,13 +435,14 @@ function SkeletonGrid() {
 function useHideOnScroll() {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    let last = window.scrollY;
+    const root = pageScroller();
+    let last = scrollYOf(root);
     let ticking = false;
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
-        const y = window.scrollY;
+        const y = scrollYOf(root);
         if (Math.abs(y - last) > 8) {
           setHidden(y > last && y > 80);
           last = y;
@@ -449,8 +450,8 @@ function useHideOnScroll() {
         ticking = false;
       });
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    root.addEventListener('scroll', onScroll, { passive: true });
+    return () => root.removeEventListener('scroll', onScroll);
   }, []);
   return hidden;
 }
