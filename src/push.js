@@ -33,7 +33,7 @@ export async function ensurePush() {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
     }
     await Api.pushSubscribe(sub.toJSON());
-    localStorage.setItem('notes.pushEndpoint', sub.endpoint);
+    remember(sub.endpoint);
     return 'subscribed';
   } catch (e) {
     console.warn('push subscribe failed', e);
@@ -50,11 +50,43 @@ export async function disablePush() {
     await sub.unsubscribe();
   }
   localStorage.removeItem('notes.pushEndpoint');
+  localStorage.removeItem(REG_KEY);
 }
 
-// Re-register an existing subscription with the server (e.g. after signing in again).
-export async function refreshPush() {
-  if ((await pushState()) === 'subscribed') await ensurePush();
+// The subscription last sent to the server, for which account and when.
+const REG_KEY = 'notes.pushRegistered';
+const DAY = 24 * 3600e3;
+let currentUser = null;
+function remember(endpoint) {
+  localStorage.setItem('notes.pushEndpoint', endpoint);
+  localStorage.setItem(REG_KEY, JSON.stringify({ endpoint, user: currentUser, at: Date.now() }));
+}
+
+// Re-register an existing subscription with the server only when it's needed: a new or changed
+// subscription, a different account on this device, or once a day so the server's copy stays
+// fresh. Opening pages or refreshing the profile doesn't send it again.
+let inFlight = null;
+export function refreshPush(userId) {
+  currentUser = userId ?? currentUser;
+  if (inFlight) return inFlight;
+  inFlight = (async () => {
+    if ((await pushState()) !== 'subscribed') return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    let last = null;
+    try {
+      last = JSON.parse(localStorage.getItem(REG_KEY));
+    } catch {
+      last = null;
+    }
+    if (last && last.endpoint === sub.endpoint && last.user === currentUser && Date.now() - last.at < DAY) return;
+    await Api.pushSubscribe(sub.toJSON());
+    remember(sub.endpoint);
+  })().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
 }
 
 // Local fallback while the app is open (also covers offline): show due reminders on this device.

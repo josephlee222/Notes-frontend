@@ -79,8 +79,11 @@ function Shell({ themePref, setThemePref }) {
   } = useRegisterSW();
 
   // Sync when the app opens, comes back online, regains focus, and every minute.
+  // Keyed on the account, not the user object: refreshing the profile (Settings does) must not
+  // restart syncing or send the push subscription again.
+  const uid = user?.id;
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     sync();
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
@@ -92,7 +95,7 @@ function Shell({ themePref, setThemePref }) {
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
-    refreshPush().catch(() => {});
+    refreshPush(uid).catch(() => {});
     const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
     remind();
     const iv2 = setInterval(remind, 30000);
@@ -103,7 +106,7 @@ function Shell({ themePref, setThemePref }) {
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
     };
-  }, [user]);
+  }, [uid]);
 
   // Global keyboard shortcuts (ignored while typing in a field).
   useEffect(() => {
