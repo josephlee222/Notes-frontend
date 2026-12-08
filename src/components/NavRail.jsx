@@ -45,7 +45,7 @@ export default function NavRail({ onMenu, wide }) {
         onClick={() => nav(d.to)}
         aria-current={on ? 'page' : undefined}
         aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
-        sx={{ flexDirection: 'column', gap: 0.5, width: RAIL_WIDTH, py: 0.75, borderRadius: '16px' }}
+        sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.75, borderRadius: '16px' }}
       >
         <Box
           sx={{
@@ -93,8 +93,13 @@ export default function NavRail({ onMenu, wide }) {
         alignItems: 'center',
         gap: 0.5,
         pt: 'calc(8px + env(safe-area-inset-top))',
+        // Never scroll sideways. On short windows it still scrolls up and down, without a
+        // scrollbar that would eat into the 80 px and push items out.
+        overflowX: 'hidden',
         overflowY: 'auto',
         overscrollBehavior: 'contain',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
         '& > *': { flexShrink: 0 },
         // Short screens (phones in landscape): tighter spacing, and the rail scrolls.
         '@media (max-height: 480px)': { gap: 0, '& .MuiFab-root': { my: 0.5 } },
@@ -110,7 +115,7 @@ export default function NavRail({ onMenu, wide }) {
       </Tooltip>
       {DESTINATIONS.map(dest)}
       <Box sx={{ flex: 1 }} />
-      <Box sx={{ pb: 2 }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
+      <Box sx={{ pb: 2, width: '100%' }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
     </Box>
   );
 }
