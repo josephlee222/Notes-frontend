@@ -46,6 +46,7 @@ import { deleteNote, purgeNote, restoreNote, updateNote } from '../notes';
 import { navTransition } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
+import HubOutlined from '@mui/icons-material/HubOutlined';
 import { Avatar, AvatarGroup } from '@mui/material';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
@@ -728,6 +729,7 @@ export default function Editor() {
           !note.locked && ['share', 'Share link or text', <ShareOutlined key="i" />],
           !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
           !readOnly && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+          !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
           !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
           !readOnly && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
           isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
@@ -742,6 +744,7 @@ export default function Editor() {
               else if (key === 'archive') toggleArchive();
               else if (key === 'lock') toggleLock();
               else if (key === 'template') saveAsTemplate();
+              else if (key === 'graph') flush().then(() => navTransition('forward', () => nav(`/graph?focus=${id}`)));
               else {
                 await flush();
                 setDialog(key);

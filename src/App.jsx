@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { notifyLocationChanged, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -30,6 +30,7 @@ import Templates from './pages/Templates';
 import Calendar from './pages/Calendar';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
+const Graph = lazy(() => import('./pages/Graph'));
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
@@ -186,6 +187,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/trash" element={<Trash />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/graph" element={<Suspense fallback={null}><Graph /></Suspense>} />
             <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
             <Route path="/new" element={<NewNote />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />

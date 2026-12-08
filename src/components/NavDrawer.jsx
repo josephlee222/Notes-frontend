@@ -7,6 +7,7 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import HubOutlined from '@mui/icons-material/HubOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
@@ -65,6 +66,7 @@ export default function NavDrawer({ open, onClose }) {
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },
     { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
     { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
+    { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];
   const tags = labels.tags.map((t) => ({
