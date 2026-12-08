@@ -441,7 +441,23 @@ function NotebookPage({ username, slug }) {
 
             {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
             {chaptered && !wide && (
-              <Box role="group" aria-label="Chapters" sx={{ mx: { xs: -2, sm: -3 }, mb: 2 }}>
+              <Box
+                role="group"
+                aria-label="Chapters"
+                sx={{
+                  mx: { xs: -2, sm: -3 },
+                  mb: 2,
+                  py: 1,
+                  // Stays pinned under the top bar while the notes scroll past.
+                  position: 'sticky',
+                  top: { xs: 'calc(56px + env(safe-area-inset-top))', sm: 'calc(64px + env(safe-area-inset-top))' },
+                  '@media (max-width: 599.95px) and (orientation: landscape)': { top: 'calc(48px + env(safe-area-inset-top))' },
+                  zIndex: 2,
+                  bgcolor: 'background.default',
+                  borderBottom: 1,
+                  borderColor: 'divider',
+                }}
+              >
                 <ChipRow>
                   <ChapterChip label={`All · ${data.notes.length}`} on={!chapter} onClick={() => pick('')} />
                   {root.notes.length > 0 && <ChapterChip label={`General · ${root.notes.length}`} on={chapter === '__general'} onClick={() => pick('__general')} />}
