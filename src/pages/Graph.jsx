@@ -1,23 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Paper, Stack, Tooltip, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Chip, Divider, IconButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Paper, Radio, Stack, Switch, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import HubOutlined from '@mui/icons-material/HubOutlined';
 import Add from '@mui/icons-material/Add';
 import Remove from '@mui/icons-material/Remove';
 import CenterFocusStrongOutlined from '@mui/icons-material/CenterFocusStrongOutlined';
 import FilterListRounded from '@mui/icons-material/FilterListRounded';
-import Check from '@mui/icons-material/Check';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import Close from '@mui/icons-material/Close';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
-import { buildGraph, simulation } from '../graph';
+import { buildGraph, nodeRadius, simulation } from '../graph';
 import { noteColor } from '../notes';
 import { navTransition } from '../motion';
 import { useBackToClose } from '../backstack';
 
-const radius = (deg) => 7 + Math.min(10, Math.sqrt(deg) * 3);
+const radius = nodeRadius;
+// Colour by label: the three most used top-level labels get categorical hues (blue, orange,
+// aqua: the set that stays distinguishable for colour-blind readers), the rest are "Other".
+const LABEL_HUES = { light: ['#257de0', '#f47230', '#00b894'], dark: ['#338ced', '#e76624', '#00a888'] };
 
 export default function Graph() {
   const theme = useTheme();
@@ -27,6 +30,9 @@ export default function Graph() {
   const [showUnlinked, setShowUnlinked] = useState(() => localStorage.getItem('notes.graph.unlinked') === '1');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [menuEl, setMenuEl] = useState(null);
+  const [colorBy, setColorBy] = useState(() => localStorage.getItem('notes.graph.colorBy') || 'note');
+  const [finding, setFinding] = useState(false);
+  const phone = useMediaQuery('(max-width:599px)');
   const [selected, setSelected] = useState(params.get('focus'));
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -43,7 +49,8 @@ export default function Graph() {
   useEffect(() => {
     if (focus && graph.nodes.some((n) => n.id === focus && !n.degree)) setShowUnlinked(true);
   }, [focus, graph]);
-  const sim = useMemo(() => simulation(shown.nodes, shown.edges), [shown]);
+  const tall = useMediaQuery('(orientation: portrait)');
+  const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.5 : 1 }), [shown, tall, phone]);
   const neighbours = useMemo(() => {
     const m = new Map();
     for (const e of shown.edges) {
@@ -80,11 +87,14 @@ export default function Graph() {
       x1 = Math.max(x1, p.x);
       y1 = Math.max(y1, p.y);
     }
-    // Leave room for labels on the left and the zoom buttons on the right.
-    const padX = 72;
-    const padY = 48;
-    const k = Math.min(1.6, Math.max(0.2, Math.min((size.w - padX * 2) / Math.max(1, x1 - x0), (size.h - padY * 2) / Math.max(1, y1 - y0))));
-    setView({ k, x: size.w / 2 - ((x0 + x1) / 2) * k, y: size.h / 2 - ((y0 + y1) / 2) * k });
+    // Leave room for labels at the edges and for the zoom buttons on the right.
+    // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
+    const [left, right, top, bottom] = phone ? [56, 56, 32, 216] : [40, 96, 32, 56];
+    const w = size.w - left - right;
+    const h = size.h - top - bottom;
+    // On phones keep labels readable; the person can pan to see the rest.
+    const k = Math.min(1.6, Math.max(phone ? 0.5 : 0.25, Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0))));
+    setView({ k, x: left + w / 2 - ((x0 + x1) / 2) * k, y: top + h / 2 - ((y0 + y1) / 2) * k });
   };
 
   // Run the layout a frame at a time so the page stays responsive.
@@ -190,10 +200,28 @@ export default function Graph() {
     </Tooltip>
   );
   const linked = graph.edges.length > 0;
+  const labelHues = useMemo(() => {
+    const counts = new Map();
+    for (const n of shown.nodes) if (n.label) counts.set(n.label.toLowerCase(), { name: n.label, c: (counts.get(n.label.toLowerCase())?.c || 0) + 1 });
+    const top = [...counts.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 3);
+    const hues = LABEL_HUES[dark ? 'dark' : 'light'];
+    return new Map(top.map(([k, v], i) => [k, { name: v.name, hue: hues[i] }]));
+  }, [shown, dark]);
+  const fillFor = (n) => {
+    if (colorBy === 'label') return labelHues.get(n.label?.toLowerCase())?.hue || (dark ? theme.palette.grey[700] : theme.palette.grey[400]);
+    return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff');
+  };
 
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <TopBar title="Graph">
+        {(linked || showUnlinked) && (
+          <Tooltip title="Find a note">
+            <IconButton color="inherit" aria-label="Find a note" onClick={() => setFinding(!finding)}>
+              <SearchRounded />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title="Filter">
           <IconButton color="inherit" aria-label="Filter" onClick={(e) => setMenuEl(e.currentTarget)}>
             <FilterListRounded />
@@ -208,8 +236,8 @@ export default function Graph() {
             touched.current = false;
           }}
         >
-          <ListItemIcon>{showUnlinked && <Check />}</ListItemIcon>
-          Show notes without links
+          <ListItemText>Show notes without links</ListItemText>
+          <Switch edge="end" size="small" checked={showUnlinked} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': 'Show notes without links' } }} />
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -217,11 +245,60 @@ export default function Graph() {
             touched.current = false;
           }}
         >
-          <ListItemIcon>{includeArchived && <Check />}</ListItemIcon>
-          Include archived notes
+          <ListItemText>Include archived notes</ListItemText>
+          <Switch edge="end" size="small" checked={includeArchived} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': 'Include archived notes' } }} />
         </MenuItem>
+        <Divider />
+        <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>Colour dots by</ListSubheader>
+        {[
+          ['note', 'Note colour'],
+          ['label', 'Label'],
+        ].map(([k, t]) => (
+          <MenuItem
+            key={k}
+            onClick={() => {
+              localStorage.setItem('notes.graph.colorBy', k);
+              setColorBy(k);
+            }}
+          >
+            <ListItemIcon>
+              <Radio size="small" checked={colorBy === k} tabIndex={-1} sx={{ p: 0 }} />
+            </ListItemIcon>
+            {t}
+          </MenuItem>
+        ))}
       </Menu>
+      {finding && (
+        <Box sx={{ px: 2, py: 1, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
+          <Autocomplete
+            size="small"
+            autoHighlight
+            openOnFocus
+            options={shown.nodes}
+            getOptionLabel={(n) => n.title}
+            getOptionKey={(n) => n.id}
+            onChange={(_, n) => {
+              if (!n) return;
+              touched.current = false;
+              setSelected(n.id);
+              fit(n.id);
+              setFinding(false);
+            }}
+            renderInput={(params) => <TextField {...params} autoFocus placeholder="Find a note" />}
+          />
+        </Box>
+      )}
       <Box ref={boxRef} sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+        {colorBy === 'label' && (linked || showUnlinked) && (
+          <Stack direction="row" aria-label="Legend" sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
+            {[...labelHues.values(), { name: 'Other', hue: dark ? theme.palette.grey[700] : theme.palette.grey[400] }].map((l) => (
+              <Box key={l.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '16px', bgcolor: alpha(theme.palette.background.paper, 0.9), boxShadow: 1, typography: 'caption', color: 'text.primary' }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: l.hue }} />
+                {l.name}
+              </Box>
+            ))}
+          </Stack>
+        )}
         {notes && !linked && !showUnlinked ? (
           <Stack sx={{ height: '100%', alignItems: 'center', justifyContent: 'center', px: 4, textAlign: 'center', color: 'text.secondary', gap: 1.5 }}>
             <HubOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
@@ -273,7 +350,7 @@ export default function Graph() {
                 const isNear = near?.has(n.id);
                 const dim = selected && !isSel && !isNear;
                 const r = radius(n.degree);
-                const showLabel = isSel || isNear || view.k >= 1.3 || (n.degree >= 3 && view.k >= 0.6) || shown.nodes.length <= 12;
+                const showLabel = isSel || isNear || view.k >= 0.9 || n.degree >= 3 || shown.nodes.length <= 24;
                 return (
                   <g
                     key={n.id}
@@ -291,20 +368,20 @@ export default function Graph() {
                     style={{ cursor: 'pointer', outline: 'none', opacity: dim ? 0.25 : 1, transition: 'opacity 150ms' }}
                   >
                     {/* A larger invisible target makes small nodes easy to tap. */}
-                    <circle cx={p.x} cy={p.y} r={Math.max(r, 22 / view.k)} fill="transparent" />
+                    <circle cx={p.x} cy={p.y} r={Math.max(r, 24 / view.k)} fill="transparent" />
                     <circle
                       cx={p.x}
                       cy={p.y}
-                      r={r}
-                      fill={isSel ? theme.palette.accent.main : noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff')}
-                      stroke={isSel ? theme.palette.background.paper : alpha(ink, isNear ? 0.7 : 0.45)}
-                      strokeWidth={isSel ? 3 : 1.5}
+                      r={r / Math.min(1, view.k)}
+                      fill={fillFor(n)}
+                      stroke={isSel ? theme.palette.primary.main : alpha(ink, isNear ? 0.7 : 0.45)}
+                      strokeWidth={isSel ? 3.5 : 1.5}
                       vectorEffect="non-scaling-stroke"
                     />
                     {showLabel && (
                       <text
                         x={p.x}
-                        y={p.y + r + 14 / view.k}
+                        y={p.y + r / Math.min(1, view.k) + 14 / view.k}
                         textAnchor="middle"
                         fontSize={12 / view.k}
                         fontWeight={isSel ? 600 : 400}
@@ -323,8 +400,8 @@ export default function Graph() {
             </g>
           </svg>
         )}
-        {(linked || showUnlinked) && (
-          <Stack spacing={1} sx={{ position: 'absolute', right: 16, bottom: sel ? 'calc(176px + env(safe-area-inset-bottom))' : 'calc(16px + env(safe-area-inset-bottom))', transition: 'bottom 200ms' }}>
+        {(linked || showUnlinked) && !sel && (
+          <Stack spacing={1} className="anim-fade-in" sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
             {button('Zoom in', <Add />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1.4, v))))}
             {button('Zoom out', <Remove />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1 / 1.4, v))))}
             {button('Fit to screen', <CenterFocusStrongOutlined />, () => ((touched.current = false), fit()))}

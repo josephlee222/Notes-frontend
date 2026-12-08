@@ -14,6 +14,7 @@ import {
   Stack,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import PushPin from '@mui/icons-material/PushPin';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
@@ -125,6 +126,19 @@ export default function Editor() {
   const others = useNotes();
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
+  const sideComments = useMediaQuery('(min-width:840px)');
+  // With the side panel open, selecting text in the note quotes it in the next comment.
+  useEffect(() => {
+    if (!sideComments || dialog !== 'comments') return;
+    const onSel = () => {
+      const el = textRef.current;
+      if (!el || document.activeElement !== el) return;
+      const t = el.selectionEnd > el.selectionStart ? el.value.slice(el.selectionStart, el.selectionEnd).trim() : '';
+      setCommentQuote(t ? t.replace(/\s+/g, ' ').slice(0, 300) : null);
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => document.removeEventListener('selectionchange', onSel);
+  }, [sideComments, dialog]);
   const pane = usePane();
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
@@ -677,8 +691,12 @@ export default function Editor() {
   ];
 
   return (
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', minHeight: pane ? '100%' : '100dvh', bgcolor: tint || 'background.paper' }}>
     <Box
       sx={{
+        flex: 1,
+        minWidth: 0,
+        alignSelf: 'stretch',
         minHeight: pane ? '100%' : '100dvh',
         display: 'flex',
         flexDirection: 'column',
@@ -1030,7 +1048,7 @@ export default function Editor() {
         </DialogActions>
       </Dialog>
       <CommentsPanel
-        open={dialog === 'comments'}
+        open={dialog === 'comments' && !sideComments}
         onClose={() => setDialog(null)}
         noteId={id}
         quote={commentQuote}
@@ -1063,6 +1081,18 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
+    </Box>
+      {/* On wide screens comments sit beside the note, so it stays readable and text can be quoted. */}
+      {sideComments && dialog === 'comments' && (
+        <CommentsPanel
+          inline
+          open
+          onClose={() => setDialog(null)}
+          noteId={id}
+          quote={commentQuote}
+          onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
+        />
+      )}
     </Box>
   );
 }

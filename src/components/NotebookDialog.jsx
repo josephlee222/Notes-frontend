@@ -1,12 +1,13 @@
 // Publish a label as a public, read-only notebook, or change or unpublish one.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Stack, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import { Api } from '../api';
 import { useShell } from './shell';
 import { useOnline } from '../hooks';
+import { useAuth } from '../AuthContext';
 
 const slugify = (label) =>
   (label || '')
@@ -18,6 +19,7 @@ const slugify = (label) =>
 
 export default function NotebookDialog({ open, onClose, label, notebook, onChanged }) {
   const { toast } = useShell();
+  const { user } = useAuth();
   const online = useOnline();
   const full = useMediaQuery('(max-width:599px)');
   const [nb, setNb] = useState(notebook || null);
@@ -83,13 +85,16 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     });
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(nb.url);
+      await navigator.clipboard.writeText(liveUrl);
       toast('Link copied');
     } catch {
-      toast(nb.url);
+      toast(liveUrl);
     }
   };
-  const origin = nb?.url ? nb.url.replace(/\/u\/.*$/, '') : location.origin;
+  // One source for the address: this site plus /u/<username>/<slug>.
+  const base = `${location.origin}/u/${user?.username || nb?.url?.split('/u/')[1]?.split('/')[0] || ''}/`;
+  const shownBase = base.replace(/^https?:\/\//, '');
+  const liveUrl = nb ? base + nb.slug : '';
   const changed = nb && (body.title !== nb.title || body.description !== (nb.description || '') || (body.slug && body.slug !== nb.slug));
 
   return (
@@ -109,8 +114,8 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
           {error && <Alert severity="error">{error}</Alert>}
           {nb && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.5, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
-              <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 500 }}>
-                {nb.url}
+              <Typography variant="body2" noWrap title={liveUrl} sx={{ flex: 1, minWidth: 0, fontWeight: 500 }}>
+                {liveUrl.replace(/^https?:\/\//, '')}
               </Typography>
               <Tooltip title="Copy link">
                 <IconButton color="inherit" aria-label="Copy link" onClick={copy}>
@@ -118,7 +123,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
                 </IconButton>
               </Tooltip>
               <Tooltip title="Open">
-                <IconButton color="inherit" aria-label="Open notebook" href={nb.url} target="_blank" rel="noopener">
+                <IconButton color="inherit" aria-label="Open notebook" href={liveUrl} target="_blank" rel="noopener">
                   <OpenInNewRounded />
                 </IconButton>
               </Tooltip>
@@ -131,11 +136,16 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
             value={form.slug}
             onChange={set('slug')}
             disabled={loading}
-            helperText={nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes'}
-            slotProps={{
-              htmlInput: { maxLength: 60, autoCapitalize: 'none', spellCheck: false },
-              input: { startAdornment: <InputAdornment position="start" sx={{ '& p': { maxWidth: { xs: 120, sm: 'none' }, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }}>{origin.replace(/^https?:\/\//, '')}/u/…/</InputAdornment> },
-            }}
+            helperText={
+              <>
+                <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }} title={shownBase + (form.slug || '')}>
+                  {shownBase}
+                  <b>{form.slug || '…'}</b>
+                </Box>
+                {nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes'}
+              </>
+            }
+            slotProps={{ htmlInput: { maxLength: 60, autoCapitalize: 'none', spellCheck: false } }}
           />
         </Stack>
       </DialogContent>

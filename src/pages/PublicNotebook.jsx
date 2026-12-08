@@ -1,16 +1,37 @@
 // Public, read-only pages for published notebooks: /u/<username>, /u/<username>/<slug> and
 // /u/<username>/<slug>/<noteId>. No account is needed to read them.
 import { useEffect, useState } from 'react';
-import { AppBar, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, IconButton, Stack, Toolbar, Typography } from '@mui/material';
+import { AppBar, Box, Button, Card, CardActionArea, CardContent, CircularProgress, IconButton, Stack, Toolbar, Typography } from '@mui/material';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
+import PreviewLines from '../components/PreviewLines';
+import { getToken } from '../api';
 
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const leaf = (label) => (label || '').split('/').pop();
+
+// Keeps the page's description and Open Graph tags in step for browsers and apps that run scripts
+// (crawlers that don't are served by the server-rendered preview route).
+function setMeta(title, description) {
+  document.title = title;
+  const put = (attr, key, value) => {
+    let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', value || '');
+  };
+  put('name', 'description', description);
+  put('property', 'og:title', title);
+  put('property', 'og:description', description);
+  put('property', 'og:url', location.href);
+}
 
 function useLoad(fn, deps) {
   const [state, setState] = useState({ data: null, error: '' });
@@ -37,6 +58,7 @@ function useLoad(fn, deps) {
 
 function Shell({ back, title, children }) {
   const nav = useNavigate();
+  const signedIn = !!getToken();
   return (
     <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default' }}>
       <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
@@ -51,13 +73,20 @@ function Shell({ back, title, children }) {
           <Typography variant="h6" sx={{ flex: 1, ml: 1, fontWeight: 500 }} noWrap>
             {title}
           </Typography>
-          <Button variant="contained" size="small" href="/" sx={{ flexShrink: 0 }}>
-            Cloud Notepad
+          {/* Visitors are offered sign-in; people already signed in go back to their notes. */}
+          <Button variant={signedIn ? 'contained' : 'text'} color={signedIn ? 'primary' : 'inherit'} size="small" href="/" sx={{ flexShrink: 0 }}>
+            {signedIn ? 'Open my notes' : 'Sign in'}
           </Button>
         </Toolbar>
       </AppBar>
       <Box component="main" sx={{ maxWidth: 820, mx: 'auto', px: { xs: 2, sm: 3 }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
         {children}
+      </Box>
+      <Box component="footer" sx={{ textAlign: 'center', pb: 'calc(24px + env(safe-area-inset-bottom))', typography: 'caption', color: 'text.secondary' }}>
+        Made with{' '}
+        <Box component="a" href="/" sx={{ color: 'inherit', fontWeight: 600 }}>
+          Cloud Notepad
+        </Box>
       </Box>
     </Box>
   );
@@ -79,7 +108,7 @@ const byline = (user) => user?.display_name || `@${user?.username}`;
 function UserPage({ username }) {
   const { data, error } = useLoad(() => Api.publicUser(username), [username]);
   useEffect(() => {
-    if (data) document.title = `${byline(data.user)} · Cloud Notepad`;
+    if (data) setMeta(`${byline(data.user)} · Cloud Notepad`, `Public notebooks by ${byline(data.user)}`);
   }, [data]);
   return (
     <Shell title={data ? byline(data.user) : 'Notebooks'}>
@@ -128,7 +157,7 @@ function NotebookPage({ username, slug }) {
   const { data, error } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
   const nb = data?.notebook;
   useEffect(() => {
-    if (nb) document.title = `${nb.title || leaf(nb.label)} · ${byline(data.user)}`;
+    if (nb) setMeta(`${nb.title || leaf(nb.label)} · by ${byline(data.user)}`, nb.description || `${data.notes.length} notes`);
   }, [nb, data]);
   return (
     <Shell back={`/u/${username}`} title={nb ? nb.title || leaf(nb.label) : 'Notebook'}>
@@ -152,10 +181,16 @@ function NotebookPage({ username, slug }) {
                     <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                       {n.title || 'Untitled'}
                     </Typography>
-                    {n.excerpt && (
-                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
-                        {n.excerpt.replace(/<[^>]*>?/g, '').replace(/[#*_`>[\]]+/g, '').replace(/\s+/g, ' ').trim()}
-                      </Typography>
+                    {n.preview != null ? (
+                      <Box sx={{ mt: 0.5 }}>
+                        <PreviewLines md={n.preview} />
+                      </Box>
+                    ) : (
+                      n.excerpt && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+                          {n.excerpt.replace(/<[^>]*>?/g, '').replace(/[#*_`>[\]]+/g, '').replace(/\s+/g, ' ').trim()}
+                        </Typography>
+                      )
                     )}
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
                       Updated {fmtDate(n.updated_at)}
@@ -178,7 +213,7 @@ function NotePage({ username, slug, noteId }) {
   const { data: list } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
   const note = data?.note;
   useEffect(() => {
-    if (note) document.title = `${note.title || 'Untitled'} · ${data.notebook.title || leaf(data.notebook.label)}`;
+    if (note) setMeta(note.title || 'Untitled', (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
     window.scrollTo(0, 0);
   }, [note, data]);
   const find = (t) => (list?.notes || []).find((n) => n.id === t || (n.title || '').trim().toLowerCase() === t.trim().toLowerCase());
@@ -203,13 +238,9 @@ function NotePage({ username, slug, noteId }) {
           >
             {note.content}
           </Markdown>
-          {(note.tags || []).length > 0 && (
-            <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mt: 3 }}>
-              {note.tags.map((t) => (
-                <Chip key={t} size="small" variant="outlined" label={t.split('/').join(' › ')} />
-              ))}
-            </Stack>
-          )}
+          <Button component={RouterLink} to={`/u/${username}/${slug}`} startIcon={<MenuBookOutlined />} color="inherit" sx={{ mt: 4, color: 'text.secondary' }}>
+            More in {data.notebook.title || leaf(data.notebook.label)}
+          </Button>
         </Box>
       )}
     </Shell>

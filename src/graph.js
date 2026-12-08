@@ -40,7 +40,13 @@ export function buildGraph(notes, { includeArchived = false, label = null } = {}
   const inLabel = (n) => !label || (n.tags || []).some((t) => labelKey(t) === labelKey(label) || labelKey(t).startsWith(labelKey(label) + '/'));
   const nodes = live
     .filter(inLabel)
-    .map((n) => ({ id: n.id, title: n.encrypted || n.locked ? 'Locked note' : n.title?.trim() || 'Untitled', color: n.color || null, degree: deg.get(n.id) || 0 }));
+    .map((n) => ({
+      id: n.id,
+      title: n.encrypted || n.locked ? 'Locked note' : n.title?.trim() || 'Untitled',
+      color: n.color || null,
+      label: (n.tags || [])[0]?.split('/')[0]?.trim() || null,
+      degree: deg.get(n.id) || 0,
+    }));
   const ids = new Set(nodes.map((n) => n.id));
   return { nodes, edges: edges.filter((e) => ids.has(e.s) && ids.has(e.t)) };
 }
@@ -53,14 +59,23 @@ const hash = (s) => {
   return (h >>> 0) / 4294967296;
 };
 
+/** Dot radius in graph units: 6 to 12, so 12 to 24 px across at 100 %, larger for hubs. */
+export const nodeRadius = (deg) => 6 + Math.min(6, Math.sqrt(deg) * 2);
+// Room each node needs: its dot plus about half its label (labels sit under the dot).
+const room = (n) => Math.max(nodeRadius(n.degree) + 10, Math.min(64, Math.min(28, n.title.length) * 3.4 + 6));
+
 /** A small force simulation. Call step() once per frame until it returns false. */
-export function simulation(nodes, edges) {
+export function simulation(nodes, edges, { tall = false, labelScale = 1 } = {}) {
+  // On tall screens pull harder sideways so the layout fills the height instead of the width.
+  const gx = tall ? 1.8 : 1;
+  const gy = tall ? 0.6 : 1;
   const pts = nodes.map((n, i) => {
     const c = cache.get(n.id);
-    if (c) return { id: n.id, x: c.x, y: c.y, vx: 0, vy: 0 };
+    const rm = room(n) * labelScale;
+    if (c) return { id: n.id, x: c.x, y: c.y, vx: 0, vy: 0, rm };
     const a = hash(n.id) * Math.PI * 2;
     const r = 40 + Math.sqrt(i + 1) * 30;
-    return { id: n.id, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0 };
+    return { id: n.id, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, rm };
   });
   const index = new Map(pts.map((p, i) => [p.id, i]));
   const links = edges.map((e) => [index.get(e.s), index.get(e.t)]).filter(([a, b]) => a != null && b != null);
@@ -81,6 +96,23 @@ export function simulation(nodes, edges) {
           dx = Math.random() - 0.5;
           dy = Math.random() - 0.5;
           d2 = 1;
+        }
+        // Collision: keep dots and their labels apart. Labels are wide and short, so
+        // vertical neighbours may sit closer than horizontal ones.
+        const minX = a.rm + b.rm;
+        const minY = 34 * labelScale;
+        if (Math.abs(dx) < minX && Math.abs(dy) < minY) {
+          const ox = minX - Math.abs(dx);
+          const oy = minY - Math.abs(dy);
+          if (ox / minX < oy / minY) {
+            const push = (ox / 2) * 0.5 * Math.sign(dx || 1);
+            a.x += push;
+            b.x -= push;
+          } else {
+            const push = (oy / 2) * 0.5 * Math.sign(dy || 1);
+            a.y += push;
+            b.y -= push;
+          }
         }
         if (d2 > 160000) continue;
         const f = (700 * alpha) / d2;
@@ -108,14 +140,14 @@ export function simulation(nodes, edges) {
       // Constant-strength gravity so separate clusters settle near each other.
       const d = Math.sqrt(p.x * p.x + p.y * p.y) || 1;
       const g = Math.min(d, 1.2) * alpha;
-      p.vx -= (p.x / d) * g;
-      p.vy -= (p.y / d) * g;
+      p.vx -= (p.x / d) * g * gx;
+      p.vy -= (p.y / d) * g * gy;
       p.x += p.vx;
       p.y += p.vy;
       p.vx *= 0.55;
       p.vy *= 0.55;
     }
-    alpha *= 0.975;
+    alpha *= 0.978;
     for (const p of pts) cache.set(p.id, { x: p.x, y: p.y });
     return true;
   };

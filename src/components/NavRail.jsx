@@ -9,6 +9,7 @@ import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import HubOutlined from '@mui/icons-material/HubOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isHere } from './NavDrawer';
 import { addLabel, createNote } from '../notes';
@@ -19,6 +20,7 @@ const DESTINATIONS = [
   { to: '/', label: 'Notes', icon: <NotesOutlined /> },
   { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
+  { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
   { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
   { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
   { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },

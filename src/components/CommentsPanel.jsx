@@ -15,6 +15,7 @@ import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
 import { Api } from '../api';
 import { useOnline } from '../hooks';
 import { useShell } from './shell';
+import { useBackToClose } from '../backstack';
 
 const POLL_MS = 10000;
 
@@ -126,7 +127,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   );
 }
 
-export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, onCount }) {
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, onCount, inline = false }) {
   const theme = useTheme();
   const online = useOnline();
   const { toast } = useShell();
@@ -138,6 +139,8 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
   const listRef = useRef(null);
+  // The side panel isn't a modal, so it registers with the back gesture itself.
+  useBackToClose(inline && open, onClose);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -237,21 +240,8 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const resolved = (comments || []).filter((c) => c.resolved);
   const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={remove} />;
 
-  return (
-    <Drawer
-      anchor={phone ? 'bottom' : 'right'}
-      open={open}
-      onClose={onClose}
-      slotProps={{
-        paper: {
-          sx: phone
-            ? { height: '85dvh', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column' }
-            : { width: 400, maxWidth: '100vw', borderRadius: '28px 0 0 28px', display: 'flex', flexDirection: 'column' },
-          role: 'dialog',
-          'aria-label': 'Comments',
-        },
-      }}
-    >
+  const content = (
+    <>
       {phone && <Box sx={{ width: 32, height: 4, borderRadius: '2px', bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, opacity: 0.6 }} />}
       <Stack direction="row" sx={{ alignItems: 'center', px: 2.5, pt: phone ? 1 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
         <Typography variant="h6" sx={{ flex: 1 }}>
@@ -326,6 +316,30 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           </Tooltip>
         </Stack>
       </Box>
+    </>
+  );
+  if (inline)
+    return (
+      <Box component="aside" role="complementary" aria-label="Comments" className="anim-fade-in" sx={{ width: { xs: 340, lg: 380 }, flexShrink: 0, position: 'sticky', top: 0, height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', borderLeft: 1, borderColor: 'divider' }}>
+        {content}
+      </Box>
+    );
+  return (
+    <Drawer
+      anchor={phone ? 'bottom' : 'right'}
+      open={open}
+      onClose={onClose}
+      slotProps={{
+        paper: {
+          sx: phone
+            ? { height: '85dvh', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column' }
+            : { width: 400, maxWidth: '100vw', borderRadius: '28px 0 0 28px', display: 'flex', flexDirection: 'column' },
+          role: 'dialog',
+          'aria-label': 'Comments',
+        },
+      }}
+    >
+      {content}
     </Drawer>
   );
 }
