@@ -110,8 +110,11 @@ function Shell({ back, title, children, wide }) {
   const nav = useNavigate();
   const signedIn = !!getToken();
   return (
-    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default' }}>
-      <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
+    // With the contents list beside the notes, the page scrolls inside its own box under a fixed
+    // top bar. iPad Safari moved the pinned contents list while its toolbars collapsed when the
+    // whole window scrolled.
+    <Box sx={wide ? { height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' } : { minHeight: '100dvh', bgcolor: 'background.default' }}>
+      <AppBar position={wide ? 'static' : 'sticky'} sx={{ pt: 'env(safe-area-inset-top)', flexShrink: 0 }}>
         <Toolbar>
           {back ? (
             <IconButton edge="start" color="inherit" aria-label="Back" component={RouterLink} to={back} onClick={(e) => history.state?.idx > 0 && (e.preventDefault(), nav(-1))}>
@@ -129,6 +132,7 @@ function Shell({ back, title, children, wide }) {
           </Button>
         </Toolbar>
       </AppBar>
+      <Box id={wide ? 'pub-scroll' : undefined} sx={wide ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' } : { display: 'contents' }}>
       <Box component="main" sx={{ maxWidth: wide ? 1160 : 820, mx: 'auto', px: { xs: 2, sm: 3 }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
         {children}
       </Box>
@@ -137,6 +141,7 @@ function Shell({ back, title, children, wide }) {
         <Box component="a" href="/" sx={{ color: 'inherit', fontWeight: 600 }}>
           Cloud Notepad
         </Box>
+      </Box>
       </Box>
     </Box>
   );
@@ -249,7 +254,7 @@ function Section({ node, username, slug, top, base = 0 }) {
       id={node.key ? anchor(node.key) : undefined}
       aria-labelledby={node.key ? `${anchor(node.key)}-h` : undefined}
       // Sub-chapters sit inside their chapter: indented behind a thin rule, like the contents list.
-      sx={{ scrollMarginTop: 80, mt: top ? 0 : node.depth > 1 ? 3 : 5, ...(node.depth > 1 && !top ? { borderLeft: 2, borderColor: 'divider', pl: { xs: 1.5, sm: 2.5 } } : {}) }}
+      sx={{ scrollMarginTop: { xs: 80, md: 16 }, mt: top ? 0 : node.depth > 1 ? 3 : 5, ...(node.depth > 1 && !top ? { borderLeft: 2, borderColor: 'divider', pl: { xs: 1.5, sm: 2.5 } } : {}) }}
     >
       {/* The parent line is left out for chapters the reader has already picked. */}
       {node.key && node.path.split('/').slice(base, -1).length > 0 && (
@@ -319,7 +324,7 @@ function Contents({ root, username, slug, active }) {
     );
   };
   return (
-    <Box component="nav" aria-label="Contents" sx={{ position: 'sticky', top: 88, maxHeight: 'calc(100dvh - 112px)', overflowY: 'auto' }}>
+    <Box component="nav" aria-label="Contents" sx={{ position: 'sticky', top: 24, maxHeight: 'calc(var(--app-h) - 112px - env(safe-area-inset-top))', overflowY: 'auto' }}>
       <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: 'block' }}>
         Contents
       </Typography>
@@ -406,14 +411,16 @@ function NotebookPage({ username, slug }) {
       for (const el of els) if (el.getBoundingClientRect().top < 140) cur = el.id;
       const keys = [...(root.notes.length ? ['__general'] : []), ...flatChapters(root).slice(1).map((c) => c.key)];
       // At the very bottom the last chapters can't reach the top, so trust the one picked from the contents.
-      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const sc = document.getElementById('pub-scroll');
+      const atEnd = sc ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       const picked = new URLSearchParams(location.search).get('chapter')?.toLowerCase();
       if (atEnd && picked && keys.includes(picked)) return setActive(picked);
       setActive(keys.find((k) => anchor(k) === cur) || keys[0] || '');
     };
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const target = document.getElementById('pub-scroll') || window;
+    target.addEventListener('scroll', onScroll, { passive: true });
+    return () => target.removeEventListener('scroll', onScroll);
   }, [chaptered, wide, root, chapter]);
 
   const shown = chaptered && !wide && chapter ? findChapter(root, chapter) : null;
@@ -476,7 +483,7 @@ function NotebookPage({ username, slug }) {
             ) : (
               <>
                 {root.notes.length > 0 && (
-                  <Box component="section" id="c-general" aria-labelledby="c-general-h" sx={{ scrollMarginTop: 80 }}>
+                  <Box component="section" id="c-general" aria-labelledby="c-general-h" sx={{ scrollMarginTop: { xs: 80, md: 16 } }}>
                     <Typography id="c-general-h" variant="h5" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
                       General
                     </Typography>
@@ -509,7 +516,7 @@ function NotePage({ username, slug, noteId }) {
   const note = data?.note;
   useEffect(() => {
     if (note) setMeta(note.title || 'Untitled', (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
-    window.scrollTo(0, 0);
+    (document.getElementById('pub-scroll') || window).scrollTo(0, 0);
   }, [note, data]);
   const find = (t) => (list?.notes || []).find((n) => n.id === t || (n.title || '').trim().toLowerCase() === t.trim().toLowerCase());
   // Where this note sits: notebook › chapter › sub-chapter, and its neighbours in that chapter.
