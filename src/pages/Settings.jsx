@@ -25,6 +25,9 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
+import PublicOutlined from '@mui/icons-material/PublicOutlined';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
+import NotebookDialog from '../components/NotebookDialog';
 import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
 import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
@@ -71,6 +74,49 @@ function Row({ icon, primary, secondary, onClick, end, disabled }) {
 }
 
 // A settings sub-page: full screen on phones, a dialog on larger screens.
+function PublicNotebooks({ open, user, online }) {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const [edit, setEdit] = useState(null);
+  const load = () => {
+    if (!navigator.onLine) return setError('Connect to the internet to see your notebooks.');
+    setError('');
+    Api.notebooks()
+      .then((r) => setList(r.notebooks || []))
+      .catch((e) => setError(e.message));
+  };
+  useEffect(() => {
+    if (open) load();
+  }, [open, online]);
+  const page = `${location.origin}/u/${user?.username}`;
+  return (
+    <Stack spacing={1.5} sx={{ pt: 1 }}>
+      <Typography variant="body2" color="text.secondary">
+        To publish a label, open it from the menu and tap the globe button. Your public page lists every notebook:{' '}
+        <a href={page} target="_blank" rel="noopener" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>
+          {page.replace(/^https?:\/\//, '')}
+        </a>
+      </Typography>
+      {error && <Typography color="text.secondary">{error}</Typography>}
+      {list && !list.length && <Typography color="text.secondary">You haven't published any notebooks yet.</Typography>}
+      {list && list.length > 0 && (
+        <List sx={{ mx: -3 }}>
+          {list.map((nb) => (
+            <Row
+              key={nb.id}
+              icon={<MenuBookOutlined />}
+              primary={nb.title || nb.label}
+              secondary={`${nb.label.split('/').join(' › ')} · ${nb.note_count} note${nb.note_count === 1 ? '' : 's'}`}
+              onClick={() => setEdit(nb)}
+            />
+          ))}
+        </List>
+      )}
+      <NotebookDialog open={!!edit} notebook={edit} onClose={() => setEdit(null)} onChanged={load} />
+    </Stack>
+  );
+}
+
 function SubPage({ open, title, onClose, children, actions, small }) {
   const phone = useMediaQuery('(max-width:599px)');
   const full = phone && !small;
@@ -271,6 +317,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': 'Reminder notifications' } }} />}
           />
 
+          <Header>Sharing</Header>
+          <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />
+
           <Header>Security</Header>
           <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? 'PIN set · locked notes are encrypted' : 'Set a PIN to lock and encrypt notes'} onClick={() => setPage('lock')} />
 
@@ -326,6 +375,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             <FormControlLabel value="edit" control={<Radio />} label="Editing, ready to type" sx={{ minHeight: 48 }} />
             <FormControlLabel value="preview" control={<Radio />} label="Reading view (tap text to edit)" sx={{ minHeight: 48 }} />
           </RadioGroup>
+        </SubPage>
+
+        <SubPage open={page === 'notebooks'} title="Public notebooks" onClose={close}>
+          <PublicNotebooks open={page === 'notebooks'} user={user} online={online} />
         </SubPage>
 
         <SubPage open={page === 'lock'} title="Note lock" onClose={close}>

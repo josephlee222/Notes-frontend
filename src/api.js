@@ -39,7 +39,7 @@ function verifySession() {
     .finally(() => (verifying = null));
 }
 
-export async function api(path, { method = 'GET', body, form, auth = true } = {}) {
+export async function api(path, { method = 'GET', body, form, auth = true, cache } = {}) {
   const headers = {};
   const token = getToken();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
@@ -51,7 +51,7 @@ export async function api(path, { method = 'GET', body, form, auth = true } = {}
   }
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, ...(cache ? { cache } : {}) });
   } catch {
     throw new ApiError('Network unavailable', 0);
   }
@@ -99,6 +99,19 @@ export const Api = {
   share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),
   unshare: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'DELETE' }),
   shared: (shareId) => api(`/api/shared/${encodeURIComponent(shareId)}`, { auth: false }),
+  // Public notebooks: a label published as a read-only site.
+  notebooks: () => api('/api/notebooks'),
+  createNotebook: (body) => api('/api/notebooks', { method: 'POST', body }),
+  updateNotebook: (id, body) => api(`/api/notebooks/${id}`, { method: 'PATCH', body }),
+  deleteNotebook: (id) => api(`/api/notebooks/${id}`, { method: 'DELETE' }),
+  publicUser: (u) => api(`/api/public/u/${encodeURIComponent(u)}`, { auth: false, cache: 'no-cache' }),
+  publicNotebook: (u, slug) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}`, { auth: false, cache: 'no-cache' }),
+  publicNote: (u, slug, id) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}/notes/${encodeURIComponent(id)}`, { auth: false, cache: 'no-cache' }),
+  // Comments on shared notes.
+  comments: (id, since) => api(`/api/notes/${encodeURIComponent(id)}/comments${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+  addComment: (id, body, anchor) => api(`/api/notes/${encodeURIComponent(id)}/comments`, { method: 'POST', body: { body, ...(anchor ? { anchor } : {}) } }),
+  updateComment: (id, cid, body) => api(`/api/notes/${encodeURIComponent(id)}/comments/${cid}`, { method: 'PATCH', body }),
+  deleteComment: (id, cid) => api(`/api/notes/${encodeURIComponent(id)}/comments/${cid}`, { method: 'DELETE' }),
   vapidKey: () => api('/api/push/vapid-public-key'),
   pushSubscribe: (subscription) => api('/api/push/subscribe', { method: 'POST', body: { subscription } }),
   pushUnsubscribe: (endpoint) => api('/api/push/unsubscribe', { method: 'POST', body: { endpoint } }),

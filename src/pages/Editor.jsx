@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Badge,
   Box,
   Button,
   CircularProgress,
@@ -47,6 +48,8 @@ import { navTransition } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
+import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import CommentsPanel from '../components/CommentsPanel';
 import { Avatar, AvatarGroup } from '@mui/material';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
@@ -121,6 +124,7 @@ export default function Editor() {
   const [decrypted, setDecrypted] = useState(false);
   const others = useNotes();
   const online = useOnline();
+  const [commentQuote, setCommentQuote] = useState(null);
   const pane = usePane();
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
@@ -626,6 +630,15 @@ export default function Editor() {
     );
 
   const tint = noteColor(note.color, theme.palette.mode);
+  // Comments are for notes other people can see.
+  const canComment = !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
+  const openComments = () => {
+    // Text selected in the editor becomes the comment's quote.
+    const el = textRef.current;
+    const sel = el && el.selectionEnd > el.selectionStart ? el.value.slice(el.selectionStart, el.selectionEnd).trim() : '';
+    setCommentQuote(sel ? sel.replace(/\s+/g, ' ').slice(0, 300) : null);
+    setDialog('comments');
+  };
   // The bottom bar on a coloured note is the note colour, a shade darker (lighter in dark mode).
   const barTint = tint && (theme.palette.mode === 'dark' ? lighten(tint, 0.07) : darken(tint, 0.06));
   // Notes that are only a checklist get Keep-style editing with real boxes.
@@ -702,6 +715,15 @@ export default function Editor() {
                 </Avatar>
               ))}
             </AvatarGroup>
+          </Tooltip>
+        )}
+        {canComment && (
+          <Tooltip title="Comments">
+            <IconButton color="inherit" aria-label={`Comments${note.comment_count ? `, ${note.comment_count}` : ''}`} onClick={openComments}>
+              <Badge badgeContent={note.comment_count || 0} max={99} sx={{ '& .MuiBadge-badge': { bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
+                <ChatBubbleOutlineRounded />
+              </Badge>
+            </IconButton>
           </Tooltip>
         )}
         {!readOnly && (
@@ -1007,6 +1029,13 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
+      <CommentsPanel
+        open={dialog === 'comments'}
+        onClose={() => setDialog(null)}
+        noteId={id}
+        quote={commentQuote}
+        onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
+      />
       <SetPinDialog
         open={dialog === 'set-pin'}
         onClose={() => setDialog(null)}

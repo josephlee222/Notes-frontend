@@ -31,6 +31,7 @@ import Calendar from './pages/Calendar';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
 const Graph = lazy(() => import('./pages/Graph'));
+const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
@@ -55,7 +56,8 @@ function Shell({ themePref, setThemePref }) {
   const medium = useMediaQuery('(min-width:600px)');
   const wide = useMediaQuery('(min-width:840px)');
   const coarse = useMediaQuery('(pointer: coarse)');
-  const rail = !!user && medium && !loc.pathname.startsWith('/s/');
+  const publicPage = loc.pathname.startsWith('/s/') || loc.pathname.startsWith('/u/');
+  const rail = !!user && medium && !publicPage;
   const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
@@ -141,9 +143,10 @@ function Shell({ themePref, setThemePref }) {
 
   return (
     <ShellContext.Provider value={shell}>
-      {loc.pathname.startsWith('/s/') ? (
+      {publicPage ? (
         <Routes>
           <Route path="/s/:shareId" element={<SharedNote />} />
+          <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />
         </Routes>
       ) : !user ? (
         <Login />

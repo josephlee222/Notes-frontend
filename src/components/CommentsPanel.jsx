@@ -1,0 +1,319 @@
+// Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, Drawer, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { alpha, useTheme } from '@mui/material/styles';
+import Close from '@mui/icons-material/Close';
+import SendRounded from '@mui/icons-material/SendRounded';
+import MoreVert from '@mui/icons-material/MoreVert';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
+import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
+import ReplayRounded from '@mui/icons-material/ReplayRounded';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
+import { Api } from '../api';
+import { useOnline } from '../hooks';
+import { useShell } from './shell';
+
+const POLL_MS = 10000;
+
+const quoteOf = (anchor) => {
+  if (!anchor) return null;
+  try {
+    return JSON.parse(anchor).quote || null;
+  } catch {
+    return null;
+  }
+};
+
+function timeAgo(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function Comment({ c, onEdit, onResolve, onDelete }) {
+  const theme = useTheme();
+  const [menuEl, setMenuEl] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(c.body);
+  const name = c.display_name || `@${c.username}`;
+  const quote = quoteOf(c.anchor);
+  const hasMenu = c.can_edit || c.can_resolve || c.can_delete;
+  return (
+    <Box component="li" sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
+      <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: c.mine ? 'accent.main' : 'action.selected', color: c.mine ? 'accent.contrastText' : 'text.primary' }}>
+        {(c.display_name || c.username || '?')[0].toUpperCase()}
+      </Avatar>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" sx={{ alignItems: 'baseline', gap: 1, minWidth: 0 }}>
+          <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
+            {c.mine ? 'You' : name}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={new Date(c.created_at).toLocaleString()}>
+            {timeAgo(c.created_at)}
+          </Typography>
+          {c.resolved && <Chip size="small" label="Resolved" icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
+        </Stack>
+        {quote && (
+          <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, pl: 1, borderLeft: 3, borderColor: 'primary.main', color: 'text.secondary' }}>
+            <Typography variant="body2" sx={{ fontStyle: 'italic', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {quote}
+            </Typography>
+          </Box>
+        )}
+        {editing ? (
+          <Box sx={{ mt: 0.5 }}>
+            <InputBase
+              autoFocus
+              multiline
+              maxRows={8}
+              fullWidth
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 15 }}
+              inputProps={{ 'aria-label': 'Edit comment', maxLength: 5000 }}
+            />
+            <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1, mt: 0.5 }}>
+              <Button color="inherit" size="small" onClick={() => (setEditing(false), setText(c.body))}>
+                Cancel
+              </Button>
+              <Button size="small" variant="contained" disabled={!text.trim()} onClick={async () => (await onEdit(c, text.trim())) && setEditing(false)}>
+                Save
+              </Button>
+            </Stack>
+          </Box>
+        ) : (
+          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 15, lineHeight: 1.5 }}>
+            {c.body}
+          </Typography>
+        )}
+      </Box>
+      {hasMenu && !editing && (
+        <IconButton size="small" aria-label="Comment options" onClick={(e) => setMenuEl(e.currentTarget)} sx={{ alignSelf: 'flex-start', mt: -0.5 }}>
+          <MoreVert fontSize="small" />
+        </IconButton>
+      )}
+      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        {c.can_resolve && (
+          <MenuItem onClick={() => (setMenuEl(null), onResolve(c, !c.resolved))}>
+            <ListItemIcon>{c.resolved ? <ReplayRounded /> : <CheckCircleOutline />}</ListItemIcon>
+            {c.resolved ? 'Reopen' : 'Resolve'}
+          </MenuItem>
+        )}
+        {c.can_edit && (
+          <MenuItem onClick={() => (setMenuEl(null), setEditing(true))}>
+            <ListItemIcon>
+              <EditOutlined />
+            </ListItemIcon>
+            Edit
+          </MenuItem>
+        )}
+        {c.can_delete && (
+          <MenuItem onClick={() => (setMenuEl(null), onDelete(c))}>
+            <ListItemIcon>
+              <DeleteOutline />
+            </ListItemIcon>
+            Delete
+          </MenuItem>
+        )}
+      </Menu>
+    </Box>
+  );
+}
+
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, onCount }) {
+  const theme = useTheme();
+  const online = useOnline();
+  const { toast } = useShell();
+  const phone = useMediaQuery('(max-width:599px)');
+  const [comments, setComments] = useState(null);
+  const [error, setError] = useState('');
+  const [text, setText] = useState('');
+  const [quote, setQuote] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [showResolved, setShowResolved] = useState(false);
+  const listRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (open) setQuote(initialQuote || null);
+  }, [open, initialQuote]);
+
+  // Load, then refresh while the panel is open (comments from others arrive within seconds).
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const load = () =>
+      navigator.onLine &&
+      Api.comments(noteId)
+        .then((r) => {
+          if (!alive) return;
+          setComments(r.comments || []);
+          setError('');
+          onCount?.((r.comments || []).length);
+        })
+        .catch((e) => alive && setError(e.status === 409 ? 'Locked notes cannot have comments.' : e.status === 0 ? '' : e.message));
+    load();
+    const t = setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
+    window.addEventListener('online', load);
+    return () => {
+      alive = false;
+      clearInterval(t);
+      window.removeEventListener('online', load);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, noteId]);
+
+  const replace = (c) => setComments((list) => (list || []).map((x) => (x.id === c.id ? c : x)));
+  const send = async () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    try {
+      const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
+      setComments((list) => {
+        const next = [...(list || []), c];
+        onCount?.(next.length);
+        return next;
+      });
+      setText('');
+      setQuote(null);
+      requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
+    } catch (e) {
+      toast(e.message || 'Could not post the comment');
+    } finally {
+      setSending(false);
+    }
+  };
+  const edit = async (c, body) => {
+    try {
+      replace(await Api.updateComment(noteId, c.id, { body }));
+      return true;
+    } catch (e) {
+      toast(e.message);
+      return false;
+    }
+  };
+  const resolve = async (c, resolved) => {
+    try {
+      replace(await Api.updateComment(noteId, c.id, { resolved }));
+      toast(resolved ? 'Comment resolved' : 'Comment reopened');
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+  const remove = async (c) => {
+    try {
+      await Api.deleteComment(noteId, c.id);
+      setComments((list) => {
+        const next = (list || []).filter((x) => x.id !== c.id);
+        onCount?.(next.length);
+        return next;
+      });
+      toast('Comment deleted');
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+
+  const open_ = (comments || []).filter((c) => !c.resolved);
+  const resolved = (comments || []).filter((c) => c.resolved);
+  const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={remove} />;
+
+  return (
+    <Drawer
+      anchor={phone ? 'bottom' : 'right'}
+      open={open}
+      onClose={onClose}
+      slotProps={{
+        paper: {
+          sx: phone
+            ? { height: '85dvh', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column' }
+            : { width: 400, maxWidth: '100vw', borderRadius: '28px 0 0 28px', display: 'flex', flexDirection: 'column' },
+          role: 'dialog',
+          'aria-label': 'Comments',
+        },
+      }}
+    >
+      {phone && <Box sx={{ width: 32, height: 4, borderRadius: '2px', bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, opacity: 0.6 }} />}
+      <Stack direction="row" sx={{ alignItems: 'center', px: 2.5, pt: phone ? 1 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
+        <Typography variant="h6" sx={{ flex: 1 }}>
+          Comments{comments?.length ? ` (${comments.length})` : ''}
+        </Typography>
+        <IconButton aria-label="Close comments" onClick={onClose} edge="end">
+          <Close />
+        </IconButton>
+      </Stack>
+      <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: 2.5 }}>
+        {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
+        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="text.secondary" sx={{ mt: 2 }}>Connect to the internet to see comments.</Typography>)}
+        {comments && !comments.length && (
+          <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', mt: 5, gap: 1 }}>
+            <ChatBubbleOutlineRounded sx={{ fontSize: 48, color: 'primary.main' }} />
+            <Typography>No comments yet. Comments let people discuss this note without changing it.</Typography>
+          </Stack>
+        )}
+        <Box component="ul" sx={{ m: 0, p: 0 }}>
+          {open_.map(item)}
+        </Box>
+        {resolved.length > 0 && (
+          <>
+            <Button color="inherit" onClick={() => setShowResolved(!showResolved)} startIcon={<ExpandMore sx={{ transform: showResolved ? 'none' : 'rotate(-90deg)', transition: 'transform .2s' }} />} sx={{ color: 'text.secondary', my: 1, ml: -1 }} aria-expanded={showResolved}>
+              {resolved.length} resolved
+            </Button>
+            <Collapse in={showResolved}>
+              <Box component="ul" sx={{ m: 0, p: 0 }}>
+                {resolved.map(item)}
+              </Box>
+            </Collapse>
+          </>
+        )}
+      </Box>
+      <Box sx={{ borderTop: 1, borderColor: 'divider', px: 1.5, pt: 1, pb: 'calc(8px + env(safe-area-inset-bottom))' }}>
+        {quote && (
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1, pl: 1 }}>
+            <FormatQuoteRounded fontSize="small" sx={{ color: 'primary.main' }} />
+            <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
+              {quote}
+            </Typography>
+            <IconButton size="small" aria-label="Remove quote" onClick={() => setQuote(null)}>
+              <Close fontSize="small" />
+            </IconButton>
+          </Stack>
+        )}
+        <Stack direction="row" sx={{ alignItems: 'flex-end', gap: 1 }}>
+          <InputBase
+            inputRef={inputRef}
+            multiline
+            maxRows={5}
+            fullWidth
+            value={text}
+            disabled={!online || !!error}
+            placeholder={online ? 'Add a comment' : "You're offline"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            inputProps={{ 'aria-label': 'Add a comment', maxLength: 5000, enterKeyHint: 'enter' }}
+            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 16 }}
+          />
+          <Tooltip title="Send">
+            <span>
+              <IconButton aria-label="Send comment" onClick={send} disabled={!text.trim() || sending || !online} sx={{ bgcolor: text.trim() ? 'accent.main' : 'transparent', color: text.trim() ? 'accent.contrastText' : undefined, '&:hover': { bgcolor: 'accent.main' } }}>
+                {sending ? <CircularProgress size={20} color="inherit" /> : <SendRounded />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+      </Box>
+    </Drawer>
+  );
+}

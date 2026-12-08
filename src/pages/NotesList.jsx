@@ -5,6 +5,8 @@ import Add from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import Close from '@mui/icons-material/Close';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
+import PublicOutlined from '@mui/icons-material/PublicOutlined';
+import NotebookDialog from '../components/NotebookDialog';
 import PushPin from '@mui/icons-material/PushPin';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
@@ -23,6 +25,7 @@ import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
+import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import SortIcon from '@mui/icons-material/Sort';
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
 import Check from '@mui/icons-material/Check';
@@ -41,7 +44,8 @@ import { LabelsDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
 import { previewLines } from '../preview';
 import { useBackToClose } from '../backstack';
-import { addLabel, hasLabel } from '../notes';
+import { addLabel, hasLabel, labelKey } from '../notes';
+import { Api } from '../api';
 import { AppBar, Toolbar, Tooltip } from '@mui/material';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
@@ -288,6 +292,12 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
             <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
               <Highlight text={note.title || (lines.length || locked ? '' : 'Untitled')} q={q} />
             </Typography>
+            {note.comment_count > 0 && (
+              <Box component="span" aria-label={`${note.comment_count} comment${note.comment_count === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
+                <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />
+                {note.comment_count}
+              </Box>
+            )}
             {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
             {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
           </Stack>
@@ -691,8 +701,26 @@ export default function NotesList({ pane = false, activeId = null }) {
     toast(`${label} ${list.length} note${list.length === 1 ? '' : 's'}`, undo && { label: 'Undo', onClick: () => before.forEach((b) => undo(b)) });
   };
   const allPinned = selecting && selNotes().every((n) => n.pinned);
+  // Labels can be published as a public notebook.
+  const [notebookOpen, setNotebookOpen] = useState(false);
+  const [published, setPublished] = useState(null);
+  const refreshNotebooks = () => {
+    if (!tag || !navigator.onLine) return setPublished(null);
+    Api.notebooks()
+      .then((r) => setPublished((r.notebooks || []).some((n) => labelKey(n.label) === labelKey(tag))))
+      .catch(() => setPublished(null));
+  };
+  useEffect(refreshNotebooks, [tag]);
   const sortButton = (
     <>
+      {tag && (
+        <Tooltip title={published ? 'Public notebook' : 'Publish as notebook'}>
+          <IconButton color={published ? 'primary' : 'inherit'} aria-label={published ? 'Public notebook' : 'Publish as notebook'} onClick={() => setNotebookOpen(true)}>
+            <PublicOutlined />
+          </IconButton>
+        </Tooltip>
+      )}
+      <NotebookDialog open={notebookOpen} onClose={() => setNotebookOpen(false)} label={tag} onChanged={refreshNotebooks} />
       <Tooltip title="Sort">
         <IconButton color="inherit" aria-label="Sort" onClick={(e) => setSortEl(e.currentTarget)}>
           <SortIcon />
