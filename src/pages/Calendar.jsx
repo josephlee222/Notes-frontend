@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Box, ButtonBase, Card, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, ButtonBase, Card, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
@@ -21,6 +22,11 @@ export default function Calendar() {
   });
   const [day, setDay] = useState(() => new Date());
   const [by, setBy] = useState('updated_at');
+  // Tablets and up: taller cells that name what's on each day. Wide windows: the month fills
+  // the height and the chosen day sits in a panel beside it instead of below.
+  const roomy = useMediaQuery('(min-width:600px)');
+  const side = useMediaQuery('(min-width:1100px)');
+  const perCell = side ? 3 : 2;
 
   const index = useMemo(() => {
     const map = new Map();
@@ -41,7 +47,10 @@ export default function Calendar() {
     const startOffset = (first.getDay() + 6) % 7; // weeks start on Monday
     const start = new Date(first);
     start.setDate(1 - startOffset);
-    return Array.from({ length: 42 }, (_, i) => {
+    // Only the weeks this month touches: 4 to 6 rows instead of always 6.
+    const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil((startOffset + days) / 7);
+    return Array.from({ length: weeks * 7 }, (_, i) => {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
       return d;
@@ -75,6 +84,46 @@ export default function Calendar() {
     </Card>
   );
 
+  const byToggle = (
+    <ToggleButtonGroup exclusive size="small" value={by} onChange={(_, v) => v && setBy(v)} color="primary" sx={roomy ? {} : { mb: 1.5, display: 'flex', justifyContent: 'center' }}>
+      <ToggleButton value="updated_at">Edited</ToggleButton>
+      <ToggleButton value="created_at">Created</ToggleButton>
+    </ToggleButtonGroup>
+  );
+  const dayPanel = (
+    <>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: side ? 0 : 3, mb: 1 }}>
+          {day.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+        </Typography>
+        <Stack spacing={1}>
+          {sel.reminders.map((n) => card(n, true))}
+          {sel.notes.map((n) => card(n, false))}
+          {!sel.reminders.length && !sel.notes.length && (
+            <Typography variant="body2" color="text.secondary">
+              Nothing on this day.
+            </Typography>
+          )}
+        </Stack>
+        {upcoming.length > 0 && (
+          <>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
+              Upcoming reminders
+            </Typography>
+            <Stack spacing={1}>
+              {upcoming.map((n) => (
+                <Box key={n.id}>
+                  <Typography variant="caption" color="text.secondary">
+                    {new Date(n.reminder_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                  </Typography>
+                  {card(n, true)}
+                </Box>
+              ))}
+            </Stack>
+          </>
+        )}
+    </>
+  );
+
   return (
     <>
       <TopBar title="Calendar">
@@ -90,23 +139,41 @@ export default function Calendar() {
           <Today />
         </IconButton>
       </TopBar>
-      <Box sx={{ p: 2, pb: 6, maxWidth: 760, mx: 'auto' }}>
-        <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
+      <Box
+        sx={{
+          p: 2,
+          pb: side ? 2 : 6,
+          mx: 'auto',
+          maxWidth: side ? 1440 : roomy ? 960 : 760,
+          ...(side ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 3, alignItems: 'start' } : {}),
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+        <Stack direction="row" sx={{ alignItems: 'center', mb: 1, gap: 1 }}>
           <IconButton aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
             <ChevronLeft />
           </IconButton>
-          <Typography variant="h6" sx={{ flex: 1, textAlign: 'center', fontWeight: 600 }}>
+          <Typography variant="h6" sx={{ flex: roomy ? 'none' : 1, minWidth: roomy ? 190 : 0, textAlign: 'center', fontWeight: 600 }}>
             {month.toLocaleDateString([], { month: 'long', year: 'numeric' })}
           </Typography>
           <IconButton aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
             <ChevronRight />
           </IconButton>
+          {roomy && <Box sx={{ flex: 1 }} />}
+          {roomy && byToggle}
         </Stack>
-        <ToggleButtonGroup exclusive size="small" value={by} onChange={(_, v) => v && setBy(v)} color="primary" sx={{ mb: 1.5, display: 'flex', justifyContent: 'center' }}>
-          <ToggleButton value="updated_at">Edited</ToggleButton>
-          <ToggleButton value="created_at">Created</ToggleButton>
-        </ToggleButtonGroup>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }} role="grid" aria-label="Month">
+        {!roomy && byToggle}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+            gap: roomy ? 0.75 : 0.5,
+            // Wide windows: the week rows share the height left under the bars, within limits.
+            ...(side ? { gridTemplateRows: `auto repeat(${cells.length / 7}, clamp(84px, calc((var(--app-h) - 240px) / ${cells.length / 7}), 160px))` } : roomy ? { gridAutoRows: 'minmax(92px, auto)', gridTemplateRows: 'auto' } : {}),
+          }}
+          role="grid"
+          aria-label="Month"
+        >
           {weekdays.map((w) => (
             <Typography key={w} variant="caption" color="text.secondary" align="center" sx={{ py: 0.5 }}>
               {w}
@@ -117,11 +184,73 @@ export default function Calendar() {
             const inMonth = d.getMonth() === month.getMonth();
             const isSel = sameDay(d, day);
             const isToday = sameDay(d, today);
+            const label = `${d.toDateString()}: ${e?.notes.length || 0} notes, ${e?.reminders.length || 0} reminders`;
+            if (roomy) {
+              const items = [...(e?.reminders || []).map((n) => ({ n, r: true })), ...(e?.notes || []).map((n) => ({ n, r: false }))];
+              const shown = items.slice(0, perCell);
+              const more = items.length - shown.length;
+              return (
+                <ButtonBase
+                  key={d.toISOString()}
+                  onClick={() => setDay(d)}
+                  aria-label={label}
+                  aria-selected={isSel}
+                  sx={(t) => ({
+                    minWidth: 0,
+                    borderRadius: '12px',
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    justifyContent: 'flex-start',
+                    textAlign: 'left',
+                    p: 0.75,
+                    gap: 0.25,
+                    overflow: 'hidden',
+                    bgcolor: isSel ? 'accent.main' : inMonth ? alpha(t.palette.text.primary, t.palette.mode === 'dark' ? 0.06 : 0.035) : 'transparent',
+                    color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
+                    transition: 'background-color 150ms',
+                    '&:hover': { bgcolor: isSel ? 'accent.main' : alpha(t.palette.text.primary, 0.08) },
+                  })}
+                >
+                  <Box
+                    component="span"
+                    sx={{
+                      alignSelf: 'flex-start',
+                      minWidth: 26,
+                      height: 26,
+                      px: 0.5,
+                      borderRadius: '13px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 13,
+                      fontWeight: isToday ? 700 : 500,
+                      bgcolor: isToday && !isSel ? 'primary.main' : 'transparent',
+                      color: isToday && !isSel ? 'primary.contrastText' : 'inherit',
+                    }}
+                  >
+                    {d.getDate()}
+                  </Box>
+                  {shown.map(({ n, r }) => (
+                    <Stack key={(r ? 'r' : 'n') + n.id} direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+                      <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
+                      <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
+                        {n.encrypted ? 'Locked note' : n.title || 'Untitled'}
+                      </Typography>
+                    </Stack>
+                  ))}
+                  {more > 0 && (
+                    <Typography component="span" sx={{ fontSize: 11, color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
+                      +{more} more
+                    </Typography>
+                  )}
+                </ButtonBase>
+              );
+            }
             return (
               <ButtonBase
                 key={d.toISOString()}
                 onClick={() => setDay(d)}
-                aria-label={`${d.toDateString()}: ${e?.notes.length || 0} notes, ${e?.reminders.length || 0} reminders`}
+                aria-label={label}
                 aria-selected={isSel}
                 sx={{
                   aspectRatio: '1',
@@ -161,34 +290,12 @@ export default function Calendar() {
           </Stack>
         </Stack>
 
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
-          {day.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
-        </Typography>
-        <Stack spacing={1}>
-          {sel.reminders.map((n) => card(n, true))}
-          {sel.notes.map((n) => card(n, false))}
-          {!sel.reminders.length && !sel.notes.length && (
-            <Typography variant="body2" color="text.secondary">
-              Nothing on this day.
-            </Typography>
-          )}
-        </Stack>
-        {upcoming.length > 0 && (
-          <>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
-              Upcoming reminders
-            </Typography>
-            <Stack spacing={1}>
-              {upcoming.map((n) => (
-                <Box key={n.id}>
-                  <Typography variant="caption" color="text.secondary">
-                    {new Date(n.reminder_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-                  </Typography>
-                  {card(n, true)}
-                </Box>
-              ))}
-            </Stack>
-          </>
+        {!side && dayPanel}
+        </Box>
+        {side && (
+          <Box component="aside" aria-label="Selected day" sx={{ position: 'sticky', top: 80, maxHeight: 'calc(var(--app-h) - 104px)', overflowY: 'auto', pt: 1 }}>
+            {dayPanel}
+          </Box>
         )}
       </Box>
     </>

@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isOwnUpload, sized } from '../media';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -137,6 +137,13 @@ function Img({ src, alt, resizeTo, link, ...props }) {
 
 export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true }) {
   const ex = useExtras(children);
+  // The renderers below keep the same identity between renders. If they were new functions every
+  // time, React would throw away and rebuild every picture (and diagram) whenever the note
+  // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
+  const cb = useRef({});
+  cb.current = { onToggleTask, onWikiLink, wikiExists };
+  const toggles = !!onToggleTask;
+  const components = useMemo(() => {
   const media = {
     img({ src, alt, node: _node, ...props }) {
       if (AUDIO_RE.test(src || '')) {
@@ -152,7 +159,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     a({ href, children: kids, node: _node, ...props }) {
       if (href?.startsWith('wiki:')) {
         const t = decodeURIComponent(href.slice(5));
-        const exists = wikiExists ? wikiExists(t) : true;
+        const exists = cb.current.wikiExists ? cb.current.wikiExists(t) : true;
         return (
           <a
             href="#"
@@ -161,7 +168,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              onWikiLink?.(t);
+              cb.current.onWikiLink?.(t);
             }}
           >
             {kids}
@@ -195,7 +202,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       return <pre {...props}>{kids}</pre>;
     },
   };
-  const components = onToggleTask
+  return toggles
     ? {
         ...media,
         li({ node, children: kids, ...props }) {
@@ -205,7 +212,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
               ? cloneElement(c, {
                   disabled: false,
                   readOnly: false,
-                  onChange: () => onToggleTask(offset),
+                  onChange: () => cb.current.onToggleTask?.(offset),
                   onClick: (e) => e.stopPropagation(),
                   style: { cursor: 'pointer' },
                 })
@@ -215,6 +222,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
+  }, [imageWidth, linkImages, toggles]);
   return (
     <Box
       className="markdown"
