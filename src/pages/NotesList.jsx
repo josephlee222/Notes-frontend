@@ -109,7 +109,17 @@ function fmt(iso) {
 // Material 3 assist chips for metadata: outlined, with an icon.
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
 
-function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask }) {
+function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel }) {
+  // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
+  const openLo = (openLabel || '').toLowerCase();
+  const cardLabels = (note.tags || [])
+    .map((t) => {
+      const lo = t.toLowerCase();
+      if (openLo && lo === openLo) return null;
+      const rest = openLo && lo.startsWith(openLo + '/') ? t.slice(openLo.length + 1) : t;
+      return [t, rest.split('/').join(' › ')];
+    })
+    .filter(Boolean);
   const theme = useTheme();
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
@@ -384,7 +394,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
               {note.permission === 'view' ? ' · view only' : ''}
             </Typography>
           )}
-          {(note.tags?.length > 0 || note.reminder_at) && (
+          {(cardLabels.length > 0 || note.reminder_at) && (
             <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 1 }}>
               {note.reminder_at && (
                 <Chip
@@ -395,8 +405,8 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
                   sx={metaChip}
                 />
               )}
-              {(note.tags || []).slice(0, 3).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').join(' › ')} sx={metaChip} />
+              {cardLabels.slice(0, 3).map(([t, shown]) => (
+                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={shown} title={t.split('/').join(' › ')} sx={metaChip} />
               ))}
             </Stack>
           )}
@@ -786,6 +796,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           note={n}
           q={q.trim()}
           archiveView={archiveView}
+          openLabel={tag}
           named={namedIds.has(n.id)}
           selecting={selecting}
           selected={selected.has(n.id)}

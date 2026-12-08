@@ -61,8 +61,6 @@ const findChapter = (node, key) => {
   }
   return null;
 };
-// Notes in reading order: a chapter's own notes, then its sub-chapters in order.
-const flatNotes = (node) => [...node.notes, ...kids(node).flatMap(flatNotes)];
 const anchor = (key) => 'c-' + key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
 const chapterLink = (username, slug, key) => `/u/${username}/${slug}${key ? `?chapter=${encodeURIComponent(key)}` : ''}`;
 
@@ -190,6 +188,11 @@ function UserPage({ username }) {
                           {nb.description}
                         </Typography>
                       )}
+                      {nb.chapters?.length > 0 && (
+                        <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+                          {nb.chapters.join(' · ')}
+                        </Typography>
+                      )}
                       <Typography variant="caption" color="text.secondary">
                         {nb.note_count} note{nb.note_count === 1 ? '' : 's'}
                       </Typography>
@@ -239,11 +242,22 @@ const cardGrid = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repea
 function Section({ node, username, slug, top }) {
   const list = kids(node);
   return (
-    <Box component="section" id={node.key ? anchor(node.key) : undefined} aria-labelledby={node.key ? `${anchor(node.key)}-h` : undefined} sx={{ scrollMarginTop: 80, mt: top ? 0 : node.depth > 1 ? 3 : 5 }}>
+    <Box
+      component="section"
+      id={node.key ? anchor(node.key) : undefined}
+      aria-labelledby={node.key ? `${anchor(node.key)}-h` : undefined}
+      // Sub-chapters sit inside their chapter: indented behind a thin rule, like the contents list.
+      sx={{ scrollMarginTop: 80, mt: top ? 0 : node.depth > 1 ? 3 : 5, ...(node.depth > 1 && !top ? { borderLeft: 2, borderColor: 'divider', pl: { xs: 1.5, sm: 2.5 } } : {}) }}
+    >
+      {node.key && node.depth > 1 && (
+        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          {node.path.split('/').slice(0, -1).join(' › ')} ›
+        </Typography>
+      )}
       {node.key && (
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1.5 }}>
           <Typography id={`${anchor(node.key)}-h`} variant={node.depth > 1 ? 'h6' : 'h5'} component={node.depth > 1 ? 'h3' : 'h2'} sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-            {node.depth > 1 ? node.path.split('/').slice(1).join(' › ') : node.name}
+            {node.name}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
             {countOf(node)} note{countOf(node) === 1 ? '' : 's'}
@@ -314,6 +328,52 @@ function Contents({ root, username, slug, active }) {
   );
 }
 
+// The picked chapter uses the same pale tonal colour as the contents list on wide screens.
+function ChapterChip({ label, on, onClick, small }) {
+  return (
+    <Chip
+      label={label}
+      onClick={onClick}
+      size={small ? 'small' : 'medium'}
+      variant={on ? 'filled' : 'outlined'}
+      aria-pressed={on}
+      sx={on ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', fontWeight: 600, borderColor: 'transparent', '&:hover, &.Mui-focusVisible': { bgcolor: 'primaryContainer.main' } } : undefined}
+    />
+  );
+}
+
+// Up to five chips wrap onto more lines; more than that scroll sideways, with a fade at the
+// right edge so it's clear there are more.
+function ChipRow({ children, small, label }) {
+  const count = [children].flat(2).filter(Boolean).length;
+  const wrap = count <= 5;
+  return (
+    <Box aria-label={label} sx={{ position: 'relative', pt: small ? 1 : 0 }}>
+      <Stack
+        direction="row"
+        useFlexGap
+        spacing={1}
+        sx={{
+          px: { xs: 2, sm: 3 },
+          pb: 0.5,
+          ...(wrap
+            ? { flexWrap: 'wrap', rowGap: 1 }
+            : {
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
+                '&::-webkit-scrollbar': { display: 'none' },
+                maskImage: 'linear-gradient(to right, #000 calc(100% - 48px), transparent)',
+                WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 48px), transparent)',
+                '& > :last-child': { mr: 5 },
+              }),
+        }}
+      >
+        {children}
+      </Stack>
+    </Box>
+  );
+}
+
 function NotebookPage({ username, slug }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
@@ -379,21 +439,19 @@ function NotebookPage({ username, slug }) {
             {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
             {chaptered && !wide && (
               <Box role="group" aria-label="Chapters" sx={{ mx: { xs: -2, sm: -3 }, mb: 2 }}>
-                <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: { xs: 2, sm: 3 }, pb: 0.5, scrollbarWidth: 'none' }}>
-                  <Chip label={`All · ${data.notes.length}`} onClick={() => pick('')} color={!chapter ? 'primary' : 'default'} variant={!chapter ? 'filled' : 'outlined'} aria-pressed={!chapter} />
-                  {root.notes.length > 0 && <Chip label={`General · ${root.notes.length}`} onClick={() => pick('__general')} color={chapter === '__general' ? 'primary' : 'default'} variant={chapter === '__general' ? 'filled' : 'outlined'} aria-pressed={chapter === '__general'} />}
-                  {kids(root).map((c) => {
-                    const on = top === c.key;
-                    return <Chip key={c.key} label={`${c.name} · ${countOf(c)}`} onClick={() => pick(c.key)} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} aria-pressed={on} />;
-                  })}
-                </Stack>
+                <ChipRow>
+                  <ChapterChip label={`All · ${data.notes.length}`} on={!chapter} onClick={() => pick('')} />
+                  {root.notes.length > 0 && <ChapterChip label={`General · ${root.notes.length}`} on={chapter === '__general'} onClick={() => pick('__general')} />}
+                  {kids(root).map((c) => (
+                    <ChapterChip key={c.key} label={`${c.name} · ${countOf(c)}`} on={top === c.key} onClick={() => pick(c.key)} />
+                  ))}
+                </ChipRow>
                 {topNode && topNode.children.size > 0 && (
-                  <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: { xs: 2, sm: 3 }, pt: 1, scrollbarWidth: 'none' }} aria-label={`Inside ${topNode.name}`}>
-                    {flatChapters(topNode).slice(1).map((c) => {
-                      const on = chapter === c.key;
-                      return <Chip key={c.key} size="small" label={`${c.path.split('/').slice(1).join(' › ')} · ${countOf(c)}`} onClick={() => pick(on ? topNode.key : c.key)} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} aria-pressed={on} />;
-                    })}
-                  </Stack>
+                  <ChipRow small label={`Inside ${topNode.name}`}>
+                    {flatChapters(topNode).slice(1).map((c) => (
+                      <ChapterChip key={c.key} small label={`${c.path.split('/').slice(1).join(' › ')} · ${countOf(c)}`} on={chapter === c.key} onClick={() => pick(chapter === c.key ? topNode.key : c.key)} />
+                    ))}
+                  </ChipRow>
                 )}
               </Box>
             )}
@@ -460,22 +518,36 @@ function NotePage({ username, slug, noteId }) {
     const segs = rel.split('/');
     return segs.map((name, i) => ({ name, key: segs.slice(0, i + 1).join('/').toLowerCase() }));
   }, [note, nbLabel]);
+  // Reading order runs through the whole notebook: General, then each chapter and its
+  // sub-chapters. At the end of a chapter the next card leads into the next chapter.
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
+  const root = useMemo(() => (list ? buildChapters(list.notes, list.notebook.label) : null), [list]);
+  const chaptered = !!root && root.children.size > 0;
   const [prev, next] = useMemo(() => {
-    if (!list || !note) return [null, null];
-    const root = buildChapters(list.notes, list.notebook.label);
-    const here = crumbs.length ? findChapter(root, crumbs[crumbs.length - 1].key) : root;
-    const order = here ? (here === root ? root.notes : flatNotes(here)) : [];
-    const i = order.findIndex((n) => n.id === note.id);
-    return i < 0 ? [null, null] : [order[i - 1] || null, order[i + 1] || null];
-  }, [list, note, crumbs]);
+    if (!root || !note) return [null, null];
+    const order = [
+      ...root.notes.map((n) => ({ n, ch: { key: '', name: 'General' } })),
+      ...flatChapters(root)
+        .slice(1)
+        .flatMap((c) => c.notes.map((n) => ({ n, ch: c }))),
+    ];
+    const i = order.findIndex((o) => o.n.id === note.id);
+    if (i < 0) return [null, null];
+    const mine = order[i].ch.key;
+    const tag = (o) => o && { ...o.n, chapter: o.ch.key === mine ? null : o.ch.name };
+    return [tag(order[i - 1]), tag(order[i + 1])];
+  }, [root, note]);
   const nbTitle = data ? data.notebook.title || leaf(data.notebook.label) : '';
   const here = crumbs.length ? crumbs[crumbs.length - 1] : null;
   return (
-    <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : 'Note'}>
+    <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : 'Note'} wide={chaptered && wide}>
       {!data ? (
         <Status error={error} />
       ) : (
-        <Box component="article">
+        <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
+        {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} />}
+        <Box component="article" sx={{ minWidth: 0, maxWidth: 760 }}>
           <Breadcrumbs aria-label="Breadcrumb" sx={{ mb: 1, typography: 'body2', '& .MuiBreadcrumbs-ol': { rowGap: 0.25 } }}>
             <Link component={RouterLink} to={`/u/${username}/${slug}`} color="inherit" underline="hover">
               {nbTitle}
@@ -492,6 +564,8 @@ function NotePage({ username, slug, noteId }) {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
             By {byline(data.user)} · Updated {fmtDate(note.updated_at)}
           </Typography>
+          {/* A note's own headings stay smaller than its title. */}
+          <Box sx={{ '&& h1': { fontSize: '1.5rem' }, '&& h2': { fontSize: '1.3rem' }, '&& h3': { fontSize: '1.15rem' } }}>
           <Markdown
             wikiExists={(t) => !!find(t)}
             onWikiLink={(t) => {
@@ -501,6 +575,7 @@ function NotePage({ username, slug, noteId }) {
           >
             {note.content}
           </Markdown>
+          </Box>
           {(prev || next) && (
             <Box component="nav" aria-label={here ? `More in ${here.name}` : 'More notes'} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 5 }}>
               {prev ? (
@@ -508,7 +583,7 @@ function NotePage({ username, slug, noteId }) {
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${prev.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-start' }}>
                     <ChevronLeft color="action" />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">Previous</Typography>
+                      <Typography variant="caption" color="text.secondary">{prev.chapter ? `Previous chapter · ${prev.chapter}` : 'Previous'}</Typography>
                       <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{prev.title || 'Untitled'}</Typography>
                     </Box>
                   </CardActionArea>
@@ -520,7 +595,7 @@ function NotePage({ username, slug, noteId }) {
                 <Card variant="outlined">
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${next.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-end', textAlign: 'right' }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">Next</Typography>
+                      <Typography variant="caption" color="text.secondary">{next.chapter ? `Next chapter · ${next.chapter}` : 'Next'}</Typography>
                       <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.title || 'Untitled'}</Typography>
                     </Box>
                     <ChevronRight color="action" />
@@ -532,6 +607,7 @@ function NotePage({ username, slug, noteId }) {
           <Button component={RouterLink} to={chapterLink(username, slug, here?.key || '')} startIcon={<MenuBookOutlined />} color="inherit" sx={{ mt: 3, color: 'text.secondary' }}>
             More in {here ? here.name : nbTitle}
           </Button>
+        </Box>
         </Box>
       )}
     </Shell>

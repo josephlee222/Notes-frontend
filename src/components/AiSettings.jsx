@@ -139,6 +139,34 @@ function CopyField({ label, value, toast, mono = true, sx }) {
   );
 }
 
+// A command shown in full: it wraps only between words, so an address like notes-mcp.cat2.link
+// is never split (browsers would otherwise break after its hyphen).
+function CommandBox({ label, value, toast }) {
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5, ml: 1.75 }}>
+        {label}
+      </Typography>
+      <Box sx={{ position: 'relative', border: 1, borderColor: 'divider', borderRadius: '16px', py: 1.75, pl: 1.75, pr: 6.5 }}>
+        <Box
+          component="code"
+          sx={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14, lineHeight: 1.6, overflowX: 'auto', userSelect: 'all' }}
+        >
+          {value.split(' ').map((w, i) => (
+            <span key={i}>
+              {i > 0 && ' '}
+              <span style={{ whiteSpace: 'nowrap' }}>{w}</span>
+            </span>
+          ))}
+        </Box>
+        <IconButton aria-label={`Copy ${label}`} onClick={() => copy(value, toast)} sx={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
+          <ContentCopyRounded />
+        </IconButton>
+      </Box>
+    </Box>
+  );
+}
+
 function useAi(open, online) {
   const [s, setS] = useState(null);
   const [error, setError] = useState('');
@@ -203,8 +231,7 @@ export function AiSetup({ open, online, toast }) {
         <Typography variant="body2" color="text.secondary" sx={{ my: 0.5 }}>
           Run this, then type /mcp in Claude Code to sign in:
         </Typography>
-        {/* One line that scrolls sideways, so the address never breaks. */}
-        <CopyField label="Command" value={`claude mcp add --transport http notes ${url}`} toast={toast} sx={{ mt: 2 }} />
+        <CommandBox label="Command" value={`claude mcp add --transport http notes ${url}`} toast={toast} />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Or use an access token instead of signing in: add{' '}
           <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>--header</Box>{' '}

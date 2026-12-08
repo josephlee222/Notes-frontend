@@ -33,6 +33,12 @@ export default function Graph() {
   const [colorBy, setColorBy] = useState(() => localStorage.getItem('notes.graph.colorBy') || 'note');
   const [finding, setFinding] = useState(false);
   const phone = useMediaQuery('(max-width:599px)');
+  // Shorter labels on phones so more of them fit side by side.
+  const labelText = (t) => {
+    const max = phone ? 16 : 28;
+    const s = t || 'Untitled';
+    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  };
   const [selected, setSelected] = useState(params.get('focus'));
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -83,8 +89,7 @@ export default function Graph() {
     // Labels keep their on-screen size at any zoom, so they're measured in screen pixels:
     // about 6.8 px a character at 12 px, centred under the dot.
     const half = pts.map((p, i) => {
-      const t = shown.nodes[i]?.title || '';
-      return Math.min(28, t.length) * 3.4 + 4;
+      return labelText(shown.nodes[i]?.title).length * 3.4 + 4;
     });
     // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
     const [left, right, top, bottom] = phone ? [12, 12, 24, 216] : [16, 96, 24, 40];
@@ -105,7 +110,9 @@ export default function Graph() {
       return e.b - e.a <= w && e.d - e.c <= h;
     };
     // On phones keep labels readable; the person can pan to see the rest.
-    const kMin = phone ? 0.5 : 0.25;
+    // Dots and labels keep their on-screen size at any zoom, so zooming out further only
+    // tightens the spacing; overlapping labels are hidden rather than drawn on top of each other.
+    const kMin = phone ? 0.3 : 0.25;
     let lo = kMin, hi = 1.6;
     if (fits(hi)) lo = hi;
     else if (!fits(lo)) hi = lo;
@@ -214,6 +221,27 @@ export default function Graph() {
   const dark = theme.palette.mode === 'dark';
   const ink = theme.palette.text.primary;
   const pos = (id) => sim.pts[sim.index.get(id)];
+  // Which labels to draw: the selected note and its neighbours first, then busier notes. A label
+  // that would overlap one already placed is left out; zooming in brings it back.
+  const labelled = (() => {
+    const ok = new Set();
+    const many = shown.nodes.length > 24 && view.k < 0.9;
+    const rank = (n) => (n.id === selected ? 1e6 : near?.has(n.id) ? 1e5 : 0) + n.degree;
+    const boxes = [];
+    for (const n of [...shown.nodes].sort((a, b) => rank(b) - rank(a))) {
+      const p = pos(n.id);
+      if (!p) continue;
+      if (many && n.id !== selected && !near?.has(n.id) && n.degree < 3) continue;
+      const sx = p.x * view.k + view.x;
+      const sy = p.y * view.k + view.y + (radius(n.degree) / Math.min(1, view.k)) * view.k;
+      const half = labelText(n.title).length * 3.4 + 3;
+      const b = { l: sx - half, r: sx + half, t: sy + 2, b: sy + 18 };
+      if (n.id !== selected && boxes.some((o) => b.l < o.r && o.l < b.r && b.t < o.b && o.t < b.b)) continue;
+      boxes.push(b);
+      ok.add(n.id);
+    }
+    return ok;
+  })();
   const button = (label, icon, onClick) => (
     <Tooltip title={label} placement="left">
       <IconButton aria-label={label} onClick={onClick} sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
@@ -368,11 +396,11 @@ export default function Graph() {
               {shown.nodes.map((n) => {
                 const p = pos(n.id);
                 if (!p) return null;
+                const showLabel = labelled.has(n.id);
                 const isSel = n.id === selected;
                 const isNear = near?.has(n.id);
                 const dim = selected && !isSel && !isNear;
                 const r = radius(n.degree);
-                const showLabel = isSel || isNear || view.k >= 0.9 || n.degree >= 3 || shown.nodes.length <= 24;
                 return (
                   <g
                     key={n.id}
@@ -413,7 +441,7 @@ export default function Graph() {
                         strokeWidth={3 / view.k}
                         style={{ pointerEvents: 'none' }}
                       >
-                        {n.title.length > 28 ? n.title.slice(0, 27) + '…' : n.title}
+                        {labelText(n.title)}
                       </text>
                     )}
                   </g>
