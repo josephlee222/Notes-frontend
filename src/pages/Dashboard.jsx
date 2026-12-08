@@ -21,7 +21,8 @@ import {
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import { Dialog, DialogActions, DialogTitle, FormControlLabel, Switch } from '@mui/material';
+import { Dialog, DialogActions, DialogTitle, FormControlLabel, Menu, MenuItem, Switch } from '@mui/material';
+import MoreVert from '@mui/icons-material/MoreVert';
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
@@ -280,6 +281,7 @@ function McpCard() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null);
   const load = useCallback(() => {
     Api.adminMcp()
       .then((r) => {
@@ -328,41 +330,50 @@ function McpCard() {
       {m && (
         <>
           <Typography variant="body2" color="text.secondary">
-            {m.calls_24h} call{m.calls_24h === 1 ? '' : 's'} in the last 24 hours · {m.calls_7d} in 7 days · {m.server_url}
+            {m.calls_24h} call{m.calls_24h === 1 ? '' : 's'} in the last 24 hours · {m.calls_7d} in 7 days
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
+            {m.server_url}
           </Typography>
           {!m.env_enabled && (
             <Typography variant="body2" color="text.secondary">Turned off with MCP_ENABLED on the server.</Typography>
           )}
           {m.users.length > 0 ? (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size="small" sx={{ mt: 1 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>User</TableCell>
-                    <TableCell align="right">Connections</TableCell>
-                    <TableCell align="right">Calls (7 days)</TableCell>
-                    <TableCell />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {m.users.map((u) => (
-                    <TableRow key={u.user_id}>
-                      <TableCell>@{u.username}</TableCell>
-                      <TableCell align="right">{u.connections}</TableCell>
-                      <TableCell align="right">{u.calls_7d}</TableCell>
-                      <TableCell align="right" sx={{ py: 0 }}>
-                        <Button size="small" color="error" onClick={() => setAsk(u)}>Disconnect</Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Box>
+            // One row per person so it fits a phone; Disconnect sits in each row's menu.
+            <List dense disablePadding sx={{ mt: 0.5 }} aria-label="People using AI apps">
+              {m.users.map((u) => (
+                <ListItem
+                  key={u.user_id}
+                  disableGutters
+                  secondaryAction={
+                    <IconButton edge="end" aria-label={`Actions for @${u.username}`} onClick={(e) => setRowMenu({ el: e.currentTarget, u })}>
+                      <MoreVert />
+                    </IconButton>
+                  }
+                >
+                  <ListItemText
+                    primary={`@${u.username}`}
+                    secondary={`${u.connections} connection${u.connections === 1 ? '' : 's'} · ${u.calls_7d} call${u.calls_7d === 1 ? '' : 's'} in 7 days`}
+                  />
+                </ListItem>
+              ))}
+            </List>
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>No one has connected an AI app yet.</Typography>
           )}
         </>
       )}
+      <Menu anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
+        <MenuItem
+          sx={{ color: 'error.main' }}
+          onClick={() => {
+            setAsk(rowMenu.u);
+            setRowMenu(null);
+          }}
+        >
+          Disconnect all apps and tokens
+        </MenuItem>
+      </Menu>
       <Dialog open={!!ask} onClose={() => setAsk(null)}>
         <DialogTitle>Disconnect all of @{ask?.username}'s AI apps and tokens?</DialogTitle>
         <DialogActions>

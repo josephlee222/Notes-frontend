@@ -50,7 +50,7 @@ export default function Graph() {
     if (focus && graph.nodes.some((n) => n.id === focus && !n.degree)) setShowUnlinked(true);
   }, [focus, graph]);
   const tall = useMediaQuery('(orientation: portrait)');
-  const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.5 : 1 }), [shown, tall, phone]);
+  const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.8 : 1 }), [shown, tall, phone]);
   const neighbours = useMemo(() => {
     const m = new Map();
     for (const e of shown.edges) {
@@ -80,21 +80,43 @@ export default function Graph() {
       setView({ k, x: size.w / 2 - p.x * k, y: size.h / 2.4 - p.y * k });
       return;
     }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const p of pts) {
-      x0 = Math.min(x0, p.x);
-      y0 = Math.min(y0, p.y);
-      x1 = Math.max(x1, p.x);
-      y1 = Math.max(y1, p.y);
-    }
-    // Leave room for labels at the edges and for the zoom buttons on the right.
+    // Labels keep their on-screen size at any zoom, so they're measured in screen pixels:
+    // about 6.8 px a character at 12 px, centred under the dot.
+    const half = pts.map((p, i) => {
+      const t = shown.nodes[i]?.title || '';
+      return Math.min(28, t.length) * 3.4 + 4;
+    });
     // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
-    const [left, right, top, bottom] = phone ? [56, 56, 32, 216] : [40, 96, 32, 56];
+    const [left, right, top, bottom] = phone ? [12, 12, 24, 216] : [16, 96, 24, 40];
     const w = size.w - left - right;
-    const h = size.h - top - bottom;
+    const h = size.h - top - bottom - 28; // room for the labels under the lowest dots
+    const extent = (k) => {
+      let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+      pts.forEach((p, i) => {
+        a = Math.min(a, p.x * k - half[i]);
+        b = Math.max(b, p.x * k + half[i]);
+        c = Math.min(c, p.y * k);
+        d = Math.max(d, p.y * k);
+      });
+      return { a, b, c, d };
+    };
+    const fits = (k) => {
+      const e = extent(k);
+      return e.b - e.a <= w && e.d - e.c <= h;
+    };
     // On phones keep labels readable; the person can pan to see the rest.
-    const k = Math.min(1.6, Math.max(phone ? 0.5 : 0.25, Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0))));
-    setView({ k, x: left + w / 2 - ((x0 + x1) / 2) * k, y: top + h / 2 - ((y0 + y1) / 2) * k });
+    const kMin = phone ? 0.5 : 0.25;
+    let lo = kMin, hi = 1.6;
+    if (fits(hi)) lo = hi;
+    else if (!fits(lo)) hi = lo;
+    else for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    const k = lo;
+    const e = extent(k);
+    setView({ k, x: left + w / 2 - (e.a + e.b) / 2, y: top + h / 2 - (e.c + e.d) / 2 });
   };
 
   // Run the layout a frame at a time so the page stays responsive.

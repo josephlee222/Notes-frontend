@@ -4,7 +4,7 @@ import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { useAuth } from '../AuthContext';
 import { Api } from '../api';
 
-export default function Login() {
+export default function Login({ reason }) {
   const { login, register } = useAuth();
   const [mode, setMode] = useState('login');
   const [allowReg, setAllowReg] = useState(true);
@@ -60,7 +60,7 @@ export default function Login() {
             Cloud Notepad
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Your notes, everywhere. Even offline.
+            {reason || 'Your notes, everywhere. Even offline.'}
           </Typography>
         </Stack>
         {allowReg && (

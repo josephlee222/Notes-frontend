@@ -55,8 +55,6 @@ import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
 import { API_BASE } from '../config';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
-import HubOutlined from '@mui/icons-material/HubOutlined';
-import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import { AccessTokens, AiSetup, AppDetail, ConnectedApps } from '../components/AiSettings';
 
 function Header({ children }) {
@@ -125,7 +123,15 @@ function SubPage({ open, title, onClose, children, actions, small }) {
   const phone = useMediaQuery('(max-width:599px)');
   const full = phone && !small;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="xs"
+      fullScreen={full}
+      // Full-screen sub-pages use the app background, not the lighter elevated dialog surface of dark mode.
+      slotProps={full ? { paper: { sx: { bgcolor: 'background.default', backgroundImage: 'none' } } } : undefined}
+    >
       {full ? (
         <AppBar position="sticky">
           <Toolbar>
@@ -265,16 +271,28 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  // 'theme' | 'account' | 'password' | 'lock' | 'openIn' | 'ai' | 'apps' | 'tokens' | 'grant';
+  // 'theme' | 'account' | 'password' | 'lock' | 'openIn' | 'notebooks' | 'ai' | 'grant';
   // the avatar menu's "Manage account" opens Account directly.
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
-  const [page, setPage] = useState(() => {
-    const p = new URLSearchParams(location.search).get('page');
-    return ['account', 'ai', 'apps', 'tokens'].includes(p) ? p : null;
-  });
+  // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
+  const [linked] = useState(() => new URLSearchParams(location.search).get('page'));
+  const [page, setPage] = useState(() => (linked === 'account' ? 'account' : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
+  useEffect(() => {
+    if (linked !== 'apps' && linked !== 'tokens') return;
+    const t = setTimeout(() => document.getElementById(linked === 'apps' ? 'ai-apps' : 'ai-tokens')?.scrollIntoView({ block: 'start' }), 600);
+    return () => clearTimeout(t);
+  }, [linked]);
   const close = () => setPage(null);
   const [grant, setGrant] = useState(null);
   const [aiRefresh, setAiRefresh] = useState(0);
+  const [aiCount, setAiCount] = useState(null);
+  const loadAiCount = () => {
+    if (!navigator.onLine) return;
+    Api.aiApps()
+      .then((r) => setAiCount((r.apps || []).length))
+      .catch(() => {});
+  };
+  useEffect(loadAiCount, [aiRefresh]);
   const themeLabel = { system: 'System default', light: 'Light', dark: 'Dark' }[themePref];
 
   return (
@@ -331,10 +349,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Header>Sharing</Header>
           <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />
 
-          <Header>AI apps</Header>
-          <Row icon={<SmartToyOutlined />} primary="Use with AI" secondary={user?.mcp_enabled ? 'On · connect Claude and other AI apps to your notes' : 'Off · let Claude and other AI apps use your notes'} onClick={() => setPage('ai')} />
-          <Row icon={<HubOutlined />} primary="Connected apps" secondary="See and disconnect apps that can use your notes" onClick={() => setPage('apps')} />
-          <Row icon={<KeyOutlined />} primary="Access tokens" secondary="For scripts and apps that can't sign in" onClick={() => setPage('tokens')} />
+          <Row
+            icon={<SmartToyOutlined />}
+            primary="AI apps"
+            secondary={
+              user?.mcp_enabled
+                ? `On${aiCount != null ? ` · ${aiCount} connected app${aiCount === 1 ? '' : 's'}` : ''}`
+                : 'Off · let Claude and other AI apps use your notes'
+            }
+            onClick={() => setPage('ai')}
+          />
 
           <Header>Security</Header>
           <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? 'PIN set · locked notes are encrypted' : 'Set a PIN to lock and encrypt notes'} onClick={() => setPage('lock')} />
@@ -397,24 +421,33 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <PublicNotebooks open={page === 'notebooks'} user={user} online={online} />
         </SubPage>
 
-        <SubPage open={page === 'ai'} title="Use with AI" onClose={() => { close(); Api.me().then((r) => setUser(r.user || r)).catch(() => {}); }}>
+        {/* One page for AI apps: the switch, how to connect, connected apps and access tokens. */}
+        <SubPage
+          open={page === 'ai'}
+          title="AI apps"
+          onClose={() => {
+            close();
+            Api.me().then((r) => setUser(r.user || r)).catch(() => {});
+            loadAiCount();
+          }}
+        >
           <AiSetup open={page === 'ai'} online={online} toast={toast} />
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, mt: 4, mb: 0.5 }} id="ai-apps">
+            Connected apps
+          </Typography>
+          <ConnectedApps open={page === 'ai'} online={online} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, mt: 4, mb: 0.5 }} id="ai-tokens">
+            Access tokens
+          </Typography>
+          <AccessTokens open={page === 'ai'} online={online} toast={toast} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
         </SubPage>
 
-        <SubPage open={page === 'apps'} title="Connected apps" onClose={close}>
-          <ConnectedApps open={page === 'apps'} online={online} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
-        </SubPage>
-
-        <SubPage open={page === 'tokens'} title="Access tokens" onClose={close}>
-          <AccessTokens open={page === 'tokens'} online={online} toast={toast} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
-        </SubPage>
-
-        <SubPage open={page === 'grant'} title={grant?.name || ''} onClose={() => setPage(grant?.kind === 'pat' ? 'tokens' : 'apps')}>
+        <SubPage open={page === 'grant'} title={grant?.name || ''} onClose={() => setPage('ai')}>
           <AppDetail
             grant={page === 'grant' ? grant : null}
             online={online}
             toast={toast}
-            onDone={() => { setAiRefresh((n) => n + 1); setPage(grant?.kind === 'pat' ? 'tokens' : 'apps'); }}
+            onDone={() => { setAiRefresh((n) => n + 1); setPage('ai'); }}
           />
         </SubPage>
 

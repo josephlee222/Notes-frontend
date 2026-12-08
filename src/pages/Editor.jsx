@@ -55,6 +55,7 @@ import { Avatar, AvatarGroup } from '@mui/material';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
@@ -798,10 +799,11 @@ export default function Editor() {
       </Menu>
 
       <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: preview ? 4 : 10 }}>
-        {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked) && (
+        {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
             {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
             {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
+            {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={`Added by ${note.created_by_app}`} />}
             {!isOwner && (
               <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
             )}

@@ -5,6 +5,7 @@ import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { Api } from '../api';
+import { AlwaysIncluded } from '../components/AiSettings';
 import { useAuth } from '../AuthContext';
 
 const HINT = {
@@ -92,9 +93,13 @@ export default function OAuthConsent() {
               Signed in as <b>@{user?.username}</b>
             </Typography>
 
-            <Box sx={{ mt: 2.5, p: 1.5, borderRadius: '16px', bgcolor: local ? 'warning.main' : 'action.hover', color: local ? 'warning.contrastText' : 'text.primary', display: 'flex', gap: 1.25 }}>
-              {local && <WarningAmberRounded sx={{ mt: '2px' }} />}
-              <Typography variant="body2">
+            {/* Apps on this device get the same tonal warning as a revealed token, not a solid block. */}
+            <Alert
+              severity={local ? 'warning' : 'info'}
+              icon={local ? <WarningAmberRounded /> : false}
+              sx={{ mt: 2.5, borderRadius: '16px', ...(local ? {} : { bgcolor: 'action.hover', color: 'text.primary' }) }}
+            >
+              <Typography variant="body2" component="span">
                 {info.redirect_kind === 'web' ? (
                   <>
                     You'll be sent back to <b style={{ overflowWrap: 'anywhere' }}>{info.redirect_host}</b>
@@ -106,7 +111,7 @@ export default function OAuthConsent() {
                   <>This is an app on your device (<b>{info.redirect_host}</b>). Only continue if you just started connecting it.</>
                 )}
               </Typography>
-            </Box>
+            </Alert>
 
             <Typography variant="subtitle2" sx={{ mt: 2.5, mb: 0.5, fontWeight: 600 }}>
               It will be able to
@@ -119,6 +124,9 @@ export default function OAuthConsent() {
                     key={s.scope}
                     sx={{ px: 1, alignItems: 'flex-start' }}
                     secondaryAction={
+                      s.required ? (
+                        <AlwaysIncluded />
+                      ) : (
                       <Switch
                         edge="end"
                         checked={!!chosen[s.scope]}
@@ -126,9 +134,10 @@ export default function OAuthConsent() {
                         onChange={(e) => setChosen({ ...chosen, [s.scope]: e.target.checked })}
                         slotProps={{ input: { 'aria-label': s.label } }}
                       />
+                      )
                     }
                   >
-                    <ListItemText primary={s.label} secondary={HINT[s.scope]} sx={{ pr: 6 }} />
+                    <ListItemText primary={s.label} secondary={HINT[s.scope]} sx={{ pr: s.required ? 15 : 6 }} />
                   </ListItem>
                 ))}
             </List>
@@ -169,7 +178,7 @@ export default function OAuthConsent() {
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary" align="center" sx={{ mt: 2 }}>
-              You can disconnect it any time in Settings › Connected apps.
+              You can disconnect it any time in Settings › AI apps.
             </Typography>
           </>
         )}

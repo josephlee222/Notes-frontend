@@ -26,6 +26,7 @@ import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import SortIcon from '@mui/icons-material/Sort';
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
 import Check from '@mui/icons-material/Check';
@@ -46,7 +47,7 @@ import { previewLines } from '../preview';
 import { useBackToClose } from '../backstack';
 import { addLabel, hasLabel, labelKey } from '../notes';
 import { Api } from '../api';
-import { AppBar, Toolbar, Tooltip } from '@mui/material';
+import { AppBar, Toolbar, Tooltip, useMediaQuery } from '@mui/material';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
@@ -298,6 +299,11 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
                 {note.comment_count}
               </Box>
             )}
+            {note.created_by_app && (
+              <Tooltip title={`Added by ${note.created_by_app}`}>
+                <SmartToyOutlined fontSize="small" role="img" aria-label={`Added by ${note.created_by_app}`} sx={{ color: 'text.secondary' }} />
+              </Tooltip>
+            )}
             {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
             {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
           </Stack>
@@ -483,11 +489,18 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, tit
         )}
         {title && (
           <Chip
-            label={title.label}
+            label={
+              <>
+                {/* Phones show only the last part of a nested label; the full path is in the tooltip. */}
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } }}>{title.label}</Box>
+                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' }, '#list-pane &': { display: 'inline' } }}>{title.short || title.label}</Box>
+              </>
+            }
+            title={title.label}
             icon={title.icon}
             onDelete={onClearTitle}
             size="small"
-            sx={{ ml: 0.5, mr: 0.5, maxWidth: '45%', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
+            sx={{ ml: 0.5, mr: 0.5, maxWidth: '40%', minWidth: 0, flexShrink: 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
             slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
           />
         )}
@@ -502,7 +515,7 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, tit
             }
           }}
           placeholder={title ? 'Search' : 'Search your notes'}
-          sx={{ flex: 1, minWidth: 0, fontSize: 16, ml: 0.5 }}
+          sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
           inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
@@ -711,18 +724,21 @@ export default function NotesList({ pane = false, activeId = null }) {
       .catch(() => setPublished(null));
   };
   useEffect(refreshNotebooks, [tag]);
+  // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
+  const narrow = useMediaQuery('(max-width:599px)') || pane;
+  const publishLabel = published ? 'Public notebook' : 'Publish as notebook';
   const sortButton = (
     <>
-      {tag && (
-        <Tooltip title={published ? 'Public notebook' : 'Publish as notebook'}>
-          <IconButton color={published ? 'primary' : 'inherit'} aria-label={published ? 'Public notebook' : 'Publish as notebook'} onClick={() => setNotebookOpen(true)}>
+      {tag && !narrow && (
+        <Tooltip title={publishLabel}>
+          <IconButton color={published ? 'primary' : 'inherit'} aria-label={publishLabel} onClick={() => setNotebookOpen(true)}>
             <PublicOutlined />
           </IconButton>
         </Tooltip>
       )}
       <NotebookDialog open={notebookOpen} onClose={() => setNotebookOpen(false)} label={tag} onChanged={refreshNotebooks} />
-      <Tooltip title="Sort">
-        <IconButton color="inherit" aria-label="Sort" onClick={(e) => setSortEl(e.currentTarget)}>
+      <Tooltip title={tag && narrow ? 'Sort and publish' : 'Sort'}>
+        <IconButton color="inherit" aria-label={tag && narrow ? 'Sort and publish' : 'Sort'} onClick={(e) => setSortEl(e.currentTarget)}>
           <SortIcon />
         </IconButton>
       </Tooltip>
@@ -744,6 +760,20 @@ export default function NotesList({ pane = false, activeId = null }) {
             {label}
           </MenuItem>
         ))}
+        {tag && narrow && <Divider />}
+        {tag && narrow && (
+          <MenuItem
+            onClick={() => {
+              setSortEl(null);
+              setNotebookOpen(true);
+            }}
+          >
+            <ListItemIcon>
+              <PublicOutlined fontSize="small" color={published ? 'primary' : 'inherit'} />
+            </ListItemIcon>
+            {publishLabel}
+          </MenuItem>
+        )}
       </Menu>
     </>
   );
@@ -872,7 +902,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           sortButton={sortButton}
           user={user}
           onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, icon: tag ? <LabelOutlined /> : viewIcon }}
+          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : heading, icon: tag ? <LabelOutlined /> : viewIcon }}
           onClearTitle={() => navTransition('fade', () => nav('/'))}
         />
       )}

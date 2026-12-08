@@ -147,7 +147,7 @@ function Shell({ themePref, setThemePref }) {
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login />
+        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason="Sign in to connect an AI app to your notes." />
       ) : publicPage ? (
         <Routes>
           <Route path="/s/:shareId" element={<SharedNote />} />

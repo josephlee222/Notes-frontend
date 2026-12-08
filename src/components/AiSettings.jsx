@@ -3,7 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -27,6 +26,7 @@ import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AddRounded from '@mui/icons-material/AddRounded';
+import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useNavigate } from 'react-router-dom';
 import { Api } from '../api';
 
@@ -78,14 +78,29 @@ export function ago(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+// Written out instead of chips, so nobody has to guess what an outlined or filled chip means.
+const SCOPE_VERB = { 'notes:read': 'read', 'notes:write': 'edit', 'notes:trash': 'move to trash', 'notes:share': 'share' };
+export function scopeSummary(scopes) {
+  const verbs = Object.keys(SCOPE_VERB).filter((s) => scopes.includes(s)).map((s) => SCOPE_VERB[s]);
+  if (!verbs.length) return '';
+  const list = verbs.length === 1 ? verbs[0] : `${verbs.slice(0, -1).join(', ')} and ${verbs[verbs.length - 1]}`;
+  return `Can ${list}`;
+}
+
 function ScopeChips({ scopes }) {
   return (
-    <Box component="span" sx={{ display: 'inline-flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
-      {scopes
-        .filter((s) => SCOPE_LABEL[s])
-        .map((s) => (
-          <Chip key={s} size="small" label={SCOPE_LABEL[s]} variant={s === 'notes:read' ? 'outlined' : 'filled'} component="span" />
-        ))}
+    <Box component="span" sx={{ display: 'block', mt: 0.25, color: 'text.primary' }}>
+      {scopeSummary(scopes)}
+    </Box>
+  );
+}
+
+// A permission the app always gets: a tick and words, not a greyed-out switch.
+export function AlwaysIncluded() {
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', fontSize: 14 }}>
+      <CheckRounded fontSize="small" color="primary" />
+      Always included
     </Box>
   );
 }
@@ -99,13 +114,13 @@ async function copy(text, toast, what = 'Copied') {
   }
 }
 
-function CopyField({ label, value, toast, mono = true, multiline = false }) {
+function CopyField({ label, value, toast, mono = true, sx }) {
   return (
     <TextField
       label={label}
       value={value}
       fullWidth
-      multiline={multiline}
+      sx={sx}
       slotProps={{
         input: {
           readOnly: true,
@@ -138,7 +153,7 @@ function useAi(open, online) {
   return [s, setS, error];
 }
 
-// Settings › Use with AI: the on/off switch, the server address and how to connect.
+// Settings › AI apps: the on/off switch, the server address and how to connect.
 export function AiSetup({ open, online, toast }) {
   const [s, setS, error] = useAi(open, online);
   const [busy, setBusy] = useState(false);
@@ -167,6 +182,13 @@ export function AiSetup({ open, online, toast }) {
           <Switch edge="end" checked={s.enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Allow AI apps' } }} />
         </ListItemButton>
       </List>
+      {!s.enabled && s.globally_enabled && (
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          Turn on Allow AI apps first, then connect an app with the steps below.
+        </Typography>
+      )}
+      {/* While AI apps are off the steps are dimmed and can't be used. */}
+      <Stack spacing={2} inert={!s.enabled || undefined} sx={{ opacity: s.enabled ? 1 : 0.45, transition: 'opacity 150ms' }} aria-disabled={!s.enabled}>
       <CopyField label="Server address" value={url} toast={toast} />
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Claude (web, desktop and mobile)</Typography>
@@ -181,11 +203,15 @@ export function AiSetup({ open, online, toast }) {
         <Typography variant="body2" color="text.secondary" sx={{ my: 0.5 }}>
           Run this, then type /mcp in Claude Code to sign in:
         </Typography>
-        <CopyField label="Command" value={`claude mcp add --transport http notes ${url}`} toast={toast} multiline />
+        {/* One line that scrolls sideways, so the address never breaks. */}
+        <CopyField label="Command" value={`claude mcp add --transport http notes ${url}`} toast={toast} sx={{ mt: 2 }} />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Or use an access token instead of signing in: add <code>--header "Authorization: Bearer ntp_…"</code>.
+          Or use an access token instead of signing in: add{' '}
+          <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>--header</Box>{' '}
+          <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>"Authorization: Bearer ntp_…"</Box>.
         </Typography>
       </Box>
+      </Stack>
       <Typography variant="body2" color="text.secondary">
         Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.
       </Typography>
@@ -193,7 +219,7 @@ export function AiSetup({ open, online, toast }) {
   );
 }
 
-// Settings › Connected apps
+// Settings › AI apps › Connected apps
 export function ConnectedApps({ open, online, onOpen, refresh }) {
   const [apps, setApps] = useState(null);
   const [error, setError] = useState('');
@@ -326,7 +352,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
   );
 }
 
-// Settings › Access tokens
+// Settings › AI apps › Access tokens
 export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   const [tokens, setTokens] = useState(null);
   const [error, setError] = useState('');
@@ -406,8 +432,9 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
             </TextField>
             <List disablePadding sx={{ mx: -1 }}>
               {Object.keys(SCOPE_TEXT).map((s) => (
-                <ListItem key={s} disablePadding sx={{ px: 1 }} secondaryAction={
-                  <Switch edge="end" checked={!!form.scopes[s]} disabled={s === 'notes:read'} onChange={(e) => setForm({ ...form, scopes: { ...form.scopes, [s]: e.target.checked } })} slotProps={{ input: { 'aria-label': SCOPE_TEXT[s] } }} />
+                <ListItem key={s} disablePadding sx={{ px: 1, minHeight: 48 }} secondaryAction={
+                  s === 'notes:read' ? <AlwaysIncluded /> :
+                  <Switch edge="end" checked={!!form.scopes[s]} onChange={(e) => setForm({ ...form, scopes: { ...form.scopes, [s]: e.target.checked } })} slotProps={{ input: { 'aria-label': SCOPE_TEXT[s] } }} />
                 }>
                   <ListItemText primary={SCOPE_TEXT[s]} />
                 </ListItem>
