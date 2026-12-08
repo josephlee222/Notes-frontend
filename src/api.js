@@ -144,4 +144,17 @@ export const Api = {
   createUser: (body) => api('/api/admin/users', { method: 'POST', body }),
   updateUser: (id, body) => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),
   deleteUser: (id) => api(`/api/admin/users/${id}`, { method: 'DELETE' }),
+  // AI apps (MCP)
+  oauthRequest: (request) => api(`/api/oauth/request?request=${encodeURIComponent(request)}`),
+  oauthConsent: (body) => api('/api/oauth/consent', { method: 'POST', body }),
+  aiSettings: () => api('/api/mcp/settings'),
+  setAiEnabled: (enabled) => api('/api/mcp/settings', { method: 'PUT', body: { enabled } }),
+  aiApps: () => api('/api/mcp/apps'),
+  aiActivity: (grantId) => api(`/api/mcp/grants/${grantId}/activity`),
+  disconnectAi: (grantId) => api(`/api/mcp/grants/${grantId}`, { method: 'DELETE' }),
+  aiTokens: () => api('/api/mcp/tokens'),
+  createAiToken: (body) => api('/api/mcp/tokens', { method: 'POST', body }),
+  adminMcp: () => api('/api/admin/mcp'),
+  setAdminMcp: (enabled) => api('/api/admin/mcp', { method: 'PUT', body: { enabled } }),
+  adminDisconnectAi: (userId) => api(`/api/admin/users/${userId}/mcp`, { method: 'DELETE' }),
 };

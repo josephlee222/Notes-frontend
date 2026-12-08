@@ -352,7 +352,18 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
             {versions.map((v) => (
               <ListItemButton key={v.id} onClick={() => setSel(v)}>
                 <ListItemText
-                  primary={new Date(v.created_at).toLocaleString()}
+                  primary={
+                    <>
+                      {new Date(v.created_at).toLocaleString()}
+                      {v.source && (
+                        <Chip
+                          size="small"
+                          label={`Before ${v.source.replace(/ \(access token\)$/, '')} edited`}
+                          sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
+                        />
+                      )}
+                    </>
+                  }
                   secondary={(v.title || '') + (v.content ? ` · ${v.content.slice(0, 80)}` : '')}
                   slotProps={{ secondary: { noWrap: true } }}
                 />

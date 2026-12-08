@@ -32,6 +32,7 @@ import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
 const Graph = lazy(() => import('./pages/Graph'));
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 import { checkLocalReminders, refreshPush } from './push';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
@@ -57,7 +58,9 @@ function Shell({ themePref, setThemePref }) {
   const wide = useMediaQuery('(min-width:840px)');
   const coarse = useMediaQuery('(pointer: coarse)');
   const publicPage = loc.pathname.startsWith('/s/') || loc.pathname.startsWith('/u/');
-  const rail = !!user && medium && !publicPage;
+  // An AI app's OAuth consent page: sign in first if needed, then show only the consent screen.
+  const oauthPage = loc.pathname === '/oauth/authorize';
+  const rail = !!user && medium && !publicPage && !oauthPage;
   const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
@@ -143,7 +146,9 @@ function Shell({ themePref, setThemePref }) {
 
   return (
     <ShellContext.Provider value={shell}>
-      {publicPage ? (
+      {oauthPage ? (
+        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login />
+      ) : publicPage ? (
         <Routes>
           <Route path="/s/:shareId" element={<SharedNote />} />
           <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />

@@ -49,7 +49,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         importScripts: ['/push-sw.js'],
-        navigateFallbackDenylist: [/^\/uploads\//, /^\/share-target/],
+        navigateFallbackDenylist: [/^\/uploads\//, /^\/share-target/, /^\/oauth\//],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && url.pathname.endsWith('.js'),
