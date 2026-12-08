@@ -123,7 +123,10 @@ export default function Graph() {
     }
     const k = lo;
     const e = extent(k);
-    setView({ k, x: left + w / 2 - (e.a + e.b) / 2, y: top + h / 2 - (e.c + e.d) / 2 });
+    // Phones centre the graph in the whole screen height (it was fitted with room kept for the
+    // zoom buttons, so it stays clear of them); wider screens centre it in the padded area.
+    const mid = phone ? size.h / 2 - 14 : top + h / 2;
+    setView({ k, x: left + w / 2 - (e.a + e.b) / 2, y: mid - (e.c + e.d) / 2 });
   };
 
   // Run the layout a frame at a time so the page stays responsive.

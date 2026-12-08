@@ -180,7 +180,7 @@ function UserPage({ username }) {
                   <CardContent sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
                     <MenuBookOutlined sx={{ color: 'primary.main', mt: 0.25 }} />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.35 }}>
                         {nb.title || leaf(nb.label)}
                       </Typography>
                       {nb.description && (
@@ -209,11 +209,13 @@ function UserPage({ username }) {
 }
 
 function NoteCard({ n, to }) {
+  // Cards in a row stretch to the tallest one, so the link fills the whole card and the date
+  // sits at the bottom, lined up across the row.
   return (
-    <Card variant="outlined" sx={{ breakInside: 'avoid' }}>
-      <CardActionArea component={RouterLink} to={to}>
-        <CardContent>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+    <Card variant="outlined" sx={{ breakInside: 'avoid', height: '100%' }}>
+      <CardActionArea component={RouterLink} to={to} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
+        <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.35 }}>
             {n.title || 'Untitled'}
           </Typography>
           {n.preview != null ? (
@@ -227,7 +229,7 @@ function NoteCard({ n, to }) {
               </Typography>
             )
           )}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 'auto', pt: 1 }}>
             Updated {fmtDate(n.updated_at)}
           </Typography>
         </CardContent>
@@ -239,7 +241,7 @@ function NoteCard({ n, to }) {
 const cardGrid = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fill, minmax(280px, 1fr))' }, gap: 1.5 };
 
 // One chapter: its heading, its notes, then its sub-chapters.
-function Section({ node, username, slug, top }) {
+function Section({ node, username, slug, top, base = 0 }) {
   const list = kids(node);
   return (
     <Box
@@ -249,9 +251,10 @@ function Section({ node, username, slug, top }) {
       // Sub-chapters sit inside their chapter: indented behind a thin rule, like the contents list.
       sx={{ scrollMarginTop: 80, mt: top ? 0 : node.depth > 1 ? 3 : 5, ...(node.depth > 1 && !top ? { borderLeft: 2, borderColor: 'divider', pl: { xs: 1.5, sm: 2.5 } } : {}) }}
     >
-      {node.key && node.depth > 1 && (
+      {/* The parent line is left out for chapters the reader has already picked. */}
+      {node.key && node.path.split('/').slice(base, -1).length > 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-          {node.path.split('/').slice(0, -1).join(' › ')} ›
+          {node.path.split('/').slice(base, -1).join(' › ')} ›
         </Typography>
       )}
       {node.key && (
@@ -272,7 +275,7 @@ function Section({ node, username, slug, top }) {
         </Box>
       )}
       {list.map((c) => (
-        <Section key={c.key} node={c} username={username} slug={slug} />
+        <Section key={c.key} node={c} username={username} slug={slug} base={base} />
       ))}
     </Box>
   );
@@ -469,7 +472,7 @@ function NotebookPage({ username, slug }) {
                 ))}
               </Box>
             ) : shown ? (
-              <Section node={shown} username={username} slug={slug} top />
+              <Section node={shown} username={username} slug={slug} top base={shown.depth} />
             ) : (
               <>
                 {root.notes.length > 0 && (
