@@ -79,7 +79,7 @@ export default function Templates() {
                       aria-hidden
                       sx={{ maxHeight: 110, overflow: 'hidden', fontSize: 13, color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
                     >
-                      <Markdown>{t.content || ''}</Markdown>
+                      <Markdown imageWidth={320} linkImages={false}>{t.content || ''}</Markdown>
                     </Box>
                   </CardContent>
                 </CardActionArea>

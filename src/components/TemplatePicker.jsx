@@ -31,7 +31,7 @@ export function TemplateCard({ t, onClick }) {
             '& *': { fontSize: 'inherit !important' },
           }}
         >
-          <Markdown>{t.content || ''}</Markdown>
+          <Markdown imageWidth={320} linkImages={false}>{t.content || ''}</Markdown>
         </Box>
       </CardActionArea>
     </Card>

@@ -1,4 +1,5 @@
-import { Children, cloneElement, isValidElement, lazy, Suspense, useEffect, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useState } from 'react';
+import { isOwnUpload, sized } from '../media';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -110,6 +111,9 @@ const KATEX = { trust: false, strict: 'ignore', maxSize: 50, maxExpand: 500, out
 
 const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 
+// True inside a Markdown link, so an image there keeps the link instead of getting its own.
+const InLink = createContext(false);
+
 export function toggleTask(content, offset) {
   const re = /\[( |x|X)\]/g;
   re.lastIndex = offset;
@@ -119,7 +123,19 @@ export function toggleTask(content, offset) {
   return content.slice(0, m.index) + next + content.slice(m.index + 3);
 }
 
-export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists }) {
+// imageWidth: 960 for reading, 320 for small previews. linkImages: tap an uploaded image to open it full size.
+function Img({ src, alt, resizeTo, link, ...props }) {
+  const inLink = useContext(InLink);
+  const img = <img src={sized(src, resizeTo)} alt={alt} loading="lazy" decoding="async" {...props} />;
+  if (!link || inLink || !isOwnUpload(src)) return img;
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" aria-label={alt ? `${alt}, open full size` : 'Open image full size'}>
+      {img}
+    </a>
+  );
+}
+
+export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true }) {
   const ex = useExtras(children);
   const media = {
     img({ src, alt, node: _node, ...props }) {
@@ -131,7 +147,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           </span>
         );
       }
-      return <img src={src} alt={alt} loading="lazy" {...props} />;
+      return <Img {...props} src={src} alt={alt} resizeTo={imageWidth} link={linkImages} />;
     },
     a({ href, children: kids, node: _node, ...props }) {
       if (href?.startsWith('wiki:')) {
@@ -154,7 +170,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       }
       return (
         <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
-          {kids}
+          <InLink.Provider value={true}>{kids}</InLink.Provider>
         </a>
       );
     },
