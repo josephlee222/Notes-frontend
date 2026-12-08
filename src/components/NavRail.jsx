@@ -44,7 +44,6 @@ export default function NavRail({ onMenu, wide }) {
         key={d.to}
         onClick={() => nav(d.to)}
         aria-current={on ? 'page' : undefined}
-        className="rail-dest"
         aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
         sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.75, borderRadius: '16px' }}
       >
@@ -92,13 +91,18 @@ export default function NavRail({ onMenu, wide }) {
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
+        gap: 0.5,
         pt: 'calc(8px + env(safe-area-inset-top))',
-        overflow: 'hidden',
-        '& > *:not(.rail-list)': { flexShrink: 0 },
-        // Shorter windows (iPads in Safari with the toolbar showing): tighter spacing so
-        // everything still fits without scrolling.
-        '@media (max-height: 800px)': { '& .MuiFab-root': { my: 0.5 }, '& .rail-dest': { py: 0.25 }, '& .rail-list': { gap: 0.25 } },
-        '@media (max-height: 480px)': { '& .MuiFab-root': { my: 0.5 }, '& .rail-list': { gap: 0 } },
+        // Never scroll sideways. On short windows it still scrolls up and down, without a
+        // scrollbar that would eat into the 80 px and push items out.
+        overflowX: 'hidden',
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        scrollbarWidth: 'none',
+        '&::-webkit-scrollbar': { display: 'none' },
+        '& > *': { flexShrink: 0 },
+        // Short screens (phones in landscape): tighter spacing, and the rail scrolls.
+        '@media (max-height: 480px)': { gap: 0, '& .MuiFab-root': { my: 0.5 } },
       }}
     >
       <IconButton aria-label="Open menu" onClick={onMenu}>
@@ -109,34 +113,9 @@ export default function NavRail({ onMenu, wide }) {
           <Add />
         </Fab>
       </Tooltip>
-      {/* Only the destinations scroll, so Menu, New note and Settings stay where they are
-          even when the window is too short and a lower destination is scrolled into view. */}
-      <Box
-        className="rail-list"
-        sx={{
-          flex: '1 1 auto',
-          minHeight: 0,
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 0.5,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          overscrollBehavior: 'contain',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-          '& > *': { flexShrink: 0 },
-          // Soft edges, so an item scrolled half out of view fades instead of being sliced.
-          py: 1,
-          maskImage: 'linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent)',
-        }}
-      >
-        {DESTINATIONS.map(dest)}
-      </Box>
-      <Box sx={{ pt: 0.5, pb: 'calc(16px + env(safe-area-inset-bottom))', width: '100%' }}>
-        {dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}
-      </Box>
+      {DESTINATIONS.map(dest)}
+      <Box sx={{ flex: 1 }} />
+      <Box sx={{ pb: 2, width: '100%' }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
     </Box>
   );
 }
