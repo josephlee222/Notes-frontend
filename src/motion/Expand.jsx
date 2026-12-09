@@ -1,15 +1,16 @@
 import { cloneElement, forwardRef, useRef } from 'react';
 import { Transition } from 'react-transition-group';
 import { useForkRef } from '@mui/material/utils';
-import { RAIL_EXPAND, reducedMotion } from '../motion';
+import { reducedMotion } from './transitions';
+import { TIMING } from './tokens';
 
 /**
- * A Drawer transition that grows the panel out of the navigation rail instead of sliding it in.
- * It only tags the paper with its state (data-rail="exited|entering|entered|exiting"); the paper's
- * styles turn that into a clip-path reveal, so the animation stays on the compositor-friendly path
- * and the look is defined in one place.
+ * A Drawer transition that grows a panel out of the navigation rail instead of sliding it in from the
+ * screen edge. It only tags the paper with its state (data-expand="exited|entering|entered|exiting");
+ * expandSx() turns that into a clip-path reveal, so the look is defined once and stays on the
+ * compositor-friendly path. Use it for anything that opens from the rail: the menu, the Labels panel.
  */
-const RailExpand = forwardRef(function RailExpand(
+const Expand = forwardRef(function Expand(
   // `direction`, `easing` and `timeout` come from Drawer for Slide; they are taken out so they don't reach the DOM.
   { in: inProp, appear = true, children, onEnter, onEntered, onExit, onExited, direction: _direction, easing: _easing, timeout: _timeout, ...other },
   ref,
@@ -21,7 +22,7 @@ const RailExpand = forwardRef(function RailExpand(
       nodeRef={nodeRef}
       in={inProp}
       appear={appear}
-      timeout={reducedMotion() ? 0 : RAIL_EXPAND}
+      timeout={reducedMotion() ? 0 : TIMING.expand}
       onEnter={(appearing) => {
         // Commit the collapsed state before it changes, or the browser skips the transition.
         nodeRef.current?.getBoundingClientRect();
@@ -32,9 +33,9 @@ const RailExpand = forwardRef(function RailExpand(
       onExited={() => onExited?.(nodeRef.current)}
       {...other}
     >
-      {(state) => cloneElement(children, { ref: handleRef, 'data-rail': state })}
+      {(state) => cloneElement(children, { ref: handleRef, 'data-expand': state })}
     </Transition>
   );
 });
 
-export default RailExpand;
+export default Expand;

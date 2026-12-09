@@ -5,10 +5,9 @@ import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import Today from '@mui/icons-material/Today';
-import { useNavigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
-import { navTransition } from '../motion';
+import { DUR, EASE, transition, useMotionNav } from '../motion';
 import { collectTasks, plainText, setDone } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { useShell } from '../components/shell';
@@ -19,7 +18,6 @@ const sameDay = (a, b) => dayKey(a) === dayKey(b);
 
 export default function Calendar() {
   const notes = useNotes();
-  const nav = useNavigate();
   const { toast } = useShell();
   const [month, setMonth] = useState(() => {
     const d = new Date();
@@ -70,8 +68,10 @@ export default function Calendar() {
 
   const today = new Date();
   const sel = index.get(dayKey(day)) || { notes: [], reminders: [], tasks: [] };
-  const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
-  const openTask = (t) => navTransition('open', () => nav(`/note/${t.note.id}`, { state: { note: t.note, focusLine: t.line } }));
+  const motionNav = useMotionNav();
+  // The item grows into its note.
+  const open = (n, from) => motionNav.openNote(n, { from });
+  const openTask = (t, from) => motionNav.openNote(t.note, { from, state: { focusLine: t.line } });
   const tick = async (t, done) => {
     const res = await setDone(t, done);
     if (!res) toast("Couldn't update that note. It may have changed or be view only.");
@@ -84,7 +84,7 @@ export default function Calendar() {
 
   const card = (n, reminder) => (
     <Card key={(reminder ? 'r' : 'n') + n.id}>
-      <CardActionArea onClick={() => open(n)}>
+      <CardActionArea onClick={(e) => open(n, e.currentTarget.parentElement)}>
         <CardContent sx={{ py: 1.25, '&:last-child': { pb: 1.25 } }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {reminder && <AlarmOutlined fontSize="small" sx={{ color: 'primary.main' }} />}
@@ -110,7 +110,7 @@ export default function Calendar() {
           slotProps={{ input: { 'aria-label': t.done ? `Mark "${t.text}" not done` : `Mark "${t.text}" done` } }}
           sx={{ mt: 0.25, '&.Mui-checked': { color: 'accent.main' } }}
         />
-        <CardActionArea onClick={() => openTask(t)} sx={{ py: 1, pr: 1.5, borderRadius: 0 }}>
+        <CardActionArea onClick={(e) => openTask(t, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0 }}>
           <Typography sx={{ overflowWrap: 'anywhere', ...(t.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
             <InlineMarkdown>{t.text}</InlineMarkdown>
           </Typography>
@@ -251,7 +251,7 @@ export default function Calendar() {
                     overflow: 'hidden',
                     bgcolor: isSel ? 'accent.main' : inMonth ? alpha(t.palette.text.primary, t.palette.mode === 'dark' ? 0.06 : 0.035) : 'transparent',
                     color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
-                    transition: 'background-color 150ms',
+                    transition: transition('background-color', DUR.short3, EASE.standard),
                     '&:hover': { bgcolor: isSel ? 'accent.main' : alpha(t.palette.text.primary, 0.08) },
                   })}
                 >
@@ -309,7 +309,7 @@ export default function Calendar() {
                   color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
                   outline: isToday && !isSel ? '2px solid' : 'none',
                   outlineColor: 'primary.main',
-                  transition: 'background-color 150ms',
+                  transition: transition('background-color', DUR.short3, EASE.standard),
                 }}
               >
                 <Typography variant="body2" sx={{ fontWeight: isToday ? 700 : 400 }}>

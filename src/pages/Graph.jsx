@@ -9,12 +9,12 @@ import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import Close from '@mui/icons-material/Close';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
 import { buildGraph, nodeRadius, simulation } from '../graph';
 import { noteColor } from '../notes';
-import { navTransition } from '../motion';
+import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../motion';
 import { useBackToClose } from '../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../labels';
 
@@ -44,7 +44,6 @@ function segmentHitsBox([x1, y1, x2, y2], { l, r, t, b }) {
 
 export default function Graph() {
   const theme = useTheme();
-  const nav = useNavigate();
   const [params] = useSearchParams();
   const notes = useNotes();
   const [showUnlinked, setShowUnlinked] = useState(() => localStorage.getItem('notes.graph.unlinked') === '1');
@@ -244,7 +243,10 @@ export default function Graph() {
     return () => el.removeEventListener('wheel', onWheel);
   });
 
-  const open = (id) => navTransition('open', () => nav(`/note/${id}`));
+  const motionNav = useMotionNav();
+  // The zoom buttons fade in when the graph appears on its own, not on top of a page transition.
+  const controlsEnter = useEnterClass('anim-fade-in');
+  const open = (id) => motionNav.openNote(id);
   const sel = selected && shown.nodes.find((n) => n.id === selected);
   const near = selected ? neighbours.get(selected) || new Set() : null;
   const nodeById = useMemo(() => new Map(shown.nodes.map((n) => [n.id, n])), [shown]);
@@ -473,7 +475,7 @@ export default function Graph() {
                         else setSelected(n.id);
                       }
                     }}
-                    style={{ cursor: 'pointer', outline: 'none', opacity: dim ? 0.25 : 1, transition: 'opacity 150ms' }}
+                    style={{ cursor: 'pointer', outline: 'none', opacity: dim ? 0.25 : 1, transition: transition('opacity', DUR.short3, EASE.standard) }}
                   >
                     {/* A larger invisible target makes small nodes easy to tap. */}
                     <circle cx={p.x} cy={p.y} r={Math.max(r, 24 / view.k)} fill="transparent" />
@@ -514,7 +516,7 @@ export default function Graph() {
           </svg>
         )}
         {(linked || showUnlinked) && !sel && (
-          <Stack spacing={1} className="anim-fade-in" sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+          <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
             {button('Zoom in', <Add />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1.4, v))))}
             {button('Zoom out', <Remove />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1 / 1.4, v))))}
             {button('Fit to screen', <CenterFocusStrongOutlined />, () => ((touched.current = false), fit()))}

@@ -1,0 +1,121 @@
+/*
+ * Page and list transitions (see transitions.js for the kinds) and small enter animations.
+ * Durations and curves are the Material 3 tokens from tokens.js, put on :root by the theme
+ * (--ease-*, --dur-*). Only opacity, transform and clip-path are animated.
+ */
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-medium3);
+  animation-timing-function: var(--ease-emphasized);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-medium2);
+  animation-timing-function: var(--ease-emphasized);
+}
+
+/* The phone top bar stays put; only its contents cross-fade. The rail never moves. */
+::view-transition-group(appbar) { animation-duration: var(--dur-medium1); }
+::view-transition-group(rail),
+::view-transition-old(rail),
+::view-transition-new(rail) { animation: none; }
+::view-transition-new(rail) { opacity: 1; }
+::view-transition-old(rail) { opacity: 0; }
+
+/* Shared axis X: forward / back */
+html[data-vt='forward']::view-transition-old(root) { animation: var(--dur-short3) var(--ease-emphasized-accelerate) both vt-fade-out, var(--dur-medium2) var(--ease-emphasized) both vt-slide-to-left; }
+html[data-vt='forward']::view-transition-new(root) { animation: var(--dur-medium1) var(--ease-emphasized-decelerate) var(--dur-short1) both vt-fade-in, var(--dur-medium2) var(--ease-emphasized) both vt-slide-from-right; }
+html[data-vt='back']::view-transition-old(root) { animation: var(--dur-short3) var(--ease-emphasized-accelerate) both vt-fade-out, var(--dur-medium2) var(--ease-emphasized) both vt-slide-to-right; }
+html[data-vt='back']::view-transition-new(root) { animation: var(--dur-medium1) var(--ease-emphasized-decelerate) var(--dur-short1) both vt-fade-in, var(--dur-medium2) var(--ease-emphasized) both vt-slide-from-left; }
+
+/* Fade through: switching sections */
+html[data-vt='fade']::view-transition-old(root) { animation: 90ms var(--ease-emphasized-accelerate) both vt-fade-out; }
+html[data-vt='fade']::view-transition-new(root) { animation: 210ms var(--ease-emphasized-decelerate) 90ms both vt-fade-in, 210ms var(--ease-emphasized-decelerate) 90ms both vt-scale-in; }
+
+/* Container transform: note card <-> editor. The rest of the page fades. */
+html[data-vt='open']::view-transition-old(root),
+html[data-vt='close']::view-transition-old(root) { animation: var(--dur-short3) var(--ease-emphasized-accelerate) both vt-fade-out; }
+html[data-vt='open']::view-transition-new(root),
+html[data-vt='close']::view-transition-new(root) { animation: var(--dur-medium1) var(--ease-emphasized-decelerate) var(--dur-short2) both vt-fade-in; }
+::view-transition-group(*.note) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-emphasized);
+  border-radius: 16px;
+  overflow: clip;
+}
+::view-transition-image-pair(*.note) { overflow: clip; }
+::view-transition-old(*.note),
+::view-transition-new(*.note) {
+  height: auto;
+  width: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+/* Fade through inside the morph: the card's text leaves before the editor's arrives, so the title never shows twice. */
+html[data-vt='open']::view-transition-old(*.note),
+html[data-vt='close']::view-transition-old(*.note) { animation: 90ms var(--ease-emphasized-accelerate) both vt-fade-out; }
+html[data-vt='open']::view-transition-new(*.note),
+html[data-vt='close']::view-transition-new(*.note) { animation: 200ms var(--ease-emphasized-decelerate) 90ms both vt-fade-in; }
+html[data-vt='list']::view-transition-group(*.note) { animation-duration: var(--dur-medium2); }
+html[data-vt='list']::view-transition-old(*.note) { animation: var(--dur-short2) linear both vt-fade-out; }
+html[data-vt='list']::view-transition-new(*.note) { animation: var(--dur-short4) linear both vt-fade-in; }
+html[data-vt='list']::view-transition-old(root),
+html[data-vt='list']::view-transition-new(root) { animation: none; }
+
+/* List-detail on wide screens: the list and the rail stay, the editor pane moves. */
+html[data-vt='pane-open']::view-transition-old(root) { animation: var(--dur-short2) var(--ease-emphasized-accelerate) both vt-fade-out; }
+html[data-vt='pane-open']::view-transition-new(root) { animation: var(--dur-short4) var(--ease-emphasized-decelerate) var(--dur-short1) both vt-fade-in; }
+html[data-vt='pane-open']::view-transition-new(detail) { animation: var(--dur-medium2) var(--ease-emphasized-decelerate) both vt-fade-in, var(--dur-medium3) var(--ease-emphasized-decelerate) both vt-slide-from-far-right; }
+html[data-vt='pane-close']::view-transition-old(detail) { animation: var(--dur-short4) var(--ease-emphasized-accelerate) both vt-fade-out, var(--dur-short4) var(--ease-emphasized-accelerate) both vt-slide-to-far-right; }
+html[data-vt='pane-close']::view-transition-old(root) { animation: var(--dur-short3) linear both vt-fade-out; }
+html[data-vt='pane-close']::view-transition-new(root) { animation: var(--dur-short4) var(--ease-emphasized-decelerate) var(--dur-short1) both vt-fade-in; }
+html[data-vt='pane-switch']::view-transition-old(root),
+html[data-vt='pane-switch']::view-transition-new(root) { animation: none; }
+html[data-vt='pane-switch']::view-transition-group(detail) { animation: none; }
+html[data-vt='pane-switch']::view-transition-old(detail) { animation: 90ms var(--ease-emphasized-accelerate) both vt-fade-out; }
+html[data-vt='pane-switch']::view-transition-new(detail) { animation: 210ms var(--ease-emphasized-decelerate) 90ms both vt-fade-in, 210ms var(--ease-emphasized-decelerate) 90ms both vt-rise; }
+
+/* A side panel opening: the page slides over as one picture, the panel is revealed from the rail. */
+html[data-vt='panel']::view-transition-old(root),
+html[data-vt='panel']::view-transition-new(root) { animation: none; }
+html[data-vt='panel']::view-transition-group(main) { animation-duration: var(--dur-medium2); }
+html[data-vt='panel']::view-transition-old(main),
+html[data-vt='panel']::view-transition-new(main) { height: 100%; width: auto; object-fit: none; object-position: left top; animation: none; }
+html[data-vt='panel']::view-transition-old(main),
+html[data-vt='panel']::view-transition-old(detail) { opacity: 0; }
+/* The editor pane rides along with the page; drawn as its new self only, so its text never doubles. */
+html[data-vt='panel']::view-transition-old(detail),
+html[data-vt='panel']::view-transition-new(detail) { animation: none; height: 100%; width: auto; object-fit: none; object-position: left top; }
+/* The panel is drawn above the page sliding out from under it. */
+html[data-vt='panel']::view-transition-group(labels-panel) { z-index: 1; }
+html[data-vt='panel']::view-transition-new(labels-panel) { animation: var(--dur-medium4) var(--ease-emphasized-decelerate) both vt-reveal; }
+html[data-vt='panel']::view-transition-old(labels-panel) { animation: var(--dur-short4) var(--ease-emphasized-accelerate) both vt-conceal; }
+
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-scale-in { from { transform: scale(0.94); } }
+@keyframes vt-slide-from-right { from { transform: translateX(30px); } }
+@keyframes vt-slide-to-left { to { transform: translateX(-30px); } }
+@keyframes vt-slide-from-left { from { transform: translateX(-30px); } }
+@keyframes vt-slide-to-right { to { transform: translateX(30px); } }
+@keyframes vt-slide-from-far-right { from { transform: translateX(48px); } }
+@keyframes vt-slide-to-far-right { to { transform: translateX(48px); } }
+@keyframes vt-rise { from { transform: translateY(12px); } }
+@keyframes vt-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vt-conceal { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }
+@keyframes vt-pop-in { from { scale: 0.4; opacity: 0; } }
+@keyframes vt-drop-in { from { translate: 0 -8px; opacity: 0; } }
+
+/* Enter animations for content swapped inside a page (see useEnterClass: never during a page transition). */
+.anim-pop-enter { animation: var(--dur-medium1) var(--ease-emphasized-decelerate) backwards vt-fade-in, var(--dur-medium1) var(--ease-emphasized-decelerate) backwards vt-slide-from-left; }
+.anim-fade-in { animation: var(--dur-short4) var(--ease-standard) backwards vt-fade-in; }
+.anim-rise-in { animation: 260ms var(--ease-emphasized-decelerate) backwards vt-fade-in, 260ms var(--ease-emphasized-decelerate) backwards vt-rise; }
+.anim-pop-in { animation: var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-pop-in; }
+.anim-drop-in { animation: var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-drop-in; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+  .anim-pop-enter, .anim-fade-in, .anim-rise-in, .anim-pop-in, .anim-drop-in { animation: none !important; }
+}

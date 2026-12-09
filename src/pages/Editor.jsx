@@ -45,7 +45,7 @@ import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { getNote } from '../db';
 import { deleteNote, purgeNote, restoreNote, updateNote } from '../notes';
-import { navTransition } from '../motion';
+import { MountOnOpen, noteVtProps, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
@@ -153,6 +153,15 @@ export default function Editor() {
   }, [sideComments, dialog]);
   const pane = usePane();
   const contained = useContained();
+  const motionNav = useMotionNav();
+  // Back to the list: the editor shrinks into the note's card (phones) or the pane slides away.
+  const closeNote = () => motionNav.closeNote(id, location.search);
+  // Entry animations of the body and the tool bar play when they swap (preview <-> edit), not while
+  // the whole page is arriving in a transition.
+  const firstEnter = useEnterClass(true);
+  const [swap, setSwap] = useState({ preview, on: false });
+  if (swap.preview !== preview) setSwap({ preview, on: true });
+  const enter = (cls) => (swap.on || firstEnter ? cls : undefined);
   // Wide editors (about 900px of their own, beside the list when in a pane) get more tools in the bar.
   const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
@@ -447,8 +456,7 @@ export default function Editor() {
     const was = note.archived;
     await updateNote(id, { archived: !was, pinned: was ? note.pinned : false });
     toast(was ? 'Moved back to notes' : 'Archived', { label: 'Undo', onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
-    if (pane) nav(`/${location.search}`);
-    else navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
+    closeNote();
   };
 
   const toggleLock = async (pinReady = false) => {
@@ -545,8 +553,7 @@ export default function Editor() {
     const isNew = !target;
     if (!target) target = await createNote({ title: t.trim() });
     const to = `/note/${target.id}${pane ? location.search : ''}`;
-    if (pane) nav(to, { state: { note: target, isNew } });
-    else navTransition('forward', () => nav(to, { state: { note: target, isNew } }));
+    motionNav.go(to, pane ? 'pane-switch' : 'forward', { state: { note: target, isNew } });
   };
   const backlinks = (() => {
     if (!others || note?.encrypted) return [];
@@ -609,7 +616,7 @@ export default function Editor() {
           return;
         }
         e.preventDefault();
-        flush().then(() => (pane ? nav(`/${location.search}`) : navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })))));
+        flush().then(closeNote);
       } else if (mod && k === 's') {
         e.preventDefault();
         flush().then(() => sync());
@@ -717,13 +724,13 @@ export default function Editor() {
     clearTimeout(saveTimer.current);
     await deleteNote(id);
     toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(id) });
-    if (pane) nav(`/${location.search}`);
-    else navTransition('close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })));
+    closeNote();
   };
 
+  useTransitionHold(!note && !missing);
   if (missing) {
     return (
-      <Page header={<TopBar title="" back />}>
+      <Page header={<TopBar title="" back onBack={closeNote} />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
           <Typography variant="h6">{missing === 'offline' ? "This note isn't on this device yet" : "Can't find this note"}</Typography>
           <Typography variant="body2">
@@ -738,7 +745,7 @@ export default function Editor() {
   }
   if (!note)
     return (
-      <Page header={<TopBar title="" back />}>
+      <Page header={<TopBar title="" back onBack={closeNote} />}>
         <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, pt: 3 }}>
           <Skeleton variant="text" sx={{ fontSize: 32, width: '60%' }} />
           {[90, 75, 85, 40].map((w, i) => (
@@ -750,7 +757,7 @@ export default function Editor() {
 
   if (note.locked && (!unlocked || !decrypted))
     return (
-      <Page header={<TopBar title="" back />}>
+      <Page header={<TopBar title="" back onBack={closeNote} />}>
         {unlocked ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <CircularProgress />
@@ -832,12 +839,12 @@ export default function Editor() {
         flexDirection: 'column',
         bgcolor: tint || 'background.paper',
         transition: 'background-color 250ms linear',
-        ...(pane ? {} : { viewTransitionName: `note-${id}`, viewTransitionClass: 'note' }),
       }}
+      {...(pane ? {} : noteVtProps(id, 'page'))}
     >
       <Page
         header={
-          <TopBar title="" back bg={tint || "background.paper"}>
+          <TopBar title="" back onBack={closeNote} bg={tint || "background.paper"}>
             {!online && (
               <Tooltip title="Offline. Changes are saved on this device and sync when you're back online.">
                 <Box
@@ -863,7 +870,8 @@ export default function Editor() {
                   component="span"
                   sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 600, color: 'success.main', whiteSpace: 'nowrap', minWidth: 0,
                     '&::before': { content: '""', width: 8, height: 8, borderRadius: '50%', bgcolor: 'success.main', animation: 'live-pulse 2s ease-in-out infinite', flexShrink: 0 },
-                    '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } } }}
+                    '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } },
+                    '@media (prefers-reduced-motion: reduce)': { '&::before': { animation: 'none' } } }}
                 >
                   <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>Live</Box>
                   <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
@@ -909,7 +917,7 @@ export default function Editor() {
         footer={
           !preview && (
             <Paper
-              className="anim-rise-in"
+              className={enter('anim-rise-in')}
               square
               elevation={6}
               sx={{
@@ -1018,7 +1026,7 @@ export default function Editor() {
                   toggleLock();
                 }
                 else if (key === 'template') saveAsTemplate();
-                else if (key === 'graph') flush().then(() => navTransition('forward', () => nav(`/graph?focus=${id}`)));
+                else if (key === 'graph') flush().then(() => motionNav.go(`/graph?focus=${id}`, pane ? 'fade' : 'forward'));
                 else {
                   await flush();
                   setDialog(key);
@@ -1057,7 +1065,7 @@ export default function Editor() {
             </Stack>
           )}
           {preview ? (
-            <Box key="preview" className="anim-fade-in" onClick={editAtTap} sx={{ cursor: readOnly ? 'auto' : 'text' }}>
+            <Box key="preview" className={enter('anim-fade-in')} onClick={editAtTap} sx={{ cursor: readOnly ? 'auto' : 'text' }}>
               <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }} data-field="title">
                 {title || 'Untitled'}
               </Typography>
@@ -1070,7 +1078,7 @@ export default function Editor() {
               )}
             </Box>
           ) : (
-            <Stack spacing={1} key="edit" className="anim-fade-in">
+            <Stack spacing={1} key="edit" className={enter('anim-fade-in')}>
               <Box sx={{ position: 'relative' }}>
               {!preview && liveCursors.filter((c) => c.field === 'title').map((c) => (
                 <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
@@ -1150,7 +1158,7 @@ export default function Editor() {
                     label={b.title || 'Untitled'}
                     onClick={async () => {
                       await flush();
-                      navTransition('forward', () => nav(`/note/${b.id}`, { state: { note: b } }));
+                      motionNav.go(`/note/${b.id}${pane ? location.search : ''}`, pane ? 'pane-switch' : 'forward', { state: { note: b } });
                     }}
                   />
                 ))}
@@ -1183,13 +1191,18 @@ export default function Editor() {
         }}
       />
 
+      <MountOnOpen open={dialog === 'labels'}>
       <LabelsDialog open={dialog === 'labels'} note={note} onClose={() => setDialog(null)} onSave={saveMeta} />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'reminder'}>
       <ReminderDialog
         open={dialog === 'reminder'}
         note={note}
         onClose={() => setDialog(null)}
         onSave={(reminder_at) => saveMeta({ reminder_at, reminder_sent: false })}
       />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'share' || dialog === 'people'}>
       <ShareDialog
         open={dialog === 'share' || dialog === 'people'}
         tab={dialog === 'share' ? 'share' : 'people'}
@@ -1207,6 +1220,8 @@ export default function Editor() {
           nav('/', { replace: true });
         }}
       />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'color'}>
       <ColorDialog
         open={dialog === 'color'}
         value={note.color}
@@ -1215,6 +1230,7 @@ export default function Editor() {
         onClose={() => setDialog(null)}
         onSave={(color) => saveMeta({ color })}
       />
+      </MountOnOpen>
       <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
         <LockGate
           title="Enter your PIN to lock this note"
@@ -1230,6 +1246,7 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
+      <MountOnOpen open={dialog === 'comments' && !sideComments}>
       <CommentsPanel
         open={dialog === 'comments' && !sideComments}
         onClose={() => setDialog(null)}
@@ -1237,6 +1254,8 @@ export default function Editor() {
         quote={commentQuote}
         onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
       />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'set-pin'}>
       <SetPinDialog
         open={dialog === 'set-pin'}
         onClose={() => setDialog(null)}
@@ -1245,10 +1264,19 @@ export default function Editor() {
           setTimeout(() => toggleLock(true), 0);
         }}
       />
+      </MountOnOpen>
+      <MountOnOpen open={!!tableEdit}>
       <TableEditor open={!!tableEdit} initial={tableEdit?.rows} onClose={() => setTableEdit(null)} onSave={saveTable} />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'voice'}>
       <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'draw'}>
       <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />
+      </MountOnOpen>
+      <MountOnOpen open={dialog === 'history'}>
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />
+      </MountOnOpen>
 
       <Dialog open={!!lockWarning} onClose={() => setLockWarning(null)} maxWidth="xs">
         <DialogTitle>Lock this shared note?</DialogTitle>

@@ -41,6 +41,7 @@ import { useNotes } from '../hooks';
 import { buildLabelTree, flatten, LABEL_COLORS, isPinned, moveLabelPrefs, removeLabelPrefs, setLabelPrefs, togglePin, useLabelPrefs } from '../labels';
 import { ColorDot, LabelMenu } from './LabelsSection';
 import { useShell } from './shell';
+import { chevronTransition, foldProps, toggleFold } from '../motion';
 
 const INDENT = 14; // px per level, as in the sidebar
 const SORTS = [
@@ -89,6 +90,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
   return (
     <Box
       component="li"
+      {...foldProps(node.key)}
       onDragOver={(e) => {
         if (!canDrop()) return;
         e.preventDefault();
@@ -128,7 +130,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
       <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
         {node.children.length > 0 && (
           <IconButton size="small" aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`} aria-expanded={open} onClick={() => onToggle(node)} sx={{ minWidth: 32, minHeight: 32, color: 'text.secondary' }}>
-            <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+            <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
           </IconButton>
         )}
       </Box>
@@ -346,7 +348,7 @@ export default function EditLabelsDialog({ open, onClose }) {
     const next = new Set(closed);
     if (next.has(n.key)) next.delete(n.key);
     else next.add(n.key);
-    setClosed(next);
+    toggleFold(n.key, !next.has(n.key), () => setClosed(next));
   };
   const create = () => {
     const v = name.trim();

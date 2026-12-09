@@ -28,7 +28,7 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useNavigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
-import { navTransition } from '../motion';
+import { DUR, EASE, chevronTransition, transition, useMotionNav } from '../motion';
 import { useShell } from '../components/shell';
 import { noteColor } from '../notes';
 import FilterListRounded from '@mui/icons-material/FilterListRounded';
@@ -89,6 +89,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
   const dot = noteColor(task.note.color, theme.palette.mode);
   return (
     <Box
+      data-task-row=""
       sx={{
         display: 'flex',
         alignItems: 'flex-start',
@@ -97,7 +98,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
         pr: 0.5,
         py: 0.25,
         borderRadius: '12px',
-        transition: 'opacity .3s',
+        transition: transition('opacity', DUR.medium2, EASE.linear),
         opacity: leaving ? 0.55 : 1,
         '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.04) },
       }}
@@ -109,7 +110,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
         slotProps={{ input: { 'aria-label': `${done ? 'Mark not done' : 'Mark done'}: ${task.text}` } }}
         sx={{ mt: '1px', color: 'text.secondary', '&.Mui-checked': { color: 'accent.main' } }}
       />
-      <ButtonBase onClick={() => onOpen(task)} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
+      <ButtonBase onClick={(e) => onOpen(task, e.currentTarget.closest('[data-task-row]'))} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
         <Typography
           sx={{
             fontSize: 16,
@@ -263,7 +264,9 @@ export default function Tasks() {
     const res = await setDue(task, d);
     if (!res) toast("Couldn't update that note");
   };
-  const openNote = (task) => navTransition('open', () => nav(`/note/${task.note.id}`, { state: { note: task.note, focusLine: task.line } }));
+  const motionNav = useMotionNav();
+  // The task's row grows into its note, which opens at the task's line.
+  const openNote = (task, from) => motionNav.openNote(task.note, { from, state: { focusLine: task.line } });
   const submit = async () => {
     const t = text.trim();
     if (!t) return;
@@ -390,7 +393,7 @@ export default function Tasks() {
           <Box component="section" aria-label="Completed" sx={{ mt: 1 }}>
             <ButtonBase onClick={() => setShowDone(!showDone)} aria-expanded={showDone} sx={{ width: '100%', justifyContent: 'flex-start', borderRadius: '12px', pr: 1 }}>
               {header('Completed', done.length)}
-              <ExpandMoreRounded sx={{ ml: 'auto', mt: 2, color: 'text.secondary', transition: 'transform .2s', transform: showDone ? 'rotate(180deg)' : 'none' }} />
+              <ExpandMoreRounded sx={{ ml: 'auto', mt: 2, color: 'text.secondary', transition: chevronTransition, transform: showDone ? 'rotate(180deg)' : 'none' }} />
             </ButtonBase>
             <Collapse in={showDone} unmountOnExit>
               {done

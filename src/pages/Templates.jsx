@@ -11,18 +11,17 @@ import { CATEGORIES } from './Marketplace';
 import { useTheme } from '@mui/material/styles';
 import Add from '@mui/icons-material/Add';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
-import { useNavigate } from 'react-router-dom';
+
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
 import { createNote, noteColor } from '../notes';
-import { navTransition } from '../motion';
+import { noteVtProps, useMotionNav } from '../motion';
 import Page from '../components/Page';
 
 export default function Templates() {
   const templates = useNotes({ templates: true });
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'browse' ? 'browse' : 'mine';
-  const nav = useNavigate();
   const theme = useTheme();
   const { toast } = useShell();
   const [pub, setPub] = useState(null);
@@ -36,7 +35,8 @@ export default function Templates() {
       toast(e.status === 0 ? 'Publishing needs an internet connection' : e.message);
     }
   };
-  const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+  const motionNav = useMotionNav();
+  const open = (n) => motionNav.openNote(n);
   return (
     <Page
       header={
@@ -72,7 +72,8 @@ export default function Templates() {
             .map((t) => (
               <Card
                 key={t.id}
-                sx={{ viewTransitionName: `note-${t.id}`, viewTransitionClass: 'note', ...(t.color ? { bgcolor: noteColor(t.color, theme.palette.mode), borderColor: 'transparent' } : {}) }}
+                {...noteVtProps(t.id)}
+                sx={{ ...(t.color ? { bgcolor: noteColor(t.color, theme.palette.mode), borderColor: 'transparent' } : {}) }}
               >
                 <CardActionArea onClick={() => open(t)}>
                   <CardContent>
@@ -135,9 +136,10 @@ export default function Templates() {
       <Fab
         color="primary"
         aria-label="New template"
-        onClick={async () => {
+        onClick={async (e) => {
+          const from = e.currentTarget;
           const n = await createNote({ is_template: true });
-          navTransition('open', () => nav(`/note/${n.id}`, { state: { isNew: true, note: n } }));
+          motionNav.openNote(n, { from, state: { isNew: true } });
         }}
         sx={{ position: 'fixed', right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))', width: 64, height: 64 }}
       >

@@ -84,6 +84,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
           height: 16,
           animation: shake ? 'pin-shake 300ms' : 'none',
           '@keyframes pin-shake': { '25%': { transform: 'translateX(-8px)' }, '75%': { transform: 'translateX(8px)' } },
+          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         }}
         aria-label={`${pin.length} digits entered`}
       >

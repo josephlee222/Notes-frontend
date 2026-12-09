@@ -13,7 +13,7 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import { Chip, Skeleton } from '@mui/material';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import { navTransition, reducedMotion } from '../motion';
+import { DUR, EASE, navTransition, noteVtProps, reducedMotion, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
 import { deleteNote, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -116,7 +116,7 @@ function firstImage(md) {
 // Material 3 assist chips for metadata: outlined, with an icon.
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
 
-export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption }) {
+export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption }) {
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
   const openLo = (openLabel || '').toLowerCase();
   const cardLabels = (note.tags || [])
@@ -138,9 +138,30 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
   const drag = useRef(null);
-  const [dx, setDx] = useState(0);
-  const [leaving, setLeaving] = useState(0);
-  const [settling, setSettling] = useState(false);
+  const wrapRef = useRef(null);
+  // Swiping moves the card with direct style writes (no React render per finger move); React state
+  // only changes when the swipe starts, changes side, or ends.
+  const dxRef = useRef(0);
+  const [side, setSide] = useState(0); // 1 pin side, -1 archive side, 0 not swiping
+  const sideRef = useRef(0);
+  const setDx = (x, settle) => {
+    dxRef.current = x;
+    const el = ref.current;
+    if (!el) return;
+    el.style.transition = settle && !reducedMotion() ? transition('transform', DUR.short4, EASE.emphasized) + ', ' + transition('opacity', 180, EASE.linear) : 'none';
+    el.style.transform = x ? `translateX(${x}px)` : '';
+    const w = el.offsetWidth || 200;
+    wrapRef.current?.style.setProperty('--swipe', String(Math.min(1, Math.abs(x) / (w * SWIPE_AT))));
+    const sd = Math.sign(x);
+    if (sd !== sideRef.current && (sd || !settle)) {
+      sideRef.current = sd;
+      setSide(sd);
+    }
+  };
+  const endSwipe = () => {
+    sideRef.current = 0;
+    setSide(0);
+  };
 
   const pressTimer = useRef(null);
   // Set once a long press has selected the card during this press. The click that follows when
@@ -190,7 +211,6 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
       if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) {
         d.active = true;
         d.moved = true;
-        setSettling(false);
         ref.current?.setPointerCapture(e.pointerId);
       } else return;
     }
@@ -201,35 +221,45 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
     const d = drag.current;
     drag.current = null;
     if (!d?.active) return;
-    const w = ref.current?.offsetWidth || 200;
-    setSettling(true);
+    const el = ref.current;
+    const w = el?.offsetWidth || 200;
+    const dx = dxRef.current;
     if (Math.abs(dx) > w * SWIPE_AT) {
+      // Past the threshold: the card leaves the way it was thrown, then the list closes the gap.
       const dir = dx > 0 ? 1 : -1;
-      setLeaving(dir);
-      setDx(dir * (w + 40));
-      setTimeout(() => {
+      setDx(dir * (w + 40), true);
+      if (el) el.style.opacity = '0';
+      const done = () => {
         onSwipe(dir > 0 ? 'pin' : 'archive');
-        setLeaving(0);
-        setSettling(false);
-        setDx(0);
-      }, reducedMotion() ? 0 : 180);
-    } else setDx(0);
+        if (el) {
+          el.style.opacity = '';
+          setDx(0);
+        }
+        endSwipe();
+      };
+      if (reducedMotion() || !el) done();
+      else el.addEventListener('transitionend', done, { once: true });
+    } else {
+      setDx(0, true);
+      el?.addEventListener('transitionend', endSwipe, { once: true });
+    }
     // swallow the click that follows a drag
     const stop = (ev) => {
       ev.stopPropagation();
       ev.preventDefault();
     };
-    ref.current?.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => ref.current?.removeEventListener('click', stop, { capture: true }), 50);
+    el?.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => el?.removeEventListener('click', stop, { capture: true }), 50);
   };
 
-  const progress = Math.min(1, Math.abs(dx) / ((ref.current?.offsetWidth || 200) * SWIPE_AT));
-  const pinSide = dx > 0;
+  const pinSide = side > 0;
+  const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
   return (
-    <Box sx={{ position: 'relative', breakInside: 'avoid', mb: 1.5 }}>
+    <Box ref={wrapRef} sx={{ position: 'relative', breakInside: 'avoid', mb: 1.5 }}>
       {selecting && (
         <Box
+          className="anim-pop-in"
           sx={{
             position: 'absolute',
             // Laid out inside the card's column, then nudged over the corner (a negative top would spill into the previous column).
@@ -254,7 +284,7 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
           {selected && <Check sx={{ fontSize: 16 }} />}
         </Box>
       )}
-      {dx !== 0 && (
+      {side !== 0 && (
         <Box
           aria-hidden
           sx={{
@@ -268,20 +298,21 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
             bgcolor: pinSide ? 'primary.main' : 'grey.700',
             ...(archiveView && pinSide ? { opacity: 0 } : {}),
             color: pinSide ? 'primary.contrastText' : '#fff',
-            opacity: 0.35 + progress * 0.65,
+            opacity: 'calc(0.35 + var(--swipe, 0) * 0.65)',
           }}
         >
           {pinSide ? (
-            note.pinned ? <PushPinOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} /> : <PushPin sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
+            note.pinned ? <PushPinOutlined sx={iconSx} /> : <PushPin sx={iconSx} />
           ) : archiveView ? (
-            <UnarchiveOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
+            <UnarchiveOutlined sx={iconSx} />
           ) : (
-            <ArchiveOutlined sx={{ transform: `scale(${0.8 + progress * 0.4})` }} />
+            <ArchiveOutlined sx={iconSx} />
           )}
         </Box>
       )}
     <Card
       ref={ref}
+      {...noteVtProps(note.id)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -296,11 +327,6 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
         WebkitUserSelect: 'none',
         ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
         ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
-        transform: dx ? `translateX(${dx}px)` : undefined,
-        opacity: leaving ? 0 : 1,
-        transition: settling ? 'transform 200ms cubic-bezier(0.2,0,0,1), opacity 180ms linear' : 'none',
-        viewTransitionName: named ? `note-${note.id}` : undefined,
-        viewTransitionClass: 'note',
         userSelect: 'none',
         WebkitUserSelect: 'none',
       }}
@@ -459,24 +485,40 @@ export function SkeletonGrid() {
   return (
     <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label="Loading notes">
       {heights.map((h, i) => (
-        <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} animation="wave" />
+        <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
       ))}
     </Box>
   );
 }
 
+// The FAB hides while the user scrolls down and comes back on the way up. Only scrolling the user
+// does counts: the list restoring its position when you come back from a note is not a scroll down.
 function useHideOnScroll() {
   const [hidden, setHidden] = useState(false);
   const root = useScroller();
   useEffect(() => {
     let last = scrollYOf(root);
     let ticking = false;
+    // A tap (on Back, say) is not scrolling, so taps and clicks don't count; a fling keeps going for a moment.
+    let input = 0;
+    const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+    const onInput = (e) => {
+      if (e.type === 'keydown' && !SCROLL_KEYS.has(e.key)) return;
+      if (e.type === 'pointermove' && !e.buttons) return;
+      input = performance.now();
+    };
+    const inputEvents = ['wheel', 'touchmove', 'keydown', 'pointermove'];
+    inputEvents.forEach((t) => root.addEventListener(t, onInput, { passive: true }));
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
         const y = scrollYOf(root);
-        if (Math.abs(y - last) > 8) {
+        const byUser = performance.now() - input < 1500;
+        if (!byUser) {
+          last = y;
+          if (y <= 80) setHidden(false);
+        } else if (Math.abs(y - last) > 8) {
           setHidden(y > last && y > 80);
           last = y;
         }
@@ -484,13 +526,16 @@ function useHideOnScroll() {
       });
     };
     root.addEventListener('scroll', onScroll, { passive: true });
-    return () => root.removeEventListener('scroll', onScroll);
+    return () => {
+      root.removeEventListener('scroll', onScroll);
+      inputEvents.forEach((t) => root.removeEventListener(t, onInput));
+    };
   }, [root]);
   return hidden;
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange }) {
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, className }) {
   const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -498,6 +543,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
   return (
     <Box
       component="header"
+      className={className}
       sx={{
         position: 'sticky',
         top: 0,
@@ -506,7 +552,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
         pt: 'calc(8px + env(safe-area-inset-top))',
         pb: 1,
         bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
-        transition: 'background-color 200ms linear',
+        transition: transition('background-color', DUR.short4, EASE.linear),
         viewTransitionName: pane ? 'none' : 'appbar',
       }}
     >
@@ -624,13 +670,15 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes({ animate: true });
+  // Coming back from a note, the card it shrinks into must be on screen before the picture is taken.
+  useTransitionHold(!notes);
+  const motionNav = useMotionNav();
   const { toast } = useShell();
   const fabHidden = useHideOnScroll();
   const fabRef = useRef(null);
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
-  const wideScreen = useMediaQuery('(min-width:840px)');
   const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
   const prefs = useLabelPrefs();
@@ -731,25 +779,12 @@ export default function NotesList({ pane = false, activeId = null }) {
   const newNote = async (fromTemplate) => {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
     const n = await createNote({ ...base, ...(tag ? { tags: addLabel(base.tags || [], tag) } : {}) });
-    // The FAB expands into the new note.
-    if (pane || wideScreen) {
-      nav(`/note/${n.id}${location.search}`, { state: { isNew: true, note: n } });
-      return;
-    }
-    if (fabRef.current && !base.content) {
-      fabRef.current.style.viewTransitionName = `note-${n.id}`;
-      fabRef.current.style.viewTransitionClass = 'note';
-    }
-    navTransition('open', () => nav(`/note/${n.id}`, { state: { isNew: true, note: n } }));
+    // The FAB expands into the new note (a template's note grows from the page instead).
+    motionNav.openNote(n, { search: location.search, state: { isNew: true }, from: !base.content ? fabRef.current : undefined });
   };
 
-  // On wide screens a note opens beside the list (keeping its label or view), so it fades in rather than growing out of the card.
-  const open = (n) =>
-    pane
-      ? nav(`/note/${n.id}${location.search}`, { state: { note: n } })
-      : wideScreen
-        ? navTransition('fade', () => nav(`/note/${n.id}${location.search}`, { state: { note: n } }))
-        : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+  // Phones: the card grows into the editor. Wide screens: the note opens beside the list, keeping its label or view.
+  const open = (n) => motionNav.openNote(n, { search: location.search });
   const searchRef = useRef(null);
   useBackToClose(!!q || hasFilters(filters), () => {
     setQ('');
@@ -781,8 +816,6 @@ export default function NotesList({ pane = false, activeId = null }) {
     }
   };
 
-  // Only the first cards get shared-element names, to keep transitions cheap.
-  const namedIds = new Set(filtered.slice(0, 40).map((n) => n.id));
   const selNotes = () => filtered.filter((n) => selected.has(n.id) && n.permission !== 'view');
   const bulk = async (label, fn, undo) => {
     const list = selNotes();
@@ -865,7 +898,6 @@ export default function NotesList({ pane = false, activeId = null }) {
           q={q.trim()}
           archiveView={archiveView}
           openLabel={tag}
-          named={namedIds.has(n.id)}
           selecting={selecting}
           selected={selected.has(n.id)}
           active={activeId === n.id}
@@ -878,8 +910,12 @@ export default function NotesList({ pane = false, activeId = null }) {
     </Box>
   );
 
+  // The contextual bar and the search bar fade into each other (Material 3 contextual top app bar).
+  const [selState, setSelState] = useState({ selecting, left: false });
+  if (selState.selecting !== selecting) setSelState({ selecting, left: selState.left || !selecting });
+  const tipEnter = useEnterClass('anim-fade-in');
   const selectionBar = selecting && (
-    <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
+    <AppBar position="sticky" className="anim-fade-in" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
       <Toolbar>
         <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
           <Close />
@@ -961,6 +997,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
               onClearTitle={() => navTransition('fade', () => nav('/'))}
               onFocusChange={setSearchFocus}
+              className={selState.left ? 'anim-fade-in' : undefined}
             />
           )}
         </>
@@ -1000,7 +1037,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           <Card
             variant="outlined"
             role="note"
-            className="anim-fade-in"
+            className={tipEnter}
             sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderColor: 'transparent' }}
           >
             <TouchAppOutlined />
@@ -1095,7 +1132,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           height: 64,
           transform: fabHidden || selecting ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',
           opacity: fabHidden || selecting ? 0 : 1,
-          transition: 'transform 250ms cubic-bezier(0.2,0,0,1), opacity 200ms linear',
+          transition: `${transition('transform', DUR.medium1, EASE.emphasized)}, ${transition('opacity', DUR.short4, EASE.linear)}`,
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}
       >

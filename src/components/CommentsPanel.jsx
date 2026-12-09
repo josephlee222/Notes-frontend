@@ -18,6 +18,7 @@ import { useOnline } from '../hooks';
 import { useShell } from './shell';
 import { useBackToClose } from '../backstack';
 import { dateTime, dateOnly } from '../format';
+import { chevronTransition } from '../motion';
 
 const POLL_MS = 10000;
 
@@ -284,7 +285,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
         </Box>
         {resolved.length > 0 && (
           <>
-            <Button color="inherit" onClick={() => setShowResolved(!showResolved)} startIcon={<ExpandMore sx={{ transform: showResolved ? 'none' : 'rotate(-90deg)', transition: 'transform .2s' }} />} sx={{ color: 'text.secondary', my: 1, ml: -1 }} aria-expanded={showResolved}>
+            <Button color="inherit" onClick={() => setShowResolved(!showResolved)} startIcon={<ExpandMore sx={{ transform: showResolved ? 'none' : 'rotate(-90deg)', transition: chevronTransition }} />} sx={{ color: 'text.secondary', my: 1, ml: -1 }} aria-expanded={showResolved}>
               {resolved.length} resolved
             </Button>
             <Collapse in={showResolved}>

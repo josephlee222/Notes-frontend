@@ -16,6 +16,7 @@ import { attachmentsIn } from './Attachment';
 import { NOTE_COLORS, noteColor } from '../notes';
 import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
 import { ColorDot } from './LabelsSection';
+import { chevronTransition, foldProps, toggleFold } from '../motion';
 
 export const NO_FILTERS = { label: null, color: null, checklist: false, todo: false, image: false, files: false, reminder: false };
 export const hasFilters = (f) => !!(f.label || f.color || f.checklist || f.todo || f.image || f.files || f.reminder);
@@ -60,13 +61,12 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
     return k;
   }, [tree, query]);
   const rows = flatten(tree.roots, sort, (n) => (keep ? true : openKeys.has(n.key))).filter((n) => !keep || keep.has(n.key));
-  const flip = (key) =>
-    setOpenKeys((s) => {
-      const n = new Set(s);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
+  const flip = (key) => {
+    const n = new Set(openKeys);
+    if (n.has(key)) n.delete(key);
+    else n.add(key);
+    toggleFold(key, n.has(key), () => setOpenKeys(n));
+  };
   return (
     <Popover
       anchorEl={anchor}
@@ -87,7 +87,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
           const own = LABEL_COLORS[colors?.[n.key]];
           const isOpen = keep ? true : openKeys.has(n.key);
           return (
-            <Box key={n.key} sx={{ position: 'relative' }}>
+            <Box key={n.key} {...foldProps(n.key)} sx={{ position: 'relative' }}>
               <ListItemButton
                 selected={value?.toLowerCase() === n.key}
                 onClick={() => onPick(n.path)}
@@ -110,7 +110,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
                   onClick={() => flip(n.key)}
                   sx={{ position: 'absolute', top: 4, left: 4 + n.depth * 14, color: 'text.secondary' }}
                 >
-                  <ChevronRight sx={{ fontSize: 20, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+                  <ChevronRight sx={{ fontSize: 20, transform: isOpen ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
                 </IconButton>
               )}
             </Box>
