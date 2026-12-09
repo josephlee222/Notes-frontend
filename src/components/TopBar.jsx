@@ -21,7 +21,9 @@ export function useScrolled() {
   return scrolled;
 }
 
-export default function TopBar({ title, back, children, bg }) {
+// `back` shows a back arrow (or a close button in the editor pane); `onBack` replaces what it does,
+// so a page can pick its own transition back (the editor shrinks into its card).
+export default function TopBar({ title, back, onBack, children, bg }) {
   const nav = useNavigate();
   const { openDrawer, rail } = useShell();
   const pane = usePane();
@@ -38,11 +40,11 @@ export default function TopBar({ title, back, children, bg }) {
     >
       <Toolbar>
         {back && pane ? (
-          <IconButton edge="start" color="inherit" aria-label="Close note" onClick={() => nav(`/${location.search}`)}>
+          <IconButton edge="start" color="inherit" aria-label="Close note" onClick={onBack || (() => nav(`/${location.search}`))}>
             <Close />
           </IconButton>
         ) : back ? (
-          <IconButton edge="start" color="inherit" aria-label="Back" onClick={() => navTransition(back === 'axis' ? 'back' : 'close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true })))}>
+          <IconButton edge="start" color="inherit" aria-label="Back" onClick={onBack || (() => navTransition(back === 'axis' ? 'back' : 'close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true }))))}>
             <ArrowBack />
           </IconButton>
         ) : rail ? null : (

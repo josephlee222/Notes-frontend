@@ -5,6 +5,7 @@ import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { usePref } from '../prefs';
 import { CursorLayer, flashSx } from './MarkdownField';
+import { chevronTransition } from '../motion';
 
 const TASK = /^(\s*)[-*+]\s+\[( |x|X)\]\s?(.*)$/;
 
@@ -232,7 +233,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             aria-expanded={showTicked}
             sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 48, px: 1.5, borderRadius: '24px', color: 'text.secondary', typography: 'body2', fontWeight: 500 }}
           >
-            <ExpandMore sx={{ transition: 'transform .2s', transform: showTicked ? 'none' : 'rotate(-90deg)' }} />
+            <ExpandMore sx={{ transition: chevronTransition, transform: showTicked ? 'none' : 'rotate(-90deg)' }} />
             {ticked.length} ticked item{ticked.length > 1 ? 's' : ''}
           </ButtonBase>
           <Collapse in={showTicked}>{ticked.map(row)}</Collapse>

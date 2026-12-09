@@ -1,5 +1,6 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
+import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 
 // Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
 // focus rings and selected tabs use a dark amber that passes WCAG contrast on light surfaces.
@@ -26,7 +27,12 @@ export function buildTheme(mode, reduced = false) {
       grey,
     },
     shape: { borderRadius: 16 },
-    ...(reduced ? { transitions: { create: () => 'none' } } : {}),
+    // MUI's own transitions (Drawer, Menu, Dialog, Collapse, Snackbar, ripples) use the Material 3 tokens.
+    transitions: {
+      easing: { easeInOut: EASE.emphasized, easeOut: EASE.emphasizedDecelerate, easeIn: EASE.emphasizedAccelerate, sharp: EASE.standardAccelerate },
+      duration: { shortest: DUR.short3, shorter: DUR.short4, short: DUR.medium1, standard: DUR.medium2, complex: DUR.medium3, enteringScreen: TIMING.drawer.enter, leavingScreen: TIMING.drawer.exit },
+      ...(reduced ? { create: () => 'none' } : {}),
+    },
     typography: {
       fontFamily: 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
       button: { textTransform: 'none', fontWeight: 600, letterSpacing: 0.2 },
@@ -34,6 +40,7 @@ export function buildTheme(mode, reduced = false) {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          ':root': cssVars,
           html: { backgroundColor: dark ? '#1c1c1c' : grey[100] },
           // Scrollbars: see overlayScrollbars.js (thin bars drawn over the content on computers).
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
@@ -42,7 +49,7 @@ export function buildTheme(mode, reduced = false) {
       MuiAppBar: {
         defaultProps: { elevation: 0, color: 'default' },
         styleOverrides: {
-          root: { backgroundColor: surface, color: dark ? '#fff' : 'rgba(0,0,0,0.87)', transition: 'background-color 200ms linear' },
+          root: { backgroundColor: surface, color: dark ? '#fff' : 'rgba(0,0,0,0.87)', transition: `background-color ${DUR.short4}ms linear` },
         },
       },
       // Android and Material ask for 48 px touch targets.
@@ -71,6 +78,18 @@ export function buildTheme(mode, reduced = false) {
           }),
         },
       },
+      // Timings per surface, from the motion tokens (reduced motion: instant).
+      MuiDrawer: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.drawer }, styleOverrides: { paper: { borderTopRightRadius: 16, borderBottomRightRadius: 16 } } },
+      // Full-screen dialogs on phones are square pages with the app background; floating ones keep 28 px corners.
+      MuiDialog: {
+        defaultProps: { transitionDuration: reduced ? 0 : TIMING.dialog },
+        styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default, backgroundImage: 'none' } : {}) }) },
+      },
+      MuiMenu: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
+      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
+      MuiSnackbar: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.snackbar } },
+      MuiCollapse: { defaultProps: { timeout: reduced ? 0 : TIMING.fold } },
+      MuiSkeleton: { defaultProps: { animation: reduced ? 'pulse' : 'wave' } },
       MuiSnackbarContent: { styleOverrides: { action: { '& .MuiButton-root': { color: amber[400] } } } },
       MuiCard: {
         defaultProps: { elevation: 0 },
@@ -78,13 +97,9 @@ export function buildTheme(mode, reduced = false) {
           root: { border: `1px solid ${dark ? grey[800] : grey[300]}`, borderRadius: 16 },
         },
       },
-      // Full-screen dialogs on phones are square pages; floating ones keep the 28 px Material 3 corners.
-      // Full-screen dialogs are pages, so they take the app background, not the raised dialog grey.
-      MuiDialog: { styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default, backgroundImage: 'none' } : {}) }) } },
       MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
-      MuiDrawer: { styleOverrides: { paper: { borderTopRightRadius: 16, borderBottomRightRadius: 16 } } },
       MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },
     },
   });

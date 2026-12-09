@@ -1,5 +1,5 @@
 import './backstack';
-import './motion.css';
+import './motion/motion.css';
 import './viewport.css';
 import { installOverlayScrollbars } from './overlayScrollbars';
 import '@fontsource/roboto/400.css';

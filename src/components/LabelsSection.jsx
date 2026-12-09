@@ -29,6 +29,7 @@ import {
   togglePin,
   useLabelPrefs,
 } from '../labels';
+import { chevronTransition, foldProps, toggleFold } from '../motion';
 
 const ROW = 44;
 const INDENT = 14;
@@ -152,13 +153,13 @@ function useLongPress(onLong) {
   };
 }
 
-function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, color, title, showCount = true }) {
+function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, color, title, showCount = true, inTree = false }) {
   const press = useLongPress((el) => onMenu(el, node.path));
   const hasKids = node.children.length > 0 && onToggle;
   return (
     // The chevron sits inside the row's highlight but is its own button, laid over the row's
     // left padding (a button can't hold another button).
-    <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', pl: 0.5 + depth * (INDENT / 8) }}>
+    <Box {...(inTree ? foldProps(node.key) : {})} sx={{ position: 'relative', display: 'flex', alignItems: 'center', pl: 0.5 + depth * (INDENT / 8) }}>
       {/* Thin guide lines show which parent a nested label sits in. */}
       {Array.from({ length: depth }, (_, d) => (
         <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 4 + 16 + d * INDENT, width: '1px', bgcolor: 'divider' }} />
@@ -207,7 +208,7 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
           onClick={() => onToggle(node)}
           sx={{ position: 'absolute', left: 4 + depth * INDENT, top: '50%', transform: 'translateY(-50%)', minWidth: 32, minHeight: 32, color: selected ? 'inherit' : 'text.secondary', zIndex: 1 }}
         >
-          <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+          <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
         </IconButton>
       )}
     </Box>
@@ -248,7 +249,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
       // Closing the branch that holds the open label would hide it, so it stays open.
       if (forced.has(n.key)) return;
     } else next.add(n.key);
-    setOpenSet(next);
+    toggleFold(n.key, next.has(n.key), () => setOpenSet(next));
     saveOpenLabels(next);
   };
   // In the list only a label's own colour shows; chips on cards also take a parent's colour.
@@ -339,7 +340,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
         )
       ) : (
         <>
-          {flatten(shownRoots, sort, isOpen).map((n) => row(n))}
+          {flatten(shownRoots, sort, isOpen).map((n) => row(n, { inTree: true }))}
           {collapsible && (
             <ListItemButton
               sx={{ minHeight: ROW, pl: 0.5, color: 'primary.dark' }}

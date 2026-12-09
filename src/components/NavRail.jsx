@@ -8,7 +8,7 @@ import { useNotes } from '../hooks';
 import { useAuth } from '../AuthContext';
 import LabelsSection from './LabelsSection';
 import EditLabelsDialog from './EditLabelsDialog';
-import { navTransition } from '../motion';
+import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transition } from '../motion';
 import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 
 export const RAIL_WIDTH = 80;
@@ -51,7 +51,11 @@ export default function NavRail({ onMenu, menuOpen }) {
   const docked = useLabelsPanel();
   const [floating, setFloating] = useState(false);
   const labels = dock ? docked : floating;
-  const setLabels = dock ? setDocked : setFloating;
+  // The docked panel pushes the page over: one view transition moves the page as a picture and
+  // reveals the panel from the rail, instead of relaying out the page on every frame.
+  const setLabels = dock
+    ? (v) => v !== panelOpen && layoutTransition('panel', () => setDocked(v), [['main', '#app-main'], ['labels-panel', '#labels-panel']])
+    : setFloating;
   const [editLabels, setEditLabels] = useState(false);
   const inLabel = new URLSearchParams(loc.search).has('tag');
   // Taking Labels off the rail also closes its panel, which would otherwise have no close button.
@@ -103,7 +107,11 @@ export default function NavRail({ onMenu, menuOpen }) {
     const button = (
       <ButtonBase
         key={d.id}
-        onClick={() => (isLabels ? setLabels(!labels) : (!dock && setLabels(false), nav(d.to)))}
+        onClick={() => {
+          if (isLabels) return setLabels(!labels);
+          if (!dock) setLabels(false);
+          if (!isHere(loc, d.to)) navTransition('fade', () => nav(d.to));
+        }}
         aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}
         aria-label={count ? `${d.label}, ${count} note${count > 1 ? 's' : ''}` : d.label}
@@ -128,17 +136,19 @@ export default function NavRail({ onMenu, menuOpen }) {
             alignItems: 'center',
             justifyContent: 'center',
             color: on ? 'primaryContainer.contrastText' : 'text.secondary',
-            transition: 'color 150ms linear',
+            transition: transition('color', DUR.short3, EASE.linear),
             // Active indicator: grows out from the icon's centre (Material 3), instead of popping in.
             '&::before, &::after': { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit' },
             '&::before': {
               bgcolor: 'primaryContainer.main',
               opacity: on ? 1 : 0,
               transform: on ? 'none' : 'scaleX(0.4)',
-              transition: on ? 'transform 350ms cubic-bezier(0.05,0.7,0.1,1), opacity 100ms linear' : 'transform 150ms cubic-bezier(0.3,0,0.8,0.15), opacity 150ms linear',
+              transition: on
+                ? `${transition('transform', DUR.medium3, EASE.emphasizedDecelerate)}, ${transition('opacity', DUR.short2, EASE.linear)}`
+                : `${transition('transform', DUR.short3, EASE.emphasizedAccelerate)}, ${transition('opacity', DUR.short3, EASE.linear)}`,
             },
             // Hover and focus state layer, on the pill only.
-            '&::after': { bgcolor: 'action.hover', opacity: 0, transition: 'opacity 150ms linear' },
+            '&::after': { bgcolor: 'action.hover', opacity: 0, transition: transition('opacity', DUR.short3, EASE.linear) },
             '& > *': { position: 'relative', zIndex: 1 },
             '@media (prefers-reduced-motion: reduce)': { '&::before': { transition: 'none' } },
           }}
@@ -152,7 +162,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           )}
         </Box>
         {!compact && (
-          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: 'color 150ms linear', maxWidth: 72 }} noWrap>
+          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 72 }} noWrap>
             {d.short || d.label}
           </Typography>
         )}
@@ -180,6 +190,8 @@ export default function NavRail({ onMenu, menuOpen }) {
         '@media (display-mode: standalone)': { bottom: 'auto', height: 'var(--app-h)' },
         width: RAIL_WIDTH,
         zIndex: 1100,
+        // Stays still while pages change (see motion.css).
+        viewTransitionName: 'rail',
         bgcolor: 'surface.main',
         borderRight: 1,
         borderColor: 'divider',
@@ -216,6 +228,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         labels && (
           <Box
             component="aside"
+            id="labels-panel"
             sx={{
               position: 'fixed',
               left: RAIL_WIDTH,
@@ -238,9 +251,11 @@ export default function NavRail({ onMenu, menuOpen }) {
         <Drawer
           open={labels}
           onClose={() => setLabels(false)}
-          // The panel and its dimmed backdrop start right of the rail, so the rail stays usable.
+          // The panel and its dimmed backdrop start right of the rail, so the rail stays usable,
+          // and the panel unfolds from the rail's edge rather than sliding in across it.
           sx={{ left: RAIL_WIDTH, '& .MuiDrawer-paper': { left: RAIL_WIDTH, width: 320, maxWidth: `calc(100vw - ${RAIL_WIDTH}px)`, pt: 'env(safe-area-inset-top)' } }}
-          slotProps={{ backdrop: { sx: { left: RAIL_WIDTH } } }}
+          slots={{ transition: Expand }}
+          slotProps={{ backdrop: { sx: { left: RAIL_WIDTH } }, paper: { sx: expandSx() } }}
         >
           {panel}
         </Drawer>

@@ -1,0 +1,269 @@
+import { flushSync } from 'react-dom';
+
+/**
+ * Page and list transitions, built on the View Transitions API.
+ *
+ * Kinds (the CSS for each lives in motion.css, keyed on html[data-vt=<kind>]):
+ *   open / close            container transform: a note card (or row, or the FAB) grows into the editor and back
+ *   forward / back          shared axis X: deeper into a hierarchy and back out
+ *   fade                    fade through: switching between top-level sections
+ *   pane-open / pane-close  list-detail on wide screens: the editor pane slides in beside the list, or out
+ *   pane-switch             list-detail: only the editor pane fades through to another note
+ *   panel                   a side panel opening beside the page (the docked Labels panel)
+ *   list                    cards moving inside a list (insert, remove, reorder)
+ *
+ * Only elements that take part get a view-transition-name, and only for that transition, so the
+ * browser never snapshots dozens of cards it doesn't move. Static names exist for three elements
+ * that must stay put or move on their own: the rail, the phone top bar and the editor pane.
+ */
+
+const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const reducedMotion = () => !!mq?.matches;
+// Small in-page animations (Web Animations API): everywhere unless the user asked for less motion.
+export const canAnimate = () => typeof Element !== 'undefined' && !!Element.prototype.animate && !reducedMotion();
+export const canTransition = () => typeof document !== 'undefined' && !!document.startViewTransition && !reducedMotion();
+
+// Longest wait for the new page before the browser takes its picture, so a slow page can't hang a tap.
+const MAX_WAIT = 400;
+const MAX_HOLD = 300;
+
+let active = 0;
+export const transitionActive = () => active > 0;
+
+// ---- Waiting for the new page ----
+
+let pendingLocation = null;
+const here = () => ({ path: location.pathname, idx: history.state?.idx ?? 0, key: history.state?.key ?? 'default' });
+let current = typeof location !== 'undefined' ? here() : { path: '/', idx: 0, key: 'default' };
+
+// Scroll positions per history entry, put back as soon as a page comes back (before the transition
+// takes its picture), so a closing note finds its card where it was and the list doesn't jump later.
+// Pages scroll the window on phones and their own body in the rail layout (see Page.jsx).
+const scrolls = new Map(); // history key -> { window, page }
+const pageBody = () => document.querySelector('#page-scroll [data-page-body]');
+if (typeof window !== 'undefined') {
+  history.scrollRestoration = 'manual';
+  document.addEventListener(
+    'scroll',
+    (e) => {
+      const t = e.target;
+      const which = t === document ? 'window' : t.matches?.('#page-scroll [data-page-body]') ? 'page' : null;
+      if (!which) return;
+      const y = which === 'window' ? window.scrollY : t.scrollTop;
+      scrolls.set(current.key, { ...scrolls.get(current.key), [which]: y });
+    },
+    { capture: true, passive: true },
+  );
+}
+function restoreScroll(key) {
+  const s = scrolls.get(key);
+  if (!s) return;
+  if (s.window != null) window.scrollTo(0, s.window);
+  const body = pageBody();
+  if (s.page != null && body) body.scrollTop = s.page;
+}
+
+/** Called by the shell once a new route has been committed to the DOM (from a layout effect). */
+export function notifyLocationChanged(pop = false) {
+  current = here();
+  if (pop) restoreScroll(current.key);
+  const r = pendingLocation;
+  pendingLocation = null;
+  r?.();
+}
+
+// A page whose content isn't on screen yet on its first render (data still loading) holds the
+// transition, so the browser doesn't capture an empty page. Holds end on their own after MAX_HOLD.
+let holds = 0;
+let holdWaiters = [];
+export function holdTransition() {
+  if (!active) return () => {};
+  holds++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    holds--;
+    if (!holds) holdWaiters.splice(0).forEach((r) => r());
+  };
+}
+const settled = () =>
+  holds
+    ? new Promise((resolve) => {
+        holdWaiters.push(resolve);
+        setTimeout(resolve, MAX_HOLD);
+      })
+    : Promise.resolve();
+
+// ---- Shared elements ----
+
+// Cards and pages that can morph into each other carry these attributes (see noteVtProps).
+const NOTE = 'data-vt-note';
+const ROLE = 'data-vt-role';
+/** Props for an element that stands for a note: role 'card' in lists, 'page' for the editor. */
+export const noteVtProps = (id, role = 'card') => ({ [NOTE]: id, [ROLE]: role });
+
+const named = new Set();
+function setName(el, name, cls) {
+  if (!el) return;
+  el.style.viewTransitionName = name;
+  if (cls) el.style.viewTransitionClass = cls;
+  named.add(el);
+}
+function clearNames() {
+  for (const el of named) {
+    el.style.viewTransitionName = '';
+    el.style.viewTransitionClass = '';
+  }
+  named.clear();
+}
+const onScreen = (el) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+};
+const findNote = (id, role) =>
+  id == null ? null : [...document.querySelectorAll(`[${NOTE}="${CSS.escape(String(id))}"][${ROLE}="${role}"]`)].find(onScreen) || null;
+
+// Each kind's shared element: where it starts (old page) and where it ends (new page).
+const ROLES = { open: ['card', 'page'], close: ['page', 'card'] };
+
+// ---- Running a transition ----
+
+function run(kind, update) {
+  const root = document.documentElement;
+  root.dataset.vt = kind;
+  active++;
+  const vt = document.startViewTransition(update);
+  vt.ready.catch(() => {});
+  vt.finished.catch(() => {}).finally(() => {
+    clearNames();
+    active--;
+    if (!active) delete root.dataset.vt;
+  });
+  return vt;
+}
+
+/**
+ * Run a navigation inside a view transition.
+ * opts.note: the note id whose card and editor morph into each other (open / close)
+ * opts.from: the element to grow from instead of the note's card (a task row, the FAB)
+ */
+export function navTransition(kind, navigate, opts = {}) {
+  if (!canTransition() || active) {
+    navigate();
+    return;
+  }
+  const [fromRole, toRole] = ROLES[kind] || [];
+  if (opts.note != null && fromRole) setName(opts.from || findNote(opts.note, fromRole), 'shared-note', 'note');
+  run(
+    kind,
+    () =>
+      new Promise((resolve) => {
+        // The old page has been captured: its names are no longer needed, and the new page reuses them.
+        clearNames();
+        pendingLocation = () =>
+          settled().then(() => {
+            if (opts.note != null && toRole) setName(findNote(opts.note, toRole), 'shared-note', 'note');
+            resolve();
+          });
+        navigate();
+        setTimeout(resolve, MAX_WAIT); // never hang if the route didn't change
+      }),
+  );
+}
+
+// Cards on screen get their own names so the browser can move each one to its new place.
+function nameCards() {
+  let n = 0;
+  for (const el of document.querySelectorAll(`[${ROLE}="card"]`)) {
+    if (n >= 40) break;
+    if (!el.style.viewTransitionName && onScreen(el)) {
+      setName(el, `note-${el.getAttribute(NOTE)}`, 'note');
+      n++;
+    }
+  }
+}
+
+/** Animate a synchronous React state change in a list of cards (insert, remove, reorder). */
+export function listTransition(update) {
+  if (!canTransition() || active || document.visibilityState !== 'visible') {
+    update();
+    return;
+  }
+  nameCards();
+  run('list', () => {
+    flushSync(update);
+    nameCards();
+  });
+}
+
+/**
+ * Animate a layout change (a side panel opening) as one move instead of relaying out every frame.
+ * names: [[view-transition-name, selector]] given to those elements before and after the change.
+ */
+export function layoutTransition(kind, update, names = []) {
+  if (!canTransition() || active) {
+    update();
+    return;
+  }
+  const nameAll = () => names.forEach(([n, sel]) => setName(document.querySelector(sel), n));
+  nameAll();
+  run(kind, () => {
+    flushSync(update);
+    clearNames();
+    nameAll();
+  });
+}
+
+// ---- System back and forward ----
+
+// The app tells us how a path is laid out (list and editor side by side or not), see App.
+let isSplit = () => false;
+export function configureTransitions(opts) {
+  if (opts.isSplit) isSplit = opts.isSplit;
+}
+
+const noteId = (path) => (path.startsWith('/note/') ? decodeURIComponent(path.slice(6)) : null);
+
+// Which transition a history step gets, from where we are to where history went.
+export function kindFor(from, to, back) {
+  const a = isSplit(from);
+  const b = isSplit(to);
+  if (a && b) return { kind: 'pane-switch' };
+  if (!a && b) return { kind: 'pane-open' };
+  if (a && !b) return { kind: to === '/' ? 'pane-close' : 'fade' };
+  const fromNote = noteId(from);
+  const toNote = noteId(to);
+  if (fromNote && !toNote) return { kind: 'close', opts: { note: fromNote } };
+  if (!fromNote && toNote) return { kind: 'open', opts: { note: toNote } };
+  return { kind: back ? 'back' : 'forward' };
+}
+
+const replayed = new WeakSet();
+let uaTransition = false;
+/** True when the browser itself animated the last history step (iOS edge swipe). */
+export const browserAnimatedLastPop = () => uaTransition;
+
+// The back gesture and browser buttons get the same motion as the on-screen Back button. This listener
+// runs after backstack.js (overlays) and before React Router: it holds the pop, starts the transition
+// once the old page is captured, then hands the same pop to the router.
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', (e) => {
+    if (replayed.has(e)) return;
+    uaTransition = !!e.hasUAVisualTransition;
+    const to = location.pathname;
+    if (uaTransition || !canTransition() || active || to === current.path) return;
+    const idx = history.state?.idx ?? 0;
+    const { kind, opts } = kindFor(current.path, to, idx < current.idx);
+    e.stopImmediatePropagation();
+    navTransition(
+      kind,
+      () => {
+        const again = new PopStateEvent('popstate', { state: history.state });
+        replayed.add(again);
+        window.dispatchEvent(again);
+      },
+      opts,
+    );
+  });
+}

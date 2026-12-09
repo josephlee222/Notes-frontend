@@ -8,45 +8,25 @@ import SyncProblemOutlined from '@mui/icons-material/SyncProblemOutlined';
 import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
-import { navTransition, RAIL_EXPAND } from '../motion';
+import { Expand, expandSx, navTransition, TIMING } from '../motion';
 import { useAuth } from '../AuthContext';
 import { useSyncSummary } from './SyncIndicator';
 import EditLabelsDialog from './EditLabelsDialog';
 import LabelsSection from './LabelsSection';
-import RailExpand from './RailExpand';
 import { isHere, navIcon, navItemsFor, useNewNote } from './navItems';
 import { RAIL_WIDTH } from './NavRail';
 
 const MENU_WIDTH = 300;
-const EMPHASIZED_DECEL = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
-const EMPHASIZED_ACCEL = 'cubic-bezier(0.3, 0, 0.8, 0.15)';
 
 // With a rail, the menu grows out of it (Material 3 expanded navigation rail): the panel is
 // revealed from the rail's 80 px outwards, icons stay put in the rail's column and the labels
 // fade in beside them. Without a rail (phones) it is a modal drawer sliding in from the edge.
-const expandSx = {
-  '&[data-rail]': {
-    clipPath: `inset(0 calc(100% - ${RAIL_WIDTH}px) 0 0 round 0)`,
-    bgcolor: 'surface.main',
-    // No elevation tint in dark mode: the panel is a surface colour, and the shadow sets it apart.
-    backgroundImage: 'none',
-    boxShadow: 'none',
-    transition: `clip-path ${RAIL_EXPAND.exit}ms ${EMPHASIZED_ACCEL}, background-color ${RAIL_EXPAND.exit}ms linear, box-shadow ${RAIL_EXPAND.exit}ms linear`,
-  },
-  '&[data-rail=entering], &[data-rail=entered]': {
-    clipPath: 'inset(0 0 0 0 round 0 16px 16px 0)',
-    bgcolor: 'surface.scrolled',
-    boxShadow: 8,
-    transition: `clip-path ${RAIL_EXPAND.enter}ms ${EMPHASIZED_DECEL}, background-color 150ms linear, box-shadow ${RAIL_EXPAND.enter}ms linear`,
-  },
-  // Text in the menu fades and slides in after the panel starts to open, and leaves first.
-  '& .menu-text': { opacity: 0, transform: 'translateX(-8px)', transition: `opacity 100ms linear, transform ${RAIL_EXPAND.exit}ms ${EMPHASIZED_ACCEL}` },
-  '&[data-rail=entering] .menu-text, &[data-rail=entered] .menu-text': {
-    opacity: 1,
-    transform: 'none',
-    transition: `opacity 200ms linear 100ms, transform ${RAIL_EXPAND.enter}ms ${EMPHASIZED_DECEL}`,
-  },
-  '@media (prefers-reduced-motion: reduce)': { '&, & .menu-text': { transition: 'none !important' } },
+const railSx = {
+  bgcolor: 'surface.main',
+  // No elevation tint in dark mode: the panel is a surface colour.
+  backgroundImage: 'none',
+  boxShadow: 'none',
+  ...expandSx({ keep: RAIL_WIDTH, open: { bgcolor: 'surface.scrolled' } }),
 };
 
 /**
@@ -71,8 +51,10 @@ export default function NavMenu({ open, onClose, rail }) {
   const go = (p) => {
     onClose();
     if (p === loc.pathname + loc.search) return;
-    // Let the menu start closing, then fade through to the new section.
-    setTimeout(() => navTransition('fade', () => nav(p)), rail ? RAIL_EXPAND.exit : 220);
+    // Phones: the drawer fades out with the old page. With a rail, the menu folds back into the rail
+    // first, so the rail (which stays still during page changes) never shows half a menu.
+    if (rail) setTimeout(() => navTransition('fade', () => nav(p)), TIMING.expand.exit);
+    else navTransition('fade', () => nav(p));
   };
   const item = (i) => {
     const count = i.count && counts[i.count];
@@ -88,10 +70,10 @@ export default function NavMenu({ open, onClose, rail }) {
         }}
       >
         <ListItemIcon sx={{ color: 'inherit' }}>{navIcon(i)}</ListItemIcon>
-        <ListItemText className="menu-text" primary={i.label} sx={{ minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
+        <ListItemText className="expand-text" primary={i.label} sx={{ minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
         {count != null && (
           <Typography
-            className="menu-text"
+            className="expand-text"
             variant="caption"
             color="inherit"
             aria-label={`${count} note${count > 1 ? 's' : ''}`}
@@ -109,8 +91,8 @@ export default function NavMenu({ open, onClose, rail }) {
       <Drawer
         open={open}
         onClose={onClose}
-        slots={rail ? { transition: RailExpand } : undefined}
-        slotProps={{ paper: { sx: rail ? expandSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
+        slots={rail ? { transition: Expand } : undefined}
+        slotProps={{ paper: { sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
       >
         <Box sx={{ width: MENU_WIDTH, maxWidth: '100vw', p: 1.5, pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label="Menu">
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48, ...(rail ? { ml: 0.5 } : { px: 2, pt: 1.5, pb: 0.5 }) }}>
@@ -120,7 +102,7 @@ export default function NavMenu({ open, onClose, rail }) {
                 <MenuOpen />
               </IconButton>
             )}
-            <Box className="menu-text" sx={{ minWidth: 0 }}>
+            <Box className="expand-text" sx={{ minWidth: 0 }}>
               {/* Beside the rail there is no room for the app name: who you are and the sync state matter more. */}
               {!rail && (
                 <Typography sx={{ fontWeight: 600 }} variant="h6">
@@ -156,13 +138,13 @@ export default function NavMenu({ open, onClose, rail }) {
               sx={{ mt: '18px', mb: 1.5, height: 56, borderRadius: '16px', px: 2, gap: 1.5, boxShadow: 'none', textTransform: 'none', fontWeight: 600, fontSize: 15 }}
             >
               <Add />
-              <span className="menu-text">New note</span>
+              <span className="expand-text">New note</span>
             </Fab>
           ) : (
             <Divider sx={{ my: 1 }} />
           )}
           <List disablePadding>{group('main').map(item)}</List>
-          <List disablePadding className="menu-text">
+          <List disablePadding className="expand-text">
             <LabelsSection onGo={go} onEdit={openEditLabels} reserve={(rail ? 800 : 736) + (user?.is_admin ? 48 : 0)} />
           </List>
           <Divider sx={{ my: 1 }} />

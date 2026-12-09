@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { notifyLocationChanged, transitionActive } from './motion';
+import { browserAnimatedLastPop, configureTransitions, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
   Backdrop,
@@ -34,7 +34,8 @@ import Tasks from './pages/Tasks';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
-const Graph = lazy(() => import('./pages/Graph'));
+const loadGraph = () => import('./pages/Graph');
+const Graph = lazy(loadGraph);
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 import { checkLocalReminders, refreshPush } from './push';
@@ -66,7 +67,7 @@ function Shell({ themePref, setThemePref }) {
   const navigate = useNavigate();
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
   const medium = useMediaQuery('(min-width:600px)');
-  const wide = useMediaQuery('(min-width:840px)');
+  const wide = useMediaQuery(SPLIT_QUERY);
   const coarse = useMediaQuery('(pointer: coarse)');
   const publicPage = loc.pathname.startsWith('/s/') || loc.pathname.startsWith('/u/');
   // An AI app's OAuth consent page: sign in first if needed, then show only the consent screen.
@@ -82,10 +83,18 @@ function Shell({ themePref, setThemePref }) {
   const navType = useNavigationType();
   const popAnim = useRef(false);
   // Pages reached with the system back button get a simple enter animation.
-  popAnim.current = navType === 'POP' && !transitionActive();
+  popAnim.current = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
+  // Back and forward through history pick their transition from how each path is laid out.
+  useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
+  // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
+  useEffect(() => {
+    if (!user) return;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    idle(() => loadGraph().catch(() => {}));
+  }, [user]);
   useLayoutEffect(() => {
-    notifyLocationChanged();
-  }, [loc.key]);
+    notifyLocationChanged(navType === 'POP');
+  }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirmLogout, setConfirmLogout] = useState(0);
@@ -179,7 +188,8 @@ function Shell({ themePref, setThemePref }) {
       ) : (
         <>
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
-          <Box sx={{ ml: `${leftEdge}px`, transition: 'margin-left 200ms cubic-bezier(0.2,0,0,1)', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>
+          {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
+          <Box id="app-main" sx={{ ml: `${leftEdge}px` }}>
           {split ? (
             <PaneContext.Provider value={true}>
               <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>
@@ -189,7 +199,7 @@ function Shell({ themePref, setThemePref }) {
                     <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
                   </ScrollHost>
                 </Box>
-                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }} id="editor-pane">
+                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
                   <ScrollHost>
                   <Routes>
                     <Route path="/note/:id" element={<EditorKeyed />} />
@@ -313,7 +323,7 @@ function Shell({ themePref, setThemePref }) {
           </Button>
         </DialogActions>
       </Dialog>
-      <Backdrop open={signingOut} sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
+      <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
         <CircularProgress color="inherit" size={32} />
         <Typography>Signing out…</Typography>
       </Backdrop>

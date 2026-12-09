@@ -42,6 +42,7 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
 import { dateTime } from '../format';
+import { chevronTransition, foldProps, toggleFold } from '../motion';
 
 // Pick a note's labels from the same tree as the drawer: the note's own labels sit at the top
 // as chips, the tree opens to them, and labels show their colours. Typing filters to matching
@@ -83,13 +84,12 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
     setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(q))]));
     setQ('');
   };
-  const flip = (key) =>
-    setOpenKeys((s) => {
-      const n = new Set(s);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
+  const flip = (key) => {
+    const n = new Set(openKeys);
+    if (n.has(key)) n.delete(key);
+    else n.add(key);
+    toggleFold(key, n.has(key), () => setOpenKeys(n));
+  };
   // A closed parent still says how many of its sub-labels are on the note.
   const inside = (node) => tags.filter((t) => labelKey(t).startsWith(node.key + '/')).length;
   return (
@@ -153,14 +153,14 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             const within = !open && kids ? inside(node) : 0;
             const checked = has(node.path);
             return (
-              <Box key={node.key} component="li" sx={{ position: 'relative', display: 'flex', alignItems: 'center', listStyle: 'none', pl: node.depth * 1.75 }}>
+              <Box key={node.key} component="li" {...foldProps(node.key)} sx={{ position: 'relative', display: 'flex', alignItems: 'center', listStyle: 'none', pl: node.depth * 1.75 }}>
                 {Array.from({ length: node.depth }, (_, d) => (
                   <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 16 + d * 14, width: '1px', bgcolor: 'divider' }} />
                 ))}
                 <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
                   {kids && !matchKeys && (
                     <IconButton size="small" aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`} aria-expanded={open} onClick={() => flip(node.key)} sx={{ color: 'text.secondary' }}>
-                      <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+                      <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
                     </IconButton>
                   )}
                 </Box>

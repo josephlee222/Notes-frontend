@@ -12,7 +12,8 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import { usePref } from '../prefs';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { SPLIT_QUERY, useMotionNav } from '../motion';
 import { useMediaQuery } from '@mui/material';
 import { addLabel, createNote, labelKey } from '../notes';
 
@@ -74,13 +75,13 @@ export function isHere(loc, to) {
 /** New note, from the rail or the menu. Inside a label it starts with that label. */
 export function useNewNote() {
   const loc = useLocation();
-  const nav = useNavigate();
-  const wide = useMediaQuery('(min-width:840px)');
+  const wide = useMediaQuery(SPLIT_QUERY);
+  const { openNote } = useMotionNav();
   return async () => {
     const tag = new URLSearchParams(loc.search).get('tag');
     const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
     // Two-pane layout: keep the list's view or label beside the new note.
     const keep = wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/')) ? loc.search : '';
-    nav(`/note/${n.id}${keep}`, { state: { isNew: true, note: n } });
+    openNote(n, { search: keep, state: { isNew: true } });
   };
 }
