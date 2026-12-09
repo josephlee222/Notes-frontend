@@ -116,23 +116,23 @@ export default function Trash() {
               <Close />
             </IconButton>
             <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-              {selected.size} selected
+              {selected.size}
+              <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
+                {' '}selected
+              </Box>
             </Typography>
             <Tooltip title="Select all">
               <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
                 <SelectAll />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Restore">
-              <IconButton color="inherit" aria-label="Restore" onClick={restore}>
-                <RestoreFromTrash />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Delete forever">
-              <IconButton color="inherit" aria-label="Delete forever" onClick={() => setConfirm('selected')}>
-                <DeleteForeverOutlined />
-              </IconButton>
-            </Tooltip>
+            {/* Words, not two similar bin icons. */}
+            <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={restore} sx={{ ml: 0.5, fontWeight: 600 }}>
+              Restore
+            </Button>
+            <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm('selected')} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
+              Delete forever
+            </Button>
           </Toolbar>
         </AppBar>
       ) : (

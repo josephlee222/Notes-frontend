@@ -84,10 +84,13 @@ export default function SyncIndicator() {
         <ButtonBase
           onClick={() => sync()}
           aria-label={label}
-          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (t) => alpha(t.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap' }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (t) => alpha(t.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap' }}
         >
           {icon}
-          <Box component="span">{word}</Box>
+          {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. */}
+          <Box component="span" sx={s.status === 'unreachable' && online ? { display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } } : undefined}>
+            {word}
+          </Box>
         </ButtonBase>
       </Tooltip>
     );

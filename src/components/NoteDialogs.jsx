@@ -23,6 +23,7 @@ import {
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import IosShare from '@mui/icons-material/IosShare';
 import LinkOff from '@mui/icons-material/LinkOff';
+import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
@@ -435,7 +436,15 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
           </Box>
         )}
         {versions && !sel && versions.length === 0 && (
-          <Typography color="text.secondary">No earlier versions yet. Versions are saved as you edit.</Typography>
+          <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
+            <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
+            <Typography variant="h6" color="text.primary">
+              No earlier versions yet
+            </Typography>
+            <Typography variant="body2" sx={{ maxWidth: 320 }}>
+              A version is saved as you edit, so you can look back or restore one here later.
+            </Typography>
+          </Stack>
         )}
         {versions && !sel && versions.length > 0 && (
           <List disablePadding>

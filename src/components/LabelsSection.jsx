@@ -156,25 +156,13 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
   const press = useLongPress((el) => onMenu(el, node.path));
   const hasKids = node.children.length > 0 && onToggle;
   return (
-    // The chevron sits beside the row, not inside it, so each is its own button.
+    // The chevron sits inside the row's highlight but is its own button, laid over the row's
+    // left padding (a button can't hold another button).
     <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', pl: 0.5 + depth * (INDENT / 8) }}>
       {/* Thin guide lines show which parent a nested label sits in. */}
       {Array.from({ length: depth }, (_, d) => (
         <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 4 + 16 + d * INDENT, width: '1px', bgcolor: 'divider' }} />
       ))}
-      <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
-        {hasKids && (
-          <IconButton
-            size="small"
-            aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`}
-            aria-expanded={open}
-            onClick={() => onToggle(node)}
-            sx={{ minWidth: 32, minHeight: 32, color: 'text.secondary' }}
-          >
-            <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
-          </IconButton>
-        )}
-      </Box>
       <ListItemButton
         selected={selected}
         onClick={() => onGo(tagLink(node.path))}
@@ -186,7 +174,7 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
           minWidth: 0,
           minHeight: ROW,
           py: 0.5,
-          pl: depth === 0 || color ? 0.5 : 1,
+          pl: `${32 + (depth === 0 || color ? 4 : 8)}px`,
           pr: 1.5,
           gap: 0.5,
           borderRadius: '22px',
@@ -211,6 +199,17 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
           </Typography>
         )}
       </ListItemButton>
+      {hasKids && (
+        <IconButton
+          size="small"
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`}
+          aria-expanded={open}
+          onClick={() => onToggle(node)}
+          sx={{ position: 'absolute', left: 4 + depth * INDENT, top: '50%', transform: 'translateY(-50%)', minWidth: 32, minHeight: 32, color: selected ? 'inherit' : 'text.secondary', zIndex: 1 }}
+        >
+          <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+        </IconButton>
+      )}
     </Box>
   );
 }

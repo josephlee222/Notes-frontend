@@ -180,7 +180,16 @@ export default function Marketplace({ embedded = false }) {
         {items && items.length === 0 && (
           <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
             <StorefrontOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography>{tab === 'mine' ? "You haven't published any templates yet." : 'No templates found.'}</Typography>
+            <Typography variant="h6" color="text.primary">
+              {tab === 'mine' ? "You haven't published any templates yet" : q || category ? 'No templates match' : 'No shared templates yet'}
+            </Typography>
+            <Typography variant="body2" sx={{ maxWidth: 360, textAlign: 'center' }}>
+              {tab === 'mine'
+                ? 'In the Mine tab, choose Publish on one of your templates. Everyone on this server can then use it.'
+                : q || category
+                  ? 'Try other words or another category.'
+                  : 'Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.'}
+            </Typography>
           </Stack>
         )}
       </Box>

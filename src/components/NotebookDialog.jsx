@@ -156,7 +156,8 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
           </Button>
         )}
         <Button color="inherit" onClick={onClose}>
-          {nb ? 'Done' : 'Cancel'}
+          {/* With unsaved edits the choice is Cancel or Save; once saved, it's Done. */}
+          {nb && !changed ? 'Done' : 'Cancel'}
         </Button>
         {nb ? (
           changed && (

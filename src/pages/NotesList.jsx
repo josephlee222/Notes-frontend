@@ -46,7 +46,7 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
 import { pageScroller, scrollYOf, usePane } from '../components/pane';
 import { isOwnUpload, sized } from '../media';
-import { buildLabelTree, colorOf, flatten, useLabelPrefs } from '../labels';
+import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
 import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
 import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
@@ -697,7 +697,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const filtering = !!q.trim() || hasFilters(filters);
   // The filter row shows while searching: the field focused, a query typed or a filter set.
   const showFilters = !selecting && (filtering || searchFocus || filterMenu);
-  const filterLabels = useMemo(() => (showFilters ? flatten(buildLabelTree(notes || []).roots, 'az') : []), [showFilters, notes]);
+  const filterTree = useMemo(() => (showFilters ? buildLabelTree(notes || []) : { roots: [], byKey: new Map() }), [showFilters, notes]);
 
   const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -979,7 +979,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
-          <SearchFilters value={filters} onChange={setFilters} labels={filterLabels} labelColors={prefs.colors} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+          <SearchFilters value={filters} onChange={setFilters} tree={filterTree} labelColors={prefs.colors} labelSort={prefs.sort} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
         {!tipSeen && mainView && !q && !selecting && !showFilters && filtered.length >= 3 && (
           <Card

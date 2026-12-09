@@ -65,7 +65,10 @@ export const nodeRadius = (deg) => 6 + Math.min(6, Math.sqrt(deg) * 2);
 const room = (n) => Math.max(nodeRadius(n.degree) + 10, Math.min(64, Math.min(28, n.title.length) * 3.4 + 6));
 
 /** A small force simulation. Call step() once per frame until it returns false. */
-export function simulation(nodes, edges, { tall = false, labelScale = 1 } = {}) {
+export function simulation(nodes, edges, { tall = false, labelScale = 1, compact = false } = {}) {
+  // Computers pull separate groups closer together, so they don't settle in the corners.
+  const pull = compact ? 2.6 : 1.2;
+  const reach = compact ? 250 * 250 : 160000;
   // On tall screens pull harder sideways so the layout fills the height instead of the width.
   const gx = tall ? 1.8 : 1;
   const gy = tall ? 0.6 : 1;
@@ -114,7 +117,7 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1 } = {}) 
             b.y -= push;
           }
         }
-        if (d2 > 160000) continue;
+        if (d2 > reach) continue;
         const f = (700 * alpha) / d2;
         a.vx += dx * f;
         a.vy += dy * f;
@@ -139,7 +142,7 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1 } = {}) 
     for (const p of pts) {
       // Constant-strength gravity so separate clusters settle near each other.
       const d = Math.sqrt(p.x * p.x + p.y * p.y) || 1;
-      const g = Math.min(d, 1.2) * alpha;
+      const g = Math.min(d, pull) * alpha;
       p.vx -= (p.x / d) * g * gx;
       p.vy -= (p.y / d) * g * gy;
       p.x += p.vx;

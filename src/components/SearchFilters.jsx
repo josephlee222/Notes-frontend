@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Box, Chip, ListItemIcon, ListItemText, Menu, MenuItem, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Chip, IconButton, InputBase, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Popover, Typography } from '@mui/material';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import { useTheme } from '@mui/material/styles';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
@@ -9,7 +11,7 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
 import { NOTE_COLORS, noteColor } from '../notes';
-import { LABEL_COLORS } from '../labels';
+import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
 import { ColorDot } from './LabelsSection';
 
 export const NO_FILTERS = { label: null, color: null, checklist: false, image: false, reminder: false };
@@ -35,7 +37,91 @@ export function matchesFilters(n, f, hasLabel) {
 
 // Filter chips under the search bar, Material 3 style: toggles for checklist, image and reminder,
 // and menus for label and colour. The match count sits at the end.
-export default function SearchFilters({ value, onChange, labels, labelColors, count, onMenu, hideLabel }) {
+// The label filter's menu: the same tree as the drawer, with colours and a find box.
+function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPick }) {
+  const [q, setQ] = useState('');
+  const [openKeys, setOpenKeys] = useState(() => new Set());
+  useEffect(() => {
+    if (open) {
+      setQ('');
+      setOpenKeys(new Set(value ? ancestorsOf(value.toLowerCase()) : []));
+    }
+  }, [open, value]);
+  const query = q.trim().toLowerCase();
+  const keep = useMemo(() => {
+    if (!query) return null;
+    const k = new Set();
+    for (const n of tree.byKey.values()) if (n.key.includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((x) => k.add(x));
+    return k;
+  }, [tree, query]);
+  const rows = flatten(tree.roots, sort, (n) => (keep ? true : openKeys.has(n.key))).filter((n) => !keep || keep.has(n.key));
+  const flip = (key) =>
+    setOpenKeys((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  return (
+    <Popover
+      anchorEl={anchor}
+      open={open}
+      onClose={onClose}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      slotProps={{ paper: { sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
+    >
+      <Box sx={{ m: 1, px: 1.5, height: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
+        <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
+        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a label" sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': 'Find a label' }} />
+      </Box>
+      <Box role="listbox" aria-label="Labels" sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
+        <ListItemButton selected={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
+          <ListItemText primary="Any label" />
+        </ListItemButton>
+        {rows.map((n) => {
+          const own = LABEL_COLORS[colors?.[n.key]];
+          const isOpen = keep ? true : openKeys.has(n.key);
+          return (
+            <Box key={n.key} sx={{ position: 'relative' }}>
+              <ListItemButton
+                selected={value?.toLowerCase() === n.key}
+                onClick={() => onPick(n.path)}
+                title={n.path.split('/').join(' › ')}
+                sx={{ borderRadius: '20px', minHeight: 40, py: 0.25, pl: 4.5 + n.depth * 1.75, pr: 1.5, gap: 1 }}
+              >
+                <Box sx={{ width: 20, display: 'flex', justifyContent: 'center', flexShrink: 0, color: 'text.secondary' }}>
+                  {own ? <ColorDot color={own} size={12} /> : <LabelOutlined sx={{ fontSize: 18 }} />}
+                </Box>
+                <ListItemText primary={n.leaf} sx={{ my: 0, minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
+                <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                  {n.total || ''}
+                </Typography>
+              </ListItemButton>
+              {n.children.length > 0 && !keep && (
+                <IconButton
+                  size="small"
+                  aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${n.leaf}`}
+                  aria-expanded={isOpen}
+                  onClick={() => flip(n.key)}
+                  sx={{ position: 'absolute', top: 4, left: 4 + n.depth * 14, color: 'text.secondary' }}
+                >
+                  <ChevronRight sx={{ fontSize: 20, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+                </IconButton>
+              )}
+            </Box>
+          );
+        })}
+        {!rows.length && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>
+            {query ? 'No labels match.' : 'No labels yet.'}
+          </Typography>
+        )}
+      </Box>
+    </Popover>
+  );
+}
+
+export default function SearchFilters({ value, onChange, tree, labelColors, labelSort = 'az', count, onMenu, hideLabel }) {
   const theme = useTheme();
   const [menu, setMenu] = useState(null);
   const open = (kind) => (e) => {
@@ -50,12 +136,41 @@ export default function SearchFilters({ value, onChange, labels, labelColors, co
   const on = (active) => (active ? { '&&, &&:hover, &&.Mui-focusVisible': { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderColor: 'transparent' }, '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } } : {});
   const chip = { flexShrink: 0, height: 32, borderRadius: '8px' };
   const keep = (e) => e.preventDefault(); // keep focus (and the keyboard) in the search field
+  // The chips scroll sideways on narrow screens; the right edge fades while there are more.
+  const rowRef = useRef(null);
+  const [fade, setFade] = useState(false);
+  const check = useCallback(() => {
+    const el = rowRef.current;
+    if (el) setFade(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    check();
+    const ro = new ResizeObserver(check);
+    if (rowRef.current) ro.observe(rowRef.current);
+    return () => ro.disconnect();
+  }, [check]);
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+    // Phones put the count on its own line under the chips; wider screens keep it at the end of the row.
+    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: 0.75, mb: 1.5, '#list-pane &': { flexWrap: 'wrap' } }}>
       <Box
+        ref={rowRef}
+        onScroll={check}
         role="group"
         aria-label="Search filters"
-        sx={{ display: 'flex', gap: 1, overflowX: 'auto', flex: 1, minWidth: 0, scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, px: 0.25, py: 0.25 }}
+        sx={{
+          display: 'flex',
+          gap: 1,
+          overflowX: 'auto',
+          flex: { xs: '1 1 100%', sm: 1 },
+          '#list-pane &': { flex: '1 1 100%' },
+          minWidth: 0,
+          scrollbarWidth: 'none',
+          '&::-webkit-scrollbar': { display: 'none' },
+          px: 0.25,
+          py: 0.25,
+          '& > :last-child': { mr: 3 },
+          ...(fade && { maskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)' }),
+        }}
       >
         {!hideLabel && (
           <Chip
@@ -98,34 +213,22 @@ export default function SearchFilters({ value, onChange, labels, labelColors, co
           />
         ))}
       </Box>
-      <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, pr: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+      <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
         {count} {count === 1 ? 'note' : 'notes'}
       </Typography>
-      <Menu anchorEl={menu?.el} open={menu?.kind === 'label'} onClose={close} slotProps={{ paper: { sx: { maxHeight: 360, minWidth: 220, borderRadius: '12px' } } }}>
-        <MenuItem
-          selected={!value.label}
-          onClick={() => {
-            set({ label: null });
-            close();
-          }}
-        >
-          Any label
-        </MenuItem>
-        {labels.map((n) => (
-          <MenuItem
-            key={n.key}
-            selected={value.label?.toLowerCase() === n.key}
-            onClick={() => {
-              set({ label: n.path });
-              close();
-            }}
-            sx={{ pl: 2 + n.depth * 2 }}
-          >
-            <ListItemIcon sx={{ minWidth: 32 }}>{labelColors?.[n.key] && LABEL_COLORS[labelColors[n.key]] ? <ColorDot color={LABEL_COLORS[labelColors[n.key]]} size={12} /> : <LabelOutlined fontSize="small" />}</ListItemIcon>
-            <ListItemText primary={n.leaf} />
-          </MenuItem>
-        ))}
-      </Menu>
+      <LabelTreeMenu
+        anchor={menu?.el}
+        open={menu?.kind === 'label'}
+        onClose={close}
+        tree={tree}
+        colors={labelColors}
+        sort={labelSort}
+        value={value.label}
+        onPick={(label) => {
+          set({ label });
+          close();
+        }}
+      />
       <Menu anchorEl={menu?.el} open={menu?.kind === 'color'} onClose={close} slotProps={{ paper: { sx: { minWidth: 180, borderRadius: '12px' } } }}>
         <MenuItem
           selected={!value.color}

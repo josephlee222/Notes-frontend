@@ -23,6 +23,25 @@ const radius = nodeRadius;
 // aqua: the set that stays distinguishable for colour-blind readers), the rest are "Other".
 const LABEL_HUES = { light: ['#257de0', '#f47230', '#00b894'], dark: ['#338ced', '#e76624', '#00a888'] };
 
+// Does a line segment [x1, y1, x2, y2] cross a box {l, r, t, b}?
+function segmentHitsBox([x1, y1, x2, y2], { l, r, t, b }) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - l], [dx, r - x1], [-dy, y1 - t], [dy, b - y1]]) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else {
+      const u = q / p;
+      if (p < 0) t0 = Math.max(t0, u);
+      else t1 = Math.min(t1, u);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
 export default function Graph() {
   const theme = useTheme();
   const nav = useNavigate();
@@ -62,7 +81,7 @@ export default function Graph() {
     if (focus && graph.nodes.some((n) => n.id === focus && !n.degree)) setShowUnlinked(true);
   }, [focus, graph]);
   const tall = useMediaQuery('(orientation: portrait)');
-  const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.8 : 1 }), [shown, tall, phone]);
+  const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.8 : wide ? 1.15 : 1, compact: wide }), [shown, tall, phone, wide]);
   const neighbours = useMemo(() => {
     const m = new Map();
     for (const e of shown.edges) {
@@ -234,21 +253,41 @@ export default function Graph() {
   const pos = (id) => sim.pts[sim.index.get(id)];
   // Which labels to draw: the selected note and its neighbours first, then busier notes. A label
   // that would overlap one already placed is left out; zooming in brings it back.
+  // Which labels to draw, and on which side of the dot: the selected note and its neighbours
+  // first, then busier notes. A label goes under its dot, or above it when a link line would
+  // run through it there. One that would overlap a label already placed is left out; zooming
+  // in brings it back.
+  const labelSide = new Map();
   const labelled = (() => {
     const ok = new Set();
     const many = shown.nodes.length > 24 && view.k < 0.9;
     const rank = (n) => (n.id === selected ? 1e6 : near?.has(n.id) ? 1e5 : 0) + n.degree;
     const boxes = [];
+    const scr = (q) => [q.x * view.k + view.x, q.y * view.k + view.y];
+    const segs = shown.edges.map((e) => [pos(e.s), pos(e.t)]).filter(([a, b]) => a && b).map(([a, b]) => [...scr(a), ...scr(b)]);
+    const hitsLine = (bx) => segs.some((sg) => segmentHitsBox(sg, bx));
     for (const n of [...shown.nodes].sort((a, b) => rank(b) - rank(a))) {
       const p = pos(n.id);
       if (!p) continue;
       if (many && n.id !== selected && !near?.has(n.id) && n.degree < 3) continue;
-      const sx = p.x * view.k + view.x;
-      const sy = p.y * view.k + view.y + (radius(n.degree) / Math.min(1, view.k)) * view.k;
+      const [cx, cy] = scr(p);
+      const rs = (radius(n.degree) / Math.min(1, view.k)) * view.k;
       const half = labelText(n.title).length * CH + 3;
-      const b = { l: sx - half, r: sx + half, t: sy + 2, b: sy + FS + 6 };
-      if (n.id !== selected && boxes.some((o) => b.l < o.r && o.l < b.r && b.t < o.b && o.t < b.b)) continue;
-      boxes.push(b);
+      const below = { l: cx - half, r: cx + half, t: cy + rs + 2, b: cy + rs + FS + 6 };
+      const above = { l: cx - half, r: cx + half, t: cy - rs - FS - 8, b: cy - rs - 2 };
+      const right = { l: cx + rs + 4, r: cx + rs + 4 + half * 2, t: cy - FS / 2 - 3, b: cy + FS / 2 + 3 };
+      const left = { l: cx - rs - 4 - half * 2, r: cx - rs - 4, t: cy - FS / 2 - 3, b: cy + FS / 2 + 3 };
+      const free = (bx) => !boxes.some((o) => bx.l < o.r && o.l < bx.r && bx.t < o.b && o.t < bx.b);
+      let side = null;
+      if (free(below) && !hitsLine(below)) side = 'below';
+      else if (free(above) && !hitsLine(above)) side = 'above';
+      // Beside the dot only on wide screens, where the layout leaves room at the sides.
+      else if (wide && free(right) && !hitsLine(right) && right.r < size.w - 72) side = 'right';
+      else if (wide && free(left) && !hitsLine(left) && left.l > 8) side = 'left';
+      else if (free(below) || n.id === selected) side = 'below';
+      if (!side) continue;
+      boxes.push({ below, above, right, left }[side]);
+      labelSide.set(n.id, side);
       ok.add(n.id);
     }
     return ok;
@@ -449,9 +488,14 @@ export default function Graph() {
                     />
                     {showLabel && (
                       <text
-                        x={p.x}
-                        y={p.y + r / Math.min(1, view.k) + (FS + 2) / view.k}
-                        textAnchor="middle"
+                        {...(() => {
+                          const side = labelSide.get(n.id);
+                          const rr = r / Math.min(1, view.k);
+                          if (side === 'above') return { x: p.x, y: p.y - rr - 6 / view.k, textAnchor: 'middle' };
+                          if (side === 'right') return { x: p.x + rr + 6 / view.k, y: p.y + (FS * 0.35) / view.k, textAnchor: 'start' };
+                          if (side === 'left') return { x: p.x - rr - 6 / view.k, y: p.y + (FS * 0.35) / view.k, textAnchor: 'end' };
+                          return { x: p.x, y: p.y + rr + (FS + 2) / view.k, textAnchor: 'middle' };
+                        })()}
                         fontSize={FS / view.k}
                         fontWeight={isSel ? 600 : 400}
                         fill={isSel || isNear ? theme.palette.text.primary : theme.palette.text.secondary}

@@ -96,6 +96,7 @@ function useLoad(fn, deps) {
           alive &&
           setState({
             data: null,
+            missing: e.status === 404,
             error: e.status === 404 ? "This page doesn't exist or isn't published any more." : e.status === 0 ? 'You are offline.' : e.message,
           }),
       );
@@ -148,11 +149,21 @@ function Shell({ back, title, children, wide }) {
   );
 }
 
-const Status = ({ error }) =>
+// A missing page points somewhere useful: the notebook a note was in, or the author's other notebooks.
+const Status = ({ error, missing, links = [] }) =>
   error ? (
-    <Typography color="text.secondary" sx={{ mt: 6, textAlign: 'center' }}>
-      {error}
-    </Typography>
+    <Stack spacing={1.5} sx={{ mt: 8, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
+      {missing && <MenuBookOutlined sx={{ fontSize: 64, color: 'primary.main' }} />}
+      <Typography color={missing ? 'text.primary' : 'text.secondary'} variant={missing ? 'h6' : 'body1'}>
+        {error}
+      </Typography>
+      {missing &&
+        links.map(([to, label]) => (
+          <Button key={to} component={RouterLink} to={to} variant="outlined">
+            {label}
+          </Button>
+        ))}
+    </Stack>
   ) : (
     <Box sx={{ mt: 6, display: 'flex', justifyContent: 'center' }}>
       <CircularProgress />
@@ -392,7 +403,7 @@ function NotebookPage({ username, slug }) {
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const [params, setParams] = useSearchParams();
   const chapter = (params.get('chapter') || '').toLowerCase();
-  const { data, error } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
+  const { data, error, missing } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
   const nb = data?.notebook;
   const root = useMemo(() => (data ? buildChapters(data.notes, nb.label) : null), [data, nb]);
   const chaptered = !!root && root.children.size > 0;
@@ -439,7 +450,7 @@ function NotebookPage({ username, slug }) {
   return (
     <Shell back={`/u/${username}`} title={title} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} />
+        <Status error={error} missing={missing} links={[[`/u/${username}`, `See other notebooks by @${username}`]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
           {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} colors={data.label_colors} label={nb.label} />}
@@ -518,7 +529,7 @@ const flatChapters = (node) => [node, ...kids(node).flatMap(flatChapters)];
 
 function NotePage({ username, slug, noteId }) {
   const nav = useNavigate();
-  const { data, error } = useLoad(() => Api.publicNote(username, slug, noteId), [username, slug, noteId]);
+  const { data, error, missing } = useLoad(() => Api.publicNote(username, slug, noteId), [username, slug, noteId]);
   // The notebook's note list lets [[links]] between published notes work.
   const { data: list } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
   const note = data?.note;
@@ -561,7 +572,7 @@ function NotePage({ username, slug, noteId }) {
   return (
     <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : 'Note'} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} />
+        <Status error={error} missing={missing} links={[[`/u/${username}/${slug}`, 'Open the notebook'], [`/u/${username}`, `Other notebooks by @${username}`]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
         {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} colors={list?.label_colors || data?.label_colors} label={list?.notebook.label} />}

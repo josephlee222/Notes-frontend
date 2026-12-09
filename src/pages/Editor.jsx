@@ -392,10 +392,6 @@ export default function Editor() {
   const toggleLock = async (pinReady = false) => {
     const confirmedLock = lockConfirmed.current;
     if (!note.locked) {
-      if (!pinReady && !hasPin(user)) {
-        setDialog('set-pin');
-        return;
-      }
       // Locking ends sharing (the server removes everyone and the link), so say who loses access first.
       if (!confirmedLock && (note.share_id || note.collaborator_count > 0)) {
         let names = [];
@@ -405,6 +401,11 @@ export default function Editor() {
           /* offline: warn without names */
         }
         setLockWarning({ names, link: !!note.share_id, count: note.collaborator_count || names.length });
+        return;
+      }
+      // The sharing warning comes first, so nobody sets up a PIN for a lock they then cancel.
+      if (!pinReady && !hasPin(user)) {
+        setDialog('set-pin');
         return;
       }
       if (!getDek()) {
@@ -817,7 +818,10 @@ export default function Editor() {
               setMenuEl(null);
               if (key === 'delete') setConfirmDelete(true);
               else if (key === 'archive') toggleArchive();
-              else if (key === 'lock') toggleLock();
+              else if (key === 'lock') {
+                lockConfirmed.current = false;
+                toggleLock();
+              }
               else if (key === 'template') saveAsTemplate();
               else if (key === 'graph') flush().then(() => navTransition('forward', () => nav(`/graph?focus=${id}`)));
               else {

@@ -29,12 +29,29 @@ const quoteOf = (anchor) => {
   }
 };
 
+// Each person gets their own avatar colour, picked from their id so it's the same everywhere.
+const PEOPLE = {
+  light: [['#d7e3ff', '#0b3d91'], ['#ffdad6', '#8c1d18'], ['#c4eed0', '#0f5223'], ['#f3daff', '#5b1a7a'], ['#ffdcc2', '#7a3a00'], ['#cdeeed', '#0b4f4c']],
+  dark: [['#2d4a7a', '#d7e3ff'], ['#6e2a24', '#ffdad6'], ['#24543a', '#c4eed0'], ['#55306a', '#f3daff'], ['#6b3f1d', '#ffdcc2'], ['#1f5150', '#cdeeed']],
+};
+export function personColor(key, mode) {
+  const s = String(key ?? '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  const [bg, fg] = PEOPLE[mode === 'dark' ? 'dark' : 'light'][h % 6];
+  return { bgcolor: bg, color: fg };
+}
+
 function timeAgo(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+  const d = new Date(iso);
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  if (s < 86400 * 7) return d.toLocaleDateString([], { weekday: 'long' });
   return dateOnly(iso);
 }
 
@@ -48,7 +65,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   const hasMenu = c.can_edit || c.can_resolve || c.can_delete;
   return (
     <Box component="li" sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
-      <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: c.mine ? 'accent.main' : 'action.selected', color: c.mine ? 'accent.contrastText' : 'text.primary' }}>
+      <Avatar sx={{ width: 32, height: 32, fontSize: 14, fontWeight: 600, ...(c.mine ? { bgcolor: 'accent.main', color: 'accent.contrastText' } : personColor(c.user_id ?? c.username, theme.palette.mode)) }}>
         {(c.display_name || c.username || '?')[0].toUpperCase()}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>

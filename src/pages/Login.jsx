@@ -93,6 +93,11 @@ export default function Login({ reason }) {
             <Button type="submit" variant="contained" size="large" disabled={busy}>
               {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
             </Button>
+            {mode === 'login' && (
+              <Typography variant="body2" color="text.secondary" align="center">
+                Forgot your password? Ask your admin to reset it.
+              </Typography>
+            )}
           </Stack>
         </Box>
       </Paper>
