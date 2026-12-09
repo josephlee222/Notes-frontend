@@ -1,5 +1,6 @@
 import { Api } from './api';
 import * as db from './db';
+import { isLive } from './live';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -71,7 +72,14 @@ async function runSync() {
         await db.deleteNoteLocal(n.id);
         continue;
       }
-      const stored = await Api.putNote(toPayload(n));
+      const payload = toPayload(n);
+      // A note open in live editing gets its text saved by the live session; sending it here too
+      // could overwrite someone else's newer typing.
+      if (isLive(n.id)) {
+        delete payload.title;
+        delete payload.content;
+      }
+      const stored = await Api.putNote(payload);
       const local = await db.getNote(n.id);
       // Only overwrite if the note wasn't edited again while the request was in flight.
       if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
