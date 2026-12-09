@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Badge,
   Box,
@@ -78,11 +78,14 @@ import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
+import { LiveSession } from '../live';
 import { getPref, usePref } from '../prefs';
 import MarkdownField from '../components/MarkdownField';
 import ChecklistEditor, { isChecklist } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
+import { attachmentMarkdown } from '../components/Attachment';
+import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
 import { colorOf, useLabelPrefs } from '../labels';
@@ -115,11 +118,11 @@ export default function Editor() {
   const theme = useTheme();
   const { user } = useAuth();
   const [unlocked, setUnlocked] = useState(isUnlocked());
-  const [editors, setEditors] = useState([]);
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const selRef = useRef(null);
   const fileRef = useRef(null);
+  const attachRef = useRef(null);
   const latest = useRef(
     initial
       ? { title: initial.title || '', content: initial.content || '', loaded: !initial.locked, deleted: false, saved: true }
@@ -283,6 +286,10 @@ export default function Editor() {
     if (patch.title !== undefined) setTitle(patch.title);
     if (patch.content !== undefined) setContent(patch.content);
     Object.assign(latest.current, patch, { saved: false });
+    if (liveRef.current) {
+      liveRef.current.setText(patch);
+      if (liveRef.current.peers.length) setLiveCursors(liveRef.current.peerCursors());
+    }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flush, 500);
   };
@@ -320,18 +327,20 @@ export default function Editor() {
   };
 
   const uploadFiles = async (files) => {
-    const images = [...files].filter((f) => f.type.startsWith('image/') || f.type.startsWith('audio/'));
-    if (!images.length) return;
+    const list = [...files];
+    if (!list.length) return;
     if (!navigator.onLine) {
-      toast('Adding images and recordings needs an internet connection');
+      toast('Adding files needs an internet connection');
       return;
     }
     setUploading(true);
     try {
-      for (const f of images) {
-        const res = await Api.upload(f);
+      for (const f of list) {
+        const media = /^(image\/(jpeg|png|gif|webp)|audio\/)/.test(f.type);
+        const res = await Api.upload(f, media ? undefined : 'file');
         const alt = f.name.replace(/\.[^.]+$/, '') || 'image';
-        insert(f.type.startsWith('audio/') ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
+        if (res.kind === 'file') insert(`\n${attachmentMarkdown(res, f)}\n`);
+        else insert(res.kind === 'audio' ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
       }
     } catch (e) {
       toast(`Upload failed: ${e.message}`);
@@ -344,41 +353,72 @@ export default function Editor() {
   const isOwner = !note?.permission || note.permission === 'owner';
   const shared = !!note && (note.collaborator_count > 0 || !isOwner);
 
-  // Live editing: send our edits quickly, poll for others' edits and presence.
+  // Live editing: everyone with the note open types into one shared document and sees each other's cursors.
+  const [peers, setPeers] = useState([]);
+  const [liveCursors, setLiveCursors] = useState([]);
+  const liveRef = useRef(null);
+  const pendingSel = useRef(null);
+  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && online;
   useEffect(() => {
-    if (!shared) return;
-    let alive = true;
-    const tick = async () => {
-      if (!navigator.onLine || document.visibilityState !== 'visible') return;
-      try {
-        if (!latest.current.saved) await flush();
-        await sync();
-        const r = await Api.presence(id);
-        if (!alive) return;
-        setEditors((r.editors || []).filter((e) => e.user_id !== user?.id));
-        const remote = r.note;
+    if (!liveOk) return;
+    const applyRemote = ({ title: t, content: c, sel }) => {
+      setTitle(t);
+      setContent(c);
+      Object.assign(latest.current, { title: t, content: c });
+      const el = textRef.current;
+      if (sel && el && document.activeElement === el) pendingSel.current = sel;
+      // Keep this device's copy current for offline use, without queueing a save of someone else's text.
+      getNote(id).then((n) => n && !n.dirty && putNote({ ...n, title: t, content: c }));
+    };
+    const s = new LiveSession(id, {
+      getSelection: () => {
+        const el = textRef.current;
+        return el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : null;
+      },
+      onJoin: (doc) => {
         const l = latest.current;
-        if (remote && l.saved && !l.deleted && remote.updated_at && (!l.base || remote.updated_at > l.base)) {
-          const local = await getNote(id);
-          if (local?.dirty) return;
-          await putNote({ ...local, ...remote, dirty: false });
-          setNote((n) => ({ ...n, ...remote }));
-          setTitle(remote.title || '');
-          setContent(remote.content || '');
-          Object.assign(l, { title: remote.title || '', content: remote.content || '', base: remote.updated_at });
-        }
-      } catch {
-        /* offline or not shared any more */
-      }
+        // Typing that isn't saved yet (or edits made offline) is merged into the shared text; otherwise
+        // take the shared text, which may be newer than this device's copy.
+        if (!l.loaded) return null;
+        if (!l.saved || noteRef.current?.dirty) return { title: l.title, content: l.content };
+        if (doc.title !== l.title || doc.content !== l.content) applyRemote(doc);
+        return null;
+      },
+      onRemote: applyRemote,
+      onPeers: (p) => {
+        setPeers(p);
+        setLiveCursors(s.peerCursors());
+      },
+      onEnd: () => setPeers([]),
+    });
+    liveRef.current = s;
+    s.start();
+    const onSel = () => {
+      const el = textRef.current;
+      s.setCursor(el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : null);
     };
-    tick();
-    const iv = setInterval(tick, 3000);
+    document.addEventListener('selectionchange', onSel);
+    document.addEventListener('focusout', onSel);
     return () => {
-      alive = false;
-      clearInterval(iv);
-      Api.leavePresence(id).catch(() => {});
+      document.removeEventListener('selectionchange', onSel);
+      document.removeEventListener('focusout', onSel);
+      liveRef.current = null;
+      s.stop();
+      setPeers([]);
+      setLiveCursors([]);
     };
-  }, [shared, id, flush, user?.id]);
+  }, [liveOk, id]);
+  // Put the caret back where it was after someone else's edit moved the text around it.
+  useLayoutEffect(() => {
+    const sel = pendingSel.current;
+    const el = textRef.current;
+    if (!sel || !el) return;
+    pendingSel.current = null;
+    if (document.activeElement === el) el.setSelectionRange(Math.min(sel.start, el.value.length), Math.min(sel.end, el.value.length));
+  }, [content]);
+  const editors = Object.values(
+    peers.filter((p) => p.user_id !== user?.id).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}),
+  );
 
   const toggleArchive = async () => {
     await flush();
@@ -704,11 +744,13 @@ export default function Editor() {
           { label: 'Code', icon: <Code />, run: () => insert('`', '`', 'code') },
           { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
           { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+          { label: 'Attach file', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
         ]
       : []),
   ];
   const insertItems = [
     { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
     { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
     { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
     { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
@@ -753,10 +795,10 @@ export default function Editor() {
           </Tooltip>
         )}
         {editors.length > 0 && (
-          <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} here`}>
+          <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you`}>
             <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
               {editors.map((e) => (
-                <Avatar key={e.user_id} sx={{ bgcolor: 'accent.main', color: 'accent.contrastText' }}>
+                <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600 }}>
                   {(e.display_name || '?')[0].toUpperCase()}
                 </Avatar>
               ))}
@@ -926,6 +968,7 @@ export default function Editor() {
                 }
               }}
               minRows={12}
+              cursors={preview ? null : liveCursors}
               autoFocus={!!loc.state?.isNew}
               inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
             />
@@ -1031,6 +1074,16 @@ export default function Editor() {
       )}
 
       <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
+      <input
+        ref={attachRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          uploadFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
       <input
         ref={fileRef}
         type="file"

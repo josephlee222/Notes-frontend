@@ -1,0 +1,102 @@
+// Tasks: every checklist item ("- [ ] ...") in every note, gathered into one list.
+// A due date is written in the item itself as "📅 2026-12-12" (also read: "due:2026-12-12"), so it
+// travels with the note, works offline and reads fine in any Markdown app.
+import { getNote } from './db';
+import { createNote, updateNote } from './notes';
+
+const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
+const DUE = /\s*(?:📅\s*|\bdue:\s*)(\d{4}-\d{2}-\d{2})\b/;
+export const TASKS_NOTE_TITLE = 'Tasks';
+
+export function parseDue(text) {
+  const m = DUE.exec(text);
+  return m ? { due: m[1], text: (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim() } : { due: null, text: text.trim() };
+}
+
+// [{ line, raw, indent, done, text, due }] for one note's content.
+export function tasksIn(content) {
+  const out = [];
+  let fence = false;
+  (content || '').split('\n').forEach((raw, line) => {
+    if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
+    if (fence) return;
+    const m = TASK.exec(raw);
+    if (!m) return;
+    const { due, text } = parseDue(m[5]);
+    if (!text && !due) return;
+    out.push({ line, raw, indent: m[1].replace(/\t/g, '  ').length, done: m[3] !== ' ', text, due });
+  });
+  return out;
+}
+
+export function collectTasks(notes) {
+  const out = [];
+  for (const n of notes || []) {
+    if (n.deleted || n.encrypted || n.is_template) continue;
+    for (const t of tasksIn(n.content)) out.push({ ...t, note: n, key: `${n.id}:${t.line}:${t.raw}` });
+  }
+  return out;
+}
+
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const todayKey = () => localDay(new Date());
+export const dayOffset = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return localDay(d);
+};
+
+// Find the task's line again (the note may have changed since the list was drawn): same line if it
+// still matches, otherwise the nearest identical line.
+function locate(lines, task) {
+  if (lines[task.line] === task.raw) return task.line;
+  let best = -1;
+  lines.forEach((l, i) => {
+    if (l === task.raw && (best < 0 || Math.abs(i - task.line) < Math.abs(best - task.line))) best = i;
+  });
+  return best;
+}
+
+async function editLine(task, fn) {
+  const n = await getNote(task.note.id);
+  if (!n || n.permission === 'view' || n.encrypted) return null;
+  const lines = (n.content || '').split('\n');
+  const i = locate(lines, task);
+  if (i < 0) return null;
+  lines[i] = fn(lines[i]);
+  return updateNote(n.id, { content: lines.join('\n') });
+}
+
+export function setDone(task, done) {
+  return editLine(task, (l) => l.replace(/\[( |x|X)\]/, done ? '[x]' : '[ ]'));
+}
+
+export function setDue(task, due) {
+  return editLine(task, (l) => {
+    const m = TASK.exec(l);
+    if (!m) return l;
+    const { text } = parseDue(m[5]);
+    return `${m[1]}${m[2]} [${m[3]}] ${text}${due ? ` 📅 ${due}` : ''}`;
+  });
+}
+
+export function renameTask(task, text) {
+  return editLine(task, (l) => {
+    const m = TASK.exec(l);
+    if (!m) return l;
+    const { due } = parseDue(m[5]);
+    return `${m[1]}${m[2]} [${m[3]}] ${text.replace(/\n/g, ' ').trim()}${due ? ` 📅 ${due}` : ''}`;
+  });
+}
+
+// Quick add: goes at the end of your "Tasks" note, which is made if it doesn't exist yet.
+export async function addTask(text, due, notes) {
+  const line = `- [ ] ${text.replace(/\n/g, ' ').trim()}${due ? ` 📅 ${due}` : ''}`;
+  const home = (notes || []).find(
+    (n) => !n.deleted && !n.archived && !n.encrypted && !n.is_template && (!n.permission || n.permission === 'owner') && (n.title || '').trim().toLowerCase() === TASKS_NOTE_TITLE.toLowerCase(),
+  );
+  if (!home) return createNote({ title: TASKS_NOTE_TITLE, content: `${line}\n` });
+  const n = await getNote(home.id);
+  const content = (n.content || '').replace(/\s*$/, '');
+  return updateNote(n.id, { content: `${content ? `${content}\n` : ''}${line}\n` });
+}

@@ -1,3 +1,4 @@
+import { attachmentMarkdown } from '../components/Attachment';
 import { useEffect, useRef } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -48,16 +49,17 @@ export default function NewNote() {
           }
           if (s.text) parts.push(s.text);
           if (s.url && !(s.text || '').includes(s.url)) parts.push(s.url);
-          const media = s.files.filter((f) => /^(image|audio)\//.test(f.type));
+          const media = s.files.filter((f) => /^(image|audio)\//.test(f.type) || f.type === 'application/pdf');
           for (const f of media) {
             if (!navigator.onLine) {
               toast('Shared images need an internet connection to upload');
               break;
             }
             try {
-              const r = await Api.upload(f);
+              const pdf = f.type === 'application/pdf';
+              const r = await Api.upload(f, pdf ? 'file' : undefined);
               const alt = f.name.replace(/\.[^.]+$/, '');
-              parts.push(f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
+              parts.push(pdf ? attachmentMarkdown(r, f) : f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
             } catch (e) {
               toast(`Upload failed: ${e.message}`);
             }

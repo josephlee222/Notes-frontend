@@ -113,7 +113,62 @@ const Mirror = memo(function Mirror({ value }) {
 
 const MAX_STYLED = 30000;
 
-const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, sx, ...props }, ref) {
+// Other people's cursors and selections in a live note, drawn in a see-through copy of the text so
+// they line up with the textarea. One layer per person keeps it simple.
+function CursorLayer({ value, cursor, text }) {
+  const { head, anchor, color, display_name: name } = cursor;
+  const a = Math.min(head, anchor, value.length);
+  const b = Math.min(Math.max(head, anchor), value.length);
+  const caretAt = Math.min(head, value.length);
+  const caret = (
+    <span key="caret" className="live-caret" style={{ borderColor: color }}>
+      <span className="live-name" style={{ background: color }}>
+        {name}
+      </span>
+    </span>
+  );
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        ...text,
+        position: 'absolute',
+        inset: 0,
+        pt: '4px',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'break-word',
+        wordBreak: 'break-word',
+        pointerEvents: 'none',
+        color: 'transparent',
+        WebkitTextFillColor: 'transparent',
+        zIndex: 1,
+        '& .live-caret': { position: 'relative', borderLeft: '2px solid', ml: '-1px', mr: '-1px' },
+        '& .live-name': {
+          position: 'absolute',
+          bottom: '100%',
+          left: -2,
+          px: '5px',
+          borderRadius: '4px 4px 4px 0',
+          fontSize: 11,
+          lineHeight: '16px',
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+          color: '#fff',
+          WebkitTextFillColor: '#fff',
+          animation: 'live-name-fade 4s ease forwards',
+        },
+        '@keyframes live-name-fade': { '0%, 75%': { opacity: 1 }, '100%': { opacity: 0 } },
+      }}
+    >
+      {value.slice(0, a)}
+      {head <= anchor && caretAt === a && caret}
+      {b > a && <span style={{ background: `${color}40` }}>{value.slice(a, b)}</span>}
+      {head > anchor && caret}
+    </Box>
+  );
+}
+
+const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, sx, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
   const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
@@ -149,6 +204,9 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
           {'​'}
         </Box>
       )}
+      {(cursors || []).map((c) => (
+        <CursorLayer key={`${c.client}:${c.head}`} value={value} cursor={c} text={text} />
+      ))}
       <InputBase
         {...props}
         inputRef={ref}

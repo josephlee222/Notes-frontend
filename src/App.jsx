@@ -28,6 +28,7 @@ import Settings from './pages/Settings';
 import Trash from './pages/Trash';
 import Templates from './pages/Templates';
 import Calendar from './pages/Calendar';
+import Tasks from './pages/Tasks';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
 const Graph = lazy(() => import('./pages/Graph'));
@@ -210,6 +211,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/trash" element={<Trash />} />
             <Route path="/templates" element={<Templates />} />
             <Route path="/calendar" element={<Calendar />} />
+            <Route path="/tasks" element={<Tasks />} />
             <Route path="/graph" element={<Suspense fallback={null}><Graph /></Suspense>} />
             <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
             <Route path="/new" element={<NewNote />} />
