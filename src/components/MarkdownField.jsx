@@ -8,7 +8,7 @@ const STROKE = '0.45px currentColor';
 
 function inline(text, key) {
   const out = [];
-  const re = /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[\[[^\]\n]+\]\]|!?\[[^\]\n]*\]\([^)\n]*\))/g;
+  const re = /((?:📅\s*|\bdue:\s*)\d{4}-\d{2}-\d{2}\b|\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[\[[^\]\n]+\]\]|!?\[[^\]\n]*\]\([^)\n]*\))/g;
   let last = 0;
   let m;
   let i = 0;
@@ -16,7 +16,13 @@ function inline(text, key) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const t = m[0];
     const k = `${key}-${i++}`;
-    if (t.startsWith('**') || t.startsWith('__')) {
+    if (t.startsWith('📅') || t.startsWith('due:')) {
+      out.push(
+        <span key={k} className="md-due">
+          {t}
+        </span>,
+      );
+    } else if (t.startsWith('**') || t.startsWith('__')) {
       out.push(
         <span key={k}>
           <span className="md-dim">{t.slice(0, 2)}</span>
@@ -115,7 +121,7 @@ const MAX_STYLED = 30000;
 
 // Other people's cursors and selections in a live note, drawn in a see-through copy of the text so
 // they line up with the textarea. One layer per person keeps it simple.
-function CursorLayer({ value, cursor, text }) {
+export function CursorLayer({ value, cursor, text, pt = '4px' }) {
   const { head, anchor, color, display_name: name } = cursor;
   const a = Math.min(head, anchor, value.length);
   const b = Math.min(Math.max(head, anchor), value.length);
@@ -134,7 +140,7 @@ function CursorLayer({ value, cursor, text }) {
         ...text,
         position: 'absolute',
         inset: 0,
-        pt: '4px',
+        pt,
         whiteSpace: 'pre-wrap',
         overflowWrap: 'break-word',
         wordBreak: 'break-word',
@@ -155,9 +161,13 @@ function CursorLayer({ value, cursor, text }) {
           whiteSpace: 'nowrap',
           color: '#fff',
           WebkitTextFillColor: '#fff',
-          animation: 'live-name-fade 4s ease forwards',
+          animation: `live-name-fade ${head !== anchor ? '4s' : '5.2s'} ease forwards`,
+          animationName: head !== anchor ? 'live-name-sel' : 'live-name-fade',
         },
-        '@keyframes live-name-fade': { '0%, 75%': { opacity: 1 }, '100%': { opacity: 0 } },
+        // While someone types, the tag stays hidden (each keystroke restarts this), so it doesn't cover the line
+        // above; it shows once they pause, then fades. A selection shows it right away.
+        '@keyframes live-name-fade': { '0%, 22%': { opacity: 0 }, '28%, 80%': { opacity: 1 }, '100%': { opacity: 0 } },
+        '@keyframes live-name-sel': { '0%, 75%': { opacity: 1 }, '100%': { opacity: 0 } },
       }}
     >
       {value.slice(0, a)}
@@ -168,7 +178,14 @@ function CursorLayer({ value, cursor, text }) {
   );
 }
 
-const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, sx, ...props }, ref) {
+// A short amber wash over one range of the text, used when a note opens at a task's line.
+export const flashSx = {
+  borderRadius: '4px',
+  animation: 'line-flash 2.6s ease forwards',
+  '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
+};
+
+const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
   const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
@@ -198,14 +215,23 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
             '& .md-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark },
             '& .md-code, & .md-code-line': { bgcolor: t.palette.mode === 'dark' ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)', borderRadius: '3px' },
             '& .md-done': { color: 'text.secondary', textDecoration: 'line-through' },
+            '& .md-due': { color: 'text.secondary', bgcolor: alpha(t.palette.primary.main, 0.16), borderRadius: '6px', boxShadow: `0 0 0 2px ${alpha(t.palette.primary.main, 0.16)}` },
           })}
         >
           <Mirror value={value} />
           {'​'}
         </Box>
       )}
+      {flash && (
+        <Box aria-hidden key={`flash${flash.key}`} sx={{ ...text, position: 'absolute', inset: 0, pt: '4px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', wordBreak: 'break-word', pointerEvents: 'none', color: 'transparent' }}>
+          {value.slice(0, flash.start)}
+          <Box component="span" className="line-flash" sx={flashSx}>
+            {value.slice(flash.start, flash.end) || ' '}
+          </Box>
+        </Box>
+      )}
       {(cursors || []).map((c) => (
-        <CursorLayer key={`${c.client}:${c.head}`} value={value} cursor={c} text={text} />
+        <CursorLayer key={`${c.client}:${c.head}:${c.anchor}`} value={value} cursor={c} text={text} />
       ))}
       <InputBase
         {...props}

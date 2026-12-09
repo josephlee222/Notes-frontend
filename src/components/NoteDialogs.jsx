@@ -457,7 +457,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                       {v.source && (
                         <Chip
                           size="small"
-                          label={`Before ${v.source.replace(/ \(access token\)$/, '')} edited`}
+                          label={v.source.startsWith('Live: ') ? `Before live editing by ${v.source.slice(6).split(', ').join(', ').replace(/, ([^,]*)$/, ' and $1')}` : `Before ${v.source.replace(/ \(access token\)$/, '')} edited`}
                           sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                         />
                       )}

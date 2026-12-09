@@ -31,24 +31,13 @@ import { useNotes } from '../hooks';
 import { navTransition } from '../motion';
 import { useShell } from '../components/shell';
 import { noteColor } from '../notes';
-import { addTask, collectTasks, dayOffset, setDone, setDue, todayKey } from '../tasks';
-
-const parseDay = (k) => {
-  const [y, m, d] = k.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-
-function dueLabel(due) {
-  const t = todayKey();
-  if (due === t) return 'Today';
-  if (due === dayOffset(1)) return 'Tomorrow';
-  if (due === dayOffset(-1)) return 'Yesterday';
-  const d = parseDay(due);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const days = Math.round((d - parseDay(t)) / 86400000);
-  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
-}
+import FilterListRounded from '@mui/icons-material/FilterListRounded';
+import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
+import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
+import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, todayKey } from '../tasks';
+import InlineMarkdown from '../components/InlineMarkdown';
+import { collectLabels, hasLabel } from '../notes';
 
 function group(due) {
   if (!due) return 'none';
@@ -90,7 +79,7 @@ function pickDate(initial, onPick) {
   }
 }
 
-function TaskRow({ task, onToggle, onOpen, onDue, leaving }) {
+function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
   const theme = useTheme();
   const [menu, setMenu] = useState(null);
   const done = task.done || leaving;
@@ -103,7 +92,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, leaving }) {
         display: 'flex',
         alignItems: 'flex-start',
         gap: 0.5,
-        pl: 0.5,
+        pl: nested ? 4 : 0.5,
         pr: 0.5,
         py: 0.25,
         borderRadius: '12px',
@@ -129,9 +118,17 @@ function TaskRow({ task, onToggle, onOpen, onDue, leaving }) {
             textDecoration: done ? 'line-through' : 'none',
           }}
         >
-          {task.text || 'Untitled task'}
+          {task.text ? <InlineMarkdown>{task.text}</InlineMarkdown> : 'Untitled task'}
         </Typography>
         <Stack direction="row" spacing={1} sx={{ mt: 0.5, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+          {task.parentText && !nested && (
+            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, typography: 'caption', color: 'text.secondary', minWidth: 0, maxWidth: '100%' }}>
+              <SubdirectoryArrowRightRounded sx={{ fontSize: 15 }} />
+              <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {task.parentText.replace(/[*_`~]|\[([^\]]*)\]\([^)]*\)/g, '$1')}
+              </Box>
+            </Box>
+          )}
           {task.due && (
             <Box
               component="span"
@@ -166,6 +163,17 @@ function TaskRow({ task, onToggle, onOpen, onDue, leaving }) {
             <EventOutlined />
           </ListItemIcon>
           {task.due ? 'Change date' : 'Add date'}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenu(null);
+            onRename(task);
+          }}
+        >
+          <ListItemIcon>
+            <DriveFileRenameOutlineRounded />
+          </ListItemIcon>
+          Rename
         </MenuItem>
         {task.due && (
           <MenuItem
@@ -207,8 +215,23 @@ export default function Tasks() {
   // Ticked items stay in place for a moment (struck through) before moving to Completed.
   const [leaving, setLeaving] = useState({});
   const inputRef = useRef(null);
+  const [renaming, setRenaming] = useState(null); // { task, value }
+  const [filterEl, setFilterEl] = useState(null);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('notes.tasks.hiddenLabels') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const toggleHidden = (name) => {
+    const next = hidden.some((h) => h.toLowerCase() === name.toLowerCase()) ? hidden.filter((h) => h.toLowerCase() !== name.toLowerCase()) : [...hidden, name];
+    setHidden(next);
+    localStorage.setItem('notes.tasks.hiddenLabels', JSON.stringify(next));
+  };
+  const labels = useMemo(() => collectLabels((notes || []).filter((n) => !n.archived)).tags, [notes]);
 
-  const tasks = useMemo(() => collectTasks((notes || []).filter((n) => !n.archived)), [notes]);
+  const tasks = useMemo(() => collectTasks((notes || []).filter((n) => !n.archived && !hidden.some((h) => hasLabel(n, h)))), [notes, hidden]);
   const open = tasks.filter((t) => !t.done || leaving[t.key]);
   const done = tasks.filter((t) => t.done && !leaving[t.key]);
   const groups = GROUPS.map(([k, label]) => ({
@@ -239,11 +262,12 @@ export default function Tasks() {
     const res = await setDue(task, d);
     if (!res) toast("Couldn't update that note");
   };
-  const openNote = (task) => navTransition('open', () => nav(`/note/${task.note.id}`, { state: { note: task.note } }));
+  const openNote = (task) => navTransition('open', () => nav(`/note/${task.note.id}`, { state: { note: task.note, focusLine: task.line } }));
   const submit = async () => {
     const t = text.trim();
     if (!t) return;
-    await addTask(t, due, notes);
+    const n = await addTask(t, due, notes);
+    toast(`Added to ${due ? dueLabel(due) : 'No date'} in your "Tasks" note`, n ? { label: 'Open note', onClick: () => nav(`/note/${n.id}`) } : undefined);
     setText('');
     setDueNew(null);
     inputRef.current?.focus();
@@ -260,7 +284,29 @@ export default function Tasks() {
 
   return (
     <>
-      <TopBar title="Tasks" />
+      <TopBar title="Tasks">
+        {labels.length > 0 && (
+          <Tooltip title="Hide labels">
+            <IconButton color="inherit" aria-label="Hide tasks from labels" onClick={(e) => setFilterEl(e.currentTarget)}>
+              <FilterListRounded sx={hidden.length ? { color: 'primary.main' } : undefined} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </TopBar>
+      <Menu anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
+          Leave out notes with these labels, such as shopping or packing lists.
+        </Typography>
+        {labels.map((l) => {
+          const off = hidden.some((h) => h.toLowerCase() === l.name.toLowerCase());
+          return (
+            <MenuItem key={l.name} onClick={() => toggleHidden(l.name)} sx={{ pl: 2 + l.depth * 2 }}>
+              <Checkbox size="small" checked={off} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} tabIndex={-1} />
+              <ListItemText primary={l.leaf} />
+            </MenuItem>
+          );
+        })}
+      </Menu>
       <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Paper
           elevation={0}
@@ -307,6 +353,13 @@ export default function Tasks() {
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 1 }}>
           New tasks go to your &quot;Tasks&quot; note. Every checklist item in your notes shows up here.
         </Typography>
+        {hidden.length > 0 && (
+          <Box sx={{ px: 1.5, pt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {hidden.map((h) => (
+              <Chip key={h} size="small" label={`Hiding ${h.split('/').join(' › ')}`} onDelete={() => toggleHidden(h)} />
+            ))}
+          </Box>
+        )}
 
         {notes && !tasks.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', mt: 10, px: 4, color: 'text.secondary' }} spacing={1.5}>
@@ -321,9 +374,11 @@ export default function Tasks() {
         {groups.map((g) => (
           <Box key={g.k} component="section" aria-label={g.label}>
             {header(g.label, g.items.length, g.k === 'overdue' ? 'error.main' : g.k === 'today' ? 'text.primary' : undefined)}
-            {g.items.map((t) => (
-              <TaskRow key={t.key} task={t} onToggle={toggle} onOpen={openNote} onDue={changeDue} leaving={!!leaving[t.key]} />
-            ))}
+            {g.items.map((t, i) => {
+              const prev = g.items[i - 1];
+              const nested = !!prev && t.parentLine != null && prev.note.id === t.note.id && (prev.line === t.parentLine || (prev.parentLine === t.parentLine && t.indent === prev.indent && i > 0 && g.items[i - 1].parentLine != null));
+              return <TaskRow key={t.key} task={t} nested={nested} onToggle={toggle} onOpen={openNote} onDue={changeDue} onRename={(task) => setRenaming({ task, value: task.text })} leaving={!!leaving[t.key]} />;
+            })}
           </Box>
         ))}
 
@@ -339,12 +394,47 @@ export default function Tasks() {
                 .sort((a, b) => (b.note.updated_at || '').localeCompare(a.note.updated_at || ''))
                 .slice(0, 200)
                 .map((t) => (
-                  <TaskRow key={t.key} task={t} onToggle={toggle} onOpen={openNote} onDue={changeDue} />
+                  <TaskRow key={t.key} task={t} onToggle={toggle} onOpen={openNote} onDue={changeDue} onRename={(task) => setRenaming({ task, value: task.text })} />
                 ))}
             </Collapse>
           </Box>
         )}
       </Box>
+      <Dialog open={!!renaming} onClose={() => setRenaming(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Rename task</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            multiline
+            variant="filled"
+            label="Task"
+            value={renaming?.value || ''}
+            onChange={(e) => setRenaming((r) => ({ ...r, value: e.target.value.replace(/\n/g, ' ') }))}
+            onKeyDown={async (e) => {
+              if (e.key === 'Enter' && renaming?.value.trim()) {
+                e.preventDefault();
+                await renameTask(renaming.task, renaming.value);
+                setRenaming(null);
+              }
+            }}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRenaming(null)}>Cancel</Button>
+          <Button
+            disabled={!renaming?.value.trim()}
+            onClick={async () => {
+              const ok = await renameTask(renaming.task, renaming.value);
+              if (!ok) toast("Couldn't update that note");
+              setRenaming(null);
+            }}
+          >
+            Rename
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

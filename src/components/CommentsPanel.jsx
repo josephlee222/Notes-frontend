@@ -1,4 +1,5 @@
 // Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
+import { colorFor, initials } from '../people';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, Drawer, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -65,8 +66,8 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   const hasMenu = c.can_edit || c.can_resolve || c.can_delete;
   return (
     <Box component="li" sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
-      <Avatar sx={{ width: 32, height: 32, fontSize: 14, fontWeight: 600, ...(c.mine ? { bgcolor: 'accent.main', color: 'accent.contrastText' } : personColor(c.user_id ?? c.username, theme.palette.mode)) }}>
-        {(c.display_name || c.username || '?')[0].toUpperCase()}
+      <Avatar sx={{ width: 32, height: 32, fontSize: 13, fontWeight: 600, ...(c.mine ? { bgcolor: 'accent.main', color: 'accent.contrastText' } : c.user_id != null ? { bgcolor: colorFor(c.user_id), color: '#fff' } : personColor(c.username, theme.palette.mode)) }}>
+        {initials(c.display_name || c.username)}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: 'baseline', gap: 1, minWidth: 0 }}>

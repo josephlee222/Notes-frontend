@@ -29,6 +29,7 @@ import Trash from './pages/Trash';
 import Templates from './pages/Templates';
 import Calendar from './pages/Calendar';
 import Tasks from './pages/Tasks';
+import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
 const Graph = lazy(() => import('./pages/Graph'));
@@ -220,7 +221,12 @@ function Shell({ themePref, setThemePref }) {
               path="/settings"
               element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            {['reminders', 'archive', 'shared'].map((v) => (
+              <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
+            ))}
+            <Route path="/login" element={<Navigate to="/" replace />} />
+            <Route path="/signup" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
           </Box>
           )}
@@ -232,6 +238,8 @@ function Shell({ themePref, setThemePref }) {
       <Snackbar
         key={msg?.key}
         open={!!msg}
+        // On wide screens with a note open, messages about the note show under the editor, not the list.
+        anchorOrigin={split ? { vertical: 'bottom', horizontal: 'right' } : undefined}
         autoHideDuration={msg?.action ? 5000 : 3500}
         onClose={(_, reason) => reason !== 'clickaway' && setMsg(null)}
         message={msg?.text}

@@ -31,6 +31,8 @@ import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
+import { attachmentsIn } from '../components/Attachment';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import SortIcon from '@mui/icons-material/Sort';
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
@@ -130,6 +132,7 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
   const img = locked ? null : firstImage(note.content);
   // Previews keep the note's shape; while searching they start near the first matching line.
   const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8, getPref('tickedToBottom')), q);
+  const files = locked ? 0 : attachmentsIn(note.content).length;
   const canTick = !selecting && !!onToggleTask && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
@@ -308,6 +311,12 @@ export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, select
             <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
               <Highlight text={note.title || (lines.length || locked ? '' : 'Untitled')} q={q} />
             </Typography>
+            {files > 0 && (
+              <Box component="span" aria-label={`${files} file${files === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
+                <AttachFileRounded sx={{ fontSize: 16, transform: 'rotate(45deg)' }} />
+                {files > 1 && files}
+              </Box>
+            )}
             {note.comment_count > 0 && (
               <Box component="span" aria-label={`${note.comment_count} comment${note.comment_count === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
                 <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />

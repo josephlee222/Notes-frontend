@@ -16,15 +16,23 @@ export function parseDue(text) {
 // [{ line, raw, indent, done, text, due }] for one note's content.
 export function tasksIn(content) {
   const out = [];
+  const stack = []; // open parent tasks: { indent, line, text }
   let fence = false;
   (content || '').split('\n').forEach((raw, line) => {
     if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
     if (fence) return;
     const m = TASK.exec(raw);
-    if (!m) return;
+    if (!m) {
+      if (raw.trim() && !/^\s/.test(raw)) stack.length = 0; // a heading or paragraph ends the list
+      return;
+    }
     const { due, text } = parseDue(m[5]);
+    const indent = m[1].replace(/\t/g, '  ').length;
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const parent = stack[stack.length - 1] || null;
+    stack.push({ indent, line, text });
     if (!text && !due) return;
-    out.push({ line, raw, indent: m[1].replace(/\t/g, '  ').length, done: m[3] !== ' ', text, due });
+    out.push({ line, raw, indent, done: m[3] !== ' ', text, due, parentLine: parent?.line ?? null, parentText: parent?.text || null });
   });
   return out;
 }
@@ -100,3 +108,28 @@ export async function addTask(text, due, notes) {
   const content = (n.content || '').replace(/\s*$/, '');
   return updateNote(n.id, { content: `${content ? `${content}\n` : ''}${line}\n` });
 }
+
+const parseDay = (k) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export function dueLabel(due) {
+  const t = todayKey();
+  if (due === t) return 'Today';
+  if (due === dayOffset(1)) return 'Tomorrow';
+  if (due === dayOffset(-1)) return 'Yesterday';
+  const d = parseDay(due);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  const days = Math.round((d - parseDay(t)) / 86400000);
+  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+// A task's text without Markdown marks, for tight spots like calendar cells.
+export const plainText = (s) =>
+  (s || '')
+    .replace(/!?\[([^\]]*)]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, a, b) => b || a)
+    .replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2')
+    .replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2');

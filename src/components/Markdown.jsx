@@ -3,6 +3,8 @@ import { isOwnUpload, sized } from '../media';
 import Attachment, { isAttachment } from './Attachment';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkBreaks from 'remark-breaks';
+import { DueChip, remarkDue } from './DueChip';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { Box } from '@mui/material';
 
@@ -100,7 +102,7 @@ export function remarkLazyLines() {
 const MATH = ['math-inline', 'math-display'];
 const SCHEMA = {
   ...defaultSchema,
-  protocols: { ...defaultSchema.protocols, href: [...defaultSchema.protocols.href, 'wiki'] },
+  protocols: { ...defaultSchema.protocols, href: [...defaultSchema.protocols.href, 'wiki', 'due'] },
   attributes: {
     ...defaultSchema.attributes,
     code: [['className', /^language-./, ...MATH]],
@@ -158,6 +160,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       return <Img {...props} src={src} alt={alt} resizeTo={imageWidth} link={linkImages} />;
     },
     a({ href, children: kids, node: _node, ...props }) {
+      if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
         const t = decodeURIComponent(href.slice(5));
         const exists = cb.current.wikiExists ? cb.current.wikiExists(t) : true;
@@ -280,14 +283,14 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       })}
     >
       <ReactMarkdown
-        remarkPlugins={ex ? [remarkGfm, ex.remarkMath, remarkLazyLines] : [remarkGfm, remarkLazyLines]}
+        remarkPlugins={ex ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
         rehypePlugins={
           ex
             ? [[rehypeSanitize, SCHEMA], [ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: ['mermaid'] }], [ex.rehypeKatex, KATEX]]
             : [[rehypeSanitize, SCHEMA]]
         }
         skipHtml
-        urlTransform={(url) => (url.startsWith('wiki:') ? url : defaultUrlTransform(url))}
+        urlTransform={(url) => (url.startsWith('wiki:') || /^due:\d{4}-\d{2}-\d{2}$/.test(url) ? url : defaultUrlTransform(url))}
         components={components}
       >
         {preprocessWiki(children)}

@@ -14,6 +14,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
+import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isHere } from './NavDrawer';
 import { addLabel, createNote } from '../notes';
@@ -46,6 +47,7 @@ export const useLabelsPanel = () =>
 const DESTINATIONS = [
   { to: '/', label: 'Notes', icon: <NotesOutlined /> },
   { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
+  { to: '/?view=shared', label: 'Shared', icon: <PeopleOutline /> },
   { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
   { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
@@ -119,6 +121,7 @@ export default function NavRail({ onMenu, wide }) {
         aria-expanded={d.to === 'labels' ? labels : undefined}
         aria-current={on ? 'page' : undefined}
         aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
+        className="rail-dest"
         sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.25, borderRadius: '16px' }}
       >
         <Box
@@ -179,6 +182,8 @@ export default function NavRail({ onMenu, wide }) {
         '&::-webkit-scrollbar': { display: 'none' },
         '& > *': { flexShrink: 0 },
         // Short screens (phones in landscape): tighter spacing, and the rail scrolls.
+        // Laptop-height windows: a little tighter so Settings stays in view without scrolling.
+        '@media (max-height: 880px)': { gap: 0, '& .MuiFab-root': { my: 1 }, '& .rail-dest': { gap: 0.25 } },
         '@media (max-height: 480px)': { gap: 0, '& .MuiFab-root': { my: 0.5 } },
       }}
     >

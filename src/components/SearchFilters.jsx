@@ -10,12 +10,15 @@ import ImageOutlined from '@mui/icons-material/ImageOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
+import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
+import { attachmentsIn } from './Attachment';
 import { NOTE_COLORS, noteColor } from '../notes';
 import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
 import { ColorDot } from './LabelsSection';
 
-export const NO_FILTERS = { label: null, color: null, checklist: false, image: false, reminder: false };
-export const hasFilters = (f) => !!(f.label || f.color || f.checklist || f.image || f.reminder);
+export const NO_FILTERS = { label: null, color: null, checklist: false, todo: false, image: false, files: false, reminder: false };
+export const hasFilters = (f) => !!(f.label || f.color || f.checklist || f.todo || f.image || f.files || f.reminder);
 
 const COLOR_LABELS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', grey: 'Grey', pink: 'Pink' };
 const IMG = /!\[[^\]]*]\(([^)\s]+)/g;
@@ -25,6 +28,8 @@ export function matchesFilters(n, f, hasLabel) {
   if (f.reminder && !n.reminder_at) return false;
   const text = n.locked ? '' : n.content || '';
   if (f.checklist && !/^\s*[-*+]\s+\[[ xX]\]/m.test(text)) return false;
+  if (f.todo && !/^\s*[-*+]\s+\[ \]\s*\S/m.test(text)) return false;
+  if (f.files && !attachmentsIn(text).length) return false;
   if (f.image) {
     IMG.lastIndex = 0;
     let m;
@@ -198,7 +203,9 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
         />
         {[
           ['checklist', 'Checklist', <CheckBoxOutlined key="i" />],
+          ['todo', 'Open tasks', <TaskAltRounded key="i" />],
           ['image', 'Image', <ImageOutlined key="i" />],
+          ['files', 'Files', <AttachFileRounded key="i" sx={{ transform: 'rotate(45deg)' }} />],
           ['reminder', 'Reminder', <AlarmOutlined key="i" />],
         ].map(([k, label, icon]) => (
           <Chip

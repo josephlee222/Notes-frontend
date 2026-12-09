@@ -77,14 +77,16 @@ import Link from '@mui/icons-material/Link';
 import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { sync } from '../sync';
+import { sync, withBase } from '../sync';
 import { LiveSession } from '../live';
+import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
-import MarkdownField from '../components/MarkdownField';
-import ChecklistEditor, { isChecklist } from '../components/ChecklistEditor';
+import MarkdownField, { CursorLayer } from '../components/MarkdownField';
+import ChecklistEditor, { isChecklist, itemForLine } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
-import { attachmentMarkdown } from '../components/Attachment';
+import { AttachmentStrip, UploadProgress, attachmentMarkdown } from '../components/Attachment';
+import { MAX_UPLOAD_MB } from '../config';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -105,7 +107,7 @@ export default function Editor() {
   const [content, setContent] = useState(initial?.content || '');
   // Notes open ready to edit unless the person chose preview in Settings.
   const [preview, setPreview] = useState(
-    () => initial?.permission === 'view' || (getPref('openIn') === 'preview' && !loc.state?.isNew && !!(initial ? initial.title || initial.content : true)),
+    () => initial?.permission === 'view' || (getPref('openIn') === 'preview' && !loc.state?.isNew && loc.state?.focusLine == null && !!(initial ? initial.title || initial.content : true)),
   );
   const [mdStyling] = usePref('mdStyling');
   const caretRef = useRef(null);
@@ -174,7 +176,7 @@ export default function Editor() {
           try {
             const remote = await Api.getNote(id);
             if (remote?.id) {
-              n = { ...remote, dirty: false };
+              n = withBase({ ...remote, dirty: false });
               await putNote(n);
               sync();
             }
@@ -242,7 +244,7 @@ export default function Editor() {
       setContent(plain.content || '');
       latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
       setDecrypted(true);
-      setPreview(getPref('openIn') === 'preview');
+      setPreview(getPref('openIn') === 'preview' && loc.state?.focusLine == null);
       if (!note.encrypted) migrateLockedNotes();
     })();
     return () => {
@@ -333,17 +335,22 @@ export default function Editor() {
       toast('Adding files needs an internet connection');
       return;
     }
-    setUploading(true);
+    const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024);
+    if (big.length) toast(`${big.length === 1 ? big[0].name : `${big.length} files`} ${big.length === 1 ? 'is' : 'are'} too big. Files can be up to ${MAX_UPLOAD_MB} MB.`);
+    const ok = list.filter((f) => !big.includes(f));
+    if (!ok.length) return;
+    setUploading({ name: ok[0].name, pct: 0, i: 0, n: ok.length });
     try {
-      for (const f of list) {
+      for (const [i, f] of ok.entries()) {
+        setUploading({ name: f.name, pct: 0, i, n: ok.length, size: f.size });
         const media = /^(image\/(jpeg|png|gif|webp)|audio\/)/.test(f.type);
-        const res = await Api.upload(f, media ? undefined : 'file');
+        const res = await Api.upload(f, media ? undefined : 'file', (pct) => setUploading((u) => u && { ...u, pct }));
         const alt = f.name.replace(/\.[^.]+$/, '') || 'image';
         if (res.kind === 'file') insert(`\n${attachmentMarkdown(res, f)}\n`);
         else insert(res.kind === 'audio' ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
       }
     } catch (e) {
-      toast(`Upload failed: ${e.message}`);
+      toast(`Couldn't add the file: ${e.message}`);
     } finally {
       setUploading(false);
     }
@@ -358,29 +365,40 @@ export default function Editor() {
   const [liveCursors, setLiveCursors] = useState([]);
   const liveRef = useRef(null);
   const pendingSel = useRef(null);
-  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && online;
+  // The session stays open while offline: edits queue in the shared document and merge when back online.
+  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted;
   useEffect(() => {
     if (!liveOk) return;
     const applyRemote = ({ title: t, content: c, sel }) => {
       setTitle(t);
       setContent(c);
       Object.assign(latest.current, { title: t, content: c });
-      const el = textRef.current;
+      const el = sel?.field === 'title' ? titleRef.current : textRef.current;
       if (sel && el && document.activeElement === el) pendingSel.current = sel;
       // Keep this device's copy current for offline use, without queueing a save of someone else's text.
-      getNote(id).then((n) => n && !n.dirty && putNote({ ...n, title: t, content: c }));
+      getNote(id).then((n) => n && !n.dirty && putNote(withBase({ ...n, title: t, content: c })));
     };
     const s = new LiveSession(id, {
       getSelection: () => {
         const el = textRef.current;
-        return el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : null;
+        const t = titleRef.current;
+        if (el && document.activeElement === el) return { field: 'content', start: el.selectionStart, end: el.selectionEnd };
+        if (t && document.activeElement === t) return { field: 'title', start: t.selectionStart, end: t.selectionEnd };
+        return null;
       },
-      onJoin: (doc) => {
+      onJoin: async (doc) => {
         const l = latest.current;
-        // Typing that isn't saved yet (or edits made offline) is merged into the shared text; otherwise
-        // take the shared text, which may be newer than this device's copy.
         if (!l.loaded) return null;
-        if (!l.saved || noteRef.current?.dirty) return { title: l.title, content: l.content };
+        // Edits this device hasn't sent yet (typed just now, or made offline earlier) are saved first,
+        // with the text they started from, so the server merges them with everyone else's.
+        if (!l.saved) await flush();
+        const local = await getNote(id);
+        if (local?.dirty) {
+          await sync().catch(() => {});
+          const after = await getNote(id);
+          if (after?.dirty) return { title: l.title, content: l.content }; // couldn't send: merge as typing
+          return 'resync';
+        }
         if (doc.title !== l.title || doc.content !== l.content) applyRemote(doc);
         return null;
       },
@@ -394,8 +412,10 @@ export default function Editor() {
     liveRef.current = s;
     s.start();
     const onSel = () => {
-      const el = textRef.current;
-      s.setCursor(el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : null);
+      const a = document.activeElement;
+      if (a && a === textRef.current) s.setCursor({ field: 'content', start: a.selectionStart, end: a.selectionEnd });
+      else if (a && a === titleRef.current) s.setCursor({ field: 'title', start: a.selectionStart, end: a.selectionEnd });
+      else if (!a?.closest?.('[aria-label="Checklist"]')) s.setCursor(null); // checklist rows report their own
     };
     document.addEventListener('selectionchange', onSel);
     document.addEventListener('focusout', onSel);
@@ -411,11 +431,11 @@ export default function Editor() {
   // Put the caret back where it was after someone else's edit moved the text around it.
   useLayoutEffect(() => {
     const sel = pendingSel.current;
-    const el = textRef.current;
+    const el = sel?.field === 'title' ? titleRef.current : textRef.current;
     if (!sel || !el) return;
     pendingSel.current = null;
     if (document.activeElement === el) el.setSelectionRange(Math.min(sel.start, el.value.length), Math.min(sel.end, el.value.length));
-  }, [content]);
+  }, [content, title]);
   const editors = Object.values(
     peers.filter((p) => p.user_id !== user?.id).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}),
   );
@@ -649,6 +669,47 @@ export default function Editor() {
     });
   }, [preview]);
 
+  // Opened from Tasks: go to the task's line, put the caret there and highlight it briefly.
+  const pendingLine = useRef(loc.state?.focusLine ?? null);
+  const [flash, setFlash] = useState(null);
+  const [focusItem, setFocusItem] = useState(null);
+  const checklistNow = !preview && !textMode && isChecklist(content);
+  useEffect(() => {
+    const line = pendingLine.current;
+    if (line == null || !note || !latest.current.loaded || (note.locked && !decrypted)) return;
+    if (preview) {
+      if (!readOnly) setPreview(false);
+      else pendingLine.current = null;
+      return;
+    }
+    pendingLine.current = null;
+    const text = latest.current.content;
+    if (checklistNow) {
+      setFocusItem(itemForLine(text, line));
+      return;
+    }
+    const lines = text.split('\n');
+    if (line >= lines.length) return;
+    const start = lines.slice(0, line).reduce((a, l) => a + l.length + 1, 0);
+    const end = start + lines[line].length;
+    setFlash({ start, end, key: Date.now() });
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      if (el) {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(end, end);
+        selRef.current = [end, end];
+      }
+      document.querySelector('.line-flash')?.scrollIntoView({ block: 'center' });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note, preview, decrypted, checklistNow]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2800);
+    return () => clearTimeout(t);
+  }, [flash]);
+
   const doDelete = async () => {
     latest.current.deleted = true;
     clearTimeout(saveTimer.current);
@@ -743,16 +804,16 @@ export default function Editor() {
           { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> ') },
           { label: 'Code', icon: <Code />, run: () => insert('`', '`', 'code') },
           { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
-          { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
-          { label: 'Attach file', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
+          { label: online ? 'Image' : 'Image (needs internet)', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !!uploading || !online },
+          { label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !!uploading || !online },
         ]
       : []),
   ];
   const insertItems = [
-    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
-    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
-    { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
-    { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
+    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !!uploading || !online, hint: online ? null : 'Needs internet' },
+    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !!uploading || !online, hint: online ? null : 'Needs internet' },
+    { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint: online ? null : 'Needs internet' },
+    { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint: online ? null : 'Needs internet' },
     { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
     { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
     { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
@@ -795,14 +856,27 @@ export default function Editor() {
           </Tooltip>
         )}
         {editors.length > 0 && (
-          <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you`}>
+          <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you. You see each other's typing as it happens.`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, minWidth: 0 }} role="status">
+            <Box
+              component="span"
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 600, color: 'success.main', whiteSpace: 'nowrap', minWidth: 0,
+                '&::before': { content: '""', width: 8, height: 8, borderRadius: '50%', bgcolor: 'success.main', animation: 'live-pulse 2s ease-in-out infinite', flexShrink: 0 },
+                '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } } }}
+            >
+              <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>Live</Box>
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
+                Editing with {editors.length === 1 ? editors[0].display_name : editors.length === 2 ? `${editors[0].display_name} and ${editors[1].display_name}` : `${editors[0].display_name} and ${editors.length - 1} others`}
+              </Box>
+            </Box>
             <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
               {editors.map((e) => (
-                <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600 }}>
-                  {(e.display_name || '?')[0].toUpperCase()}
+                <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
+                  {initials(e.display_name)}
                 </Avatar>
               ))}
             </AvatarGroup>
+            </Box>
           </Tooltip>
         )}
         {canComment && (
@@ -918,6 +992,10 @@ export default function Editor() {
           </Box>
         ) : (
           <Stack spacing={1} key="edit" className="anim-fade-in">
+            <Box sx={{ position: 'relative' }}>
+            {!preview && liveCursors.filter((c) => c.field === 'title').map((c) => (
+              <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
+            ))}
             <InputBase
               inputRef={titleRef}
               placeholder="Title"
@@ -933,9 +1011,10 @@ export default function Editor() {
               sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere' }}
               inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next' }}
             />
+            </Box>
             {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
             {checklistMode ? (
-              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} />
+              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
             ) : (
             <MarkdownField
               ref={textRef}
@@ -968,13 +1047,16 @@ export default function Editor() {
                 }
               }}
               minRows={12}
-              cursors={preview ? null : liveCursors}
+              cursors={preview ? null : liveCursors.filter((c) => c.field === 'content')}
+              flash={flash}
               autoFocus={!!loc.state?.isNew}
               inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
             />
             )}
           </Stack>
         )}
+        {!preview && !checklistMode && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+        <UploadProgress upload={uploading} />
         {backlinks.length > 0 && (
           <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
             <Typography variant="overline" color="text.secondary">

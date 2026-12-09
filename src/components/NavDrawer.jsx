@@ -59,8 +59,7 @@ export default function NavDrawer({ open, onClose }) {
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },
     { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
     { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
-    { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
-  { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
+    { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
     { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];
