@@ -125,3 +125,11 @@ export function dueLabel(due) {
   if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
   return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
 }
+
+// A task's text without Markdown marks, for tight spots like calendar cells.
+export const plainText = (s) =>
+  (s || '')
+    .replace(/!?\[([^\]]*)]\([^)]*\)/g, '$1')
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, a, b) => b || a)
+    .replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2')
+    .replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2');

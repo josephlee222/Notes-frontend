@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
 import { navTransition } from '../motion';
-import { collectTasks, setDone } from '../tasks';
+import { collectTasks, plainText, setDone } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { useShell } from '../components/shell';
 
@@ -278,7 +278,7 @@ export default function Calendar() {
                         <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
                       <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
-                        {t ? t.text : n.encrypted ? 'Locked note' : n.title || 'Untitled'}
+                        {t ? plainText(t.text) : n.encrypted ? 'Locked note' : n.title || 'Untitled'}
                       </Typography>
                     </Stack>
                   ))}
