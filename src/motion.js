@@ -2,6 +2,9 @@ import { flushSync } from 'react-dom';
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 export const reducedMotion = () => !!mq?.matches;
+// The menu growing out of the navigation rail (Material 3 expressive): it opens on the emphasized
+// decelerate curve and closes faster on emphasized accelerate. See RailExpand and NavMenu.
+export const RAIL_EXPAND = { enter: 400, exit: 200 };
 export const canTransition = () => typeof document !== 'undefined' && !!document.startViewTransition && !reducedMotion();
 
 let pendingLocation = null;

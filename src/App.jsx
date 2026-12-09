@@ -18,7 +18,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ShellContext } from './components/shell';
-import NavDrawer from './components/NavDrawer';
+import NavMenu from './components/NavMenu';
 import Login from './pages/Login';
 import NotesList from './pages/NotesList';
 import Editor from './pages/Editor';
@@ -169,7 +169,7 @@ function Shell({ themePref, setThemePref }) {
         <Login />
       ) : (
         <>
-          {rail && <NavRail onMenu={() => setDrawer(true)} wide={wide} />}
+          {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           <Box sx={{ ml: `${leftEdge}px`, transition: 'margin-left 200ms cubic-bezier(0.2,0,0,1)', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>
           {split ? (
             <PaneContext.Provider value={true}>
@@ -232,7 +232,7 @@ function Shell({ themePref, setThemePref }) {
           )}
           </Box>
           <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
-          <NavDrawer open={drawer} onClose={() => setDrawer(false)} />
+          <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
       <Snackbar
