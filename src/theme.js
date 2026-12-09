@@ -35,24 +35,7 @@ export function buildTheme(mode, reduced = false) {
       MuiCssBaseline: {
         styleOverrides: {
           html: { backgroundColor: dark ? '#1c1c1c' : grey[100] },
-          // Thin, rounded scrollbars that stay faint until you point at the area that scrolls.
-          // Chrome, Edge and Safari use the ::-webkit-scrollbar rules; Firefox gets the standard
-          // properties (Chrome ignores the webkit rules once those are set, so they're Firefox-only).
-          '*::-webkit-scrollbar': { width: 12, height: 12, background: 'transparent' },
-          '*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner': { background: 'transparent' },
-          '*::-webkit-scrollbar-thumb': {
-            backgroundColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)',
-            borderRadius: 8,
-            border: '3px solid transparent',
-            backgroundClip: 'padding-box',
-            minHeight: 40,
-          },
-          '*:hover::-webkit-scrollbar-thumb': { backgroundColor: dark ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.26)' },
-          '*::-webkit-scrollbar-thumb:hover': { backgroundColor: dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.4)' },
-          '*::-webkit-scrollbar-thumb:active': { backgroundColor: dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)' },
-          '@supports (-moz-appearance: none)': {
-            '*': { scrollbarWidth: 'thin', scrollbarColor: `${dark ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.26)'} transparent` },
-          },
+          // Scrollbars: see overlayScrollbars.js (thin bars drawn over the content on computers).
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
         },
       },
