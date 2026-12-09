@@ -4,6 +4,7 @@
 // so the server never sees the PIN, the DEK or note text.
 import { Api } from './api';
 import { getMeta, setMeta } from './db';
+import { onSignOut } from './session';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -176,3 +177,10 @@ export async function unlockWithBiometric() {
   setUnlocked(key);
   return true;
 }
+
+// Sign-out: forget the key. The biometric copy is in the database and the credential id in storage,
+// both wiped with the rest of the account's data.
+onSignOut('lock', () => {
+  rawForRewrap = null;
+  relock();
+});

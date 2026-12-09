@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
+import { onSignOut } from './session';
 import { dedupeLabels, getExtraLabels, labelKey } from './notes';
 
 // ---------- Label tree ----------
@@ -144,6 +145,15 @@ export async function pullLabelPrefs() {
     if (e.status === 404 || e.status === 405) serverOk = false;
   }
 }
+
+// Sign-out: save a change still waiting to be sent, then start the next account from empty.
+onSignOut('labels', async () => {
+  clearTimeout(timer);
+  if (localStorage.getItem(DIRTY)) await push();
+  state = EMPTY;
+  serverOk = null;
+  emit();
+});
 
 export const isPinned = (path, prefs = state) => (prefs.pinned || []).some((p) => labelKey(p) === labelKey(path));
 export function togglePin(path) {

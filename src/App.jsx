@@ -3,7 +3,9 @@ import { Box } from '@mui/material';
 import { notifyLocationChanged, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
+  Backdrop,
   Button,
+  CircularProgress,
   CssBaseline,
   Dialog,
   DialogActions,
@@ -40,12 +42,18 @@ import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
+import { ScrollHost } from './components/Page';
 import ShortcutsDialog from './components/ShortcutsDialog';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { createNote } from './notes';
 import { subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
+import { claimDevice } from './session';
+import { exportNotes } from './backup';
+
+// With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
+const MaybeScrollHost = ({ on, children }) => (on ? <ScrollHost>{children}</ScrollHost> : children);
 
 function EditorKeyed() {
   const { id } = useParams();
@@ -53,7 +61,7 @@ function EditorKeyed() {
 }
 
 function Shell({ themePref, setThemePref }) {
-  const { user, logout } = useAuth();
+  const { user, logout, signingOut } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
@@ -92,7 +100,8 @@ function Shell({ themePref, setThemePref }) {
   const uid = user?.id;
   useEffect(() => {
     if (!uid) return;
-    sync();
+    // Make sure the notes on this device are this account's before showing or syncing them.
+    claimDevice(uid).then(() => sync(), () => sync());
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
       if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
@@ -174,10 +183,14 @@ function Shell({ themePref, setThemePref }) {
           {split ? (
             <PaneContext.Provider value={true}>
               <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>
-                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
-                  <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
+                {/* Each pane's page scrolls in its own body, below its title bar (see Page.jsx). */}
+                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflow: 'hidden', position: 'relative' }}>
+                  <ScrollHost>
+                    <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
+                  </ScrollHost>
                 </Box>
-                <Box sx={{ flex: 1, overflowY: 'auto', position: 'relative' }} id="editor-pane">
+                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }} id="editor-pane">
+                  <ScrollHost>
                   <Routes>
                     <Route path="/note/:id" element={<EditorKeyed />} />
                     <Route
@@ -195,6 +208,7 @@ function Shell({ themePref, setThemePref }) {
                       }
                     />
                   </Routes>
+                  </ScrollHost>
                 </Box>
               </Box>
             </PaneContext.Provider>
@@ -203,8 +217,9 @@ function Shell({ themePref, setThemePref }) {
             key={loc.pathname}
             id={rail ? 'page-scroll' : undefined}
             className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-            sx={rail ? { height: 'var(--app-h)', overflowY: 'auto', overflowX: 'hidden' } : undefined}
+            sx={rail ? { height: 'var(--app-h)', overflow: 'hidden' } : undefined}
           >
+          <MaybeScrollHost on={rail}>
           <Routes>
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />
@@ -228,6 +243,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/signup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </MaybeScrollHost>
           </Box>
           )}
           </Box>
@@ -280,6 +296,12 @@ function Shell({ themePref, setThemePref }) {
             Cancel
           </Button>
           <Button
+            color="inherit"
+            onClick={() => exportNotes().catch(() => setMsg({ text: 'Export failed', key: Date.now() }))}
+          >
+            Export first
+          </Button>
+          <Button
             variant="contained"
             color="error"
             onClick={() => {
@@ -291,6 +313,10 @@ function Shell({ themePref, setThemePref }) {
           </Button>
         </DialogActions>
       </Dialog>
+      <Backdrop open={signingOut} sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
+        <CircularProgress color="inherit" size={32} />
+        <Typography>Signing out…</Typography>
+      </Backdrop>
     </ShellContext.Provider>
   );
 }

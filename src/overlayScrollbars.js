@@ -50,6 +50,26 @@ function scrollerOf(node, axis) {
 const bars = new Map(); // `${axis}` + element -> state
 let hovering = null;
 
+// A title bar pinned (sticky or fixed) to the top of a scrolling area covers its top edge: the track
+// starts below it. Pages in the rail layout and the panes keep their bar outside the scroller (Page.jsx),
+// so this is for the window on narrow layouts and full-screen dialogs.
+function topInset(el, x0, y0) {
+  const isRoot = el === root();
+  for (const hit of document.elementsFromPoint(x0 + el.clientWidth - 8, y0 + 2)) {
+    if (hit.classList.contains('osb-thumb')) continue;
+    for (let n = hit; n && n !== el && n !== document.body; n = n.parentElement) {
+      const pos = getComputedStyle(n).position;
+      if (pos === 'sticky' || pos === 'fixed') {
+        if (!isRoot && !el.contains(n)) return 0;
+        const b = n.getBoundingClientRect().bottom - y0;
+        return b > 0 && b < el.clientHeight / 2 ? b : 0;
+      }
+    }
+    return 0;
+  }
+  return 0;
+}
+
 // Where the thumb goes, measured from the right (or bottom) edge so it grows inwards on hover.
 function geometry(el, axis) {
   const isRoot = el === root();
@@ -57,11 +77,12 @@ function geometry(el, axis) {
   const x0 = isRoot ? 0 : r.left + el.clientLeft;
   const y0 = isRoot ? 0 : r.top + el.clientTop;
   if (axis === 'y') {
-    const view = el.clientHeight;
-    const size = Math.max(MIN_THUMB, (view * view) / el.scrollHeight);
-    const max = el.scrollHeight - view;
-    const pos = max > 0 ? (el.scrollTop / max) * (view - size) : 0;
-    return { right: window.innerWidth - (x0 + el.clientWidth) + 3, top: y0 + pos + 2, size: size - 4, ratio: max / Math.max(1, view - size), edge: x0 + el.clientWidth };
+    const inset = topInset(el, x0, y0);
+    const track = el.clientHeight - inset;
+    const size = Math.max(MIN_THUMB, (track * el.clientHeight) / el.scrollHeight);
+    const max = el.scrollHeight - el.clientHeight;
+    const pos = max > 0 ? (el.scrollTop / max) * (track - size) : 0;
+    return { right: window.innerWidth - (x0 + el.clientWidth) + 3, top: y0 + inset + pos + 2, size: size - 4, ratio: max / Math.max(1, track - size), edge: x0 + el.clientWidth };
   }
   const view = el.clientWidth;
   const size = Math.max(MIN_THUMB, (view * view) / el.scrollWidth);

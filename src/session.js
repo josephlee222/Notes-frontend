@@ -1,0 +1,101 @@
+// The signed-in account's lifetime on this device. Anything that stores or runs work for one account
+// registers a cleanup here with onSignOut(), so signing out (or a different account signing in) clears
+// all of it in one pass: a new feature that keeps per-account data adds one onSignOut() call.
+//
+// Sign-out order matters. Requests still in flight are cancelled first and the session "epoch" moves on,
+// so an answer that arrives later is thrown away instead of being written back after the wipe. Then each
+// module's cleanup runs while the token is still valid (push needs it to unregister), and only then is
+// stored data wiped. The caller drops the token last.
+import * as db from './db';
+
+const cleanups = new Map(); // name -> async () => void, run in registration order
+let epoch = 0;
+let controller = new AbortController();
+
+export const sessionEpoch = () => epoch;
+// True while signing out: no new work may start for the account.
+export const signingOut = () => !!ending;
+// Passed to every signed-in request, so sign-out can cancel them all at once.
+export const sessionSignal = () => controller.signal;
+
+export function onSignOut(name, fn) {
+  cleanups.set(name, fn);
+}
+
+// Cancel in-flight work and start a new epoch: anything that captured the old epoch must not write.
+function cancelInFlight() {
+  epoch++;
+  controller.abort();
+  controller = new AbortController();
+}
+
+// ---- Account-scoped storage ----
+
+// localStorage keys that hold one account's data. Device preferences (theme, rail items, sort, tips,
+// panel open states) are left alone. Keep this list next to the code that adds a new key.
+const ACCOUNT_KEYS = [
+  'notes.labelPrefs',
+  'notes.labelPrefs.dirty',
+  'notes.extraLabels',
+  'notes.labels.recent',
+  'notes.labels.open',
+  'notes.tasks.hiddenLabels',
+  'notes.shownReminders',
+  'notes.pushRegistered',
+  'notes.pushEndpoint',
+  'notes.bioCredential',
+];
+// Service worker caches holding files an account opened (see vite.config.js).
+const ACCOUNT_CACHES = ['note-images'];
+
+async function wipeStoredData() {
+  await db.clearAll();
+  ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(k));
+  if ('caches' in window) await Promise.all(ACCOUNT_CACHES.map((c) => caches.delete(c).catch(() => false)));
+}
+
+let ending = null;
+// Sign out: cancel, clean up every module, wipe. Safe to call more than once at the same time.
+export function endSession() {
+  ending ||= (async () => {
+    cancelInFlight();
+    for (const [name, fn] of cleanups) {
+      try {
+        await fn();
+      } catch (e) {
+        console.warn(`sign-out cleanup "${name}" failed`, e);
+      }
+    }
+    // A write that slipped in while cleanups awaited belongs to the old epoch too.
+    cancelInFlight();
+    await wipeStoredData();
+  })().finally(() => {
+    ending = null;
+  });
+  return ending;
+}
+
+// ---- Which account the data on this device belongs to ----
+
+// Runs before the first sync of a signed-in account, so nothing from another account is ever shown or
+// synced into this one, whatever left it on the device.
+//  - Recorded owner is someone else: wipe everything.
+//  - No owner recorded (devices from before this check): on sign-in, keep the data only if it belongs to
+//    the account that was last signed in here and is signing back in (a session that expired keeps its
+//    offline edits); on app start, keep only unsynced edits and download everything else again, which
+//    also clears notes a previous account left behind (once, when online).
+export async function claimDevice(userId, { signIn = false, previousUserId = null } = {}) {
+  if (userId == null) return;
+  const owner = await db.getMeta('owner');
+  if (owner != null) {
+    if (String(owner) !== String(userId)) await endSession();
+  } else if (signIn) {
+    const same = previousUserId != null && String(previousUserId) === String(userId);
+    if (!same && (await db.getAllNotes()).length) await endSession();
+  } else {
+    // Offline, the notes on the device are all there is to show: check again next time.
+    if (!navigator.onLine) return;
+    await db.rebuildKeepingUnsynced();
+  }
+  await db.setMeta('owner', userId);
+}

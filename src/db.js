@@ -50,3 +50,15 @@ export async function clearAll() {
   await db.clear('notes');
   await db.clear('meta');
 }
+
+// Drop everything except unsynced edits and forget the sync bookmark, so the next sync downloads the
+// account's notes again from scratch.
+export async function rebuildKeepingUnsynced() {
+  const db = await dbPromise;
+  const tx = db.transaction(['notes', 'meta'], 'readwrite');
+  const notes = tx.objectStore('notes');
+  for (const n of await notes.getAll()) if (!n.dirty) await notes.delete(n.id);
+  await tx.objectStore('meta').delete('since');
+  await tx.objectStore('meta').delete('trashBackfilled');
+  await tx.done;
+}

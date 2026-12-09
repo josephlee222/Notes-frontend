@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Api, getToken, setToken, setUnauthorizedHandler } from './api';
-import * as db from './db';
+import { claimDevice, endSession } from './session';
 import { sync } from './sync';
 
 const AuthContext = createContext(null);
@@ -23,10 +23,18 @@ export function AuthProvider({ children }) {
     setUser(u);
   }, []);
 
+  // Signing out stops everything running for the account and wipes its data from this device
+  // (see session.js) before the sign-in screen shows, so nothing can be written back afterwards.
+  const [signingOut, setSigningOut] = useState(false);
   const logout = useCallback(async () => {
-    setToken(null);
-    saveUser(null);
-    await db.clearAll();
+    setSigningOut(true);
+    try {
+      await endSession();
+    } finally {
+      setToken(null);
+      saveUser(null);
+      setSigningOut(false);
+    }
   }, [saveUser]);
 
   // The session ended on the server. Keep this device's notes (unsynced edits included) so they
@@ -54,8 +62,8 @@ export function AuthProvider({ children }) {
 
   const finishAuth = useCallback(
     async (res) => {
-      const prev = loadUser();
-      if (prev && prev.id !== res.user.id) await db.clearAll();
+      // Data left by any other account is wiped before this one's first sync.
+      await claimDevice(res.user.id, { signIn: true, previousUserId: loadUser()?.id });
       sessionStorage.removeItem('notes.sessionExpired');
       setToken(res.token);
       saveUser(res.user);
@@ -71,8 +79,9 @@ export function AuthProvider({ children }) {
       login: async (u, p) => finishAuth(await Api.login(u, p)),
       register: async (u, p, d) => finishAuth(await Api.register(u, p, d)),
       logout,
+      signingOut,
     }),
-    [user, saveUser, finishAuth, logout],
+    [user, saveUser, finishAuth, logout, signingOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

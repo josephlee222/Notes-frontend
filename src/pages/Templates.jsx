@@ -16,6 +16,7 @@ import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
 import { createNote, noteColor } from '../notes';
 import { navTransition } from '../motion';
+import Page from '../components/Page';
 
 export default function Templates() {
   const templates = useNotes({ templates: true });
@@ -37,16 +38,19 @@ export default function Templates() {
   };
   const open = (n) => navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   return (
-    <>
-      <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
-        <TopBar title="Templates" />
-        <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
-          <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
-            <Tab value="mine" label="Mine" />
-            <Tab value="browse" label="Browse" />
-          </Tabs>
-        </AppBar>
-      </Box>
+    <Page
+      header={
+        <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
+          <TopBar title="Templates" />
+          <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
+            <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
+              <Tab value="mine" label="Mine" />
+              <Tab value="browse" label="Browse" />
+            </Tabs>
+          </AppBar>
+        </Box>
+      }
+    >
       {tab === 'browse' ? (
         <Marketplace embedded />
       ) : (
@@ -142,6 +146,6 @@ export default function Templates() {
       </Portal>
       </>
       )}
-    </>
+    </Page>
   );
 }

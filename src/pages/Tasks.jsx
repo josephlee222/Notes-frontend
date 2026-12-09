@@ -38,6 +38,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText
 import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, todayKey } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { collectLabels, hasLabel } from '../notes';
+import Page from '../components/Page';
 
 function group(due) {
   if (!due) return 'none';
@@ -283,16 +284,19 @@ export default function Tasks() {
   );
 
   return (
-    <>
-      <TopBar title="Tasks">
-        {labels.length > 0 && (
-          <Tooltip title="Hide labels">
-            <IconButton color="inherit" aria-label="Hide tasks from labels" onClick={(e) => setFilterEl(e.currentTarget)}>
-              <FilterListRounded sx={hidden.length ? { color: 'primary.main' } : undefined} />
-            </IconButton>
-          </Tooltip>
-        )}
-      </TopBar>
+    <Page
+      header={
+        <TopBar title="Tasks">
+          {labels.length > 0 && (
+            <Tooltip title="Hide labels">
+              <IconButton color="inherit" aria-label="Hide tasks from labels" onClick={(e) => setFilterEl(e.currentTarget)}>
+                <FilterListRounded sx={hidden.length ? { color: 'primary.main' } : undefined} />
+              </IconButton>
+            </Tooltip>
+          )}
+        </TopBar>
+      }
+    >
       <Menu anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
           Leave out notes with these labels, such as shopping or packing lists.
@@ -435,6 +439,6 @@ export default function Tasks() {
           </Button>
         </DialogActions>
       </Dialog>
-    </>
+    </Page>
   );
 }
