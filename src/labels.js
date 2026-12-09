@@ -6,7 +6,7 @@ import { dedupeLabels, getExtraLabels, labelKey } from './notes';
 // Every label path becomes a node; parents exist even when no note carries them directly.
 // `total` counts each note once across the whole subtree, so it matches what opening the
 // label lists (Travel = its own notes plus everything under Travel/...).
-export function buildLabelTree(notes) {
+export function buildLabelTree(notes, extra = []) {
   const byKey = new Map();
   const node = (path, depth) => {
     const key = labelKey(path);
@@ -35,7 +35,7 @@ export function buildLabelTree(notes) {
     }
   };
   for (const n of notes || []) for (const t of dedupeLabels(n.tags)) visit(t, n);
-  for (const t of getExtraLabels()) visit(t, null);
+  for (const t of [...getExtraLabels(), ...extra]) visit(t, null);
   for (const n of byKey.values()) n.total = n.ids.size;
   const roots = [...byKey.values()].filter((n) => !n.parent);
   return { roots, byKey, size: byKey.size };

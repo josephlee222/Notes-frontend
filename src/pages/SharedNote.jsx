@@ -4,6 +4,7 @@ import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { useParams } from 'react-router-dom';
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
+import { dateTime } from '../format';
 
 export default function SharedNote() {
   const { shareId } = useParams();
@@ -39,7 +40,7 @@ export default function SharedNote() {
               {note.title || 'Untitled'}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              {note.author_name ? `By ${note.author_name} · ` : ''}Updated {new Date(note.updated_at).toLocaleString()}
+              {note.author_name ? `By ${note.author_name} · ` : ''}Updated {dateTime(note.updated_at)}
             </Typography>
             <Markdown>{note.content}</Markdown>
           </>

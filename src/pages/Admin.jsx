@@ -34,7 +34,7 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
-import { formatBytes } from '../format';
+import { formatBytes, dateOnly } from '../format';
 import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
 
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
@@ -153,7 +153,7 @@ export default function Admin({ embedded = false }) {
                     }
                     secondary={
                       <>
-                        {`@${u.username}${u.created_at ? ` · joined ${new Date(u.created_at).toLocaleDateString()}` : ''}`}
+                        {`@${u.username}${u.created_at ? ` · joined ${dateOnly(u.created_at)}` : ''}`}
                         <br />
                         {u.storage_quota != null ? `${formatBytes(u.storage_used || 0)} of ${formatBytes(u.storage_quota)}` : `${formatBytes(u.storage_used || 0)} used · No limit`}
                         {u.storage_quota != null && (

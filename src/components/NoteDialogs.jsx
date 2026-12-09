@@ -15,54 +15,86 @@ import {
   Stack,
   TextField,
   Skeleton,
+  Tab,
+  Tabs,
   Typography,
   useMediaQuery,
 } from '@mui/material';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import IosShare from '@mui/icons-material/IosShare';
 import LinkOff from '@mui/icons-material/LinkOff';
+import LinkRounded from '@mui/icons-material/LinkRounded';
+import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
+import PeoplePanel from './PeoplePanel';
 import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
-import { addLabel, collectLabels, dedupeLabels, labelKey } from '../notes';
-import { Checkbox, ListItemIcon } from '@mui/material';
+import { addLabel, dedupeLabels, labelKey } from '../notes';
+import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
+import { ColorDot } from './LabelsSection';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import { Checkbox, IconButton, ListItemIcon } from '@mui/material';
 import AddRounded from '@mui/icons-material/AddRounded';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
+import { dateTime } from '../format';
 
+// Pick a note's labels from the same tree as the drawer: the note's own labels sit at the top
+// as chips, the tree opens to them, and labels show their colours. Typing filters to matching
+// labels (with their parents for context) and offers to create a new one.
 export function LabelsDialog({ open, note, onClose, onSave }) {
   const notes = useNotes();
-  const labels = useMemo(() => collectLabels(notes), [notes]);
+  const prefs = useLabelPrefs();
   const [tags, setTags] = useState([]);
   const [q, setQ] = useState('');
+  const [openKeys, setOpenKeys] = useState(() => new Set());
   const full = useMediaQuery('(max-width:599px)');
   useEffect(() => {
     if (open) {
-      setTags(dedupeLabels(note?.tags));
+      const t = dedupeLabels(note?.tags);
+      setTags(t);
       setQ('');
+      setOpenKeys(new Set(t.flatMap((x) => ancestorsOf(labelKey(x)))));
     }
   }, [open, note]);
+  const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
   const has = (name) => tags.some((t) => labelKey(t) === labelKey(name));
   const toggle = (name) => setTags(has(name) ? tags.filter((t) => labelKey(t) !== labelKey(name)) : addLabel(tags, name));
-  const names = dedupeLabels([...labels.tags.map((t) => t.name), ...tags]);
-  const shown = names
-    .filter((n) => labelKey(n).includes(labelKey(q)))
-    .sort((a, b) => {
-      const pa = labelKey(a).split('/');
-      const pb = labelKey(b).split('/');
-      for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
-        if (pa[i] !== pb[i]) return pa[i].localeCompare(pb[i]);
-      }
-      return pa.length - pb.length;
+  const query = labelKey(q).replace(/\s*\/\s*/g, '/');
+  // While searching, show every match with its parents, all opened.
+  const matchKeys = useMemo(() => {
+    if (!query) return null;
+    const keep = new Set();
+    for (const n of tree.byKey.values()) if (n.key.includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
+    return keep;
+  }, [tree, query]);
+  const rows = flatten(
+    matchKeys ? tree.roots.filter((r) => matchKeys.has(r.key)) : tree.roots,
+    prefs.sort,
+    (n) => (matchKeys ? true : openKeys.has(n.key)),
+  ).filter((n) => !matchKeys || matchKeys.has(n.key));
+  const canCreate = q.trim() && !tree.byKey.has(labelKey(q.split('/').map((p) => p.trim()).filter(Boolean).join('/')));
+  const create = () => {
+    setTags(addLabel(tags, q));
+    setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(q))]));
+    setQ('');
+  };
+  const flip = (key) =>
+    setOpenKeys((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
     });
-  const nested = !q.trim();
-  const canCreate = q.trim() && !names.some((n) => labelKey(n) === labelKey(q));
+  // A closed parent still says how many of its sub-labels are on the note.
+  const inside = (node) => tags.filter((t) => labelKey(t).startsWith(node.key + '/')).length;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full}>
-      <DialogTitle>Labels</DialogTitle>
-      <DialogContent sx={{ px: 1.5 }}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full} slotProps={{ paper: { sx: { height: full ? undefined : 'min(720px, calc(100% - 64px))' } } }}>
+      <DialogTitle sx={{ pb: 1 }}>Labels</DialogTitle>
+      <Box sx={{ px: 2, pb: 1 }}>
         <TextField
           fullWidth
           size="small"
@@ -72,45 +104,89 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           onKeyDown={(e) => {
             if (e.key === 'Enter' && q.trim()) {
               e.preventDefault();
-              setTags(addLabel(tags, q));
-              setQ('');
+              create();
             }
           }}
           placeholder="Search or create a label"
           helperText='Use "/" to nest, for example Work/Projects'
-          sx={{ px: 1, mt: 1, mb: 1 }}
+          slotProps={{ input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
-        <List dense>
+        {tags.length > 0 && (
+          <Box sx={{ mt: 1.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
+              On this note
+            </Typography>
+            <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }}>
+              {tags.map((t) => {
+                const c = colorOf(t, prefs.colors);
+                return (
+                  <Chip
+                    key={labelKey(t)}
+                    size="small"
+                    label={t.split('/').map((p) => p.trim()).join(' › ')}
+                    icon={c ? <ColorDot color={c} size={10} /> : <LabelOutlined />}
+                    onDelete={() => toggle(t)}
+                    slotProps={{ deleteIcon: { 'aria-label': `Remove ${t.split('/').join(' › ')}` } }}
+                    sx={{ maxWidth: '100%', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon': { ml: '8px', color: 'inherit' }, '& .MuiChip-deleteIcon': { color: 'inherit', opacity: 0.7 } }}
+                  />
+                );
+              })}
+            </Stack>
+          </Box>
+        )}
+      </Box>
+      <DialogContent dividers sx={{ px: 1, py: 0.5 }}>
+        <List dense disablePadding aria-label="All labels">
           {canCreate && (
-            <ListItemButton
-              onClick={() => {
-                setTags(addLabel(tags, q));
-                setQ('');
-              }}
-            >
-              <ListItemIcon>
+            <ListItemButton onClick={create} sx={{ borderRadius: '22px', minHeight: 44 }}>
+              <ListItemIcon sx={{ minWidth: 40, pl: 0.5 }}>
                 <AddRounded />
               </ListItemIcon>
-              <ListItemText primary={`Create "${q.trim()}"`} />
+              <ListItemText primary={`Create "${q.trim().split('/').map((p) => p.trim()).filter(Boolean).join(' › ')}"`} />
             </ListItemButton>
           )}
-          {shown.map((name) => {
-            const parts = name.split('/').map((p) => p.trim()).filter(Boolean);
-            const depth = nested ? parts.length - 1 : 0;
-            const text = nested ? parts[parts.length - 1] : parts.join(' › ');
+          {rows.map((node) => {
+            const own = LABEL_COLORS[prefs.colors?.[node.key]];
+            const open = matchKeys ? true : openKeys.has(node.key);
+            const kids = node.children.length > 0;
+            const within = !open && kids ? inside(node) : 0;
+            const checked = has(node.path);
             return (
-            <ListItemButton key={labelKey(name)} onClick={() => toggle(name)} sx={{ pl: 2 + depth * 3 }}>
-              <ListItemIcon>
-                <LabelOutlined fontSize={depth ? 'small' : 'medium'} />
-              </ListItemIcon>
-              <ListItemText primary={text} title={parts.join(' › ')} />
-              <Checkbox edge="end" checked={has(name)} tabIndex={-1} slotProps={{ input: { 'aria-label': parts.join(' › ') } }} />
-            </ListItemButton>
+              <Box key={node.key} component="li" sx={{ position: 'relative', display: 'flex', alignItems: 'center', listStyle: 'none', pl: node.depth * 1.75 }}>
+                {Array.from({ length: node.depth }, (_, d) => (
+                  <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 16 + d * 14, width: '1px', bgcolor: 'divider' }} />
+                ))}
+                <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+                  {kids && !matchKeys && (
+                    <IconButton size="small" aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`} aria-expanded={open} onClick={() => flip(node.key)} sx={{ color: 'text.secondary' }}>
+                      <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
+                    </IconButton>
+                  )}
+                </Box>
+                <ListItemButton
+                  onClick={() => toggle(node.path)}
+                  role="checkbox"
+                  aria-checked={checked}
+                  title={node.path.split('/').join(' › ')}
+                  sx={{ flex: 1, minWidth: 0, minHeight: 44, py: 0.25, pl: 0.5, pr: 1.5, borderRadius: '22px', gap: 1 }}
+                >
+                  <Box sx={{ width: 24, flexShrink: 0, display: 'flex', justifyContent: 'center', color: 'text.secondary' }}>
+                    {own ? <ColorDot color={own} size={12} /> : <LabelOutlined sx={{ fontSize: node.depth ? 18 : 20 }} />}
+                  </Box>
+                  <ListItemText
+                    primary={node.leaf}
+                    secondary={within ? `${within} on this note` : null}
+                    sx={{ minWidth: 0, my: 0 }}
+                    slotProps={{ primary: { sx: { overflowWrap: 'anywhere', fontWeight: checked ? 600 : 400 } }, secondary: { sx: { color: 'primary.main', fontWeight: 500 } } }}
+                  />
+                  <Checkbox edge="end" checked={checked} tabIndex={-1} disableRipple slotProps={{ input: { 'aria-hidden': true } }} sx={{ p: 1 }} />
+                </ListItemButton>
+              </Box>
             );
           })}
-          {!shown.length && !canCreate && (
-            <Typography color="text.secondary" sx={{ px: 2, py: 1 }}>
-              No labels yet. Type a name to create one.
+          {!rows.length && !canCreate && (
+            <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
+              {query ? 'No labels match.' : 'No labels yet. Type a name to create one.'}
             </Typography>
           )}
         </List>
@@ -195,6 +271,8 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
             label="Date and time"
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            // The field's own format depends on the browser, so spell the date out underneath.
+            helperText={value && !isNaN(new Date(value)) ? new Date(value).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ' '}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           {push === 'denied' && (
@@ -222,7 +300,29 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
   );
 }
 
-export function ShareDialog({ open, note, onClose, onShareId }) {
+// One Share dialog for both ways of sharing: People (named accounts that can view or edit)
+// and Link or text (a public read-only link, or the text sent with another app).
+export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleChanged, onLeft }) {
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle sx={{ pb: 0 }}>Share</DialogTitle>
+      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="people" label="People" icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="share" label="Link or text" icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+      </Tabs>
+      <DialogContent sx={{ pt: '20px !important' }}>
+        {tab === 'people' ? <PeoplePanel open={open} note={note} onChanged={onPeopleChanged} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>
+          Done
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function LinkPanel({ note, onShareId }) {
   const { toast } = useShell();
   const [busy, setBusy] = useState(false);
   const url = note?.share_id ? `${location.origin}/s/${note.share_id}` : null;
@@ -266,50 +366,40 @@ export function ShareDialog({ open, note, onClose, onShareId }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Share note</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <Typography variant="body2" color="text.secondary">
-            {url ? 'Anyone with this link can read this note. It stays up to date as you edit.' : 'Create a public read-only link, or send the text with another app.'}
-          </Typography>
-          {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-            {url ? (
-              <>
-                <Button variant="contained" startIcon={<ContentCopy />} onClick={copy}>
-                  Copy link
-                </Button>
-                {navigator.share && (
-                  <Button variant="outlined" startIcon={<IosShare />} onClick={() => nativeShare(true)}>
-                    Share link
-                  </Button>
-                )}
-              </>
-            ) : (
-              <Button variant="contained" onClick={createLink} disabled={busy}>
-                {busy ? <CircularProgress size={20} /> : 'Create public link'}
-              </Button>
-            )}
+    <Stack spacing={2}>
+      <Typography variant="body2" color="text.secondary">
+        {url ? 'Anyone with this link can read this note. It stays up to date as you edit.' : 'Create a public read-only link, or send the text with another app.'}
+      </Typography>
+      {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
+      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        {url ? (
+          <>
+            <Button variant="contained" startIcon={<ContentCopy />} onClick={copy}>
+              Copy link
+            </Button>
             {navigator.share && (
-              <Button variant="outlined" color="inherit" startIcon={<IosShare />} onClick={() => nativeShare(false)}>
-                Send as text
+              <Button variant="outlined" startIcon={<IosShare />} onClick={() => nativeShare(true)}>
+                Share link
               </Button>
             )}
-          </Stack>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        {url && (
-          <Button color="error" startIcon={<LinkOff />} onClick={removeLink} disabled={busy} sx={{ mr: 'auto' }}>
-            Stop sharing
+          </>
+        ) : (
+          <Button variant="contained" onClick={createLink} disabled={busy}>
+            {busy ? <CircularProgress size={20} /> : 'Create public link'}
           </Button>
         )}
-        <Button color="inherit" onClick={onClose}>
-          Done
+        {navigator.share && (
+          <Button variant="outlined" color="inherit" startIcon={<IosShare />} onClick={() => nativeShare(false)}>
+            Send as text
+          </Button>
+        )}
+      </Stack>
+      {url && (
+        <Button color="error" startIcon={<LinkOff />} onClick={removeLink} disabled={busy} sx={{ alignSelf: 'flex-start' }}>
+          Stop sharing
         </Button>
-      </DialogActions>
-    </Dialog>
+      )}
+    </Stack>
   );
 }
 
@@ -331,7 +421,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-      <DialogTitle>{sel ? new Date(sel.created_at).toLocaleString() : 'Version history'}</DialogTitle>
+      <DialogTitle>{sel ? dateTime(sel.created_at) : 'Version history'}</DialogTitle>
       <DialogContent dividers>
         {error && <Alert severity="warning">{error}</Alert>}
         {!error && !versions && (
@@ -354,7 +444,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                 <ListItemText
                   primary={
                     <>
-                      {new Date(v.created_at).toLocaleString()}
+                      {dateTime(v.created_at)}
                       {v.source && (
                         <Chip
                           size="small"

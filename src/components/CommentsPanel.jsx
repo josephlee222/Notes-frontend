@@ -16,6 +16,7 @@ import { Api } from '../api';
 import { useOnline } from '../hooks';
 import { useShell } from './shell';
 import { useBackToClose } from '../backstack';
+import { dateTime, dateOnly } from '../format';
 
 const POLL_MS = 10000;
 
@@ -34,7 +35,7 @@ function timeAgo(iso) {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
-  return new Date(iso).toLocaleDateString();
+  return dateOnly(iso);
 }
 
 function Comment({ c, onEdit, onResolve, onDelete }) {
@@ -55,7 +56,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
             {c.mine ? 'You' : name}
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={new Date(c.created_at).toLocaleString()}>
+          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
             {timeAgo(c.created_at)}
           </Typography>
           {c.resolved && <Chip size="small" label="Resolved" icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}

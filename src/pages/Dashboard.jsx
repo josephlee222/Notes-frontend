@@ -29,7 +29,7 @@ import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
-import { formatBytes } from '../format';
+import { formatBytes, dateTime } from '../format';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
 const BAR = { light: '#c77700', dark: '#c98500' };
@@ -234,7 +234,7 @@ function BackupCard() {
             </Typography>
           </Box>
           <Typography variant="body2" color="text.secondary">
-            {last?.at ? `${new Date(last.at).toLocaleString()}${last.size ? ` · ${formatBytes(last.size)}` : ''}` : ''}
+            {last?.at ? `${dateTime(last.at)}${last.size ? ` · ${formatBytes(last.size)}` : ''}` : ''}
             {last?.error ? ` · ${last.error}` : ''}
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -261,7 +261,7 @@ function BackupCard() {
               <TableBody>
                 {b.history.slice(0, 7).map((h, i) => (
                   <TableRow key={i}>
-                    <TableCell>{new Date(h.at).toLocaleString()}</TableCell>
+                    <TableCell>{dateTime(h.at)}</TableCell>
                     <TableCell>{h.status}</TableCell>
                     <TableCell align="right">{h.size ? formatBytes(h.size) : ''}</TableCell>
                   </TableRow>
@@ -407,7 +407,7 @@ function McpCard() {
                         secondary={
                           <>
                             {r.summary && <Box component="span" sx={{ display: 'block', color: 'text.primary', overflowWrap: 'anywhere' }}>{r.summary}</Box>}
-                            {[r.client_name, new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), r.duration_ms != null ? ms(r.duration_ms) : null].filter(Boolean).join(' · ')}
+                            {[r.client_name, dateTime(r.created_at), r.duration_ms != null ? ms(r.duration_ms) : null].filter(Boolean).join(' · ')}
                           </>
                         }
                         slotProps={{ secondary: { component: 'span' } }}
@@ -484,7 +484,7 @@ function ActivityRow({ a }) {
       </ListItemAvatar>
       <ListItemText
         primary={`@${a.username} ${describe(a)}`}
-        secondary={`${a.detail && a.type !== 'signup' ? `${a.detail} · ` : ''}${new Date(a.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`}
+        secondary={`${a.detail && a.type !== 'signup' ? `${a.detail} · ` : ''}${dateTime(a.at)}`}
         slotProps={{ secondary: { noWrap: true } }}
       />
     </ListItem>

@@ -36,7 +36,7 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
-import { Chip, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
+import { Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
@@ -64,7 +64,7 @@ import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
-import CollaboratorsDialog from '../components/CollaboratorsDialog';
+import { dateTime } from '../format';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, onLockChange } from '../lock';
@@ -765,21 +765,29 @@ export default function Editor() {
         </IconButton>
       </TopBar>
       <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        {/* Grouped: organise, share, history and lock, archive and trash. */}
         {[
-          !note.locked && ['people', isOwner ? 'Share with people' : 'People', <PersonAddAltOutlined key="i" />],
-          !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
-          !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
-          !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
-          !note.locked && ['share', 'Share link or text', <ShareOutlined key="i" />],
-          !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
-          !readOnly && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
-          !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
-          !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
-          !readOnly && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
-          isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
+          [
+            !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
+            !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
+            !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+            !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
+            !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
+          ],
+          [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
+          [
+            !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
+            !readOnly && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+          ],
+          [
+            !readOnly && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
+            isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
+          ],
         ]
-          .filter(Boolean)
-          .map(([key, label, icon]) => (
+          .map((g) => g.filter(Boolean))
+          .filter((g) => g.length)
+          .flatMap((g, i) => (i ? [['divider-' + i], ...g] : g))
+          .map(([key, label, icon]) => key.startsWith('divider') ? <Divider key={key} sx={{ my: '4px !important' }} /> : (
           <MenuItem
             key={key}
             onClick={async () => {
@@ -817,7 +825,7 @@ export default function Editor() {
               <Chip
                 size="small"
                 icon={<AlarmOutlined />}
-                label={new Date(note.reminder_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                label={dateTime(note.reminder_at)}
                 variant="outlined"
                 onClick={() => setDialog('reminder')}
                 onDelete={() => saveMeta({ reminder_at: null })}
@@ -1014,20 +1022,14 @@ export default function Editor() {
         onClose={() => setDialog(null)}
         onSave={(reminder_at) => saveMeta({ reminder_at, reminder_sent: false })}
       />
-      <ShareDialog open={dialog === 'share'} note={{ ...note, title, content }} onClose={() => setDialog(null)} onShareId={setShareId} />
-      <ColorDialog
-        open={dialog === 'color'}
-        value={note.color}
-        colors={NOTE_COLORS}
-        mode={theme.palette.mode}
+      <ShareDialog
+        open={dialog === 'share' || dialog === 'people'}
+        tab={dialog === 'share' ? 'share' : 'people'}
+        onTab={setDialog}
+        note={{ ...note, title, content }}
         onClose={() => setDialog(null)}
-        onSave={(color) => saveMeta({ color })}
-      />
-      <CollaboratorsDialog
-        open={dialog === 'people'}
-        note={note}
-        onClose={() => setDialog(null)}
-        onChanged={(d) => setNote((n) => ({ ...n, collaborator_count: Math.max(0, (n.collaborator_count || 0) + d) }))}
+        onShareId={setShareId}
+        onPeopleChanged={(d) => setNote((n) => ({ ...n, collaborator_count: Math.max(0, (n.collaborator_count || 0) + d) }))}
         onLeft={async () => {
           setDialog(null);
           latest.current.deleted = true;
@@ -1036,6 +1038,14 @@ export default function Editor() {
           toast('You left the note');
           nav('/', { replace: true });
         }}
+      />
+      <ColorDialog
+        open={dialog === 'color'}
+        value={note.color}
+        colors={NOTE_COLORS}
+        mode={theme.palette.mode}
+        onClose={() => setDialog(null)}
+        onSave={(color) => saveMeta({ color })}
       />
       <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
         <LockGate

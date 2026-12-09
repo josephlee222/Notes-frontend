@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CircularProgress, IconButton, Tooltip } from '@mui/material';
+import { Box, ButtonBase, CircularProgress, IconButton, Tooltip } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import SyncProblemOutlined from '@mui/icons-material/SyncProblemOutlined';
 import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
@@ -67,6 +68,20 @@ export default function SyncIndicator() {
     label = `${pending} change${pending > 1 ? 's' : ''} waiting to sync. Tap to sync now.`;
   }
   if (!icon) return null;
+  // Offline says so in words, as the editor does, not with an icon alone.
+  if (!online || s.status === 'offline')
+    return (
+      <Tooltip title={label}>
+        <ButtonBase
+          onClick={() => sync()}
+          aria-label={label}
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (t) => alpha(t.palette.text.primary, 0.06), flexShrink: 0 }}
+        >
+          <CloudOffOutlined sx={{ fontSize: 18 }} />
+          <Box component="span">Offline</Box>
+        </ButtonBase>
+      </Tooltip>
+    );
   return (
     <Tooltip title={label}>
       <IconButton color="inherit" onClick={() => sync()} aria-label={label}>

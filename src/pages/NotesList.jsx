@@ -17,8 +17,13 @@ import { navTransition, reducedMotion } from '../motion';
 import { useShell } from '../components/shell';
 import { deleteNote, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import SyncIndicator from '../components/SyncIndicator';
-import { useNotes } from '../hooks';
+import SyncIndicator, { useSyncSummary } from '../components/SyncIndicator';
+import { friendlyDate } from '../format';
+import { useNotes, useOnline, useSyncState } from '../hooks';
+import { getMeta } from '../db';
+import { sync } from '../sync';
+import Refresh from '@mui/icons-material/Refresh';
+import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import { createNote, noteColor } from '../notes';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
@@ -103,11 +108,6 @@ function firstImage(md) {
   return null;
 }
 
-function fmt(iso) {
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString();
-}
 
 // Material 3 assist chips for metadata: outlined, with an icon.
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
@@ -415,7 +415,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
             </Stack>
           )}
           <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
-            {fmt(note.updated_at)}
+            {friendlyDate(note.updated_at)}
             {note.dirty ? ' · not synced' : ''}
           </Typography>
         </CardContent>
@@ -515,7 +515,7 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, tit
             icon={title.icon}
             onDelete={onClearTitle}
             size="small"
-            sx={{ ml: 0.5, mr: 0.5, maxWidth: '40%', minWidth: 0, flexShrink: 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
+            sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, flexShrink: title.view ? 0 : 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
             slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
           />
         )}
@@ -668,6 +668,21 @@ export default function NotesList({ pane = false, activeId = null }) {
   }, [notes, q, tag, reminders, archiveView, sharedView, sort]);
 
   const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
+  // An empty list only means "no notes yet" once the server has said so. Before the first sync
+  // on this device it shows placeholders, and if that sync fails it says so with Retry.
+  const syncState = useSyncState();
+  const syncSummary = useSyncSummary();
+  const online = useOnline();
+  const [syncedBefore, setSyncedBefore] = useState(null);
+  useEffect(() => {
+    getMeta('since').then((v) => setSyncedBefore(!!v));
+  }, [syncState.lastSync]);
+  const firstSync =
+    syncedBefore || syncState.lastSync
+      ? 'done'
+      : syncState.status === 'error' || syncState.status === 'offline' || syncSummary.kind === 'offline'
+        ? 'failed'
+        : 'loading';
   const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
   const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
 
@@ -918,11 +933,12 @@ export default function NotesList({ pane = false, activeId = null }) {
           sortButton={sortButton}
           user={user}
           onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : heading, icon: tag ? <LabelOutlined /> : viewIcon }}
+          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
           onClearTitle={() => navTransition('fade', () => nav('/'))}
         />
       )}
-      <Box sx={{ p: 1.5, pb: 12, maxWidth: 1200, mx: 'auto' }}>
+      {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
+      <Box sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {!tipSeen && mainView && !q && !selecting && filtered.length >= 3 && (
           <Card
             variant="outlined"
@@ -952,8 +968,27 @@ export default function NotesList({ pane = false, activeId = null }) {
                   : 'No notes here yet.'}
           </Typography>
         )}
-        {!notes && <SkeletonGrid />}
-        {notes && total === 0 && (
+        {(!notes || (total === 0 && firstSync === 'loading')) && <SkeletonGrid />}
+        {notes && total === 0 && firstSync === 'failed' && (
+          <Stack spacing={1} role="alert" sx={{ alignItems: 'center', textAlign: 'center', mt: 12, px: 2, color: 'text.secondary' }}>
+            <CloudOffOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
+            <Typography variant="h6" color="text.primary">
+              Couldn't load your notes
+            </Typography>
+            <Typography variant="body2" sx={{ maxWidth: 360 }}>
+              {!online ? "You're offline. Your notes will appear here once you're back online." : "The server can't be reached right now. Your notes are safe there and will appear once it answers."}
+            </Typography>
+            {online && syncSummary.kind === 'error' && (
+              <Typography variant="caption" sx={{ maxWidth: 360, overflowWrap: 'anywhere' }}>
+                {syncSummary.text}
+              </Typography>
+            )}
+            <Button variant="contained" startIcon={<Refresh />} onClick={() => sync()} sx={{ mt: 1 }}>
+              Retry
+            </Button>
+          </Stack>
+        )}
+        {notes && total === 0 && firstSync === 'done' && (
           <Stack spacing={1} sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }}>
             <StickyNote2Outlined sx={{ fontSize: 72, color: 'primary.main' }} />
             <Typography variant="h6">No notes yet</Typography>

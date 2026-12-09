@@ -34,6 +34,7 @@ import { Api } from '../api';
 import { useNotes } from '../hooks';
 import { collectLabels } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import { dateTime, dateOnly } from '../format';
 
 export const SCOPE_LABEL = { 'notes:read': 'Read', 'notes:write': 'Edit', 'notes:trash': 'Trash', 'notes:share': 'Share' };
 const SCOPE_TEXT = {
@@ -80,7 +81,7 @@ export function ago(iso) {
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   if (s < 86400 * 30) return `${Math.round(s / 86400)} days ago`;
-  return new Date(iso).toLocaleDateString();
+  return dateOnly(iso);
 }
 
 // Written out instead of chips, so nobody has to guess what an outlined or filled chip means.
@@ -320,7 +321,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
             primary={a.name}
             secondary={
               <>
-                Connected {new Date(a.created_at).toLocaleDateString()} · used {ago(a.last_used_at)}
+                Connected {dateOnly(a.created_at)} · used {ago(a.last_used_at)}
                 <br />
                 {a.label_limit?.length > 0 && (
                   <>
@@ -387,8 +388,8 @@ export function AppDetail({ grant, online, onDone, toast }) {
     <Stack spacing={2} sx={{ pt: 1 }}>
       <Box>
         <Typography variant="body2" color="text.secondary">
-          {pat ? 'Created' : 'Connected'} {new Date(grant.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · last used {ago(grant.last_used_at)}
-          {grant.expires_at ? ` · expires ${new Date(grant.expires_at).toLocaleDateString()}` : ''}
+          {pat ? 'Created' : 'Connected'} {dateTime(grant.created_at)} · last used {ago(grant.last_used_at)}
+          {grant.expires_at ? ` · expires ${dateOnly(grant.expires_at)}` : ''}
         </Typography>
       </Box>
       <Box>
@@ -433,7 +434,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
               >
                 <ListItemText
                   primary={(TOOL_TEXT[r.tool] || r.tool) + (r.count > 1 && r.kind !== 'read' ? ` (${r.count})` : '') + (OUTCOME[r.outcome] ? ` · ${OUTCOME[r.outcome]}` : '')}
-                  secondary={new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
+                  secondary={dateTime(r.created_at) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
                   slotProps={{ primary: { sx: { color: r.outcome === 'ok' ? 'text.primary' : 'text.secondary' } } }}
                 />
               </ListItem>
@@ -514,7 +515,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
                 primary={t.name}
                 secondary={
                   <>
-                    <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{t.prefix}…</Box> · used {ago(t.last_used_at)} · expires {new Date(t.expires_at).toLocaleDateString()}
+                    <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{t.prefix}…</Box> · used {ago(t.last_used_at)} · expires {dateOnly(t.expires_at)}
                     <br />
                     {t.label_limit?.length > 0 && (
                       <>

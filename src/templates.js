@@ -13,7 +13,7 @@ export const BUILT_IN_TEMPLATES = [
   {
     id: 'builtin-journal',
     get title() {
-      return `Journal · ${new Date().toLocaleDateString()}`;
+      return `Journal · ${new Date().toLocaleDateString([], { dateStyle: 'medium' })}`;
     },
     get content() {
       return `## ${today()}\n\n**Grateful for**\n- \n\n**Today I**\n\n\n**Tomorrow I want to**\n- [ ] Something\n`;
