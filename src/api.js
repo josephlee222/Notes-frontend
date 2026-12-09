@@ -135,10 +135,10 @@ export const Api = {
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
-  upload: (file) => {
+  upload: (file, kind) => {
     const form = new FormData();
     form.append('file', file);
-    return api('/api/uploads', { method: 'POST', form });
+    return api(`/api/uploads${kind === 'file' ? '?kind=file' : ''}`, { method: 'POST', form });
   },
   listUsers: () => api('/api/admin/users'),
   createUser: (body) => api('/api/admin/users', { method: 'POST', body }),

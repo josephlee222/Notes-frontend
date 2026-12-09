@@ -84,6 +84,8 @@ import MarkdownField from '../components/MarkdownField';
 import ChecklistEditor, { isChecklist } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
+import { attachmentMarkdown } from '../components/Attachment';
+import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
 import { colorOf, useLabelPrefs } from '../labels';
@@ -120,6 +122,7 @@ export default function Editor() {
   const titleRef = useRef(null);
   const selRef = useRef(null);
   const fileRef = useRef(null);
+  const attachRef = useRef(null);
   const latest = useRef(
     initial
       ? { title: initial.title || '', content: initial.content || '', loaded: !initial.locked, deleted: false, saved: true }
@@ -324,18 +327,20 @@ export default function Editor() {
   };
 
   const uploadFiles = async (files) => {
-    const images = [...files].filter((f) => f.type.startsWith('image/') || f.type.startsWith('audio/'));
-    if (!images.length) return;
+    const list = [...files];
+    if (!list.length) return;
     if (!navigator.onLine) {
-      toast('Adding images and recordings needs an internet connection');
+      toast('Adding files needs an internet connection');
       return;
     }
     setUploading(true);
     try {
-      for (const f of images) {
-        const res = await Api.upload(f);
+      for (const f of list) {
+        const media = /^(image\/(jpeg|png|gif|webp)|audio\/)/.test(f.type);
+        const res = await Api.upload(f, media ? undefined : 'file');
         const alt = f.name.replace(/\.[^.]+$/, '') || 'image';
-        insert(f.type.startsWith('audio/') ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
+        if (res.kind === 'file') insert(`\n${attachmentMarkdown(res, f)}\n`);
+        else insert(res.kind === 'audio' ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
       }
     } catch (e) {
       toast(`Upload failed: ${e.message}`);
@@ -739,11 +744,13 @@ export default function Editor() {
           { label: 'Code', icon: <Code />, run: () => insert('`', '`', 'code') },
           { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
           { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+          { label: 'Attach file', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
         ]
       : []),
   ];
   const insertItems = [
     { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: uploading },
     { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw') },
     { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice') },
     { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
@@ -1067,6 +1074,16 @@ export default function Editor() {
       )}
 
       <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
+      <input
+        ref={attachRef}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          uploadFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
       <input
         ref={fileRef}
         type="file"

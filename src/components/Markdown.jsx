@@ -1,5 +1,6 @@
 import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isOwnUpload, sized } from '../media';
+import Attachment, { isAttachment } from './Attachment';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -175,6 +176,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           </a>
         );
       }
+      if (isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
       return (
         <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
           <InLink.Provider value={true}>{kids}</InLink.Provider>
