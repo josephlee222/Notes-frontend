@@ -5,13 +5,14 @@ import * as Y from 'yjs';
 import { api } from './api';
 
 const REMOTE = 'remote';
-const connected = new Map(); // note id -> time of the last successful exchange
+const sessions = new Map(); // note id -> open LiveSession
 
-// True while a note's text is being saved through live editing, so normal sync leaves title/content
-// out of its PUT (the server writes the merged text itself).
-export function isLive(id) {
-  const t = connected.get(id);
-  return !!t && Date.now() - t < 8000;
+// True while a live session that has joined holds this note's text: its edits reach the server as live
+// updates (queued while offline), so normal sync leaves title/content out of its PUT. Before the session
+// joins, or after it ends, sync sends the text with its base so the server merges it.
+export function liveCovers(id) {
+  const s = sessions.get(id);
+  return !!s && s.joined && !s.stopped;
 }
 
 const b64 = (u8) => {
@@ -77,6 +78,7 @@ export class LiveSession {
   }
 
   start() {
+    sessions.set(this.id, this);
     this.poll();
     this.onVis = () => document.visibilityState === 'visible' && this.kick(0);
     this.onOnline = () => this.kick(0);
@@ -89,7 +91,7 @@ export class LiveSession {
     clearTimeout(this.timer);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('online', this.onOnline);
-    connected.delete(this.id);
+    if (sessions.get(this.id) === this) sessions.delete(this.id);
     // Send anything still unsent, then leave.
     const send = this.pending.length ? this._send(true).catch(() => {}) : Promise.resolve();
     send.finally(() => api(`/api/notes/${encodeURIComponent(this.id)}/live?client=${this.client}`, { method: 'DELETE' }).catch(() => {}));
@@ -161,7 +163,6 @@ export class LiveSession {
       return;
     }
     if (!navigator.onLine) {
-      connected.delete(this.id);
       this.opts.onStatus?.('offline');
       this.kick(this._interval() || 5000);
       return;
@@ -172,10 +173,10 @@ export class LiveSession {
       this.failures = 0;
     } catch (e) {
       this.failures++;
-      connected.delete(this.id);
       this.opts.onStatus?.(e.status === 0 ? 'offline' : 'error', e);
       if (e.status === 403 || e.status === 404 || e.status === 409) {
         this.stopped = true;
+        if (sessions.get(this.id) === this) sessions.delete(this.id);
         this.opts.onEnd?.(e);
         return;
       }
@@ -208,7 +209,6 @@ export class LiveSession {
       throw e;
     }
     if (final || this.stopped) return;
-    connected.set(this.id, Date.now());
     this.readOnly = res.permission === 'view';
     const before = this.text;
     const selRel = this._selRel();
@@ -224,9 +224,17 @@ export class LiveSession {
     this.since = res.since;
     this.peers = res.peers || [];
     if (!this.joined) {
+      // The editor may first save edits made offline (sent with their base, so the server merges them);
+      // their merged text then arrives with the next exchange.
+      const mine = await this.opts.onJoin?.(this.text);
+      if (this.stopped) return;
+      // Saved and merged on the server: fetch the merged text before joining.
+      if (mine === 'resync' && !this.resynced) {
+        this.resynced = true;
+        return this._send(false);
+      }
       this.joined = true;
-      const mine = this.opts.onJoin?.(this.text);
-      if (mine && !this.readOnly) this.setText(mine);
+      if (mine && typeof mine === 'object' && !this.readOnly) this.setText(mine);
     } else if (lostLocal && !this.readOnly) {
       // Our unsent edits were for the old session: apply them again as plain text changes.
       this.setText(lostLocal);

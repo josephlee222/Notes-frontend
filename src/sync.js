@@ -1,6 +1,6 @@
 import { Api } from './api';
 import * as db from './db';
-import { isLive } from './live';
+import { liveCovers } from './live';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -47,9 +47,12 @@ function toPayload(n) {
   };
 }
 
+// Remember the server's text as the base for the next edit (see base_content above).
+export const withBase = (n) => (n.encrypted ? n : { ...n, base_title: n.title || '', base_content: n.content || '' });
+
 async function storeRemote(remote) {
   if (remote.purged) await db.deleteNoteLocal(remote.id);
-  else await db.putNote({ ...remote, dirty: false });
+  else await db.putNote(withBase({ ...remote, dirty: false }));
 }
 
 async function runSync() {
@@ -75,9 +78,13 @@ async function runSync() {
       const payload = toPayload(n);
       // A note open in live editing gets its text saved by the live session; sending it here too
       // could overwrite someone else's newer typing.
-      if (isLive(n.id)) {
+      if (liveCovers(n.id)) {
         delete payload.title;
         delete payload.content;
+      } else if (typeof n.base_content === 'string' && !n.encrypted) {
+        // The text this edit started from, so the server can merge instead of overwriting newer edits.
+        payload.base_content = n.base_content;
+        payload.base_title = n.base_title ?? '';
       }
       const stored = await Api.putNote(payload);
       const local = await db.getNote(n.id);

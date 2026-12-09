@@ -77,7 +77,7 @@ import Link from '@mui/icons-material/Link';
 import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { sync } from '../sync';
+import { sync, withBase } from '../sync';
 import { LiveSession } from '../live';
 import { getPref, usePref } from '../prefs';
 import MarkdownField from '../components/MarkdownField';
@@ -174,7 +174,7 @@ export default function Editor() {
           try {
             const remote = await Api.getNote(id);
             if (remote?.id) {
-              n = { ...remote, dirty: false };
+              n = withBase({ ...remote, dirty: false });
               await putNote(n);
               sync();
             }
@@ -358,7 +358,8 @@ export default function Editor() {
   const [liveCursors, setLiveCursors] = useState([]);
   const liveRef = useRef(null);
   const pendingSel = useRef(null);
-  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && online;
+  // The session stays open while offline: edits queue in the shared document and merge when back online.
+  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted;
   useEffect(() => {
     if (!liveOk) return;
     const applyRemote = ({ title: t, content: c, sel }) => {
@@ -368,19 +369,26 @@ export default function Editor() {
       const el = textRef.current;
       if (sel && el && document.activeElement === el) pendingSel.current = sel;
       // Keep this device's copy current for offline use, without queueing a save of someone else's text.
-      getNote(id).then((n) => n && !n.dirty && putNote({ ...n, title: t, content: c }));
+      getNote(id).then((n) => n && !n.dirty && putNote(withBase({ ...n, title: t, content: c })));
     };
     const s = new LiveSession(id, {
       getSelection: () => {
         const el = textRef.current;
         return el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionEnd } : null;
       },
-      onJoin: (doc) => {
+      onJoin: async (doc) => {
         const l = latest.current;
-        // Typing that isn't saved yet (or edits made offline) is merged into the shared text; otherwise
-        // take the shared text, which may be newer than this device's copy.
         if (!l.loaded) return null;
-        if (!l.saved || noteRef.current?.dirty) return { title: l.title, content: l.content };
+        // Edits this device hasn't sent yet (typed just now, or made offline earlier) are saved first,
+        // with the text they started from, so the server merges them with everyone else's.
+        if (!l.saved) await flush();
+        const local = await getNote(id);
+        if (local?.dirty) {
+          await sync().catch(() => {});
+          const after = await getNote(id);
+          if (after?.dirty) return { title: l.title, content: l.content }; // couldn't send: merge as typing
+          return 'resync';
+        }
         if (doc.title !== l.title || doc.content !== l.content) applyRemote(doc);
         return null;
       },
