@@ -42,6 +42,7 @@ import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
+import { ScrollHost } from './components/Page';
 import ShortcutsDialog from './components/ShortcutsDialog';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { createNote } from './notes';
@@ -50,6 +51,9 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import { exportNotes } from './backup';
+
+// With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
+const MaybeScrollHost = ({ on, children }) => (on ? <ScrollHost>{children}</ScrollHost> : children);
 
 function EditorKeyed() {
   const { id } = useParams();
@@ -179,10 +183,14 @@ function Shell({ themePref, setThemePref }) {
           {split ? (
             <PaneContext.Provider value={true}>
               <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>
-                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflowY: 'auto', position: 'relative' }}>
-                  <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
+                {/* Each pane's page scrolls in its own body, below its title bar (see Page.jsx). */}
+                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflow: 'hidden', position: 'relative' }}>
+                  <ScrollHost>
+                    <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
+                  </ScrollHost>
                 </Box>
-                <Box sx={{ flex: 1, overflowY: 'auto', position: 'relative' }} id="editor-pane">
+                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative' }} id="editor-pane">
+                  <ScrollHost>
                   <Routes>
                     <Route path="/note/:id" element={<EditorKeyed />} />
                     <Route
@@ -200,6 +208,7 @@ function Shell({ themePref, setThemePref }) {
                       }
                     />
                   </Routes>
+                  </ScrollHost>
                 </Box>
               </Box>
             </PaneContext.Provider>
@@ -208,8 +217,9 @@ function Shell({ themePref, setThemePref }) {
             key={loc.pathname}
             id={rail ? 'page-scroll' : undefined}
             className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-            sx={rail ? { height: 'var(--app-h)', overflowY: 'auto', overflowX: 'hidden' } : undefined}
+            sx={rail ? { height: 'var(--app-h)', overflow: 'hidden' } : undefined}
           >
+          <MaybeScrollHost on={rail}>
           <Routes>
             <Route path="/" element={<NotesList />} />
             <Route path="/note/:id" element={<Editor />} />
@@ -233,6 +243,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/signup" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </MaybeScrollHost>
           </Box>
           )}
           </Box>

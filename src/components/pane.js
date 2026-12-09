@@ -4,8 +4,15 @@ import { createContext, useContext } from 'react';
 export const PaneContext = createContext(false);
 export const usePane = () => useContext(PaneContext);
 
-// With the navigation rail, pages scroll inside #page-scroll instead of the window. iPadOS home
-// screen apps put fixed elements (the rail) in the wrong place when the window itself is the
-// scroller and the page is shorter than the screen; the side-by-side layout never had that.
-export const pageScroller = () => document.getElementById('page-scroll') || window;
+// An area of the shell with a fixed height (the navigation-rail layout and each of the two panes).
+// Pages there scroll in their own body below the title bar (see Page.jsx), so scrollbars, including
+// the iPad's own, start under the bar instead of running across it. Phones scroll the whole window.
+// The value is the setter the page's body registers itself with.
+export const ScrollHostContext = createContext(null);
+// True when pages here scroll in their own body (see Page.jsx).
+export const useContained = () => !!useContext(ScrollHostContext);
+
+// The element the current page scrolls in (null until it mounts), provided by the host.
+export const ScrollerContext = createContext(null);
+export const useScroller = () => useContext(ScrollerContext) || window;
 export const scrollYOf = (t) => (t === window ? window.scrollY : t.scrollTop);

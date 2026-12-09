@@ -59,6 +59,7 @@ import { AccessTokens, AiSetup, AppDetail, ConnectedApps } from '../components/A
 import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
+import Page from '../components/Page';
 
 function Header({ children }) {
   return (
@@ -300,8 +301,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const themeLabel = { system: 'System default', light: 'Light', dark: 'Dark' }[themePref];
 
   return (
-    <>
-      <TopBar title="Settings" />
+    <Page header={<TopBar title="Settings" />}>
       <Box sx={{ pb: 6, maxWidth: 640, mx: 'auto' }}>
         <List disablePadding>
           <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label="Account">
@@ -552,6 +552,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           Cloud Notepad · API {API_BASE}
         </Typography>
       </Box>
-    </>
+    </Page>
   );
 }

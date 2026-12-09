@@ -46,9 +46,10 @@ import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
-import { pageScroller, scrollYOf, usePane } from '../components/pane';
+import { scrollYOf, usePane, useScroller } from '../components/pane';
 import { isOwnUpload, sized } from '../media';
 import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
+import Page from '../components/Page';
 import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
 import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
@@ -466,8 +467,8 @@ export function SkeletonGrid() {
 
 function useHideOnScroll() {
   const [hidden, setHidden] = useState(false);
+  const root = useScroller();
   useEffect(() => {
-    const root = pageScroller();
     let last = scrollYOf(root);
     let ticking = false;
     const onScroll = () => {
@@ -484,7 +485,7 @@ function useHideOnScroll() {
     };
     root.addEventListener('scroll', onScroll, { passive: true });
     return () => root.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [root]);
   return hidden;
 }
 
@@ -944,8 +945,27 @@ export default function NotesList({ pane = false, activeId = null }) {
   );
 
   return (
-    <>
-      {selectionBar}
+    <Page
+      header={
+        <>
+          {selectionBar}
+          {!selecting && (
+            <SearchHeader
+              inputRef={searchRef}
+              q={q}
+              setQ={setQ}
+              rail={rail}
+              sortButton={sortButton}
+              user={user}
+              onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
+              title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
+              onClearTitle={() => navTransition('fade', () => nav('/'))}
+              onFocusChange={setSearchFocus}
+            />
+          )}
+        </>
+      }
+    >
       <ColorDialog
         open={bulkDialog === 'color'}
         value={null}
@@ -971,20 +991,6 @@ export default function NotesList({ pane = false, activeId = null }) {
           );
         }}
       />
-      {!selecting && (
-        <SearchHeader
-          inputRef={searchRef}
-          q={q}
-          setQ={setQ}
-          rail={rail}
-          sortButton={sortButton}
-          user={user}
-          onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-          title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
-          onClearTitle={() => navTransition('fade', () => nav('/'))}
-          onFocusChange={setSearchFocus}
-        />
-      )}
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
@@ -1097,6 +1103,6 @@ export default function NotesList({ pane = false, activeId = null }) {
       </Fab>
       </Portal>
       )}
-    </>
+    </Page>
   );
 }

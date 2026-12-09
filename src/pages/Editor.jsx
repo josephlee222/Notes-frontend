@@ -71,7 +71,7 @@ import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, onLockChange } fr
 import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
 import { useNotes, useOnline } from '../hooks';
-import { usePane } from '../components/pane';
+import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
 import TableEditor, { findTableAt } from '../components/TableEditor';
@@ -92,6 +92,7 @@ import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
+import Page from '../components/Page';
 
 export default function Editor() {
   const { id } = useParams();
@@ -151,6 +152,7 @@ export default function Editor() {
     return () => document.removeEventListener('selectionchange', onSel);
   }, [sideComments, dialog]);
   const pane = usePane();
+  const contained = useContained();
   // Wide editors (about 900px of their own, beside the list when in a pane) get more tools in the bar.
   const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
@@ -721,8 +723,7 @@ export default function Editor() {
 
   if (missing) {
     return (
-      <>
-        <TopBar title="" back />
+      <Page header={<TopBar title="" back />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
           <Typography variant="h6">{missing === 'offline' ? "This note isn't on this device yet" : "Can't find this note"}</Typography>
           <Typography variant="body2">
@@ -732,26 +733,24 @@ export default function Editor() {
           </Typography>
           <Button onClick={() => nav('/', { replace: true })}>Go to notes</Button>
         </Stack>
-      </>
+      </Page>
     );
   }
   if (!note)
     return (
-      <>
-        <TopBar title="" back />
+      <Page header={<TopBar title="" back />}>
         <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, pt: 3 }}>
           <Skeleton variant="text" sx={{ fontSize: 32, width: '60%' }} />
           {[90, 75, 85, 40].map((w, i) => (
             <Skeleton key={i} variant="text" sx={{ width: `${w}%` }} />
           ))}
         </Box>
-      </>
+      </Page>
     );
 
   if (note.locked && (!unlocked || !decrypted))
     return (
-      <>
-        <TopBar title="" back />
+      <Page header={<TopBar title="" back />}>
         {unlocked ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <CircularProgress />
@@ -759,7 +758,7 @@ export default function Editor() {
         ) : (
           <LockGate onUnlock={() => setUnlocked(true)} />
         )}
-      </>
+      </Page>
     );
 
   const tint = noteColor(note.color, theme.palette.mode);
@@ -822,13 +821,13 @@ export default function Editor() {
   ];
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', minHeight: pane ? '100%' : 'var(--app-h)', bgcolor: tint || 'background.paper' }}>
+    <Box sx={{ display: 'flex', alignItems: 'flex-start', ...(contained ? { height: '100%' } : { minHeight: pane ? '100%' : 'var(--app-h)' }), bgcolor: tint || 'background.paper' }}>
     <Box
       sx={{
         flex: 1,
         minWidth: 0,
         alignSelf: 'stretch',
-        minHeight: pane ? '100%' : 'var(--app-h)',
+        ...(contained ? { height: '100%' } : { minHeight: pane ? '100%' : 'var(--app-h)' }),
         display: 'flex',
         flexDirection: 'column',
         bgcolor: tint || 'background.paper',
@@ -836,324 +835,330 @@ export default function Editor() {
         ...(pane ? {} : { viewTransitionName: `note-${id}`, viewTransitionClass: 'note' }),
       }}
     >
-      <TopBar title="" back bg={tint || "background.paper"}>
-        {!online && (
-          <Tooltip title="Offline. Changes are saved on this device and sync when you're back online.">
-            <Box
-              role="status"
-              tabIndex={0}
-              onClick={() => toast("You're offline. Changes are saved on this device and will sync later.")}
-              sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
-            >
-              <CloudOffOutlined sx={{ fontSize: 18 }} />
-              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
-                Offline
-              </Box>
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                Saved on this device
-              </Box>
-            </Box>
-          </Tooltip>
-        )}
-        {editors.length > 0 && (
-          <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you. You see each other's typing as it happens.`}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, minWidth: 0 }} role="status">
-            <Box
-              component="span"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 600, color: 'success.main', whiteSpace: 'nowrap', minWidth: 0,
-                '&::before': { content: '""', width: 8, height: 8, borderRadius: '50%', bgcolor: 'success.main', animation: 'live-pulse 2s ease-in-out infinite', flexShrink: 0 },
-                '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } } }}
-            >
-              <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>Live</Box>
-              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
-                Editing with {editors.length === 1 ? editors[0].display_name : editors.length === 2 ? `${editors[0].display_name} and ${editors[1].display_name}` : `${editors[0].display_name} and ${editors.length - 1} others`}
-              </Box>
-            </Box>
-            <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
-              {editors.map((e) => (
-                <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
-                  {initials(e.display_name)}
-                </Avatar>
-              ))}
-            </AvatarGroup>
-            </Box>
-          </Tooltip>
-        )}
-        {canComment && (
-          <Tooltip title="Comments">
-            <IconButton color="inherit" aria-label={`Comments${note.comment_count ? `, ${note.comment_count}` : ''}`} onClick={openComments}>
-              <Badge badgeContent={note.comment_count || 0} max={99} sx={{ '& .MuiBadge-badge': { bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
-                <ChatBubbleOutlineRounded />
-              </Badge>
+      <Page
+        header={
+          <TopBar title="" back bg={tint || "background.paper"}>
+            {!online && (
+              <Tooltip title="Offline. Changes are saved on this device and sync when you're back online.">
+                <Box
+                  role="status"
+                  tabIndex={0}
+                  onClick={() => toast("You're offline. Changes are saved on this device and will sync later.")}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
+                >
+                  <CloudOffOutlined sx={{ fontSize: 18 }} />
+                  <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                    Offline
+                  </Box>
+                  <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                    Saved on this device
+                  </Box>
+                </Box>
+              </Tooltip>
+            )}
+            {editors.length > 0 && (
+              <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you. You see each other's typing as it happens.`}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, minWidth: 0 }} role="status">
+                <Box
+                  component="span"
+                  sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 600, color: 'success.main', whiteSpace: 'nowrap', minWidth: 0,
+                    '&::before': { content: '""', width: 8, height: 8, borderRadius: '50%', bgcolor: 'success.main', animation: 'live-pulse 2s ease-in-out infinite', flexShrink: 0 },
+                    '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } } }}
+                >
+                  <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>Live</Box>
+                  <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
+                    Editing with {editors.length === 1 ? editors[0].display_name : editors.length === 2 ? `${editors[0].display_name} and ${editors[1].display_name}` : `${editors[0].display_name} and ${editors.length - 1} others`}
+                  </Box>
+                </Box>
+                <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
+                  {editors.map((e) => (
+                    <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
+                      {initials(e.display_name)}
+                    </Avatar>
+                  ))}
+                </AvatarGroup>
+                </Box>
+              </Tooltip>
+            )}
+            {canComment && (
+              <Tooltip title="Comments">
+                <IconButton color="inherit" aria-label={`Comments${note.comment_count ? `, ${note.comment_count}` : ''}`} onClick={openComments}>
+                  <Badge badgeContent={note.comment_count || 0} max={99} sx={{ '& .MuiBadge-badge': { bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
+                    <ChatBubbleOutlineRounded />
+                  </Badge>
+                </IconButton>
+              </Tooltip>
+            )}
+            {!readOnly && (
+            <Tooltip title={preview ? 'Edit' : 'Preview'}>
+              <IconButton color="inherit" onClick={() => setPreview(!preview)} aria-label={preview ? 'Edit' : 'Preview'}>
+                {preview ? <EditOutlined /> : <VisibilityOutlined />}
+              </IconButton>
+            </Tooltip>
+            )}
+            <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
+              <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
+                {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
+              </IconButton>
+            </Tooltip>
+            <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
+              <MoreVert />
             </IconButton>
-          </Tooltip>
-        )}
-        {!readOnly && (
-        <Tooltip title={preview ? 'Edit' : 'Preview'}>
-          <IconButton color="inherit" onClick={() => setPreview(!preview)} aria-label={preview ? 'Edit' : 'Preview'}>
-            {preview ? <EditOutlined /> : <VisibilityOutlined />}
-          </IconButton>
-        </Tooltip>
-        )}
-        <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
-          <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
-            {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
-          </IconButton>
-        </Tooltip>
-        <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
-          <MoreVert />
-        </IconButton>
-      </TopBar>
-      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
-        {/* Grouped: organise, share, history and lock, archive and trash. */}
-        {[
-          [
-            !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
-            !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
-            !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
-            !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
-            !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
-          ],
-          [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
-          [
-            !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
-            isOwner && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
-          ],
-          [
-            isOwner && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
-            isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
-          ],
-        ]
-          .map((g) => g.filter(Boolean))
-          .filter((g) => g.length)
-          .flatMap((g, i) => (i ? [['divider-' + i], ...g] : g))
-          .map(([key, label, icon]) => key.startsWith('divider') ? <Divider key={key} sx={{ my: '4px !important' }} /> : (
-          <MenuItem
-            key={key}
-            onClick={async () => {
-              setMenuEl(null);
-              if (key === 'delete') setConfirmDelete(true);
-              else if (key === 'archive') toggleArchive();
-              else if (key === 'lock') {
-                lockConfirmed.current = false;
-                toggleLock();
-              }
-              else if (key === 'template') saveAsTemplate();
-              else if (key === 'graph') flush().then(() => navTransition('forward', () => nav(`/graph?focus=${id}`)));
-              else {
-                await flush();
-                setDialog(key);
-              }
-            }}
-          >
-            <ListItemIcon>{icon}</ListItemIcon>
-            {label}
-          </MenuItem>
-        ))}
-      </Menu>
-
-      <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: preview ? 4 : 10 }}>
-        {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
-            {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
-            {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
-            {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={`Added by ${note.created_by_app}`} />}
-            {!isOwner && (
-              <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
-            )}
-            {(note.tags || []).map((t) => (
-              <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
-            ))}
-            {note.reminder_at && (
-              <Chip
-                size="small"
-                icon={<AlarmOutlined />}
-                label={dateTime(note.reminder_at)}
-                variant="outlined"
-                onClick={() => setDialog('reminder')}
-                onDelete={() => saveMeta({ reminder_at: null })}
-              />
-            )}
-            {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}
-          </Stack>
-        )}
-        {preview ? (
-          <Box key="preview" className="anim-fade-in" onClick={editAtTap} sx={{ cursor: readOnly ? 'auto' : 'text' }}>
-            <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }} data-field="title">
-              {title || 'Untitled'}
-            </Typography>
-            {content ? (
-              <Markdown onToggleTask={onToggleTask} onWikiLink={openWiki} wikiExists={(t) => !!findByTitle(t)}>
-                {content}
-              </Markdown>
-            ) : (
-              <Typography color="text.secondary">Empty note. Tap here to start writing.</Typography>
-            )}
-          </Box>
-        ) : (
-          <Stack spacing={1} key="edit" className="anim-fade-in">
-            <Box sx={{ position: 'relative' }}>
-            {!preview && liveCursors.filter((c) => c.field === 'title').map((c) => (
-              <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
-            ))}
-            <InputBase
-              inputRef={titleRef}
-              placeholder="Title"
-              value={title}
-              multiline
-              onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault(); // titles are one line: Enter moves on to the note
-                  (textRef.current || document.querySelector('[aria-label="Checklist"] textarea'))?.focus();
-                }
+          </TopBar>
+        }
+        footer={
+          !preview && (
+            <Paper
+              className="anim-rise-in"
+              square
+              elevation={6}
+              sx={{
+                position: 'sticky',
+                bottom: 0,
+                pb: 'env(safe-area-inset-bottom)',
+                borderTop: 1,
+                borderColor: 'divider',
+                borderRadius: 0,
+                transition: 'background-color 250ms linear',
+                ...(barTint ? { bgcolor: barTint, backgroundImage: 'none' } : {}),
               }}
-              sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere' }}
-              inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next' }}
-            />
-            </Box>
-            {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
-            {checklistMode ? (
-              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
-            ) : (
-            <MarkdownField
-              ref={textRef}
-              styled={mdStyling}
-              placeholder="Write in Markdown…"
-              value={content}
-              onChange={(e) => {
-                change({ content: e.target.value });
-                updateSuggest(e.target.value, e.target.selectionStart);
-              }}
-              onKeyDown={(e) => {
-                if (suggest && suggestions.length && (e.key === 'Enter' || e.key === 'Tab')) {
-                  e.preventDefault();
-                  pickSuggestion(suggestions[0].title);
-                } else if (suggest && e.key === 'Escape') setSuggest(null);
-              }}
-              onSelect={(e) => {
-                selRef.current = [e.target.selectionStart, e.target.selectionEnd];
-              }}
-              onPaste={(e) => {
-                if (e.clipboardData?.files?.length) {
-                  e.preventDefault();
-                  uploadFiles(e.clipboardData.files);
-                }
-              }}
-              onDrop={(e) => {
-                if (e.dataTransfer?.files?.length) {
-                  e.preventDefault();
-                  uploadFiles(e.dataTransfer.files);
-                }
-              }}
-              minRows={12}
-              cursors={preview ? null : liveCursors.filter((c) => c.field === 'content')}
-              flash={flash}
-              autoFocus={!!loc.state?.isNew}
-              inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
-            />
-            )}
-          </Stack>
-        )}
-        {!preview && !checklistMode && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
-        <UploadProgress upload={uploading} />
-        {backlinks.length > 0 && (
-          <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-            <Typography variant="overline" color="text.secondary">
-              Linked from
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
-              {backlinks.map((b) => (
-                <Chip
-                  key={b.id}
-                  icon={<Link />}
-                  variant="outlined"
-                  label={b.title || 'Untitled'}
-                  onClick={async () => {
-                    await flush();
-                    navTransition('forward', () => nav(`/note/${b.id}`, { state: { note: b } }));
-                  }}
-                />
-              ))}
-            </Stack>
-          </Box>
-        )}
-      </Box>
-
-      {!preview && (
-        <Paper
-          className="anim-rise-in"
-          square
-          elevation={6}
-          sx={{
-            position: 'sticky',
-            bottom: 0,
-            pb: 'env(safe-area-inset-bottom)',
-            borderTop: 1,
-            borderColor: 'divider',
-            borderRadius: 0,
-            transition: 'background-color 250ms linear',
-            ...(barTint ? { bgcolor: barTint, backgroundImage: 'none' } : {}),
-          }}
-        >
-          {suggest && (
-            <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label="Link suggestions">
-              {suggestions.map((n) => (
-                <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(n.title)} color="primary" variant="outlined" />
-              ))}
-              {suggest.query.trim() && !findByTitle(suggest.query) && (
-                <Chip label={`New: ${suggest.query.trim()}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(suggest.query.trim())} variant="outlined" />
+            >
+              {suggest && (
+                <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label="Link suggestions">
+                  {suggestions.map((n) => (
+                    <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(n.title)} color="primary" variant="outlined" />
+                  ))}
+                  {suggest.query.trim() && !findByTitle(suggest.query) && (
+                    <Chip label={`New: ${suggest.query.trim()}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(suggest.query.trim())} variant="outlined" />
+                  )}
+                  {!suggestions.length && !suggest.query.trim() && (
+                    <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
+                      Type a note title to link it
+                    </Typography>
+                  )}
+                </Stack>
               )}
-              {!suggestions.length && !suggest.query.trim() && (
-                <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
-                  Type a note title to link it
-                </Typography>
+              <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
+                <Tooltip title="Insert">
+                  <IconButton
+                    aria-label="Insert"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setInsertOpen(true)}
+                    sx={
+                      barTint
+                        ? { bgcolor: alpha(theme.palette.text.primary, 0.1), color: 'text.primary', borderRadius: '14px', '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.14) } }
+                        : { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }
+                    }
+                  >
+                    {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
+                  </IconButton>
+                </Tooltip>
+                {checklistMode && (
+                  <Button
+                    color="inherit"
+                    startIcon={<NotesRounded />}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setTextMode(true)}
+                    sx={{ ml: 'auto', color: 'text.secondary', fontWeight: 500 }}
+                  >
+                    Edit as text
+                  </Button>
+                )}
+                {!checklistMode && tools.map((t) => t.divider ? <Divider key={t.label} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
+                  <Tooltip key={t.label} title={t.label}>
+                    <span>
+                      <IconButton
+                        aria-label={t.label}
+                        disabled={t.disabled}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={t.run}
+                      >
+                        {t.icon}
+                      </IconButton>
+                    </span>
+                  </Tooltip>
+                ))}
+              </Stack>
+            </Paper>
+          )
+        }
+      >
+        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+          {/* Grouped: organise, share, history and lock, archive and trash. */}
+          {[
+            [
+              !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
+              !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
+              !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+              !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
+              !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
+            ],
+            [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
+            [
+              !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
+              isOwner && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+            ],
+            [
+              isOwner && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
+              isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
+            ],
+          ]
+            .map((g) => g.filter(Boolean))
+            .filter((g) => g.length)
+            .flatMap((g, i) => (i ? [['divider-' + i], ...g] : g))
+            .map(([key, label, icon]) => key.startsWith('divider') ? <Divider key={key} sx={{ my: '4px !important' }} /> : (
+            <MenuItem
+              key={key}
+              onClick={async () => {
+                setMenuEl(null);
+                if (key === 'delete') setConfirmDelete(true);
+                else if (key === 'archive') toggleArchive();
+                else if (key === 'lock') {
+                  lockConfirmed.current = false;
+                  toggleLock();
+                }
+                else if (key === 'template') saveAsTemplate();
+                else if (key === 'graph') flush().then(() => navTransition('forward', () => nav(`/graph?focus=${id}`)));
+                else {
+                  await flush();
+                  setDialog(key);
+                }
+              }}
+            >
+              <ListItemIcon>{icon}</ListItemIcon>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
+
+        <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: preview ? 4 : 10 }}>
+          {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
+              {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
+              {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
+              {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={`Added by ${note.created_by_app}`} />}
+              {!isOwner && (
+                <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
+              )}
+              {(note.tags || []).map((t) => (
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+              ))}
+              {note.reminder_at && (
+                <Chip
+                  size="small"
+                  icon={<AlarmOutlined />}
+                  label={dateTime(note.reminder_at)}
+                  variant="outlined"
+                  onClick={() => setDialog('reminder')}
+                  onDelete={() => saveMeta({ reminder_at: null })}
+                />
+              )}
+              {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}
+            </Stack>
+          )}
+          {preview ? (
+            <Box key="preview" className="anim-fade-in" onClick={editAtTap} sx={{ cursor: readOnly ? 'auto' : 'text' }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }} data-field="title">
+                {title || 'Untitled'}
+              </Typography>
+              {content ? (
+                <Markdown onToggleTask={onToggleTask} onWikiLink={openWiki} wikiExists={(t) => !!findByTitle(t)}>
+                  {content}
+                </Markdown>
+              ) : (
+                <Typography color="text.secondary">Empty note. Tap here to start writing.</Typography>
+              )}
+            </Box>
+          ) : (
+            <Stack spacing={1} key="edit" className="anim-fade-in">
+              <Box sx={{ position: 'relative' }}>
+              {!preview && liveCursors.filter((c) => c.field === 'title').map((c) => (
+                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
+              ))}
+              <InputBase
+                inputRef={titleRef}
+                placeholder="Title"
+                value={title}
+                multiline
+                onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault(); // titles are one line: Enter moves on to the note
+                    (textRef.current || document.querySelector('[aria-label="Checklist"] textarea'))?.focus();
+                  }
+                }}
+                sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere' }}
+                inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next' }}
+              />
+              </Box>
+              {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
+              {checklistMode ? (
+                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+              ) : (
+              <MarkdownField
+                ref={textRef}
+                styled={mdStyling}
+                placeholder="Write in Markdown…"
+                value={content}
+                onChange={(e) => {
+                  change({ content: e.target.value });
+                  updateSuggest(e.target.value, e.target.selectionStart);
+                }}
+                onKeyDown={(e) => {
+                  if (suggest && suggestions.length && (e.key === 'Enter' || e.key === 'Tab')) {
+                    e.preventDefault();
+                    pickSuggestion(suggestions[0].title);
+                  } else if (suggest && e.key === 'Escape') setSuggest(null);
+                }}
+                onSelect={(e) => {
+                  selRef.current = [e.target.selectionStart, e.target.selectionEnd];
+                }}
+                onPaste={(e) => {
+                  if (e.clipboardData?.files?.length) {
+                    e.preventDefault();
+                    uploadFiles(e.clipboardData.files);
+                  }
+                }}
+                onDrop={(e) => {
+                  if (e.dataTransfer?.files?.length) {
+                    e.preventDefault();
+                    uploadFiles(e.dataTransfer.files);
+                  }
+                }}
+                minRows={12}
+                cursors={preview ? null : liveCursors.filter((c) => c.field === 'content')}
+                flash={flash}
+                autoFocus={!!loc.state?.isNew}
+                inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
+              />
               )}
             </Stack>
           )}
-          <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
-            <Tooltip title="Insert">
-              <IconButton
-                aria-label="Insert"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setInsertOpen(true)}
-                sx={
-                  barTint
-                    ? { bgcolor: alpha(theme.palette.text.primary, 0.1), color: 'text.primary', borderRadius: '14px', '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.14) } }
-                    : { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }
-                }
-              >
-                {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
-              </IconButton>
-            </Tooltip>
-            {checklistMode && (
-              <Button
-                color="inherit"
-                startIcon={<NotesRounded />}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setTextMode(true)}
-                sx={{ ml: 'auto', color: 'text.secondary', fontWeight: 500 }}
-              >
-                Edit as text
-              </Button>
-            )}
-            {!checklistMode && tools.map((t) => t.divider ? <Divider key={t.label} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
-              <Tooltip key={t.label} title={t.label}>
-                <span>
-                  <IconButton
-                    aria-label={t.label}
-                    disabled={t.disabled}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={t.run}
-                  >
-                    {t.icon}
-                  </IconButton>
-                </span>
-              </Tooltip>
-            ))}
-          </Stack>
-        </Paper>
-      )}
+          {!preview && !checklistMode && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+          <UploadProgress upload={uploading} />
+          {backlinks.length > 0 && (
+            <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
+              <Typography variant="overline" color="text.secondary">
+                Linked from
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
+                {backlinks.map((b) => (
+                  <Chip
+                    key={b.id}
+                    icon={<Link />}
+                    variant="outlined"
+                    label={b.title || 'Untitled'}
+                    onClick={async () => {
+                      await flush();
+                      navTransition('forward', () => nav(`/note/${b.id}`, { state: { note: b } }));
+                    }}
+                  />
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </Box>
+      </Page>
 
       <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
       <input

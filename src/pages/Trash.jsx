@@ -15,6 +15,7 @@ import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
 import { NoteCard, SearchHeader, SkeletonGrid } from './NotesList';
+import Page from '../components/Page';
 
 const DAY = 24 * 3600e3;
 const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
@@ -108,46 +109,51 @@ export default function Trash() {
   );
 
   return (
-    <>
-      {selecting ? (
-        <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
-              <Close />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-              {selected.size}
-              <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
-                {' '}selected
-              </Box>
-            </Typography>
-            <Tooltip title="Select all">
-              <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
-                <SelectAll />
-              </IconButton>
-            </Tooltip>
-            {/* Words, not two similar bin icons. */}
-            <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={restore} sx={{ ml: 0.5, fontWeight: 600 }}>
-              Restore
-            </Button>
-            <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm('selected')} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
-              Delete forever
-            </Button>
-          </Toolbar>
-        </AppBar>
-      ) : (
-        <SearchHeader
-          inputRef={searchRef}
-          q={q}
-          setQ={setQ}
-          rail={rail}
-          sortButton={menuButton}
-          user={user}
-          onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-          title={{ label: 'Trash', icon: <DeleteOutline />, view: true }}
-          onClearTitle={() => navTransition('fade', () => nav('/'))}
-        />
-      )}
+    <Page
+      header={
+        <>
+          {selecting ? (
+            <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
+              <Toolbar>
+                <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
+                  <Close />
+                </IconButton>
+                <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+                  {selected.size}
+                  <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
+                    {' '}selected
+                  </Box>
+                </Typography>
+                <Tooltip title="Select all">
+                  <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
+                    <SelectAll />
+                  </IconButton>
+                </Tooltip>
+                {/* Words, not two similar bin icons. */}
+                <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={restore} sx={{ ml: 0.5, fontWeight: 600 }}>
+                  Restore
+                </Button>
+                <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm('selected')} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
+                  Delete forever
+                </Button>
+              </Toolbar>
+            </AppBar>
+          ) : (
+            <SearchHeader
+              inputRef={searchRef}
+              q={q}
+              setQ={setQ}
+              rail={rail}
+              sortButton={menuButton}
+              user={user}
+              onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
+              title={{ label: 'Trash', icon: <DeleteOutline />, view: true }}
+              onClearTitle={() => navTransition('fade', () => nav('/'))}
+            />
+          )}
+        </>
+      }
+    >
       <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
         {notes?.length > 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1.5 }}>
@@ -206,6 +212,6 @@ export default function Trash() {
           </Button>
         </DialogActions>
       </Dialog>
-    </>
+    </Page>
   );
 }

@@ -12,6 +12,7 @@ import { navTransition } from '../motion';
 import { collectTasks, plainText, setDone } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { useShell } from '../components/shell';
+import Page from '../components/Page';
 
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const sameDay = (a, b) => dayKey(a) === dayKey(b);
@@ -164,20 +165,23 @@ export default function Calendar() {
   );
 
   return (
-    <>
-      <TopBar title="Calendar">
-        <IconButton
-          color="inherit"
-          aria-label="Today"
-          onClick={() => {
-            const d = new Date();
-            setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-            setDay(d);
-          }}
-        >
-          <Today />
-        </IconButton>
-      </TopBar>
+    <Page
+      header={
+        <TopBar title="Calendar">
+          <IconButton
+            color="inherit"
+            aria-label="Today"
+            onClick={() => {
+              const d = new Date();
+              setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+              setDay(d);
+            }}
+          >
+            <Today />
+          </IconButton>
+        </TopBar>
+      }
+    >
       <Box
         sx={{
           p: 2,
@@ -344,11 +348,11 @@ export default function Calendar() {
         {!side && dayPanel}
         </Box>
         {side && (
-          <Box component="aside" aria-label="Selected day" sx={{ position: 'sticky', top: 80, maxHeight: 'calc(var(--app-h) - 104px)', overflowY: 'auto', pt: 1 }}>
+          <Box component="aside" aria-label="Selected day" sx={{ position: 'sticky', top: 16, maxHeight: 'calc(var(--app-h) - 96px - env(safe-area-inset-top))', overflowY: 'auto', pt: 1, pr: 1.5, mr: -1.5 }}>
             {dayPanel}
           </Box>
         )}
       </Box>
-    </>
+    </Page>
   );
 }
