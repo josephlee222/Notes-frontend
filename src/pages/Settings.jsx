@@ -56,6 +56,9 @@ import { useOnline } from '../hooks';
 import { API_BASE } from '../config';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import { AccessTokens, AiSetup, AppDetail, ConnectedApps } from '../components/AiSettings';
+import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
+import RailItemsPicker from '../components/RailSettings';
+import { railSummary, useRailItems } from '../components/navItems';
 
 function Header({ children }) {
   return (
@@ -167,7 +170,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 export default function Settings({ themePref, setThemePref, onLogout }) {
   const { user, setUser } = useAuth();
-  const { toast } = useShell();
+  const { toast, rail } = useShell();
+  const [railItems] = useRailItems(user);
   const online = useOnline();
   const [displayName, setDisplayName] = useState(user?.display_name || '');
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
@@ -317,6 +321,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Header>General</Header>
           <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
           <Row icon={<EditNoteOutlined />} primary="Open notes in" secondary={openIn === 'preview' ? 'Reading view' : 'Editing'} onClick={() => setPage('openIn')} />
+          {rail && <Row icon={<ViewSidebarOutlined />} primary="Navigation rail" secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
           <Row
             icon={<FormatColorTextOutlined />}
             primary="Format Markdown while editing"
@@ -415,6 +420,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             <FormControlLabel value="edit" control={<Radio />} label="Editing, ready to type" sx={{ minHeight: 48 }} />
             <FormControlLabel value="preview" control={<Radio />} label="Reading view (tap text to edit)" sx={{ minHeight: 48 }} />
           </RadioGroup>
+        </SubPage>
+
+        <SubPage open={page === 'rail'} title="Navigation rail" onClose={close}>
+          <RailItemsPicker user={user} />
         </SubPage>
 
         <SubPage open={page === 'notebooks'} title="Public notebooks" onClose={close}>

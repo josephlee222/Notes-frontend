@@ -1,26 +1,15 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Badge, Box, Button, ButtonBase, Drawer, Fab, IconButton, List, Tooltip, Typography, useMediaQuery } from '@mui/material';
-import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import Close from '@mui/icons-material/Close';
-import { useNotes } from '../hooks';
 import MenuIcon from '@mui/icons-material/Menu';
 import Add from '@mui/icons-material/Add';
-import NotesOutlined from '@mui/icons-material/NotesOutlined';
-import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
-import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
-import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
-import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
-import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import HubOutlined from '@mui/icons-material/HubOutlined';
-import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { isHere } from './NavDrawer';
-import { addLabel, createNote } from '../notes';
+import { useNotes } from '../hooks';
+import { useAuth } from '../AuthContext';
 import LabelsSection from './LabelsSection';
 import EditLabelsDialog from './EditLabelsDialog';
 import { navTransition } from '../motion';
+import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 
 export const RAIL_WIDTH = 80;
 export const PANEL_WIDTH = 300;
@@ -44,37 +33,32 @@ export const useLabelsPanel = () =>
     () => panelOpen,
   );
 
-const DESTINATIONS = [
-  { to: '/', label: 'Notes', icon: <NotesOutlined /> },
-  { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
-  { to: '/?view=shared', label: 'Shared', icon: <PeopleOutline /> },
-  { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
-  { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
-  { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
-  { to: 'labels', label: 'Labels', icon: <LabelOutlined /> },
-  { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
-  { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
-  { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
-];
+// Windows this short (phones in landscape) get an icon-only rail, with names in tooltips.
+const COMPACT_QUERY = '(max-height:560px)';
 
 // Material 3 navigation rail for tablets and desktops.
-export default function NavRail({ onMenu, wide }) {
+// It carries only the destinations chosen in Settings (5 by default); the menu button expands it
+// into the full menu (NavMenu), which holds everything else.
+export default function NavRail({ onMenu, menuOpen }) {
   const loc = useLocation();
   const nav = useNavigate();
+  const { user } = useAuth();
+  const [items] = useRailItems(user);
+  const newNote = useNewNote();
   const trashCount = useNotes({ trash: true })?.length || 0;
   const dock = useMediaQuery(DOCK_QUERY);
+  const compact = useMediaQuery(COMPACT_QUERY);
   const docked = useLabelsPanel();
   const [floating, setFloating] = useState(false);
   const labels = dock ? docked : floating;
   const setLabels = dock ? setDocked : setFloating;
   const [editLabels, setEditLabels] = useState(false);
   const inLabel = new URLSearchParams(loc.search).has('tag');
-  const newNote = async () => {
-    const tag = new URLSearchParams(loc.search).get('tag');
-    const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
-    const keep = wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/')) ? loc.search : '';
-    nav(`/note/${n.id}${keep}`, { state: { isNew: true, note: n } });
-  };
+  // Taking Labels off the rail also closes its panel, which would otherwise have no close button.
+  const hasLabels = items.some((i) => i.id === 'labels');
+  useEffect(() => {
+    if (!hasLabels && panelOpen) setDocked(false);
+  }, [hasLabels]);
   const panel = (
     <Box role="navigation" aria-label="Labels" sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 2, pr: 0.5, py: 0.5 }}>
@@ -113,42 +97,73 @@ export default function NavRail({ onMenu, wide }) {
     </Box>
   );
   const dest = (d) => {
-    const on = d.to === 'labels' ? labels || inLabel : !(labels && !dock) && isHere(loc, d.to);
-    return (
+    const isLabels = d.id === 'labels';
+    const on = isLabels ? labels || inLabel : !(labels && !dock) && isHere(loc, d.to);
+    const count = d.count === 'trash' ? trashCount : 0;
+    const button = (
       <ButtonBase
-        key={d.to}
-        onClick={() => (d.to === 'labels' ? setLabels(!labels) : (!dock && setLabels(false), nav(d.to)))}
-        aria-expanded={d.to === 'labels' ? labels : undefined}
+        key={d.id}
+        onClick={() => (isLabels ? setLabels(!labels) : (!dock && setLabels(false), nav(d.to)))}
+        aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}
-        aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
+        aria-label={count ? `${d.label}, ${count} note${count > 1 ? 's' : ''}` : d.label}
         className="rail-dest"
-        sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.25, borderRadius: '16px' }}
+        sx={{
+          flexDirection: 'column',
+          gap: 0.5,
+          width: '100%',
+          py: compact ? 0.25 : 0.5,
+          borderRadius: '16px',
+          '&:hover .rail-pill::after, &.Mui-focusVisible .rail-pill::after': { opacity: 1 },
+        }}
       >
         <Box
+          className="rail-pill"
           sx={{
+            position: 'relative',
             width: 56,
             height: 32,
             borderRadius: '16px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            bgcolor: on ? 'primaryContainer.main' : 'transparent',
             color: on ? 'primaryContainer.contrastText' : 'text.secondary',
-            transition: 'background-color 150ms',
+            transition: 'color 150ms linear',
+            // Active indicator: grows out from the icon's centre (Material 3), instead of popping in.
+            '&::before, &::after': { content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit' },
+            '&::before': {
+              bgcolor: 'primaryContainer.main',
+              opacity: on ? 1 : 0,
+              transform: on ? 'none' : 'scaleX(0.4)',
+              transition: on ? 'transform 350ms cubic-bezier(0.05,0.7,0.1,1), opacity 100ms linear' : 'transform 150ms cubic-bezier(0.3,0,0.8,0.15), opacity 150ms linear',
+            },
+            // Hover and focus state layer, on the pill only.
+            '&::after': { bgcolor: 'action.hover', opacity: 0, transition: 'opacity 150ms linear' },
+            '& > *': { position: 'relative', zIndex: 1 },
+            '@media (prefers-reduced-motion: reduce)': { '&::before': { transition: 'none' } },
           }}
         >
-          {d.to === '/trash' && trashCount ? (
-            <Badge badgeContent={trashCount} max={99} color="default" sx={{ '& .MuiBadge-badge': { bgcolor: 'text.secondary', color: 'background.paper', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
-              {d.icon}
+          {count ? (
+            <Badge badgeContent={count} max={99} color="default" sx={{ '& .MuiBadge-badge': { bgcolor: 'text.secondary', color: 'background.paper', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
+              {navIcon(d)}
             </Badge>
           ) : (
-            d.icon
+            navIcon(d)
           )}
         </Box>
-        <Typography variant="caption" sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary' }}>
-          {d.label}
-        </Typography>
+        {!compact && (
+          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: 'color 150ms linear', maxWidth: 72 }} noWrap>
+            {d.short || d.label}
+          </Typography>
+        )}
       </ButtonBase>
+    );
+    return compact ? (
+      <Tooltip key={d.id} title={d.label} placement="right">
+        {button}
+      </Tooltip>
+    ) : (
+      button
     );
   };
   return (
@@ -171,8 +186,9 @@ export default function NavRail({ onMenu, wide }) {
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 0.5,
+        gap: compact ? 0.5 : 0.75,
         pt: 'calc(8px + env(safe-area-inset-top))',
+        pb: 2,
         // Never scroll sideways. On short windows it still scrolls up and down, without a
         // scrollbar that would eat into the 80 px and push items out.
         overflowX: 'hidden',
@@ -181,13 +197,11 @@ export default function NavRail({ onMenu, wide }) {
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' },
         '& > *': { flexShrink: 0 },
-        // Short screens (phones in landscape): tighter spacing, and the rail scrolls.
-        // Laptop-height windows: a little tighter so Settings stays in view without scrolling.
-        '@media (max-height: 880px)': { gap: 0, '& .MuiFab-root': { my: 1 }, '& .rail-dest': { gap: 0.25 } },
-        '@media (max-height: 480px)': { gap: 0, '& .MuiFab-root': { my: 0.5 } },
+        // Short windows: a smaller New note button so the rail fits without scrolling.
+        '@media (max-height:560px)': { '& .MuiFab-root': { my: 0.5, width: 48, height: 48, borderRadius: '14px' } },
       }}
     >
-      <IconButton aria-label="Open menu" onClick={onMenu}>
+      <IconButton aria-label="Open menu" aria-expanded={!!menuOpen} aria-haspopup="true" onClick={onMenu}>
         <MenuIcon />
       </IconButton>
       <Tooltip title="New note" placement="right">
@@ -195,9 +209,7 @@ export default function NavRail({ onMenu, wide }) {
           <Add />
         </Fab>
       </Tooltip>
-      {DESTINATIONS.map(dest)}
-      <Box sx={{ flex: 1 }} />
-      <Box sx={{ pb: 2, width: '100%' }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
+      {items.map(dest)}
     </Box>
       {/* Labels panel beside the rail: docked on computers, a sheet over the page on tablets. */}
       {dock ? (
