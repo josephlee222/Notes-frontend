@@ -40,23 +40,25 @@ export function ColorDot({ color, size = 10 }) {
 }
 
 // Pin and colour, from a long-press or right-click on a label, and in Edit labels.
-export function LabelMenu({ anchor, path, onClose, onEdit }) {
+export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
   const prefs = useLabelPrefs();
   const pinned = path && isPinned(path, prefs);
   const current = path ? prefs.colors?.[labelKey(path)] : null;
   return (
     <Menu anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? `Options for ${path.split('/').join(' › ')}` : undefined } }}>
-      <MenuItem
-        onClick={() => {
-          togglePin(path);
-          onClose();
-        }}
-      >
-        <ListItemIcon>
-          <PushPinOutlined fontSize="small" />
-        </ListItemIcon>
-        {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
-      </MenuItem>
+      {!colorsOnly && (
+        <MenuItem
+          onClick={() => {
+            togglePin(path);
+            onClose();
+          }}
+        >
+          <ListItemIcon>
+            <PushPinOutlined fontSize="small" />
+          </ListItemIcon>
+          {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+        </MenuItem>
+      )}
       <Typography variant="caption" color="text.secondary" sx={{ px: 2, pt: 1, display: 'block' }}>
         Colour
       </Typography>

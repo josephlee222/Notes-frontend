@@ -3,6 +3,7 @@ import {
   AppBar,
   Box,
   Button,
+  ButtonBase,
   Dialog,
   DialogActions,
   DialogContent,
@@ -11,7 +12,6 @@ import {
   IconButton,
   InputBase,
   List,
-  ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
@@ -24,6 +24,9 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import Close from '@mui/icons-material/Close';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import SortRounded from '@mui/icons-material/SortRounded';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import AddRounded from '@mui/icons-material/AddRounded';
 import Check from '@mui/icons-material/Check';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
@@ -31,7 +34,6 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import PushPin from '@mui/icons-material/PushPin';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import DragIndicator from '@mui/icons-material/DragIndicator';
 import DriveFileMoveOutlined from '@mui/icons-material/DriveFileMoveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import { addLabel, deleteLabel, getExtraLabels, labelKey, renameLabel, setExtraLabels } from '../notes';
@@ -40,7 +42,7 @@ import { buildLabelTree, flatten, LABEL_COLORS, isPinned, moveLabelPrefs, remove
 import { ColorDot, LabelMenu } from './LabelsSection';
 import { useShell } from './shell';
 
-const INDENT = 2; // theme spacing per level (16px)
+const INDENT = 14; // px per level, as in the sidebar
 const SORTS = [
   ['az', 'A to Z'],
   ['used', 'Most used'],
@@ -53,7 +55,7 @@ async function moveLabel(from, to) {
   moveLabelPrefs(from, to);
 }
 
-function Row({ node, all, dragging, setDragging, dragRef, onMoveTo }) {
+function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onToggle }) {
   const { toast } = useShell();
   const prefs = useLabelPrefs();
   const [value, setValue] = useState(node.path);
@@ -75,14 +77,18 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo }) {
     await moveLabel(node.path, v);
     toast(merging ? `Merged into ${v.split('/').join(' › ')}` : 'Label renamed');
   };
+  const startEdit = () => {
+    setValue(node.path);
+    setEditing(true);
+  };
   // Dropping one label on another nests it there.
   const canDrop = () => {
     const d = dragRef.current;
     return d && d.key !== node.key && !node.key.startsWith(`${d.key}/`) && d.parent?.key !== node.key;
   };
   return (
-    <ListItem
-      disableGutters
+    <Box
+      component="li"
       onDragOver={(e) => {
         if (!canDrop()) return;
         e.preventDefault();
@@ -100,83 +106,127 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo }) {
         toast(`Moved into ${node.path.split('/').join(' › ')}`);
       }}
       sx={{
-        pl: 0.5 + node.depth * INDENT,
+        position: 'relative',
+        listStyle: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        minHeight: 48,
+        pl: 0.5 + node.depth * (INDENT / 8),
         pr: 0.5,
-        gap: 0.5,
-        minHeight: 52,
-        borderRadius: '12px',
+        borderRadius: '24px',
         outline: over ? '2px solid' : 'none',
         outlineColor: 'primary.main',
         bgcolor: over ? 'primaryContainer.main' : 'transparent',
         opacity: dragging?.key === node.key ? 0.5 : 1,
+        '&:hover .drag-handle': { opacity: 1 },
       }}
     >
-      <Tooltip title="Drag onto another label to nest it">
-        <Box
-          aria-hidden
-          draggable={!editing}
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', node.path);
-            const li = e.currentTarget.closest('li');
-            if (li) e.dataTransfer.setDragImage(li, 24, 24);
-            dragRef.current = node;
-            setDragging(node);
-          }}
-          onDragEnd={() => {
-            dragRef.current = null;
-            setDragging(null);
-          }}
-          sx={{ display: { xs: 'none', sm: 'flex' }, alignSelf: 'stretch', alignItems: 'center', px: 0.5, color: 'text.disabled', cursor: 'grab', flexShrink: 0 }}
-        >
-          <DragIndicator fontSize="small" />
-        </Box>
-      </Tooltip>
-      {editing ? (
-        <Tooltip title="Delete label">
-          <IconButton aria-label={`Delete ${node.path}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setConfirm(true)}>
-            <DeleteOutlined />
+      {/* Thin guide lines, as in the sidebar. */}
+      {Array.from({ length: node.depth }, (_, d) => (
+        <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 4 + 16 + d * INDENT, width: '1px', bgcolor: 'divider' }} />
+      ))}
+      <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+        {node.children.length > 0 && (
+          <IconButton size="small" aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`} aria-expanded={open} onClick={() => onToggle(node)} sx={{ minWidth: 32, minHeight: 32, color: 'text.secondary' }}>
+            <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }} />
           </IconButton>
-        </Tooltip>
-      ) : (
-        <Box sx={{ width: 40, flexShrink: 0, display: 'flex', justifyContent: 'center', color: 'text.secondary' }}>{color ? <ColorDot color={color} size={14} /> : <LabelOutlined />}</Box>
-      )}
-      <InputBase
-        value={editing ? value : node.leaf}
-        readOnly={!editing}
-        multiline={!editing}
-        onFocus={() => {
-          setValue(node.path);
-          setEditing(true);
+        )}
+      </Box>
+      <Box
+        className="drag-handle"
+        draggable={!editing}
+        title="Drag onto another label to nest it"
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', node.path);
+          const li = e.currentTarget.closest('li');
+          if (li) e.dataTransfer.setDragImage(li, 24, 24);
+          dragRef.current = node;
+          setDragging(node);
         }}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}
-        onBlur={(e) => !e.relatedTarget?.closest?.('[aria-label="Save label"]') && save()}
-        sx={{ flex: 1, minWidth: 0, borderBottom: editing ? 2 : 0, borderColor: 'primary.main', '& textarea, & input': { overflowWrap: 'anywhere' } }}
-        inputProps={{ 'aria-label': `Label ${node.path}` }}
-      />
+        onDragEnd={() => {
+          dragRef.current = null;
+          setDragging(null);
+        }}
+        sx={{ width: 28, flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: editing ? 'auto' : 'grab', color: color || 'text.secondary' }}
+      >
+        {color ? <ColorDot color={color} size={12} /> : <LabelOutlined sx={{ fontSize: 20 }} />}
+      </Box>
       {editing ? (
-        <IconButton aria-label="Save label" onClick={save}>
-          <Check />
-        </IconButton>
+        <InputBase
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setValue(node.path);
+              setEditing(false);
+            }
+          }}
+          onBlur={(e) => !e.relatedTarget?.closest?.('[data-label-action]') && save()}
+          sx={{ flex: 1, minWidth: 0, ml: 1, borderBottom: 2, borderColor: 'primary.main' }}
+          inputProps={{ 'aria-label': `Rename ${node.path}` }}
+        />
       ) : (
+        <ButtonBase
+          onClick={startEdit}
+          aria-label={`Label ${node.path}, rename`}
+          sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1 }}
+        >
+          <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
+            {node.leaf}
+          </Typography>
+          {pinned && <PushPin aria-label="Pinned" sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}
+          {node.total > 0 && (
+            <Typography component="span" variant="caption" color="text.secondary" sx={{ flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+              {node.total}
+            </Typography>
+          )}
+        </ButtonBase>
+      )}
+      {editing ? (
         <>
-          <Tooltip title={pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}>
-            <IconButton aria-label={`${pinned ? 'Unpin' : 'Pin'} ${node.path}`} aria-pressed={pinned} onClick={() => togglePin(node.path)} sx={{ color: pinned ? 'primary.dark' : 'text.secondary' }}>
-              {pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}
+          <Tooltip title="Delete label">
+            <IconButton data-label-action aria-label={`Delete ${node.path}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setConfirm(true)}>
+              <DeleteOutlined />
             </IconButton>
           </Tooltip>
-          <IconButton aria-label={`More for ${node.path}`} onClick={(e) => setMenu(e.currentTarget)}>
-            <MoreVert />
+          <IconButton data-label-action aria-label="Save label" onClick={save} sx={{ color: 'primary.dark' }}>
+            <Check />
           </IconButton>
         </>
+      ) : (
+        <IconButton aria-label={`More for ${node.path}`} onClick={(e) => setMenu(e.currentTarget)} sx={{ color: 'text.secondary' }}>
+          <MoreVert />
+        </IconButton>
       )}
       <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)} slotProps={{ list: { dense: true } }}>
         <MenuItem
-          onClick={(e) => {
+          onClick={() => {
+            setMenu(null);
+            startEdit();
+          }}
+        >
+          <ListItemIcon>
+            <EditOutlined fontSize="small" />
+          </ListItemIcon>
+          Rename
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenu(null);
+            togglePin(node.path);
+          }}
+        >
+          <ListItemIcon>{pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}</ListItemIcon>
+          {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
             setColorMenu(menu);
             setMenu(null);
-            e.stopPropagation();
           }}
         >
           <ListItemIcon>
@@ -195,19 +245,21 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo }) {
           </ListItemIcon>
           Move to…
         </MenuItem>
+        <Divider />
         <MenuItem
           onClick={() => {
             setMenu(null);
             setConfirm(true);
           }}
+          sx={{ color: 'error.main' }}
         >
-          <ListItemIcon>
+          <ListItemIcon sx={{ color: 'inherit' }}>
             <DeleteOutlined fontSize="small" />
           </ListItemIcon>
           Delete
         </MenuItem>
       </Menu>
-      <LabelMenu anchor={colorMenu} path={node.path} onClose={() => setColorMenu(null)} />
+      <LabelMenu anchor={colorMenu} path={node.path} onClose={() => setColorMenu(null)} colorsOnly />
       <Dialog open={confirm} onClose={() => setConfirm(false)}>
         <DialogTitle>Delete the label "{node.path.split('/').join(' › ')}"?</DialogTitle>
         <Box sx={{ px: 3 }}>
@@ -233,7 +285,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo }) {
           </Button>
         </DialogActions>
       </Dialog>
-    </ListItem>
+    </Box>
   );
 }
 
@@ -279,70 +331,110 @@ export default function EditLabelsDialog({ open, onClose }) {
   const notes = useNotes();
   const prefs = useLabelPrefs();
   const { toast } = useShell();
+  const sort = prefs.sort || 'az';
   const tree = useMemo(() => buildLabelTree(notes), [notes]);
-  const rows = flatten(tree.roots, prefs.sort || 'az');
+  const [closed, setClosed] = useState(() => new Set());
+  const rows = flatten(tree.roots, sort, (n) => !closed.has(n.key));
+  const allRows = flatten(tree.roots, sort);
   const [name, setName] = useState('');
   const [dragging, setDragging] = useState(null);
   const dragRef = useRef(null);
   const [overTop, setOverTop] = useState(false);
   const [moving, setMoving] = useState(null);
-  const create = () => {
-    if (!name.trim()) return;
-    setExtraLabels(addLabel(getExtraLabels(), name));
-    setName('');
+  const [sortMenu, setSortMenu] = useState(null);
+  const toggle = (n) => {
+    const next = new Set(closed);
+    if (next.has(n.key)) next.delete(n.key);
+    else next.add(n.key);
+    setClosed(next);
   };
+  const create = () => {
+    const v = name.trim();
+    if (!v) return;
+    setExtraLabels(addLabel(getExtraLabels(), v));
+    setName('');
+    toast(`Created ${v.replace(/\s*\/\s*/g, '/').split('/').join(' › ')}`);
+  };
+  const sortButton = (
+    <Button
+      color="inherit"
+      size="small"
+      startIcon={<SortRounded />}
+      onClick={(e) => setSortMenu(e.currentTarget)}
+      aria-haspopup="menu"
+      aria-label={`Sort labels, now ${SORTS.find(([v]) => v === sort)[1]}`}
+      sx={{ minHeight: 40, px: 1.5, fontWeight: 500 }}
+    >
+      {SORTS.find(([v]) => v === sort)[1]}
+    </Button>
+  );
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={full}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="sm"
+      fullScreen={full}
+      slotProps={{ paper: { sx: (t) => ({ bgcolor: full ? 'background.default' : 'background.paper', backgroundImage: 'none', ...(full ? {} : { borderRadius: '28px' }), ...(t.palette.mode === 'dark' && !full ? { bgcolor: '#262626' } : {}) }) } }}
+    >
       {full ? (
-        <AppBar position="sticky">
+        <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
           <Toolbar>
             <IconButton edge="start" color="inherit" aria-label="Close" onClick={onClose}>
               <Close />
             </IconButton>
-            <Typography variant="h6" sx={{ ml: 1 }}>
+            <Typography variant="h6" sx={{ ml: 1, flex: 1 }}>
               Edit labels
             </Typography>
+            {sortButton}
           </Toolbar>
         </AppBar>
       ) : (
-        <DialogTitle>Edit labels</DialogTitle>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+          <Box sx={{ flex: 1 }}>Edit labels</Box>
+          {sortButton}
+        </DialogTitle>
       )}
-      <Box sx={{ px: 3, pb: 1, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Typography variant="body2" color="text.secondary">
-          Sort
-        </Typography>
-        <Box role="radiogroup" aria-label="Sort labels" sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-          {SORTS.map(([v, l]) => (
-            <Button
-              key={v}
-              size="small"
-              role="radio"
-              aria-checked={(prefs.sort || 'az') === v}
-              variant={(prefs.sort || 'az') === v ? 'contained' : 'outlined'}
-              color={(prefs.sort || 'az') === v ? 'primary' : 'inherit'}
-              onClick={() => setLabelPrefs({ sort: v })}
-              sx={{ minHeight: 32, px: 1.5, borderColor: 'divider' }}
-            >
-              {l}
+      <Menu anchorEl={sortMenu} open={!!sortMenu} onClose={() => setSortMenu(null)} slotProps={{ list: { dense: true, 'aria-label': 'Sort labels' } }}>
+        {SORTS.map(([v, l]) => (
+          <MenuItem
+            key={v}
+            selected={sort === v}
+            onClick={() => {
+              setLabelPrefs({ sort: v });
+              setSortMenu(null);
+            }}
+          >
+            <ListItemIcon>{sort === v && <Check fontSize="small" />}</ListItemIcon>
+            {l}
+          </MenuItem>
+        ))}
+      </Menu>
+      <Box sx={{ px: 2, pt: full ? 2 : 0, pb: 1 }}>
+        <Box
+          component="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, height: 48, borderRadius: '24px', bgcolor: 'surface.search', '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' } }}
+        >
+          <AddRounded sx={{ color: 'text.secondary' }} />
+          <InputBase value={name} onChange={(e) => setName(e.target.value)} placeholder="New label" sx={{ flex: 1 }} inputProps={{ 'aria-label': 'New label name', enterKeyHint: 'done' }} />
+          {name.trim() && (
+            <Button type="submit" variant="contained" size="small" sx={{ minHeight: 36 }}>
+              Create
             </Button>
-          ))}
+          )}
         </Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
+          Type "/" to nest, for example Work/Projects.
+        </Typography>
       </Box>
-      <Divider />
-      <List sx={{ px: 1.5 }}>
-        <ListItem disableGutters sx={{ pl: 1, gap: 1, minHeight: 52 }} secondaryAction={name.trim() && <IconButton aria-label="Create label" onClick={create}><Check /></IconButton>}>
-          <AddRounded sx={{ mx: 1.5, color: 'text.secondary' }} />
-          <InputBase
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && create()}
-            placeholder="Create new label"
-            sx={{ flex: 1, mr: 6 }}
-            inputProps={{ 'aria-label': 'New label name' }}
-          />
-        </ListItem>
+      <Box component="ul" sx={{ m: 0, px: 1, pb: 2 }}>
         {dragging && dragging.depth > 0 && (
-          <ListItem
+          <Box
+            component="li"
             onDragOver={(e) => {
               e.preventDefault();
               setOverTop(true);
@@ -357,24 +449,29 @@ export default function EditLabelsDialog({ open, onClose }) {
               await moveLabel(from.path, from.leaf);
               toast('Moved to the top level');
             }}
-            sx={{ minHeight: 48, my: 0.5, borderRadius: '12px', border: '2px dashed', borderColor: overTop ? 'primary.main' : 'divider', justifyContent: 'center', color: 'text.secondary', typography: 'body2' }}
+            sx={{ listStyle: 'none', minHeight: 44, my: 0.5, borderRadius: '22px', border: '2px dashed', borderColor: overTop ? 'primary.main' : 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', typography: 'body2' }}
           >
             Drop here to move to the top level
-          </ListItem>
+          </Box>
         )}
         {rows.map((n) => (
-          <Row key={n.key} node={n} all={rows} dragging={dragging} setDragging={setDragging} dragRef={dragRef} onMoveTo={setMoving} />
+          <Row key={n.key} node={n} all={allRows} dragging={dragging} setDragging={setDragging} dragRef={dragRef} onMoveTo={setMoving} open={!closed.has(n.key)} onToggle={toggle} />
         ))}
-      </List>
-      <Typography variant="caption" color="text.secondary" sx={{ px: 3, pb: 1 }}>
-        Use "/" to nest a label, for example Work/Projects, or drag a label onto another. Renaming a label to an existing name merges them.
-      </Typography>
+        {!rows.length && (
+          <Typography color="text.secondary" sx={{ px: 2, py: 3, textAlign: 'center' }}>
+            No labels yet. Type a name above to create one.
+          </Typography>
+        )}
+      </Box>
       {!full && (
         <DialogActions>
+          <Typography variant="caption" color="text.secondary" sx={{ flex: 1, px: 1.5 }}>
+            Tap a name to rename it. Drag a label onto another to nest it.
+          </Typography>
           <Button onClick={onClose}>Done</Button>
         </DialogActions>
       )}
-      <MoveDialog node={moving} rows={rows} onClose={() => setMoving(null)} />
+      <MoveDialog node={moving} rows={allRows} onClose={() => setMoving(null)} />
     </Dialog>
   );
 }
