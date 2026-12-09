@@ -217,7 +217,9 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
 
 // The labels part of the navigation drawer and the rail's labels panel: pinned labels, a
 // collapsible tree with counts that include sub-labels, a filter box and a smart "more".
-export default function LabelsSection({ onGo, onEdit, reserve = 720 }) {
+// In the rail's panel the panel title already says Labels, so `inPanel` drops that heading (keeping
+// "All labels" only to separate them from pinned ones) and the panel header holds Edit.
+export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = false }) {
   const notes = useNotes();
   const loc = useLocation();
   const prefs = useLabelPrefs();
@@ -301,14 +303,22 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720 }) {
           {pinned.map((n) => row(n, { keyPrefix: 'pin:', depth: 0, onToggle: null }))}
         </>
       )}
-      <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px', display: 'flex', alignItems: 'center', pr: 1 }} disableSticky>
-        <Box sx={{ flex: 1 }}>Labels</Box>
-        {tree.size > 0 && (
-          <Button size="small" onClick={onEdit} sx={{ minHeight: 32, px: 1.5 }}>
-            Edit
-          </Button>
-        )}
-      </ListSubheader>
+      {!inPanel ? (
+        <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px', display: 'flex', alignItems: 'center', pr: 1 }} disableSticky>
+          <Box sx={{ flex: 1 }}>Labels</Box>
+          {tree.size > 0 && (
+            <Button size="small" onClick={onEdit} sx={{ minHeight: 32, px: 1.5 }}>
+              Edit
+            </Button>
+          )}
+        </ListSubheader>
+      ) : (
+        pinned.length > 0 && (
+          <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
+            All labels
+          </ListSubheader>
+        )
+      )}
       {tree.size > FIND_FROM && (
         <Box sx={{ mx: 1, mb: 0.5, px: 1.5, height: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
           <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />

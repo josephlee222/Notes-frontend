@@ -1,8 +1,9 @@
 import { forwardRef, memo } from 'react';
 import { Box, InputBase } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
-// editing. Only colour and stroke change (never font size or weight), so the two layers stay aligned.
+// editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
 const STROKE = '0.45px currentColor';
 
 function inline(text, key) {
@@ -77,8 +78,8 @@ const Mirror = memo(function Mirror({ value }) {
     if (m)
       return (
         <span key={n}>
-          <span className="md-dim">{m[1]}</span>
-          <span className="md-heading">{m[2]}</span>
+          <span className="md-hash">{m[1]}</span>
+          <span className={`md-heading md-h${Math.min(m[1].trim().length, 3)}`}>{m[2]}</span>
           {nl}
         </span>
       );
@@ -134,6 +135,11 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
             '& .md-marker': { color: t.palette.primary.main },
             '& .md-heading, & .md-strong': { WebkitTextStroke: STROKE },
             '& .md-heading': { color: t.palette.mode === 'dark' ? '#fff' : '#000' },
+            // Sizes can't change (the text must stay lined up with the textarea), so headings stand
+            // out by weight, an accent mark and, for H1 and H2, an underline.
+            '& .md-hash': { color: t.palette.primary.main, WebkitTextStroke: STROKE },
+            '& .md-h1': { WebkitTextStroke: '1.1px currentColor', textDecoration: 'underline', textDecorationColor: t.palette.primary.main, textDecorationThickness: '3px', textUnderlineOffset: '5px', textDecorationSkipInk: 'none' },
+            '& .md-h2': { WebkitTextStroke: '0.8px currentColor', textDecoration: 'underline', textDecorationColor: alpha(t.palette.primary.main, 0.55), textDecorationThickness: '2px', textUnderlineOffset: '5px', textDecorationSkipInk: 'none' },
             '& .md-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark },
             '& .md-code, & .md-code-line': { bgcolor: t.palette.mode === 'dark' ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)', borderRadius: '3px' },
             '& .md-done': { color: 'text.secondary', textDecoration: 'line-through' },

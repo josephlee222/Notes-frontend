@@ -23,7 +23,7 @@ import Login from './pages/Login';
 import NotesList from './pages/NotesList';
 import Editor from './pages/Editor';
 import AdminHub from './pages/AdminHub';
-import NavRail, { RAIL_WIDTH } from './components/NavRail';
+import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH, useLabelsPanel } from './components/NavRail';
 import Settings from './pages/Settings';
 import Trash from './pages/Trash';
 import Templates from './pages/Templates';
@@ -62,7 +62,12 @@ function Shell({ themePref, setThemePref }) {
   // An AI app's OAuth consent page: sign in first if needed, then show only the consent screen.
   const oauthPage = loc.pathname === '/oauth/authorize';
   const rail = !!user && medium && !publicPage && !oauthPage;
-  const split = !!user && wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/'));
+  // The docked Labels panel (computers) takes its width from the page, beside the rail.
+  const dock = useMediaQuery(DOCK_QUERY);
+  const labelsDocked = useLabelsPanel();
+  const leftEdge = rail ? RAIL_WIDTH + (dock && labelsDocked ? PANEL_WIDTH : 0) : 0;
+  // With no note open, the list fills the screen as a grid; opening a note brings in the editor beside a narrower list.
+  const split = !!user && wide && loc.pathname.startsWith('/note/');
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
   const popAnim = useRef(false);
@@ -163,7 +168,7 @@ function Shell({ themePref, setThemePref }) {
       ) : (
         <>
           {rail && <NavRail onMenu={() => setDrawer(true)} wide={wide} />}
-          <Box sx={{ ml: rail ? `${RAIL_WIDTH}px` : 0 }}>
+          <Box sx={{ ml: `${leftEdge}px`, transition: 'margin-left 200ms cubic-bezier(0.2,0,0,1)', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>
           {split ? (
             <PaneContext.Provider value={true}>
               <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>

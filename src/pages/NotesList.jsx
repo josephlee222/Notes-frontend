@@ -46,7 +46,8 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
 import { pageScroller, scrollYOf, usePane } from '../components/pane';
 import { isOwnUpload, sized } from '../media';
-import { colorOf, useLabelPrefs } from '../labels';
+import { buildLabelTree, colorOf, flatten, useLabelPrefs } from '../labels';
+import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
 import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
 import { LabelsDialog } from '../components/NoteDialogs';
@@ -112,7 +113,7 @@ function firstImage(md) {
 // Material 3 assist chips for metadata: outlined, with an icon.
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
 
-function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel }) {
+export function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption }) {
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
   const openLo = (openLabel || '').toLowerCase();
   const cardLabels = (note.tags || [])
@@ -129,7 +130,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
   const img = locked ? null : firstImage(note.content);
   // Previews keep the note's shape; while searching they start near the first matching line.
   const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8, getPref('tickedToBottom')), q);
-  const canTick = !selecting && note.permission !== 'view';
+  const canTick = !selecting && !!onToggleTask && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
   const drag = useRef(null);
@@ -176,7 +177,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
     if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
-    if (selecting) return; // no swiping while selecting
+    if (selecting || !onSwipe) return; // no swiping while selecting, or where cards don't swipe
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // vertical scroll wins
@@ -415,8 +416,12 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
             </Stack>
           )}
           <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
-            {friendlyDate(note.updated_at)}
-            {note.dirty ? ' · not synced' : ''}
+            {caption ?? (
+              <>
+                {friendlyDate(note.updated_at)}
+                {note.dirty ? ' · not synced' : ''}
+              </>
+            )}
           </Typography>
         </CardContent>
       </CardActionArea>
@@ -425,7 +430,21 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
   );
 }
 
-function SkeletonGrid() {
+// The raw error, for support, behind a link.
+function ErrorDetails({ text }) {
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <Typography variant="caption" sx={{ maxWidth: 360, overflowWrap: 'anywhere', fontFamily: 'ui-monospace, Menlo, monospace' }}>
+      {text}
+    </Typography>
+  ) : (
+    <Button size="small" color="inherit" onClick={() => setOpen(true)} sx={{ textDecoration: 'underline', minHeight: 32 }}>
+      Details
+    </Button>
+  );
+}
+
+export function SkeletonGrid() {
   const heights = [120, 180, 90, 150, 110, 160];
   return (
     <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label="Loading notes">
@@ -461,7 +480,7 @@ function useHideOnScroll() {
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle }) {
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange }) {
   const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -529,6 +548,9 @@ function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, tit
               e.currentTarget.querySelector('input')?.blur();
             }
           }}
+          onFocus={() => onFocusChange?.(true)}
+          // A short delay lets a tap on a filter chip land before the row hides.
+          onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
           placeholder={title ? 'Search' : 'Search your notes'}
           sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
           inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
@@ -597,6 +619,11 @@ export default function NotesList({ pane = false, activeId = null }) {
   const fabRef = useRef(null);
   const nav = useNavigate();
   const [q, setQ] = useState('');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const wideScreen = useMediaQuery('(min-width:840px)');
+  const [searchFocus, setSearchFocus] = useState(false);
+  const [filterMenu, setFilterMenu] = useState(false);
+  const prefs = useLabelPrefs();
   const [params] = useSearchParams();
   const tag = params.get('tag');
   const view = params.get('view');
@@ -659,13 +686,18 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (tag) list = list.filter((n) => hasLabel(n, tag));
     if (reminders)
       list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
+    if (hasFilters(filters)) list = list.filter((n) => matchesFilters(n, filters, hasLabel));
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
       const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
-  }, [notes, q, tag, reminders, archiveView, sharedView, sort]);
+  }, [notes, q, tag, reminders, archiveView, sharedView, sort, filters]);
+  const filtering = !!q.trim() || hasFilters(filters);
+  // The filter row shows while searching: the field focused, a query typed or a filter set.
+  const showFilters = !selecting && (filtering || searchFocus || filterMenu);
+  const filterLabels = useMemo(() => (showFilters ? flatten(buildLabelTree(notes || []).roots, 'az') : []), [showFilters, notes]);
 
   const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -680,7 +712,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const firstSync =
     syncedBefore || syncState.lastSync
       ? 'done'
-      : syncState.status === 'error' || syncState.status === 'offline' || syncSummary.kind === 'offline'
+      : ['error', 'offline', 'unreachable'].includes(syncState.status) || syncSummary.kind === 'offline'
         ? 'failed'
         : 'loading';
   const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
@@ -690,7 +722,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
     const n = await createNote({ ...base, ...(tag ? { tags: addLabel(base.tags || [], tag) } : {}) });
     // The FAB expands into the new note.
-    if (pane) {
+    if (pane || wideScreen) {
       nav(`/note/${n.id}${location.search}`, { state: { isNew: true, note: n } });
       return;
     }
@@ -701,11 +733,17 @@ export default function NotesList({ pane = false, activeId = null }) {
     navTransition('open', () => nav(`/note/${n.id}`, { state: { isNew: true, note: n } }));
   };
 
+  // On wide screens a note opens beside the list (keeping its label or view), so it fades in rather than growing out of the card.
   const open = (n) =>
-    pane ? nav(`/note/${n.id}${location.search}`, { state: { note: n } }) : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
+    pane
+      ? nav(`/note/${n.id}${location.search}`, { state: { note: n } })
+      : wideScreen
+        ? navTransition('fade', () => nav(`/note/${n.id}${location.search}`, { state: { note: n } }))
+        : navTransition('open', () => nav(`/note/${n.id}`, { state: { note: n } }));
   const searchRef = useRef(null);
-  useBackToClose(!!q, () => {
+  useBackToClose(!!q || hasFilters(filters), () => {
     setQ('');
+    setFilters(NO_FILTERS);
     searchRef.current?.blur();
   });
   useEffect(() => {
@@ -935,11 +973,15 @@ export default function NotesList({ pane = false, activeId = null }) {
           onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
           title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
           onClearTitle={() => navTransition('fade', () => nav('/'))}
+          onFocusChange={setSearchFocus}
         />
       )}
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
-        {!tipSeen && mainView && !q && !selecting && filtered.length >= 3 && (
+        {showFilters && (
+          <SearchFilters value={filters} onChange={setFilters} labels={filterLabels} labelColors={prefs.colors} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+        )}
+        {!tipSeen && mainView && !q && !selecting && !showFilters && filtered.length >= 3 && (
           <Card
             variant="outlined"
             role="note"
@@ -957,7 +999,15 @@ export default function NotesList({ pane = false, activeId = null }) {
             </Button>
           </Card>
         )}
-        {notes && total > 0 && filtered.length === 0 && !q && (
+        {notes && total > 0 && filtered.length === 0 && !q && hasFilters(filters) && (
+          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+            No notes match these filters.{' '}
+            <Button size="small" onClick={() => setFilters(NO_FILTERS)}>
+              Clear filters
+            </Button>
+          </Typography>
+        )}
+        {notes && total > 0 && filtered.length === 0 && !q && !hasFilters(filters) && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             {reminders
               ? 'No notes with reminders.'
@@ -976,13 +1026,13 @@ export default function NotesList({ pane = false, activeId = null }) {
               Couldn't load your notes
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 360 }}>
-              {!online ? "You're offline. Your notes will appear here once you're back online." : "The server can't be reached right now. Your notes are safe there and will appear once it answers."}
+              {!online
+                ? "You're offline. Your notes will appear here once you're back online."
+                : syncSummary.kind === 'error'
+                  ? 'Something went wrong on the server. Your notes are safe there and will appear once it recovers.'
+                  : "Can't connect to the server right now. Your notes are safe there and will appear once it answers."}
             </Typography>
-            {online && syncSummary.kind === 'error' && (
-              <Typography variant="caption" sx={{ maxWidth: 360, overflowWrap: 'anywhere' }}>
-                {syncSummary.text}
-              </Typography>
-            )}
+            {online && syncSummary.detail && <ErrorDetails text={syncSummary.detail} />}
             <Button variant="contained" startIcon={<Refresh />} onClick={() => sync()} sx={{ mt: 1 }}>
               Retry
             </Button>

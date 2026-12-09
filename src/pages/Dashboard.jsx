@@ -16,6 +16,8 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -54,8 +56,12 @@ function StatTile({ label, value, sub }) {
 
 const shortDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
-function BarChart({ title, data, unit }) {
+function BarChart({ title, data: all, unit }) {
   const theme = useTheme();
+  // Small servers have a few busy days in a month, which 30 bars make look like one spike, so they
+  // start on the last 7 days. Either range is a tap away.
+  const [days, setDays] = useState(() => (all.filter((d) => d.count > 0).length < 5 ? 7 : 30));
+  const data = all.slice(-days);
   const [hover, setHover] = useState(null);
   const [table, setTable] = useState(false);
   // Draw at the real pixel width so axis text stays 12 px on phones instead of being scaled down.
@@ -73,7 +79,7 @@ function BarChart({ title, data, unit }) {
   const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
   const n = data.length || 1;
   const slot = (W - pad.l - pad.r) / n;
-  const bw = Math.max(2, Math.min(18, slot - 2)); // 2px surface gap between bars
+  const bw = Math.max(2, Math.min(days <= 7 ? 40 : 18, slot - 2)); // 2px surface gap between bars
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / niceMax);
   const total = data.reduce((a, d) => a + d.count, 0);
   const ink = theme.palette.text.secondary;
@@ -83,13 +89,17 @@ function BarChart({ title, data, unit }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: '16px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', mb: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5, mb: 1 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
           {title}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
-          {total} in 30 days
+          {total} in {days} days
         </Typography>
+        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={`${title} range`} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
+          <ToggleButton value={7}>7d</ToggleButton>
+          <ToggleButton value={30}>30d</ToggleButton>
+        </ToggleButtonGroup>
         <Button size="small" color="inherit" onClick={() => setTable(!table)}>
           {table ? 'Chart' : 'Table'}
         </Button>
@@ -115,7 +125,7 @@ function BarChart({ title, data, unit }) {
         </Box>
       ) : (
         <Box ref={box} sx={{ position: 'relative', overflow: 'hidden' }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last 30 days`} onMouseLeave={() => setHover(null)}>
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last ${days} days`} onMouseLeave={() => setHover(null)}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={grid} strokeWidth="1" />

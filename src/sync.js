@@ -90,7 +90,8 @@ async function runSync() {
     if (!backfilled) await db.setMeta('trashBackfilled', true);
     set({ status: 'synced', lastSync: new Date().toISOString() });
   } catch (e) {
-    set({ status: e.status === 0 ? 'offline' : 'error', error: e.message });
+    // No answer at all: offline if the device says so, otherwise the server can't be reached.
+    set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error: e.message });
   } finally {
     emitNotesChanged();
   }

@@ -108,6 +108,8 @@ export default function Editor() {
   const caretRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [lockWarning, setLockWarning] = useState(null);
+  const lockConfirmed = useRef(false);
   const [menuEl, setMenuEl] = useState(null);
   const [dialog, setDialog] = useState(loc.state?.openDialog || null);
   const theme = useTheme();
@@ -144,6 +146,8 @@ export default function Editor() {
     return () => document.removeEventListener('selectionchange', onSel);
   }, [sideComments, dialog]);
   const pane = usePane();
+  // Wide editors (about 900px of their own, beside the list when in a pane) get more tools in the bar.
+  const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
   const [insertOpen, setInsertOpen] = useState(false);
@@ -386,13 +390,21 @@ export default function Editor() {
   };
 
   const toggleLock = async (pinReady = false) => {
+    const confirmedLock = lockConfirmed.current;
     if (!note.locked) {
       if (!pinReady && !hasPin(user)) {
         setDialog('set-pin');
         return;
       }
-      if (note.share_id || note.collaborator_count > 0) {
-        toast('Stop sharing this note before locking it');
+      // Locking ends sharing (the server removes everyone and the link), so say who loses access first.
+      if (!confirmedLock && (note.share_id || note.collaborator_count > 0)) {
+        let names = [];
+        try {
+          names = ((await Api.collaborators(id)).collaborators || []).map((c) => c.display_name || c.username);
+        } catch {
+          /* offline: warn without names */
+        }
+        setLockWarning({ names, link: !!note.share_id, count: note.collaborator_count || names.length });
         return;
       }
       if (!getDek()) {
@@ -401,9 +413,10 @@ export default function Editor() {
       }
       await flush();
       const encrypted = await encryptNote({ title: latest.current.title, content: latest.current.content });
-      await saveMeta({ locked: true, encrypted, title: '', content: '' });
+      await saveMeta({ locked: true, encrypted, title: '', content: '', ...(confirmedLock ? { share_id: null, collaborator_count: 0 } : {}) });
       setDecrypted(true);
       Object.assign(latest.current, { loaded: true, saved: true });
+      lockConfirmed.current = false;
       toast('Note locked and encrypted');
     } else {
       await flush();
@@ -682,6 +695,16 @@ export default function Editor() {
       },
     },
     { label: 'Link', icon: <LinkIcon />, run: () => insert('[', '](https://)', 'link text') },
+    ...(wideBar
+      ? [
+          { divider: true, label: 'wide' },
+          { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
+          { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> ') },
+          { label: 'Code', icon: <Code />, run: () => insert('`', '`', 'code') },
+          { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
+          { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
+        ]
+      : []),
   ];
   const insertItems = [
     { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: uploading },
@@ -777,10 +800,10 @@ export default function Editor() {
           [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
           [
             !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
-            !readOnly && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+            isOwner && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
           ],
           [
-            !readOnly && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
+            isOwner && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
             isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
           ],
         ]
@@ -985,11 +1008,12 @@ export default function Editor() {
                 Edit as text
               </Button>
             )}
-            {!checklistMode && tools.map((t) => (
+            {!checklistMode && tools.map((t) => t.divider ? <Divider key={t.label} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
               <Tooltip key={t.label} title={t.label}>
                 <span>
                   <IconButton
                     aria-label={t.label}
+                    disabled={t.disabled}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={t.run}
                   >
@@ -1082,6 +1106,34 @@ export default function Editor() {
       <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />
 
+      <Dialog open={!!lockWarning} onClose={() => setLockWarning(null)} maxWidth="xs">
+        <DialogTitle>Lock this shared note?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">
+            {(() => {
+              const w = lockWarning || {};
+              const who = w.names?.length ? (w.names.length > 1 ? `${w.names.slice(0, -1).join(', ')} and ${w.names.at(-1)}` : w.names[0]) : w.count ? `the ${w.count} ${w.count > 1 ? 'people' : 'person'} it's shared with` : '';
+              const parts = [who, w.link && 'the public link'].filter(Boolean).join(' and ');
+              return `Locking removes ${parts}. Only you will be able to open it, and its version history is cleared.`;
+            })()}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLockWarning(null)} color="inherit">
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setLockWarning(null);
+              lockConfirmed.current = true;
+              toggleLock();
+            }}
+          >
+            Lock note
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <DialogTitle>Move this note to trash?</DialogTitle>
         <DialogContent>

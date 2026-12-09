@@ -1,107 +1,200 @@
-import { useState } from 'react';
-import {
-  Box,
-  Button,
-  Card,
-  CardActions,
-  CardContent,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, Stack, Toolbar, Tooltip, Typography } from '@mui/material';
 import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
-import TopBar from '../components/TopBar';
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
+import MoreVert from '@mui/icons-material/MoreVert';
+import Close from '@mui/icons-material/Close';
+import SelectAll from '@mui/icons-material/SelectAll';
+import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { purgeNote, restoreNote } from '../notes';
 import { useShell } from '../components/shell';
+import { useAuth } from '../AuthContext';
+import { useBackToClose } from '../backstack';
+import { navTransition } from '../motion';
+import { NoteCard, SearchHeader, SkeletonGrid } from './NotesList';
 
 const DAY = 24 * 3600e3;
+const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
 
+// Trash uses the same search bar and cards as the other views. Tapping a card selects it;
+// Restore and Delete forever act on the selection, and Empty trash is in the menu.
 export default function Trash() {
   const notes = useNotes({ trash: true });
-  const { toast } = useShell();
-  const [confirm, setConfirm] = useState(null); // note or 'all'
+  const { toast, rail } = useShell();
+  const { user } = useAuth();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+  const [confirm, setConfirm] = useState(null); // 'all' | 'selected'
+  const [menuEl, setMenuEl] = useState(null);
+  const searchRef = useRef(null);
+  const selecting = selected.size > 0;
+  const clearSel = () => setSelected(new Set());
+  useBackToClose(selecting, clearSel);
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e) => e.key === 'Escape' && clearSel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting]);
 
-  const purge = async () => {
-    const targets = confirm === 'all' ? notes : [confirm];
-    setConfirm(null);
-    for (const n of targets) await purgeNote(n.id);
-    toast(targets.length > 1 ? 'Trash emptied' : 'Deleted forever');
+  const shown = useMemo(() => {
+    const list = (notes || []).filter((n) => n.title || n.content || n.encrypted);
+    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return list;
+    return list.filter((n) => {
+      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }, [notes, q]);
+
+  const toggle = (id) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const restore = async () => {
+    const ids = [...selected];
+    clearSel();
+    for (const id of ids) await restoreNote(id);
+    toast(ids.length > 1 ? `${ids.length} notes restored` : 'Note restored');
   };
+  const purge = async () => {
+    const targets = confirm === 'all' ? (notes || []).map((n) => n.id) : [...selected];
+    setConfirm(null);
+    clearSel();
+    for (const id of targets) await purgeNote(id);
+    toast(confirm === 'all' ? 'Trash emptied' : targets.length > 1 ? `${targets.length} notes deleted forever` : 'Deleted forever');
+  };
+
+  const menuButton = (
+    <>
+      <Tooltip title="More">
+        <IconButton aria-label="Trash options" onClick={(e) => setMenuEl(e.currentTarget)} disabled={!notes?.length}>
+          <MoreVert />
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        <MenuItem
+          onClick={() => {
+            setMenuEl(null);
+            setSelected(new Set(shown.map((n) => n.id)));
+          }}
+        >
+          <ListItemIcon>
+            <SelectAll />
+          </ListItemIcon>
+          Select all
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenuEl(null);
+            setConfirm('all');
+          }}
+          sx={{ color: 'error.main' }}
+        >
+          <ListItemIcon sx={{ color: 'inherit' }}>
+            <DeleteSweepOutlined />
+          </ListItemIcon>
+          Empty trash
+        </MenuItem>
+      </Menu>
+    </>
+  );
 
   return (
     <>
-      <TopBar title="Trash">
-        {notes?.length > 0 && (
-          <Tooltip title="Empty trash">
-            <IconButton color="inherit" aria-label="Empty trash" onClick={() => setConfirm('all')}>
-              <DeleteSweepOutlined />
+      {selecting ? (
+        <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
+          <Toolbar>
+            <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
+              <Close />
             </IconButton>
-          </Tooltip>
+            <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+              {selected.size} selected
+            </Typography>
+            <Tooltip title="Select all">
+              <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
+                <SelectAll />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Restore">
+              <IconButton color="inherit" aria-label="Restore" onClick={restore}>
+                <RestoreFromTrash />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete forever">
+              <IconButton color="inherit" aria-label="Delete forever" onClick={() => setConfirm('selected')}>
+                <DeleteForeverOutlined />
+              </IconButton>
+            </Tooltip>
+          </Toolbar>
+        </AppBar>
+      ) : (
+        <SearchHeader
+          inputRef={searchRef}
+          q={q}
+          setQ={setQ}
+          rail={rail}
+          sortButton={menuButton}
+          user={user}
+          onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
+          title={{ label: 'Trash', icon: <DeleteOutline />, view: true }}
+          onClearTitle={() => navTransition('fade', () => nav('/'))}
+        />
+      )}
+      <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
+        {notes?.length > 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1.5 }}>
+            Notes in trash are deleted forever after 30 days. Tap a note to select it.
+          </Typography>
         )}
-      </TopBar>
-      <Box sx={{ p: 1.5, pb: 6, maxWidth: 760, mx: 'auto' }}>
-        <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
-          Notes in trash are deleted forever after 30 days.
-        </Typography>
+        {!notes && <SkeletonGrid />}
         {notes?.length === 0 && (
-          <Stack sx={{ alignItems: 'center', mt: 10, color: 'text.secondary' }} spacing={1}>
-            <DeleteSweepOutlined sx={{ fontSize: 64 }} />
-            <Typography>Trash is empty</Typography>
+          <Stack sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }} spacing={1}>
+            <DeleteSweepOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
+            <Typography variant="h6">Trash is empty</Typography>
+            <Typography variant="body2">Notes you delete stay here for 30 days.</Typography>
           </Stack>
         )}
-        <Stack spacing={1.5}>
-          {(notes || []).map((n) => {
-            const left = n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30;
+        {notes?.length > 0 && shown.length === 0 && (
+          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+            No notes in trash match “{q}”
+          </Typography>
+        )}
+        <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
+          {shown.map((n) => {
+            const left = daysLeft(n);
             return (
-              <Card key={n.id}>
-                <CardContent sx={{ pb: 0 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                    {n.title || 'Untitled'}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-                  >
-                    {n.content}
-                  </Typography>
-                  <Typography variant="caption" color="text.disabled">
-                    {left} day{left === 1 ? '' : 's'} left
-                  </Typography>
-                </CardContent>
-                <CardActions sx={{ justifyContent: 'flex-end' }}>
-                  <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm(n)}>
-                    Delete forever
-                  </Button>
-                  <Button
-                    variant="contained"
-                    startIcon={<RestoreFromTrash />}
-                    onClick={async () => {
-                      await restoreNote(n.id);
-                      toast('Note restored');
-                    }}
-                  >
-                    Restore
-                  </Button>
-                </CardActions>
-              </Card>
+              <NoteCard
+                key={n.id}
+                note={n}
+                q={q.trim()}
+                selecting={selecting}
+                selected={selected.has(n.id)}
+                onLongPress={() => setSelected((s) => (s.has(n.id) ? s : new Set(s).add(n.id)))}
+                onClick={() => toggle(n.id)}
+                caption={`${left} day${left === 1 ? '' : 's'} left`}
+              />
             );
           })}
-        </Stack>
+        </Box>
       </Box>
       <Dialog open={!!confirm} onClose={() => setConfirm(null)}>
         <DialogTitle>{confirm === 'all' ? 'Empty trash?' : 'Delete forever?'}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {confirm === 'all' ? `All ${notes?.length} notes in trash` : 'This note'} will be permanently deleted. This can't be undone.
+            {confirm === 'all'
+              ? `All ${notes?.length} notes in trash`
+              : selected.size > 1
+                ? `These ${selected.size} notes`
+                : 'This note'}{' '}
+            will be permanently deleted. This can't be undone.
           </Typography>
         </DialogContent>
         <DialogActions>

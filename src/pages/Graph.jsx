@@ -16,6 +16,7 @@ import { buildGraph, nodeRadius, simulation } from '../graph';
 import { noteColor } from '../notes';
 import { navTransition } from '../motion';
 import { useBackToClose } from '../backstack';
+import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../labels';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
@@ -30,9 +31,14 @@ export default function Graph() {
   const [showUnlinked, setShowUnlinked] = useState(() => localStorage.getItem('notes.graph.unlinked') === '1');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [menuEl, setMenuEl] = useState(null);
-  const [colorBy, setColorBy] = useState(() => localStorage.getItem('notes.graph.colorBy') || 'note');
+  const labelPrefs = useLabelPrefs();
+  const [colorBy, setColorBy] = useState(() => localStorage.getItem('notes.graph.colorBy') || (Object.keys(getLabelPrefs().colors || {}).length ? 'label' : 'note'));
   const [finding, setFinding] = useState(false);
   const phone = useMediaQuery('(max-width:599px)');
+  // Computers get bigger labels and a more compact layout, centred, instead of dots spread to the edges.
+  const wide = useMediaQuery('(min-width:900px)');
+  const FS = wide ? 14 : 12;
+  const CH = FS * 0.283; // about half a character's width at that size
   // Shorter labels on phones so more of them fit side by side.
   const labelText = (t) => {
     const max = phone ? 16 : 28;
@@ -89,12 +95,14 @@ export default function Graph() {
     // Labels keep their on-screen size at any zoom, so they're measured in screen pixels:
     // about 6.8 px a character at 12 px, centred under the dot.
     const half = pts.map((p, i) => {
-      return labelText(shown.nodes[i]?.title).length * 3.4 + 4;
+      return labelText(shown.nodes[i]?.title).length * CH + 4;
     });
     // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
     const [left, right, top, bottom] = phone ? [12, 12, 24, 216] : [16, 96, 24, 40];
-    const w = size.w - left - right;
-    const h = size.h - top - bottom - 28; // room for the labels under the lowest dots
+    const areaW = size.w - left - right;
+    const areaH = size.h - top - bottom - 28; // room for the labels under the lowest dots
+    const w = wide ? Math.min(areaW, 960) : areaW;
+    const h = wide ? Math.min(areaH, 640) : areaH;
     const extent = (k) => {
       let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
       pts.forEach((p, i) => {
@@ -125,8 +133,8 @@ export default function Graph() {
     const e = extent(k);
     // Phones centre the graph in the whole screen height (it was fitted with room kept for the
     // zoom buttons, so it stays clear of them); wider screens centre it in the padded area.
-    const mid = phone ? size.h / 2 - 14 : top + h / 2;
-    setView({ k, x: left + w / 2 - (e.a + e.b) / 2, y: mid - (e.c + e.d) / 2 });
+    const mid = phone ? size.h / 2 - 14 : top + areaH / 2;
+    setView({ k, x: left + areaW / 2 - (e.a + e.b) / 2, y: mid - (e.c + e.d) / 2 });
   };
 
   // Run the layout a frame at a time so the page stays responsive.
@@ -237,8 +245,8 @@ export default function Graph() {
       if (many && n.id !== selected && !near?.has(n.id) && n.degree < 3) continue;
       const sx = p.x * view.k + view.x;
       const sy = p.y * view.k + view.y + (radius(n.degree) / Math.min(1, view.k)) * view.k;
-      const half = labelText(n.title).length * 3.4 + 3;
-      const b = { l: sx - half, r: sx + half, t: sy + 2, b: sy + 18 };
+      const half = labelText(n.title).length * CH + 3;
+      const b = { l: sx - half, r: sx + half, t: sy + 2, b: sy + FS + 6 };
       if (n.id !== selected && boxes.some((o) => b.l < o.r && o.l < b.r && b.t < o.b && o.t < b.b)) continue;
       boxes.push(b);
       ok.add(n.id);
@@ -253,13 +261,21 @@ export default function Graph() {
     </Tooltip>
   );
   const linked = graph.edges.length > 0;
+  // Labels the person has coloured keep their colour; the three busiest of the rest get the
+  // chart hues, and everything else is "Other".
   const labelHues = useMemo(() => {
     const counts = new Map();
     for (const n of shown.nodes) if (n.label) counts.set(n.label.toLowerCase(), { name: n.label, c: (counts.get(n.label.toLowerCase())?.c || 0) + 1 });
-    const top = [...counts.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 3);
+    const own = (k) => LABEL_COLORS[labelPrefs.colors?.[k]];
+    const ranked = [...counts.entries()].sort((a, b) => b[1].c - a[1].c);
     const hues = LABEL_HUES[dark ? 'dark' : 'light'];
-    return new Map(top.map(([k, v], i) => [k, { name: v.name, hue: hues[i] }]));
-  }, [shown, dark]);
+    const out = new Map(ranked.filter(([k]) => own(k)).map(([k, v]) => [k, { name: v.name, hue: own(k) }]));
+    ranked
+      .filter(([k]) => !own(k))
+      .slice(0, 3)
+      .forEach(([k, v], i) => out.set(k, { name: v.name, hue: hues[i] }));
+    return out;
+  }, [shown, dark, labelPrefs]);
   const fillFor = (n) => {
     if (colorBy === 'label') return labelHues.get(n.label?.toLowerCase())?.hue || (dark ? theme.palette.grey[700] : theme.palette.grey[400]);
     return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff');
@@ -434,9 +450,9 @@ export default function Graph() {
                     {showLabel && (
                       <text
                         x={p.x}
-                        y={p.y + r / Math.min(1, view.k) + 14 / view.k}
+                        y={p.y + r / Math.min(1, view.k) + (FS + 2) / view.k}
                         textAnchor="middle"
-                        fontSize={12 / view.k}
+                        fontSize={FS / view.k}
                         fontWeight={isSel ? 600 : 400}
                         fill={isSel || isNear ? theme.palette.text.primary : theme.palette.text.secondary}
                         paintOrder="stroke"

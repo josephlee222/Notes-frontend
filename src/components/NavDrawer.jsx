@@ -88,7 +88,7 @@ export default function NavDrawer({ open, onClose }) {
       )}
     </ListItemButton>
   );
-  const syncIcon = { offline: <CloudOffOutlined />, error: <SyncProblemOutlined />, pending: <CloudUploadOutlined />, synced: <CloudDoneOutlined /> }[sync.kind];
+  const syncIcon = { offline: <CloudOffOutlined />, unreachable: <CloudOffOutlined />, error: <SyncProblemOutlined />, pending: <CloudUploadOutlined />, synced: <CloudDoneOutlined /> }[sync.kind];
   return (
     <>
       <Drawer open={open} onClose={onClose}>
@@ -104,7 +104,8 @@ export default function NavDrawer({ open, onClose }) {
             {sync.text && (
               <Typography
                 variant="caption"
-                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, color: sync.kind === 'error' ? 'error.main' : 'text.secondary', '& svg': { fontSize: 16 } }}
+                title={sync.detail || undefined}
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, color: sync.kind === 'error' ? 'error.main' : 'text.secondary', '& svg': { fontSize: 16, flexShrink: 0 } }}
               >
                 {syncIcon}
                 {sync.text}

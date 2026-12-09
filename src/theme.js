@@ -96,7 +96,8 @@ export function buildTheme(mode, reduced = false) {
         },
       },
       // Full-screen dialogs on phones are square pages; floating ones keep the 28 px Material 3 corners.
-      MuiDialog: { styleOverrides: { paper: ({ ownerState }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28 }) } },
+      // Full-screen dialogs are pages, so they take the app background, not the raised dialog grey.
+      MuiDialog: { styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default, backgroundImage: 'none' } : {}) }) } },
       MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
