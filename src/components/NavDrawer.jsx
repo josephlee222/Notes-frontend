@@ -10,6 +10,7 @@ import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined';
 import SyncProblemOutlined from '@mui/icons-material/SyncProblemOutlined';
@@ -57,7 +58,9 @@ export default function NavDrawer({ open, onClose }) {
   const top = [
     { to: '/', label: 'Notes', icon: <NotesOutlined /> },
     { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
-    { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
+    { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
+    { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
+  { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
     { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];

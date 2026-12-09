@@ -8,6 +8,7 @@ import Add from '@mui/icons-material/Add';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
@@ -45,6 +46,7 @@ export const useLabelsPanel = () =>
 const DESTINATIONS = [
   { to: '/', label: 'Notes', icon: <NotesOutlined /> },
   { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
+  { to: '/tasks', label: 'Tasks', icon: <TaskAltRounded /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
   { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
   { to: 'labels', label: 'Labels', icon: <LabelOutlined /> },
