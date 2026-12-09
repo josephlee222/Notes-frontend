@@ -82,7 +82,7 @@ import { LiveSession } from '../live';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
-import ChecklistEditor, { isChecklist } from '../components/ChecklistEditor';
+import ChecklistEditor, { isChecklist, itemForLine } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip, UploadProgress, attachmentMarkdown } from '../components/Attachment';
@@ -107,7 +107,7 @@ export default function Editor() {
   const [content, setContent] = useState(initial?.content || '');
   // Notes open ready to edit unless the person chose preview in Settings.
   const [preview, setPreview] = useState(
-    () => initial?.permission === 'view' || (getPref('openIn') === 'preview' && !loc.state?.isNew && !!(initial ? initial.title || initial.content : true)),
+    () => initial?.permission === 'view' || (getPref('openIn') === 'preview' && !loc.state?.isNew && loc.state?.focusLine == null && !!(initial ? initial.title || initial.content : true)),
   );
   const [mdStyling] = usePref('mdStyling');
   const caretRef = useRef(null);
@@ -244,7 +244,7 @@ export default function Editor() {
       setContent(plain.content || '');
       latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
       setDecrypted(true);
-      setPreview(getPref('openIn') === 'preview');
+      setPreview(getPref('openIn') === 'preview' && loc.state?.focusLine == null);
       if (!note.encrypted) migrateLockedNotes();
     })();
     return () => {
@@ -669,6 +669,47 @@ export default function Editor() {
     });
   }, [preview]);
 
+  // Opened from Tasks: go to the task's line, put the caret there and highlight it briefly.
+  const pendingLine = useRef(loc.state?.focusLine ?? null);
+  const [flash, setFlash] = useState(null);
+  const [focusItem, setFocusItem] = useState(null);
+  const checklistNow = !preview && !textMode && isChecklist(content);
+  useEffect(() => {
+    const line = pendingLine.current;
+    if (line == null || !note || !latest.current.loaded || (note.locked && !decrypted)) return;
+    if (preview) {
+      if (!readOnly) setPreview(false);
+      else pendingLine.current = null;
+      return;
+    }
+    pendingLine.current = null;
+    const text = latest.current.content;
+    if (checklistNow) {
+      setFocusItem(itemForLine(text, line));
+      return;
+    }
+    const lines = text.split('\n');
+    if (line >= lines.length) return;
+    const start = lines.slice(0, line).reduce((a, l) => a + l.length + 1, 0);
+    const end = start + lines[line].length;
+    setFlash({ start, end, key: Date.now() });
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      if (el) {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(end, end);
+        selRef.current = [end, end];
+      }
+      document.querySelector('.line-flash')?.scrollIntoView({ block: 'center' });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note, preview, decrypted, checklistNow]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2800);
+    return () => clearTimeout(t);
+  }, [flash]);
+
   const doDelete = async () => {
     latest.current.deleted = true;
     clearTimeout(saveTimer.current);
@@ -973,7 +1014,7 @@ export default function Editor() {
             </Box>
             {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
             {checklistMode ? (
-              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+              <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
             ) : (
             <MarkdownField
               ref={textRef}
@@ -1007,6 +1048,7 @@ export default function Editor() {
               }}
               minRows={12}
               cursors={preview ? null : liveCursors.filter((c) => c.field === 'content')}
+              flash={flash}
               autoFocus={!!loc.state?.isNew}
               inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
             />

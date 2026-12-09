@@ -4,7 +4,7 @@ import Close from '@mui/icons-material/Close';
 import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { usePref } from '../prefs';
-import { CursorLayer } from './MarkdownField';
+import { CursorLayer, flashSx } from './MarkdownField';
 
 const TASK = /^(\s*)[-*+]\s+\[( |x|X)\]\s?(.*)$/;
 
@@ -44,7 +44,15 @@ function itemStarts(content) {
   return out;
 }
 
-export default function ChecklistEditor({ content, onChange, readOnly, autoFocus, cursors, onCursor }) {
+// Which item a line of the note's Markdown belongs to (blank lines are skipped when parsing).
+export function itemForLine(content, line) {
+  const lines = (content || '').split('\n');
+  let i = -1;
+  for (let n = 0; n <= Math.min(line, lines.length - 1); n++) if (lines[n].trim()) i++;
+  return Math.max(0, i);
+}
+
+export default function ChecklistEditor({ content, onChange, readOnly, autoFocus, cursors, onCursor, focusItem }) {
   const [toBottom] = usePref('tickedToBottom');
   const [showTicked, setShowTicked] = useState(() => localStorage.getItem('notes.checklist.ticked') !== '0');
   const items = parseChecklist(content);
@@ -61,6 +69,25 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   const open = order.filter((i) => !toBottom || !items[i].checked);
   const ticked = toBottom ? order.filter((i) => items[i].checked) : [];
   const focusNext = useRef(autoFocus ? { i: open.length ? open[open.length - 1] : items.length - 1, at: 'end' } : null);
+  // Opening at one item (from Tasks): show it, scroll to it and give it a brief highlight.
+  const [flashI, setFlashI] = useState(null);
+  useEffect(() => {
+    if (focusItem == null || !items[focusItem]) return;
+    if (items[focusItem].checked && toBottom && !showTicked) setShowTicked(true);
+    setFlashI(focusItem);
+    requestAnimationFrame(() => {
+      const el = refs.current[focusItem];
+      if (!el) return;
+      el.closest('[role="listitem"]')?.scrollIntoView({ block: 'center' });
+      if (!readOnly) {
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+    const t = setTimeout(() => setFlashI(null), 2800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusItem?.toString()]);
 
   useEffect(() => {
     const f = focusNext.current;
@@ -130,7 +157,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
         <Box
           key={i}
           role="listitem"
-          sx={{ display: 'flex', alignItems: 'flex-start', pl: it.indent ? 3 : 0, '&:hover .del, &:focus-within .del': { visibility: 'visible' } }}
+          sx={{ display: 'flex', alignItems: 'flex-start', pl: it.indent ? 3 : 0, '&:hover .del, &:focus-within .del': { visibility: 'visible' }, ...(flashI === i ? flashSx : {}) }}
         >
           <Checkbox
             checked={it.checked}

@@ -16,15 +16,23 @@ export function parseDue(text) {
 // [{ line, raw, indent, done, text, due }] for one note's content.
 export function tasksIn(content) {
   const out = [];
+  const stack = []; // open parent tasks: { indent, line, text }
   let fence = false;
   (content || '').split('\n').forEach((raw, line) => {
     if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
     if (fence) return;
     const m = TASK.exec(raw);
-    if (!m) return;
+    if (!m) {
+      if (raw.trim() && !/^\s/.test(raw)) stack.length = 0; // a heading or paragraph ends the list
+      return;
+    }
     const { due, text } = parseDue(m[5]);
+    const indent = m[1].replace(/\t/g, '  ').length;
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const parent = stack[stack.length - 1] || null;
+    stack.push({ indent, line, text });
     if (!text && !due) return;
-    out.push({ line, raw, indent: m[1].replace(/\t/g, '  ').length, done: m[3] !== ' ', text, due });
+    out.push({ line, raw, indent, done: m[3] !== ' ', text, due, parentLine: parent?.line ?? null, parentText: parent?.text || null });
   });
   return out;
 }

@@ -178,7 +178,14 @@ export function CursorLayer({ value, cursor, text, pt = '4px' }) {
   );
 }
 
-const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, sx, ...props }, ref) {
+// A short amber wash over one range of the text, used when a note opens at a task's line.
+export const flashSx = {
+  borderRadius: '4px',
+  animation: 'line-flash 2.6s ease forwards',
+  '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
+};
+
+const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
   const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
@@ -213,6 +220,14 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         >
           <Mirror value={value} />
           {'​'}
+        </Box>
+      )}
+      {flash && (
+        <Box aria-hidden key={`flash${flash.key}`} sx={{ ...text, position: 'absolute', inset: 0, pt: '4px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', wordBreak: 'break-word', pointerEvents: 'none', color: 'transparent' }}>
+          {value.slice(0, flash.start)}
+          <Box component="span" className="line-flash" sx={flashSx}>
+            {value.slice(flash.start, flash.end) || ' '}
+          </Box>
         </Box>
       )}
       {(cursors || []).map((c) => (
