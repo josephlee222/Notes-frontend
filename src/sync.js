@@ -1,6 +1,7 @@
-import { Api } from './api';
+import { Api, getToken } from './api';
 import * as db from './db';
 import { liveCovers } from './live';
+import { onSignOut, sessionEpoch, signingOut } from './session';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -55,7 +56,16 @@ async function storeRemote(remote) {
   else await db.putNote(withBase({ ...remote, dirty: false }));
 }
 
+// Thrown when the account signed out while this sync was waiting on the server: its answers belong to
+// the old account and must not be written to the device.
+const SIGNED_OUT = new Error('Signed out');
+
 async function runSync() {
+  if (!getToken() || signingOut()) return;
+  const epoch = sessionEpoch();
+  const guard = () => {
+    if (epoch !== sessionEpoch()) throw SIGNED_OUT;
+  };
   if (!navigator.onLine) {
     set({ status: 'offline' });
     return;
@@ -64,6 +74,7 @@ async function runSync() {
   try {
     const dirty = await db.getDirtyNotes();
     for (const n of dirty) {
+      guard();
       if (n.permission === 'view') {
         await db.putNote({ ...n, dirty: false });
         continue;
@@ -72,6 +83,7 @@ async function runSync() {
         await Api.purgeNote(n.id).catch((e) => {
           if (e.status !== 404) throw e;
         });
+        guard();
         await db.deleteNoteLocal(n.id);
         continue;
       }
@@ -87,6 +99,7 @@ async function runSync() {
         payload.base_title = n.base_title ?? '';
       }
       const stored = await Api.putNote(payload);
+      guard();
       const local = await db.getNote(n.id);
       // Only overwrite if the note wasn't edited again while the request was in flight.
       if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
@@ -96,19 +109,23 @@ async function runSync() {
     const backfilled = await db.getMeta('trashBackfilled');
     const since = backfilled ? await db.getMeta('since') : null;
     const res = await Api.listNotes(since);
+    guard();
     for (const remote of res?.notes || []) {
       const local = await db.getNote(remote.id);
       if (local?.dirty) continue;
+      guard();
       await storeRemote(remote);
     }
+    guard();
     if (res?.server_time) await db.setMeta('since', res.server_time);
     if (!backfilled) await db.setMeta('trashBackfilled', true);
     set({ status: 'synced', lastSync: new Date().toISOString() });
   } catch (e) {
+    if (e === SIGNED_OUT || epoch !== sessionEpoch()) return;
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
     set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error: e.message });
   } finally {
-    emitNotesChanged();
+    if (epoch === sessionEpoch()) emitNotesChanged();
   }
 }
 
@@ -132,3 +149,12 @@ export function scheduleSync(delay = 1500) {
   clearTimeout(timer);
   timer = setTimeout(sync, delay);
 }
+
+// Sign-out: no more syncs for this account. A sync already running stops at its next step (its requests
+// were cancelled), and is awaited so nothing it does lands after the wipe.
+onSignOut('sync', async () => {
+  clearTimeout(timer);
+  again = false;
+  await running?.catch(() => {});
+  set({ status: 'idle', lastSync: null, error: null });
+});

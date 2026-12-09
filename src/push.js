@@ -1,4 +1,5 @@
 import { Api } from './api';
+import { onSignOut } from './session';
 
 function urlBase64ToUint8Array(base64) {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
@@ -114,3 +115,9 @@ export async function checkLocalReminders(notes) {
   }
   localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown].slice(-200)));
 }
+
+// Sign-out: this device stops getting the account's reminders. The next account turns them on itself.
+onSignOut('push', async () => {
+  currentUser = null;
+  await disablePush();
+});

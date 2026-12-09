@@ -3,7 +3,9 @@ import { Box } from '@mui/material';
 import { notifyLocationChanged, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
+  Backdrop,
   Button,
+  CircularProgress,
   CssBaseline,
   Dialog,
   DialogActions,
@@ -46,6 +48,8 @@ import { createNote } from './notes';
 import { subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
+import { claimDevice } from './session';
+import { exportNotes } from './backup';
 
 function EditorKeyed() {
   const { id } = useParams();
@@ -53,7 +57,7 @@ function EditorKeyed() {
 }
 
 function Shell({ themePref, setThemePref }) {
-  const { user, logout } = useAuth();
+  const { user, logout, signingOut } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
@@ -92,7 +96,8 @@ function Shell({ themePref, setThemePref }) {
   const uid = user?.id;
   useEffect(() => {
     if (!uid) return;
-    sync();
+    // Make sure the notes on this device are this account's before showing or syncing them.
+    claimDevice(uid).then(() => sync(), () => sync());
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
       if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
@@ -280,6 +285,12 @@ function Shell({ themePref, setThemePref }) {
             Cancel
           </Button>
           <Button
+            color="inherit"
+            onClick={() => exportNotes().catch(() => setMsg({ text: 'Export failed', key: Date.now() }))}
+          >
+            Export first
+          </Button>
+          <Button
             variant="contained"
             color="error"
             onClick={() => {
@@ -291,6 +302,10 @@ function Shell({ themePref, setThemePref }) {
           </Button>
         </DialogActions>
       </Dialog>
+      <Backdrop open={signingOut} sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
+        <CircularProgress color="inherit" size={32} />
+        <Typography>Signing out…</Typography>
+      </Backdrop>
     </ShellContext.Provider>
   );
 }

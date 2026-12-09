@@ -1,4 +1,5 @@
 import { API_BASE, MAX_UPLOAD_MB } from './config';
+import { sessionSignal } from './session';
 
 const TOKEN_KEY = 'notes.token';
 
@@ -49,11 +50,13 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
+  // Signed-in requests are cancelled together when the account signs out.
+  const signal = auth && token ? sessionSignal() : undefined;
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, ...(cache ? { cache } : {}) });
+    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal, ...(cache ? { cache } : {}) });
   } catch {
-    throw new ApiError('Network unavailable', 0);
+    throw new ApiError(signal?.aborted ? 'Signed out' : 'Network unavailable', 0);
   }
   let data = null;
   const text = await res.text();
@@ -164,6 +167,8 @@ export const Api = {
           reject(new ApiError(data?.error || `Upload failed (${xhr.status})`, xhr.status));
         }
       };
+      sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });
+      xhr.onabort = () => reject(new ApiError('Signed out', 0));
       xhr.send(form);
     }),
   listUsers: () => api('/api/admin/users'),

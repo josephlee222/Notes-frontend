@@ -1,6 +1,7 @@
 // Builds the link graph from local notes, so it works offline. Links resolve the same way as the
 // editor and the server: [[note id]] or [[Title]] (case-insensitive, the newest note wins).
 import { labelKey } from './notes';
+import { onSignOut } from './session';
 
 const WIKI = /\[\[([^\]\n|]+)(?:\|[^\]\n]+)?\]\]/g;
 
@@ -156,3 +157,6 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1, compact
   };
   return { pts, index, step };
 }
+
+// Sign-out: layouts are per account.
+onSignOut('graph', () => cache.clear());

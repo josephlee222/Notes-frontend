@@ -3,6 +3,7 @@
 // once a second (right away after typing) and tells the editor about remote changes.
 import * as Y from 'yjs';
 import { api } from './api';
+import { onSignOut } from './session';
 
 const REMOTE = 'remote';
 const sessions = new Map(); // note id -> open LiveSession
@@ -268,3 +269,6 @@ export class LiveSession {
     return a && b ? { field: rel.field, start: a.index, end: b.index } : null;
   }
 }
+
+// Sign-out: leave every live note (sends what's unsent while the token still works).
+onSignOut('live', () => [...sessions.values()].forEach((s) => s.stop()));
