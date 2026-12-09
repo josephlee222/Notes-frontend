@@ -24,7 +24,7 @@ export default function InsertSheet({ open, onClose, items }) {
             sx={{ minHeight: 56, borderRadius: '16px' }}
           >
             <ListItemIcon sx={{ minWidth: 40, color: 'primary.main' }}>{i.icon}</ListItemIcon>
-            <ListItemText primary={i.label} />
+            <ListItemText primary={i.label} secondary={i.hint} />
           </ListItemButton>
         ))}
       </List>

@@ -1,4 +1,4 @@
-import { API_BASE } from './config';
+import { API_BASE, MAX_UPLOAD_MB } from './config';
 
 const TOKEN_KEY = 'notes.token';
 
@@ -135,11 +135,37 @@ export const Api = {
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
-  upload: (file, kind) => {
-    const form = new FormData();
-    form.append('file', file);
-    return api(`/api/uploads${kind === 'file' ? '?kind=file' : ''}`, { method: 'POST', form });
-  },
+  // onProgress(0..1) while the file is sent.
+  upload: (file, kind, onProgress) =>
+    new Promise((resolve, reject) => {
+      if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        reject(new ApiError(`Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
+        return;
+      }
+      const form = new FormData();
+      form.append('file', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE}/api/uploads${kind === 'file' ? '?kind=file' : ''}`);
+      const token = getToken();
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.onerror = () => reject(new ApiError(navigator.onLine ? "Couldn't reach the server" : 'Network unavailable', 0));
+      xhr.onload = () => {
+        let data = null;
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {
+          /* not JSON */
+        }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? 'Your storage is full' : `Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
+        else {
+          if (xhr.status === 401 && token) verifySession();
+          reject(new ApiError(data?.error || `Upload failed (${xhr.status})`, xhr.status));
+        }
+      };
+      xhr.send(form);
+    }),
   listUsers: () => api('/api/admin/users'),
   createUser: (body) => api('/api/admin/users', { method: 'POST', body }),
   updateUser: (id, body) => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),

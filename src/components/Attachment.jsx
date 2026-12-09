@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppBar, Box, CircularProgress, Dialog, IconButton, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { AppBar, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, ListItemIcon, Menu, MenuItem, TextField, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
+import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { alpha } from '@mui/material/styles';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
@@ -108,7 +111,7 @@ function PdfViewer({ open, onClose, url, name }) {
   }, [open]);
   const pages = pdf ? Math.min(pdf.numPages, 200) : 0;
   return (
-    <Dialog open={open} onClose={onClose} fullScreen={phone} fullWidth maxWidth="lg" PaperProps={{ sx: { height: phone ? '100%' : '90vh', bgcolor: (t) => (t.palette.mode === 'dark' ? '#1b1b1b' : '#e9e9e9') } }}>
+    <Dialog open={open} onClose={onClose} fullScreen={phone} fullWidth maxWidth="lg" slotProps={{ paper: { sx: { height: phone ? '100%' : '90vh', bgcolor: (t) => (t.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4') } } }}>
       <AppBar position="static" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper' }}>
         <Toolbar>
           <IconButton edge="start" aria-label="Close" onClick={onClose}>
@@ -255,5 +258,188 @@ export default function Attachment({ href, title, children, compact = false }) {
     </Box>
     {pdf && <PdfViewer open={viewer} onClose={() => setViewer(false)} url={href} name={name} />}
     </>
+  );
+}
+
+const ATT_LINK = /\[📎 ?([^\]\n]*)\]\((\S+?)(?: "attachment ([^"\n]*)")?\)/g;
+
+// The files linked in a note's Markdown: [{ name, href, size, index, length }].
+export function attachmentsIn(content) {
+  const out = [];
+  ATT_LINK.lastIndex = 0;
+  let m;
+  while ((m = ATT_LINK.exec(content || ''))) {
+    if (isAttachment(m[2], m[3] != null ? `attachment ${m[3]}` : '')) out.push({ name: m[1], href: m[2], size: m[3] || '', index: m.index, length: m[0].length });
+  }
+  return out;
+}
+
+// In the editor, files show as chips under the text, with a menu to open, rename or remove them.
+export function AttachmentStrip({ content, onChange, readOnly }) {
+  const files = attachmentsIn(content);
+  const [menu, setMenu] = useState(null); // { el, file }
+  const [rename, setRename] = useState(null); // { file, value }
+  if (!files.length) return null;
+  const replace = (file, text) => {
+    let start = file.index;
+    let end = file.index + file.length;
+    if (!text) {
+      // Remove the whole line when the link was on its own.
+      const ls = content.lastIndexOf('\n', start - 1) + 1;
+      const le = content.indexOf('\n', end);
+      const lineEnd = le < 0 ? content.length : le;
+      if (!content.slice(ls, start).trim() && !content.slice(end, lineEnd).trim()) {
+        start = ls;
+        end = le < 0 ? lineEnd : lineEnd + 1;
+      }
+    }
+    onChange(content.slice(0, start) + text + content.slice(end));
+  };
+  const md = (f, name) => `[📎 ${name.replace(/[[\]\n]/g, ' ').trim() || 'file'}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="overline" color="text.secondary">
+        Files
+      </Typography>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+        {files.map((f, i) => {
+          const ext = extOf(f.href);
+          return (
+            <Box
+              key={`${f.href}-${i}`}
+              component="button"
+              type="button"
+              onClick={(e) => setMenu({ el: e.currentTarget, file: f })}
+              aria-label={`${f.name}, file options`}
+              sx={(t) => ({
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 1,
+                maxWidth: '100%',
+                height: 36,
+                pl: 1,
+                pr: 1.5,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: '8px',
+                bgcolor: 'transparent',
+                color: 'text.primary',
+                font: 'inherit',
+                fontSize: 14,
+                cursor: 'pointer',
+                '&:hover': { bgcolor: alpha(t.palette.text.primary, 0.05) },
+                '& svg': { fontSize: 20, color: ext === 'pdf' ? '#d93025' : 'accent.main' },
+              })}
+            >
+              {iconFor(ext)}
+              <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {f.name}
+              </Box>
+              {f.size && (
+                <Box component="span" sx={{ color: 'text.secondary', fontSize: 12, flexShrink: 0 }}>
+                  {f.size}
+                </Box>
+              )}
+            </Box>
+          );
+        })}
+      </Box>
+      <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
+        <MenuItem
+          component="a"
+          href={menu?.file.href ? `${menu.file.href}${extOf(menu.file.href) === 'pdf' ? '' : '?download=1'}` : undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setMenu(null)}
+        >
+          <ListItemIcon>
+            <OpenInNewRounded />
+          </ListItemIcon>
+          Open
+        </MenuItem>
+        {!readOnly && (
+          <MenuItem
+            onClick={() => {
+              setRename({ file: menu.file, value: menu.file.name });
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <DriveFileRenameOutlineRounded />
+            </ListItemIcon>
+            Rename
+          </MenuItem>
+        )}
+        {!readOnly && (
+          <MenuItem
+            onClick={() => {
+              replace(menu.file, '');
+              setMenu(null);
+            }}
+          >
+            <ListItemIcon>
+              <DeleteOutlineRounded />
+            </ListItemIcon>
+            Remove from note
+          </MenuItem>
+        )}
+      </Menu>
+      <Dialog open={!!rename} onClose={() => setRename(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Rename file</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            variant="filled"
+            label="Name"
+            value={rename?.value || ''}
+            onChange={(e) => setRename((r) => ({ ...r, value: e.target.value }))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && rename?.value.trim()) {
+                replace(rename.file, md(rename.file, rename.value));
+                setRename(null);
+              }
+            }}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRename(null)}>Cancel</Button>
+          <Button
+            disabled={!rename?.value.trim()}
+            onClick={() => {
+              replace(rename.file, md(rename.file, rename.value));
+              setRename(null);
+            }}
+          >
+            Rename
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}
+
+// While a file uploads: where it will go, with progress.
+export function UploadProgress({ upload }) {
+  if (!upload) return null;
+  const pct = Math.round((upload.pct || 0) * 100);
+  return (
+    <Box role="status" aria-live="polite" sx={{ mt: 2, maxWidth: 420, border: 1, borderColor: 'divider', borderRadius: '12px', px: 1.5, py: 1.25 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', color: 'accent.main' }}>{iconFor((upload.name.split('.').pop() || '').toLowerCase())}</Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography noWrap sx={{ fontSize: 15, fontWeight: 500 }}>
+            {upload.name}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {pct < 100 ? `Uploading ${pct}%` : 'Processing…'}
+            {upload.n > 1 ? ` · ${upload.i + 1} of ${upload.n}` : ''}
+            {upload.size ? ` · ${formatSize(upload.size)}` : ''}
+          </Typography>
+        </Box>
+      </Box>
+      <LinearProgress variant={pct < 100 ? 'determinate' : 'indeterminate'} value={pct} sx={{ mt: 1, borderRadius: 2, '& .MuiLinearProgress-bar': { bgcolor: 'accent.main' }, bgcolor: (t) => alpha(t.palette.text.primary, 0.08) }} />
+    </Box>
   );
 }

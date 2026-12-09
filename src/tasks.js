@@ -100,3 +100,20 @@ export async function addTask(text, due, notes) {
   const content = (n.content || '').replace(/\s*$/, '');
   return updateNote(n.id, { content: `${content ? `${content}\n` : ''}${line}\n` });
 }
+
+const parseDay = (k) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+export function dueLabel(due) {
+  const t = todayKey();
+  if (due === t) return 'Today';
+  if (due === dayOffset(1)) return 'Tomorrow';
+  if (due === dayOffset(-1)) return 'Yesterday';
+  const d = parseDay(due);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  const days = Math.round((d - parseDay(t)) / 86400000);
+  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}

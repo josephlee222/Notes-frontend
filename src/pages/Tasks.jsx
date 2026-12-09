@@ -31,24 +31,7 @@ import { useNotes } from '../hooks';
 import { navTransition } from '../motion';
 import { useShell } from '../components/shell';
 import { noteColor } from '../notes';
-import { addTask, collectTasks, dayOffset, setDone, setDue, todayKey } from '../tasks';
-
-const parseDay = (k) => {
-  const [y, m, d] = k.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-
-function dueLabel(due) {
-  const t = todayKey();
-  if (due === t) return 'Today';
-  if (due === dayOffset(1)) return 'Tomorrow';
-  if (due === dayOffset(-1)) return 'Yesterday';
-  const d = parseDay(due);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const days = Math.round((d - parseDay(t)) / 86400000);
-  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
-}
+import { addTask, collectTasks, dayOffset, dueLabel, setDone, setDue, todayKey } from '../tasks';
 
 function group(due) {
   if (!due) return 'none';

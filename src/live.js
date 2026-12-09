@@ -111,23 +111,26 @@ export class LiveSession {
     });
   }
 
+  // sel: { field: 'content' | 'title', start, end } or null.
   setCursor(sel) {
     if (!this.joined) return;
-    const enc = (i) => b64(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(this.content, i)));
-    const next = sel ? { field: 'content', anchor: enc(sel.start), head: enc(sel.end) } : null;
-    const key = JSON.stringify(next && [sel.start, sel.end]);
+    const field = sel?.field === 'title' ? 'title' : 'content';
+    const type = field === 'title' ? this.title : this.content;
+    const enc = (i) => b64(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(type, i)));
+    const next = sel ? { field, anchor: enc(sel.start), head: enc(sel.end) } : null;
+    const key = JSON.stringify(next && [field, sel.start, sel.end]);
     if (key === this.cursorKey) return;
     this.cursorKey = key;
     this.cursor = next;
     this.kick(250);
   }
 
-  // Absolute positions of the other people's cursors in the content.
+  // Absolute positions of the other people's cursors, with the field they're in.
   peerCursors() {
     const out = [];
     for (const p of this.peers) {
       const c = p.cursor;
-      if (!c || (c.field && c.field !== 'content')) continue;
+      if (!c) continue;
       const abs = (s) => {
         if (!s) return null;
         try {
@@ -139,7 +142,7 @@ export class LiveSession {
       const head = abs(c.head);
       const anchor = abs(c.anchor);
       if (head == null) continue;
-      out.push({ ...p, head, anchor: anchor ?? head });
+      out.push({ ...p, field: c.field === 'title' ? 'title' : 'content', head, anchor: anchor ?? head });
     }
     return out;
   }
@@ -250,9 +253,11 @@ export class LiveSession {
   _selRel() {
     const s = this.opts.getSelection?.();
     if (!s) return null;
+    const type = s.field === 'title' ? this.title : this.content;
     return {
-      start: Y.createRelativePositionFromTypeIndex(this.content, s.start),
-      end: Y.createRelativePositionFromTypeIndex(this.content, s.end),
+      field: s.field || 'content',
+      start: Y.createRelativePositionFromTypeIndex(type, s.start),
+      end: Y.createRelativePositionFromTypeIndex(type, s.end),
     };
   }
 
@@ -260,6 +265,6 @@ export class LiveSession {
     if (!rel) return null;
     const a = Y.createAbsolutePositionFromRelativePosition(rel.start, this.doc);
     const b = Y.createAbsolutePositionFromRelativePosition(rel.end, this.doc);
-    return a && b ? { start: a.index, end: b.index } : null;
+    return a && b ? { field: rel.field, start: a.index, end: b.index } : null;
   }
 }

@@ -232,6 +232,8 @@ function Shell({ themePref, setThemePref }) {
       <Snackbar
         key={msg?.key}
         open={!!msg}
+        // On wide screens with a note open, messages about the note show under the editor, not the list.
+        anchorOrigin={split ? { vertical: 'bottom', horizontal: 'right' } : undefined}
         autoHideDuration={msg?.action ? 5000 : 3500}
         onClose={(_, reason) => reason !== 'clickaway' && setMsg(null)}
         message={msg?.text}

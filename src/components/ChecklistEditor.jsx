@@ -4,6 +4,7 @@ import Close from '@mui/icons-material/Close';
 import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { usePref } from '../prefs';
+import { CursorLayer } from './MarkdownField';
 
 const TASK = /^(\s*)[-*+]\s+\[( |x|X)\]\s?(.*)$/;
 
@@ -29,10 +30,30 @@ const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' :
 // Backspace on an empty item removes it.
 // With "ticked items to the bottom" on, unticked items come first and ticked ones are grouped
 // under a collapsible "N ticked items" header, in the saved text as well as on screen.
-export default function ChecklistEditor({ content, onChange, readOnly, autoFocus }) {
+// Where each item's text starts in the note's Markdown, for live-editing cursors.
+function itemStarts(content) {
+  const out = [];
+  let off = 0;
+  for (const line of (content || '').split('\n')) {
+    if (line.trim()) {
+      const m = /^\s*[-*+]\s+\[( |x|X)\]\s?/.exec(line);
+      out.push({ start: off + (m ? m[0].length : 0), end: off + line.length });
+    }
+    off += line.length + 1;
+  }
+  return out;
+}
+
+export default function ChecklistEditor({ content, onChange, readOnly, autoFocus, cursors, onCursor }) {
   const [toBottom] = usePref('tickedToBottom');
   const [showTicked, setShowTicked] = useState(() => localStorage.getItem('notes.checklist.ticked') !== '0');
   const items = parseChecklist(content);
+  const starts = itemStarts(content);
+  const reportCursor = (i, el) => {
+    const st = starts[i];
+    if (!onCursor || !st || !el) return;
+    onCursor({ start: st.start + el.selectionStart, end: st.start + el.selectionEnd });
+  };
   const refs = useRef([]);
   // Display order: item indexes, unticked first when grouping.
   const order = items.map((_, i) => i);
@@ -117,8 +138,25 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             onChange={(e) => update(i, { checked: e.target.checked })}
             slotProps={{ input: { 'aria-label': it.text || 'Empty item' } }}
           />
+          <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+          {(cursors || [])
+            .filter((c) => starts[i] && c.head >= starts[i].start && c.head <= starts[i].end)
+            .map((c) => {
+              const st = starts[i].start;
+              const clamp = (x) => Math.max(0, Math.min(it.text.length, x - st));
+              return (
+                <CursorLayer
+                  key={`${c.client}:${c.head}:${c.anchor}`}
+                  value={it.text}
+                  cursor={{ ...c, head: clamp(c.head), anchor: clamp(c.anchor) }}
+                  pt="10px"
+                  text={{ fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' }}
+                />
+              );
+            })}
           <InputBase
             inputRef={(el) => (refs.current[i] = el)}
+            onSelect={(e) => reportCursor(i, e.target)}
             value={it.text}
             readOnly={readOnly}
             multiline
@@ -128,6 +166,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             onPaste={(e) => onPaste(i, e)}
             sx={{ flex: 1, minWidth: 0, fontSize: 16, lineHeight: 1.5, py: '10px', overflowWrap: 'anywhere', ...(it.checked ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}
           />
+          </Box>
           {!readOnly && (
             <IconButton
               className="del"
