@@ -1,4 +1,7 @@
-import { Badge, Box, ButtonBase, Fab, IconButton, Tooltip, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Badge, Box, ButtonBase, Drawer, Fab, IconButton, List, Tooltip, Typography } from '@mui/material';
+import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import Close from '@mui/icons-material/Close';
 import { useNotes } from '../hooks';
 import MenuIcon from '@mui/icons-material/Menu';
 import Add from '@mui/icons-material/Add';
@@ -13,6 +16,9 @@ import HubOutlined from '@mui/icons-material/HubOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isHere } from './NavDrawer';
 import { addLabel, createNote } from '../notes';
+import LabelsSection from './LabelsSection';
+import EditLabelsDialog from './EditLabelsDialog';
+import { navTransition } from '../motion';
 
 export const RAIL_WIDTH = 80;
 
@@ -21,6 +27,7 @@ const DESTINATIONS = [
   { to: '/?view=reminders', label: 'Reminders', icon: <AlarmOutlined /> },
   { to: '/calendar', label: 'Calendar', icon: <CalendarMonthOutlined /> },
   { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
+  { to: 'labels', label: 'Labels', icon: <LabelOutlined /> },
   { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
   { to: '/templates', label: 'Templates', icon: <DashboardCustomizeOutlined /> },
   { to: '/trash', label: 'Trash', icon: <DeleteOutlined /> },
@@ -31,6 +38,9 @@ export default function NavRail({ onMenu, wide }) {
   const loc = useLocation();
   const nav = useNavigate();
   const trashCount = useNotes({ trash: true })?.length || 0;
+  const [labels, setLabels] = useState(false);
+  const [editLabels, setEditLabels] = useState(false);
+  const inLabel = new URLSearchParams(loc.search).has('tag');
   const newNote = async () => {
     const tag = new URLSearchParams(loc.search).get('tag');
     const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
@@ -38,14 +48,15 @@ export default function NavRail({ onMenu, wide }) {
     nav(`/note/${n.id}${keep}`, { state: { isNew: true, note: n } });
   };
   const dest = (d) => {
-    const on = isHere(loc, d.to);
+    const on = d.to === 'labels' ? labels || inLabel : !labels && isHere(loc, d.to);
     return (
       <ButtonBase
         key={d.to}
-        onClick={() => nav(d.to)}
+        onClick={() => (d.to === 'labels' ? setLabels(!labels) : (setLabels(false), nav(d.to)))}
+        aria-expanded={d.to === 'labels' ? labels : undefined}
         aria-current={on ? 'page' : undefined}
         aria-label={d.to === '/trash' && trashCount ? `Trash, ${trashCount} note${trashCount > 1 ? 's' : ''}` : undefined}
-        sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.75, borderRadius: '16px' }}
+        sx={{ flexDirection: 'column', gap: 0.5, width: '100%', py: 0.25, borderRadius: '16px' }}
       >
         <Box
           sx={{
@@ -75,6 +86,7 @@ export default function NavRail({ onMenu, wide }) {
     );
   };
   return (
+    <>
     <Box
       component="nav"
       aria-label="Main"
@@ -119,5 +131,40 @@ export default function NavRail({ onMenu, wide }) {
       <Box sx={{ flex: 1 }} />
       <Box sx={{ pb: 2, width: '100%' }}>{dest({ to: '/settings', label: 'Settings', icon: <SettingsOutlined /> })}</Box>
     </Box>
+      {/* Labels panel: opens beside the rail, so a label is one tap away on tablets and computers. */}
+      <Drawer
+        open={labels}
+        onClose={() => setLabels(false)}
+        // The panel and its dimmed backdrop start right of the rail, so the rail stays usable.
+        sx={{ left: RAIL_WIDTH, '& .MuiDrawer-paper': { left: RAIL_WIDTH, width: 320, maxWidth: `calc(100vw - ${RAIL_WIDTH}px)`, pt: 'env(safe-area-inset-top)' } }}
+        slotProps={{ backdrop: { sx: { left: RAIL_WIDTH } } }}
+      >
+        <Box role="navigation" aria-label="Labels" sx={{ p: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', px: 1, py: 0.5 }}>
+            <Typography variant="h6" sx={{ flex: 1, fontWeight: 600 }}>
+              Labels
+            </Typography>
+            <IconButton aria-label="Close labels" onClick={() => setLabels(false)}>
+              <Close />
+            </IconButton>
+          </Box>
+          <List>
+            <LabelsSection
+              reserve={180}
+              onGo={(to) => {
+                setLabels(false);
+                if (to === loc.pathname + loc.search) return;
+                navTransition('fade', () => nav(to));
+              }}
+              onEdit={() => {
+                setLabels(false);
+                setEditLabels(true);
+              }}
+            />
+          </List>
+        </Box>
+      </Drawer>
+      <EditLabelsDialog open={editLabels} onClose={() => setEditLabels(false)} />
+    </>
   );
 }

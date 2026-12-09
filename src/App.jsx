@@ -34,6 +34,7 @@ const Graph = lazy(() => import('./pages/Graph'));
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 import { checkLocalReminders, refreshPush } from './push';
+import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
@@ -96,6 +97,7 @@ function Shell({ themePref, setThemePref }) {
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
     refreshPush(uid).catch(() => {});
+    pullLabelPrefs();
     const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
     remind();
     const iv2 = setInterval(remind, 30000);

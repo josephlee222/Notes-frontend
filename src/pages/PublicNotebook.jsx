@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppBar, Box, Breadcrumbs, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, IconButton, Link, Stack, Toolbar, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { LABEL_COLORS } from '../labels';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
@@ -287,7 +288,7 @@ function Section({ node, username, slug, top, base = 0 }) {
 }
 
 // Wide screens: a contents list beside the chapters that follows your place on the page.
-function Contents({ root, username, slug, active }) {
+function Contents({ root, username, slug, active, colors, label }) {
   const item = (node) => {
     const on = active === node.key;
     return (
@@ -312,6 +313,10 @@ function Contents({ root, username, slug, active }) {
             '&:hover': { bgcolor: on ? 'primaryContainer.main' : 'action.hover' },
           }}
         >
+          {/* A chapter's own label colour, as in the app's label list. */}
+          {colors && node.path && LABEL_COLORS[colors[`${label}/${node.path}`.toLowerCase()]] && (
+            <Box component="span" aria-hidden sx={{ width: 8, height: 8, mt: '7px', borderRadius: '50%', flexShrink: 0, bgcolor: LABEL_COLORS[colors[`${label}/${node.path}`.toLowerCase()]] }} />
+          )}
           <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{node.name}</Box>
           <Box component="span" sx={{ opacity: 0.8 }}>{countOf(node)}</Box>
         </Link>
@@ -408,7 +413,10 @@ function NotebookPage({ username, slug }) {
     const els = [...document.querySelectorAll('main section[id^="c-"]')];
     const onScroll = () => {
       let cur = '';
-      for (const el of els) if (el.getBoundingClientRect().top < 140) cur = el.id;
+      // The chapter that has reached a third of the way down the reading area is the one being read.
+      const box = document.getElementById('pub-scroll');
+      const line = box ? box.getBoundingClientRect().top + box.clientHeight / 3 : window.innerHeight / 3;
+      for (const el of els) if (el.getBoundingClientRect().top < line) cur = el.id;
       const keys = [...(root.notes.length ? ['__general'] : []), ...flatChapters(root).slice(1).map((c) => c.key)];
       // At the very bottom the last chapters can't reach the top, so trust the one picked from the contents.
       const sc = document.getElementById('pub-scroll');
@@ -434,7 +442,7 @@ function NotebookPage({ username, slug }) {
         <Status error={error} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
-          {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} />}
+          {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} colors={data.label_colors} label={nb.label} />}
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
               {title}
@@ -556,7 +564,7 @@ function NotePage({ username, slug, noteId }) {
         <Status error={error} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
-        {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} />}
+        {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} colors={list?.label_colors || data?.label_colors} label={list?.notebook.label} />}
         <Box component="article" sx={{ minWidth: 0, maxWidth: 760 }}>
           <Breadcrumbs aria-label="Breadcrumb" sx={{ mb: 1, typography: 'body2', '& .MuiBreadcrumbs-ol': { rowGap: 0.25 } }}>
             <Link component={RouterLink} to={`/u/${username}/${slug}`} color="inherit" underline="hover">

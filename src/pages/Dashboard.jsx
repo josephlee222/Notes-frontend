@@ -342,7 +342,9 @@ function McpCard() {
             <Typography variant="body2" color="text.secondary">Turned off with MCP_ENABLED on the server.</Typography>
           )}
           {m.errors_24h != null && (
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.5 }} aria-label="Problems in the last 24 hours">
+            <>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 1.5 }}>Last 24 hours</Typography>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.75 }} aria-label="Problems in the last 24 hours">
               {[
                 ['Errors', m.errors_24h, 'error'],
                 ['Rate limited', m.limited_24h, 'warning'],
@@ -357,12 +359,12 @@ function McpCard() {
                   label={`${label} · ${n || 0}`}
                 />
               ))}
-              <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>in 24 hours</Typography>
             </Stack>
+            </>
           )}
           {m.tools_24h?.length > 0 && (
             <Box sx={{ mt: 1.5 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Tools in the last 24 hours</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Tools</Typography>
               <Box sx={{ overflowX: 'auto' }}>
                 <Table size="small" aria-label="Tool calls in the last 24 hours">
                   <TableHead>

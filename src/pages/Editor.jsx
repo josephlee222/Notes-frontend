@@ -85,12 +85,15 @@ import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
 import InsertSheet from '../components/InsertSheet';
 import AddRounded from '@mui/icons-material/AddRounded';
+import { colorOf, useLabelPrefs } from '../labels';
+import { ColorDot } from '../components/LabelsSection';
 
 export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
   const { toast } = useShell();
+  const labelPrefs = useLabelPrefs();
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
@@ -808,7 +811,7 @@ export default function Editor() {
               <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
             )}
             {(note.tags || []).map((t) => (
-              <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} />
+              <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
             ))}
             {note.reminder_at && (
               <Chip

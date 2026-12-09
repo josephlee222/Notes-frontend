@@ -41,6 +41,8 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
 import { pageScroller, scrollYOf, usePane } from '../components/pane';
 import { isOwnUpload, sized } from '../media';
+import { colorOf, useLabelPrefs } from '../labels';
+import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
 import { LabelsDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../components/Markdown';
@@ -122,6 +124,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
     })
     .filter(Boolean);
   const theme = useTheme();
+  const labelColors = useLabelPrefs().colors;
   const locked = note.locked;
   const img = locked ? null : firstImage(note.content);
   // Previews keep the note's shape; while searching they start near the first matching line.
@@ -407,7 +410,7 @@ function NoteCard({ note, onClick, onSwipe, named, q, archiveView, selecting, se
                 />
               )}
               {cardLabels.slice(0, 3).map(([t, shown]) => (
-                <Chip key={t} size="small" variant="outlined" icon={<LabelOutlined />} label={shown} title={t.split('/').join(' › ')} sx={metaChip} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={8} /> : <LabelOutlined />} label={shown} title={t.split('/').join(' › ')} sx={metaChip} />
               ))}
             </Stack>
           )}

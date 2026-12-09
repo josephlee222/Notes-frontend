@@ -1,15 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Divider, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import LabelOutlined from '@mui/icons-material/LabelOutlined';
-import EditOutlined from '@mui/icons-material/EditOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import ExpandLess from '@mui/icons-material/ExpandLess';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
@@ -20,13 +16,12 @@ import SyncProblemOutlined from '@mui/icons-material/SyncProblemOutlined';
 import CloudUploadOutlined from '@mui/icons-material/CloudUploadOutlined';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
-import { collectLabels, labelKey } from '../notes';
+import { labelKey } from '../notes';
 import { navTransition } from '../motion';
 import { useAuth } from '../AuthContext';
 import { useSyncSummary } from './SyncIndicator';
 import EditLabelsDialog from './EditLabelsDialog';
-
-const COLLAPSE_AT = 5;
+import LabelsSection from './LabelsSection';
 
 export function isHere(loc, to) {
   const [path, query = ''] = to.split('?');
@@ -46,11 +41,8 @@ export default function NavDrawer({ open, onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
-  const notes = useNotes();
   const trashCount = useNotes({ trash: true })?.length || 0;
-  const labels = useMemo(() => collectLabels(notes), [notes]);
   const sync = useSyncSummary();
-  const [showAll, setShowAll] = useState(() => localStorage.getItem('notes.drawer.allLabels') === '1');
   const [editLabels, setEditLabels] = useState(false);
   const openEditLabels = () => {
     onClose();
@@ -69,15 +61,6 @@ export default function NavDrawer({ open, onClose }) {
     { to: '/graph', label: 'Graph', icon: <HubOutlined /> },
     { to: '/?view=shared', label: 'Shared with me', icon: <PeopleOutline /> },
   ];
-  const tags = labels.tags.map((t) => ({
-    to: `/?tag=${encodeURIComponent(t.name)}`,
-    label: t.leaf,
-    depth: t.depth,
-    count: t.count || null,
-    icon: <LabelOutlined />,
-  }));
-  const collapsible = tags.length > COLLAPSE_AT + 1;
-  const shownTags = collapsible && !showAll ? tags.slice(0, COLLAPSE_AT) : tags;
   const bottom = [
     { to: '/?view=archive', label: 'Archive', icon: <ArchiveOutlined /> },
     { to: '/trash', label: 'Trash', icon: <DeleteOutlined />, count: trashCount || null },
@@ -131,34 +114,13 @@ export default function NavDrawer({ open, onClose }) {
           <Divider sx={{ mb: 1 }} />
           <List>
             {top.map(item)}
-            <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '40px' }} disableSticky>
-              Labels
-            </ListSubheader>
-            {shownTags.map(item)}
-            {collapsible && (
-              <ListItemButton
-                sx={{ minHeight: 48 }}
-                onClick={() => {
-                  localStorage.setItem('notes.drawer.allLabels', showAll ? '0' : '1');
-                  setShowAll(!showAll);
-                }}
-              >
-                <ListItemIcon>{showAll ? <ExpandLess /> : <ExpandMore />}</ListItemIcon>
-                <ListItemText primary={showAll ? 'Show fewer' : `Show ${tags.length - COLLAPSE_AT} more`} />
-              </ListItemButton>
-            )}
-            <ListItemButton sx={{ minHeight: 48 }} onClick={openEditLabels}>
-              <ListItemIcon>
-                <EditOutlined />
-              </ListItemIcon>
-              <ListItemText primary={tags.length ? 'Edit labels' : 'Create a label'} />
-            </ListItemButton>
+            <LabelsSection onGo={go} onEdit={openEditLabels} reserve={user?.is_admin ? 760 : 712} />
             <Divider sx={{ my: 1 }} />
             {bottom.map(item)}
           </List>
         </Box>
       </Drawer>
-      <EditLabelsDialog open={editLabels} onClose={() => setEditLabels(false)} labels={labels.tags} />
+      <EditLabelsDialog open={editLabels} onClose={() => setEditLabels(false)} />
     </>
   );
 }
