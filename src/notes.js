@@ -56,23 +56,29 @@ export async function purgeNote(id) {
   scheduleSync(200);
 }
 
-export async function allNotes() {
-  const all = await db.getAllNotes();
-  return all.filter((n) => !n.purge);
+// These lists are worked out once per change to the notes on this device and shared by everyone who
+// asks (see db.derived), so asking again after a change event that changed nothing returns the same
+// array and React skips the render. Treat them as read-only.
+const visible = (all) => all.filter((n) => !n.purge);
+
+export function allNotes() {
+  return db.derived('all', visible);
 }
 
-export async function listNotes() {
-  const all = await allNotes();
-  return all
-    .filter((n) => !n.deleted && !n.is_template)
-    .sort((a, b) => (b.pinned - a.pinned) || b.updated_at.localeCompare(a.updated_at));
+export function listNotes() {
+  return db.derived('notes', (all) =>
+    visible(all)
+      .filter((n) => !n.deleted && !n.is_template)
+      .sort((a, b) => (b.pinned - a.pinned) || b.updated_at.localeCompare(a.updated_at)),
+  );
 }
 
-export async function listTrash() {
-  const all = await allNotes();
-  return all
-    .filter((n) => n.deleted)
-    .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at));
+export function listTrash() {
+  return db.derived('trash', (all) =>
+    visible(all)
+      .filter((n) => n.deleted)
+      .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at)),
+  );
 }
 
 // Labels are case-insensitive and can nest with "/" (e.g. "Work/Projects").
@@ -176,9 +182,12 @@ export async function migrateFolders() {
   return n;
 }
 
-export async function listTemplates() {
-  const all = await allNotes();
-  return all.filter((n) => !n.deleted && n.is_template).sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+export function listTemplates() {
+  return db.derived('templates', (all) =>
+    visible(all)
+      .filter((n) => !n.deleted && n.is_template)
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '')),
+  );
 }
 
 export const NOTE_COLORS = {
