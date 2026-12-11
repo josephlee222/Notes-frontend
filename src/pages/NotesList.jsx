@@ -47,7 +47,8 @@ import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../components/TopBar';
 import { scrollYOf, usePane, useScroller } from '../components/pane';
-import { isOwnUpload, sized } from '../media';
+import { imageSize, isOwnUpload, sized } from '../media';
+import Picture from '../components/Picture';
 import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
 import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
@@ -327,12 +328,22 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
         WebkitUserSelect: 'none',
         ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
         ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
       }}
     >
       <CardActionArea onClick={onClick} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
-        {img && <Box component="img" src={sized(img, 320)} srcSet={isOwnUpload(img) ? `${sized(img, 320)} 320w, ${sized(img, 960)} 960w` : undefined} sizes="320px" loading="lazy" decoding="async" alt="" sx={{ width: '100%', maxHeight: 180, objectFit: 'cover', display: 'block' }} />}
+        {img && (
+          <Picture
+            key={img}
+            fit="cover"
+            src={sized(img, 320)}
+            original={img}
+            srcSet={isOwnUpload(img) ? `${sized(img, 320)} 320w, ${sized(img, 960)} 960w` : undefined}
+            sizes="320px"
+            size={imageSize(img, note.image_sizes)}
+            style={{ maxHeight: 180 }}
+            alt=""
+          />
+        )}
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>

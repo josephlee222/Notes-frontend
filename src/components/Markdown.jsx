@@ -1,5 +1,6 @@
 import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { isOwnUpload, sized } from '../media';
+import { imageSize, isOwnUpload, sized } from '../media';
+import Picture from './Picture';
 import Attachment, { isAttachment } from './Attachment';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -116,6 +117,8 @@ const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 
 // True inside a Markdown link, so an image there keeps the link instead of getting its own.
 const InLink = createContext(false);
+// The note's picture sizes (note.image_sizes), so pictures hold their space before they load.
+const Sizes = createContext(null);
 
 export function toggleTask(content, offset) {
   const re = /\[( |x|X)\]/g;
@@ -129,7 +132,8 @@ export function toggleTask(content, offset) {
 // imageWidth: 960 for reading, 320 for small previews. linkImages: tap an uploaded image to open it full size.
 function Img({ src, alt, resizeTo, link, ...props }) {
   const inLink = useContext(InLink);
-  const img = <img src={sized(src, resizeTo)} alt={alt} loading="lazy" decoding="async" {...props} />;
+  const size = imageSize(src, useContext(Sizes));
+  const img = <Picture key={src} {...props} src={sized(src, resizeTo)} original={src} alt={alt} size={size} maxWidth={isOwnUpload(src) ? resizeTo : Infinity} />;
   if (!link || inLink || !isOwnUpload(src)) return img;
   return (
     <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" aria-label={alt ? `${alt}, open full size` : 'Open image full size'}>
@@ -138,7 +142,7 @@ function Img({ src, alt, resizeTo, link, ...props }) {
   );
 }
 
-export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true }) {
+export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null }) {
   const ex = useExtras(children);
   // The renderers below keep the same identity between renders. If they were new functions every
   // time, React would throw away and rebuild every picture (and diagram) whenever the note
@@ -234,7 +238,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       sx={(t) => ({
         wordBreak: 'break-word',
         lineHeight: 1.65,
-        '& img': { maxWidth: '100%', borderRadius: '8px', display: 'block', my: 1 },
+        '& .pic': { borderRadius: '8px', my: 1 },
         '& a': { color: t.palette.primary.dark },
         '& pre': {
           p: 1.5,
@@ -282,6 +286,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         '& li.task-list-item:has(input:checked)': { color: 'text.secondary', textDecoration: 'line-through' },
       })}
     >
+      <Sizes.Provider value={imageSizes}>
       <ReactMarkdown
         remarkPlugins={ex ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
         rehypePlugins={
@@ -295,6 +300,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       >
         {preprocessWiki(children)}
       </ReactMarkdown>
+      </Sizes.Provider>
     </Box>
   );
 }
