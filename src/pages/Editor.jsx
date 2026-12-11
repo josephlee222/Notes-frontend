@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Box,
@@ -93,6 +93,11 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
+
+// Live-editing state updater that keeps the previous value when nothing visible changed (the server's
+// last-seen times move on every exchange), so an unchanged session doesn't re-render the editor.
+const liveKey = (v) => JSON.stringify(v, (k, x) => (k === 'seen_at' ? undefined : x));
+const sameOr = (next) => (prev) => (prev.length === next.length && liveKey(prev) === liveKey(next) ? prev : next);
 
 export default function Editor() {
   const { id } = useParams();
@@ -301,7 +306,7 @@ export default function Editor() {
     Object.assign(latest.current, patch, { saved: false });
     if (liveRef.current) {
       liveRef.current.setText(patch);
-      if (liveRef.current.peers.length) setLiveCursors(liveRef.current.peerCursors());
+      if (liveRef.current.peers.length) setLiveCursors(sameOr(liveRef.current.peerCursors()));
     }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flush, 500);
@@ -385,6 +390,8 @@ export default function Editor() {
   // Live editing: everyone with the note open types into one shared document and sees each other's cursors.
   const [peers, setPeers] = useState([]);
   const [liveCursors, setLiveCursors] = useState([]);
+  const titleCursors = useMemo(() => liveCursors.filter((c) => c.field === 'title'), [liveCursors]);
+  const contentCursors = useMemo(() => liveCursors.filter((c) => c.field === 'content'), [liveCursors]);
   const liveRef = useRef(null);
   const pendingSel = useRef(null);
   // The session stays open while offline: edits queue in the shared document and merge when back online.
@@ -425,9 +432,11 @@ export default function Editor() {
         return null;
       },
       onRemote: applyRemote,
+      // Called after every exchange with the server (about once a second): only re-render when
+      // someone joined, left or moved their cursor.
       onPeers: (p) => {
-        setPeers(p);
-        setLiveCursors(s.peerCursors());
+        setPeers(sameOr(p));
+        setLiveCursors(sameOr(s.peerCursors()));
       },
       onEnd: () => setPeers([]),
     });
@@ -1093,7 +1102,7 @@ export default function Editor() {
           ) : (
             <Stack spacing={1} key="edit" className={enter('anim-fade-in')}>
               <Box sx={{ position: 'relative' }}>
-              {!preview && liveCursors.filter((c) => c.field === 'title').map((c) => (
+              {!preview && titleCursors.map((c) => (
                 <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
               ))}
               <InputBase
@@ -1114,7 +1123,7 @@ export default function Editor() {
               </Box>
               {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               {checklistMode ? (
-                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={liveCursors.filter((c) => c.field === 'content')} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : (
               <MarkdownField
                 ref={textRef}
@@ -1147,7 +1156,7 @@ export default function Editor() {
                   }
                 }}
                 minRows={12}
-                cursors={preview ? null : liveCursors.filter((c) => c.field === 'content')}
+                cursors={preview ? null : contentCursors}
                 flash={flash}
                 autoFocus={!!loc.state?.isNew}
                 inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
