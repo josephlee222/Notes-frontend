@@ -128,6 +128,28 @@ export async function deleteNoteLocal(id) {
   announce([id]);
 }
 
+/**
+ * Stores notes from the server in one transaction: `notes` are written, entries with `purged` are
+ * deleted. A note with unsent local edits (dirty) is left alone; the check runs right before the
+ * write, so an edit made while the server was answering is never overwritten. Returns how many
+ * notes changed.
+ */
+export async function storeRemoteNotes(notes, prepare = (n) => n) {
+  const m = await loadMirror();
+  const db = await dbPromise;
+  const todo = notes.filter((n) => !m.get(n.id)?.dirty);
+  if (!todo.length) return 0;
+  const tx = db.transaction('notes', 'readwrite');
+  const written = todo.map((n) => (n.purged ? { id: n.id, purged: true } : prepare(n)));
+  written.forEach((n) => (n.purged ? tx.store.delete(n.id) : tx.store.put(n)));
+  await tx.done;
+  if (mirror === m) written.forEach((n) => (n.purged ? m.delete(n.id) : m.set(n.id, n)));
+  version++;
+  announce(written.map((n) => n.id));
+  return written.length;
+}
+
+/** Notes with edits not yet sent to the server (read from the in-memory copy, not the database). */
 export async function getDirtyNotes() {
   return (await getAllNotes()).filter((n) => n.dirty);
 }
