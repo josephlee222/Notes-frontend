@@ -15,6 +15,9 @@ ENV OG_API_ORIGIN=https://notes-api.cat2.link
 # http://notes-api-internal:5000) to skip the trip back out through Cloudflare.
 ENV API_UPSTREAM=https://notes-api.cat2.link \
     API_PUBLIC_HOST=notes-api.cat2.link
+# The API container's live-editing WebSocket server on the Docker network, for example
+# http://notes-api-internal:8002. Empty: no WebSocket, live editors poll through API_UPSTREAM.
+ENV LIVE_UPSTREAM=""
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
