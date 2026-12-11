@@ -49,6 +49,8 @@ import { useScrolled } from '../components/TopBar';
 import { scrollYOf, usePane, useScroller } from '../components/pane';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from '../components/Picture';
+import Masonry from '../components/Masonry';
+import { useProgressiveCount } from '../components/masonryLayout';
 import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
 import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
@@ -142,6 +144,25 @@ function cardParts(note, q, tickedToBottom) {
   const key = q ? 'long' : 'short';
   p[key] ||= previewLines(note.content, q ? 40 : 8, tickedToBottom);
   return { img: p.img, files: p.files, lines: matchLines(p[key], q) };
+}
+
+// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn).
+// A picture counts by its shape, at a typical column width.
+const estimates = new WeakMap();
+function estimateCard(note) {
+  let h = estimates.get(note);
+  if (h == null) estimates.set(note, (h = measureCard(note)));
+  return h;
+}
+function measureCard(note) {
+  const { img, lines, files } = cardParts(note, '', getPref('tickedToBottom'));
+  let h = 32 + (note.title ? 26 : 0) + lines.length * 21;
+  if (img) {
+    const size = imageSize(img, note.image_sizes);
+    h += size ? Math.min(400, (220 * size[1]) / size[0]) : 160;
+  }
+  if ((note.tags || []).length || note.reminder_at || files) h += 30;
+  return h;
 }
 
 /**
@@ -954,27 +975,35 @@ export default function NotesList({ pane = false, activeId = null }) {
   );
   const [tickedToBottom] = usePref('tickedToBottom');
 
-  const grid = (list) => (
-    <Box sx={{ columnCount: pane ? 1 : { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
-      {list.map((n) => (
-        <NoteCard
-          key={n.id}
-          note={n}
-          q={sq.trim()}
-          archiveView={archiveView}
-          openLabel={tag}
-          selecting={selecting}
-          selected={selected.has(n.id)}
-          active={activeId === n.id}
-          tickedToBottom={tickedToBottom}
-          onLongPress={cardActions.longPress}
-          onClick={cardActions.click}
-          onSwipe={cardActions.swipe}
-          onToggleTask={cardActions.toggleTask}
-        />
-      ))}
-    </Box>
+  // Cards read in rows (newest across the top) and arrive in batches: the first screenful at once,
+  // the rest while the browser is idle (see Masonry).
+  const sm = useMediaQuery((t) => t.breakpoints.up('sm'));
+  const md = useMediaQuery((t) => t.breakpoints.up('md'));
+  const columns = pane ? 1 : md ? 4 : sm ? 3 : 2;
+  const activeIndex = !activeId ? -1 : pinned.some((n) => n.id === activeId) ? pinned.findIndex((n) => n.id === activeId) : pinned.length + others.findIndex((n) => n.id === activeId);
+  const [shown, gridRef] = useProgressiveCount(pinned.length + others.length, { atLeast: activeIndex });
+  const renderCard = (n) => (
+    <NoteCard
+      key={n.id}
+      note={n}
+      q={sq.trim()}
+      archiveView={archiveView}
+      openLabel={tag}
+      selecting={selecting}
+      selected={selected.has(n.id)}
+      active={activeId === n.id}
+      tickedToBottom={tickedToBottom}
+      onLongPress={cardActions.longPress}
+      onClick={cardActions.click}
+      onSwipe={cardActions.swipe}
+      onToggleTask={cardActions.toggleTask}
+    />
   );
+  // `start`: where this grid's notes begin in pinned + others, so batches count across both.
+  const grid = (list, start = 0) => {
+    const items = list.slice(0, Math.max(0, shown - start));
+    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} /> : null;
+  };
 
   // The contextual bar and the search bar fade into each other (Material 3 contextual top app bar).
   const [selState, setSelState] = useState({ selecting, left: false });
@@ -1168,6 +1197,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             No notes match “{sq}”
           </Typography>
         )}
+        <div ref={gridRef}>
         {pinned.length > 0 && (
           <>
             <Typography variant="overline" color="text.secondary" sx={{ px: 1 }}>
@@ -1181,7 +1211,8 @@ export default function NotesList({ pane = false, activeId = null }) {
             )}
           </>
         )}
-        {grid(others)}
+        {grid(others, pinned.length)}
+        </div>
       </Box>
       {!rail && !archiveView && !sharedView && (
       // Rendered at the end of <body> so page enter animations can't pull it away from the screen corner.
