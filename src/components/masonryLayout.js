@@ -48,6 +48,13 @@ export function useProgressiveCount(total, { initial = 40, step = 60, atLeast = 
     return () => cancel(id);
   }, [shown, total, step]);
   // On leaving, remember how far down the list was on screen (the page is still attached here).
-  useLayoutEffect(() => () => shownAt.set(key, lastOnScreen(ref.current)), [key]);
+  useLayoutEffect(
+    () => () => {
+      shownAt.delete(key); // re-insert so the map stays in visit order, and keep the last 100 visits
+      shownAt.set(key, lastOnScreen(ref.current));
+      if (shownAt.size > 100) shownAt.delete(shownAt.keys().next().value);
+    },
+    [key],
+  );
   return [shown, ref];
 }
