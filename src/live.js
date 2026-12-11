@@ -1,6 +1,8 @@
 // Live editing: people editing a shared note at the same time see each other's typing and cursors.
-// The note's title and text live in a Yjs document; this module swaps updates with the server about
-// once a second (right away after typing) and tells the editor about remote changes.
+// The note's title and text live in a Yjs document; this module swaps updates with the server right
+// away after typing and tells the editor about remote changes. Over a WebSocket (liveSocket.js) the
+// server pushes other people's changes as they happen; without one (cross-origin API, socket down,
+// old proxy) it polls about once a second instead. Both carry the same exchange.
 // Yjs is only needed while a shared note is open, so it is loaded then (and kept by the service worker
 // for offline use).
 let Y = null;
@@ -17,6 +19,7 @@ export function loadYjs() {
 }
 import { api } from './api';
 import { onSignOut } from './session';
+import { LiveSocket, liveSocketSupported } from './liveSocket';
 
 const REMOTE = 'remote';
 const sessions = new Map(); // note id -> open LiveSession
@@ -86,15 +89,29 @@ export class LiveSession {
     this.doc.on('update', (u, origin) => {
       if (origin !== REMOTE) {
         this.pending.push(u);
-        this.kick(120);
+        this.kick(this.sock?.ready ? 16 : 120);
       }
     });
   }
 
   start() {
     sessions.set(this.id, this);
+    if (liveSocketSupported()) {
+      this.sock = new LiveSocket(this.id, this.client, {
+        // Join (or catch up) over the socket so the server starts pushing to it.
+        onReady: () => this.kick(0),
+        onPush: (m) => this._onPush(m),
+        onPeers: (p) => this._onPeers(p),
+        onStale: () => this.kick(0),
+        onDown: () => this.kick(this.joined ? 300 : 0),
+      });
+    }
     this.poll();
-    this.onVis = () => document.visibilityState === 'visible' && this.kick(0);
+    this.onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      this.sock?.wake();
+      this.kick(0);
+    };
     this.onOnline = () => this.kick(0);
     document.addEventListener('visibilitychange', this.onVis);
     window.addEventListener('online', this.onOnline);
@@ -106,6 +123,7 @@ export class LiveSession {
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('online', this.onOnline);
     if (sessions.get(this.id) === this) sessions.delete(this.id);
+    this.sock?.close();
     // Send anything still unsent, then leave.
     const send = this.pending.length ? this._send(true).catch(() => {}) : Promise.resolve();
     send.finally(() => api(`/api/notes/${encodeURIComponent(this.id)}/live?client=${this.client}`, { method: 'DELETE' }).catch(() => {}));
@@ -136,7 +154,7 @@ export class LiveSession {
     if (key === this.cursorKey) return;
     this.cursorKey = key;
     this.cursor = next;
-    this.kick(250);
+    this.kick(this.sock?.ready ? 60 : 250);
   }
 
   // Absolute positions of the other people's cursors, with the field they're in.
@@ -169,8 +187,10 @@ export class LiveSession {
   }
 
   _interval() {
-    if (document.visibilityState !== 'visible') return 15000;
     if (this.failures) return Math.min(30000, 2000 * 2 ** (this.failures - 1));
+    // Over the socket the server pushes changes; an exchange now and then only checks the line is alive.
+    if (this.sock?.ready) return 25000;
+    if (document.visibilityState !== 'visible') return 15000;
     return this.peers.length ? 900 : 2500;
   }
 
@@ -223,16 +243,16 @@ export class LiveSession {
     this.pending = [];
     let res;
     try {
-      res = await api(`/api/notes/${encodeURIComponent(this.id)}/live`, {
-        method: 'POST',
-        body: {
+      res = await this._exchange(
+        {
           client: this.client,
           session: this.session,
           since: this.since,
           updates: sent.length ? [b64(Y.mergeUpdates(sent))] : [],
           cursor: this.cursor,
         },
-      });
+        final,
+      );
     } catch (e) {
       this.pending = sent.concat(this.pending);
       throw e;
@@ -249,9 +269,11 @@ export class LiveSession {
     }
     if (res.state) Y.applyUpdate(this.doc, unb64(res.state), REMOTE);
     for (const u of res.updates || []) Y.applyUpdate(this.doc, unb64(u), REMOTE);
+    // A push may already have moved `since` past this answer (same session): never go back.
+    this.since = this.session === res.session && this.since != null ? Math.max(this.since, res.since) : res.since;
     this.session = res.session;
-    this.since = res.since;
-    this.peers = res.peers || [];
+    // Over the socket, presence comes as its own pushes after the first answer.
+    if (res.peers) this.peers = res.peers;
     if (!this.joined) {
       // The editor may first save edits made offline (sent with their base, so the server merges them);
       // their merged text then arrives with the next exchange.
@@ -274,6 +296,41 @@ export class LiveSession {
     }
     this.opts.onPeers?.(this.peers);
     this.opts.onStatus?.('live');
+  }
+
+  // Over the socket when it's up, else (or if it drops mid-request) over HTTP. Updates are idempotent,
+  // so resending ones the socket may have delivered is harmless.
+  async _exchange(body, final) {
+    if (this.sock?.ready && !final) {
+      try {
+        return await this.sock.request(body);
+      } catch (e) {
+        if (!e.transport) throw e;
+      }
+    }
+    return api(`/api/notes/${encodeURIComponent(this.id)}/live`, { method: 'POST', body });
+  }
+
+  // Someone else's updates, pushed by the server.
+  _onPush(m) {
+    if (!this.joined || this.stopped || !this.doc || m.session !== this.session) return;
+    const before = this.text;
+    const selRel = this._selRel();
+    if (m.state) Y.applyUpdate(this.doc, unb64(m.state), REMOTE);
+    for (const u of m.updates || []) Y.applyUpdate(this.doc, unb64(u), REMOTE);
+    this.since = Math.max(this.since ?? 0, m.since);
+    const after = this.text;
+    if (after.title !== before.title || after.content !== before.content) {
+      this.opts.onRemote?.({ ...after, sel: this._selAbs(selRel) });
+      // Cursors are stored relative to the text, so their positions moved with it.
+      this.opts.onPeers?.(this.peers);
+    }
+  }
+
+  _onPeers(peers) {
+    if (!this.joined || this.stopped) return;
+    this.peers = peers;
+    this.opts.onPeers?.(this.peers);
   }
 
   _selRel() {
