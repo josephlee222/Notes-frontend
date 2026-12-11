@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { getPref } from '../prefs';
+import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getPref, usePref } from '../prefs';
 import { Box, Button, Card, CardActionArea, CardContent, Fab, IconButton, InputBase, Stack, Typography } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
@@ -117,7 +117,39 @@ function firstImage(md) {
 // Material 3 assist chips for metadata: outlined, with an icon.
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
 
-export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption }) {
+// The lowercase text search looks through, built once per version of a note.
+const haystacks = new WeakMap();
+function searchText(n) {
+  let h = haystacks.get(n);
+  if (h == null) {
+    h = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
+    haystacks.set(n, h);
+  }
+  return h;
+}
+
+// What a card shows from a note's text, worked out once per version of the note (notes are replaced,
+// never changed in place, so the note object itself is the key).
+const parsed = new WeakMap();
+function cardParts(note, q, tickedToBottom) {
+  if (note.locked) return { img: null, lines: [], files: 0 };
+  let p = parsed.get(note);
+  if (!p || p.ticked !== tickedToBottom) {
+    p = { ticked: tickedToBottom, img: firstImage(note.content), files: attachmentsIn(note.content).length, short: null, long: null };
+    parsed.set(note, p);
+  }
+  // Searching shows lines near the first match, so it needs more of the note.
+  const key = q ? 'long' : 'short';
+  p[key] ||= previewLines(note.content, q ? 40 : 8, tickedToBottom);
+  return { img: p.img, files: p.files, lines: matchLines(p[key], q) };
+}
+
+/**
+ * A note in a list. Callbacks get the note as an argument (onClick(note), onLongPress(note),
+ * onSwipe(action, note), onToggleTask(offset, note)), so a list can pass the same functions to every
+ * card and a card only re-renders when its own note or state changes.
+ */
+export const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
   const openLo = (openLabel || '').toLowerCase();
   const cardLabels = (note.tags || [])
@@ -131,10 +163,8 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
   const theme = useTheme();
   const labelColors = useLabelPrefs().colors;
   const locked = note.locked;
-  const img = locked ? null : firstImage(note.content);
   // Previews keep the note's shape; while searching they start near the first matching line.
-  const lines = locked ? [] : matchLines(previewLines(note.content, q ? 40 : 8, getPref('tickedToBottom')), q);
-  const files = locked ? 0 : attachmentsIn(note.content).length;
+  const { img, lines, files } = cardParts(note, q, tickedToBottom);
   const canTick = !selecting && !!onToggleTask && note.permission !== 'view';
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
@@ -180,7 +210,7 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
     // Android also sends contextmenu during a long hold; only the first trigger of a press counts.
     if (longPressed.current) return;
     if (pressType.current !== 'mouse') longPressed.current = true;
-    onLongPress();
+    onLongPress(note);
   };
   const onPointerDown = (e) => {
     longPressed.current = false;
@@ -193,7 +223,7 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
       if (longPressed.current) return;
       longPressed.current = true;
       navigator.vibrate?.(15);
-      onLongPress();
+      onLongPress(note);
     }, 480);
   };
   useEffect(() => () => clearTimeout(pressTimer.current), []);
@@ -231,7 +261,7 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
       setDx(dir * (w + 40), true);
       if (el) el.style.opacity = '0';
       const done = () => {
-        onSwipe(dir > 0 ? 'pin' : 'archive');
+        onSwipe(dir > 0 ? 'pin' : 'archive', note);
         if (el) {
           el.style.opacity = '';
           setDx(0);
@@ -330,7 +360,7 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
         ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
       }}
     >
-      <CardActionArea onClick={onClick} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
+      <CardActionArea onClick={() => onClick(note)} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
         {img && (
           <Picture
             key={img}
@@ -387,13 +417,13 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
                         if (!canTick) return;
                         e.stopPropagation();
                         e.preventDefault();
-                        onToggleTask(l.offset);
+                        onToggleTask(l.offset, note);
                       }}
                       onKeyDown={(e) => {
                         if (canTick && (e.key === ' ' || e.key === 'Enter')) {
                           e.preventDefault();
                           e.stopPropagation();
-                          onToggleTask(l.offset);
+                          onToggleTask(l.offset, note);
                         }
                       }}
                       sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {} }}
@@ -475,7 +505,7 @@ export function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, se
     </Card>
     </Box>
   );
-}
+});
 
 // The raw error, for support, behind a link.
 function ErrorDetails({ text }) {
@@ -689,6 +719,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const fabRef = useRef(null);
   const nav = useNavigate();
   const [q, setQ] = useState('');
+  // Results follow the query a moment behind the field, so typing never waits for the cards to redraw.
+  const sq = useDeferredValue(q);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
@@ -746,7 +778,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (!notes) return [];
     // Blank notes only exist while being written; they're dropped when the editor closes.
     let list = notes.filter((n) => n.title || n.content || n.encrypted);
-    const s = q.trim().toLowerCase();
+    const s = sq.trim().toLowerCase();
     // Search looks everywhere, including the archive. Otherwise the archive has its own view.
     if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
     if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
@@ -759,11 +791,11 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
-      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
+      const hay = searchText(n);
       return terms.every((t) => hay.includes(t));
     });
-  }, [notes, q, tag, reminders, archiveView, sharedView, sort, filters]);
-  const filtering = !!q.trim() || hasFilters(filters);
+  }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
+  const filtering = !!sq.trim() || hasFilters(filters);
   // The filter row shows while searching: the field focused, a query typed or a filter set.
   const showFilters = !selecting && (filtering || searchFocus || filterMenu);
   const filterTree = useMemo(() => (showFilters ? buildLabelTree(notes || []) : { roots: [], byKey: new Map() }), [showFilters, notes]);
@@ -900,22 +932,45 @@ export default function NotesList({ pane = false, activeId = null }) {
     </>
   );
 
+  // The same functions go to every card, so memoised cards skip re-rendering; they call the latest
+  // handlers through a ref.
+  const latestActions = useRef(null);
+  useLayoutEffect(() => {
+    latestActions.current = {
+      click: (n) => (selecting ? toggleSel(n.id) : open(n)),
+      longPress: (n) => addSel(n.id),
+      swipe: (action, n) => onSwipe(n, action),
+      toggleTask: (offset, n) => updateNote(n.id, { content: toggleTask(n.content, offset) }),
+    };
+  });
+  const cardActions = useMemo(
+    () => ({
+      click: (n) => latestActions.current.click(n),
+      longPress: (n) => latestActions.current.longPress(n),
+      swipe: (a, n) => latestActions.current.swipe(a, n),
+      toggleTask: (o, n) => latestActions.current.toggleTask(o, n),
+    }),
+    [],
+  );
+  const [tickedToBottom] = usePref('tickedToBottom');
+
   const grid = (list) => (
     <Box sx={{ columnCount: pane ? 1 : { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
       {list.map((n) => (
         <NoteCard
           key={n.id}
           note={n}
-          q={q.trim()}
+          q={sq.trim()}
           archiveView={archiveView}
           openLabel={tag}
           selecting={selecting}
           selected={selected.has(n.id)}
           active={activeId === n.id}
-          onLongPress={() => addSel(n.id)}
-          onClick={() => (selecting ? toggleSel(n.id) : open(n))}
-          onSwipe={(a) => onSwipe(n, a)}
-          onToggleTask={(offset) => updateNote(n.id, { content: toggleTask(n.content, offset) })}
+          tickedToBottom={tickedToBottom}
+          onLongPress={cardActions.longPress}
+          onClick={cardActions.click}
+          onSwipe={cardActions.swipe}
+          onToggleTask={cardActions.toggleTask}
         />
       ))}
     </Box>
@@ -1044,7 +1099,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         {showFilters && (
           <SearchFilters value={filters} onChange={setFilters} tree={filterTree} labelColors={prefs.colors} labelSort={prefs.sort} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
-        {!tipSeen && mainView && !q && !selecting && !showFilters && filtered.length >= 3 && (
+        {!tipSeen && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
           <Card
             variant="outlined"
             role="note"
@@ -1062,7 +1117,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             </Button>
           </Card>
         )}
-        {notes && total > 0 && filtered.length === 0 && !q && hasFilters(filters) && (
+        {notes && total > 0 && filtered.length === 0 && !sq && hasFilters(filters) && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             No notes match these filters.{' '}
             <Button size="small" onClick={() => setFilters(NO_FILTERS)}>
@@ -1070,7 +1125,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             </Button>
           </Typography>
         )}
-        {notes && total > 0 && filtered.length === 0 && !q && !hasFilters(filters) && (
+        {notes && total > 0 && filtered.length === 0 && !sq && !hasFilters(filters) && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             {reminders
               ? 'No notes with reminders.'
@@ -1108,9 +1163,9 @@ export default function NotesList({ pane = false, activeId = null }) {
             <Typography variant="body2">Tap the + button to write your first note.</Typography>
           </Stack>
         )}
-        {notes && total > 0 && filtered.length === 0 && q && (
+        {notes && total > 0 && filtered.length === 0 && sq && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
-            No notes match “{q}”
+            No notes match “{sq}”
           </Typography>
         )}
         {pinned.length > 0 && (

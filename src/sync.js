@@ -27,6 +27,8 @@ export function onNotesChanged(fn) {
 export function emitNotesChanged() {
   changeListeners.forEach((l) => l());
 }
+// Notes changed by another tab of the app on this device.
+db.onExternalChange(emitNotesChanged);
 
 function toPayload(n) {
   return {

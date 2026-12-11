@@ -8,31 +8,128 @@ const dbPromise = openDB('cloud-notepad', 1, {
   },
 });
 
+// ---- In-memory copy of the notes store -------------------------------------------------------
+// The notes store is read once and then kept in memory: every write below goes to IndexedDB and
+// to this copy, so lists, the editor and sync read notes without a database round trip. `version`
+// goes up with every change, so lists derived from the notes are rebuilt only when something
+// changed (see derived()). Other tabs are told about writes over a BroadcastChannel and re-read
+// just those notes.
+
+let mirror = null; // Map id -> note, or null until loaded
+let loading = null;
+let gen = 0; // bumped when the copy is thrown away, so a read that was in flight is not kept
+let version = 0;
+let allCache = { v: -1, list: [] };
+
+function loadMirror() {
+  if (mirror) return Promise.resolve(mirror);
+  if (!loading) {
+    const g = gen;
+    loading = dbPromise
+      .then((db) => db.getAll('notes'))
+      .then((all) => {
+        if (g !== gen) return loadMirror();
+        mirror = new Map(all.map((n) => [n.id, n]));
+        version++;
+        return mirror;
+      });
+    loading.catch(() => (loading = null));
+  }
+  return loading;
+}
+
+function forget() {
+  gen++;
+  mirror = null;
+  loading = null;
+  version++;
+}
+
+/** Goes up whenever any note on this device changes. */
+export const notesVersion = () => version;
+
+/** A value computed from all notes, recomputed only after a change. */
+const derivedCache = new Map();
+export async function derived(key, compute) {
+  await loadMirror();
+  const hit = derivedCache.get(key);
+  if (hit && hit.v === version) return hit.value;
+  const value = compute(await getAllNotes());
+  derivedCache.set(key, { v: version, value });
+  return value;
+}
+
+// Tell other tabs which notes changed ('*' = all of them).
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cloud-notepad-notes') : null;
+const external = new Set();
+const announce = (ids) => channel?.postMessage(ids);
+/** fn() runs when another tab changed notes on this device. */
+export function onExternalChange(fn) {
+  external.add(fn);
+  return () => external.delete(fn);
+}
+if (channel) {
+  // Messages are gathered for a moment, so a sync that stores hundreds of notes in another tab
+  // costs this tab one read and one update.
+  let ids = null;
+  let all = false;
+  let timer = 0;
+  const apply = async () => {
+    timer = 0;
+    const list = [...(ids || [])];
+    const wipe = all;
+    ids = null;
+    all = false;
+    if (wipe) forget();
+    else if (mirror) {
+      const db = await dbPromise;
+      const m = mirror;
+      const tx = db.transaction('notes');
+      const got = await Promise.all(list.map((id) => tx.store.get(id)));
+      if (mirror !== m) return; // thrown away meanwhile; the next read loads it fresh
+      list.forEach((id, i) => (got[i] ? m.set(id, got[i]) : m.delete(id)));
+      version++;
+    }
+    external.forEach((fn) => fn());
+  };
+  channel.onmessage = ({ data }) => {
+    if (data === '*' || !Array.isArray(data)) all = true;
+    else data.forEach((id) => (ids ||= new Set()).add(id));
+    timer ||= setTimeout(apply, 60);
+  };
+}
+
 export async function getAllNotes() {
-  const db = await dbPromise;
-  return db.getAll('notes');
+  const m = await loadMirror();
+  if (allCache.v !== version) allCache = { v: version, list: [...m.values()] };
+  return allCache.list;
 }
 
 export async function getNote(id) {
-  const db = await dbPromise;
-  return db.get('notes', id);
+  return (await loadMirror()).get(id);
 }
 
 export async function putNote(note) {
+  await loadMirror();
   const db = await dbPromise;
   await db.put('notes', note);
+  mirror?.set(note.id, note);
+  version++;
+  announce([note.id]);
   return note;
 }
 
 export async function deleteNoteLocal(id) {
+  await loadMirror();
   const db = await dbPromise;
   await db.delete('notes', id);
+  mirror?.delete(id);
+  version++;
+  announce([id]);
 }
 
 export async function getDirtyNotes() {
-  const db = await dbPromise;
-  const all = await db.getAll('notes');
-  return all.filter((n) => n.dirty);
+  return (await getAllNotes()).filter((n) => n.dirty);
 }
 
 export async function getMeta(key) {
@@ -49,6 +146,9 @@ export async function clearAll() {
   const db = await dbPromise;
   await db.clear('notes');
   await db.clear('meta');
+  forget();
+  mirror = new Map();
+  announce('*');
 }
 
 // Drop everything except unsynced edits and forget the sync bookmark, so the next sync downloads the
@@ -61,4 +161,6 @@ export async function rebuildKeepingUnsynced() {
   await tx.objectStore('meta').delete('since');
   await tx.objectStore('meta').delete('trashBackfilled');
   await tx.done;
+  forget();
+  announce('*');
 }
