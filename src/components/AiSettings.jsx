@@ -78,6 +78,12 @@ const TOOL_TEXT = {
   ui_open_note: 'Opened a note',
   ui_list_notes: 'Showed more notes',
   ui_toggle_task: 'Ticked a checklist item',
+  ui_set_task_due: 'Changed a due date',
+  ui_add_task: 'Added a task',
+  ui_agenda: 'Looked at another week',
+  ui_set_reminder: 'Changed a reminder',
+  list_tasks: 'Listed tasks',
+  agenda: 'Looked at the agenda',
 };
 const OUTCOME = { denied: 'not allowed', limited: 'rate limited', error: 'failed', confirm: 'asked to confirm' };
 

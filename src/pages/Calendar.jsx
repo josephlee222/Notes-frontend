@@ -12,18 +12,37 @@ import { collectTasks, plainText, setDone } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { useShell } from '../components/shell';
 import Page from '../components/Page';
+import { useSearchParams } from 'react-router-dom';
 
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const sameDay = (a, b) => dayKey(a) === dayKey(b);
 
+function linkedDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getMonth() === Number(m[2]) - 1 ? d : null; // rejects 2026-02-31
+}
+
 export default function Calendar() {
   const notes = useNotes();
   const { toast } = useShell();
-  const [month, setMonth] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-  const [day, setDay] = useState(() => new Date());
+  // /calendar?date=YYYY-MM-DD (from an AI app's agenda card, or any link) opens on that day.
+  const [params] = useSearchParams();
+  const [start] = useState(() => linkedDay(params.get('date')) || new Date());
+  const [month, setMonth] = useState(() => new Date(start.getFullYear(), start.getMonth(), 1));
+  const [day, setDay] = useState(start);
+  // A new link while the calendar is already open moves it too.
+  const linked = params.get('date');
+  const [seen, setSeen] = useState(linked);
+  if (linked !== seen) {
+    setSeen(linked);
+    const d = linkedDay(linked);
+    if (d) {
+      setDay(d);
+      setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    }
+  }
   const [by, setBy] = useState('updated_at');
   // Tablets and up: taller cells that name what's on each day. Wide windows: the month fills
   // the height and the chosen day sits in a panel beside it instead of below.

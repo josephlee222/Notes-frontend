@@ -131,7 +131,7 @@ export function CardsSetting({ s, setS, online, toast }) {
         <Stack spacing={1} sx={{ pt: 0.5 }}>
           <CardsPreview />
           <Typography variant="body2" color="text.secondary">
-            Notes and search results show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.
+            Notes, search results, tasks and your agenda show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.
           </Typography>
         </Stack>
       </Collapse>
@@ -186,7 +186,7 @@ export function GrantCards({ grant, online, toast, onChange }) {
       <ListItemButton onClick={toggle} disabled={busy || !online} sx={{ px: 3, minHeight: 64 }}>
         <ListItemText
           primary="Show interactive cards"
-          secondary={grant.ui_capable == null ? "It hasn't said yet whether it can show cards" : on ? 'Notes and search results show as cards' : 'Text only'}
+          secondary={grant.ui_capable == null ? "It hasn't said yet whether it can show cards" : on ? 'Notes, tasks and agenda show as cards' : 'Text only'}
         />
         <Switch edge="end" checked={on} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Show interactive cards' } }} />
       </ListItemButton>
