@@ -35,9 +35,9 @@ export function useAfterTransition() {
   return done;
 }
 
-/** Hold the page transition while `waiting` (the page's data isn't on screen yet), up to 300 ms. */
-export function useTransitionHold(waiting) {
-  useLayoutEffect(() => (waiting ? holdTransition() : undefined), [waiting]);
+/** Hold the page transition while `waiting` (the page's data isn't on screen yet), up to `max` ms (300 by default). */
+export function useTransitionHold(waiting, max) {
+  useLayoutEffect(() => (waiting ? holdTransition(max) : undefined), [waiting, max]);
 }
 
 /** Children mount the first time `open` is true and then stay, so their exit animation can play. */

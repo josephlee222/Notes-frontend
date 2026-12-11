@@ -1,4 +1,5 @@
-import JSZip from 'jszip';
+// The zip library is only needed when exporting or importing, so it is loaded then.
+const loadZip = () => import('jszip').then((m) => m.default);
 import { addLabel, allNotes, createNote, dedupeLabels } from './notes';
 import { decryptNote, getDek } from './lock';
 
@@ -33,6 +34,7 @@ export async function exportNotes() {
       notes.push({ ...n, ...(await decryptNote(n.encrypted)) });
     } else notes.push(n);
   }
+  const JSZip = await loadZip();
   const zip = new JSZip();
   const used = new Set();
   for (const n of notes) {
@@ -116,7 +118,7 @@ export async function importFiles(files) {
   let count = 0;
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
-      const zip = await JSZip.loadAsync(f);
+      const zip = await (await loadZip()).loadAsync(f);
       for (const entry of Object.values(zip.files)) {
         if (entry.dir || !/\.(md|markdown|txt)$/i.test(entry.name) || entry.name.startsWith('__MACOSX')) continue;
         const parts = entry.name.split('/');
