@@ -50,7 +50,10 @@ if (typeof window !== 'undefined') {
       const which = t === document ? 'window' : t.matches?.('#page-scroll [data-page-body]') ? 'page' : null;
       if (!which) return;
       const y = which === 'window' ? window.scrollY : t.scrollTop;
-      scrolls.set(current.key, { ...scrolls.get(current.key), [which]: y });
+      const prev = scrolls.get(current.key);
+      scrolls.delete(current.key); // re-insert so the map stays in visit order
+      scrolls.set(current.key, { ...prev, [which]: y });
+      if (scrolls.size > 100) scrolls.delete(scrolls.keys().next().value); // forget the oldest entries
     },
     { capture: true, passive: true },
   );
@@ -63,10 +66,20 @@ function restoreScroll(key) {
   if (s.page != null && body) body.scrollTop = s.page;
 }
 
+function startAtTop() {
+  if (window.scrollY) window.scrollTo(0, 0);
+  const body = pageBody();
+  if (body?.scrollTop) body.scrollTop = 0;
+}
+
 /** Called by the shell once a new route has been committed to the DOM (from a layout effect). */
 export function notifyLocationChanged(pop = false) {
+  const from = current.path;
   current = here();
   if (pop) restoreScroll(current.key);
+  // A new page starts at the top; without this a note opened from a scrolled list kept the list's
+  // offset (or the bottom, when the note is shorter). In the split layout the list keeps its place.
+  else if (current.path !== from && !isSplit(current.path) && !isSplit(from)) startAtTop();
   const r = pendingLocation;
   pendingLocation = null;
   r?.();

@@ -94,13 +94,13 @@ const out = { engine, profile };
   const f = await page.evaluate(() => __perf.stopFrames());
   out.editorTyping = { p50: r(pct(k, 0.5)), p95: r(pct(k, 0.95)), max: r(Math.max(...k)), maxFrameIncludingSave: r(f.max), ...b };
 }
-// 5. Memory after opening and closing 15 notes. Clicks go through page.evaluate: Playwright locator
-// handles would keep old DOM alive and fake a leak.
+// 5. Memory after opening and closing 15 notes. Clicks and waits go through page.evaluate and boolean
+// waitForFunction: an element handle (locator, waitForSelector) would keep old DOM alive and fake a leak.
 if (cdp && !process.env.SKIP_MEM) {
   await cpu(1);
-  await page.goto(BASE + '/');
-  await page.waitForSelector('.MuiCard-root');
-  await page.waitForTimeout(2000);
+  await page.goto(BASE + '/'); // a fresh page, so no element handle from the steps above is kept
+  await page.waitForFunction(() => !!document.querySelector('.MuiCard-root'));
+  await page.waitForTimeout(5000);
   const heap = async () => {
     await cdp.send('HeapProfiler.enable');
     await cdp.send('HeapProfiler.collectGarbage');
@@ -111,7 +111,7 @@ if (cdp && !process.env.SKIP_MEM) {
   const before = await heap();
   for (let i = 0; i < 15; i++) {
     await page.evaluate(([sel, n]) => document.querySelectorAll(sel)[n]?.click(), [CARD_OPEN, 4 + i]);
-    await page.waitForSelector('textarea');
+    await page.waitForFunction(() => location.pathname.startsWith('/note/'));
     await page.waitForTimeout(500);
     await page.goBack();
     await page.waitForTimeout(700);

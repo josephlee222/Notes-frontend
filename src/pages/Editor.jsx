@@ -82,6 +82,7 @@ import { LiveSession } from '../live';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
+import GrowTextarea, { GROW_SX } from '../components/GrowTextarea';
 import ChecklistEditor, { isChecklist, itemForLine } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
@@ -96,6 +97,13 @@ import Page from '../components/Page';
 
 // Live-editing state updater that keeps the previous value when nothing visible changed (the server's
 // last-seen times move on every exchange), so an unchanged session doesn't re-render the editor.
+// Lower-case text per note object (notes are replaced, never edited in place), for backlink search.
+const lowered = new WeakMap();
+const lowerContent = (n) => {
+  let c = lowered.get(n);
+  if (c === undefined) lowered.set(n, (c = n.content.toLowerCase()));
+  return c;
+};
 const liveKey = (v) => JSON.stringify(v, (k, x) => (k === 'seen_at' ? undefined : x));
 const sameOr = (next) => (prev) => (prev.length === next.length && liveKey(prev) === liveKey(next) ? prev : next);
 
@@ -575,15 +583,17 @@ export default function Editor() {
     const to = `/note/${target.id}${pane ? location.search : ''}`;
     motionNav.go(to, pane ? 'pane-switch' : 'forward', { state: { note: target, isNew } });
   };
-  const backlinks = (() => {
-    if (!others || note?.encrypted) return [];
+  // Worked out again only when the title or the other notes change, not on every keystroke in the text.
+  const encrypted = !!note?.encrypted;
+  const backlinks = useMemo(() => {
+    if (!others || encrypted) return [];
     const t = (title || '').trim().toLowerCase();
     return others.filter((n) => {
       if (n.id === id || n.encrypted || !n.content) return false;
-      const c = n.content.toLowerCase();
+      const c = lowerContent(n);
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
-  })();
+  }, [others, encrypted, title, id]);
   const updateSuggest = (value, caret) => {
     const before = value.slice(0, caret);
     const m = /\[\[([^\]\n|]{0,40})$/.exec(before);
@@ -1109,7 +1119,7 @@ export default function Editor() {
                 inputRef={titleRef}
                 placeholder="Title"
                 value={title}
-                multiline
+                inputComponent={GrowTextarea}
                 onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -1117,8 +1127,8 @@ export default function Editor() {
                     (textRef.current || document.querySelector('[aria-label="Checklist"] textarea'))?.focus();
                   }
                 }}
-                sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere' }}
-                inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next' }}
+                sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
+                inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next', minRows: 1 }}
               />
               </Box>
               {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}

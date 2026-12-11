@@ -1,6 +1,7 @@
 import { forwardRef, memo } from 'react';
 import { Box, InputBase } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import GrowTextarea, { GROW_SX } from './GrowTextarea';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
@@ -61,59 +62,54 @@ function inline(text, key) {
   return out;
 }
 
+// One line of the styled copy. Lines are memoised, so a keystroke re-renders only the line it changed.
+const MirrorLine = memo(function MirrorLine({ line, n, fence, nl }) {
+  if (/^\s*(```|~~~)/.test(line)) return <span className="md-dim">{line + nl}</span>;
+  if (fence) return <span className="md-code-line">{line + nl}</span>;
+  let m = /^(#{1,6}\s+)(.*)$/.exec(line);
+  if (m)
+    return (
+      <span>
+        <span className="md-hash">{m[1]}</span>
+        <span className={`md-heading md-h${Math.min(m[1].trim().length, 3)}`}>{m[2]}</span>
+        {nl}
+      </span>
+    );
+  if (/^\s*\|/.test(line)) {
+    return (
+      <span>
+        {line.split(/(\|)/).map((p, i) => (p === '|' || /^[\s:-]+$/.test(p) ? <span key={i} className="md-dim">{p}</span> : p))}
+        {nl}
+      </span>
+    );
+  }
+  m = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|\s*>\s?)(.*)$/.exec(line);
+  if (m) {
+    const done = /\[[xX]\]/.test(m[1]);
+    return (
+      <span>
+        <span className="md-marker">{m[1]}</span>
+        <span className={done ? 'md-done' : undefined}>{inline(m[2], n)}</span>
+        {nl}
+      </span>
+    );
+  }
+  return (
+    <span>
+      {inline(line, n)}
+      {nl}
+    </span>
+  );
+});
+
 const Mirror = memo(function Mirror({ value }) {
   const lines = value.split('\n');
   let fence = false;
   return lines.map((line, n) => {
-    const nl = n < lines.length - 1 ? '\n' : '';
-    if (/^\s*(```|~~~)/.test(line)) {
-      fence = !fence;
-      return (
-        <span key={n} className="md-dim">
-          {line + nl}
-        </span>
-      );
-    }
-    if (fence)
-      return (
-        <span key={n} className="md-code-line">
-          {line + nl}
-        </span>
-      );
-    let m = /^(#{1,6}\s+)(.*)$/.exec(line);
-    if (m)
-      return (
-        <span key={n}>
-          <span className="md-hash">{m[1]}</span>
-          <span className={`md-heading md-h${Math.min(m[1].trim().length, 3)}`}>{m[2]}</span>
-          {nl}
-        </span>
-      );
-    if (/^\s*\|/.test(line)) {
-      return (
-        <span key={n}>
-          {line.split(/(\|)/).map((p, i) => (p === '|' || /^[\s:-]+$/.test(p) ? <span key={i} className="md-dim">{p}</span> : p))}
-          {nl}
-        </span>
-      );
-    }
-    m = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|\s*>\s?)(.*)$/.exec(line);
-    if (m) {
-      const done = /\[[xX]\]/.test(m[1]);
-      return (
-        <span key={n}>
-          <span className="md-marker">{m[1]}</span>
-          <span className={done ? 'md-done' : undefined}>{inline(m[2], n)}</span>
-          {nl}
-        </span>
-      );
-    }
-    return (
-      <span key={n}>
-        {inline(line, n)}
-        {nl}
-      </span>
-    );
+    const opens = /^\s*(```|~~~)/.test(line);
+    const inFence = fence;
+    if (opens) fence = !fence;
+    return <MirrorLine key={n} line={line} n={n} fence={inFence && !opens} nl={n < lines.length - 1 ? '\n' : ''} />;
   });
 });
 
@@ -185,7 +181,7 @@ export const flashSx = {
   '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
 };
 
-const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, ...props }, ref) {
+const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, minRows, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
   const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
@@ -237,9 +233,10 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         {...props}
         inputRef={ref}
         value={value}
-        multiline
+        inputComponent={GrowTextarea}
+        inputProps={{ ...props.inputProps, minRows }}
         sx={[
-          { ...text, alignItems: 'flex-start', width: '100%', p: 0, pt: '4px', pb: '5px' },
+          { ...text, alignItems: 'flex-start', width: '100%', p: 0, pt: '4px', pb: '5px', '& textarea': GROW_SX },
           on && {
             '& textarea': { color: 'transparent', caretColor: (t) => t.palette.text.primary, WebkitTextFillColor: 'transparent' },
             '& textarea::placeholder': { WebkitTextFillColor: 'currentColor', color: 'text.secondary', opacity: 0.7 },

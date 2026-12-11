@@ -112,12 +112,10 @@ async function runSync() {
     const since = backfilled ? await db.getMeta('since') : null;
     const res = await Api.listNotes(since);
     guard();
-    for (const remote of res?.notes || []) {
-      const local = await db.getNote(remote.id);
-      if (local?.dirty) continue;
-      guard();
-      await storeRemote(remote);
-    }
+    // All changes from the server in one transaction (a first sync of a few hundred notes used to
+    // take two per note). Notes with unsent edits here are skipped: they're sent next time and merged.
+    guard();
+    await db.storeRemoteNotes(res?.notes || [], (remote) => withBase({ ...remote, dirty: false }));
     guard();
     if (res?.server_time) await db.setMeta('since', res.server_time);
     if (!backfilled) await db.setMeta('trashBackfilled', true);

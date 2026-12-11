@@ -36,8 +36,9 @@ const INDENT = 14;
 const FIND_FROM = 12;
 const tagLink = (path) => `/?tag=${encodeURIComponent(path)}`;
 
-export function ColorDot({ color, size = 10 }) {
-  return <Box component="span" sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, display: 'inline-block', flexShrink: 0 }} />;
+// Passes className on, so a Chip's icon spacing (.MuiChip-icon) applies when the dot is its icon.
+export function ColorDot({ color, size = 10, className }) {
+  return <Box component="span" className={className} sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, display: 'inline-block', flexShrink: 0 }} />;
 }
 
 // Pin and colour, from a long-press or right-click on a label, and in Edit labels.
