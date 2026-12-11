@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 
-const dist = path.resolve(process.argv[2] || 'dist');
+const dist = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) || 'dist');
 const budget = JSON.parse(fs.readFileSync(new URL('./budget.json', import.meta.url)));
 const read = (f) => fs.readFileSync(path.join(dist, f));
 const gz = (f) => zlib.gzipSync(read(f), { level: 9 }).length;

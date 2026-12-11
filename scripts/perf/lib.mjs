@@ -44,7 +44,8 @@ export async function login(page, user = USERS.ana) {
   await page.locator('input[autocomplete=username]').fill(user);
   await page.locator('input[type=password]').first().fill(PASSWORD);
   await page.getByRole('button', { name: /^sign in$/i }).click();
-  await page.waitForSelector('.MuiCard-root', { timeout: 60000 });
+  // Waits for a boolean, not an element: a handle to an element would keep that DOM alive in memory checks.
+  await page.waitForFunction(() => !!document.querySelector('.MuiCard-root'), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
 }
 
