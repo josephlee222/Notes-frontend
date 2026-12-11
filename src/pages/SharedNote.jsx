@@ -42,7 +42,7 @@ export default function SharedNote() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
               {note.author_name ? `By ${note.author_name} · ` : ''}Updated {dateTime(note.updated_at)}
             </Typography>
-            <Markdown>{note.content}</Markdown>
+            <Markdown imageSizes={note.image_sizes}>{note.content}</Markdown>
           </>
         )}
       </Box>

@@ -1,5 +1,6 @@
 import { API_BASE, MAX_UPLOAD_MB } from './config';
 import { sessionSignal } from './session';
+import { rememberSize } from './media';
 
 const TOKEN_KEY = 'notes.token';
 
@@ -160,8 +161,10 @@ export const Api = {
         } catch {
           /* not JSON */
         }
-        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-        else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? 'Your storage is full' : `Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
+        if (xhr.status >= 200 && xhr.status < 300) {
+          rememberSize(data?.url, data?.width, data?.height); // so the new picture holds its space at once
+          resolve(data);
+        } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? 'Your storage is full' : `Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
         else {
           if (xhr.status === 401 && token) verifySession();
           reject(new ApiError(data?.error || `Upload failed (${xhr.status})`, xhr.status));

@@ -1083,7 +1083,7 @@ export default function Editor() {
                 {title || 'Untitled'}
               </Typography>
               {content ? (
-                <Markdown onToggleTask={onToggleTask} onWikiLink={openWiki} wikiExists={(t) => !!findByTitle(t)}>
+                <Markdown imageSizes={note?.image_sizes} onToggleTask={onToggleTask} onWikiLink={openWiki} wikiExists={(t) => !!findByTitle(t)}>
                   {content}
                 </Markdown>
               ) : (

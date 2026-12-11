@@ -596,6 +596,7 @@ function NotePage({ username, slug, noteId }) {
           {/* A note's own headings stay smaller than its title. */}
           <Box sx={{ '&& h1': { fontSize: '1.5rem' }, '&& h2': { fontSize: '1.3rem' }, '&& h3': { fontSize: '1.15rem' } }}>
           <Markdown
+            imageSizes={note.image_sizes}
             wikiExists={(t) => !!find(t)}
             onWikiLink={(t) => {
               const n = find(t);

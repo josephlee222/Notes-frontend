@@ -1,0 +1,29 @@
+/*
+ * Pictures that hold their space while they load (see Picture.jsx): a quiet tonal placeholder in the
+ * picture's own shape, then the picture fades in over it. Already-loaded pictures show at once.
+ */
+.pic {
+  display: block;
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  background-color: rgba(128, 128, 128, 0.14);
+  transition: background-color var(--dur-medium2) var(--ease-standard);
+}
+.pic[data-loaded] { background-color: transparent; }
+.pic > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-medium2) var(--ease-standard-decelerate);
+}
+.pic > img[data-loaded] { opacity: 1; }
+.pic > img.pic-instant, .pic:has(> img.pic-instant) { transition: none; }
+/* Size not known yet: the picture sizes itself as it always has. */
+.pic--auto { width: fit-content; }
+.pic--auto > img { width: auto; height: auto; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .pic, .pic > img { transition: none; }
+}
