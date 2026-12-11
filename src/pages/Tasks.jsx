@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   ButtonBase,
@@ -28,6 +28,7 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useNavigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
+import { useProgressiveCount } from '../components/masonryLayout';
 import { DUR, EASE, chevronTransition, transition, useMotionNav } from '../motion';
 import { useShell } from '../components/shell';
 import { noteColor } from '../notes';
@@ -80,7 +81,8 @@ function pickDate(initial, onPick) {
   }
 }
 
-function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
+// Memoised: handlers are stable (see `handlers` in Tasks), so ticking one task re-renders one row.
+const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested, index }) {
   const theme = useTheme();
   const [menu, setMenu] = useState(null);
   const done = task.done || leaving;
@@ -90,6 +92,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
   return (
     <Box
       data-task-row=""
+      data-masonry-index={index}
       sx={{
         display: 'flex',
         alignItems: 'flex-start',
@@ -204,7 +207,7 @@ function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested }) {
       </Menu>
     </Box>
   );
-}
+});
 
 export default function Tasks() {
   const notes = useNotes();
@@ -276,6 +279,30 @@ export default function Tasks() {
     setDueNew(null);
     inputRef.current?.focus();
   };
+
+  // Stable handlers for the memoised rows; they call the latest versions above.
+  const latest = useRef(null);
+  useLayoutEffect(() => {
+    latest.current = { toggle, openNote, changeDue, rename: (task) => setRenaming({ task, value: task.text }) };
+  });
+  const handlers = useMemo(
+    () => ({
+      onToggle: (...a) => latest.current.toggle(...a),
+      onOpen: (...a) => latest.current.openNote(...a),
+      onDue: (...a) => latest.current.changeDue(...a),
+      onRename: (...a) => latest.current.rename(...a),
+    }),
+    [],
+  );
+  // Long lists draw the first rows at once and the rest while the browser is idle.
+  const [shown, listRef] = useProgressiveCount(open.length, { initial: 30, step: 60 });
+  const visible = [];
+  for (let left = shown, start = 0, i = 0; i < groups.length && left > 0; i++) {
+    const items = groups[i].items.slice(0, left);
+    visible.push({ ...groups[i], items, start, total: groups[i].items.length });
+    left -= items.length;
+    start += items.length;
+  }
 
   const header = (label, count, color) => (
     <Typography variant="subtitle2" sx={{ px: 1.5, pt: 2.5, pb: 0.5, fontWeight: 600, color: color || 'text.secondary', display: 'flex', gap: 1 }}>
@@ -378,18 +405,20 @@ export default function Tasks() {
           </Stack>
         )}
 
-        {groups.map((g) => (
-          <Box key={g.k} component="section" aria-label={g.label}>
-            {header(g.label, g.items.length, g.k === 'overdue' ? 'error.main' : g.k === 'today' ? 'text.primary' : undefined)}
-            {g.items.map((t, i) => {
-              const prev = g.items[i - 1];
-              const nested = !!prev && t.parentLine != null && prev.note.id === t.note.id && (prev.line === t.parentLine || (prev.parentLine === t.parentLine && t.indent === prev.indent && i > 0 && g.items[i - 1].parentLine != null));
-              return <TaskRow key={t.key} task={t} nested={nested} onToggle={toggle} onOpen={openNote} onDue={changeDue} onRename={(task) => setRenaming({ task, value: task.text })} leaving={!!leaving[t.key]} />;
-            })}
-          </Box>
-        ))}
+        <Box ref={listRef}>
+          {visible.map((g) => (
+            <Box key={g.k} component="section" aria-label={g.label}>
+              {header(g.label, g.total, g.k === 'overdue' ? 'error.main' : g.k === 'today' ? 'text.primary' : undefined)}
+              {g.items.map((t, i) => {
+                const prev = g.items[i - 1];
+                const nested = !!prev && t.parentLine != null && prev.note.id === t.note.id && (prev.line === t.parentLine || (prev.parentLine === t.parentLine && t.indent === prev.indent && i > 0 && g.items[i - 1].parentLine != null));
+                return <TaskRow key={t.key} index={g.start + i} task={t} nested={nested} {...handlers} leaving={!!leaving[t.key]} />;
+              })}
+            </Box>
+          ))}
+        </Box>
 
-        {done.length > 0 && (
+        {done.length > 0 && shown >= open.length && (
           <Box component="section" aria-label="Completed" sx={{ mt: 1 }}>
             <ButtonBase onClick={() => setShowDone(!showDone)} aria-expanded={showDone} sx={{ width: '100%', justifyContent: 'flex-start', borderRadius: '12px', pr: 1 }}>
               {header('Completed', done.length)}
@@ -401,7 +430,7 @@ export default function Tasks() {
                 .sort((a, b) => (b.note.updated_at || '').localeCompare(a.note.updated_at || ''))
                 .slice(0, 200)
                 .map((t) => (
-                  <TaskRow key={t.key} task={t} onToggle={toggle} onOpen={openNote} onDue={changeDue} onRename={(task) => setRenaming({ task, value: task.text })} />
+                  <TaskRow key={t.key} task={t} {...handlers} />
                 ))}
             </Collapse>
           </Box>
