@@ -368,6 +368,17 @@ export default function Editor() {
   };
 
   const readOnly = note?.permission === 'view';
+  // Opened from an AI app: say so once, point at History (every AI edit saves a version), then tidy the
+  // address so a reload or a shared link doesn't say it again.
+  const fromAi = useRef(new URLSearchParams(loc.search).get('from') === 'ai');
+  useEffect(() => {
+    if (!fromAi.current || !note) return;
+    fromAi.current = false;
+    const canUndo = !readOnly && !note.locked;
+    toast('Opened from your AI app', canUndo ? { label: 'History', onClick: () => setDialog('history') } : undefined);
+    window.history.replaceState(window.history.state, '', loc.pathname); // the router needn't re-render for this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note]);
   const isOwner = !note?.permission || note.permission === 'owner';
   const shared = !!note && (note.collaborator_count > 0 || !isOwner);
 
@@ -679,7 +690,9 @@ export default function Editor() {
   }, [preview]);
 
   // Opened from Tasks: go to the task's line, put the caret there and highlight it briefly.
-  const pendingLine = useRef(loc.state?.focusLine ?? null);
+  // Opened from an AI app's card: /note/<id>?from=ai&line=<n> goes to the line the AI changed.
+  const linkLine = /^\d+$/.test(new URLSearchParams(loc.search).get('line') || '') ? Number(new URLSearchParams(loc.search).get('line')) : null;
+  const pendingLine = useRef(loc.state?.focusLine ?? linkLine);
   const [flash, setFlash] = useState(null);
   const [focusItem, setFocusItem] = useState(null);
   const checklistNow = !preview && !textMode && isChecklist(content);

@@ -32,6 +32,7 @@ import TopBar from '../components/TopBar';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatBytes, dateTime } from '../format';
+import { AdminCards } from '../components/AiCards';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
 const BAR = { light: '#c77700', dark: '#c98500' };
@@ -314,6 +315,16 @@ function McpCard() {
       setBusy(false);
     }
   };
+  const setCards = async (mode) => {
+    const before = m;
+    setM({ ...m, cards: { ...m.cards, mode } }); // the toggle moves at once; put it back if saving fails
+    try {
+      setM(await Api.setAdminCards(mode));
+    } catch (e) {
+      setM(before);
+      setErr(e.message);
+    }
+  };
   const disconnect = async () => {
     const u = ask;
     setAsk(null);
@@ -372,6 +383,7 @@ function McpCard() {
             </Stack>
             </>
           )}
+          <AdminCards cards={m.cards} disabled={!m.enabled} onMode={setCards} />
           {m.tools_24h?.length > 0 && (
             <Box sx={{ mt: 1.5 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Tools</Typography>

@@ -35,6 +35,7 @@ import { useNotes } from '../hooks';
 import { collectLabels } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
+import { CardsBadge, CardsSetting, GrantCards, clientText, rememberCardsAvailable } from './AiCards';
 
 export const SCOPE_LABEL = { 'notes:read': 'Read', 'notes:write': 'Edit', 'notes:trash': 'Trash', 'notes:share': 'Share' };
 const SCOPE_TEXT = {
@@ -71,6 +72,12 @@ const TOOL_TEXT = {
   share_note: 'Shared a note',
   unshare_note: 'Stopped sharing a note',
   read_resource: 'Read notes',
+  get_notes: 'Read notes',
+  find_note: 'Looked up a note',
+  // Things done from an interactive card in the app.
+  ui_open_note: 'Opened a note',
+  ui_list_notes: 'Showed more notes',
+  ui_toggle_task: 'Ticked a checklist item',
 };
 const OUTCOME = { denied: 'not allowed', limited: 'rate limited', error: 'failed', confirm: 'asked to confirm' };
 
@@ -215,7 +222,10 @@ function useAi(open, online) {
     if (!navigator.onLine) return setError('Connect to the internet to manage AI apps.');
     setError('');
     Api.aiSettings()
-      .then(setS)
+      .then((r) => {
+        rememberCardsAvailable(r.views_available);
+        setS(r);
+      })
       .catch((e) => setError(e.message));
   }, [open, online]);
   return [s, setS, error];
@@ -244,12 +254,15 @@ export function AiSetup({ open, online, toast }) {
         Let AI assistants like Claude search, read and write your notes through the Model Context Protocol (MCP). You approve each app and choose what it can do.
       </Typography>
       {!s.globally_enabled && <Alert severity="warning">AI app access is turned off on this server by an admin.</Alert>}
+      {/* In a Box: Stack zeroes its children's margins, which would undo the full-bleed row. */}
+      <Box>
       <List disablePadding sx={{ mx: -3 }}>
         <ListItemButton onClick={toggle} disabled={busy || !online || !s.globally_enabled} sx={{ px: 3, minHeight: 64 }}>
           <ListItemText primary="Allow AI apps" secondary={s.enabled ? 'Connected apps can use your notes' : 'Off: connected apps are blocked'} />
           <Switch edge="end" checked={s.enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Allow AI apps' } }} />
         </ListItemButton>
       </List>
+      </Box>
       {!s.enabled && s.globally_enabled && (
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
           Turn on Allow AI apps first, then connect an app with the steps below.
@@ -279,6 +292,7 @@ export function AiSetup({ open, online, toast }) {
         </Typography>
       </Box>
       </Stack>
+      <CardsSetting s={s} setS={setS} online={online} toast={toast} />
       <Typography variant="body2" color="text.secondary">
         Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.
       </Typography>
@@ -318,9 +332,20 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
             <SmartToyOutlined />
           </ListItemIcon>
           <ListItemText
-            primary={a.name}
+            primary={
+              <>
+                {a.name}
+                <CardsBadge grant={a} />
+              </>
+            }
             secondary={
               <>
+                {clientText(a) && (
+                  <>
+                    {clientText(a)}
+                    <br />
+                  </>
+                )}
                 Connected {dateOnly(a.created_at)} · used {ago(a.last_used_at)}
                 <br />
                 {a.label_limit?.length > 0 && (
@@ -390,6 +415,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
         <Typography variant="body2" color="text.secondary">
           {pat ? 'Created' : 'Connected'} {dateTime(grant.created_at)} · last used {ago(grant.last_used_at)}
           {grant.expires_at ? ` · expires ${dateOnly(grant.expires_at)}` : ''}
+          {clientText(grant) ? ` · ${clientText(grant)}` : ''}
         </Typography>
       </Box>
       <Box>
@@ -405,6 +431,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
           <Button size="small" onClick={() => setEditLimit(limit || [])} disabled={!online}>Change</Button>
         </Box>
       </Box>
+      <GrantCards grant={grant} online={online} toast={toast} />
       <Dialog open={!!editLimit} onClose={() => setEditLimit(null)} fullWidth maxWidth="xs">
         <DialogTitle>Notes {grant.name} can see</DialogTitle>
         <DialogContent>
@@ -433,7 +460,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
                 }
               >
                 <ListItemText
-                  primary={(TOOL_TEXT[r.tool] || r.tool) + (r.count > 1 && r.kind !== 'read' ? ` (${r.count})` : '') + (OUTCOME[r.outcome] ? ` · ${OUTCOME[r.outcome]}` : '')}
+                  primary={(TOOL_TEXT[r.tool] || r.tool) + (r.count > 1 && r.kind !== 'read' ? ` (${r.count})` : '') + (r.from_card ? ' · from a card' : '') + (OUTCOME[r.outcome] ? ` · ${OUTCOME[r.outcome]}` : '')}
                   secondary={dateTime(r.created_at) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
                   slotProps={{ primary: { sx: { color: r.outcome === 'ok' ? 'text.primary' : 'text.secondary' } } }}
                 />
@@ -505,6 +532,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
       {!tokens && !error && <Skeleton variant="rounded" height={80} />}
       {tokens && !tokens.length && <Typography color="text.secondary">No access tokens.</Typography>}
       {tokens && tokens.length > 0 && (
+        <Box>
         <List sx={{ mx: -3 }}>
           {tokens.map((t) => (
             <ListItemButton key={t.id} onClick={() => onOpen(t)} sx={{ px: 3, alignItems: 'flex-start' }}>
@@ -532,6 +560,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
             </ListItemButton>
           ))}
         </List>
+        </Box>
       )}
 
       <Dialog open={create} onClose={() => setCreate(false)} fullWidth maxWidth="xs">
