@@ -53,7 +53,7 @@ import { useAuth } from '../AuthContext';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
-import { API_BASE } from '../config';
+import { API_ORIGIN } from '../config';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import { AccessTokens, AiSetup, AppDetail, ConnectedApps } from '../components/AiSettings';
 import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
@@ -549,7 +549,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
         </Dialog>
 
         <Typography variant="caption" color="text.disabled" align="center" sx={{ display: 'block', mt: 3 }}>
-          Cloud Notepad · API {API_BASE}
+          Cloud Notepad · API {API_ORIGIN}
         </Typography>
       </Box>
     </Page>

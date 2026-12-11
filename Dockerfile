@@ -3,13 +3,18 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG VITE_API_BASE_URL=https://notes-api.cat2.link
+# same-origin: the app calls /api on its own origin and nginx forwards it to API_UPSTREAM (no CORS preflights).
+ARG VITE_API_BASE_URL=same-origin
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 FROM nginx:1.27-alpine
 # The template is filled in at start-up; OG_API_ORIGIN is where link-preview pages come from.
 ENV OG_API_ORIGIN=https://notes-api.cat2.link
+# Where /api/ is forwarded. Set it to the API container's address on the Docker network (for example
+# http://notes-api-internal:5000) to skip the trip back out through Cloudflare.
+ENV API_UPSTREAM=https://notes-api.cat2.link \
+    API_PUBLIC_HOST=notes-api.cat2.link
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
