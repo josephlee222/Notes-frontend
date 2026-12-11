@@ -1,0 +1,5 @@
+{
+  "startupJsGzipKB": 400,
+  "startupCssGzipKB": 30,
+  "precacheKB": 2600
+}

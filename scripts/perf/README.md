@@ -1,0 +1,48 @@
+# Performance checks
+
+Scripts that measure the web app and guard its size. Results and the reasoning behind each number are in
+the "Frontend: Operations" docs note.
+
+## Size budget (no browser needed)
+
+```sh
+npm run build
+npm run size              # add -- --files to list the start-up files by size
+```
+
+Fails when the start-up download or the offline precache grows past `budget.json`. When it fails, load
+the new code on demand (`src/lazyPage.jsx` for pages, a dynamic `import()` for libraries) or, if the
+growth is intended, raise the budget in the same change.
+
+## Timings and smoke checks (Playwright)
+
+These need Playwright, which is not a dependency of the app (`npm i --no-save playwright`, then
+`npx playwright install chromium firefox webkit`),
+and a **local** backend (never production):
+
+```sh
+# backend: DATA_DIR=/tmp/notes-perf CORS_ORIGINS=http://localhost:4173 flask run --port 5000
+node scripts/perf/seed.mjs                                    # two accounts, ~300 notes, a shared note
+VITE_API_BASE_URL=http://localhost:5000 npx vite build --outDir /tmp/app-new --emptyOutDir
+node scripts/perf/serve.mjs /tmp/app-new 4173 &
+
+node scripts/perf/smoke.mjs chromium      # also firefox, webkit
+node scripts/perf/startup.mjs chromium phone 3
+node scripts/perf/interact.mjs webkit desktop
+```
+
+To compare two versions, build each into its own folder and serve one at a time on port 4173 (the
+backend only allows that origin). `vite preview` can't run twice from one checkout, which is why
+`serve.mjs` exists.
+
+| Script | Measures |
+| --- | --- |
+| `startup.mjs <engine> <phone\|desktop> [runs]` | Sign-in screen on a first visit, and a signed-in reload of the list: first paint, first card, blocking time, bytes |
+| `interact.mjs <engine> <profile>` | No-op sync, search typing, scrolling, typing in a long note, memory after opening 15 notes |
+| `smoke.mjs <engine>` | Functional checks across the list, sync, tabs, live editing and offline use |
+| `size.mjs [dist]` | Start-up and precache size against `budget.json` |
+
+Notes: Chromium phone runs add 4x CPU and slow 4G throttling; other engines run unthrottled, so compare
+an engine only with itself. Headless WebKit runs without the service worker (it hangs after sign-in
+otherwise), so offline checks run in Chromium and Firefox. Numbers under 4x throttling in headless
+Chromium are noisy; run three or more times.
