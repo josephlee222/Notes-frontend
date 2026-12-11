@@ -1,7 +1,20 @@
 // Live editing: people editing a shared note at the same time see each other's typing and cursors.
 // The note's title and text live in a Yjs document; this module swaps updates with the server about
 // once a second (right away after typing) and tells the editor about remote changes.
-import * as Y from 'yjs';
+// Yjs is only needed while a shared note is open, so it is loaded then (and kept by the service worker
+// for offline use).
+let Y = null;
+let yLoad = null;
+export function loadYjs() {
+  yLoad ||= import('yjs').then(
+    (m) => (Y = m),
+    (e) => {
+      yLoad = null;
+      throw e;
+    },
+  );
+  return yLoad;
+}
 import { api } from './api';
 import { onSignOut } from './session';
 
@@ -62,7 +75,7 @@ export class LiveSession {
     this.again = false;
     this.cursor = null;
     this.failures = 0;
-    this._newDoc();
+    this.doc = null; // made once Yjs has loaded (see poll)
   }
 
   _newDoc() {
@@ -96,7 +109,7 @@ export class LiveSession {
     // Send anything still unsent, then leave.
     const send = this.pending.length ? this._send(true).catch(() => {}) : Promise.resolve();
     send.finally(() => api(`/api/notes/${encodeURIComponent(this.id)}/live?client=${this.client}`, { method: 'DELETE' }).catch(() => {}));
-    setTimeout(() => this.doc.destroy(), 3000);
+    setTimeout(() => this.doc?.destroy(), 3000);
   }
 
   get text() {
@@ -129,6 +142,7 @@ export class LiveSession {
   // Absolute positions of the other people's cursors, with the field they're in.
   peerCursors() {
     const out = [];
+    if (!this.doc) return out;
     for (const p of this.peers) {
       const c = p.cursor;
       if (!c) continue;
@@ -165,6 +179,17 @@ export class LiveSession {
     if (this.busy) {
       this.again = true;
       return;
+    }
+    if (!this.doc) {
+      try {
+        await loadYjs();
+      } catch {
+        this.opts.onStatus?.('offline');
+        this.kick(5000);
+        return;
+      }
+      if (this.stopped) return;
+      if (!this.doc) this._newDoc();
     }
     if (!navigator.onLine) {
       this.opts.onStatus?.('offline');

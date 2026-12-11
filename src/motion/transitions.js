@@ -73,25 +73,32 @@ export function notifyLocationChanged(pop = false) {
 }
 
 // A page whose content isn't on screen yet on its first render (data still loading) holds the
-// transition, so the browser doesn't capture an empty page. Holds end on their own after MAX_HOLD.
+// transition, so the browser doesn't capture an empty page. Holds end on their own after `max` ms
+// (MAX_HOLD by default; a page whose code is still downloading may ask for longer, see lazyPage).
 let holds = 0;
+let holdUntil = 0;
 let holdWaiters = [];
-export function holdTransition() {
+const releaseWaiters = () => holdWaiters.splice(0).forEach((r) => r());
+export function holdTransition(max = MAX_HOLD) {
   if (!active) return () => {};
   holds++;
+  holdUntil = Math.max(holdUntil, performance.now() + max);
   let done = false;
   return () => {
     if (done) return;
     done = true;
     holds--;
-    if (!holds) holdWaiters.splice(0).forEach((r) => r());
+    if (!holds) {
+      holdUntil = 0;
+      releaseWaiters();
+    }
   };
 }
 const settled = () =>
   holds
     ? new Promise((resolve) => {
         holdWaiters.push(resolve);
-        setTimeout(resolve, MAX_HOLD);
+        setTimeout(releaseWaiters, Math.max(0, holdUntil - performance.now()));
       })
     : Promise.resolve();
 
@@ -167,7 +174,8 @@ export function navTransition(kind, navigate, opts = {}) {
             resolve();
           });
         navigate();
-        setTimeout(resolve, MAX_WAIT); // never hang if the route didn't change
+        // Never hang if the route didn't change; a page that asked for a longer hold still gets it.
+        setTimeout(() => settled().then(resolve), MAX_WAIT);
       }),
   );
 }

@@ -24,18 +24,20 @@ import NavMenu from './components/NavMenu';
 import Login from './pages/Login';
 import NotesList from './pages/NotesList';
 import Editor from './pages/Editor';
-import AdminHub from './pages/AdminHub';
 import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH, useLabelsPanel } from './components/NavRail';
-import Settings from './pages/Settings';
-import Trash from './pages/Trash';
-import Templates from './pages/Templates';
-import Calendar from './pages/Calendar';
-import Tasks from './pages/Tasks';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import SharedNote from './pages/SharedNote';
-const loadGraph = () => import('./pages/Graph');
-const Graph = lazy(loadGraph);
+import { lazyPage } from './lazyPage';
+// Loaded on first use, and fetched ahead while the app is idle (see Shell).
+const AdminHub = lazyPage(() => import('./pages/AdminHub'));
+const Settings = lazyPage(() => import('./pages/Settings'));
+const Trash = lazyPage(() => import('./pages/Trash'));
+const Templates = lazyPage(() => import('./pages/Templates'));
+const Calendar = lazyPage(() => import('./pages/Calendar'));
+const Tasks = lazyPage(() => import('./pages/Tasks'));
+const Graph = lazyPage(() => import('./pages/Graph'));
+const LAZY_PAGES = [Tasks, Calendar, Settings, Trash, Templates, Graph];
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 import { checkLocalReminders, refreshPush } from './push';
@@ -87,11 +89,24 @@ function Shell({ themePref, setThemePref }) {
   // Back and forward through history pick their transition from how each path is laid out.
   useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
+  const signedIn = !!user;
+  const isAdmin = !!user?.is_admin;
   useEffect(() => {
-    if (!user) return;
+    if (!signedIn) return;
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-    idle(() => loadGraph().catch(() => {}));
-  }, [user]);
+    // One page per idle moment, most used first, so start-up work isn't delayed.
+    const pages = isAdmin ? [...LAZY_PAGES, AdminHub] : LAZY_PAGES;
+    let i = 0;
+    let cancelled = false;
+    const next = () => {
+      if (cancelled || i >= pages.length) return;
+      pages[i++].preload().catch(() => {}).finally(() => idle(next));
+    };
+    idle(next);
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, isAdmin]);
   useLayoutEffect(() => {
     notifyLocationChanged(navType === 'POP');
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -238,7 +253,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/templates" element={<Templates />} />
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/tasks" element={<Tasks />} />
-            <Route path="/graph" element={<Suspense fallback={null}><Graph /></Suspense>} />
+            <Route path="/graph" element={<Graph />} />
             <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
             <Route path="/new" element={<NewNote />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
