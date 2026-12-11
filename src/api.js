@@ -180,6 +180,7 @@ export const Api = {
   oauthConsent: (body) => api('/api/oauth/consent', { method: 'POST', body }),
   aiSettings: () => api('/api/mcp/settings'),
   setAiEnabled: (enabled) => api('/api/mcp/settings', { method: 'PUT', body: { enabled } }),
+  setAiCards: (views_enabled) => api('/api/mcp/settings', { method: 'PUT', body: { views_enabled } }),
   aiApps: () => api('/api/mcp/apps'),
   aiActivity: (grantId) => api(`/api/mcp/grants/${grantId}/activity`),
   disconnectAi: (grantId) => api(`/api/mcp/grants/${grantId}`, { method: 'DELETE' }),
@@ -188,5 +189,6 @@ export const Api = {
   createAiToken: (body) => api('/api/mcp/tokens', { method: 'POST', body }),
   adminMcp: () => api('/api/admin/mcp'),
   setAdminMcp: (enabled) => api('/api/admin/mcp', { method: 'PUT', body: { enabled } }),
+  setAdminCards: (cards_mode) => api('/api/admin/mcp', { method: 'PUT', body: { cards_mode } }),
   adminDisconnectAi: (userId) => api(`/api/admin/users/${userId}/mcp`, { method: 'DELETE' }),
 };
