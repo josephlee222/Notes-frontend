@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import Fingerprint from '@mui/icons-material/Fingerprint';
 import BackspaceOutlined from '@mui/icons-material/BackspaceOutlined';
-import { hasBiometric, hasPin, unlockWithBiometric, unlockWithPin } from '../lock';
+import { hasBiometric, hasPin, lockKind, unlockWithBiometric, unlockWithPin } from '../lock';
 import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
 
@@ -16,6 +16,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
+  const field = useRef(null);
   const bio = hasBiometric();
 
   const tryBio = async () => {
@@ -54,8 +55,9 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
       setUser(u);
       done();
     } else {
-      setError('Wrong PIN');
+      setError(lockKind(user) === 'passphrase' ? 'Wrong passphrase' : 'Wrong PIN');
       setPin('');
+      field.current?.focus();
       setShake(true);
       setTimeout(() => setShake(false), 400);
     }
@@ -67,8 +69,54 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
         <LockOutlined sx={{ fontSize: 56, color: 'primary.main' }} />
         <Typography>{title}</Typography>
         <Typography variant="body2" color="text.secondary">
-          Set a PIN in Settings to unlock notes on this device.
+          Set a PIN or passphrase in Settings to unlock notes on this device.
         </Typography>
+      </Stack>
+    );
+
+  if (lockKind(user) === 'passphrase')
+    return (
+      <Stack
+        component="form"
+        sx={{ alignItems: 'center', mt: 5, px: 3, width: '100%', maxWidth: 360, mx: 'auto' }}
+        spacing={2}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (pin) submit();
+        }}
+      >
+        <LockOutlined sx={{ fontSize: 48, color: 'primary.main' }} />
+        <Typography variant="h6">{title}</Typography>
+        <TextField
+          label="Passphrase"
+          type="password"
+          autoFocus
+          fullWidth
+          value={pin}
+          onChange={(e) => {
+            setError('');
+            setPin(e.target.value);
+          }}
+          error={!!error}
+          helperText={error || ' '}
+          inputRef={field}
+          slotProps={{ htmlInput: { autoComplete: 'current-password' } }}
+          sx={{
+            animation: shake ? 'pin-shake 300ms' : 'none',
+            '@keyframes pin-shake': { '25%': { transform: 'translateX(-8px)' }, '75%': { transform: 'translateX(8px)' } },
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
+        <Stack direction="row" spacing={1}>
+          {bio && (
+            <IconButton aria-label="Unlock with fingerprint" onClick={tryBio}>
+              <Fingerprint />
+            </IconButton>
+          )}
+          <Button variant="contained" type="submit" disabled={!pin}>
+            Unlock
+          </Button>
+        </Stack>
       </Stack>
     );
 

@@ -49,15 +49,28 @@ async function legacyHash(pin, salt, iterations) {
 }
 const importDek = (raw) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 
-async function wrap(rawDek, pin) {
+async function wrap(rawDek, pin, kind = 'pin') {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const k = await kek(pin, salt, ITER);
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, rawDek);
-  return { v: 2, salt: b64(salt), iterations: ITER, wrapped: { iv: b64(iv), ct: b64(ct) } };
+  return { v: 2, salt: b64(salt), iterations: ITER, wrapped: { iv: b64(iv), ct: b64(ct) }, ...(kind === 'passphrase' ? { kind } : {}) };
 }
 
 export const hasPin = (user) => !!(user?.lock?.wrapped || user?.lock?.hash);
+// What unlocks locked notes: a PIN (4-8 digits, typed on a keypad) or a passphrase (typed as text).
+export const lockKind = (user) => (user?.lock?.kind === 'passphrase' ? 'passphrase' : 'pin');
+export const lockWord = (user) => (lockKind(user) === 'passphrase' ? 'passphrase' : 'PIN');
+// A PIN only guards against someone holding the device: whoever has a copy of the server's data can try
+// every PIN offline. A passphrase this long can't be worked through that way.
+export const PASSPHRASE_MIN = 10;
+export function checkSecret(kind, secret, confirm) {
+  if (kind === 'passphrase') {
+    if (secret.length < PASSPHRASE_MIN) return `Use at least ${PASSPHRASE_MIN} characters`;
+  } else if (!/^\d{4,8}$/.test(secret)) return 'Use 4 to 8 digits';
+  if (secret !== confirm) return kind === 'passphrase' ? "Passphrases don't match" : "PINs don't match";
+  return '';
+}
 
 // Raw DEK bytes are only kept while re-wrapping (PIN change); otherwise keys are non-extractable.
 let rawForRewrap = null;
@@ -81,7 +94,7 @@ export async function unlockWithPin(user, pin) {
   // v1: verify the old hash, then create a data key.
   if ((await legacyHash(pin, unb64(l.salt), l.iterations)) !== l.hash) return null;
   const raw = crypto.getRandomValues(new Uint8Array(32));
-  const lock = await wrap(raw, pin);
+  const lock = await wrap(raw, pin, lockKind(user));
   const res = await Api.updateMe({ lock });
   rawForRewrap = raw;
   setUnlocked(await importDek(raw));
@@ -89,11 +102,11 @@ export async function unlockWithPin(user, pin) {
   return res.user || res;
 }
 
-/** Set or change the PIN. Keeps the existing data key when unlocked, so encrypted notes stay readable. */
-export async function setPin(user, pin) {
-  if (hasPin(user) && !isUnlocked()) throw new Error('Unlock with your current PIN first');
+/** Set or change the PIN or passphrase (kind). Keeps the existing data key when unlocked, so encrypted notes stay readable. */
+export async function setPin(user, pin, kind = 'pin') {
+  if (hasPin(user) && !isUnlocked()) throw new Error(`Unlock with your current ${lockWord(user)} first`);
   const raw = rawForRewrap || crypto.getRandomValues(new Uint8Array(32));
-  const lock = await wrap(raw, pin);
+  const lock = await wrap(raw, pin, kind);
   const res = await Api.updateMe({ lock });
   rawForRewrap = raw;
   setUnlocked(await importDek(raw));

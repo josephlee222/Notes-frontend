@@ -144,7 +144,7 @@ export default function OAuthConsent() {
             <Box sx={{ display: 'flex', gap: 1.25, mt: 1, color: 'text.secondary' }}>
               <LockOutlined fontSize="small" sx={{ mt: '2px' }} />
               <Typography variant="body2">
-                Locked notes stay private: they're encrypted with your PIN, so no app can read them. It can't delete notes for good or change your account.
+                Locked notes stay private: they're encrypted with your PIN or passphrase, so no app can read them. It can't delete notes for good or change your account.
               </Typography>
             </Box>
 
