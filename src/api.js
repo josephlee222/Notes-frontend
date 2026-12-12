@@ -139,8 +139,8 @@ export const Api = {
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
-  // onProgress(0..1) while the file is sent.
-  upload: (file, kind, onProgress) =>
+  // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.
+  upload: (file, kind, onProgress, signal) =>
     new Promise((resolve, reject) => {
       if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
         reject(new ApiError(`Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
@@ -152,7 +152,7 @@ export const Api = {
       xhr.open('POST', `${API_BASE}/api/uploads${kind === 'file' ? '?kind=file' : ''}`);
       const token = getToken();
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total, e.loaded, e.total);
       xhr.onerror = () => reject(new ApiError(navigator.onLine ? "Couldn't reach the server" : 'Network unavailable', 0));
       xhr.onload = () => {
         let data = null;
@@ -170,8 +170,15 @@ export const Api = {
           reject(new ApiError(data?.error || `Upload failed (${xhr.status})`, xhr.status));
         }
       };
+      let why = 'Signed out';
       sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });
-      xhr.onabort = () => reject(new ApiError('Signed out', 0));
+      if (signal?.aborted) why = 'Cancelled';
+      signal?.addEventListener('abort', () => { why = 'Cancelled'; xhr.abort(); }, { once: true });
+      xhr.onabort = () => reject(Object.assign(new ApiError(why, 0), { aborted: true }));
+      if (signal?.aborted) {
+        xhr.onabort();
+        return;
+      }
       xhr.send(form);
     }),
   listUsers: () => api('/api/admin/users'),

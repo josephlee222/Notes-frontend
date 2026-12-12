@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, ListItemIcon, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
@@ -313,30 +313,6 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
-  );
-}
-
-// While a file uploads: where it will go, with progress.
-export function UploadProgress({ upload }) {
-  if (!upload) return null;
-  const pct = Math.round((upload.pct || 0) * 100);
-  return (
-    <Box role="status" aria-live="polite" sx={{ mt: 2, maxWidth: 420, border: 1, borderColor: 'divider', borderRadius: '12px', px: 1.5, py: 1.25 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box sx={{ display: 'flex', color: 'accent.main' }}>{iconFor((upload.name.split('.').pop() || '').toLowerCase())}</Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography noWrap sx={{ fontSize: 15, fontWeight: 500 }}>
-            {upload.name}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {pct < 100 ? `Uploading ${pct}%` : 'Processing…'}
-            {upload.n > 1 ? ` · ${upload.i + 1} of ${upload.n}` : ''}
-            {upload.size ? ` · ${formatSize(upload.size)}` : ''}
-          </Typography>
-        </Box>
-      </Box>
-      <LinearProgress variant={pct < 100 ? 'determinate' : 'indeterminate'} value={pct} sx={{ mt: 1, borderRadius: 2, '& .MuiLinearProgress-bar': { bgcolor: 'accent.main' }, bgcolor: (t) => alpha(t.palette.text.primary, 0.08) }} />
     </Box>
   );
 }
