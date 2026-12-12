@@ -63,6 +63,8 @@ Rich text is the default editor. `smoke.mjs`, `interact.mjs` and the Markdown ru
 choose the Markdown editor first (`MARKDOWN_EDITOR` in `lib.mjs`), so they keep measuring it.
 
 
+- `keyboard.mjs [engine] [ios]`: phone note page with a faked on-screen keyboard (page resized as on
+  Android, or only `visualViewport` shrunk as on iOS): the toolbar sits above it and the caret above the toolbar.
 - `editor-rich.mjs [engines] [profiles]`: the rich text editor on the real note page, in Chromium, Firefox and WebKit, phone and desktop: a note opens without changing, typing in
   a heading, the toolbar (and its on state), the `[[` picker and typed due dates, the Markdown source
   switch, open-at-line flash, cards (picture, voice note, file, maths, diagram, code colours), pasted
