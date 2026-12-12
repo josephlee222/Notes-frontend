@@ -173,6 +173,28 @@ for (const name of names) {
       r.checks.upload = /# Cards\n\n!\[dot\]\(\S+\.png\)/.test(md) && (await page.locator('.wysiwyg .pic-node').count()) === 2;
       if (!r.checks.upload) r.uploaded = md.slice(0, 160);
 
+      // A file uploaded into an empty note leaves the caret on a line after its card; a tap under a card
+      // that ends the note opens a line there too (there is no text position after a card to tap on).
+      const lone = await make(`File only ${tag}`, '');
+      await open(lone);
+      await page.locator('input[type=file]:not([accept])').setInputFiles({ name: 'doc.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+      await page.locator('.wysiwyg .attachment').waitFor({ timeout: 15000 });
+      await page.keyboard.type('after the file');
+      md = await serverText(lone, (c) => c.includes('after the file'));
+      r.checks.typeAfterUpload = /^\[📎 doc\.txt\]\(\S+ "attachment 5 B"\)\n\nafter the file$/.test(md);
+      const cardOnly = await make(`Card only ${tag}`, '[📎 doc.txt](/uploads/x.txt "attachment 5 B")');
+      await open(cardOnly);
+      await page.locator('.wysiwyg .attachment').waitFor();
+      const cardBox = await page.locator('.wysiwyg .attachment').boundingBox();
+      const edBox = await page.locator('.wysiwyg').boundingBox();
+      const at = [edBox.x + 60, cardBox.y + cardBox.height + 40];
+      if (kind === 'phone') await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+      await page.keyboard.type('tapped below');
+      md = await serverText(cardOnly, (c) => c.includes('tapped below'));
+      r.checks.tapBelowCard = md === '[📎 doc.txt](/uploads/x.txt "attachment 5 B")\n\ntapped below';
+      if (!r.checks.tapBelowCard) r.tapped = md;
+
       // Live editing: Ben has the note open too; each sees the other's typing and caret.
       const shared = await make(`Live ${tag}`, 'First paragraph.\n\nSecond paragraph.');
       await ana('POST', `/notes/${shared}/collaborators`, { username: USERS.ben, permission: 'edit' });
