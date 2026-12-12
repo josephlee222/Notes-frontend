@@ -1071,7 +1071,8 @@ export default function Editor() {
               elevation={6}
               sx={{
                 position: 'sticky',
-                bottom: 0,
+                // Above an on-screen keyboard where the browser doesn't resize the page (keyboardInset.js).
+                bottom: 'var(--kb-inset, 0px)',
                 pb: 'env(safe-area-inset-bottom)',
                 borderTop: 1,
                 borderColor: 'divider',

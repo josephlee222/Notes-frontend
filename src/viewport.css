@@ -6,3 +6,7 @@
 @media (display-mode: standalone) {
   :root { --app-h: 100lvh; }
 }
+
+/* While an on-screen keyboard covers the page without resizing it (iOS, see keyboardInset.js), add
+   that much room below so the end of a note can still scroll up above the keyboard. */
+body { padding-bottom: var(--kb-inset, 0px); }

@@ -12,6 +12,7 @@ import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
+import { keyboardInset } from '../keyboardInset';
 import { LinkClicks } from './plugins/links';
 
 const NO_CONTEXT = {};
@@ -72,6 +73,20 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       shouldRerenderOnTransaction: false,
       immediatelyRender: true,
       editorProps: {
+        // Keeps the caret clear of the sticky title bar and the toolbar (which sits on the keyboard) when scrolled to.
+        scrollMargin: { top: 72, bottom: 72, left: 5, right: 5 },
+        scrollThreshold: { top: 72, bottom: 72, left: 0, right: 0 },
+        // ProseMirror scrolls within the layout viewport; where a keyboard covers the page without resizing
+        // it (iOS), bring the caret up above the keyboard and the toolbar instead.
+        handleScrollToSelection: (view) => {
+          const inset = keyboardInset();
+          if (!inset) return false;
+          const limit = window.innerHeight - inset - 72;
+          const { bottom } = view.coordsAtPos(view.state.selection.head);
+          if (bottom <= limit) return false;
+          window.scrollBy(0, bottom - limit);
+          return true;
+        },
         attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': 'Note text', 'aria-multiline': 'true', role: 'textbox' },
         handleKeyDown: (_view, e) => cb.current.onKeyDown?.(e) === true,
         handleDOMEvents: {
