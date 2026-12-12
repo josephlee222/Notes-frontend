@@ -187,3 +187,37 @@ describe('undo gives back the original text', () => {
     expect(b.toMarkdown(rebuilt)).toBe(md);
   });
 });
+
+describe('outside edits replace only the blocks that changed', () => {
+  const apply = (b, doc, md) => {
+    const s = b.splice(doc, md);
+    if (!s) return doc;
+    const tr = new Transform(doc).replaceWith(s.from, s.to, Fragment.from(s.nodes));
+    b.adopt(tr.doc);
+    return tr.doc;
+  };
+  test.each(corpus.slice(0, 30))('%s', (_name, md) => {
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    // Someone else adds a paragraph at the end.
+    const next = `${md}\n\nAdded by someone else.`;
+    const after = apply(b, doc, next);
+    expect(b.toMarkdown(after)).toBe(next);
+    // Blocks in the middle are the same objects as before.
+    if (doc.childCount > 3) expect(after.child(1)).toBe(doc.child(1));
+    // And the document reads the same as a fresh load.
+    expect(after.eq(new MarkdownBridge().load(next))).toBe(true);
+  });
+  test('nothing changed', () => {
+    const b = new MarkdownBridge();
+    const doc = b.load('# A\n\nB');
+    expect(b.splice(doc, '# A\n\nB')).toBe(null);
+  });
+  test('a local edit after an outside one keeps the outside text', () => {
+    const b = new MarkdownBridge();
+    let doc = b.load('One *x*\n\nTwo\n\nThree');
+    doc = apply(b, doc, 'One *x*\n\nTwo!\n\nThree');
+    const tr = new Transform(doc).insert(doc.content.size - 1, doc.type.schema.text('Z'));
+    expect(b.toMarkdown(tr.doc)).toBe('One *x*\n\nTwo!\n\nThreeZ');
+  });
+});

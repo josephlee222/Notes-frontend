@@ -30,6 +30,7 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import NotebookDialog from '../components/NotebookDialog';
 import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
 import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
+import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import PasswordOutlined from '@mui/icons-material/PasswordOutlined';
@@ -185,6 +186,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const importRef = useRef(null);
   const [openIn, setOpenIn] = usePref('openIn');
   const [mdStyling, setMdStyling] = usePref('mdStyling');
+  const [editorPref, setEditorPref] = usePref('editor');
   const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
 
   useEffect(() => {
@@ -320,15 +322,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
           <Header>General</Header>
           <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
-          <Row icon={<EditNoteOutlined />} primary="Open notes in" secondary={openIn === 'preview' ? 'Reading view' : 'Editing'} onClick={() => setPage('openIn')} />
+          <Row icon={<TextFieldsRounded />} primary="Editor" secondary={editorPref === 'rich' ? 'Rich text (beta)' : 'Markdown'} onClick={() => setPage('editor')} />
+          {editorPref !== 'rich' && <Row icon={<EditNoteOutlined />} primary="Open notes in" secondary={openIn === 'preview' ? 'Reading view' : 'Editing'} onClick={() => setPage('openIn')} />}
           {rail && <Row icon={<ViewSidebarOutlined />} primary="Navigation rail" secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
-          <Row
+          {editorPref !== 'rich' && <Row
             icon={<FormatColorTextOutlined />}
             primary="Format Markdown while editing"
             secondary="Dim symbols like ## and |, and make headings stand out"
             onClick={() => setMdStyling(!mdStyling)}
             end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Format Markdown while editing' } }} />}
-          />
+          />}
           <Row
             icon={<PlaylistAddCheckOutlined />}
             primary="Move ticked items to the bottom"
@@ -419,6 +422,13 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <RadioGroup value={openIn} onChange={(e) => { setOpenIn(e.target.value); close(); }} sx={{ px: 1 }}>
             <FormControlLabel value="edit" control={<Radio />} label="Editing, ready to type" sx={{ minHeight: 48 }} />
             <FormControlLabel value="preview" control={<Radio />} label="Reading view (tap text to edit)" sx={{ minHeight: 48 }} />
+          </RadioGroup>
+        </SubPage>
+
+        <SubPage open={page === 'editor'} title="Editor" onClose={close} small>
+          <RadioGroup value={editorPref} onChange={(e) => { setEditorPref(e.target.value); close(); }} sx={{ px: 1 }}>
+            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text="Type Markdown, with a reading view" />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title="Rich text (beta)" text="Formatting shows as you type. Notes are still saved as Markdown." />} sx={{ minHeight: 56, py: 0.5 }} />
           </RadioGroup>
         </SubPage>
 
@@ -553,5 +563,14 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
         </Typography>
       </Box>
     </Page>
+  );
+}
+
+function EditorChoice({ title, text }) {
+  return (
+    <Box component="span" sx={{ display: 'block' }}>
+      <Box component="span" sx={{ display: 'block' }}>{title}</Box>
+      <Box component="span" sx={{ display: 'block', typography: 'body2', color: 'text.secondary' }}>{text}</Box>
+    </Box>
   );
 }

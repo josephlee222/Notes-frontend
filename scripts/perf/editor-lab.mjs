@@ -64,7 +64,7 @@ for (const name of names) {
 
       // Keystroke time on a long note: type in the middle of it.
       await page.locator('[data-testid=lab-status]').scrollIntoViewIfNeeded();
-      await page.getByLabel('Load').click();
+      await page.getByLabel('Load', { exact: true }).click();
       await page.getByRole('option', { name: /Long note/ }).click();
       await page.waitForTimeout(800);
       const para = page.locator('.wysiwyg p').nth(40);

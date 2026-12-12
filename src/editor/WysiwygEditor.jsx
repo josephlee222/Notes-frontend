@@ -1,22 +1,65 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { Fragment } from '@tiptap/pm/model';
+import { TextSelection } from '@tiptap/pm/state';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
 import { editorSx } from './editorStyles';
+import { withViews } from './views';
+import { NoteViewContext } from './views/context';
+import { Overlays, overlaysKey } from './plugins/overlays';
+import { Paste, markdownSlice } from './plugins/paste';
+import { CodeHighlight } from './plugins/highlight';
+import { CardLines } from './plugins/cardLines';
+
+const NO_CONTEXT = {};
 
 // The WYSIWYG note editor. Takes and gives Markdown: `value` is the note's text and `onChange` gets
 // the new text after each edit. Only blocks that were edited are written out again (see
 // markdown/bridge.js), so untouched parts of the note never change.
-const WysiwygEditor = forwardRef(function WysiwygEditor({ value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx }, ref) {
+//
+// Text that changes from outside (someone else typing in a live note, a restored version) replaces
+// only the blocks that differ, so the caret, undo and the rest of the note stay put. While the
+// keyboard is composing a word (Android, iOS, CJK input), outside changes wait until it's done.
+//
+// The ref is the note page's way in (see EDITOR_API below): selection and text as Markdown offsets,
+// formatting commands and inserting Markdown, so the page works the same with this editor and the
+// plain Markdown field.
+//
+//   context   for node views: { imageSizes, openWiki(title), wikiExists(title), readOnly }
+//   cursors   other people's carets in a live note: [{ head, anchor, color, display_name, client }]
+//             (Markdown offsets, as live.js gives them)
+//   flash     { start, end, key }: briefly highlight that range of the Markdown
+//   onFiles   pasted or dropped files
+//   onKeyDown return true to stop the editor handling a key (the [[ picker uses Enter and Tab)
+//   onCaret   called after the caret moves or the text changes
+//   onReady   called with the editor once the note's text is in it (and with null when it goes)
+const WysiwygEditor = forwardRef(function WysiwygEditor(
+  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady },
+  ref,
+) {
   const last = useRef(null);
   const loadedInto = useRef(null); // the editor instance the Markdown was last loaded into
   const bridgeRef = useRef(null);
-  const changeRef = useRef(onChange);
+  const pending = useRef(null); // outside text waiting for the keyboard to finish composing
+  // Text this editor handed out that the page may still pass back: React can render with an older
+  // value while typing runs ahead of it, and that isn't a change from outside.
+  const sent = useRef([]);
+  const cb = useRef({});
   useLayoutEffect(() => {
-    changeRef.current = onChange;
-  }, [onChange]);
-  const extensions = useMemo(() => editorExtensions({ placeholder }), [placeholder]);
+    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady };
+  });
+  const extensions = useMemo(
+    () => [
+      ...withViews(editorExtensions({ placeholder })),
+      Overlays,
+      CodeHighlight,
+      CardLines,
+      Paste.configure({ getBridge: () => bridgeRef.current, onFiles: (files) => cb.current.onFiles?.(files) }),
+    ],
+    [placeholder],
+  );
 
   const editor = useEditor(
     {
@@ -26,52 +69,316 @@ const WysiwygEditor = forwardRef(function WysiwygEditor({ value, onChange, place
       // The editor draws itself; React doesn't need to re-render on every keystroke.
       shouldRerenderOnTransaction: false,
       immediatelyRender: true,
-      editorProps: { attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': 'Note text', 'aria-multiline': 'true' } },
+      editorProps: {
+        attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': 'Note text', 'aria-multiline': 'true', role: 'textbox' },
+        handleKeyDown: (_view, e) => cb.current.onKeyDown?.(e) === true,
+        handleDOMEvents: {
+          compositionend: () => {
+            flushPending();
+            return false;
+          },
+        },
+      },
       onUpdate: ({ editor: e, transaction }) => {
         if (transaction.getMeta('fromMarkdown') || loadedInto.current !== e) return;
         const md = bridgeRef.current.toMarkdown(e.state.doc);
-        if (md === last.current) return;
-        last.current = md;
-        changeRef.current?.(md);
+        if (md !== last.current) {
+          let out = md;
+          // Someone else's change is waiting for this word to finish: hand out this edit made on their
+          // text, so it doesn't undo theirs.
+          if (pending.current != null) out = pending.current = rebase(last.current, md, pending.current);
+          last.current = md;
+          sent.current.push(out);
+          if (sent.current.length > 64) sent.current.shift();
+          cb.current.onChange?.(out);
+        }
+        cb.current.onCaret?.();
+        if (pending.current != null) flushPending();
+      },
+      onSelectionUpdate: ({ transaction }) => {
+        if (!transaction.docChanged) cb.current.onCaret?.();
       },
     },
     [extensions],
   );
+  const editorRef = useRef(editor);
+  useLayoutEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
-  // Load the Markdown into the editor when it changes from outside (opening a note, someone else's
-  // edit), keeping the caret at the same place in the text.
+  // Markdown from outside -> the editor.
+  const applyRef = useRef(null);
+  // Applies waiting outside text once the keyboard has finished composing (ProseMirror finishes its
+  // own work on compositionend first, so this runs just after).
+  const flushTimer = useRef(null);
+  const flushPending = () => {
+    clearTimeout(flushTimer.current);
+    let tries = 0;
+    const run = () => {
+      const view = editorRef.current?.view;
+      if (pending.current == null || !view || view.isDestroyed) return;
+      if (view.composing) {
+        if (++tries < 40) flushTimer.current = setTimeout(run, 50);
+        return;
+      }
+      const md = pending.current;
+      pending.current = null;
+      applyRef.current?.(md);
+    };
+    flushTimer.current = setTimeout(run, 0);
+  };
+  const apply = useCallback(
+    (md) => {
+      if (!editor || editor.isDestroyed) return;
+      if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
+      const bridge = bridgeRef.current;
+      const { state, view } = editor;
+      const fresh = loadedInto.current !== editor || last.current == null;
+      if (!fresh && view.composing) {
+        pending.current = md;
+        flushPending();
+        return;
+      }
+      pending.current = null;
+      sent.current = [];
+      const before = last.current;
+      last.current = md;
+      loadedInto.current = editor;
+      if (fresh) {
+        const doc = bridge.load(md);
+        const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content).setMeta('fromMarkdown', true).setMeta('addToHistory', false);
+        view.dispatch(tr);
+        bridge.adopt(editor.state.doc);
+        cb.current.onReady?.(editor);
+        return;
+      }
+      // Where the caret is, as a Markdown offset, before the change.
+      const focused = view.hasFocus();
+      const sel = state.selection;
+      const caret = focused ? [bridge.posToOffset(state.doc, sel.anchor), bridge.posToOffset(state.doc, sel.head)] : null;
+      const change = bridge.splice(state.doc, md);
+      if (!change) return;
+      const tr = state.tr.replaceWith(change.from, change.to, Fragment.from(change.nodes)).setMeta('fromMarkdown', true).setMeta('addToHistory', false);
+      // A caret inside the replaced blocks is put back at the same place in the text; anywhere else the
+      // editor's own mapping keeps it.
+      const inside = (p) => p >= change.from && p <= change.to;
+      if (caret && (inside(sel.anchor) || inside(sel.head))) {
+        const [a, h] = caret.map((o) => shiftOffset(before, md, o));
+        bridge.adopt(tr.doc);
+        const size = tr.doc.content.size;
+        const pa = Math.min(bridge.offsetToPos(tr.doc, a), size);
+        const ph = Math.min(bridge.offsetToPos(tr.doc, h), size);
+        try {
+          tr.setSelection(TextSelection.between(tr.doc.resolve(pa), tr.doc.resolve(ph)));
+        } catch {
+          /* keep the mapped selection */
+        }
+      }
+      view.dispatch(tr);
+      bridge.adopt(editor.state.doc);
+    },
+    [editor],
+  );
+  useLayoutEffect(() => {
+    applyRef.current = apply;
+  }, [apply]);
+
   useEffect(() => {
     // TipTap can replace the editor instance (options changing); a new instance needs the text again.
-    if (!editor || (value === last.current && loadedInto.current === editor)) return;
-    if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
-    const bridge = bridgeRef.current;
-    const { state } = editor;
-    const hadText = last.current != null && loadedInto.current === editor;
-    const caret = hadText && editor.isFocused ? bridge.posToOffset(state.doc, state.selection.head) : null;
-    const doc = bridge.load(value);
-    last.current = value;
-    const tr = state.tr.replaceWith(0, state.doc.content.size, doc.content).setMeta('fromMarkdown', true).setMeta('addToHistory', false);
-    if (caret != null) {
-      const pos = bridge.offsetToPos(tr.doc, caret);
-      tr.setSelection(state.selection.constructor.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size))));
+    if (!editor || (value === last.current && loadedInto.current === editor && pending.current == null)) return;
+    if (loadedInto.current === editor && pending.current == null) {
+      const i = sent.current.lastIndexOf(value);
+      if (i >= 0) {
+        // An older value of ours, rendered late: the editor is already past it.
+        sent.current = sent.current.slice(i);
+        return;
+      }
     }
-    loadedInto.current = editor;
-    editor.view.dispatch(tr);
-    // The editor may have tidied blocks as they went in (tables); they still count as untouched.
-    bridge.adopt(editor.state.doc);
-  }, [editor, value]);
+    apply(value);
+  }, [editor, value, apply]);
 
   useEffect(() => {
     editor?.setEditable(!readOnly);
   }, [editor, readOnly]);
+  useEffect(() => () => cb.current.onReady?.(null), []);
 
-  useImperativeHandle(ref, () => ({ editor, bridge: bridgeRef.current, focus: () => editor?.commands.focus() }), [editor]);
+  // Other people's carets and the line flash, drawn as decorations.
+  // (Only when they change: between updates they move along with the text.)
+  const drawn = useRef(false);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
+    if (!cursors?.length && !drawn.current) return;
+    drawn.current = !!cursors?.length;
+    const bridge = bridgeRef.current;
+    const doc = editor.state.doc;
+    const list = (cursors || []).map((c) => {
+      const head = bridge.offsetToPos(doc, c.head);
+      const anchor = bridge.offsetToPos(doc, c.anchor);
+      return { from: Math.min(head, anchor), to: Math.max(head, anchor), head, color: c.color || '#888', name: c.display_name || '', key: c.client };
+    });
+    editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { cursors: list }).setMeta('addToHistory', false));
+  }, [editor, cursors]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
+    const bridge = bridgeRef.current;
+    const doc = editor.state.doc;
+    const f = flash ? { from: bridge.offsetToPos(doc, flash.start), to: bridge.offsetToPos(doc, flash.end), key: flash.key } : null;
+    editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { flash: f }).setMeta('addToHistory', false));
+  }, [editor, flash]);
 
-  return (
-    <Box sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <EditorContent editor={editor} />
-    </Box>
+  useImperativeHandle(ref, () => editorApi(editor, bridgeRef), [editor]);
+
+  // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
+  // large style sheet, only when something it shows changes.
+  const body = useMemo(
+    () => (
+      <NoteViewContext.Provider value={context}>
+        <Box sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
+          <EditorContent editor={editor} />
+        </Box>
+      </NoteViewContext.Provider>
+    ),
+    [context, sx, editor],
   );
+  return body;
 });
 
 export default WysiwygEditor;
+
+// An edit that turned `a` into `b`, made again on `p` (a version of `a` with someone else's changes).
+function rebase(a, b, p) {
+  let s = 0;
+  const n = Math.min(a.length, b.length);
+  while (s < n && a[s] === b[s]) s++;
+  let e = 0;
+  while (e < n - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
+  const from = shiftOffset(a, p, s);
+  const to = Math.max(from, shiftOffset(a, p, a.length - e));
+  return p.slice(0, from) + b.slice(s, b.length - e) + p.slice(to);
+}
+
+// Where an offset in the old text is in the new one: unchanged around the edit, else as close as the
+// edit allows.
+function shiftOffset(a, b, o) {
+  if (a == null) return o;
+  let p = 0;
+  const n = Math.min(a.length, b.length);
+  while (p < n && a[p] === b[p]) p++;
+  if (o <= p) return o;
+  let s = 0;
+  while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  if (o >= a.length - s) return o + (b.length - a.length);
+  return Math.min(o, b.length - s);
+}
+
+const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
+const BLOCKS = {
+  bulletList: 'toggleBulletList',
+  orderedList: 'toggleOrderedList',
+  taskList: 'toggleTaskList',
+  blockquote: 'toggleBlockquote',
+  codeBlock: 'toggleCodeBlock',
+  horizontalRule: 'setHorizontalRule',
+};
+
+// EDITOR_API: what the note page uses (the same shape as its Markdown field adapter).
+function editorApi(editor, bridgeRef) {
+  const ready = () => editor && !editor.isDestroyed && bridgeRef.current;
+  const leaf = (n) => n.type.spec.renderText?.({ node: n }) ?? (n.attrs?.alt || n.attrs?.name || n.attrs?.target || n.attrs?.latex || '');
+  return {
+    editor,
+    get bridge() {
+      return bridgeRef.current;
+    },
+    get dom() {
+      return editor?.view?.dom || null;
+    },
+    rich: true,
+    hasFocus: () => !!editor && !editor.isDestroyed && editor.view.hasFocus(),
+    focus: (opts) => editor?.commands.focus(undefined, opts),
+    // [start, end] of the selection in the Markdown.
+    selection() {
+      if (!ready()) return null;
+      const { state } = editor;
+      const b = bridgeRef.current;
+      return [b.posToOffset(state.doc, state.selection.from), b.posToOffset(state.doc, state.selection.to)];
+    },
+    select(start, end = start, { focus = true, scroll = true } = {}) {
+      if (!ready()) return;
+      const b = bridgeRef.current;
+      const doc = editor.state.doc;
+      const size = doc.content.size;
+      const from = Math.min(b.offsetToPos(doc, start), size);
+      const to = Math.min(b.offsetToPos(doc, end), size);
+      let tr = editor.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to)));
+      if (scroll) tr = tr.scrollIntoView();
+      editor.view.dispatch(tr);
+      if (focus) editor.view.focus();
+    },
+    selectedText() {
+      if (!ready()) return '';
+      const { from, to } = editor.state.selection;
+      return from === to ? '' : editor.state.doc.textBetween(from, to, '\n', leaf);
+    },
+    // The text of the current line up to the caret (atoms as their Markdown), for the [[ picker.
+    textBefore() {
+      if (!ready()) return '';
+      const { $from, empty } = editor.state.selection;
+      if (!empty || !$from.parent.isTextblock) return '';
+      return $from.parent.textBetween(0, $from.parentOffset, '\n', leaf);
+    },
+    isActive: (name, attrs) => !!editor?.isActive(name, attrs),
+    command(name, arg) {
+      if (!editor) return false;
+      const chain = editor.chain().focus();
+      if (MARKS[name]) return chain[MARKS[name]]().run();
+      if (BLOCKS[name]) return chain[BLOCKS[name]]().run();
+      if (name === 'heading') return chain.toggleHeading({ level: arg || 2 }).run();
+      if (name === 'link') {
+        if (!arg) return chain.extendMarkRange('link').unsetLink().run();
+        const { empty } = editor.state.selection;
+        if (empty && !editor.isActive('link')) return chain.insertContent({ type: 'text', text: arg.text || arg.href, marks: [{ type: 'link', attrs: { href: arg.href } }] }).run();
+        return chain.extendMarkRange('link').setLink({ href: arg.href }).run();
+      }
+      if (name === 'undo') return chain.undo().run();
+      if (name === 'redo') return chain.redo().run();
+      return false;
+    },
+    // Markdown in at the caret (an upload, a table). Text that starts with a line break goes in as
+    // blocks of its own (a picture on its own line); one paragraph otherwise joins the line.
+    insertMarkdown(md) {
+      if (!ready()) return;
+      const block = md.startsWith('\n');
+      const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
+      if (!slice) return;
+      editor.view.dispatch(editor.state.tr.replaceSelection(slice).scrollIntoView());
+      editor.view.focus();
+    },
+    insertText(text) {
+      editor?.chain().focus().insertContent({ type: 'text', text }).run();
+    },
+    // Replaces the `count` characters before the caret with a note link (the [[ picker).
+    insertWikiLink(target, count) {
+      if (!editor) return;
+      const { from } = editor.state.selection;
+      const node = editor.schema.nodes.wikiLink.create({ target, alias: null });
+      const start = Math.max(from - count, editor.state.selection.$from.start());
+      // A "]]" typed after the caret already belongs to the link.
+      const after = editor.state.doc.textBetween(from, Math.min(from + 2, editor.state.selection.$from.end()));
+      const end = after === ']]' ? from + 2 : from;
+      editor.view.dispatch(editor.state.tr.replaceWith(start, end, node).scrollIntoView());
+      editor.view.focus();
+    },
+    // The editor position of a Markdown offset's block on screen (for scrolling to it).
+    domAt(offset) {
+      if (!ready()) return null;
+      const pos = bridgeRef.current.offsetToPos(editor.state.doc, offset);
+      try {
+        const { node } = editor.view.domAtPos(pos);
+        return node.nodeType === 3 ? node.parentElement : node;
+      } catch {
+        return null;
+      }
+    },
+  };
+}

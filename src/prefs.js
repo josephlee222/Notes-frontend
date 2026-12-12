@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const DEFAULTS = { openIn: 'edit', mdStyling: true, tickedToBottom: true };
+const DEFAULTS = { openIn: 'edit', mdStyling: true, tickedToBottom: true, editor: 'markdown' };
 const listeners = new Set();
 
 export function getPref(key) {

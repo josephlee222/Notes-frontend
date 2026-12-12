@@ -1,4 +1,4 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { InputRule, Node, mergeAttributes } from '@tiptap/core';
 
 // $inline$ and $$block$$ maths. Drawn with KaTeX in the full editor; here the source shows.
 const MathInline = Node.create({
@@ -11,6 +11,20 @@ const MathInline = Node.create({
   parseHTML: () => [{ tag: 'span[data-math]', getAttrs: (el) => ({ latex: el.dataset.math }) }],
   renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-math': node.attrs.latex, class: 'md-math' }), node.attrs.latex],
   renderText: ({ node }) => `$${node.attrs.latex}$`,
+  // $x^2$ turns into maths when the closing $ is typed. "$5 and $6" stays text: maths can't start or
+  // end with a space, or follow a letter, a digit or a $.
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /(?:^|[^$\\\w])\$([^\s$](?:[^$\n]*[^\s$\\])?)\$$/,
+        handler: ({ state, range, match }) => {
+          if (/^\d/.test(match[1]) && /\d$/.test(match[1]) && /^[\d.,\s]+$/.test(match[1])) return null;
+          const lead = match[0].length - match[1].length - 2;
+          state.tr.replaceWith(range.from + lead, range.to, this.type.create({ latex: match[1] }));
+        },
+      }),
+    ];
+  },
 });
 
 const MathBlock = Node.create({

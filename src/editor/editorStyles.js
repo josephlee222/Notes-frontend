@@ -52,6 +52,44 @@ export const editorSx = (t) => {
       '& .md-raw': { fontFamily: 'ui-monospace, "Roboto Mono", monospace', fontSize: '0.85em', color: 'text.secondary', bgcolor: 'transparent', border: `1px dashed ${t.palette.divider}`, borderRadius: '6px', px: 1, whiteSpace: 'pre-wrap' },
       '& pre.md-raw': { p: 1 },
       '& .ProseMirror-selectednode:is(.md-wiki, .md-due, .md-attachment, .md-math, .md-raw, .md-math-block)': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: '1px' },
+      '& .md-wiki.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
+      // Node views (editor/views): pictures, voice notes, files, maths, code and diagrams.
+      '& .pic-node': { display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .pic-node .pic': { borderRadius: '8px' },
+      '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
+      '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
+      '& .voice-note audio': { width: '100%' },
+      '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
+      '& .attachment-node': { display: 'block' },
+      '& .attachment-node > .attachment': { my: 0.5 },
+      // A card that fills its line doesn't need the empty line ProseMirror keeps after an inline node.
+      // Voice notes and file cards fill their line: their paragraph is just the card, without the empty
+      // lines ProseMirror's caret helpers would add around it.
+      // (ProseMirror's own style for the separator is !important.)
+      '& p.card-line > img.ProseMirror-separator, & p.card-line > br.ProseMirror-trailingBreak': { display: 'none !important' },
+      '& p.card-line > .react-renderer': { display: 'block' },
+      '& .due-node': { display: 'inline-block' },
+      '& .math-node': { cursor: 'pointer', borderRadius: '4px' },
+      '& .math-node--block': { display: 'block', my: '0.6em', overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
+      '& .math-node:hover': { bgcolor: dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)' },
+      '& .code-node': { position: 'relative' },
+      '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: 12, color: 'text.secondary', userSelect: 'none', zIndex: 1 },
+      '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },
+      '& .code-node--diagram pre': { m: 0, borderRadius: '0 0 8px 8px' },
+      '& .raw-node > pre': { cursor: 'pointer' },
+      // Live editing: other people's carets and selections.
+      '& .live-caret': { position: 'relative', borderLeft: '2px solid', ml: '-1px', mr: '-1px', pointerEvents: 'none' },
+      '& .live-name': {
+        position: 'absolute', bottom: '100%', left: -2, px: '5px', borderRadius: '4px 4px 4px 0', fontSize: 11, lineHeight: '16px', fontWeight: 600,
+        fontStyle: 'normal', whiteSpace: 'nowrap', color: '#fff', userSelect: 'none', animation: 'live-name-fade 5.2s ease forwards',
+      },
+      '& .live-caret--sel .live-name': { animation: 'live-name-sel 4s ease forwards' },
+      '@keyframes live-name-fade': { '0%, 22%': { opacity: 0 }, '28%, 80%': { opacity: 1 }, '100%': { opacity: 0 } },
+      '@keyframes live-name-sel': { '0%, 75%': { opacity: 1 }, '100%': { opacity: 0 } },
+      // A note opened at a line (from Tasks or an AI app) washes that line amber for a moment.
+      '& .line-flash': { borderRadius: '4px', animation: 'line-flash 2.6s ease forwards' },
+      '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
+      '@media (prefers-reduced-motion: reduce)': { '& .live-name': { animation: 'none' }, '& .line-flash': { animation: 'none', backgroundColor: 'rgba(255,179,0,.3)' } },
       '& ::selection': { bgcolor: 'rgba(255,179,0,.35)' },
       '& p.is-editor-empty:first-of-type::before': { content: 'attr(data-placeholder)', color: 'text.disabled', float: 'left', height: 0, pointerEvents: 'none' },
       '& .ProseMirror-gapcursor': { position: 'relative' },

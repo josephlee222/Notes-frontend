@@ -56,3 +56,13 @@ Chromium are noisy; run three or more times.
 - `editor-compare.mjs`: keystroke time (key press to next frame, Chromium phone, 4x slower CPU) on the
   same 47 KB note in the current editor and in the WYSIWYG editor.
 - The Markdown converter's own tests run with `npm test` (`src/editor/markdown/*.test.js`).
+
+## Rich text editor (phase 2)
+
+- `editor-rich.mjs [engines] [profiles]`: the rich text editor on the real note page (Settings › Editor ›
+  Rich text), in Chromium, Firefox and WebKit, phone and desktop: a note opens without changing, typing in
+  a heading, the toolbar (and its on state), the `[[` picker and typed due dates, the Markdown source
+  switch, open-at-line flash, cards (picture, voice note, file, maths, diagram, code colours), pasted
+  Markdown, an uploaded picture, and live editing with a second account (each sees the other's typing and
+  caret; in Chromium also a word being composed while the other person types). Needs a second account in
+  `PERF_USER2`. Makes and deletes its own notes. `SHOTS=dir` saves screenshots.
