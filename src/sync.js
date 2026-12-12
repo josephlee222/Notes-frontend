@@ -62,6 +62,80 @@ async function storeRemote(remote) {
 // the old account and must not be written to the device.
 const SIGNED_OUT = new Error('Signed out');
 
+// Settings that belong to the note's owner. Collaborators don't send them (the server ignores them).
+const OWNER_ONLY = ['pinned', 'archived', 'color', 'tags', 'folder', 'reminder_at', 'is_template', 'locked', 'encrypted', 'deleted'];
+
+async function pushNote(n, guard) {
+  if (n.permission === 'view') {
+    await db.putNote({ ...n, dirty: false });
+    return;
+  }
+  if (n.purge) {
+    await Api.purgeNote(n.id).catch((e) => {
+      if (e.status !== 404 && e.status !== 403) throw e;
+    });
+    guard();
+    await db.deleteNoteLocal(n.id);
+    return;
+  }
+  const payload = toPayload(n);
+  if (n.permission && n.permission !== 'owner') OWNER_ONLY.forEach((k) => delete payload[k]);
+  // A note open in live editing gets its text saved by the live session; sending it here too
+  // could overwrite someone else's newer typing.
+  if (liveCovers(n.id)) {
+    delete payload.title;
+    delete payload.content;
+  } else if (typeof n.base_content === 'string' && !n.encrypted) {
+    // The text this edit started from, so the server can merge instead of overwriting newer edits.
+    payload.base_content = n.base_content;
+    payload.base_title = n.base_title ?? '';
+  }
+  const stored = await Api.putNote(payload);
+  guard();
+  const local = await db.getNote(n.id);
+  // Only overwrite if the note wasn't edited again while the request was in flight.
+  if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
+}
+
+// The server answered and said no to this note (as opposed to being unreachable, overloaded or the
+// session having ended, which stop the whole sync and are retried later).
+export const refusedNote = (e) => e?.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 408 && e.status !== 429;
+
+// What happens to a note the server refused:
+// - lost access to someone else's note (403, 404, 409): unsent text is kept as a new note of this
+//   account's own, then the shared copy is removed from this device;
+// - anything else (too large, invalid): the note stays unsent, marked with the reason, so the editor
+//   can say so. It is tried again on the next sync, and the mark goes once it saves.
+export async function keepRefused(n, e) {
+  const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
+  if (!lost) {
+    await db.putNote({ ...n, sync_error: e.message || `Not saved (${e.status})` });
+    return;
+  }
+  const changed = !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
+  if (changed) {
+    const t = new Date().toISOString();
+    await db.putNote({
+      id: crypto.randomUUID(),
+      title: `${n.title || 'Untitled'} (unsaved copy)`,
+      content: n.content || '',
+      pinned: false,
+      deleted: false,
+      tags: [],
+      reminder_at: null,
+      archived: false,
+      color: null,
+      is_template: false,
+      locked: false,
+      created_at: t,
+      updated_at: t,
+      dirty: true,
+    });
+    scheduleSync(500);
+  }
+  await db.deleteNoteLocal(n.id);
+}
+
 async function runSync() {
   if (!getToken() || signingOut()) return;
   const epoch = sessionEpoch();
@@ -77,34 +151,14 @@ async function runSync() {
     const dirty = await db.getDirtyNotes();
     for (const n of dirty) {
       guard();
-      if (n.permission === 'view') {
-        await db.putNote({ ...n, dirty: false });
-        continue;
-      }
-      if (n.purge) {
-        await Api.purgeNote(n.id).catch((e) => {
-          if (e.status !== 404) throw e;
-        });
+      // One note the server refuses must not hold back the others (or the download below).
+      try {
+        await pushNote(n, guard);
+      } catch (e) {
+        if (e === SIGNED_OUT || !refusedNote(e)) throw e;
         guard();
-        await db.deleteNoteLocal(n.id);
-        continue;
+        await keepRefused(n, e);
       }
-      const payload = toPayload(n);
-      // A note open in live editing gets its text saved by the live session; sending it here too
-      // could overwrite someone else's newer typing.
-      if (liveCovers(n.id)) {
-        delete payload.title;
-        delete payload.content;
-      } else if (typeof n.base_content === 'string' && !n.encrypted) {
-        // The text this edit started from, so the server can merge instead of overwriting newer edits.
-        payload.base_content = n.base_content;
-        payload.base_title = n.base_title ?? '';
-      }
-      const stored = await Api.putNote(payload);
-      guard();
-      const local = await db.getNote(n.id);
-      // Only overwrite if the note wasn't edited again while the request was in flight.
-      if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
     }
     // Devices that did their first full sync before trashed notes were included run one more
     // full listing, so notes trashed elsewhere appear in Trash.

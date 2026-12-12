@@ -34,7 +34,7 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
-import { Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
+import { Alert, Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
 import { putNote } from '../db';
@@ -74,7 +74,7 @@ import Link from '@mui/icons-material/Link';
 import TableEditor, { findTableAt } from '../components/TableEditor';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { sync, withBase } from '../sync';
+import { onNotesChanged, sync, withBase } from '../sync';
 import { LiveSession } from '../live';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
@@ -317,6 +317,15 @@ export default function Editor() {
       alive = false;
     };
   }, [id, reload]);
+
+  // Sync marks a note the server refused (too large, invalid) and clears the mark once it saves.
+  useEffect(() => {
+    if (!id) return;
+    return onNotesChanged(async () => {
+      const err = (await getNote(id))?.sync_error || null;
+      setNote((x) => (x && (x.sync_error || null) !== err ? { ...x, sync_error: err } : x));
+    });
+  }, [id]);
 
   useEffect(() => {
     if (missing !== 'offline') return;
@@ -1053,11 +1062,13 @@ export default function Editor() {
                 </IconButton>
               </Tooltip>
             )}
-            <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
-              <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
-                {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
-              </IconButton>
-            </Tooltip>
+            {isOwner && (
+              <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
+                <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
+                  {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
+                </IconButton>
+              </Tooltip>
+            )}
             <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
               <MoreVert />
             </IconButton>
@@ -1147,9 +1158,9 @@ export default function Editor() {
           {/* Grouped: organise, share, history and lock, archive and trash. */}
           {[
             [
-              !readOnly && ['color', 'Colour', <PaletteOutlined key="i" />],
-              !readOnly && ['labels', 'Labels', <LabelOutlined key="i" />],
-              !readOnly && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+              isOwner && ['color', 'Colour', <PaletteOutlined key="i" />],
+              isOwner && ['labels', 'Labels', <LabelOutlined key="i" />],
+              isOwner && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
               !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
               !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
             ],
@@ -1203,7 +1214,7 @@ export default function Editor() {
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => !readOnly && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => isOwner && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {note.reminder_at && (
                 <Chip
@@ -1211,12 +1222,17 @@ export default function Editor() {
                   icon={<AlarmOutlined />}
                   label={dateTime(note.reminder_at)}
                   variant="outlined"
-                  onClick={() => setDialog('reminder')}
-                  onDelete={() => saveMeta({ reminder_at: null })}
+                  onClick={isOwner ? () => setDialog('reminder') : undefined}
+                  onDelete={isOwner ? () => saveMeta({ reminder_at: null }) : undefined}
                 />
               )}
               {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}
             </Stack>
+          )}
+          {note.sync_error && (
+            <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
+              Not saved to your account: {note.sync_error.replace(/\.$/, '')}. Your changes are kept on this device and saving is tried again on every sync.
+            </Alert>
           )}
             <Stack spacing={1} key={rich ? 'rich' : 'markdown'} className={enter('anim-fade-in')}>
               <Box sx={{ position: 'relative' }}>

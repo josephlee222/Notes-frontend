@@ -1,0 +1,52 @@
+// Gateway errors (502/503/504) and dropped connections are retried once for requests that are safe to repeat.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./session', () => ({ sessionSignal: () => new AbortController().signal }));
+vi.mock('./media', () => ({ rememberSize: () => {} }));
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+
+const { api, Api } = await import('./api');
+const reply = (status, body = {}) => new Response(JSON.stringify(body), { status });
+
+beforeEach(() => {
+  globalThis.fetch = vi.fn();
+});
+
+describe('api retries', () => {
+  it('repeats a GET once after a 502', async () => {
+    fetch.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 })).mockResolvedValueOnce(reply(200, { ok: 1 }));
+    expect(await api('/api/notes')).toEqual({ ok: 1 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the second gateway error', async () => {
+    fetch.mockResolvedValue(reply(503));
+    await expect(api('/api/notes')).rejects.toMatchObject({ status: 503 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('repeats a dropped connection for a note save', async () => {
+    fetch.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(reply(200, { id: 'n' }));
+    expect(await Api.putNote({ id: 'n' })).toEqual({ id: 'n' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('repeats sign-in, which opts in', async () => {
+    fetch.mockResolvedValueOnce(reply(502)).mockResolvedValueOnce(reply(200, { token: 't' }));
+    await Api.login('a', 'b');
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('never repeats other POSTs or client errors', async () => {
+    fetch.mockResolvedValue(reply(502));
+    await expect(Api.addComment('n', 'hi')).rejects.toMatchObject({ status: 502 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockReset();
+    fetch.mockResolvedValue(reply(404, { error: 'Not found' }));
+    await expect(api('/api/notes/x')).rejects.toMatchObject({ status: 404 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
