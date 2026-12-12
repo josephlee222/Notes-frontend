@@ -1,0 +1,96 @@
+// Sync keeps going when the server refuses one note, and the API retries gateway errors once.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const store = new Map();
+const meta = new Map();
+vi.mock('./db', () => ({
+  onExternalChange: () => {},
+  getDirtyNotes: async () => [...store.values()].filter((n) => n.dirty),
+  getNote: async (id) => store.get(id),
+  putNote: async (n) => store.set(n.id, n),
+  deleteNoteLocal: async (id) => store.delete(id),
+  storeRemoteNotes: async (notes, prep) => notes.forEach((n) => !store.get(n.id)?.dirty && store.set(n.id, prep(n))),
+  getMeta: async (k) => meta.get(k),
+  setMeta: async (k, v) => meta.set(k, v),
+}));
+vi.mock('./live', () => ({ liveCovers: () => false }));
+vi.mock('./session', () => ({ onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
+
+const put = vi.fn();
+vi.mock('./api', async (orig) => ({
+  ...(await orig()),
+  getToken: () => 't',
+  Api: { putNote: (n) => put(n), purgeNote: async () => {}, listNotes: async () => ({ notes: [], server_time: '2026-12-12T00:00:00Z' }) },
+}));
+
+const { sync, subscribeSync } = await import('./sync');
+const { ApiError } = await import('./api');
+
+const note = (id, extra = {}) => ({ id, title: id, content: 'text', base_title: id, base_content: 'text', updated_at: '2026-12-12T00:00:00Z', dirty: true, ...extra });
+let status;
+subscribeSync((s) => (status = s.status));
+
+beforeEach(() => {
+  store.clear();
+  meta.clear();
+  put.mockReset();
+  globalThis.navigator ??= {};
+  Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
+});
+
+describe('sync with a refused note', () => {
+  it('sends the other notes and still downloads', async () => {
+    store.set('a', note('a'));
+    store.set('b', note('b'));
+    put.mockImplementation(async (p) => {
+      if (p.id === 'a') throw new ApiError('Note is too large', 413);
+      return { ...p };
+    });
+    await sync();
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(store.get('b').dirty).toBe(false);
+    expect(store.get('a').dirty).toBe(true);
+    expect(store.get('a').sync_error).toBe('Note is too large');
+    expect(meta.get('since')).toBe('2026-12-12T00:00:00Z');
+    expect(status).toBe('synced');
+  });
+
+  it('keeps unsent text of a shared note you lost access to as your own note', async () => {
+    store.set('s', note('s', { permission: 'edit', content: 'my new words' }));
+    put.mockImplementation(async (p) => {
+      if (p.id === 's') throw new ApiError('Note not found', 404);
+      return { ...p };
+    });
+    await sync();
+    expect(store.has('s')).toBe(false);
+    const copy = [...store.values()].find((n) => n.title === 's (unsaved copy)');
+    expect(copy.content).toBe('my new words');
+    expect(copy.permission).toBeUndefined();
+  });
+
+  it('drops a lost shared note without a copy when its text is unchanged', async () => {
+    store.set('s', note('s', { permission: 'edit', pinned: true }));
+    put.mockRejectedValue(new ApiError('You only have view access', 403));
+    await sync();
+    expect(store.size).toBe(0);
+  });
+
+  it('does not send owner settings for a shared note', async () => {
+    store.set('s', note('s', { permission: 'edit', pinned: true, tags: ['x'], locked: true }));
+    put.mockImplementation(async (p) => ({ ...p }));
+    await sync();
+    const sent = put.mock.calls[0][0];
+    for (const k of ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'is_template', 'locked', 'deleted']) expect(sent).not.toHaveProperty(k);
+    expect(sent.content).toBe('text');
+  });
+
+  it('stops on a server error and tries again later', async () => {
+    store.set('a', note('a'));
+    store.set('b', note('b'));
+    put.mockRejectedValue(new ApiError('Request failed (500)', 500));
+    await sync();
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(store.get('a').sync_error).toBeUndefined();
+    expect(status).toBe('error');
+  });
+});

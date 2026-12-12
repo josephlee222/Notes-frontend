@@ -254,7 +254,8 @@ export const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, arch
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
     if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
-    if (selecting || !onSwipe) return; // no swiping while selecting, or where cards don't swipe
+    // No swiping while selecting, where cards don't swipe, or on someone else's note (pin and archive are the owner's).
+    if (selecting || !onSwipe || (note.permission && note.permission !== 'owner')) return;
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // vertical scroll wins
@@ -880,7 +881,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     }
   };
 
-  const selNotes = () => filtered.filter((n) => selected.has(n.id) && n.permission !== 'view');
+  // Pin, archive, colour, labels and trash organise the owner's notes, so shared notes are left out.
+  const selNotes = () => filtered.filter((n) => selected.has(n.id) && (!n.permission || n.permission === 'owner'));
   const bulk = async (label, fn, undo) => {
     const list = selNotes();
     const before = list.map((n) => ({ ...n }));

@@ -41,7 +41,14 @@ function verifySession() {
     .finally(() => (verifying = null));
 }
 
-export async function api(path, { method = 'GET', body, form, auth = true, cache } = {}) {
+// A gateway error (the proxy or Cloudflare couldn't reach the API) usually means the request never got
+// there, so requests that are safe to repeat are tried once more after a short random wait. POSTs only
+// opt in with retry: true when sending them twice does no harm (signing in, live-editing exchanges).
+const GATEWAY = new Set([502, 503, 504]);
+const REPEATABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+const pause = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
+
+export async function api(path, { method = 'GET', body, form, auth = true, cache, retry } = {}) {
   const headers = {};
   const token = getToken();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
@@ -53,11 +60,21 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
   }
   // Signed-in requests are cancelled together when the account signs out.
   const signal = auth && token ? sessionSignal() : undefined;
+  const repeatable = retry ?? REPEATABLE.has(method);
   let res;
-  try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal, ...(cache ? { cache } : {}) });
-  } catch {
-    throw new ApiError(signal?.aborted ? 'Signed out' : 'Network unavailable', 0);
+  for (let attempt = 0; ; attempt++) {
+    const last = !repeatable || attempt > 0;
+    try {
+      res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal, ...(cache ? { cache } : {}) });
+    } catch {
+      if (signal?.aborted) throw new ApiError('Signed out', 0);
+      if (last || !navigator.onLine) throw new ApiError('Network unavailable', 0);
+      await pause();
+      continue;
+    }
+    if (last || !GATEWAY.has(res.status)) break;
+    await pause();
+    if (signal?.aborted) throw new ApiError('Signed out', 0);
   }
   let data = null;
   const text = await res.text();
@@ -88,7 +105,7 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
 
 export const Api = {
   config: () => api('/api/config', { auth: false }),
-  login: (username, password) => api('/api/auth/login', { method: 'POST', body: { username, password }, auth: false }),
+  login: (username, password) => api('/api/auth/login', { method: 'POST', body: { username, password }, auth: false, retry: true }),
   register: (username, password, display_name) =>
     api('/api/auth/register', { method: 'POST', body: { username, password, display_name }, auth: false }),
   me: () => api('/api/auth/me'),
@@ -125,7 +142,7 @@ export const Api = {
     api(`/api/notes/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: { username, permission } }),
   removeCollaborator: (id, userId) => api(`/api/notes/${encodeURIComponent(id)}/collaborators/${userId}`, { method: 'DELETE' }),
   leavePresence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'DELETE' }),
-  presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST' }),
+  presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST', retry: true }),
   getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
   stats: () => api('/api/admin/stats'),
   activity: (limit = 10, offset = 0) => api(`/api/admin/activity?limit=${limit}&offset=${offset}`),
