@@ -11,7 +11,7 @@ import { NoteViewContext } from './views/context';
 import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
 import { CodeHighlight } from './plugins/highlight';
-import { CardLines } from './plugins/cardLines';
+import { CardLines, lineAfter } from './plugins/cardLines';
 import { LinkClicks } from './plugins/links';
 
 const NO_CONTEXT = {};
@@ -355,7 +355,10 @@ function editorApi(editor, bridgeRef) {
       const block = md.startsWith('\n');
       const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
       if (!slice) return;
-      editor.view.dispatch(editor.state.tr.replaceSelection(slice).scrollIntoView());
+      const tr = editor.state.tr.replaceSelection(slice);
+      // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
+      if (block) lineAfter(tr, tr.selection.head);
+      editor.view.dispatch(tr.scrollIntoView());
       editor.view.focus();
     },
     insertText(text) {
