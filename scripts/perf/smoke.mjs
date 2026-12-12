@@ -2,7 +2,7 @@
 // list, search, sync of a remote change, a second tab, ticking a card, selection, back to the list,
 // live editing between two accounts, and (where service workers run in tests) offline use.
 //   node scripts/perf/smoke.mjs firefox
-import { engines, contextOptions, login, apiLogin, BASE, USERS, SHARED_NOTE, CARD_OPEN } from './lib.mjs';
+import { engines, contextOptions, login, apiLogin, BASE, USERS, SHARED_NOTE, CARD_OPEN, MARKDOWN_EDITOR } from './lib.mjs';
 
 const engine = process.argv[2] || 'chromium';
 const res = {};
@@ -16,6 +16,7 @@ const newPage = async (ctx, who) => {
   return p;
 };
 const ctx = await browser.newContext(contextOptions(engine));
+await ctx.addInitScript(MARKDOWN_EDITOR);
 const page = await newPage(ctx, 'ana');
 const cards = () => page.locator('.MuiCard-root').count();
 const editor = (p) => p.locator('textarea[placeholder^="Write in Markdown"]');
@@ -82,6 +83,7 @@ check('backToList', (await cards()) > 20);
 
 // Live editing: both accounts type into the shared note and see each other's text.
 const ctxBen = await browser.newContext(contextOptions(engine));
+await ctxBen.addInitScript(MARKDOWN_EDITOR);
 const ben = await newPage(ctxBen, 'ben');
 await login(ben, USERS.ben);
 for (const p of [page, ben]) {
@@ -128,9 +130,11 @@ if (contextOptions(engine).serviceWorkers === 'allow') {
   check('offlineList', await visit('/', '.MuiCard-root'));
   for (const [path, sel] of [['/settings', 'text=/Appearance|Theme/i'], ['/tasks', 'text=/Tasks/'], ['/calendar', 'text=/Calendar|Today/'], ['/graph', 'canvas, svg']]) check('offline ' + path, await visit(path, sel));
   const maths = notes.find((n) => n.content.includes('$$E=mc^2$$'));
-  await visit('/note/' + maths.id, 'textarea');
-  await page.getByRole('button', { name: 'Preview' }).first().click();
-  check('offlineMaths', await page.waitForSelector('.katex', { timeout: 15000 }).then(() => true, () => false));
+  // Offline, a note opens in the rich editor (precached) with its maths drawn.
+  await page.evaluate(() => localStorage.setItem('notes.pref.editor', '"rich"'));
+  await visit('/note/' + maths.id, '.wysiwyg');
+  check('offlineMaths', await page.waitForSelector('.wysiwyg .katex', { timeout: 15000 }).then(() => true, () => false));
+  await page.evaluate(() => localStorage.setItem('notes.pref.editor', '"markdown"'));
   await visit('/settings', 'text=/Appearance|Theme/i');
   const exp = page.getByText('Export notes');
   check('offlineExport', await Promise.all([page.waitForEvent('download', { timeout: 15000 }), exp.first().click()]).then(() => true, () => false));

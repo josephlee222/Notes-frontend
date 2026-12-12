@@ -24,7 +24,6 @@ import {
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
-import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import NotebookDialog from '../components/NotebookDialog';
@@ -184,7 +183,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const [delPw, setDelPw] = useState('');
   const [delError, setDelError] = useState('');
   const importRef = useRef(null);
-  const [openIn, setOpenIn] = usePref('openIn');
   const [mdStyling, setMdStyling] = usePref('mdStyling');
   const [editorPref, setEditorPref] = usePref('editor');
   const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
@@ -278,7 +276,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  // 'theme' | 'account' | 'password' | 'lock' | 'openIn' | 'notebooks' | 'ai' | 'grant';
+  // 'theme' | 'account' | 'password' | 'lock' | 'editor' | 'notebooks' | 'ai' | 'grant';
   // the avatar menu's "Manage account" opens Account directly.
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
@@ -322,8 +320,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
           <Header>General</Header>
           <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
-          <Row icon={<TextFieldsRounded />} primary="Editor" secondary={editorPref === 'rich' ? 'Rich text (beta)' : 'Markdown'} onClick={() => setPage('editor')} />
-          {editorPref !== 'rich' && <Row icon={<EditNoteOutlined />} primary="Open notes in" secondary={openIn === 'preview' ? 'Reading view' : 'Editing'} onClick={() => setPage('openIn')} />}
+          <Row icon={<TextFieldsRounded />} primary="Editor" secondary={editorPref === 'rich' ? 'Rich text' : 'Markdown'} onClick={() => setPage('editor')} />
           {rail && <Row icon={<ViewSidebarOutlined />} primary="Navigation rail" secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
           {editorPref !== 'rich' && <Row
             icon={<FormatColorTextOutlined />}
@@ -418,17 +415,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           </RadioGroup>
         </SubPage>
 
-        <SubPage open={page === 'openIn'} title="Open notes in" onClose={close} small>
-          <RadioGroup value={openIn} onChange={(e) => { setOpenIn(e.target.value); close(); }} sx={{ px: 1 }}>
-            <FormControlLabel value="edit" control={<Radio />} label="Editing, ready to type" sx={{ minHeight: 48 }} />
-            <FormControlLabel value="preview" control={<Radio />} label="Reading view (tap text to edit)" sx={{ minHeight: 48 }} />
-          </RadioGroup>
-        </SubPage>
-
         <SubPage open={page === 'editor'} title="Editor" onClose={close} small>
           <RadioGroup value={editorPref} onChange={(e) => { setEditorPref(e.target.value); close(); }} sx={{ px: 1 }}>
-            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text="Type Markdown, with a reading view" />} sx={{ minHeight: 56, py: 0.5 }} />
-            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title="Rich text (beta)" text="Formatting shows as you type. Notes are still saved as Markdown." />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text="Type Markdown as plain text, with symbols like ## and **" />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title="Rich text" text="Formatting shows as you type. Notes are still saved as Markdown." />} sx={{ minHeight: 56, py: 0.5 }} />
           </RadioGroup>
         </SubPage>
 

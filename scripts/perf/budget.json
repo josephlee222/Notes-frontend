@@ -1,5 +1,6 @@
 {
   "startupJsGzipKB": 400,
   "startupCssGzipKB": 30,
-  "precacheKB": 2900
+  "precacheKB": 2900,
+  "editorGzipKB": 180
 }

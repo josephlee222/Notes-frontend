@@ -19,7 +19,11 @@ const Attachment = Node.create({
   renderText: ({ node }) => `📎 ${node.attrs.name}`,
 });
 
+// Notes can come from other people: only web and same-site addresses become pictures and file cards.
+const SAFE_URL = /^(https?:\/\/|\/(?!\/))/i;
+
 const isAttachmentLink = (node) => {
+  if (!SAFE_URL.test(node.url || '')) return false;
   const only = node.children.length === 1 && node.children[0].type === 'text' ? node.children[0].value : null;
   return only != null && /^📎/.test(only) && (!node.title || /^attachment\b/.test(node.title));
 };
@@ -28,7 +32,7 @@ export default {
   name: 'media',
   extensions: [Image.configure({ inline: true, allowBase64: false }), Attachment],
   inline: {
-    image: (node, _ctx, marks) => [{ type: 'image', attrs: { src: node.url, alt: node.alt ?? null, title: node.title ?? null }, marks }],
+    image: (node, _ctx, marks) => (!SAFE_URL.test(node.url || '') ? undefined : [{ type: 'image', attrs: { src: node.url, alt: node.alt ?? null, title: node.title ?? null }, marks }]),
     link(node, _ctx, marks) {
       if (!isAttachmentLink(node)) return undefined;
       return [{ type: 'attachment', attrs: { href: node.url, name: node.children[0].value.replace(/^📎 ?/, ''), title: node.title ?? null }, marks }];

@@ -1,7 +1,8 @@
-// Rich text editor on the real note page (Settings › Editor › Rich text), in Chromium, Firefox and
+// Rich text editor on the real note page (the default; Settings › Editor), in Chromium, Firefox and
 // WebKit, phone and desktop: a note opens without changing, typing and the toolbar give the expected
 // Markdown, the [[ picker, cards for pictures/voice notes/files/maths/diagrams, open-at-line, the
-// Markdown source switch, pasted Markdown, and live editing with a second person.
+// Markdown source switch, pasted Markdown, live editing with a second person, view-only notes, and
+// the Markdown choice.
 //   PERF_USER=... PERF_PASSWORD=... PERF_USER2=... node scripts/perf/editor-rich.mjs [engines] [profiles]
 // The second account must exist; the script makes and deletes its own notes. SHOTS=dir for screenshots.
 import { readFileSync } from 'node:fs';
@@ -120,7 +121,7 @@ for (const name of names) {
       await area.waitFor();
       r.checks.sourceSwitch = (await area.inputValue()) === md;
       await page.getByRole('button', { name: 'More options' }).click();
-      await page.getByRole('menuitem', { name: 'Back to rich text' }).click();
+      await page.getByRole('menuitem', { name: 'Rich text editing' }).click();
       await page.locator('.wysiwyg').waitFor();
 
       // Open at a line (Tasks and AI links): that line flashes.
@@ -214,10 +215,39 @@ for (const name of names) {
         if (!r.checks.composeGuard) r.compose = [during, after];
       }
       if (shots) await page.screenshot({ path: `${shots}/${name}-${kind}-live.png` });
+      // A view-only note: the same editor, read-only. Ticking does nothing, links still work.
+      const viewOnly = await make(`View ${tag}`, FIXTURE);
+      await ana('POST', `/notes/${viewOnly}/collaborators`, { username: USERS.ben, permission: 'view' });
+      await page2.goto(`${BASE}/note/${viewOnly}`);
+      await page2.locator('.wysiwyg').waitFor({ timeout: 20000 });
+      await page2.waitForTimeout(800);
+      await page2.locator('.wysiwyg input[type=checkbox]').first().click({ force: true }).catch(() => {});
+      await page2.waitForTimeout(1500);
+      r.checks.viewOnly = {
+        readOnly: (await page2.locator('.wysiwyg[contenteditable=false]').count()) === 1,
+        noToolbar: (await page2.getByRole('button', { name: 'Bold', exact: true }).count()) === 0,
+        noTick: (await read(viewOnly)) === FIXTURE,
+        noteLinks: (await page2.locator('.wysiwyg .md-wiki[tabindex="0"]').count()) >= 2,
+      };
       await ctx2.close();
       const want = name === 'chromium' ? 'First paragraph. Ben too. More.\n\nSecond paragraph. Ana was here.! world' : 'First paragraph. Ben too.\n\nSecond paragraph. Ana was here.!';
       r.checks.liveSaved = (await serverText(shared, (c) => c === want)) === want;
       void target;
+      // Rich text is the default; with Markdown chosen, there is no reading view and Ctrl+E switches.
+      const ctx3 = await browser.newContext(contextOptions(name, kind));
+      const page3 = await ctx3.newPage();
+      await login(page3);
+      await page3.goto(`${BASE}/note/${id}`);
+      r.checks.richByDefault = await page3.locator('.wysiwyg').waitFor({ timeout: 20000 }).then(() => true, () => false);
+      await page3.evaluate(() => localStorage.setItem('notes.pref.editor', '"markdown"'));
+      await page3.reload();
+      const field = page3.getByLabel('Note content');
+      await field.waitFor({ timeout: 20000 });
+      r.checks.markdownChoice = (await page3.getByRole('button', { name: 'Preview' }).count()) === 0;
+      await field.click();
+      await page3.keyboard.press(`${mod}+e`);
+      r.checks.ctrlESwitches = await page3.locator('.wysiwyg').waitFor({ timeout: 10000 }).then(() => true, () => false);
+      await ctx3.close();
     } catch (e) {
       r.error = e.message.split('\n')[0];
     }
