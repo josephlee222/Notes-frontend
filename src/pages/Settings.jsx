@@ -28,6 +28,7 @@ import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import NotebookDialog from '../components/NotebookDialog';
 import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
+import PhotoSizeSelectLargeOutlined from '@mui/icons-material/PhotoSizeSelectLargeOutlined';
 import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
@@ -186,6 +187,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const [mdStyling, setMdStyling] = usePref('mdStyling');
   const [editorPref, setEditorPref] = usePref('editor');
   const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
+  const [shrinkPhotos, setShrinkPhotos] = usePref('shrinkPhotos');
 
   useEffect(() => {
     pushState().then(setPush);
@@ -335,6 +337,13 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             secondary="In checklists, group ticked items under the list"
             onClick={() => setTickedToBottom(!tickedToBottom)}
             end={<Switch edge="end" checked={!!tickedToBottom} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Move ticked items to the bottom' } }} />}
+          />
+          <Row
+            icon={<PhotoSizeSelectLargeOutlined />}
+            primary="Make photos smaller before uploading"
+            secondary="Much faster on mobile data. Photos stay sharp, up to 2560 px."
+            onClick={() => setShrinkPhotos(!shrinkPhotos)}
+            end={<Switch edge="end" checked={!!shrinkPhotos} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Make photos smaller before uploading' } }} />}
           />
           <Row
             icon={<NotificationsActiveOutlined />}

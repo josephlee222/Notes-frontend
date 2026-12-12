@@ -83,7 +83,10 @@ import GrowTextarea, { GROW_SX } from '../components/GrowTextarea';
 import ChecklistEditor, { isChecklist, itemForLine } from '../components/ChecklistEditor';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
-import { AttachmentStrip, UploadProgress, attachmentMarkdown } from '../components/Attachment';
+import { AttachmentStrip } from '../components/Attachment';
+import UploadProgress, { UploadRing } from '../uploads/UploadProgress';
+import { addUploads, registerInserter } from '../uploads/queue';
+import { canShrinkType } from '../uploads/shrinkCore';
 import { MAX_UPLOAD_MB } from '../config';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
@@ -199,7 +202,6 @@ export default function Editor() {
     const ed = rd.editor;
     setLinkEdit({ href: ed.getAttributes('link').href || '', hasText: !ed.state.selection.empty || ed.isActive('link') });
   };
-  const [uploading, setUploading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lockWarning, setLockWarning] = useState(null);
   const lockConfirmed = useRef(false);
@@ -460,33 +462,23 @@ export default function Editor() {
     });
   };
 
-  const uploadFiles = async (files) => {
+  // Files go to the upload manager, which shrinks big photos, uploads two at a time and keeps going if
+  // the note is closed. Finished files come back through the inserter registered below.
+  const uploadFiles = (files) => {
     const list = [...files];
     if (!list.length) return;
     if (!navigator.onLine) {
       toast('Adding files needs an internet connection');
       return;
     }
-    const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024);
+    const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
     if (big.length) toast(`${big.length === 1 ? big[0].name : `${big.length} files`} ${big.length === 1 ? 'is' : 'are'} too big. Files can be up to ${MAX_UPLOAD_MB} MB.`);
     const ok = list.filter((f) => !big.includes(f));
-    if (!ok.length) return;
-    setUploading({ name: ok[0].name, pct: 0, i: 0, n: ok.length });
-    try {
-      for (const [i, f] of ok.entries()) {
-        setUploading({ name: f.name, pct: 0, i, n: ok.length, size: f.size });
-        const media = /^(image\/(jpeg|png|gif|webp)|audio\/)/.test(f.type);
-        const res = await Api.upload(f, media ? undefined : 'file', (pct) => setUploading((u) => u && { ...u, pct }));
-        const alt = f.name.replace(/\.[^.]+$/, '') || 'image';
-        if (res.kind === 'file') insert(`\n${attachmentMarkdown(res, f)}\n`);
-        else insert(res.kind === 'audio' ? `\n![🎤 ${alt}](${res.url})\n` : `\n![${alt}](${res.url})\n`);
-      }
-    } catch (e) {
-      toast(`Couldn't add the file: ${e.message}`);
-    } finally {
-      setUploading(false);
-    }
+    if (ok.length) addUploads(id, ok, { notify: toast });
   };
+  const insertRef = useRef(insert);
+  insertRef.current = insert;
+  useEffect(() => registerInserter(id, (md) => insertRef.current(md)), [id]);
 
   // Opened from an AI app: say so once, point at History (every AI edit saves a version), then tidy the
   // address so a reload or a shared link doesn't say it again.
@@ -974,14 +966,14 @@ export default function Editor() {
           { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote') },
           { label: 'Code', icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', 'code')), on: isOn('code') },
           { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
-          { label: online ? 'Image' : 'Image (needs internet)', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !!uploading || !online },
-          { label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !!uploading || !online },
+          { label: online ? 'Image' : 'Image (needs internet)', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
+          { label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online },
         ]
       : []),
   ];
   const insertItems = [
-    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !!uploading || !online, hint: online ? null : 'Needs internet' },
-    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !!uploading || !online, hint: online ? null : 'Needs internet' },
+    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' },
+    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' },
     { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint: online ? null : 'Needs internet' },
     { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint: online ? null : 'Needs internet' },
     { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
@@ -1119,7 +1111,9 @@ export default function Editor() {
                         : { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }
                     }
                   >
-                    {uploading ? <CircularProgress size={20} color="inherit" /> : <AddRounded />}
+                    <UploadRing noteId={id}>
+                      <AddRounded />
+                    </UploadRing>
                   </IconButton>
                 </Tooltip>
                 {checklistMode && (
@@ -1322,7 +1316,7 @@ export default function Editor() {
               )}
             </Stack>
           {!checklistMode && !rich && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
-          <UploadProgress upload={uploading} />
+          <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
               <Typography variant="overline" color="text.secondary">

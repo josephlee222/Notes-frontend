@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const DEFAULTS = { mdStyling: true, tickedToBottom: true, editor: 'rich' };
+const DEFAULTS = { mdStyling: true, tickedToBottom: true, editor: 'rich', shrinkPhotos: true };
 const listeners = new Set();
 
 export function getPref(key) {

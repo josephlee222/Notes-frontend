@@ -72,3 +72,14 @@ choose the Markdown editor first (`MARKDOWN_EDITOR` in `lib.mjs`), so they keep 
   caret; in Chromium also a word being composed while the other person types), a view-only note, rich text
   by default and the Markdown choice with Ctrl+E. Needs a second account in
   `PERF_USER2`. Makes and deletes its own notes. `SHOTS=dir` saves screenshots.
+
+## Uploads
+
+- `uploads.mjs [engine] [phone|desktop] [shots-dir]`: a generated 4000 x 3000 photo stored sideways (EXIF
+  rotate 90°) is made smaller before it is sent (about 4 MB -> under 1 MB) and arrives upright at
+  1920 x 2560; files picked together land in the order picked while only two upload at a time; a file still
+  uploading when the note is closed is added at the end of that note; Cancel adds nothing; with
+  "Make photos smaller" off the original is sent. Sizes are read back from the API (WebKit hides upload
+  bodies from Playwright). Makes and deletes its own notes; the account needs no notes of its own.
+- `uploads.mjs bench <old app url> [shots-dir]`: the same photo into a note on a 4 Mbit/s uplink (Chromium),
+  timed until it shows, in an older build and this one. Dec 2026: 9.1 s -> 2.5 s.

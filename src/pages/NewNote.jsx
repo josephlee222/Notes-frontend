@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createNote } from '../notes';
+import { shrinkPhoto } from '../uploads/shrink';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 
@@ -57,7 +58,7 @@ export default function NewNote() {
             }
             try {
               const pdf = f.type === 'application/pdf';
-              const r = await Api.upload(f, pdf ? 'file' : undefined);
+              const r = await Api.upload(pdf ? f : await shrinkPhoto(f), pdf ? 'file' : undefined);
               const alt = f.name.replace(/\.[^.]+$/, '');
               parts.push(pdf ? attachmentMarkdown(r, f) : f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
             } catch (e) {
