@@ -1,4 +1,4 @@
-// Keystroke time, current editor vs the WYSIWYG test page, on the same 47 KB note: Chromium phone
+// Keystroke time, Markdown editor vs the rich text editor (note page and test page), on the same 47 KB note: Chromium phone
 // with a 4x slower CPU (like interact.mjs), key press to next frame.   node scripts/perf/editor-compare.mjs
 import { BASE, INIT, apiLogin, contextOptions, engines, login, pct, throttle, USERS } from './lib.mjs';
 
@@ -18,10 +18,11 @@ const longText = (() => {
 })();
 const note = await api('POST', '/notes', { title: 'Long typing test', content: longText });
 
-async function run(open) {
+async function run(open, rich = false) {
   const browser = await engines.chromium.launch();
   const ctx = await browser.newContext(contextOptions('chromium', 'phone'));
   await ctx.addInitScript(INIT);
+  if (rich) await ctx.addInitScript(() => localStorage.setItem('notes.pref.editor', '"rich"'));
   const page = await ctx.newPage();
   await login(page);
   await open(page);
@@ -46,9 +47,17 @@ const current = await run(async (page) => {
     el.setSelectionRange(at, at);
   });
 });
+const richPage = await run(async (page) => {
+  await page.goto(`${BASE}/note/${note.id}`);
+  await page.locator('.wysiwyg').waitFor();
+  await page.waitForTimeout(1000);
+  const p = page.locator('.wysiwyg p').nth(40);
+  await p.scrollIntoViewIfNeeded();
+  await p.click();
+}, true);
 const wysiwyg = await run(async (page) => {
   await page.goto(`${BASE}/lab/editor`);
-  await page.getByLabel('Load').click();
+  await page.getByLabel('Load', { exact: true }).click();
   await page.getByRole('option', { name: /Long note/ }).click();
   await page.waitForTimeout(1000);
   const p = page.locator('.wysiwyg p').nth(40);
@@ -56,4 +65,4 @@ const wysiwyg = await run(async (page) => {
   await p.click();
 });
 await api('DELETE', `/notes/${note.id}`);
-console.log(JSON.stringify({ current, wysiwyg }));
+console.log(JSON.stringify({ current, richPage, wysiwyg }));

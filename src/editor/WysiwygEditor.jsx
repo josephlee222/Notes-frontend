@@ -11,6 +11,7 @@ import { NoteViewContext } from './views/context';
 import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
 import { CodeHighlight } from './plugins/highlight';
+import { CardLines } from './plugins/cardLines';
 
 const NO_CONTEXT = {};
 
@@ -54,6 +55,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       ...withViews(editorExtensions({ placeholder })),
       Overlays,
       CodeHighlight,
+      CardLines,
       Paste.configure({ getBridge: () => bridgeRef.current, onFiles: (files) => cb.current.onFiles?.(files) }),
     ],
     [placeholder],
@@ -201,8 +203,12 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   useEffect(() => () => cb.current.onReady?.(null), []);
 
   // Other people's carets and the line flash, drawn as decorations.
+  // (Only when they change: between updates they move along with the text.)
+  const drawn = useRef(false);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
+    if (!cursors?.length && !drawn.current) return;
+    drawn.current = !!cursors?.length;
     const bridge = bridgeRef.current;
     const doc = editor.state.doc;
     const list = (cursors || []).map((c) => {
@@ -211,7 +217,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       return { from: Math.min(head, anchor), to: Math.max(head, anchor), head, color: c.color || '#888', name: c.display_name || '', key: c.client };
     });
     editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { cursors: list }).setMeta('addToHistory', false));
-  }, [editor, cursors, value]);
+  }, [editor, cursors]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
     const bridge = bridgeRef.current;
@@ -222,13 +228,19 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
   useImperativeHandle(ref, () => editorApi(editor, bridgeRef), [editor]);
 
-  return (
-    <NoteViewContext.Provider value={context}>
-      <Box sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
-        <EditorContent editor={editor} />
-      </Box>
-    </NoteViewContext.Provider>
+  // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
+  // large style sheet, only when something it shows changes.
+  const body = useMemo(
+    () => (
+      <NoteViewContext.Provider value={context}>
+        <Box sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
+          <EditorContent editor={editor} />
+        </Box>
+      </NoteViewContext.Provider>
+    ),
+    [context, sx, editor],
   );
+  return body;
 });
 
 export default WysiwygEditor;

@@ -174,6 +174,8 @@ export default function Editor() {
     const rd = richEd();
     const el = textRef.current;
     carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    clearTimeout(contentTimer.current);
+    setContent(latest.current.content);
     setSuggest(null);
     setSource(next);
   };
@@ -393,9 +395,17 @@ export default function Editor() {
     [id, flush],
   );
 
-  const change = (patch) => {
+  // `lazy`: the rich editor already shows the text, so the page needn't re-render on every keystroke;
+  // it catches up once typing pauses.
+  const contentTimer = useRef(null);
+  useEffect(() => () => clearTimeout(contentTimer.current), []);
+  const change = (patch, lazy = false) => {
     if (patch.title !== undefined) setTitle(patch.title);
-    if (patch.content !== undefined) setContent(patch.content);
+    // Going from or to empty changes what the page shows (templates, the checklist button): not lazy.
+    if (patch.content !== undefined && lazy && content && patch.content) {
+      clearTimeout(contentTimer.current);
+      contentTimer.current = setTimeout(() => setContent(latest.current.content), 300);
+    } else if (patch.content !== undefined) setContent(patch.content);
     Object.assign(latest.current, patch, { saved: false });
     if (liveRef.current) {
       liveRef.current.setText(patch);
@@ -641,7 +651,7 @@ export default function Editor() {
 
   const saveAsTemplate = async () => {
     await flush();
-    await createNote({ is_template: true, title: title, content, tags: note.tags || [], color: note.color || null });
+    await createNote({ is_template: true, title: title, content: latest.current.content, tags: note.tags || [], color: note.color || null });
     toast('Saved as template');
   };
 
@@ -1317,7 +1327,7 @@ export default function Editor() {
                   <WysiwygEditor
                     ref={richRef}
                     value={content}
-                    onChange={(md) => change({ content: md })}
+                    onChange={(md) => change({ content: md }, true)}
                     placeholder="Start writing…"
                     readOnly={readOnly}
                     autoFocus={!!loc.state?.isNew}

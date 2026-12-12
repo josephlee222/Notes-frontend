@@ -57,10 +57,17 @@ export const editorSx = (t) => {
       '& .pic-node': { display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .pic-node .pic': { borderRadius: '8px' },
       '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
-      '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 1, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
+      '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
       '& .voice-note audio': { width: '100%' },
       '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
       '& .attachment-node': { display: 'block' },
+      '& .attachment-node > .attachment': { my: 0.5 },
+      // A card that fills its line doesn't need the empty line ProseMirror keeps after an inline node.
+      // Voice notes and file cards fill their line: their paragraph is just the card, without the empty
+      // lines ProseMirror's caret helpers would add around it.
+      // (ProseMirror's own style for the separator is !important.)
+      '& p.card-line > img.ProseMirror-separator, & p.card-line > br.ProseMirror-trailingBreak': { display: 'none !important' },
+      '& p.card-line > .react-renderer': { display: 'block' },
       '& .due-node': { display: 'inline-block' },
       '& .math-node': { cursor: 'pointer', borderRadius: '4px' },
       '& .math-node--block': { display: 'block', my: '0.6em', overflowX: 'auto', overflowY: 'hidden', py: 0.5 },

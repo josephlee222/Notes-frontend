@@ -142,7 +142,7 @@ for (const name of names) {
         diagram: (await page.locator('.wysiwyg .code-node--diagram svg').count()) >= 1,
         codeColours: (await page.locator('.wysiwyg pre .hljs-keyword').count()) >= 1,
       };
-      if (shots) await page.screenshot({ path: `${shots}/${name}-${kind}-cards.png`, fullPage: true });
+      if (shots) await page.screenshot({ path: `${shots}/${name}-${kind}-cards.png`, fullPage: true, scale: 'device' });
       r.checks.cardsUnchanged = (await read(cards)) === CARDS;
 
       // Pasting Markdown text gives formatted blocks.
