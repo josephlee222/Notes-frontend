@@ -28,6 +28,8 @@ function offlineChunkList() {
         });
       };
       for (const chunk of byFile.values()) if (chunk.isEntry) add(chunk.fileName);
+      // The editor test page and its code stay out of the offline cache.
+      for (const chunk of byFile.values()) if (/EditorLab/.test(chunk.facadeModuleId || '')) offlineChunks.delete(chunk.fileName);
     },
   };
 }

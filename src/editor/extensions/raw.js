@@ -1,0 +1,37 @@
+import { Node, mergeAttributes } from '@tiptap/core';
+
+// Markdown the editor has no form for (raw HTML, footnotes, link definitions, a list that mixes
+// checklist and plain items, ...) is kept exactly as typed and shown as its source.
+const RawBlock = Node.create({
+  name: 'rawBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ src: { default: '' } }),
+  parseHTML: () => [{ tag: 'pre[data-raw]', getAttrs: (el) => ({ src: el.textContent }) }],
+  renderHTML: ({ node, HTMLAttributes }) => ['pre', mergeAttributes(HTMLAttributes, { 'data-raw': '', class: 'md-raw' }), node.attrs.src],
+  renderText: ({ node }) => node.attrs.src,
+});
+
+const RawInline = Node.create({
+  name: 'rawInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ src: { default: '' } }),
+  parseHTML: () => [{ tag: 'code[data-raw]', getAttrs: (el) => ({ src: el.textContent }) }],
+  renderHTML: ({ node, HTMLAttributes }) => ['code', mergeAttributes(HTMLAttributes, { 'data-raw': '', class: 'md-raw' }), node.attrs.src],
+  renderText: ({ node }) => node.attrs.src,
+});
+
+export default {
+  name: 'raw',
+  extensions: [RawBlock, RawInline],
+  toMdast: {
+    rawBlock: (node) => ({ type: 'rawText', value: node.attrs.src }),
+    rawInline: (node) => ({ type: 'rawText', value: node.attrs.src }),
+  },
+  // Written out exactly as stored.
+  handlers: { rawText: (node) => node.value },
+};

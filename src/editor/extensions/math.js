@@ -1,0 +1,36 @@
+import { Node, mergeAttributes } from '@tiptap/core';
+
+// $inline$ and $$block$$ maths. Drawn with KaTeX in the full editor; here the source shows.
+const MathInline = Node.create({
+  name: 'mathInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ latex: { default: '' } }),
+  parseHTML: () => [{ tag: 'span[data-math]', getAttrs: (el) => ({ latex: el.dataset.math }) }],
+  renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-math': node.attrs.latex, class: 'md-math' }), node.attrs.latex],
+  renderText: ({ node }) => `$${node.attrs.latex}$`,
+});
+
+const MathBlock = Node.create({
+  name: 'mathBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ latex: { default: '' }, meta: { default: null } }),
+  parseHTML: () => [{ tag: 'div[data-math]', getAttrs: (el) => ({ latex: el.dataset.math }) }],
+  renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-math': node.attrs.latex, class: 'md-math-block' }), node.attrs.latex],
+  renderText: ({ node }) => `$$\n${node.attrs.latex}\n$$`,
+});
+
+export default {
+  name: 'math',
+  extensions: [MathInline, MathBlock],
+  block: { math: (node) => ({ type: 'mathBlock', attrs: { latex: node.value, meta: node.meta || null } }) },
+  inline: { inlineMath: (node, _ctx, marks) => [{ type: 'mathInline', attrs: { latex: node.value }, marks }] },
+  toMdast: {
+    mathInline: (node) => ({ type: 'inlineMath', value: node.attrs.latex }),
+    mathBlock: (node) => ({ type: 'math', value: node.attrs.latex, meta: node.attrs.meta || null }),
+  },
+};
