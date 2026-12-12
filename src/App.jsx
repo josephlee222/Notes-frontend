@@ -40,6 +40,8 @@ const Graph = lazyPage(() => import('./pages/Graph'));
 const LAZY_PAGES = [Tasks, Calendar, Settings, Trash, Templates, Graph];
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
+// WYSIWYG editor test page (phase 1); plain lazy, so it isn't preloaded or kept offline.
+const EditorLab = lazy(() => import('./pages/EditorLab'));
 import { checkLocalReminders, refreshPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
@@ -256,6 +258,7 @@ function Shell({ themePref, setThemePref }) {
             <Route path="/graph" element={<Graph />} />
             <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
             <Route path="/new" element={<NewNote />} />
+            <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
             <Route
               path="/settings"

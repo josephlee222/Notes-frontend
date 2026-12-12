@@ -46,3 +46,13 @@ Notes: Chromium phone runs add 4x CPU and slow 4G throttling; other engines run 
 an engine only with itself. Headless WebKit runs without the service worker (it hangs after sign-in
 otherwise), so offline checks run in Chromium and Firefox. Numbers under 4x throttling in headless
 Chromium are noisy; run three or more times.
+
+## WYSIWYG editor (phase 1)
+
+- `editor-lab.mjs [engines] [profiles]`: drives the editor test page (`/lab/editor`) in Chromium, Firefox and
+  WebKit, phone and desktop: the sample opens unchanged, typing, lists, bold and ticking a task give the
+  expected Markdown, undo returns the exact original text, typing in a 47 KB note, and every note on the
+  device reads back. `SHOTS=dir` saves screenshots.
+- `editor-compare.mjs`: keystroke time (key press to next frame, Chromium phone, 4x slower CPU) on the
+  same 47 KB note in the current editor and in the WYSIWYG editor.
+- The Markdown converter's own tests run with `npm test` (`src/editor/markdown/*.test.js`).
