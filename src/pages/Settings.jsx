@@ -37,7 +37,7 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import DevicesOtherOutlined from '@mui/icons-material/DevicesOtherOutlined';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import { usePref } from '../prefs';
-import { hasPin } from '../lock';
+import { hasPin, lockKind } from '../lock';
 import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
@@ -366,7 +366,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />
 
           <Header>Security</Header>
-          <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? 'PIN set · locked notes are encrypted' : 'Set a PIN to lock and encrypt notes'} onClick={() => setPage('lock')} />
+          <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? `${lockKind(user) === 'passphrase' ? 'Passphrase' : 'PIN'} set · locked notes are encrypted` : 'Set a PIN or passphrase to lock and encrypt notes'} onClick={() => setPage('lock')} />
 
           <Header>Storage and data</Header>
           <ListItem sx={{ py: 1.25, px: 2 }}>

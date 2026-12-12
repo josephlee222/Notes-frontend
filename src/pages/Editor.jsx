@@ -64,7 +64,7 @@ import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDial
 import { dateTime } from '../format';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
-import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, onLockChange } from '../lock';
+import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, lockWord, onLockChange } from '../lock';
 import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
 import { useNotes, useOnline } from '../hooks';
@@ -1425,7 +1425,7 @@ export default function Editor() {
       </MountOnOpen>
       <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
         <LockGate
-          title="Enter your PIN to lock this note"
+          title={`Enter your ${lockWord(user)} to lock this note`}
           onUnlock={() => {
             setDialog(null);
             setUnlocked(true);

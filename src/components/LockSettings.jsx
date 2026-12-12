@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Box, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useAuth } from '../AuthContext';
-import { biometricAvailable, clearPin, decryptNote, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, relock, setPin } from '../lock';
+import { biometricAvailable, checkSecret, clearPin, decryptNote, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, lockKind, lockWord, relock, setPin } from '../lock';
+import LockSecretFields from './LockSecretFields';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import LockGate from './LockGate';
 import { allNotes, updateNote } from '../notes';
@@ -11,6 +12,7 @@ export default function LockSettings({ online }) {
   const { user, setUser } = useAuth();
   const { toast } = useShell();
   const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState(lockKind(user));
   const [pin, setPinVal] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -26,21 +28,23 @@ export default function LockSettings({ online }) {
       const plain = n.encrypted ? await decryptNote(n.encrypted) : { title: n.title, content: n.content };
       await updateNote(n.id, { ...plain, locked: false, encrypted: null });
     }
+    const word = lockWord(user);
     setUser(await clearPin());
     setBio(false);
-    toast(notes.length ? `PIN removed and ${notes.length} note${notes.length > 1 ? 's' : ''} unlocked` : 'PIN removed');
+    toast(notes.length ? `${word[0].toUpperCase() + word.slice(1)} removed and ${notes.length} note${notes.length > 1 ? 's' : ''} unlocked` : `${word[0].toUpperCase() + word.slice(1)} removed`);
   };
 
+  const word = lockWord(user);
   const save = async () => {
-    setError('');
-    if (!/^\d{4,8}$/.test(pin)) return setError('Use 4 to 8 digits');
-    if (pin !== confirm) return setError("PINs don't match");
+    const problem = checkSecret(kind, pin, confirm);
+    setError(problem);
+    if (problem) return;
     try {
-      setUser(await setPin(user, pin));
+      setUser(await setPin(user, pin, kind));
       setEditing(false);
       setPinVal('');
       setConfirm('');
-      toast('PIN saved');
+      toast(kind === 'passphrase' ? 'Passphrase saved' : 'PIN saved');
     } catch (e) {
       setError(e.message);
     }
@@ -49,17 +53,15 @@ export default function LockSettings({ online }) {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Locked notes are encrypted on your device with a key protected by your PIN, so not even the server can read them. If you forget your PIN, locked
-        notes can't be recovered.
+        Locked notes are encrypted on your device with a key protected by your {pinSet ? word : 'PIN or passphrase'}, so the server only stores them
+        scrambled. If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted.
       </Typography>
       {editing ? (
         <Stack spacing={1.5}>
-          {error && <Alert severity="error">{error}</Alert>}
-          <TextField label="New PIN" type="password" inputMode="numeric" value={pin} onChange={(e) => setPinVal(e.target.value.replace(/\D/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }} />
-          <TextField label="Confirm PIN" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }} />
+          <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />
           <Stack direction="row" spacing={1}>
             <Button variant="contained" onClick={save}>
-              Save PIN
+              {kind === 'passphrase' ? 'Save passphrase' : 'Save PIN'}
             </Button>
             <Button color="inherit" onClick={() => setEditing(false)}>
               Cancel
@@ -70,7 +72,7 @@ export default function LockSettings({ online }) {
         <Box>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button variant="contained" onClick={() => (pinSet ? needUnlock(() => setEditing(true)) : setEditing(true))} disabled={!online}>
-              {pinSet ? 'Change PIN' : 'Set a PIN'}
+              {pinSet ? `Change ${word}` : 'Set a PIN or passphrase'}
             </Button>
             {pinSet && (
               <Button
@@ -78,7 +80,7 @@ export default function LockSettings({ online }) {
                 disabled={!online}
                 onClick={() => needUnlock(removePin)}
               >
-                Remove PIN
+                Remove {word}
               </Button>
             )}
             {pinSet && isUnlocked() && (
@@ -125,7 +127,7 @@ export default function LockSettings({ online }) {
       )}
       <Dialog open={!!gate} onClose={() => setGate(null)}>
         <LockGate
-          title="Enter your PIN"
+          title={`Enter your ${word}`}
           onUnlock={() => {
             const a = gate;
             setGate(null);
@@ -145,6 +147,7 @@ export default function LockSettings({ online }) {
 /** Set a first PIN in place (used when locking a note before a PIN exists). Calls onDone after the PIN is saved. */
 export function SetPinDialog({ open, onClose, onDone }) {
   const { user, setUser } = useAuth();
+  const [kind, setKind] = useState('pin');
   const [pin, setPinVal] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -155,17 +158,17 @@ export function SetPinDialog({ open, onClose, onDone }) {
     setError('');
   };
   const save = async () => {
-    setError('');
-    if (!/^\d{4,8}$/.test(pin)) return setError('Use 4 to 8 digits');
-    if (pin !== confirm) return setError("PINs don't match");
+    const problem = checkSecret(kind, pin, confirm);
+    setError(problem);
+    if (problem) return;
     setBusy(true);
     try {
-      const u = await setPin(user, pin);
+      const u = await setPin(user, pin, kind);
       setUser(u);
       reset();
       onDone?.(u);
     } catch (e) {
-      setError(navigator.onLine ? e.message : 'Connect to the internet to set a PIN');
+      setError(navigator.onLine ? e.message : 'Connect to the internet to set a PIN or passphrase');
     } finally {
       setBusy(false);
     }
@@ -180,30 +183,13 @@ export function SetPinDialog({ open, onClose, onDone }) {
       fullWidth
       maxWidth="xs"
     >
-      <DialogTitle>Set a PIN to lock notes</DialogTitle>
+      <DialogTitle>Choose how to unlock locked notes</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 0.5 }}>
           <Typography variant="body2" color="text.secondary">
-            Locked notes are encrypted with a key protected by this PIN. If you forget it, locked notes can't be recovered.
+            Locked notes are encrypted with a key protected by what you choose here. If you forget it, locked notes can&apos;t be recovered.
           </Typography>
-          {error && <Alert severity="error">{error}</Alert>}
-          <TextField
-            label="New PIN"
-            type="password"
-            autoFocus
-            value={pin}
-            onChange={(e) => setPinVal(e.target.value.replace(/\D/g, ''))}
-            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }}
-            helperText="4 to 8 digits"
-          />
-          <TextField
-            label="Confirm PIN"
-            type="password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))}
-            onKeyDown={(e) => e.key === 'Enter' && save()}
-            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 8 } }}
-          />
+          <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />
         </Stack>
       </DialogContent>
       <DialogActions>
@@ -217,7 +203,7 @@ export function SetPinDialog({ open, onClose, onDone }) {
           Cancel
         </Button>
         <Button variant="contained" onClick={save} disabled={busy}>
-          Set PIN and lock
+          Save and lock
         </Button>
       </DialogActions>
     </Dialog>

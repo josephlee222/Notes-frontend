@@ -15,8 +15,14 @@ export function pushSupported() {
 export async function pushState() {
   if (!pushSupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
+  // Firefox with its push service turned off (or unreachable) rejects here: treat it as no push.
+  let sub = null;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    sub = await reg?.pushManager.getSubscription();
+  } catch {
+    return 'off';
+  }
   return sub && Notification.permission === 'granted' ? 'subscribed' : 'off';
 }
 
@@ -45,7 +51,7 @@ export async function ensurePush() {
 export async function disablePush() {
   if (!pushSupported()) return;
   const reg = await navigator.serviceWorker.getRegistration();
-  const sub = await reg?.pushManager.getSubscription();
+  const sub = await reg?.pushManager.getSubscription().catch(() => null);
   if (sub) {
     await Api.pushUnsubscribe(sub.endpoint).catch(() => {});
     await sub.unsubscribe();

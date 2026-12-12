@@ -18,6 +18,10 @@ ENV API_UPSTREAM=https://notes-api.cat2.link \
 # The API container's live-editing WebSocket server on the Docker network, for example
 # http://notes-api-internal:8002. Empty: no WebSocket, live editors poll through API_UPSTREAM.
 ENV LIVE_UPSTREAM=""
+# Content-Security-Policy: "enforce" applies it; anything else only reports violations (report-only).
+# CSP_UPLOADS_ORIGIN is where uploaded files are served from (the API's PUBLIC_URL).
+ENV CSP_MODE=report \
+    CSP_UPLOADS_ORIGIN=https://notes-api.cat2.link
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
