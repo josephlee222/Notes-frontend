@@ -33,6 +33,11 @@ export class MarkdownBridge {
     this.lead = lead;
     this.trail = trail;
     this.md = md;
+    this.reindex();
+    return doc;
+  }
+
+  reindex() {
     this.offsets = null;
     this.originals = new Map();
     for (const e of this.entries) {
@@ -40,7 +45,38 @@ export class MarkdownBridge {
       if (!this.originals.has(key)) this.originals.set(key, []);
       this.originals.get(key).push(e);
     }
-    return doc;
+  }
+
+  // Markdown from outside (someone else's edit in a live note, a restored version) -> the smallest
+  // change to the open document: only the top-level blocks that differ are replaced, so the caret,
+  // undo history and node views elsewhere in the note stay as they are. Returns null when nothing
+  // changed, else { from, to, nodes } to replace in `doc`. Call adopt() with the result afterwards.
+  splice(doc, md) {
+    const next = this.load(md);
+    const a = doc.childCount;
+    const b = next.childCount;
+    let pre = 0;
+    while (pre < a && pre < b && doc.child(pre).eq(next.child(pre))) pre++;
+    let suf = 0;
+    while (suf < a - pre && suf < b - pre && doc.child(a - 1 - suf).eq(next.child(b - 1 - suf))) suf++;
+    // Blocks that didn't change keep the editor's node objects, so the next save copies their text.
+    for (let i = 0; i < pre; i++) this.entries[i].node = doc.child(i);
+    for (let i = 0; i < suf; i++) this.entries[b - 1 - i].node = doc.child(a - 1 - i);
+    this.reindex();
+    if (pre === a && pre === b) return null;
+    let from = 0;
+    for (let i = 0; i < pre; i++) from += doc.child(i).nodeSize;
+    let to = doc.content.size;
+    for (let i = 0; i < suf; i++) to -= doc.child(a - 1 - i).nodeSize;
+    const nodes = [];
+    for (let i = pre; i < b - suf; i++) nodes.push(next.child(i));
+    return { from, to, nodes };
+  }
+
+  // Markdown -> block nodes, without touching what the bridge remembers (for inserting a snippet:
+  // an upload, a pasted note, a table).
+  fragment(md) {
+    return this.parseBlocks(md).blocks.map((b) => b.node);
   }
 
   // A ProseMirror document (an edited version of the last one loaded or written) -> Markdown.
