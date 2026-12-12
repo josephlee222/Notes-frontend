@@ -23,14 +23,19 @@ const sw = read('sw.js').toString();
 const precache = [...new Set([...sw.matchAll(/url:"([^"]+)"/g)].map((m) => m[1]))];
 const precacheBytes = precache.reduce((s, f) => s + fs.statSync(path.join(dist, f)).size, 0);
 
+// The note editor (TipTap and the Markdown bridge): its own chunk, fetched when a note opens.
+const editorChunk = fs.readdirSync(path.join(dist, 'assets')).filter((f) => /^WysiwygEditor-.*\.js$/.test(f)).map((f) => `assets/${f}`);
+const editorJs = editorChunk.reduce((s, f) => s + gz(f), 0);
+
 const rows = [
   ['Start-up JavaScript (gzip)', startJs, budget.startupJsGzipKB, `${js.length} files`],
   ['Start-up CSS (gzip)', startCss, budget.startupCssGzipKB, `${css.length} files`],
   ['Offline precache', precacheBytes, budget.precacheKB, `${precache.length} files`],
+  ['Note editor chunk (gzip)', editorJs, budget.editorGzipKB, `${editorChunk.length} file`],
 ];
 let over = 0;
 for (const [label, bytes, limit, note] of rows) {
-  const bad = kb(bytes) > limit;
+  const bad = limit != null && kb(bytes) > limit;
   over += bad;
   console.log(`${bad ? '✗' : '✓'} ${label.padEnd(28)} ${String(kb(bytes)).padStart(6)} KB  (budget ${limit} KB, ${note})`);
 }

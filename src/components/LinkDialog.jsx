@@ -42,9 +42,14 @@ export default function LinkDialog({ open, initial, onClose, onSave, onRemove })
       </DialogContent>
       <DialogActions>
         {initial?.href && (
-          <Button color="error" onClick={onRemove} sx={{ mr: 'auto' }}>
-            Remove link
-          </Button>
+          <>
+            <Button color="error" onClick={onRemove}>
+              Remove
+            </Button>
+            <Button color="inherit" component="a" href={initial.href} target="_blank" rel="noopener noreferrer" sx={{ mr: 'auto' }}>
+              Open
+            </Button>
+          </>
         )}
         <Button color="inherit" onClick={onClose}>
           Cancel

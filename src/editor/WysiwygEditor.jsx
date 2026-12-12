@@ -12,6 +12,7 @@ import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines } from './plugins/cardLines';
+import { LinkClicks } from './plugins/links';
 
 const NO_CONTEXT = {};
 
@@ -56,6 +57,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       Overlays,
       CodeHighlight,
       CardLines,
+      LinkClicks,
       Paste.configure({ getBridge: () => bridgeRef.current, onFiles: (files) => cb.current.onFiles?.(files) }),
     ],
     [placeholder],
@@ -198,7 +200,9 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   }, [editor, value, apply]);
 
   useEffect(() => {
-    editor?.setEditable(!readOnly);
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(!readOnly);
+    editor.view.dom.setAttribute('aria-readonly', String(!!readOnly));
   }, [editor, readOnly]);
   useEffect(() => () => cb.current.onReady?.(null), []);
 

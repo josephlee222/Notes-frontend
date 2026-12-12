@@ -1,6 +1,6 @@
 // Keystroke time, Markdown editor vs the rich text editor (note page and test page), on the same 47 KB note: Chromium phone
 // with a 4x slower CPU (like interact.mjs), key press to next frame.   node scripts/perf/editor-compare.mjs
-import { BASE, INIT, apiLogin, contextOptions, engines, login, pct, throttle, USERS } from './lib.mjs';
+import { MARKDOWN_EDITOR, BASE, INIT, apiLogin, contextOptions, engines, login, pct, throttle, USERS } from './lib.mjs';
 
 const api = await apiLogin(USERS.ana);
 const longText = (() => {
@@ -22,7 +22,7 @@ async function run(open, rich = false) {
   const browser = await engines.chromium.launch();
   const ctx = await browser.newContext(contextOptions('chromium', 'phone'));
   await ctx.addInitScript(INIT);
-  if (rich) await ctx.addInitScript(() => localStorage.setItem('notes.pref.editor', '"rich"'));
+  if (!rich) await ctx.addInitScript(MARKDOWN_EDITOR);
   const page = await ctx.newPage();
   await login(page);
   await open(page);

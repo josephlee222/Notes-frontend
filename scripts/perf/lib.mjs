@@ -13,6 +13,9 @@ export const LONG_NOTE = '00000000-0000-4000-8000-0000000000a1';
 export const SHARED_NOTE = '00000000-0000-4000-8000-0000000000a2';
 
 export const engines = { chromium, firefox, webkit };
+// Rich text is the default editor; scripts that measure the Markdown editor choose it first (unless the
+// script has since chosen another for a step).
+export const MARKDOWN_EDITOR = () => localStorage.getItem('notes.pref.editor') || localStorage.setItem('notes.pref.editor', '"markdown"');
 export const profiles = {
   phone: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },

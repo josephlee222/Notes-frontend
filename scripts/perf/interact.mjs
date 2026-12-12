@@ -1,12 +1,13 @@
 // Interaction costs on a signed-in list of about 300 notes: a background sync with nothing new, typing
 // in search, scrolling, typing in a long note and (Chromium) memory after opening 15 notes.
 //   node scripts/perf/interact.mjs webkit desktop        SKIP_MEM=1 skips the memory step
-import { engines, contextOptions, profiles, INIT, login, BASE, LONG_NOTE, CARD_OPEN, r, pct } from './lib.mjs';
+import { engines, contextOptions, profiles, INIT, login, BASE, LONG_NOTE, CARD_OPEN, r, pct, MARKDOWN_EDITOR } from './lib.mjs';
 
 const [engine = 'chromium', profile = 'desktop'] = process.argv.slice(2);
 const slow = engine === 'chromium' && profile === 'phone';
 const browser = await engines[engine].launch();
 const ctx = await browser.newContext(contextOptions(engine, profile));
+await ctx.addInitScript(MARKDOWN_EDITOR);
 await ctx.addInitScript(INIT);
 await ctx.addInitScript(() => {
   // Counts full reads of the notes store (each one means the whole list was re-read from IndexedDB).
