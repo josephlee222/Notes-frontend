@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import { browserAnimatedLastPop, configureTransitions, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -23,14 +23,16 @@ import { ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
 import Login from './pages/Login';
 import NotesList from './pages/NotesList';
-import Editor from './pages/Editor';
 import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH } from './components/NavRail';
 import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
-import SharedNote from './pages/SharedNote';
 import { lazyPage } from './lazyPage';
 // Loaded on first use, and fetched ahead while the app is idle (see Shell).
+// The note page (with the Markdown renderer and the note dialogs) is the first page fetched once the
+// list is up, and straight away when the app opens on a note.
+const Editor = lazyPage(() => import('./pages/Editor'));
+if (location.pathname.startsWith('/note/')) Editor.preload().catch(() => {});
 const AdminHub = lazyPage(() => import('./pages/AdminHub'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Trash = lazyPage(() => import('./pages/Trash'));
@@ -38,8 +40,9 @@ const Templates = lazyPage(() => import('./pages/Templates'));
 const Calendar = lazyPage(() => import('./pages/Calendar'));
 const Tasks = lazyPage(() => import('./pages/Tasks'));
 const Graph = lazyPage(() => import('./pages/Graph'));
-const LAZY_PAGES = [Tasks, Calendar, Settings, Trash, Templates, Graph];
+const LAZY_PAGES = [Editor, Tasks, Calendar, Settings, Trash, Templates, Graph];
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
+const SharedNote = lazy(() => import('./pages/SharedNote'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); plain lazy, so it isn't preloaded or kept offline.
 const EditorLab = lazy(() => import('./pages/EditorLab'));
@@ -57,6 +60,7 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import { exportNotes } from './backup';
+import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
 const MaybeScrollHost = ({ on, children }) => (on ? <ScrollHost>{children}</ScrollHost> : children);
@@ -86,9 +90,8 @@ function Shell({ themePref, setThemePref }) {
   const split = !!user && wide && loc.pathname.startsWith('/note/');
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
-  const popAnim = useRef(false);
   // Pages reached with the system back button get a simple enter animation.
-  popAnim.current = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
+  const popAnim = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
   // Back and forward through history pick their transition from how each path is laid out.
   useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
@@ -177,8 +180,6 @@ function Shell({ themePref, setThemePref }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [user, navigate]);
 
-  const logoutRef = useRef(null);
-  logoutRef.current = () => requestLogout();
   const requestLogout = async (force) => {
     if (force === true) return logout();
     await sync();
@@ -186,10 +187,11 @@ function Shell({ themePref, setThemePref }) {
     if (dirty.length) setConfirmLogout(dirty.length);
     else logout();
   };
+  const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
     () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail, logout: () => logoutRef.current() }),
-    [rail],
+    [rail, logoutRef],
   );
 
   return (
@@ -198,7 +200,7 @@ function Shell({ themePref, setThemePref }) {
         user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason="Sign in to connect an AI app to your notes." />
       ) : publicPage ? (
         <Routes>
-          <Route path="/s/:shareId" element={<SharedNote />} />
+          <Route path="/s/:shareId" element={<Suspense fallback={null}><SharedNote /></Suspense>} />
           <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />
         </Routes>
       ) : !user ? (
@@ -244,7 +246,7 @@ function Shell({ themePref, setThemePref }) {
           <Box
             key={loc.pathname}
             id={rail ? 'page-scroll' : undefined}
-            className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+            className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
             sx={rail ? { height: 'var(--app-h)', overflow: 'hidden' } : undefined}
           >
           <MaybeScrollHost on={rail}>

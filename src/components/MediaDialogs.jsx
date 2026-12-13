@@ -20,6 +20,7 @@ import Close from '@mui/icons-material/Close';
 import Undo from '@mui/icons-material/Undo';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
 import AutoFixNormal from '@mui/icons-material/AutoFixNormal';
+import { useResetOn } from '../useReset';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -45,17 +46,19 @@ export function VoiceDialog({ open, onClose, onSave }) {
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
   };
+  // Closing starts over: stop the microphone, free the recording.
+  useResetOn([open], () => {
+    if (open) return;
+    setState('idle');
+    setSecs(0);
+    setBlob(null);
+    setUrl(null);
+  });
   useEffect(() => {
-    if (!open) {
-      cleanup();
-      setState('idle');
-      setSecs(0);
-      setBlob(null);
-      if (url) URL.revokeObjectURL(url);
-      setUrl(null);
-    }
+    if (!open) cleanup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  useEffect(() => (url ? () => URL.revokeObjectURL(url) : undefined), [url]);
 
   const start = async () => {
     try {
@@ -169,6 +172,9 @@ export function DrawingDialog({ open, onClose, onSave }) {
   const [size, setSize] = useState(4);
   const [eraser, setEraser] = useState(false);
   const [count, setCount] = useState(0);
+  useResetOn([open], () => {
+    if (open) setCount(0);
+  });
 
   const redraw = () => {
     const c = canvas.current;
@@ -193,7 +199,6 @@ export function DrawingDialog({ open, onClose, onSave }) {
   useEffect(() => {
     if (!open) return;
     strokes.current = [];
-    setCount(0);
     const fit = () => {
       const c = canvas.current;
       const w = wrap.current;

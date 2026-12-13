@@ -31,22 +31,33 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const leaf = (lbl || '').split('/').pop();
 
   // Find an existing notebook for this label.
+  const fill = (n) => {
+    const l = n?.label || label || '';
+    setNb(n || null);
+    setForm({ title: n?.title || l.split('/').pop(), description: n?.description || '', slug: n?.slug || slugify(l) });
+  };
+  // Opening the dialog (or opening it for another label) starts from that label's notebook, if known.
+  const [seen, setSeen] = useState({ open: false });
+  if (seen.open !== open || (open && (seen.label !== label || seen.notebook !== notebook))) {
+    setSeen({ open, label, notebook });
+    if (open) {
+      setError('');
+      fill(notebook);
+      setLoading(!notebook && navigator.onLine);
+    }
+  }
+  // Otherwise look it up.
   useEffect(() => {
-    if (!open) return;
-    setError('');
-    const fill = (n) => {
-      setNb(n || null);
-      setForm({ title: n?.title || leaf, description: n?.description || '', slug: n?.slug || slugify(lbl) });
-    };
-    if (notebook) return fill(notebook);
-    fill(null);
-    if (!navigator.onLine) return;
-    setLoading(true);
+    if (!open || notebook || !navigator.onLine) return;
+    let alive = true;
     Api.notebooks()
-      .then((r) => fill((r.notebooks || []).find((n) => n.label.toLowerCase() === (label || '').toLowerCase())))
+      .then((r) => alive && fill((r.notebooks || []).find((n) => n.label.toLowerCase() === (label || '').toLowerCase())))
       .catch(() => {})
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fill only uses label, which is a dependency
   }, [open, label, notebook]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: k === 'slug' ? e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') : e.target.value });

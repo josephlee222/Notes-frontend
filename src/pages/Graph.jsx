@@ -17,6 +17,7 @@ import { noteColor } from '../notes';
 import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../motion';
 import { useBackToClose } from '../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../labels';
+import { useResetOn } from '../useReset';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
@@ -41,6 +42,14 @@ function segmentHitsBox([x1, y1, x2, y2], { l, r, t, b }) {
   }
   return true;
 }
+
+const MapButton = ({ label, onClick, children }) => (
+  <Tooltip title={label} placement="left">
+    <IconButton aria-label={label} onClick={onClick} sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
+      {children}
+    </IconButton>
+  </Tooltip>
+);
 
 export default function Graph() {
   const theme = useTheme();
@@ -76,9 +85,9 @@ export default function Graph() {
   const shown = useMemo(() => (showUnlinked ? graph : { nodes: graph.nodes.filter((n) => n.degree > 0), edges: graph.edges }), [graph, showUnlinked]);
   // Opened from a note without links ("Show in graph"): show unlinked notes so it is there.
   const focus = params.get('focus');
-  useEffect(() => {
+  useResetOn([focus, graph], () => {
     if (focus && graph.nodes.some((n) => n.id === focus && !n.degree)) setShowUnlinked(true);
-  }, [focus, graph]);
+  });
   const tall = useMediaQuery('(orientation: portrait)');
   const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.8 : wide ? 1.15 : 1, compact: wide }), [shown, tall, phone, wide]);
   const neighbours = useMemo(() => {
@@ -294,13 +303,15 @@ export default function Graph() {
     }
     return ok;
   })();
-  const button = (label, icon, onClick) => (
-    <Tooltip title={label} placement="left">
-      <IconButton aria-label={label} onClick={onClick} sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
-        {icon}
-      </IconButton>
-    </Tooltip>
-  );
+  // Zoom buttons: once the person zooms, the graph stops fitting itself; Fit to screen resumes it.
+  const zoomBy = (k) => {
+    touched.current = true;
+    setView((v) => zoomAt(size.w / 2, size.h / 2, k, v));
+  };
+  const refit = () => {
+    touched.current = false;
+    fit();
+  };
   const linked = graph.edges.length > 0;
   // Labels the person has coloured keep their colour; the three busiest of the rest get the
   // chart hues, and everything else is "Other".
@@ -517,9 +528,15 @@ export default function Graph() {
         )}
         {(linked || showUnlinked) && !sel && (
           <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
-            {button('Zoom in', <Add />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1.4, v))))}
-            {button('Zoom out', <Remove />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1 / 1.4, v))))}
-            {button('Fit to screen', <CenterFocusStrongOutlined />, () => ((touched.current = false), fit()))}
+            <MapButton label="Zoom in" onClick={() => zoomBy(1.4)}>
+              <Add />
+            </MapButton>
+            <MapButton label="Zoom out" onClick={() => zoomBy(1 / 1.4)}>
+              <Remove />
+            </MapButton>
+            <MapButton label="Fit to screen" onClick={refit}>
+              <CenterFocusStrongOutlined />
+            </MapButton>
           </Stack>
         )}
         {sel && (

@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from './Picture';
 import Attachment from './Attachment';
@@ -12,6 +12,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { Box } from '@mui/material';
 import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
+import { useLatest } from '../useLatest';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('./Mermaid'));
@@ -53,6 +54,28 @@ const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 const InLink = createContext(false);
 // The note's picture sizes (note.image_sizes), so pictures hold their space before they load.
 const Sizes = createContext(null);
+// Whether a [[wiki link]] target exists (missing ones look different). Context, not a ref, so links
+// re-render when the answer changes.
+const WikiExists = createContext(null);
+
+function WikiLink({ title, onOpen, children }) {
+  const wikiExists = useContext(WikiExists);
+  const exists = wikiExists ? wikiExists(title) : true;
+  return (
+    <a
+      href="#"
+      className={`wiki-link${exists ? '' : ' wiki-missing'}`}
+      title={exists ? `Open "${title}"` : `Create "${title}"`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onOpen(title);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
 
 // imageWidth: 960 for reading, 320 for small previews. linkImages: tap an uploaded image to open it full size.
 function Img({ src, alt, resizeTo, link, ...props }) {
@@ -72,8 +95,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   // The renderers below keep the same identity between renders. If they were new functions every
   // time, React would throw away and rebuild every picture (and diagram) whenever the note
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
-  const cb = useRef({});
-  cb.current = { onToggleTask, onWikiLink, wikiExists };
+  const cb = useLatest({ onToggleTask, onWikiLink });
   const toggles = !!onToggleTask;
   const components = useMemo(() => {
   const media = {
@@ -91,21 +113,10 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     a({ href, children: kids, node: _node, ...props }) {
       if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
-        const t = decodeURIComponent(href.slice(5));
-        const exists = cb.current.wikiExists ? cb.current.wikiExists(t) : true;
         return (
-          <a
-            href="#"
-            className={`wiki-link${exists ? '' : ' wiki-missing'}`}
-            title={exists ? `Open "${t}"` : `Create "${t}"`}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              cb.current.onWikiLink?.(t);
-            }}
-          >
+          <WikiLink title={decodeURIComponent(href.slice(5))} onOpen={(t) => cb.current.onWikiLink?.(t)}>
             {kids}
-          </a>
+          </WikiLink>
         );
       }
       if (isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
@@ -156,7 +167,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles]);
+  }, [imageWidth, linkImages, toggles, cb]);
   return (
     <Box
       className="markdown"
@@ -212,6 +223,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       })}
     >
       <Sizes.Provider value={imageSizes}>
+      <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
         remarkPlugins={ex ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
         rehypePlugins={
@@ -225,6 +237,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       >
         {preprocessWiki(children)}
       </ReactMarkdown>
+      </WikiExists.Provider>
       </Sizes.Provider>
     </Box>
   );

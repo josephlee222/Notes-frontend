@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Box,
@@ -10,7 +10,6 @@ import {
   DialogTitle,
   IconButton,
   InputBase,
-  Paper,
   Stack,
   Tooltip,
   Typography,
@@ -41,7 +40,7 @@ import { putNote } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { getNote } from '../db';
-import { deleteNote, purgeNote, restoreNote, updateNote } from '../notes';
+import { deleteNote, restoreNote, updateNote } from '../notes';
 import { MountOnOpen, noteVtProps, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -64,8 +63,7 @@ import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDial
 import { dateTime } from '../format';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
-import { decryptNote, encryptNote, getDek, hasPin, isUnlocked, lockWord, onLockChange } from '../lock';
-import { migrateLockedNotes } from '../notes';
+import { encryptNote, getDek, hasPin, lockWord } from '../lock';
 import { useAuth } from '../AuthContext';
 import { useNotes, useOnline } from '../hooks';
 import { useContained, usePane } from '../components/pane';
@@ -75,8 +73,7 @@ import TableEditor from '../components/TableEditor';
 import { findTableAt } from '../components/markdownTables';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { onNotesChanged, sync, withBase } from '../sync';
-import { LiveSession } from '../live';
+import { sync } from '../sync';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
@@ -84,19 +81,21 @@ import GrowTextarea from '../components/GrowTextarea';
 import { GROW_SX } from '../components/growSx';
 import ChecklistEditor from '../components/ChecklistEditor';
 import { isChecklist, itemForLine } from '../components/checklist';
-import NotesRounded from '@mui/icons-material/NotesRounded';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
-import UploadProgress, { UploadRing } from '../uploads/UploadProgress';
+import UploadProgress from '../uploads/UploadProgress';
 import { addUploads, registerInserter } from '../uploads/queue';
 import { canShrinkType } from '../uploads/shrinkCore';
 import { MAX_UPLOAD_MB } from '../config';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
-import AddRounded from '@mui/icons-material/AddRounded';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
+import { useNoteDoc } from './note/useNoteDoc';
+import EditorFooter from './note/EditorFooter';
+import { useLiveSession } from './note/useLiveSession';
+import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
@@ -108,11 +107,13 @@ const WysiwygEditor = lazy(loadRich);
 if (getPref('editor') === 'rich') loadRich();
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
+// The Markdown field's last selection, kept for inserts after it loses focus.
+const keep = (ref, sel) => {
+  ref.current = sel;
+};
 const WIKI_BEFORE = /\[\[([^\]\n|]{0,40})$/;
 const LINE_BLOCKS = { '## ': ['heading', 2], '- ': ['bulletList'], '- [ ] ': ['taskList'], '1. ': ['orderedList'], '> ': ['blockquote'] };
 
-// Live-editing state updater that keeps the previous value when nothing visible changed (the server's
-// last-seen times move on every exchange), so an unchanged session doesn't re-render the editor.
 // Lower-case text per note object (notes are replaced, never edited in place), for backlink search.
 const lowered = new WeakMap();
 const lowerContent = (n) => {
@@ -120,8 +121,6 @@ const lowerContent = (n) => {
   if (c === undefined) lowered.set(n, (c = n.content.toLowerCase()));
   return c;
 };
-const liveKey = (v) => JSON.stringify(v, (k, x) => (k === 'seen_at' ? undefined : x));
-const sameOr = (next) => (prev) => (prev.length === next.length && liveKey(prev) === liveKey(next) ? prev : next);
 
 // Which formats are on at the rich editor's caret, as one string so the page re-renders only when it changes.
 const ACTIVE = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'orderedList', 'blockquote', 'code', 'link'];
@@ -147,11 +146,8 @@ export default function Editor() {
   const { toast } = useShell();
   const labelPrefs = useLabelPrefs();
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
-  const [note, setNote] = useState(initial);
-  const [missing, setMissing] = useState(false);
-  const [reload, setReload] = useState(0);
-  const [title, setTitle] = useState(initial?.title || '');
-  const [content, setContent] = useState(initial?.content || '');
+  const doc = useNoteDoc(id, initial, { toast });
+  const { note, setNote, missing, title, content, unlocked, setUnlocked, decrypted, setDecrypted, latest, liveRef, flush, change } = doc;
   const [mdStyling] = usePref('mdStyling');
   // Rich text (the default) or Markdown (Settings › Editor); the note menu switches one note to the other.
   const [editorPref] = usePref('editor');
@@ -163,10 +159,9 @@ export default function Editor() {
   const readOnly = note?.permission === 'view';
   // View-only notes always show in the rich editor, read-only (there is no typing to keep quick).
   const rich = readOnly || ((editorPref === 'rich') !== flipped && !tooBig);
-  const richOn = useRef(rich);
-  richOn.current = rich;
+  const richOn = useLatest(rich);
   // The rich editor once it's loaded and showing this note, else null.
-  const richEd = () => (richOn.current && richRef.current?.editor ? richRef.current : null);
+  const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
   const richActive = useRichActive(rich ? richEditor : null);
   const isOn = (name) => rich && richActive.split(' ').includes(name);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text.
@@ -175,8 +170,7 @@ export default function Editor() {
     const rd = richEd();
     const el = textRef.current;
     carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
-    clearTimeout(contentTimer.current);
-    setContent(latest.current.content);
+    doc.catchUp();
     setSuggest(null);
     setFlipped((f) => !f);
   };
@@ -195,7 +189,7 @@ export default function Editor() {
       if (!el) return;
       el.focus();
       el.setSelectionRange(sel[0], sel[1]);
-      selRef.current = sel;
+      keep(selRef, sel);
     });
   }, [rich, richEditor]);
   const [linkEdit, setLinkEdit] = useState(null);
@@ -212,21 +206,11 @@ export default function Editor() {
   const [dialog, setDialog] = useState(loc.state?.openDialog || null);
   const theme = useTheme();
   const { user } = useAuth();
-  const [unlocked, setUnlocked] = useState(isUnlocked());
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
-  const latest = useRef(
-    initial
-      ? { title: initial.title || '', content: initial.content || '', loaded: !initial.locked, deleted: false, saved: true }
-      : { title: '', content: '', loaded: false, deleted: false },
-  );
-  const saveTimer = useRef(null);
-  const noteRef = useRef(initial);
-  noteRef.current = note;
-  const [decrypted, setDecrypted] = useState(false);
   const others = useNotes();
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
@@ -249,7 +233,7 @@ export default function Editor() {
     };
     document.addEventListener('selectionchange', onSel);
     return () => document.removeEventListener('selectionchange', onSel);
-  }, [sideComments, dialog]);
+  }, [sideComments, dialog, richEd]);
   const pane = usePane();
   const contained = useContained();
   const motionNav = useMotionNav();
@@ -267,158 +251,8 @@ export default function Editor() {
   const [tableEdit, setTableEdit] = useState(null);
   const [insertOpen, setInsertOpen] = useState(false);
   const [textMode, setTextMode] = useState(false);
-  const clFocus = useRef(false);
-  useEffect(() => {
-    clFocus.current = false; // only focus the checklist right after switching to it
-  });
-
-  useEffect(() => onLockChange(() => setUnlocked(isUnlocked())), []);
-
-  useEffect(() => {
-    let alive = true;
-    // A note opened from a link may not be on this device yet: sync, then ask the server, before giving up.
-    const load = async () => {
-      let n = await getNote(id);
-      if (!n && navigator.onLine) {
-        await sync().catch(() => {});
-        n = await getNote(id);
-        if (!n) {
-          try {
-            const remote = await Api.getNote(id);
-            if (remote?.id) {
-              n = withBase({ ...remote, dirty: false });
-              await putNote(n);
-              sync();
-            }
-          } catch {
-            /* not found or no access */
-          }
-        }
-      }
-      return n;
-    };
-    load().then((n) => {
-      if (!alive) return;
-      if (!n || n.deleted) {
-        setMissing(navigator.onLine ? 'gone' : 'offline');
-        return;
-      }
-      setNote(n);
-      if (n.locked) {
-        // Content shows only after unlocking (and decrypting, for encrypted notes).
-        latest.current = { ...latest.current, loaded: false, base: n.updated_at };
-        if (!n.encrypted) {
-          setTitle(n.title || '');
-          setContent(n.content || '');
-        }
-        return;
-      }
-      if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
-      setTitle(n.title || '');
-      setContent(n.content || '');
-      latest.current = { title: n.title || '', content: n.content || '', loaded: true, deleted: false, saved: true, base: n.updated_at };
-    });
-    return () => {
-      alive = false;
-    };
-  }, [id, reload]);
-
-  // Sync marks a note the server refused (too large, invalid) and clears the mark once it saves.
-  useEffect(() => {
-    if (!id) return;
-    return onNotesChanged(async () => {
-      const err = (await getNote(id))?.sync_error || null;
-      setNote((x) => (x && (x.sync_error || null) !== err ? { ...x, sync_error: err } : x));
-    });
-  }, [id]);
-
-  useEffect(() => {
-    if (missing !== 'offline') return;
-    const retry = () => {
-      setMissing(false);
-      setReload((r) => r + 1);
-    };
-    window.addEventListener('online', retry);
-    return () => window.removeEventListener('online', retry);
-  }, [missing]);
-
-  // Unlocked: decrypt (or, for notes locked before encryption existed, encrypt them now).
-  useEffect(() => {
-    if (!note?.locked || !unlocked || decrypted) return;
-    let alive = true;
-    (async () => {
-      let plain = { title: note.title || '', content: note.content || '' };
-      if (note.encrypted) {
-        try {
-          plain = await decryptNote(note.encrypted);
-        } catch {
-          toast("Couldn't decrypt this note");
-          return;
-        }
-      }
-      if (!alive) return;
-      setTitle(plain.title || '');
-      setContent(plain.content || '');
-      latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
-      setDecrypted(true);
-      if (!note.encrypted) migrateLockedNotes();
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [note, unlocked, decrypted, toast]);
-
-  const flush = useCallback(async () => {
-    clearTimeout(saveTimer.current);
-    const l = latest.current;
-    if (!l.loaded || l.deleted || l.saved) return;
-    const cur = noteRef.current;
-    let patch = { title: l.title, content: l.content };
-    if (cur?.locked) {
-      if (!getDek()) return; // relocked mid-edit: keep the change pending until unlocked
-      patch = { title: '', content: '', encrypted: await encryptNote(patch) };
-    }
-    l.saved = true;
-    const n = await updateNote(id, patch);
-    if (n) {
-      noteRef.current = n;
-      if (l.saved) l.base = n.updated_at;
-    }
-  }, [id]);
-
-  // Save on leave; drop notes left completely empty.
-  useEffect(
-    () => () => {
-      const l = latest.current;
-      if (!l.loaded || l.deleted) return;
-      if (!l.title.trim() && !l.content.trim()) {
-        purgeNote(id);
-      } else {
-        flush().then(() => sync());
-      }
-    },
-    [id, flush],
-  );
-
-  // `lazy`: the rich editor already shows the text, so the page needn't re-render on every keystroke;
-  // it catches up once typing pauses.
-  const contentTimer = useRef(null);
-  useEffect(() => () => clearTimeout(contentTimer.current), []);
-  const change = (patch, lazy = false) => {
-    if (patch.title !== undefined) setTitle(patch.title);
-    // Going from or to empty changes what the page shows (templates, the checklist button): not lazy.
-    if (patch.content !== undefined && lazy && content && patch.content) {
-      clearTimeout(contentTimer.current);
-      contentTimer.current = setTimeout(() => setContent(latest.current.content), 300);
-    } else if (patch.content !== undefined) setContent(patch.content);
-    Object.assign(latest.current, patch, { saved: false });
-    if (liveRef.current) {
-      liveRef.current.setText(patch);
-      if (liveRef.current.peers.length) setLiveCursors(sameOr(liveRef.current.peerCursors()));
-    }
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(flush, 500);
-  };
+  // Focus the checklist when it appears because of the Checklist button (not when a note opens).
+  const [clFocus, setClFocus] = useState(false);
 
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
@@ -436,7 +270,7 @@ export default function Editor() {
     const end = Math.min(sel[1], content.length);
     const picked = content.slice(start, end) || placeholder;
     const next = content.slice(0, start) + before + picked + after + content.slice(end);
-    selRef.current = [start + before.length + picked.length + after.length, start + before.length + picked.length + after.length];
+    keep(selRef, [start + before.length + picked.length + after.length, start + before.length + picked.length + after.length]);
     change({ content: next });
     requestAnimationFrame(() => {
       if (!el) return;
@@ -479,9 +313,8 @@ export default function Editor() {
     const ok = list.filter((f) => !big.includes(f));
     if (ok.length) addUploads(id, ok, { notify: toast });
   };
-  const insertRef = useRef(insert);
-  insertRef.current = insert;
-  useEffect(() => registerInserter(id, (md) => insertRef.current(md)), [id]);
+  const insertRef = useLatest(insert);
+  useEffect(() => registerInserter(id, (md) => insertRef.current(md)), [id, insertRef]);
 
   // Opened from an AI app: say so once, point at History (every AI edit saves a version), then tidy the
   // address so a reload or a shared link doesn't say it again.
@@ -498,97 +331,8 @@ export default function Editor() {
   const shared = !!note && (note.collaborator_count > 0 || !isOwner);
 
   // Live editing: everyone with the note open types into one shared document and sees each other's cursors.
-  const [peers, setPeers] = useState([]);
-  const [liveCursors, setLiveCursors] = useState([]);
-  const titleCursors = useMemo(() => liveCursors.filter((c) => c.field === 'title'), [liveCursors]);
-  const contentCursors = useMemo(() => liveCursors.filter((c) => c.field === 'content'), [liveCursors]);
-  const liveRef = useRef(null);
-  const pendingSel = useRef(null);
-  // The session stays open while offline: edits queue in the shared document and merge when back online.
   const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted;
-  useEffect(() => {
-    if (!liveOk) return;
-    const applyRemote = ({ title: t, content: c, sel }) => {
-      setTitle(t);
-      setContent(c);
-      Object.assign(latest.current, { title: t, content: c });
-      const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-      if (sel && el && document.activeElement === el) pendingSel.current = sel;
-      // Keep this device's copy current for offline use, without queueing a save of someone else's text.
-      getNote(id).then((n) => n && !n.dirty && putNote(withBase({ ...n, title: t, content: c })));
-    };
-    const s = new LiveSession(id, {
-      getSelection: () => {
-        const el = textRef.current;
-        const t = titleRef.current;
-        const rd = richEd();
-        if (rd?.hasFocus()) {
-          const sel = rd.selection();
-          return sel && { field: 'content', start: sel[0], end: sel[1] };
-        }
-        if (el && document.activeElement === el) return { field: 'content', start: el.selectionStart, end: el.selectionEnd };
-        if (t && document.activeElement === t) return { field: 'title', start: t.selectionStart, end: t.selectionEnd };
-        return null;
-      },
-      onJoin: async (doc) => {
-        const l = latest.current;
-        if (!l.loaded) return null;
-        // Edits this device hasn't sent yet (typed just now, or made offline earlier) are saved first,
-        // with the text they started from, so the server merges them with everyone else's.
-        if (!l.saved) await flush();
-        const local = await getNote(id);
-        if (local?.dirty) {
-          await sync().catch(() => {});
-          const after = await getNote(id);
-          if (after?.dirty) return { title: l.title, content: l.content }; // couldn't send: merge as typing
-          return 'resync';
-        }
-        if (doc.title !== l.title || doc.content !== l.content) applyRemote(doc);
-        return null;
-      },
-      onRemote: applyRemote,
-      // Called after every exchange with the server (about once a second): only re-render when
-      // someone joined, left or moved their cursor.
-      onPeers: (p) => {
-        setPeers(sameOr(p));
-        setLiveCursors(sameOr(s.peerCursors()));
-      },
-      onEnd: () => setPeers([]),
-    });
-    liveRef.current = s;
-    s.start();
-    const onSel = () => {
-      const a = document.activeElement;
-      const rd = richEd();
-      if (rd && a && rd.dom?.contains(a)) {
-        const sel = rd.selection();
-        if (sel) s.setCursor({ field: 'content', start: sel[0], end: sel[1] });
-      } else if (a && a === textRef.current) s.setCursor({ field: 'content', start: a.selectionStart, end: a.selectionEnd });
-      else if (a && a === titleRef.current) s.setCursor({ field: 'title', start: a.selectionStart, end: a.selectionEnd });
-      else if (!a?.closest?.('[aria-label="Checklist"]')) s.setCursor(null); // checklist rows report their own
-    };
-    document.addEventListener('selectionchange', onSel);
-    document.addEventListener('focusout', onSel);
-    return () => {
-      document.removeEventListener('selectionchange', onSel);
-      document.removeEventListener('focusout', onSel);
-      liveRef.current = null;
-      s.stop();
-      setPeers([]);
-      setLiveCursors([]);
-    };
-  }, [liveOk, id]);
-  // Put the caret back where it was after someone else's edit moved the text around it.
-  useLayoutEffect(() => {
-    const sel = pendingSel.current;
-    const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-    if (!sel || !el) return;
-    pendingSel.current = null;
-    if (document.activeElement === el) el.setSelectionRange(Math.min(sel.start, el.value.length), Math.min(sel.end, el.value.length));
-  }, [content, title]);
-  const editors = Object.values(
-    peers.filter((p) => p.user_id !== user?.id).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}),
-  );
+  const { editors, titleCursors, contentCursors } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, richEd }, userId: user?.id });
 
   const toggleArchive = async () => {
     await flush();
@@ -753,8 +497,7 @@ export default function Editor() {
   };
   // What the rich editor's cards need. Kept the same between keystrokes, so pictures and players don't
   // re-render as you type.
-  const wikiCb = useRef(null);
-  wikiCb.current = { openWiki, findByTitle };
+  const wikiCb = useLatest({ openWiki, findByTitle });
   const imageSizes = note?.image_sizes || null;
   const richContext = useMemo(
     () => ({
@@ -764,7 +507,7 @@ export default function Editor() {
       wikiExists: (t) => !!wikiCb.current.findByTitle(t),
       others,
     }),
-    [imageSizes, readOnly, others],
+    [imageSizes, readOnly, others, wikiCb],
   );
 
   const openTableEditor = () => {
@@ -789,45 +532,42 @@ export default function Editor() {
     setTableEdit(null);
   };
 
+  const checklistNow = !textMode && isChecklist(content);
   // Editor keyboard shortcuts
-  useEffect(() => {
-    const onKey = (e) => {
-      const mod = e.ctrlKey || e.metaKey;
-      const k = e.key.toLowerCase();
-      if (e.key === 'Escape' && !dialog && !menuEl && !suggest) {
-        if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
-        const ae = document.activeElement;
-        if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
-          ae.blur(); // first Esc leaves the text field, the next one closes the note
-          return;
-        }
-        e.preventDefault();
-        flush().then(closeNote);
-      } else if (mod && k === 's') {
-        e.preventDefault();
-        flush().then(() => sync());
-        toast('Saved');
-      } else if (mod && k === 'e' && !readOnly) {
-        e.preventDefault();
-        // Switches between rich text and the Markdown source.
-        if (!tooBig && !checklistNow) switchSource();
-      } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
-        e.preventDefault();
-        if (k === 'b') insert('**', '**', 'bold');
-        else insert('_', '_', 'italic');
-      } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
-        e.preventDefault();
-        richEd().insertText('[[');
-      } else if (mod && e.shiftKey && k === 'k' && document.activeElement === textRef.current) {
-        e.preventDefault();
-        insert('[[', '', '');
-        const c = latest.current.content;
-        const pos = textRef.current.selectionStart;
-        updateSuggest(c, pos);
+  useWindowListener('keydown', (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (e.key === 'Escape' && !dialog && !menuEl && !suggest) {
+      if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
+      const ae = document.activeElement;
+      if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
+        ae.blur(); // first Esc leaves the text field, the next one closes the note
+        return;
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+      e.preventDefault();
+      flush().then(closeNote);
+    } else if (mod && k === 's') {
+      e.preventDefault();
+      flush().then(() => sync());
+      toast('Saved');
+    } else if (mod && k === 'e' && !readOnly) {
+      e.preventDefault();
+      // Switches between rich text and the Markdown source.
+      if (!tooBig && !checklistNow) switchSource();
+    } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
+      e.preventDefault();
+      if (k === 'b') insert('**', '**', 'bold');
+      else insert('_', '_', 'italic');
+    } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
+      e.preventDefault();
+      richEd().insertText('[[');
+    } else if (mod && e.shiftKey && k === 'k' && document.activeElement === textRef.current) {
+      e.preventDefault();
+      insert('[[', '', '');
+      const c = latest.current.content;
+      const pos = textRef.current.selectionStart;
+      updateSuggest(c, pos);
+    }
   });
 
   // Opened from Tasks: go to the task's line, put the caret there and highlight it briefly.
@@ -836,7 +576,6 @@ export default function Editor() {
   const pendingLine = useRef(loc.state?.focusLine ?? linkLine);
   const [flash, setFlash] = useState(null);
   const [focusItem, setFocusItem] = useState(null);
-  const checklistNow = !textMode && isChecklist(content);
   useEffect(() => {
     const line = pendingLine.current;
     if (line == null || !note || !latest.current.loaded || (note.locked && !decrypted)) return;
@@ -864,7 +603,7 @@ export default function Editor() {
       if (el) {
         el.focus({ preventScroll: true });
         el.setSelectionRange(end, end);
-        selRef.current = [end, end];
+        keep(selRef, [end, end]);
       }
       document.querySelector('.line-flash')?.scrollIntoView({ block: 'center' });
     });
@@ -877,8 +616,7 @@ export default function Editor() {
   }, [flash]);
 
   const doDelete = async () => {
-    latest.current.deleted = true;
-    clearTimeout(saveTimer.current);
+    doc.discard();
     await deleteNote(id);
     toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(id) });
     closeNote();
@@ -940,6 +678,7 @@ export default function Editor() {
   const barTint = tint && (theme.palette.mode === 'dark' ? lighten(tint, 0.07) : darken(tint, 0.06));
   // Notes that are only a checklist get Keep-style editing with real boxes.
   const checklistMode = !textMode && isChecklist(content);
+  if (clFocus && !checklistMode) setClFocus(false);
 
   const tools = [
     { label: 'Bold', icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', 'bold')), on: isOn('bold') },
@@ -952,11 +691,11 @@ export default function Editor() {
       icon: <CheckBoxOutlined />,
       run: () => {
         if (!latest.current.content.trim()) {
-          clFocus.current = true;
+          setClFocus(true);
           setTextMode(false);
           change({ content: '- [ ] ' });
         } else if (textMode && isChecklist(latest.current.content)) {
-          clFocus.current = true;
+          setClFocus(true);
           setTextMode(false);
         } else linePrefix('- [ ] ');
       },
@@ -1069,83 +808,20 @@ export default function Editor() {
         }
         footer={
           !readOnly && (
-            <Paper
+            <EditorFooter
               className={enter('anim-rise-in')}
-              square
-              elevation={6}
-              sx={{
-                position: 'sticky',
-                // Above an on-screen keyboard where the browser doesn't resize the page (keyboardInset.js).
-                bottom: 'var(--kb-inset, 0px)',
-                pb: 'env(safe-area-inset-bottom)',
-                borderTop: 1,
-                borderColor: 'divider',
-                borderRadius: 0,
-                transition: 'background-color 250ms linear',
-                ...(barTint ? { bgcolor: barTint, backgroundImage: 'none' } : {}),
-              }}
-            >
-              {suggest && (
-                <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label="Link suggestions">
-                  {suggestions.map((n) => (
-                    <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(n.title)} color="primary" variant="outlined" />
-                  ))}
-                  {suggest.query.trim() && !findByTitle(suggest.query) && (
-                    <Chip label={`New: ${suggest.query.trim()}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pickSuggestion(suggest.query.trim())} variant="outlined" />
-                  )}
-                  {!suggestions.length && !suggest.query.trim() && (
-                    <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
-                      Type a note title to link it
-                    </Typography>
-                  )}
-                </Stack>
-              )}
-              <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
-                <Tooltip title="Insert">
-                  <IconButton
-                    aria-label="Insert"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setInsertOpen(true)}
-                    sx={
-                      barTint
-                        ? { bgcolor: alpha(theme.palette.text.primary, 0.1), color: 'text.primary', borderRadius: '14px', '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.14) } }
-                        : { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderRadius: '14px', '&:hover': { bgcolor: 'primaryContainer.main' } }
-                    }
-                  >
-                    <UploadRing noteId={id}>
-                      <AddRounded />
-                    </UploadRing>
-                  </IconButton>
-                </Tooltip>
-                {checklistMode && (
-                  <Button
-                    color="inherit"
-                    startIcon={<NotesRounded />}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setTextMode(true)}
-                    sx={{ ml: 'auto', color: 'text.secondary', fontWeight: 500 }}
-                  >
-                    Edit as text
-                  </Button>
-                )}
-                {!checklistMode && tools.map((t) => t.divider ? <Divider key={t.label} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
-                  <Tooltip key={t.label} title={t.label}>
-                    <span>
-                      <IconButton
-                        aria-label={t.label}
-                        aria-pressed={rich ? !!t.on : undefined}
-                        disabled={t.disabled}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={t.run}
-                        sx={t.on ? { color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.12), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.18) } } : undefined}
-                      >
-                        {t.icon}
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                ))}
-              </Stack>
-            </Paper>
+              barTint={barTint}
+              noteId={id}
+              tools={tools}
+              rich={rich}
+              checklistMode={checklistMode}
+              onTextMode={() => setTextMode(true)}
+              onInsert={() => setInsertOpen(true)}
+              suggest={suggest}
+              suggestions={suggestions}
+              onPick={pickSuggestion}
+              isNewTitle={(t) => !findByTitle(t)}
+            />
           )
         }
       >
@@ -1254,7 +930,7 @@ export default function Editor() {
               </Box>
               {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               {checklistMode ? (
-                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus.current} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : rich ? (
                 <Suspense
                   fallback={
@@ -1295,7 +971,7 @@ export default function Editor() {
                   } else if (suggest && e.key === 'Escape') setSuggest(null);
                 }}
                 onSelect={(e) => {
-                  selRef.current = [e.target.selectionStart, e.target.selectionEnd];
+                  keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
                 }}
                 onPaste={(e) => {
                   if (e.clipboardData?.files?.length) {
@@ -1401,7 +1077,7 @@ export default function Editor() {
         onPeopleChanged={(d) => setNote((n) => ({ ...n, collaborator_count: Math.max(0, (n.collaborator_count || 0) + d) }))}
         onLeft={async () => {
           setDialog(null);
-          latest.current.deleted = true;
+          doc.discard();
           const { deleteNoteLocal } = await import('../db');
           await deleteNoteLocal(id);
           toast('You left the note');

@@ -43,6 +43,7 @@ import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
 import { dateTime } from '../format';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { useLoad, useResetOn } from '../useReset';
 
 // Pick a note's labels from the same tree as the drawer: the note's own labels sit at the top
 // as chips, the tree opens to them, and labels show their colours. Typing filters to matching
@@ -54,14 +55,13 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set());
   const full = useMediaQuery('(max-width:599px)');
-  useEffect(() => {
-    if (open) {
-      const t = dedupeLabels(note?.tags);
-      setTags(t);
-      setQ('');
-      setOpenKeys(new Set(t.flatMap((x) => ancestorsOf(labelKey(x)))));
-    }
-  }, [open, note]);
+  useResetOn([open, note], () => {
+    if (!open) return;
+    const t = dedupeLabels(note?.tags);
+    setTags(t);
+    setQ('');
+    setOpenKeys(new Set(t.flatMap((x) => ancestorsOf(labelKey(x)))));
+  });
   const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
   const has = (name) => tags.some((t) => labelKey(t) === labelKey(name));
   const toggle = (name) => setTags(has(name) ? tags.filter((t) => labelKey(t) !== labelKey(name)) : addLabel(tags, name));
@@ -214,11 +214,11 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
   const { toast } = useShell();
   const [value, setValue] = useState('');
   const [push, setPush] = useState('unknown');
+  useResetOn([open, note], () => {
+    if (open) setValue(toLocalInput(note?.reminder_at));
+  });
   useEffect(() => {
-    if (open) {
-      setValue(toLocalInput(note?.reminder_at));
-      pushState().then(setPush);
-    }
+    if (open) pushState().then(setPush);
   }, [open, note]);
 
   const presets = [
@@ -406,19 +406,17 @@ function LinkPanel({ note, onShareId }) {
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
   const fullScreen = useMediaQuery('(max-width:600px)');
-  const [versions, setVersions] = useState(null);
-  const [error, setError] = useState('');
   const [sel, setSel] = useState(null);
-  useEffect(() => {
-    if (!open) return;
-    setVersions(null);
-    setSel(null);
-    setError('');
-    sync()
-      .then(() => Api.versions(note.id))
-      .then((r) => setVersions(r.versions || []))
-      .catch((e) => setError(e.status === 0 ? 'Version history needs an internet connection.' : e.message));
-  }, [open, note?.id]);
+  useResetOn([open, note?.id], () => setSel(null));
+  const { data: versions = null, error } = useLoad(
+    open,
+    () =>
+      sync()
+        .then(() => Api.versions(note.id))
+        .then((r) => r.versions || []),
+    [note?.id],
+    { keepData: false, onError: (e) => (e.status === 0 ? 'Version history needs an internet connection.' : e.message) },
+  );
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>

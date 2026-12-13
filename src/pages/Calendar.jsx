@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useToday } from '../useLatest';
 import { Box, ButtonBase, Card, Checkbox, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
@@ -85,7 +86,7 @@ export default function Calendar() {
     });
   }, [month]);
 
-  const today = new Date();
+  const today = useToday();
   const sel = index.get(dayKey(day)) || { notes: [], reminders: [], tasks: [] };
   const motionNav = useMotionNav();
   // The item grows into its note.

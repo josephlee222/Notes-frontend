@@ -28,12 +28,21 @@ export default function PdfViewer({ open, onClose, url, name }) {
   const box = useRef(null);
   const inner = useRef(null);
 
+  // A new document (or reopening) starts at page 1, normal zoom, no error.
+  const docKey = open ? url : null;
+  const [seenDoc, setSeenDoc] = useState(docKey);
+  if (seenDoc !== docKey) {
+    setSeenDoc(docKey);
+    if (docKey) {
+      setZoom(1);
+      setPage(1);
+      setErr(null);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    setZoom(1);
-    setPage(1);
-    setErr(null);
     loadPdf(url)
       .then(async (d) => {
         const r = await pageRatios(d, MAX_PAGES);

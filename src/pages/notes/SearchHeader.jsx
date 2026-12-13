@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { Avatar, Box, Button, Chip, Divider, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Skeleton, Tooltip, Typography } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import Close from '@mui/icons-material/Close';
+import { DUR, EASE, transition } from '../../motion';
+import { useShell } from '../../components/shell';
+import SyncIndicator from '../../components/SyncIndicator';
+import MenuIcon from '@mui/icons-material/Menu';
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import { useScrolled } from '../../components/useScrolled';
+import { usePane } from '../../components/pane';
+
+export function ErrorDetails({ text }) {
+  const [open, setOpen] = useState(false);
+  return open ? (
+    <Typography variant="caption" sx={{ maxWidth: 360, overflowWrap: 'anywhere', fontFamily: 'ui-monospace, Menlo, monospace' }}>
+      {text}
+    </Typography>
+  ) : (
+    <Button size="small" color="inherit" onClick={() => setOpen(true)} sx={{ textDecoration: 'underline', minHeight: 32 }}>
+      Details
+    </Button>
+  );
+}
+
+export function SkeletonGrid() {
+  const heights = [120, 180, 90, 150, 110, 160];
+  return (
+    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label="Loading notes">
+      {heights.map((h, i) => (
+        <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
+      ))}
+    </Box>
+  );
+}
+
+// Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, className }) {
+  const { openDrawer, logout } = useShell();
+  const pane = usePane();
+  const scrolled = useScrolled();
+  const [accountEl, setAccountEl] = useState(null);
+  return (
+    <Box
+      component="header"
+      className={className}
+      sx={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 1100,
+        px: 1.5,
+        pt: 'calc(8px + env(safe-area-inset-top))',
+        pb: 1,
+        bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
+        transition: transition('background-color', DUR.short4, EASE.linear),
+        viewTransitionName: pane ? 'none' : 'appbar',
+      }}
+    >
+      <Box
+        role="search"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          height: 56,
+          borderRadius: '28px',
+          bgcolor: 'surface.search',
+          pl: 0.5,
+          pr: 0.5,
+          maxWidth: 1200 - 24,
+          mx: 'auto',
+        }}
+      >
+        {rail ? (
+          <SearchIcon sx={{ mx: 1.5, color: 'text.secondary' }} />
+        ) : (
+          <IconButton aria-label="Open menu" onClick={openDrawer}>
+            <MenuIcon />
+          </IconButton>
+        )}
+        {title && (
+          <Chip
+            label={
+              <>
+                {/* Phones show only the last part of a nested label; the full path is in the tooltip. */}
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } }}>{title.label}</Box>
+                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' }, '#list-pane &': { display: 'inline' } }}>{title.short || title.label}</Box>
+              </>
+            }
+            title={title.label}
+            icon={title.icon}
+            onDelete={onClearTitle}
+            size="small"
+            sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, flexShrink: title.view ? 0 : 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
+            slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
+          />
+        )}
+        <InputBase
+          inputRef={inputRef}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQ('');
+              e.currentTarget.querySelector('input')?.blur();
+            }
+          }}
+          onFocus={() => onFocusChange?.(true)}
+          // A short delay lets a tap on a filter chip land before the row hides.
+          onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
+          placeholder={title ? 'Search' : 'Search your notes'}
+          sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
+          inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
+        />
+        {q ? (
+          <IconButton aria-label="Clear search" onClick={() => setQ('')}>
+            <Close />
+          </IconButton>
+        ) : (
+          <>
+            <SyncIndicator />
+            {sortButton}
+          </>
+        )}
+        <Tooltip title="Account and settings">
+          <IconButton aria-label="Account and settings" onClick={(e) => setAccountEl(e.currentTarget)}>
+            <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: 'accent.main', color: 'accent.contrastText' }}>
+              {(user?.display_name || user?.username || '?')[0].toUpperCase()}
+            </Avatar>
+          </IconButton>
+        </Tooltip>
+        <Menu
+          anchorEl={accountEl}
+          open={!!accountEl}
+          onClose={() => setAccountEl(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{ paper: { sx: { minWidth: 240, borderRadius: '16px' } } }}
+        >
+          <Box sx={{ px: 2, py: 1.25 }}>
+            <Typography sx={{ fontWeight: 600 }} noWrap>
+              {user?.display_name || user?.username}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" noWrap>
+              @{user?.username}
+            </Typography>
+          </Box>
+          <Divider />
+          {[
+            ['Manage account', <ManageAccountsOutlined key="i" />, () => onAvatar('account')],
+            ['Settings', <SettingsOutlined key="i" />, () => onAvatar()],
+            ['Sign out', <LogoutOutlined key="i" />, () => logout()],
+          ].map(([label, icon, run]) => (
+            <MenuItem
+              key={label}
+              onClick={() => {
+                setAccountEl(null);
+                run();
+              }}
+              sx={{ minHeight: 48 }}
+            >
+              <ListItemIcon>{icon}</ListItemIcon>
+              {label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Box>
+    </Box>
+  );
+}
+

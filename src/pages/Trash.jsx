@@ -14,7 +14,8 @@ import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
-import { NoteCard, SearchHeader, SkeletonGrid } from './NotesList';
+import NoteCard from '../components/NoteCard';
+import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
 
 const DAY = 24 * 3600e3;

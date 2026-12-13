@@ -11,7 +11,9 @@ import { useNotes } from '../hooks';
 import { Expand, expandSx, navTransition, TIMING } from '../motion';
 import { useAuth } from '../AuthContext';
 import { useSyncSummary } from './syncSummary';
-import EditLabelsDialog from './EditLabelsDialog';
+import { lazyDialog } from '../lazyDialog';
+
+const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 import LabelsSection from './LabelsSection';
 import { isHere, navIcon, navItemsFor, useNewNote } from './navItems';
 import { RAIL_WIDTH } from './NavRail';

@@ -12,7 +12,12 @@ export default function PdfPage({ pdf, n, width, ratio = 1.294, lazy = false }) 
   const drawn = useRef(0); // width the current bitmap was drawn for
   const [near, setNear] = useState(!lazy);
   const [r, setR] = useState(ratio);
-  useEffect(() => setR(ratio), [ratio]);
+  // A new measured ratio replaces the current one (adjusted while rendering, not in an effect).
+  const [seenRatio, setSeenRatio] = useState(ratio);
+  if (seenRatio !== ratio) {
+    setSeenRatio(ratio);
+    setR(ratio);
+  }
 
   useEffect(() => {
     if (!lazy || !ref.current) return;

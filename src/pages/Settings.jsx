@@ -61,6 +61,7 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import { useLoad } from '../useReset';
 
 function Header({ children }) {
   return (
@@ -82,19 +83,11 @@ function Row({ icon, primary, secondary, onClick, end, disabled }) {
 
 // A settings sub-page: full screen on phones, a dialog on larger screens.
 function PublicNotebooks({ open, user, online }) {
-  const [list, setList] = useState(null);
-  const [error, setError] = useState('');
   const [edit, setEdit] = useState(null);
-  const load = () => {
-    if (!navigator.onLine) return setError('Connect to the internet to see your notebooks.');
-    setError('');
-    Api.notebooks()
-      .then((r) => setList(r.notebooks || []))
-      .catch((e) => setError(e.message));
-  };
-  useEffect(() => {
-    if (open) load();
-  }, [open, online]);
+  const loaded = useLoad(open && online, () => Api.notebooks().then((r) => r.notebooks || []), []);
+  const list = loaded.data || null;
+  const error = open && !online ? 'Connect to the internet to see your notebooks.' : loaded.error;
+  const load = loaded.reload;
   const page = `${location.origin}/u/${user?.username}`;
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>

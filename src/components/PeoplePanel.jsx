@@ -27,19 +27,29 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
   const [error, setError] = useState('');
   const isOwner = !note?.permission || note.permission === 'owner';
 
-  const load = useCallback(() => {
-    setError('');
-    Api.collaborators(note.id)
+  const noteId = note?.id;
+  const fetchList = useCallback(() => {
+    Api.collaborators(noteId)
       .then((r) => setList(r.collaborators || []))
       .catch((e) => setError(e.status === 0 ? 'Sharing with people needs an internet connection.' : e.message));
-  }, [note?.id]);
+  }, [noteId]);
+  const load = () => {
+    setError('');
+    fetchList();
+  };
 
-  useEffect(() => {
+  // Opening the panel starts from a fresh list.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (open) {
       setList(null);
-      load();
+      setError('');
     }
-  }, [open, load]);
+  }
+  useEffect(() => {
+    if (open) fetchList();
+  }, [open, fetchList]);
 
   const add = async (e) => {
     e.preventDefault();

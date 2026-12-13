@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Portal,
   Alert,
@@ -36,6 +36,7 @@ import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
 import { formatBytes, dateOnly } from '../format';
 import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
+import { useLoad } from '../useReset';
 
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
 const toBytes = (mb) => (String(mb).trim() === '' ? null : Math.round(Number(mb) * 1024 * 1024));
@@ -44,8 +45,6 @@ export default function Admin({ embedded = false }) {
   const { user } = useAuth();
   const online = useOnline();
   const { toast } = useShell();
-  const [users, setUsers] = useState(null);
-  const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
@@ -56,16 +55,11 @@ export default function Admin({ embedded = false }) {
   const [quotaUser, setQuotaUser] = useState(null);
   const [quotaMb, setQuotaMb] = useState('');
 
-  const load = useCallback(() => {
-    setError('');
-    Api.listUsers()
-      .then((r) => setUsers(r.users || r))
-      .catch((e) => setError(e.status === 0 ? 'Managing users needs an internet connection.' : e.message));
-  }, []);
-
-  useEffect(() => {
-    if (user?.is_admin) load();
-  }, [load, user, online]);
+  const loaded = useLoad(!!user?.is_admin, () => Api.listUsers().then((r) => r.users || r), [user, online], {
+    onError: (e) => (e.status === 0 ? 'Managing users needs an internet connection.' : e.message),
+  });
+  const users = loaded.data || null;
+  const { error, reload: load } = loaded;
 
   if (!user?.is_admin) return <Navigate to="/" replace />;
 

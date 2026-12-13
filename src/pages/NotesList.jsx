@@ -1,736 +1,55 @@
-import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getPref, usePref } from '../prefs';
-import { Box, Button, Card, CardActionArea, CardContent, Fab, IconButton, InputBase, Stack, Typography } from '@mui/material';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePref } from '../prefs';
+import { AppBar, Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
-import SearchIcon from '@mui/icons-material/Search';
 import Close from '@mui/icons-material/Close';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
-import NotebookDialog from '../components/NotebookDialog';
+import { lazyDialog } from '../lazyDialog';
 import PushPin from '@mui/icons-material/PushPin';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
-import { Chip, Skeleton } from '@mui/material';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import { DUR, EASE, navTransition, noteVtProps, reducedMotion, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { DUR, EASE, navTransition, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
-import { deleteNote, restoreNote, updateNote } from '../notes';
+import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import SyncIndicator from '../components/SyncIndicator';
 import { useSyncSummary } from '../components/syncSummary';
-import { friendlyDate } from '../format';
 import { useNotes, useOnline, useSyncState } from '../hooks';
 import { getMeta } from '../db';
 import { sync } from '../sync';
 import Refresh from '@mui/icons-material/Refresh';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
-import { createNote, noteColor } from '../notes';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
-import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
-import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
-import { attachmentsIn } from '../components/attachments';
-import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import SortIcon from '@mui/icons-material/Sort';
-import { ListItemIcon, Menu, MenuItem } from '@mui/material';
 import Check from '@mui/icons-material/Check';
-import MenuIcon from '@mui/icons-material/Menu';
 import MoreVert from '@mui/icons-material/MoreVert';
-import CheckBox from '@mui/icons-material/CheckBox';
-import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
-import { Avatar, Divider, Portal } from '@mui/material';
-import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
-import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
-import { useScrolled } from '../components/useScrolled';
-import { scrollYOf, usePane, useScroller } from '../components/pane';
-import { imageSize, isOwnUpload, sized } from '../media';
-import Picture from '../components/Picture';
 import Masonry from '../components/Masonry';
 import { useProgressiveCount } from '../components/masonryLayout';
-import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
+import { buildLabelTree, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, matchesFilters, NO_FILTERS } from '../components/noteFilters';
-import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
-import { LabelsDialog } from '../components/NoteDialogs';
 import { toggleTask } from '../markdown/text';
-import { previewLines } from '../preview';
 import { useBackToClose } from '../backstack';
-import { addLabel, hasLabel, labelKey } from '../notes';
 import { Api } from '../api';
-import { AppBar, Toolbar, Tooltip, useMediaQuery } from '@mui/material';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
-import { ColorDialog } from '../components/MediaDialogs';
-import { NOTE_COLORS } from '../notes';
-
-const SWIPE_AT = 0.35;
-
-function escapeRe(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function Highlight({ text, q }) {
-  if (!q) return text;
-  const terms = q.split(/\s+/).filter(Boolean).map(escapeRe);
-  if (!terms.length) return text;
-  const re = new RegExp(`(${terms.join('|')})`, 'ig');
-  return text.split(re).map((part, i) =>
-    i % 2 ? (
-      <Box component="mark" key={i} sx={{ bgcolor: '#FFE082', color: '#1f1a00', borderRadius: '3px', px: 0.25 }}>
-        {part}
-      </Box>
-    ) : (
-      part
-    ),
-  );
-}
-
-// While searching, start the preview a line before the first line that matches.
-function matchLines(lines, q) {
-  if (!q) return lines;
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const i = lines.findIndex((l) => l.text && terms.some((t) => l.text.toLowerCase().includes(t)));
-  const from = i > 1 ? i - 1 : 0;
-  return lines.slice(from, from + 8).filter((l, k, a) => !(l.type === 'gap' && (k === 0 || k === a.length - 1)));
-}
-
-// When searching, show the part of the line around the first match.
-function snippet(text, q) {
-  if (!q) return text;
-  const first = q.split(/\s+/).filter(Boolean)[0];
-  const i = first ? text.toLowerCase().indexOf(first.toLowerCase()) : -1;
-  return i > 60 ? '…' + text.slice(i - 40) : text;
-}
-
-function firstImage(md) {
-  const re = /!\[[^\]]*]\(([^)\s]+)/g;
-  let m;
-  while ((m = re.exec(md || ''))) if (!/\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i.test(m[1])) return m[1];
-  return null;
-}
-
-
-// Material 3 assist chips for metadata: outlined, with an icon.
-const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
-
-// The lowercase text search looks through, built once per version of a note.
-const haystacks = new WeakMap();
-function searchText(n) {
-  let h = haystacks.get(n);
-  if (h == null) {
-    h = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
-    haystacks.set(n, h);
-  }
-  return h;
-}
-
-// What a card shows from a note's text, worked out once per version of the note (notes are replaced,
-// never changed in place, so the note object itself is the key).
-const parsed = new WeakMap();
-function cardParts(note, q, tickedToBottom) {
-  if (note.locked) return { img: null, lines: [], files: 0 };
-  let p = parsed.get(note);
-  if (!p || p.ticked !== tickedToBottom) {
-    p = { ticked: tickedToBottom, img: firstImage(note.content), files: attachmentsIn(note.content).length, short: null, long: null };
-    parsed.set(note, p);
-  }
-  // Searching shows lines near the first match, so it needs more of the note.
-  const key = q ? 'long' : 'short';
-  p[key] ||= previewLines(note.content, q ? 40 : 8, tickedToBottom);
-  return { img: p.img, files: p.files, lines: matchLines(p[key], q) };
-}
-
-// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn).
-// A picture counts by its shape, at a typical column width.
-const estimates = new WeakMap();
-function estimateCard(note) {
-  let h = estimates.get(note);
-  if (h == null) estimates.set(note, (h = measureCard(note)));
-  return h;
-}
-function measureCard(note) {
-  const { img, lines, files } = cardParts(note, '', getPref('tickedToBottom'));
-  let h = 32 + (note.title ? 26 : 0) + lines.length * 21;
-  if (img) {
-    const size = imageSize(img, note.image_sizes);
-    h += size ? Math.min(400, (220 * size[1]) / size[0]) : 160;
-  }
-  if ((note.tags || []).length || note.reminder_at || files) h += 30;
-  return h;
-}
-
-/**
- * A note in a list. Callbacks get the note as an argument (onClick(note), onLongPress(note),
- * onSwipe(action, note), onToggleTask(offset, note)), so a list can pass the same functions to every
- * card and a card only re-renders when its own note or state changes.
- */
-export const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
-  // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
-  const openLo = (openLabel || '').toLowerCase();
-  const cardLabels = (note.tags || [])
-    .map((t) => {
-      const lo = t.toLowerCase();
-      if (openLo && lo === openLo) return null;
-      const rest = openLo && lo.startsWith(openLo + '/') ? t.slice(openLo.length + 1) : t;
-      return [t, rest.split('/').join(' › ')];
-    })
-    .filter(Boolean);
-  const theme = useTheme();
-  const labelColors = useLabelPrefs().colors;
-  const locked = note.locked;
-  // Previews keep the note's shape; while searching they start near the first matching line.
-  const { img, lines, files } = cardParts(note, q, tickedToBottom);
-  const canTick = !selecting && !!onToggleTask && note.permission !== 'view';
-  const tint = noteColor(note.color, theme.palette.mode);
-  const ref = useRef(null);
-  const drag = useRef(null);
-  const wrapRef = useRef(null);
-  // Swiping moves the card with direct style writes (no React render per finger move); React state
-  // only changes when the swipe starts, changes side, or ends.
-  const dxRef = useRef(0);
-  const [side, setSide] = useState(0); // 1 pin side, -1 archive side, 0 not swiping
-  const sideRef = useRef(0);
-  const setDx = (x, settle) => {
-    dxRef.current = x;
-    const el = ref.current;
-    if (!el) return;
-    el.style.transition = settle && !reducedMotion() ? transition('transform', DUR.short4, EASE.emphasized) + ', ' + transition('opacity', 180, EASE.linear) : 'none';
-    el.style.transform = x ? `translateX(${x}px)` : '';
-    const w = el.offsetWidth || 200;
-    wrapRef.current?.style.setProperty('--swipe', String(Math.min(1, Math.abs(x) / (w * SWIPE_AT))));
-    const sd = Math.sign(x);
-    if (sd !== sideRef.current && (sd || !settle)) {
-      sideRef.current = sd;
-      setSide(sd);
-    }
-  };
-  const endSwipe = () => {
-    sideRef.current = 0;
-    setSide(0);
-  };
-
-  const pressTimer = useRef(null);
-  // Set once a long press has selected the card during this press. The click that follows when
-  // the finger lifts is then swallowed, however long the hold was. Cleared on the next press.
-  const longPressed = useRef(false);
-  const pressType = useRef('mouse');
-  const onClickCapture = (e) => {
-    if (!longPressed.current) return;
-    longPressed.current = false;
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  const onContextMenu = (e) => {
-    e.preventDefault();
-    // Android also sends contextmenu during a long hold; only the first trigger of a press counts.
-    if (longPressed.current) return;
-    if (pressType.current !== 'mouse') longPressed.current = true;
-    onLongPress(note);
-  };
-  const onPointerDown = (e) => {
-    longPressed.current = false;
-    pressType.current = e.pointerType;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, moved: false };
-    clearTimeout(pressTimer.current);
-    pressTimer.current = setTimeout(() => {
-      drag.current = null;
-      if (longPressed.current) return;
-      longPressed.current = true;
-      navigator.vibrate?.(15);
-      onLongPress(note);
-    }, 480);
-  };
-  useEffect(() => () => clearTimeout(pressTimer.current), []);
-  const onPointerMove = (e) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    const mx = e.clientX - d.x;
-    const my = e.clientY - d.y;
-    if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
-    if (selecting || !onSwipe) return; // no swiping while selecting, or where cards don't swipe
-    if (!d.active) {
-      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
-        drag.current = null; // vertical scroll wins
-        return;
-      }
-      if (Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) {
-        d.active = true;
-        d.moved = true;
-        ref.current?.setPointerCapture(e.pointerId);
-      } else return;
-    }
-    setDx(mx);
-  };
-  const onPointerUp = () => {
-    clearTimeout(pressTimer.current);
-    const d = drag.current;
-    drag.current = null;
-    if (!d?.active) return;
-    const el = ref.current;
-    const w = el?.offsetWidth || 200;
-    const dx = dxRef.current;
-    if (Math.abs(dx) > w * SWIPE_AT) {
-      // Past the threshold: the card leaves the way it was thrown, then the list closes the gap.
-      const dir = dx > 0 ? 1 : -1;
-      setDx(dir * (w + 40), true);
-      if (el) el.style.opacity = '0';
-      const done = () => {
-        onSwipe(dir > 0 ? 'pin' : 'archive', note);
-        if (el) {
-          el.style.opacity = '';
-          setDx(0);
-        }
-        endSwipe();
-      };
-      if (reducedMotion() || !el) done();
-      else el.addEventListener('transitionend', done, { once: true });
-    } else {
-      setDx(0, true);
-      el?.addEventListener('transitionend', endSwipe, { once: true });
-    }
-    // swallow the click that follows a drag
-    const stop = (ev) => {
-      ev.stopPropagation();
-      ev.preventDefault();
-    };
-    el?.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => el?.removeEventListener('click', stop, { capture: true }), 50);
-  };
-
-  const pinSide = side > 0;
-  const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
-
-  return (
-    <Box ref={wrapRef} sx={{ position: 'relative', breakInside: 'avoid', mb: 1.5 }}>
-      {selecting && (
-        <Box
-          className="anim-pop-in"
-          sx={{
-            position: 'absolute',
-            // Laid out inside the card's column, then nudged over the corner (a negative top would spill into the previous column).
-            top: 0,
-            left: 0,
-            transform: 'translate(-6px, -6px)',
-            width: 24,
-            height: 24,
-            borderRadius: '50%',
-            zIndex: 2,
-            pointerEvents: 'none',
-            boxShadow: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2px solid',
-            borderColor: selected ? 'accent.main' : 'text.disabled',
-            bgcolor: selected ? 'accent.main' : 'background.paper',
-            color: 'accent.contrastText',
-          }}
-        >
-          {selected && <Check sx={{ fontSize: 16 }} />}
-        </Box>
-      )}
-      {side !== 0 && (
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: pinSide ? 'flex-start' : 'flex-end',
-            px: 2.5,
-            bgcolor: pinSide ? 'primary.main' : 'grey.700',
-            ...(archiveView && pinSide ? { opacity: 0 } : {}),
-            color: pinSide ? 'primary.contrastText' : '#fff',
-            opacity: 'calc(0.35 + var(--swipe, 0) * 0.65)',
-          }}
-        >
-          {pinSide ? (
-            note.pinned ? <PushPinOutlined sx={iconSx} /> : <PushPin sx={iconSx} />
-          ) : archiveView ? (
-            <UnarchiveOutlined sx={iconSx} />
-          ) : (
-            <ArchiveOutlined sx={iconSx} />
-          )}
-        </Box>
-      )}
-    <Card
-      ref={ref}
-      {...noteVtProps(note.id)}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onClickCapture={onClickCapture}
-      sx={{
-        position: 'relative',
-        touchAction: 'pan-y',
-        // No system text selection or link menu on a long hold.
-        WebkitTouchCallout: 'none',
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
-        ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
-        ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
-      }}
-    >
-      <CardActionArea onClick={() => onClick(note)} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
-        {img && (
-          <Picture
-            key={img}
-            fit="cover"
-            src={sized(img, 320)}
-            original={img}
-            srcSet={isOwnUpload(img) ? `${sized(img, 320)} 320w, ${sized(img, 960)} 960w` : undefined}
-            sizes="320px"
-            size={imageSize(img, note.image_sizes)}
-            style={{ maxHeight: 180 }}
-            alt=""
-          />
-        )}
-        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-          <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              <Highlight text={note.title || (lines.length || locked ? '' : 'Untitled')} q={q} />
-            </Typography>
-            {files > 0 && (
-              <Box component="span" aria-label={`${files} file${files === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
-                <AttachFileRounded sx={{ fontSize: 16, transform: 'rotate(45deg)' }} />
-                {files > 1 && files}
-              </Box>
-            )}
-            {note.comment_count > 0 && (
-              <Box component="span" aria-label={`${note.comment_count} comment${note.comment_count === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
-                <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />
-                {note.comment_count}
-              </Box>
-            )}
-            {note.created_by_app && (
-              <Tooltip title={`Added by ${note.created_by_app}`}>
-                <SmartToyOutlined fontSize="small" role="img" aria-label={`Added by ${note.created_by_app}`} sx={{ color: 'text.secondary' }} />
-              </Tooltip>
-            )}
-            {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
-            {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
-          </Stack>
-          {lines.length > 0 && (
-            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2', overflowWrap: 'anywhere' }}>
-              {lines.map((l, i) =>
-                l.type === 'gap' ? (
-                  <Box key={i} sx={{ height: 6 }} />
-                ) : l.type === 'task' ? (
-                  <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, ml: '-6px' }}>
-                    <Box
-                      component="span"
-                      role="checkbox"
-                      aria-checked={l.checked}
-                      aria-label={l.text || 'Checklist item'}
-                      tabIndex={canTick ? 0 : -1}
-                      onPointerDown={(e) => canTick && e.stopPropagation()}
-                      onClick={(e) => {
-                        if (!canTick) return;
-                        e.stopPropagation();
-                        e.preventDefault();
-                        onToggleTask(l.offset, note);
-                      }}
-                      onKeyDown={(e) => {
-                        if (canTick && (e.key === ' ' || e.key === 'Enter')) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onToggleTask(l.offset, note);
-                        }
-                      }}
-                      sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {} }}
-                    >
-                      {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
-                    </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { textDecoration: 'line-through', opacity: 0.7 } : {}) }}>
-                      <Highlight text={l.text} q={q} />
-                    </Box>
-                  </Box>
-                ) : l.type === 'heading' ? (
-                  <Typography key={i} variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }} noWrap>
-                    <Highlight text={l.text} q={q} />
-                  </Typography>
-                ) : l.type === 'bullet' ? (
-                  <Box key={i} sx={{ display: 'flex', gap: 0.75, pl: l.indent ? 1.5 : 0 }}>
-                    <span>{l.marker}</span>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      <Highlight text={l.text} q={q} />
-                    </Box>
-                  </Box>
-                ) : (
-                  <Box key={i} sx={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    <Highlight text={snippet(l.text, q)} q={q} />
-                  </Box>
-                ),
-              )}
-            </Box>
-          )}
-          {q && !locked && note.ocr_text && (() => {
-            const first = q.split(/\s+/)[0].toLowerCase();
-            const inText = `${note.title}\n${note.content}`.toLowerCase().includes(first);
-            const i = note.ocr_text.toLowerCase().indexOf(first);
-            if (inText || i < 0) return null;
-            return (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                🖼 In image: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} />
-              </Typography>
-            );
-          })()}
-          {locked && (
-            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, color: 'text.secondary' }}>
-              <LockOutlined fontSize="small" />
-              <Typography variant="body2">Locked</Typography>
-            </Stack>
-          )}
-          {note.permission && note.permission !== 'owner' && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              Shared by {note.owner_name}
-              {note.permission === 'view' ? ' · view only' : ''}
-            </Typography>
-          )}
-          {(cardLabels.length > 0 || note.reminder_at) && (
-            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 1 }}>
-              {note.reminder_at && (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  icon={<AlarmOutlined />}
-                  label={new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  sx={metaChip}
-                />
-              )}
-              {cardLabels.slice(0, 3).map(([t, shown]) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={8} /> : <LabelOutlined />} label={shown} title={t.split('/').join(' › ')} sx={metaChip} />
-              ))}
-            </Stack>
-          )}
-          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
-            {caption ?? (
-              <>
-                {friendlyDate(note.updated_at)}
-                {note.dirty ? ' · not synced' : ''}
-              </>
-            )}
-          </Typography>
-        </CardContent>
-      </CardActionArea>
-    </Card>
-    </Box>
-  );
-});
-
-// The raw error, for support, behind a link.
-function ErrorDetails({ text }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <Typography variant="caption" sx={{ maxWidth: 360, overflowWrap: 'anywhere', fontFamily: 'ui-monospace, Menlo, monospace' }}>
-      {text}
-    </Typography>
-  ) : (
-    <Button size="small" color="inherit" onClick={() => setOpen(true)} sx={{ textDecoration: 'underline', minHeight: 32 }}>
-      Details
-    </Button>
-  );
-}
-
-export function SkeletonGrid() {
-  const heights = [120, 180, 90, 150, 110, 160];
-  return (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label="Loading notes">
-      {heights.map((h, i) => (
-        <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
-      ))}
-    </Box>
-  );
-}
-
-// The FAB hides while the user scrolls down and comes back on the way up. Only scrolling the user
-// does counts: the list restoring its position when you come back from a note is not a scroll down.
-function useHideOnScroll() {
-  const [hidden, setHidden] = useState(false);
-  const root = useScroller();
-  useEffect(() => {
-    let last = scrollYOf(root);
-    let ticking = false;
-    // A tap (on Back, say) is not scrolling, so taps and clicks don't count; a fling keeps going for a moment.
-    let input = 0;
-    const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
-    const onInput = (e) => {
-      if (e.type === 'keydown' && !SCROLL_KEYS.has(e.key)) return;
-      if (e.type === 'pointermove' && !e.buttons) return;
-      input = performance.now();
-    };
-    const inputEvents = ['wheel', 'touchmove', 'keydown', 'pointermove'];
-    inputEvents.forEach((t) => root.addEventListener(t, onInput, { passive: true }));
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const y = scrollYOf(root);
-        const byUser = performance.now() - input < 1500;
-        if (!byUser) {
-          last = y;
-          if (y <= 80) setHidden(false);
-        } else if (Math.abs(y - last) > 8) {
-          setHidden(y > last && y > 80);
-          last = y;
-        }
-        ticking = false;
-      });
-    };
-    root.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      root.removeEventListener('scroll', onScroll);
-      inputEvents.forEach((t) => root.removeEventListener(t, onInput));
-    };
-  }, [root]);
-  return hidden;
-}
-
-// Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, className }) {
-  const { openDrawer, logout } = useShell();
-  const pane = usePane();
-  const scrolled = useScrolled();
-  const [accountEl, setAccountEl] = useState(null);
-  return (
-    <Box
-      component="header"
-      className={className}
-      sx={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 1100,
-        px: 1.5,
-        pt: 'calc(8px + env(safe-area-inset-top))',
-        pb: 1,
-        bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
-        transition: transition('background-color', DUR.short4, EASE.linear),
-        viewTransitionName: pane ? 'none' : 'appbar',
-      }}
-    >
-      <Box
-        role="search"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          height: 56,
-          borderRadius: '28px',
-          bgcolor: 'surface.search',
-          pl: 0.5,
-          pr: 0.5,
-          maxWidth: 1200 - 24,
-          mx: 'auto',
-        }}
-      >
-        {rail ? (
-          <SearchIcon sx={{ mx: 1.5, color: 'text.secondary' }} />
-        ) : (
-          <IconButton aria-label="Open menu" onClick={openDrawer}>
-            <MenuIcon />
-          </IconButton>
-        )}
-        {title && (
-          <Chip
-            label={
-              <>
-                {/* Phones show only the last part of a nested label; the full path is in the tooltip. */}
-                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } }}>{title.label}</Box>
-                <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' }, '#list-pane &': { display: 'inline' } }}>{title.short || title.label}</Box>
-              </>
-            }
-            title={title.label}
-            icon={title.icon}
-            onDelete={onClearTitle}
-            size="small"
-            sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, flexShrink: title.view ? 0 : 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
-            slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
-          />
-        )}
-        <InputBase
-          inputRef={inputRef}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setQ('');
-              e.currentTarget.querySelector('input')?.blur();
-            }
-          }}
-          onFocus={() => onFocusChange?.(true)}
-          // A short delay lets a tap on a filter chip land before the row hides.
-          onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
-          placeholder={title ? 'Search' : 'Search your notes'}
-          sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
-          inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
-        />
-        {q ? (
-          <IconButton aria-label="Clear search" onClick={() => setQ('')}>
-            <Close />
-          </IconButton>
-        ) : (
-          <>
-            <SyncIndicator />
-            {sortButton}
-          </>
-        )}
-        <Tooltip title="Account and settings">
-          <IconButton aria-label="Account and settings" onClick={(e) => setAccountEl(e.currentTarget)}>
-            <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: 'accent.main', color: 'accent.contrastText' }}>
-              {(user?.display_name || user?.username || '?')[0].toUpperCase()}
-            </Avatar>
-          </IconButton>
-        </Tooltip>
-        <Menu
-          anchorEl={accountEl}
-          open={!!accountEl}
-          onClose={() => setAccountEl(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          slotProps={{ paper: { sx: { minWidth: 240, borderRadius: '16px' } } }}
-        >
-          <Box sx={{ px: 2, py: 1.25 }}>
-            <Typography sx={{ fontWeight: 600 }} noWrap>
-              {user?.display_name || user?.username}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap>
-              @{user?.username}
-            </Typography>
-          </Box>
-          <Divider />
-          {[
-            ['Manage account', <ManageAccountsOutlined key="i" />, () => onAvatar('account')],
-            ['Settings', <SettingsOutlined key="i" />, () => onAvatar()],
-            ['Sign out', <LogoutOutlined key="i" />, () => logout()],
-          ].map(([label, icon, run]) => (
-            <MenuItem
-              key={label}
-              onClick={() => {
-                setAccountEl(null);
-                run();
-              }}
-              sx={{ minHeight: 48 }}
-            >
-              <ListItemIcon>{icon}</ListItemIcon>
-              {label}
-            </MenuItem>
-          ))}
-        </Menu>
-      </Box>
-    </Box>
-  );
-}
+// Bulk colour and labels, and publishing a label: fetched when first opened.
+const NotebookDialog = lazyDialog(() => import('../components/NotebookDialog'));
+const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((m) => ({ default: m.LabelsDialog })));
+const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((m) => ({ default: m.ColorDialog })));
+import { useLoad } from '../useReset';
+import NoteCard from '../components/NoteCard';
+import { estimateCard, searchText } from '../components/noteCardParts';
+import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
+import { useHideOnScroll } from './notes/useHideOnScroll';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes({ animate: true });
@@ -771,13 +90,12 @@ export default function NotesList({ pane = false, activeId = null }) {
   const selecting = selected.size > 0;
   // One-time tip about multi-select, shown once a few notes exist.
   const [tipSeen, setTipSeen] = useState(() => localStorage.getItem('notes.tip.longpress') === '1');
-  const dismissTip = () => {
-    localStorage.setItem('notes.tip.longpress', '1');
-    setTipSeen(true);
-  };
+  const dismissTip = () => setTipSeen(true);
+  // Selecting shows the person already knows the trick.
+  if (selecting && !tipSeen) setTipSeen(true);
   useEffect(() => {
-    if (selecting && !tipSeen) dismissTip();
-  }, [selecting, tipSeen]);
+    if (tipSeen) localStorage.setItem('notes.tip.longpress', '1');
+  }, [tipSeen]);
   const theme = useTheme();
   const toggleSel = (id) =>
     setSelected((s) => {
@@ -894,14 +212,9 @@ export default function NotesList({ pane = false, activeId = null }) {
   const allPinned = selecting && selNotes().every((n) => n.pinned);
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
-  const [published, setPublished] = useState(null);
-  const refreshNotebooks = () => {
-    if (!tag || !navigator.onLine) return setPublished(null);
-    Api.notebooks()
-      .then((r) => setPublished((r.notebooks || []).some((n) => labelKey(n.label) === labelKey(tag))))
-      .catch(() => setPublished(null));
-  };
-  useEffect(refreshNotebooks, [tag]);
+  const notebooks = useLoad(!!tag && online, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
+  const published = tag && online && notebooks.data && !notebooks.error ? notebooks.data.some((n) => labelKey(n.label) === labelKey(tag)) : null;
+  const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
   const narrow = useMediaQuery('(max-width:599px)') || pane;
   const publishLabel = published ? 'Public notebook' : 'Publish as notebook';

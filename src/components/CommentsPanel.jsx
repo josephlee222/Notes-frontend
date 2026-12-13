@@ -20,6 +20,7 @@ import { useBackToClose } from '../backstack';
 import { dateTime, dateOnly } from '../format';
 import { chevronTransition } from '../motion';
 import { personColor } from '../people';
+import { useResetOn } from '../useReset';
 
 const POLL_MS = 10000;
 
@@ -151,9 +152,9 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   useBackToClose(inline && open, onClose);
   const inputRef = useRef(null);
 
-  useEffect(() => {
+  useResetOn([open, initialQuote], () => {
     if (open) setQuote(initialQuote || null);
-  }, [open, initialQuote]);
+  });
 
   // Load, then refresh while the panel is open (comments from others arrive within seconds).
   useEffect(() => {

@@ -33,6 +33,7 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { formatBytes, dateTime } from '../format';
 import { AdminCards } from '../components/AiCards';
+import { useLoad } from '../useReset';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
 const BAR = { light: '#c77700', dark: '#c98500' };
@@ -575,17 +576,11 @@ function ActivityCard() {
 
 export default function Dashboard({ embedded = false }) {
   const { user } = useAuth();
-  const [stats, setStats] = useState(null);
-  const [error, setError] = useState('');
-  const load = useCallback(() => {
-    setError('');
-    Api.stats()
-      .then(setStats)
-      .catch((e) => setError(e.status === 0 ? 'The dashboard needs an internet connection.' : e.message));
-  }, []);
-  useEffect(() => {
-    if (user?.is_admin) load();
-  }, [user, load]);
+  const loaded = useLoad(!!user?.is_admin, () => Api.stats(), [user], {
+    onError: (e) => (e.status === 0 ? 'The dashboard needs an internet connection.' : e.message),
+  });
+  const stats = loaded.data || null;
+  const { error, reload: load } = loaded;
   if (!user?.is_admin) return <Navigate to="/" replace />;
 
   return (
