@@ -1054,13 +1054,11 @@ export default function Editor() {
                 </IconButton>
               </Tooltip>
             )}
-            {isOwner && (
-              <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
-                <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
-                  {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
-                </IconButton>
-              </Tooltip>
-            )}
+            <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
+              <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
+                {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
+              </IconButton>
+            </Tooltip>
             <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
               <MoreVert />
             </IconButton>
@@ -1152,9 +1150,10 @@ export default function Editor() {
           {/* Grouped: organise, share, history and lock, archive and trash. */}
           {[
             [
-              isOwner && ['color', 'Colour', <PaletteOutlined key="i" />],
-              isOwner && ['labels', 'Labels', <LabelOutlined key="i" />],
-              isOwner && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+              // Pin, colour, labels and reminder are each person's own, also on notes shared with them.
+              ['color', 'Colour', <PaletteOutlined key="i" />],
+              ['labels', 'Labels', <LabelOutlined key="i" />],
+              ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
               !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
               !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
             ],
@@ -1165,7 +1164,7 @@ export default function Editor() {
               isOwner && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
             ],
             [
-              isOwner && !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
+              !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
               isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
             ],
           ]
@@ -1208,7 +1207,7 @@ export default function Editor() {
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => isOwner && setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {note.reminder_at && (
                 <Chip
@@ -1216,8 +1215,8 @@ export default function Editor() {
                   icon={<AlarmOutlined />}
                   label={dateTime(note.reminder_at)}
                   variant="outlined"
-                  onClick={isOwner ? () => setDialog('reminder') : undefined}
-                  onDelete={isOwner ? () => saveMeta({ reminder_at: null }) : undefined}
+                  onClick={() => setDialog('reminder')}
+                  onDelete={() => saveMeta({ reminder_at: null })}
                 />
               )}
               {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}

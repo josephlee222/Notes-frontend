@@ -63,11 +63,18 @@ async function storeRemote(remote) {
 const SIGNED_OUT = new Error('Signed out');
 
 // Settings that belong to the note's owner. Collaborators don't send them (the server ignores them).
-const OWNER_ONLY = ['pinned', 'archived', 'color', 'tags', 'folder', 'reminder_at', 'is_template', 'locked', 'encrypted', 'deleted'];
+// Pin, archive, colour, labels and reminder are each person's own (the server keeps a collaborator's apart).
+const OWNER_ONLY = ['folder', 'is_template', 'locked', 'encrypted', 'deleted'];
+const PERSONAL = ['pinned', 'archived', 'color', 'tags', 'reminder_at'];
 
 async function pushNote(n, guard) {
   if (n.permission === 'view') {
-    await db.putNote({ ...n, dirty: false });
+    // View access: only this person's own settings can change.
+    const payload = toPayload(n);
+    const stored = await Api.patchMine(n.id, Object.fromEntries(PERSONAL.map((k) => [k, payload[k]])));
+    guard();
+    const local = await db.getNote(n.id);
+    if (!local || local.updated_at === n.updated_at) await storeRemote(stored);
     return;
   }
   if (n.purge) {

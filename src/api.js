@@ -114,6 +114,8 @@ export const Api = {
   // A full listing (no `since`) includes trashed notes so Trash is complete on a new device.
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : '?include_deleted=true'}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
+  // Change only your own pin, archive, colour, labels or reminder (works on notes shared view-only).
+  patchMine: (id, body) => api(`/api/notes/${encodeURIComponent(id)}/mine`, { method: 'PATCH', body }),
   purgeNote: (id) => api(`/api/notes/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }),
   emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
   versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions`),
