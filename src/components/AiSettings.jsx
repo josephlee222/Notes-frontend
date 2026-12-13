@@ -35,9 +35,10 @@ import { useNotes } from '../hooks';
 import { collectLabels } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
-import { CardsBadge, CardsSetting, GrantCards, clientText, rememberCardsAvailable } from './AiCards';
+import { CardsBadge, CardsSetting, GrantCards } from './AiCards';
+import { clientText, rememberCardsAvailable } from './aiCardsState';
+import { ago, scopeSummary, limitText } from './aiApps';
 
-export const SCOPE_LABEL = { 'notes:read': 'Read', 'notes:write': 'Edit', 'notes:trash': 'Trash', 'notes:share': 'Share' };
 const SCOPE_TEXT = {
   'notes:read': 'Read your notes',
   'notes:write': 'Create and edit notes',
@@ -87,24 +88,7 @@ const TOOL_TEXT = {
 };
 const OUTCOME = { denied: 'not allowed', limited: 'rate limited', error: 'failed', confirm: 'asked to confirm' };
 
-export function ago(iso) {
-  if (!iso) return 'never';
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 90) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  if (s < 86400 * 30) return `${Math.round(s / 86400)} days ago`;
-  return dateOnly(iso);
-}
-
 // Written out instead of chips, so nobody has to guess what an outlined or filled chip means.
-const SCOPE_VERB = { 'notes:read': 'read', 'notes:write': 'edit', 'notes:trash': 'move to trash', 'notes:share': 'share' };
-export function scopeSummary(scopes) {
-  const verbs = Object.keys(SCOPE_VERB).filter((s) => scopes.includes(s)).map((s) => SCOPE_VERB[s]);
-  if (!verbs.length) return '';
-  const list = verbs.length === 1 ? verbs[0] : `${verbs.slice(0, -1).join(', ')} and ${verbs[verbs.length - 1]}`;
-  return `Can ${list}`;
-}
 
 function ScopeChips({ scopes }) {
   return (
@@ -116,7 +100,6 @@ function ScopeChips({ scopes }) {
 
 // Which notes a connection can see: every note, or only notes with one of these labels (or a
 // label nested under one).
-export const limitText = (limit) => (limit?.length ? `Only ${limit.map((l) => l.split('/').join(' › ')).join(', ')}` : 'All your notes');
 
 export function LabelLimitPicker({ value, onChange, disabled }) {
   const notes = useNotes();

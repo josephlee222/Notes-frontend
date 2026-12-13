@@ -5,7 +5,8 @@ import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
-import PdfPage, { loadPdf, pageRatios } from './PdfPage';
+import PdfPage from './PdfPage';
+import { loadPdf, pageRatios } from './pdfDoc';
 import usePinchZoom from './usePinchZoom';
 
 const MIN = 0.5;

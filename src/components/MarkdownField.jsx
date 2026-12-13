@@ -1,7 +1,9 @@
 import { forwardRef, memo } from 'react';
 import { Box, InputBase } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import GrowTextarea, { GROW_SX } from './GrowTextarea';
+import GrowTextarea from './GrowTextarea';
+import { GROW_SX } from './growSx';
+import { flashSx } from './flashSx';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
@@ -173,13 +175,6 @@ export function CursorLayer({ value, cursor, text, pt = '4px' }) {
     </Box>
   );
 }
-
-// A short amber wash over one range of the text, used when a note opens at a task's line.
-export const flashSx = {
-  borderRadius: '4px',
-  animation: 'line-flash 2.6s ease forwards',
-  '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
-};
 
 const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, minRows, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;

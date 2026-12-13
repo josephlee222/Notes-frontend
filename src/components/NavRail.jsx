@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, Box, Button, ButtonBase, Drawer, Fab, IconButton, List, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -10,28 +10,13 @@ import LabelsSection from './LabelsSection';
 import EditLabelsDialog from './EditLabelsDialog';
 import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transition } from '../motion';
 import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
+import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
 
 export const RAIL_WIDTH = 80;
 export const PANEL_WIDTH = 300;
 // From this width the Labels panel docks beside the rail and pushes the page over, so the list
 // stays in view as you pick labels. It stays open until closed, also after a reload.
 export const DOCK_QUERY = '(min-width:1200px)';
-const PANEL_KEY = 'notes.labelsPanel';
-let panelOpen = localStorage.getItem(PANEL_KEY) === '1';
-const panelSubs = new Set();
-const setDocked = (v) => {
-  panelOpen = v;
-  localStorage.setItem(PANEL_KEY, v ? '1' : '0');
-  panelSubs.forEach((f) => f());
-};
-export const useLabelsPanel = () =>
-  useSyncExternalStore(
-    (f) => {
-      panelSubs.add(f);
-      return () => panelSubs.delete(f);
-    },
-    () => panelOpen,
-  );
 
 // Windows this short (phones in landscape) get an icon-only rail, with names in tooltips.
 const COMPACT_QUERY = '(max-height:560px)';
@@ -54,14 +39,14 @@ export default function NavRail({ onMenu, menuOpen }) {
   // The docked panel pushes the page over: one view transition moves the page as a picture and
   // reveals the panel from the rail, instead of relaying out the page on every frame.
   const setLabels = dock
-    ? (v) => v !== panelOpen && layoutTransition('panel', () => setDocked(v), [['main', '#app-main'], ['labels-panel', '#labels-panel']])
+    ? (v) => v !== isDocked() && layoutTransition('panel', () => setDocked(v), [['main', '#app-main'], ['labels-panel', '#labels-panel']])
     : setFloating;
   const [editLabels, setEditLabels] = useState(false);
   const inLabel = new URLSearchParams(loc.search).has('tag');
   // Taking Labels off the rail also closes its panel, which would otherwise have no close button.
   const hasLabels = items.some((i) => i.id === 'labels');
   useEffect(() => {
-    if (!hasLabels && panelOpen) setDocked(false);
+    if (!hasLabels && isDocked()) setDocked(false);
   }, [hasLabels]);
   const panel = (
     <Box role="navigation" aria-label="Labels" sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }}>

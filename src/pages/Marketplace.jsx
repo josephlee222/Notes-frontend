@@ -35,8 +35,8 @@ import { useShell } from '../components/shell';
 import { createNote, noteColor } from '../notes';
 import { sync } from '../sync';
 import { useOnline } from '../hooks';
+import { CATEGORIES } from '../templateCategories';
 
-export const CATEGORIES = ['work', 'personal', 'study', 'planning', 'other'];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function FilterChip({ selected, label, onClick }) {

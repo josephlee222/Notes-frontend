@@ -5,7 +5,7 @@ import { TransitionGroup } from 'react-transition-group';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
-import { formatSize } from '../components/Attachment';
+import { formatSize } from '../components/attachments';
 import { DUR, reducedMotion } from '../motion';
 import { cancelUpload, useUploads } from './queue';
 

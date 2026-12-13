@@ -10,7 +10,7 @@
 // useUploads(noteId) gives the editor the note's jobs for its progress card.
 import { useSyncExternalStore } from 'react';
 import { Api } from '../api';
-import { attachmentMarkdown } from '../components/Attachment';
+import { attachmentMarkdown } from '../components/attachments';
 import { getNote } from '../db';
 import { updateNote } from '../notes';
 import { shrinkPhoto } from './shrink';
