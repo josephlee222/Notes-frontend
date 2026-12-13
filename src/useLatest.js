@@ -24,3 +24,13 @@ export function useToday() {
   }, [today]);
   return today;
 }
+
+/** Listens for `type` on window for the component's lifetime, always calling the latest `handler`. */
+export function useWindowListener(type, handler) {
+  const ref = useLatest(handler);
+  useEffect(() => {
+    const on = (e) => ref.current(e);
+    window.addEventListener(type, on);
+    return () => window.removeEventListener(type, on);
+  }, [type, ref]);
+}
