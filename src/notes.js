@@ -65,21 +65,26 @@ export function allNotes() {
   return db.derived('all', visible);
 }
 
-export function listNotes() {
-  return db.derived('notes', (all) =>
+const LISTS = {
+  notes: (all) =>
     visible(all)
       .filter((n) => !n.deleted && !n.is_template)
       .sort((a, b) => (b.pinned - a.pinned) || b.updated_at.localeCompare(a.updated_at)),
-  );
-}
-
-export function listTrash() {
-  return db.derived('trash', (all) =>
+  trash: (all) =>
     visible(all)
       .filter((n) => n.deleted)
       .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at)),
-  );
-}
+  templates: (all) =>
+    visible(all)
+      .filter((n) => !n.deleted && n.is_template)
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '')),
+};
+
+export const listNotes = () => db.derived('notes', LISTS.notes);
+export const listTrash = () => db.derived('trash', LISTS.trash);
+
+/** One of the lists above ('notes', 'trash', 'templates') right now, or undefined if the notes aren't in memory yet. */
+export const listNow = (kind) => db.derivedNow(kind, LISTS[kind]);
 
 // Labels are case-insensitive and can nest with "/" (e.g. "Work/Projects").
 export const labelKey = (t) => (t || '').trim().toLowerCase();
@@ -182,13 +187,7 @@ export async function migrateFolders() {
   return n;
 }
 
-export function listTemplates() {
-  return db.derived('templates', (all) =>
-    visible(all)
-      .filter((n) => !n.deleted && n.is_template)
-      .sort((a, b) => (a.title || '').localeCompare(b.title || '')),
-  );
-}
+export const listTemplates = () => db.derived('templates', LISTS.templates);
 
 export const NOTE_COLORS = {
   red: { light: '#fde2e1', dark: '#5c2b29' },

@@ -11,7 +11,7 @@ import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import { DUR, EASE, navTransition, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { DUR, EASE, navTransition, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
 import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -295,6 +295,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   // the rest while the browser is idle (see Masonry).
   const sm = useMediaQuery((t) => t.breakpoints.up('sm'));
   const md = useMediaQuery((t) => t.breakpoints.up('md'));
+  // Where opening a note narrows the list (side by side), cards always render; see Masonry.
+  const wide = useMediaQuery(SPLIT_QUERY);
   const columns = pane ? 1 : md ? 4 : sm ? 3 : 2;
   const activeIndex = !activeId ? -1 : pinned.some((n) => n.id === activeId) ? pinned.findIndex((n) => n.id === activeId) : pinned.length + others.findIndex((n) => n.id === activeId);
   const [shown, gridRef] = useProgressiveCount(pinned.length + others.length, { atLeast: activeIndex });
@@ -318,7 +320,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   // `start`: where this grid's notes begin in pinned + others, so batches count across both.
   const grid = (list, start = 0) => {
     const items = list.slice(0, Math.max(0, shown - start));
-    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} /> : null;
+    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} /> : null;
   };
 
   // The contextual bar and the search bar fade into each other (Material 3 contextual top app bar).

@@ -87,6 +87,8 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
     if (!el) return;
     el.style.transition = settle && !reducedMotion() ? transition('transform', DUR.short4, EASE.emphasized) + ', ' + transition('opacity', 180, EASE.linear) : 'none';
     el.style.transform = x ? `translateX(${x}px)` : '';
+    // A card in a masonry grid is clipped to its box while it skips off-screen rendering (see Masonry).
+    if (x) wrapRef.current?.parentElement?.classList.add('masonry-free');
     const w = el.offsetWidth || 200;
     wrapRef.current?.style.setProperty('--swipe', String(Math.min(1, Math.abs(x) / (w * SWIPE_AT))));
     const sd = Math.sign(x);

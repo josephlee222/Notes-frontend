@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { browserAnimatedLastPop, configureTransitions, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
+import { browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
   Backdrop,
@@ -70,6 +70,43 @@ function EditorKeyed() {
   return <Editor key={id} />;
 }
 
+// Where the notes list is while it is hidden: the list it was showing last (home until it has shown).
+const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' };
+
+/**
+ * The notes list, kept alive while another page is on screen (a note on phones, Settings, Tasks ...),
+ * so coming back to it is one cheap reveal instead of building every card again, and the same list
+ * becomes the narrow left pane when a note opens beside it. Hidden, it sits in an <Activity>: React
+ * runs none of its effects and renders its updates only when idle, and it keeps reading the location
+ * it last showed, so it doesn't redraw itself as another view in the background.
+ */
+function ListLayer({ shown, split, rail, location, activeId, pop }) {
+  const ref = useRef(null);
+  // Shown again by a history step the browser didn't animate (reduced motion aside): the same small
+  // enter animation other pages get when they mount (anim-pop-enter in motion.css).
+  useLayoutEffect(() => {
+    if (shown && pop && canAnimate()) {
+      ref.current?.animate([{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.medium1, easing: EASE.emphasizedDecelerate });
+    }
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = split ? { width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', position: 'relative' } : { flex: 1, minWidth: 0 };
+  return (
+    <Box
+      ref={ref}
+      id={!shown ? undefined : split ? 'list-pane' : rail ? 'page-scroll' : undefined}
+      sx={{ ...(shown ? null : { display: 'none' }), ...(rail ? { ...width, height: '100%', overflow: 'hidden' } : null) }}
+    >
+      <Activity mode={shown ? 'visible' : 'hidden'}>
+        <MaybeScrollHost on={rail}>
+          <Routes location={location}>
+            <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
+          </Routes>
+        </MaybeScrollHost>
+      </Activity>
+    </Box>
+  );
+}
+
 function Shell({ themePref, setThemePref }) {
   const { user, logout, signingOut } = useAuth();
   const loc = useLocation();
@@ -88,6 +125,11 @@ function Shell({ themePref, setThemePref }) {
   const leftEdge = rail ? RAIL_WIDTH + (dock && labelsDocked ? PANEL_WIDTH : 0) : 0;
   // With no note open, the list fills the screen as a grid; opening a note brings in the editor beside a narrower list.
   const split = !!user && wide && loc.pathname.startsWith('/note/');
+  // The notes list stays mounted (see ListLayer): shown on its own page and beside an open note.
+  const onList = loc.pathname === '/';
+  const listShown = onList || split;
+  const [listLoc, setListLoc] = useState(() => (listShown ? loc : HOME));
+  if (listShown && listLoc !== loc) setListLoc(loc);
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
   // Pages reached with the system back button get a simple enter animation.
@@ -210,73 +252,71 @@ function Shell({ themePref, setThemePref }) {
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
           <Box id="app-main" sx={{ ml: `${leftEdge}px` }}>
-          {split ? (
-            <PaneContext.Provider value={true}>
-              <Box sx={{ display: 'flex', height: 'var(--app-h)', overflow: 'hidden' }}>
-                {/* Each pane's page scrolls in its own body, below its title bar (see Page.jsx). */}
-                <Box id="list-pane" sx={{ width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', overflow: 'hidden', position: 'relative' }}>
-                  <ScrollHost>
-                    <NotesList pane activeId={loc.pathname.startsWith('/note/') ? loc.pathname.slice(6) : null} />
-                  </ScrollHost>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
-                  <ScrollHost>
-                  <Routes>
-                    <Route path="/note/:id" element={<EditorKeyed />} />
-                    <Route
-                      path="*"
-                      element={
-                        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
-                          <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
-                          <Typography>{coarse ? 'Select a note, or tap + to write a new one' : 'Select a note, or press N to write a new one'}</Typography>
-                          {!coarse && (
-                            <Button color="inherit" size="small" onClick={() => setHelp(true)}>
-                              Keyboard shortcuts
-                            </Button>
-                          )}
-                        </Box>
-                      }
-                    />
-                  </Routes>
-                  </ScrollHost>
-                </Box>
+            <PaneContext.Provider value={split}>
+              {/* With the rail, the list (or the list and the editor side by side) fills the window height and
+                  each page scrolls in its own body (see Page.jsx); on phones the window scrolls. */}
+              <Box sx={rail ? { display: 'flex', height: 'var(--app-h)', overflow: 'hidden' } : undefined}>
+                <ListLayer shown={listShown} split={split} rail={rail} location={listShown ? loc : listLoc} activeId={split ? loc.pathname.slice(6) : null} pop={popAnim && loc.key !== 'default'} />
+                {split ? (
+                  <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
+                    <ScrollHost>
+                      <Routes>
+                        <Route path="/note/:id" element={<EditorKeyed />} />
+                        <Route
+                          path="*"
+                          element={
+                            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
+                              <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
+                              <Typography>{coarse ? 'Select a note, or tap + to write a new one' : 'Select a note, or press N to write a new one'}</Typography>
+                              {!coarse && (
+                                <Button color="inherit" size="small" onClick={() => setHelp(true)}>
+                                  Keyboard shortcuts
+                                </Button>
+                              )}
+                            </Box>
+                          }
+                        />
+                      </Routes>
+                    </ScrollHost>
+                  </Box>
+                ) : (
+                  !onList && (
+                    <Box
+                      key={loc.pathname}
+                      id={rail ? 'page-scroll' : undefined}
+                      className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+                      sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
+                    >
+                      <MaybeScrollHost on={rail}>
+                        <Routes>
+                          <Route path="/note/:id" element={<Editor />} />
+                          <Route path="/admin" element={<AdminHub />} />
+                          <Route path="/trash" element={<Trash />} />
+                          <Route path="/templates" element={<Templates />} />
+                          <Route path="/calendar" element={<Calendar />} />
+                          <Route path="/tasks" element={<Tasks />} />
+                          <Route path="/graph" element={<Graph />} />
+                          <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
+                          <Route path="/new" element={<NewNote />} />
+                          <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
+                          <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
+                          <Route
+                            path="/settings"
+                            element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
+                          />
+                          {['reminders', 'archive', 'shared'].map((v) => (
+                            <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
+                          ))}
+                          <Route path="/login" element={<Navigate to="/" replace />} />
+                          <Route path="/signup" element={<Navigate to="/" replace />} />
+                          <Route path="*" element={<NotFound />} />
+                        </Routes>
+                      </MaybeScrollHost>
+                    </Box>
+                  )
+                )}
               </Box>
             </PaneContext.Provider>
-          ) : (
-          <Box
-            key={loc.pathname}
-            id={rail ? 'page-scroll' : undefined}
-            className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-            sx={rail ? { height: 'var(--app-h)', overflow: 'hidden' } : undefined}
-          >
-          <MaybeScrollHost on={rail}>
-          <Routes>
-            <Route path="/" element={<NotesList />} />
-            <Route path="/note/:id" element={<Editor />} />
-            <Route path="/admin" element={<AdminHub />} />
-            <Route path="/trash" element={<Trash />} />
-            <Route path="/templates" element={<Templates />} />
-            <Route path="/calendar" element={<Calendar />} />
-            <Route path="/tasks" element={<Tasks />} />
-            <Route path="/graph" element={<Graph />} />
-            <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
-            <Route path="/new" element={<NewNote />} />
-            <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
-            <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
-            <Route
-              path="/settings"
-              element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
-            />
-            {['reminders', 'archive', 'shared'].map((v) => (
-              <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
-            ))}
-            <Route path="/login" element={<Navigate to="/" replace />} />
-            <Route path="/signup" element={<Navigate to="/" replace />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          </MaybeScrollHost>
-          </Box>
-          )}
           </Box>
           <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />

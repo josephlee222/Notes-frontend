@@ -99,6 +99,21 @@ if (channel) {
   };
 }
 
+/**
+ * The same value as derived(), but only when it can be had without waiting (the notes are already
+ * in memory); otherwise undefined. For a page shown again after being kept hidden (see useNotes),
+ * which must show the latest notes in its first frame.
+ */
+export function derivedNow(key, compute) {
+  if (!mirror) return undefined;
+  const hit = derivedCache.get(key);
+  if (hit && hit.v === version) return hit.value;
+  if (allCache.v !== version) allCache = { v: version, list: [...mirror.values()] };
+  const value = compute(allCache.list);
+  derivedCache.set(key, { v: version, value });
+  return value;
+}
+
 export async function getAllNotes() {
   const m = await loadMirror();
   if (allCache.v !== version) allCache = { v: version, list: [...m.values()] };
