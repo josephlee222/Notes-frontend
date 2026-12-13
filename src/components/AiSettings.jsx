@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Autocomplete,
@@ -32,6 +32,7 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useNavigate } from 'react-router-dom';
 import { Api } from '../api';
 import { useNotes } from '../hooks';
+import { useLoad, useResetOn } from '../useReset';
 import { collectLabels } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
@@ -204,20 +205,16 @@ function CommandBox({ label, value, toast }) {
 }
 
 function useAi(open, online) {
-  const [s, setS] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!open) return;
-    if (!navigator.onLine) return setError('Connect to the internet to manage AI apps.');
-    setError('');
-    Api.aiSettings()
-      .then((r) => {
+  const { data: s = null, setData: setS, error } = useLoad(
+    open && online,
+    () =>
+      Api.aiSettings().then((r) => {
         rememberCardsAvailable(r.views_available);
-        setS(r);
-      })
-      .catch((e) => setError(e.message));
-  }, [open, online]);
-  return [s, setS, error];
+        return r;
+      }),
+    [],
+  );
+  return [s, setS, open && !online ? 'Connect to the internet to manage AI apps.' : error];
 }
 
 // Settings › AI apps: the on/off switch, the server address and how to connect.
@@ -291,16 +288,9 @@ export function AiSetup({ open, online, toast }) {
 
 // Settings › AI apps › Connected apps
 export function ConnectedApps({ open, online, onOpen, refresh }) {
-  const [apps, setApps] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!open) return;
-    if (!navigator.onLine) return setError('Connect to the internet to see connected apps.');
-    setError('');
-    Api.aiApps()
-      .then((r) => setApps(r.apps || []))
-      .catch((e) => setError(e.message));
-  }, [open, online, refresh]);
+  const loaded = useLoad(open && online, () => Api.aiApps().then((r) => r.apps || []), [refresh]);
+  const apps = loaded.data || null;
+  const error = open && !online ? 'Connect to the internet to see connected apps.' : loaded.error;
   if (error) return <Typography color="text.secondary">{error}</Typography>;
   if (!apps) return <Skeleton variant="rounded" height={120} />;
   if (!apps.length)
@@ -358,15 +348,11 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
 // One connected app or token: what it can do, its recent activity, disconnect.
 export function AppDetail({ grant, online, onDone, toast }) {
   const navigate = useNavigate();
-  const [act, setAct] = useState(null);
   const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState('');
   const [limit, setLimit] = useState(null);
   const [editLimit, setEditLimit] = useState(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    setLimit(grant?.label_limit || null);
-  }, [grant]);
+  useResetOn([grant], () => setLimit(grant?.label_limit || null));
   const saveLimit = async () => {
     setSaving(true);
     try {
@@ -380,13 +366,9 @@ export function AppDetail({ grant, online, onDone, toast }) {
       setSaving(false);
     }
   };
-  useEffect(() => {
-    if (!grant) return;
-    setAct(null);
-    Api.aiActivity(grant.id)
-      .then((r) => setAct(r.activity || []))
-      .catch((e) => setError(e.message));
-  }, [grant]);
+  const activity = useLoad(!!grant, () => Api.aiActivity(grant.id).then((r) => r.activity || []), [grant], { keepData: false });
+  const act = activity.data || null;
+  const error = activity.error;
   if (!grant) return null;
   const pat = grant.kind === 'pat';
   const disconnect = async () => {
@@ -479,22 +461,14 @@ export function AppDetail({ grant, online, onDone, toast }) {
 
 // Settings › AI apps › Access tokens
 export function AccessTokens({ open, online, onOpen, toast, refresh }) {
-  const [tokens, setTokens] = useState(null);
-  const [error, setError] = useState('');
   const [create, setCreate] = useState(false);
   const [form, setForm] = useState({ name: '', days: 90, limit: [], scopes: { 'notes:read': true, 'notes:write': false, 'notes:trash': false, 'notes:share': false } });
   const [made, setMade] = useState(null);
   const [formError, setFormError] = useState('');
-  const load = () => {
-    if (!navigator.onLine) return setError('Connect to the internet to manage access tokens.');
-    setError('');
-    Api.aiTokens()
-      .then((r) => setTokens(r.tokens || []))
-      .catch((e) => setError(e.message));
-  };
-  useEffect(() => {
-    if (open) load();
-  }, [open, online, refresh]);
+  const loaded = useLoad(open && online, () => Api.aiTokens().then((r) => r.tokens || []), [refresh]);
+  const tokens = loaded.data || null;
+  const error = open && !online ? 'Connect to the internet to manage access tokens.' : loaded.error;
+  const load = loaded.reload;
   const submit = async (e) => {
     e.preventDefault();
     setFormError('');

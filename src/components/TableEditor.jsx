@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputBase, Stack, Tooltip, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Remove from '@mui/icons-material/Remove';
 import { toMarkdown } from './markdownTables';
+import { useResetOn } from '../useReset';
 
 /** Find the Markdown table around the caret. Returns { start, end, rows } or null. */
 
 export default function TableEditor({ open, initial, onClose, onSave }) {
   const full = useMediaQuery('(max-width:600px)');
   const [rows, setRows] = useState([]);
-  useEffect(() => {
+  useResetOn([open, initial], () => {
     if (open)
       setRows(
         initial?.length
@@ -20,7 +21,7 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
               ['', '', ''],
             ],
       );
-  }, [open, initial]);
+  });
   const cols = rows[0]?.length || 0;
   const set = (i, j, v) => setRows((rs) => rs.map((r, a) => (a === i ? r.map((c, b) => (b === j ? v : c)) : r)));
   const addRow = () => setRows((rs) => [...rs, Array(cols).fill('')]);

@@ -11,15 +11,13 @@ import { usePendingCount } from './syncSummary';
 // Only report waiting changes once they've waited a few seconds, so normal typing doesn't flash the icon.
 function useSettled(n, ms = 4000) {
   const [v, setV] = useState(0);
+  if (!n && v) setV(0); // nothing waiting any more: clear at once
   useEffect(() => {
-    if (!n) {
-      setV(0);
-      return;
-    }
+    if (!n) return;
     const t = setTimeout(() => setV(n), ms);
     return () => clearTimeout(t);
   }, [n, ms]);
-  return v;
+  return n ? v : 0;
 }
 
 // Takes an app bar slot only when there is something to say: offline, waiting changes, or an error.

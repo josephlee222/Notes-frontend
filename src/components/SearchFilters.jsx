@@ -16,6 +16,7 @@ import { NOTE_COLORS, noteColor } from '../notes';
 import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { useResetOn } from '../useReset';
 
 const COLOR_LABELS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', grey: 'Grey', pink: 'Pink' };
 
@@ -25,12 +26,11 @@ const COLOR_LABELS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', amber: 'A
 function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPick }) {
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set());
-  useEffect(() => {
-    if (open) {
-      setQ('');
-      setOpenKeys(new Set(value ? ancestorsOf(value.toLowerCase()) : []));
-    }
-  }, [open, value]);
+  useResetOn([open, value], () => {
+    if (!open) return;
+    setQ('');
+    setOpenKeys(new Set(value ? ancestorsOf(value.toLowerCase()) : []));
+  });
   const query = q.trim().toLowerCase();
   const keep = useMemo(() => {
     if (!query) return null;

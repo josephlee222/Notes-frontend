@@ -48,10 +48,16 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   const focusNext = useRef(autoFocus ? { i: open.length ? open[open.length - 1] : items.length - 1, at: 'end' } : null);
   // Opening at one item (from Tasks): show it, scroll to it and give it a brief highlight.
   const [flashI, setFlashI] = useState(null);
+  const [seenFocus, setSeenFocus] = useState(null);
+  if (seenFocus !== focusItem) {
+    setSeenFocus(focusItem);
+    if (focusItem != null && items[focusItem]) {
+      if (items[focusItem].checked && toBottom && !showTicked) setShowTicked(true);
+      setFlashI(focusItem);
+    }
+  }
   useEffect(() => {
     if (focusItem == null || !items[focusItem]) return;
-    if (items[focusItem].checked && toBottom && !showTicked) setShowTicked(true);
-    setFlashI(focusItem);
     requestAnimationFrame(() => {
       const el = refs.current[focusItem];
       if (!el) return;

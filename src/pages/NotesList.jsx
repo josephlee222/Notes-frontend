@@ -70,6 +70,7 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
 import { ColorDialog } from '../components/MediaDialogs';
 import { NOTE_COLORS } from '../notes';
+import { useLoad } from '../useReset';
 
 const SWIPE_AT = 0.35;
 
@@ -771,13 +772,12 @@ export default function NotesList({ pane = false, activeId = null }) {
   const selecting = selected.size > 0;
   // One-time tip about multi-select, shown once a few notes exist.
   const [tipSeen, setTipSeen] = useState(() => localStorage.getItem('notes.tip.longpress') === '1');
-  const dismissTip = () => {
-    localStorage.setItem('notes.tip.longpress', '1');
-    setTipSeen(true);
-  };
+  const dismissTip = () => setTipSeen(true);
+  // Selecting shows the person already knows the trick.
+  if (selecting && !tipSeen) setTipSeen(true);
   useEffect(() => {
-    if (selecting && !tipSeen) dismissTip();
-  }, [selecting, tipSeen]);
+    if (tipSeen) localStorage.setItem('notes.tip.longpress', '1');
+  }, [tipSeen]);
   const theme = useTheme();
   const toggleSel = (id) =>
     setSelected((s) => {
@@ -894,14 +894,9 @@ export default function NotesList({ pane = false, activeId = null }) {
   const allPinned = selecting && selNotes().every((n) => n.pinned);
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
-  const [published, setPublished] = useState(null);
-  const refreshNotebooks = () => {
-    if (!tag || !navigator.onLine) return setPublished(null);
-    Api.notebooks()
-      .then((r) => setPublished((r.notebooks || []).some((n) => labelKey(n.label) === labelKey(tag))))
-      .catch(() => setPublished(null));
-  };
-  useEffect(refreshNotebooks, [tag]);
+  const notebooks = useLoad(!!tag && online, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
+  const published = tag && online && notebooks.data && !notebooks.error ? notebooks.data.some((n) => labelKey(n.label) === labelKey(tag)) : null;
+  const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
   const narrow = useMediaQuery('(max-width:599px)') || pane;
   const publishLabel = published ? 'Public notebook' : 'Publish as notebook';

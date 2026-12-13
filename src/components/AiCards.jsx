@@ -2,7 +2,7 @@
 // with what the AI changed highlighted and checklists you can tick, or a list of notes that opens in place)
 // instead of only text. Everything the web app shows about cards lives here, so Settings, the app detail
 // page and the admin dashboard only place these pieces.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Chip,
@@ -142,7 +142,11 @@ export function GrantCards({ grant, online, toast, onChange }) {
   const ok = useCardsAvailable();
   const [on, setOn] = useState(grant.views_enabled !== false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setOn(grant.views_enabled !== false), [grant]);
+  const [seen, setSeen] = useState(grant);
+  if (seen !== grant) {
+    setSeen(grant);
+    setOn(grant.views_enabled !== false);
+  }
   if (!ok || grant.kind === 'pat' || grant.ui_capable === false) return null;
   const toggle = async () => {
     setBusy(true);

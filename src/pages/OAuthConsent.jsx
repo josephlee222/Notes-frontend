@@ -20,7 +20,15 @@ export default function OAuthConsent() {
   const { user } = useAuth();
   const request = new URLSearchParams(location.search).get('request') || '';
   const [info, setInfo] = useState(null);
-  const [error, setError] = useState('');
+  const [apiError, setError] = useState('');
+  // Problems known before asking the server: framed by another site, or an incomplete link.
+  const pageError =
+    window.top !== window.self
+      ? 'For your safety this page can’t be shown inside another site. Open it in its own tab.'
+      : !request
+        ? 'This sign-in link is incomplete. Go back to the app and try connecting again.'
+        : '';
+  const error = pageError || apiError;
   const [chosen, setChosen] = useState({});
   const [enableAi, setEnableAi] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -28,21 +36,14 @@ export default function OAuthConsent() {
 
   useEffect(() => {
     document.title = 'Connect an app · Cloud Notepad';
-    if (window.top !== window.self) {
-      setError('For your safety this page can’t be shown inside another site. Open it in its own tab.');
-      return;
-    }
-    if (!request) {
-      setError('This sign-in link is incomplete. Go back to the app and try connecting again.');
-      return;
-    }
+    if (pageError) return;
     Api.oauthRequest(request)
       .then((r) => {
         setInfo(r);
         setChosen(Object.fromEntries(r.scopes.filter((s) => s.requested).map((s) => [s.scope, s.required || s.default])));
       })
       .catch((e) => setError(e.status === 0 ? 'Connecting an app needs an internet connection.' : e.message));
-  }, [request]);
+  }, [request, pageError]);
 
   const answer = async (approve) => {
     setBusy(true);

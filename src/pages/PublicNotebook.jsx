@@ -14,6 +14,7 @@ import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import PreviewLines from '../components/PreviewLines';
 import { getToken } from '../api';
+import { useLoad } from '../useReset';
 
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const leaf = (label) => (label || '').split('/').pop();
@@ -84,28 +85,12 @@ function setMeta(title, description) {
   put('property', 'og:url', location.href);
 }
 
-function useLoad(fn, deps) {
-  const [state, setState] = useState({ data: null, error: '' });
-  useEffect(() => {
-    let alive = true;
-    setState({ data: null, error: '' });
-    fn()
-      .then((data) => alive && setState({ data, error: '' }))
-      .catch(
-        (e) =>
-          alive &&
-          setState({
-            data: null,
-            missing: e.status === 404,
-            error: e.status === 404 ? "This page doesn't exist or isn't published any more." : e.status === 0 ? 'You are offline.' : e.message,
-          }),
-      );
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
+function usePublic(fn, deps) {
+  const { data = null, error, cause } = useLoad(true, fn, deps, {
+    keepData: false,
+    onError: (e) => (e.status === 404 ? "This page doesn't exist or isn't published any more." : e.status === 0 ? 'You are offline.' : e.message),
+  });
+  return { data: error ? null : data, error, missing: cause?.status === 404 };
 }
 
 function Shell({ back, title, children, wide }) {
@@ -173,7 +158,7 @@ const Status = ({ error, missing, links = [] }) =>
 const byline = (user) => user?.display_name || `@${user?.username}`;
 
 function UserPage({ username }) {
-  const { data, error } = useLoad(() => Api.publicUser(username), [username]);
+  const { data, error } = usePublic(() => Api.publicUser(username), [username]);
   useEffect(() => {
     if (data) setMeta(`${byline(data.user)} · Cloud Notepad`, `Public notebooks by ${byline(data.user)}`);
   }, [data]);
@@ -403,7 +388,7 @@ function NotebookPage({ username, slug }) {
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const [params, setParams] = useSearchParams();
   const chapter = (params.get('chapter') || '').toLowerCase();
-  const { data, error, missing } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
+  const { data, error, missing } = usePublic(() => Api.publicNotebook(username, slug), [username, slug]);
   const nb = data?.notebook;
   const root = useMemo(() => (data ? buildChapters(data.notes, nb.label) : null), [data, nb]);
   const chaptered = !!root && root.children.size > 0;
@@ -529,9 +514,9 @@ const flatChapters = (node) => [node, ...kids(node).flatMap(flatChapters)];
 
 function NotePage({ username, slug, noteId }) {
   const nav = useNavigate();
-  const { data, error, missing } = useLoad(() => Api.publicNote(username, slug, noteId), [username, slug, noteId]);
+  const { data, error, missing } = usePublic(() => Api.publicNote(username, slug, noteId), [username, slug, noteId]);
   // The notebook's note list lets [[links]] between published notes work.
-  const { data: list } = useLoad(() => Api.publicNotebook(username, slug), [username, slug]);
+  const { data: list } = usePublic(() => Api.publicNotebook(username, slug), [username, slug]);
   const note = data?.note;
   useEffect(() => {
     if (note) setMeta(note.title || 'Untitled', (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));

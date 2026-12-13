@@ -6,6 +6,7 @@ import WysiwygEditor from '../editor/WysiwygEditor';
 import { checkNote } from '../editor/markdown/check';
 import { getAllNotes } from '../db';
 import sample from '../editor/markdown/fixtures/everyday.md?raw';
+import { useResetOn } from '../useReset';
 
 // Test page for the WYSIWYG editor (phase 1, /lab/editor, not linked anywhere). Nothing here is saved:
 // it loads a sample or a copy of one of your notes, shows the Markdown the editor would save, times
@@ -44,14 +45,16 @@ export default function EditorLab() {
     getAllNotes().then((all) => setNotes(all.filter((n) => !n.deleted && !n.encrypted && !n.locked && n.content).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))));
   }, []);
 
-  useEffect(() => {
+  useResetOn([source, noteId, notes], () => {
     let text = sample;
     if (source === 'long') text = longNote();
     if (source === 'note') text = notes.find((n) => n.id === noteId)?.content ?? '';
     setOriginal(text);
     setMd(text);
-    timing.current.samples = [];
     setStats(null);
+  });
+  useEffect(() => {
+    timing.current.samples = [];
   }, [source, noteId, notes]);
 
   // Keystroke time: from the key press to the next frame after the editor has handled it and written

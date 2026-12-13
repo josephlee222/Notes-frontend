@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Box, CircularProgress, Collapse, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { TransitionGroup } from 'react-transition-group';
@@ -43,16 +43,16 @@ function status(job) {
 
 // A small preview of a picture being uploaded, made from the file on this device.
 function LocalThumb({ file }) {
-  const [url, setUrl] = useState(null);
+  const ref = useRef(null);
   useEffect(() => {
     const u = URL.createObjectURL(file);
-    setUrl(u);
+    ref.current.src = u;
     return () => URL.revokeObjectURL(u);
   }, [file]);
   return (
     <Box
       component="img"
-      src={url || undefined}
+      ref={ref}
       alt=""
       decoding="async"
       sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: '8px', objectFit: 'cover', bgcolor: (t) => alpha(t.palette.text.primary, 0.08), display: 'block' }}

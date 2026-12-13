@@ -17,6 +17,7 @@ import { noteColor } from '../notes';
 import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../motion';
 import { useBackToClose } from '../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../labels';
+import { useResetOn } from '../useReset';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
@@ -76,9 +77,9 @@ export default function Graph() {
   const shown = useMemo(() => (showUnlinked ? graph : { nodes: graph.nodes.filter((n) => n.degree > 0), edges: graph.edges }), [graph, showUnlinked]);
   // Opened from a note without links ("Show in graph"): show unlinked notes so it is there.
   const focus = params.get('focus');
-  useEffect(() => {
+  useResetOn([focus, graph], () => {
     if (focus && graph.nodes.some((n) => n.id === focus && !n.degree)) setShowUnlinked(true);
-  }, [focus, graph]);
+  });
   const tall = useMediaQuery('(orientation: portrait)');
   const sim = useMemo(() => simulation(shown.nodes, shown.edges, { tall, labelScale: phone ? 1.8 : wide ? 1.15 : 1, compact: wide }), [shown, tall, phone, wide]);
   const neighbours = useMemo(() => {
