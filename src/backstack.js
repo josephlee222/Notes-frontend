@@ -5,7 +5,8 @@
 // Each open overlay gets its own history entry with the same URL. Back pops that entry and we
 // close the overlay, hiding the popstate from React Router. When an overlay is closed some other
 // way, its entry is left in place and marked dead; going back through a dead entry is skipped.
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useLatest } from './useLatest';
 
 const stack = []; // { id, close, viaBack }
 const dead = new Map(); // id -> href of the entry
@@ -69,15 +70,14 @@ window.addEventListener('popstate', (e) => {
 
 // Hook for overlays that aren't MUI modals (selection mode, search).
 export function useBackToClose(isOpen, onClose) {
-  const ref = useRef(onClose);
-  ref.current = onClose;
+  const ref = useLatest(onClose);
   useEffect(() => {
     if (!isOpen) return;
     const entry = open(() => ref.current?.());
     return () => {
       if (!entry.viaBack) closedElsewhere(entry);
     };
-  }, [isOpen]);
+  }, [isOpen, ref]);
 }
 
 // Every MUI Modal (Dialog, Drawer, Menu, Popover, Select) is a direct child of <body> while open.

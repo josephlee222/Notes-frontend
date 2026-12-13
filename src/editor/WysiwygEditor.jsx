@@ -52,6 +52,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   useLayoutEffect(() => {
     cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady };
   });
+  // oxlint-disable-next-line react/preserve-manual-memoization -- see the Paste line below
   const extensions = useMemo(
     () => [
       ...withViews(editorExtensions({ placeholder })),
@@ -59,6 +60,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       CodeHighlight,
       CardLines,
       LinkClicks,
+      // The paste plugin calls these later, on paste and drop; nothing reads the refs while rendering.
+      // oxlint-disable-next-line react/refs
       Paste.configure({ getBridge: () => bridgeRef.current, onFiles: (files) => cb.current.onFiles?.(files) }),
     ],
     [placeholder],

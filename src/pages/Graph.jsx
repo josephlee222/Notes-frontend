@@ -43,6 +43,14 @@ function segmentHitsBox([x1, y1, x2, y2], { l, r, t, b }) {
   return true;
 }
 
+const MapButton = ({ label, onClick, children }) => (
+  <Tooltip title={label} placement="left">
+    <IconButton aria-label={label} onClick={onClick} sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
+      {children}
+    </IconButton>
+  </Tooltip>
+);
+
 export default function Graph() {
   const theme = useTheme();
   const [params] = useSearchParams();
@@ -295,13 +303,15 @@ export default function Graph() {
     }
     return ok;
   })();
-  const button = (label, icon, onClick) => (
-    <Tooltip title={label} placement="left">
-      <IconButton aria-label={label} onClick={onClick} sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.paper' } }}>
-        {icon}
-      </IconButton>
-    </Tooltip>
-  );
+  // Zoom buttons: once the person zooms, the graph stops fitting itself; Fit to screen resumes it.
+  const zoomBy = (k) => {
+    touched.current = true;
+    setView((v) => zoomAt(size.w / 2, size.h / 2, k, v));
+  };
+  const refit = () => {
+    touched.current = false;
+    fit();
+  };
   const linked = graph.edges.length > 0;
   // Labels the person has coloured keep their colour; the three busiest of the rest get the
   // chart hues, and everything else is "Other".
@@ -518,9 +528,15 @@ export default function Graph() {
         )}
         {(linked || showUnlinked) && !sel && (
           <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
-            {button('Zoom in', <Add />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1.4, v))))}
-            {button('Zoom out', <Remove />, () => ((touched.current = true), setView((v) => zoomAt(size.w / 2, size.h / 2, 1 / 1.4, v))))}
-            {button('Fit to screen', <CenterFocusStrongOutlined />, () => ((touched.current = false), fit()))}
+            <MapButton label="Zoom in" onClick={() => zoomBy(1.4)}>
+              <Add />
+            </MapButton>
+            <MapButton label="Zoom out" onClick={() => zoomBy(1 / 1.4)}>
+              <Remove />
+            </MapButton>
+            <MapButton label="Fit to screen" onClick={refit}>
+              <CenterFocusStrongOutlined />
+            </MapButton>
           </Stack>
         )}
         {sel && (

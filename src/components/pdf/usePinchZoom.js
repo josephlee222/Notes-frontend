@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useLatest } from '../../useLatest';
 
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)'; // Material 3 standard easing
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// DOM writes live outside the hook: they touch elements, never React state.
+const setTransform = (el, t) => {
+  el.style.transformOrigin = t ? `${t.ox}px ${t.oy}px` : '';
+  el.style.transform = t ? `translate3d(${t.x}px, ${t.y}px, 0) scale(${t.k})` : '';
+  el.style.willChange = t ? 'transform' : '';
+};
+const setTransition = (el, value) => {
+  el.style.transition = value;
+};
+const scrollByPx = (el, dx, dy) => {
+  el.scrollLeft += dx;
+  el.scrollTop += dy;
+};
 
 // Zooming a scrollable document the way a photo viewer does: the point under the fingers stays
 // under the fingers.
@@ -16,18 +31,23 @@ const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 // pinch, and gives `zoomTo` for buttons. `scroller` is the scrolling element, `content` the element
 // inside it that scales.
 export default function usePinchZoom({ scroller, content, zoom, setZoom, min, max, enabled = true }) {
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  const zoomRef = useLatest(zoom);
   const pending = useRef(null); // { fx, fy, tx, ty }: content fraction to put at screen point tx, ty
   const gesture = useRef(null);
   const clamp = useCallback((z) => Math.min(max, Math.max(min, z)), [min, max]);
 
-  const setTransform = (el, t) => {
-    el.style.transformOrigin = t ? `${t.ox}px ${t.oy}px` : '';
-    el.style.transform = t ? `translate3d(${t.x}px, ${t.y}px, 0) scale(${t.k})` : '';
-    el.style.willChange = t ? 'transform' : '';
+  const place = () => {
+    const p = pending.current;
+    const el = content.current;
+    const sc = scroller.current;
+    pending.current = null;
+    gesture.current = null;
+    if (!p || !el || !sc) return;
+    setTransform(el, null);
+    setTransition(el, '');
+    const r = el.getBoundingClientRect();
+    scrollByPx(sc, r.left + p.fx * r.width - p.tx, r.top + p.fy * r.height - p.ty);
   };
-
   // Commit a zoom, keeping the content point at screen (px, py) — measured on the untransformed
   // layout — at screen (tx, ty) afterwards.
   const commit = useCallback(
@@ -46,7 +66,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
       if (next === zoomRef.current) {
         // Nothing to relayout: just drop the transform and put the point where it belongs.
         setTransform(el, null);
-        el.style.transition = '';
+        setTransition(el, '');
         place();
       } else setZoom(next);
     },
@@ -54,19 +74,6 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
     [clamp, setZoom],
   );
 
-  const place = () => {
-    const p = pending.current;
-    const el = content.current;
-    const sc = scroller.current;
-    pending.current = null;
-    gesture.current = null;
-    if (!p || !el || !sc) return;
-    setTransform(el, null);
-    el.style.transition = '';
-    const r = el.getBoundingClientRect();
-    sc.scrollLeft += r.left + p.fx * r.width - p.tx;
-    sc.scrollTop += r.top + p.fy * r.height - p.ty;
-  };
   // After the new zoom is laid out and before it is painted: fix the scroll position.
   useLayoutEffect(() => {
     if (pending.current) place();
@@ -88,7 +95,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
       gesture.current = { base: { left: r.left, top: r.top, width: r.width, height: r.height } };
       if (reduced()) return commit(next, px, py);
       const k = next / zoomRef.current;
-      el.style.transition = `transform 220ms ${EASE}`;
+      setTransition(el, `transform 220ms ${EASE}`);
       setTransform(el, { ox: px - r.left, oy: py - r.top, x: 0, y: 0, k });
       const done = () => {
         el.removeEventListener('transitionend', done);
@@ -98,7 +105,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
       const timer = setTimeout(done, 300);
       el.addEventListener('transitionend', done);
     },
-    [clamp, commit, content, scroller],
+    [clamp, commit, content, scroller, zoomRef],
   );
 
   useEffect(() => {
@@ -111,7 +118,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
     const begin = (m, d) => {
       const el = content.current;
       if (!el) return null;
-      el.style.transition = '';
+      setTransition(el, '');
       const r = el.getBoundingClientRect();
       gesture.current = {
         base: { left: r.left, top: r.top, width: r.width, height: r.height },
@@ -152,7 +159,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
       // Pinched past a limit: spring back to it first, then commit.
       if (el && Math.abs(next / z - g.k) > 0.001 && !reduced()) {
         g.k = next / z;
-        el.style.transition = `transform 180ms ${EASE}`;
+        setTransition(el, `transform 180ms ${EASE}`);
         draw(true);
         const done = () => {
           el.removeEventListener('transitionend', done);
@@ -239,7 +246,7 @@ export default function usePinchZoom({ scroller, content, zoom, setZoom, min, ma
       sc.removeEventListener('gesturestart', stop);
       sc.removeEventListener('gesturechange', stop);
     };
-  }, [enabled, scroller, content, commit, zoomTo, clamp, min, max]);
+  }, [enabled, scroller, content, commit, zoomTo, clamp, min, max, zoomRef]);
 
   return { zoomTo };
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import { browserAnimatedLastPop, configureTransitions, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -57,6 +57,7 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import { exportNotes } from './backup';
+import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
 const MaybeScrollHost = ({ on, children }) => (on ? <ScrollHost>{children}</ScrollHost> : children);
@@ -86,9 +87,8 @@ function Shell({ themePref, setThemePref }) {
   const split = !!user && wide && loc.pathname.startsWith('/note/');
   const [help, setHelp] = useState(false);
   const navType = useNavigationType();
-  const popAnim = useRef(false);
   // Pages reached with the system back button get a simple enter animation.
-  popAnim.current = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
+  const popAnim = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
   // Back and forward through history pick their transition from how each path is laid out.
   useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
@@ -177,8 +177,6 @@ function Shell({ themePref, setThemePref }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [user, navigate]);
 
-  const logoutRef = useRef(null);
-  logoutRef.current = () => requestLogout();
   const requestLogout = async (force) => {
     if (force === true) return logout();
     await sync();
@@ -186,10 +184,11 @@ function Shell({ themePref, setThemePref }) {
     if (dirty.length) setConfirmLogout(dirty.length);
     else logout();
   };
+  const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
     () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail, logout: () => logoutRef.current() }),
-    [rail],
+    [rail, logoutRef],
   );
 
   return (
@@ -244,7 +243,7 @@ function Shell({ themePref, setThemePref }) {
           <Box
             key={loc.pathname}
             id={rail ? 'page-scroll' : undefined}
-            className={popAnim.current && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+            className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
             sx={rail ? { height: 'var(--app-h)', overflow: 'hidden' } : undefined}
           >
           <MaybeScrollHost on={rail}>
