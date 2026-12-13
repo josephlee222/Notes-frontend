@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { NotesPausedContext } from '../../hooks';
 import { scrollYOf, useScroller } from '../../components/pane';
 
 // The FAB hides while the user scrolls down and comes back on the way up. Only scrolling the user
@@ -6,6 +7,7 @@ import { scrollYOf, useScroller } from '../../components/pane';
 export function useHideOnScroll() {
   const [hidden, setHidden] = useState(false);
   const root = useScroller();
+  const paused = useContext(NotesPausedContext);
   useEffect(() => {
     let last = scrollYOf(root);
     let ticking = false;
@@ -25,9 +27,10 @@ export function useHideOnScroll() {
       requestAnimationFrame(() => {
         const y = scrollYOf(root);
         const byUser = performance.now() - input < 1500;
-        if (!byUser) {
+        // A hidden list (behind a note on phones) shares the window's scrolling with the note.
+        if (!byUser || paused?.current) {
           last = y;
-          if (y <= 80) setHidden(false);
+          if (y <= 80 && !paused?.current) setHidden(false);
         } else if (Math.abs(y - last) > 8) {
           setHidden(y > last && y > 80);
           last = y;
@@ -40,6 +43,6 @@ export function useHideOnScroll() {
       root.removeEventListener('scroll', onScroll);
       inputEvents.forEach((t) => root.removeEventListener(t, onInput));
     };
-  }, [root]);
+  }, [root, paused]);
   return hidden;
 }
