@@ -1,14 +1,17 @@
 import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from './Picture';
-import Attachment, { isAttachment } from './Attachment';
+import Attachment from './Attachment';
+import { isAttachment } from './attachments';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
-import { DueChip, remarkDue } from './DueChip';
+import { DueChip } from './DueChip';
+import { remarkDue } from '../markdown/remarkDue';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { Box } from '@mui/material';
 import { remarkLazyLines } from '../markdown/lazyLines';
+import { preprocessWiki } from '../markdown/text';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('./Mermaid'));
@@ -27,17 +30,6 @@ function useExtras(md) {
   return want ? extras : null;
 }
 
-// [[Title]] or [[Title|shown text]] -> a link the renderer turns into a note link.
-const WIKI_RE = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
-export function preprocessWiki(md) {
-  // leave fenced and inline code alone
-  return (md || '')
-    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
-    .map((part, i) => (i % 2 ? part : part.replace(WIKI_RE, (_, t, alias) => `[${(alias || t).trim()}](wiki:${encodeURIComponent(t.trim())})`)))
-    .join('');
-}
-
-export { remarkLazyLines } from '../markdown/lazyLines';
 
 // Notes can come from other people (shared notes, share links, marketplace templates), so the
 // Markdown tree is sanitized before anything renders it. Raw HTML is never parsed; this also strips
@@ -61,15 +53,6 @@ const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 const InLink = createContext(false);
 // The note's picture sizes (note.image_sizes), so pictures hold their space before they load.
 const Sizes = createContext(null);
-
-export function toggleTask(content, offset) {
-  const re = /\[( |x|X)\]/g;
-  re.lastIndex = offset;
-  const m = re.exec(content);
-  if (!m || content.slice(offset, m.index).includes('\n')) return content;
-  const next = m[1] === ' ' ? '[x]' : '[ ]';
-  return content.slice(0, m.index) + next + content.slice(m.index + 3);
-}
 
 // imageWidth: 960 for reading, 320 for small previews. linkImages: tap an uploaded image to open it full size.
 function Img({ src, alt, resizeTo, link, ...props }) {

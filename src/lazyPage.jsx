@@ -3,17 +3,9 @@
 // matters for view transitions: the new page must be on screen when the transition takes its
 // picture. App calls preload() for every page while the app is idle after sign-in, and the service
 // worker keeps the files for offline use. If a page is opened before its code has arrived, the
-// transition waits for it (up to MAX_CODE_WAIT) instead of showing a blank page.
+// transition waits for it (up to MAX_CODE_WAIT in CodeWaiting.jsx) instead of showing a blank page.
 import { lazy, Suspense } from 'react';
-import { useTransitionHold } from './motion';
-
-// Longest a transition waits for a page's code; past this the page appears when it arrives.
-const MAX_CODE_WAIT = 1200;
-
-function Waiting() {
-  useTransitionHold(true, MAX_CODE_WAIT);
-  return null;
-}
+import Waiting from './components/CodeWaiting';
 
 export function lazyPage(load) {
   let Loaded = null;

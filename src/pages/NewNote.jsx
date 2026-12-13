@@ -1,4 +1,4 @@
-import { attachmentMarkdown } from '../components/Attachment';
+import { attachmentMarkdown } from '../components/attachments';
 import { useEffect, useRef } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';

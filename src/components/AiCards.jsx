@@ -22,25 +22,7 @@ import CheckBoxRounded from '@mui/icons-material/CheckBoxRounded';
 import CheckBoxOutlineBlankRounded from '@mui/icons-material/CheckBoxOutlineBlankRounded';
 import { Api } from '../api';
 import { formatBytes } from '../format';
-
-// Whether cards are on for this account at all (server switch and admin mode). Fetched once per page load
-// and shared, since the app detail page needs it without owning the settings request.
-let available = null;
-export function rememberCardsAvailable(v) {
-  available = Promise.resolve(!!v);
-}
-export function useCardsAvailable() {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    available ||= Api.aiSettings().then((s) => !!s.views_available).catch(() => ((available = null), false));
-    available.then((v) => alive && setOk(v));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return ok;
-}
+import { useCardsAvailable } from './aiCardsState';
 
 // A miniature of the two cards, drawn with the app's own colours, so people see what they're turning on.
 function Mini({ title, children }) {
@@ -154,10 +136,6 @@ export function CardsBadge({ grant }) {
 }
 
 // "Claude 1.4.2" under an app's name, when the app told us and it's not already the name.
-export function clientText(g) {
-  if (!g.client_name || g.client_name === g.name) return '';
-  return [g.client_name, g.client_version].filter(Boolean).join(' ');
-}
 
 // One app's page: turn cards off for just this app (for example one that draws them badly).
 export function GrantCards({ grant, online, toast, onChange }) {

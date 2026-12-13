@@ -17,7 +17,8 @@ import { DUR, EASE, navTransition, noteVtProps, reducedMotion, transition, useEn
 import { useShell } from '../components/shell';
 import { deleteNote, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import SyncIndicator, { useSyncSummary } from '../components/SyncIndicator';
+import SyncIndicator from '../components/SyncIndicator';
+import { useSyncSummary } from '../components/syncSummary';
 import { friendlyDate } from '../format';
 import { useNotes, useOnline, useSyncState } from '../hooks';
 import { getMeta } from '../db';
@@ -32,7 +33,7 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
-import { attachmentsIn } from '../components/Attachment';
+import { attachmentsIn } from '../components/attachments';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import SortIcon from '@mui/icons-material/Sort';
 import { ListItemIcon, Menu, MenuItem } from '@mui/material';
@@ -45,7 +46,7 @@ import { Avatar, Divider, Portal } from '@mui/material';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
-import { useScrolled } from '../components/TopBar';
+import { useScrolled } from '../components/useScrolled';
 import { scrollYOf, usePane, useScroller } from '../components/pane';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from '../components/Picture';
@@ -53,11 +54,12 @@ import Masonry from '../components/Masonry';
 import { useProgressiveCount } from '../components/masonryLayout';
 import { buildLabelTree, colorOf, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
-import SearchFilters, { hasFilters, matchesFilters, NO_FILTERS } from '../components/SearchFilters';
+import SearchFilters from '../components/SearchFilters';
+import { hasFilters, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { ColorDot } from '../components/LabelsSection';
 import { useAuth } from '../AuthContext';
 import { LabelsDialog } from '../components/NoteDialogs';
-import { toggleTask } from '../components/Markdown';
+import { toggleTask } from '../markdown/text';
 import { previewLines } from '../preview';
 import { useBackToClose } from '../backstack';
 import { addLabel, hasLabel, labelKey } from '../notes';
@@ -254,8 +256,7 @@ export const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, arch
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
     if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
-    // No swiping while selecting, where cards don't swipe, or on someone else's note (pin and archive are the owner's).
-    if (selecting || !onSwipe || (note.permission && note.permission !== 'owner')) return;
+    if (selecting || !onSwipe) return; // no swiping while selecting, or where cards don't swipe
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // vertical scroll wins
@@ -881,8 +882,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     }
   };
 
-  // Pin, archive, colour, labels and trash organise the owner's notes, so shared notes are left out.
-  const selNotes = () => filtered.filter((n) => selected.has(n.id) && (!n.permission || n.permission === 'owner'));
+  // Pin, archive, colour and labels are each person's own, so shared notes take part too (trash skips them).
+  const selNotes = () => filtered.filter((n) => selected.has(n.id));
   const bulk = async (label, fn, undo) => {
     const list = selNotes();
     const before = list.map((n) => ({ ...n }));

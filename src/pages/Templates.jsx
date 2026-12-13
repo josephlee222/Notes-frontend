@@ -7,7 +7,7 @@ import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, Di
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { CATEGORIES } from './Marketplace';
+import { CATEGORIES } from '../templateCategories';
 import { useTheme } from '@mui/material/styles';
 import Add from '@mui/icons-material/Add';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';

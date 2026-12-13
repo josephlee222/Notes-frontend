@@ -4,26 +4,10 @@ import Close from '@mui/icons-material/Close';
 import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { usePref } from '../prefs';
-import { CursorLayer, flashSx } from './MarkdownField';
+import { CursorLayer } from './MarkdownField';
+import { flashSx } from './flashSx';
 import { chevronTransition } from '../motion';
-
-const TASK = /^(\s*)[-*+]\s+\[( |x|X)\]\s?(.*)$/;
-
-// A note is edited as a checklist when every non-empty line is a checklist item.
-export function isChecklist(content) {
-  const lines = (content || '').split('\n').filter((l) => l.trim());
-  return lines.length > 0 && lines.every((l) => TASK.test(l));
-}
-
-export function parseChecklist(content) {
-  return (content || '')
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => {
-      const m = TASK.exec(l);
-      return { indent: m[1], checked: m[2] !== ' ', text: m[3] };
-    });
-}
+import { parseChecklist } from './checklist';
 
 const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' : ' '}] ${i.text}`).join('\n') + '\n';
 
@@ -43,14 +27,6 @@ function itemStarts(content) {
     off += line.length + 1;
   }
   return out;
-}
-
-// Which item a line of the note's Markdown belongs to (blank lines are skipped when parsing).
-export function itemForLine(content, line) {
-  const lines = (content || '').split('\n');
-  let i = -1;
-  for (let n = 0; n <= Math.min(line, lines.length - 1); n++) if (lines[n].trim()) i++;
-  return Math.max(0, i);
 }
 
 export default function ChecklistEditor({ content, onChange, readOnly, autoFocus, cursors, onCursor, focusItem }) {

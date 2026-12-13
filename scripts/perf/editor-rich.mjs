@@ -35,7 +35,7 @@ const CARDS = [
 ].join('\n');
 
 const ana = await apiLogin(USERS.ana);
-const ben = await apiLogin(USERS.ben);
+await apiLogin(USERS.ben); // signs the second account in once, so it exists before the live-editing check
 const created = [];
 const make = async (title, content, api = ana) => {
   const n = await api('POST', '/notes', { title, content });

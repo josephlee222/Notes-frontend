@@ -10,7 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { Expand, expandSx, navTransition, TIMING } from '../motion';
 import { useAuth } from '../AuthContext';
-import { useSyncSummary } from './SyncIndicator';
+import { useSyncSummary } from './syncSummary';
 import EditLabelsDialog from './EditLabelsDialog';
 import LabelsSection from './LabelsSection';
 import { isHere, navIcon, navItemsFor, useNewNote } from './navItems';

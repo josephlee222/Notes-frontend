@@ -17,10 +17,11 @@ vi.mock('./live', () => ({ liveCovers: () => false }));
 vi.mock('./session', () => ({ onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
 
 const put = vi.fn();
+const mine = vi.fn();
 vi.mock('./api', async (orig) => ({
   ...(await orig()),
   getToken: () => 't',
-  Api: { putNote: (n) => put(n), purgeNote: async () => {}, listNotes: async () => ({ notes: [], server_time: '2026-12-12T00:00:00Z' }) },
+  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), purgeNote: async () => {}, listNotes: async () => ({ notes: [], server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
 const { sync, subscribeSync } = await import('./sync');
@@ -75,13 +76,22 @@ describe('sync with a refused note', () => {
     expect(store.size).toBe(0);
   });
 
-  it('does not send owner settings for a shared note', async () => {
+  it('sends a collaborator\'s own settings but not the owner\'s', async () => {
     store.set('s', note('s', { permission: 'edit', pinned: true, tags: ['x'], locked: true }));
     put.mockImplementation(async (p) => ({ ...p }));
     await sync();
     const sent = put.mock.calls[0][0];
-    for (const k of ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'is_template', 'locked', 'deleted']) expect(sent).not.toHaveProperty(k);
-    expect(sent.content).toBe('text');
+    for (const k of ['is_template', 'locked', 'deleted', 'encrypted']) expect(sent).not.toHaveProperty(k);
+    expect(sent).toMatchObject({ pinned: true, tags: ['x'], content: 'text' });
+  });
+
+  it('sends only personal settings for a view-only note', async () => {
+    store.set('v', note('v', { permission: 'view', archived: true, content: 'not mine to change' }));
+    mine.mockImplementation(async (id, body) => ({ ...note(id, { permission: 'view' }), ...body, dirty: undefined }));
+    await sync();
+    expect(put).not.toHaveBeenCalled();
+    expect(mine).toHaveBeenCalledWith('v', { pinned: false, archived: true, color: null, tags: [], reminder_at: null });
+    expect(store.get('v')).toMatchObject({ archived: true, dirty: false });
   });
 
   it('stops on a server error and tries again later', async () => {
