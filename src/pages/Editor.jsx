@@ -41,7 +41,7 @@ import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { getNote } from '../db';
 import { deleteNote, restoreNote, updateNote } from '../notes';
-import { MountOnOpen, noteVtProps, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { MountOnOpen, noteVtProps, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
@@ -154,6 +154,8 @@ export default function Editor() {
   const [flipped, setFlipped] = useState(false);
   const richRef = useRef(null);
   const [richEditor, setRichEditor] = useState(null);
+  // False while the page transition that opened the note runs: work for below the first screen waits.
+  const settled = useAfterTransition();
   const [tooBig, setTooBig] = useState(false);
   if (!tooBig && content.length > RICH_MAX) setTooBig(true);
   const readOnly = note?.permission === 'view';
@@ -439,15 +441,16 @@ export default function Editor() {
   };
   // Worked out again only when the title or the other notes change, not on every keystroke in the text.
   const encrypted = !!note?.encrypted;
+  // Not needed for the first frame (they sit below the note): worked out once the opening transition is over.
   const backlinks = useMemo(() => {
-    if (!others || encrypted) return [];
+    if (!others || encrypted || !settled) return [];
     const t = (title || '').trim().toLowerCase();
     return others.filter((n) => {
       if (n.id === id || n.encrypted || !n.content) return false;
       const c = lowerContent(n);
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
-  }, [others, encrypted, title, id]);
+  }, [others, encrypted, title, id, settled]);
   const updateSuggest = (value, caret) => {
     const before = value.slice(0, caret);
     const m = /\[\[([^\]\n|]{0,40})$/.exec(before);

@@ -1,6 +1,6 @@
-import { Activity, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Activity, lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
+import { afterTransition, browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import {
   Backdrop,
@@ -49,6 +49,7 @@ const EditorLab = lazy(() => import('./pages/EditorLab'));
 import { checkLocalReminders, refreshPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
+import { NotesPausedContext } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
@@ -80,8 +81,44 @@ const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' 
  * runs none of its effects and renders its updates only when idle, and it keeps reading the location
  * it last showed, so it doesn't redraw itself as another view in the background.
  */
+// The list itself, re-rendered only when what it shows changes, not on every render of the shell
+// (each one would make React walk the whole hidden list for context changes).
+const ListBody = memo(function ListBody({ rail, location, split, activeId }) {
+  return (
+    <MaybeScrollHost on={rail}>
+      <Routes location={location}>
+        <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
+      </Routes>
+    </MaybeScrollHost>
+  );
+});
+
 function ListLayer({ shown, split, rail, location, activeId, pop }) {
   const ref = useRef(null);
+  // Hidden, the list first only stops showing (display: none on this box). It is put to sleep (its
+  // effects let go, see <Activity>) once the page transition has finished and the browser is idle, so
+  // opening a note doesn't wait for every card's clean-up, and a quick trip back finds it awake.
+  const [asleep, setAsleep] = useState(false);
+  if (shown && asleep) setAsleep(false);
+  // Hidden but awake, it doesn't redraw for changes to the notes either (see useNotes); showing it
+  // again re-renders it with the latest ones, as its location changes.
+  const paused = useRef(!shown);
+  useLayoutEffect(() => {
+    paused.current = !shown;
+  }, [shown]);
+  useEffect(() => {
+    if (shown) return undefined;
+    let idleId = 0;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    const cancelIdle = window.cancelIdleCallback || clearTimeout;
+    const stop = afterTransition(() => {
+      idleId = idle(() => startTransition(() => setAsleep(true)), { timeout: 2000 });
+    });
+    return () => {
+      stop();
+      cancelIdle(idleId);
+    };
+  }, [shown]);
   // Shown again by a history step the browser didn't animate (reduced motion aside): the same small
   // enter animation other pages get when they mount (anim-pop-enter in motion.css).
   useLayoutEffect(() => {
@@ -96,13 +133,11 @@ function ListLayer({ shown, split, rail, location, activeId, pop }) {
       id={!shown ? undefined : split ? 'list-pane' : rail ? 'page-scroll' : undefined}
       sx={{ ...(shown ? null : { display: 'none' }), ...(rail ? { ...width, height: '100%', overflow: 'hidden' } : null) }}
     >
-      <Activity mode={shown ? 'visible' : 'hidden'}>
-        <MaybeScrollHost on={rail}>
-          <Routes location={location}>
-            <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
-          </Routes>
-        </MaybeScrollHost>
-      </Activity>
+      <NotesPausedContext.Provider value={paused}>
+        <Activity mode={shown || !asleep ? 'visible' : 'hidden'}>
+          <ListBody rail={rail} location={location} split={split} activeId={activeId} />
+        </Activity>
+      </NotesPausedContext.Provider>
     </Box>
   );
 }

@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { listNotes, listNow, listTemplates, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
 import { listTransition } from './motion';
 
 const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}`).join(',');
 const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
+
+/**
+ * Lets a page that is kept alive but hidden (the notes list behind a note, see App's ListLayer) stop
+ * redrawing for every change: the value is a ref whose `current` is true while hidden. The page reads
+ * the latest notes when it renders again on showing.
+ */
+export const NotesPausedContext = createContext(null);
 
 /**
  * The notes on this device (or the trash, or the templates), kept up to date. The list is read from
@@ -16,13 +23,14 @@ const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
  */
 export function useNotes({ trash = false, templates = false, animate = false } = {}) {
   const kind = trash ? 'trash' : templates ? 'templates' : 'notes';
+  const paused = useContext(NotesPausedContext);
   const subscribe = useCallback(
     (notify) => {
       let alive = true;
       let last = sig(listNow(kind));
       const changed = () =>
         LOAD[kind]().then((n) => {
-          if (!alive) return;
+          if (!alive || paused?.current) return;
           const s = sig(n);
           // Animate only when notes were added, removed or reordered.
           if (animate && last !== sig(undefined) && s !== last) listTransition(notify);
@@ -36,7 +44,7 @@ export function useNotes({ trash = false, templates = false, animate = false } =
         off();
       };
     },
-    [kind, animate],
+    [kind, animate, paused],
   );
   return useSyncExternalStore(subscribe, () => listNow(kind) ?? null);
 }
