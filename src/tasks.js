@@ -2,6 +2,7 @@
 // A due date is written in the item itself as "📅 2026-12-12" (also read: "due:2026-12-12"), so it
 // travels with the note, works offline and reads fine in any Markdown app.
 import { getNote } from './db';
+import { formatDate } from './format';
 import { createNote, updateNote } from './notes';
 
 const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
@@ -114,6 +115,9 @@ const parseDay = (k) => {
   return new Date(y, m - 1, d);
 };
 
+const WEEKDAY = { weekday: 'long' };
+const SHORT_DAY = { weekday: 'short', month: 'short', day: 'numeric' };
+const SHORT_DAY_YEAR = { ...SHORT_DAY, year: 'numeric' };
 export function dueLabel(due) {
   const t = todayKey();
   if (due === t) return 'Today';
@@ -122,8 +126,8 @@ export function dueLabel(due) {
   const d = parseDay(due);
   const sameYear = d.getFullYear() === new Date().getFullYear();
   const days = Math.round((d - parseDay(t)) / 86400000);
-  if (days > 1 && days < 7) return d.toLocaleDateString([], { weekday: 'long' });
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+  if (days > 1 && days < 7) return formatDate(d, WEEKDAY);
+  return formatDate(d, sameYear ? SHORT_DAY : SHORT_DAY_YEAR);
 }
 
 // A task's text without Markdown marks, for tight spots like calendar cells.

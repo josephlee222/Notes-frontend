@@ -37,7 +37,7 @@ export function SkeletonGrid() {
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, className }) {
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, overlay, covered }) {
   const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -45,7 +45,6 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
   return (
     <Box
       component="header"
-      className={className}
       sx={{
         position: 'sticky',
         top: 0,
@@ -60,6 +59,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
     >
       <Box
         role="search"
+        inert={covered}
         sx={{
           display: 'flex',
           alignItems: 'center',
@@ -166,6 +166,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           ))}
         </Menu>
       </Box>
+      {overlay}
     </Box>
   );
 }

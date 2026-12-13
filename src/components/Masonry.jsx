@@ -11,14 +11,28 @@ import { placeInColumns } from './masonryLayout';
  * renderItem(item, index): the element for one item (keyed). start: index of items[0] in a longer
  * list that is split over several grids (pinned, others), for useProgressiveCount.
  */
-export default function Masonry({ items, columns, estimate, renderItem, start = 0, gap = 1.5, sx, ...rest }) {
+const COLUMN = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' };
+// With skipOffscreen, cards off screen skip rendering (content-visibility), so a long list lays out only
+// what is on screen: showing the kept-alive list again after a note (see App's ListLayer) and scrolling
+// stay cheap at any length. An off-screen card takes its size from the estimate until it has been on
+// screen once, then from its last real size ("auto"), which is why the grid's width must not change
+// (the list beside a note on wide screens is narrower, so it doesn't skip). Skipping rendering clips
+// each card to its box, so the box reaches 6 px past the card's top-left corner for the selection
+// check that sits there, and a card being swiped sideways turns it off (.masonry-free, set by NoteCard).
+const SKIPPING = {
+  ...COLUMN,
+  '& > [data-masonry-index]': { contentVisibility: 'auto', pt: '6px', pl: '6px', mt: '-6px', ml: '-6px' },
+  '& > .masonry-free': { contentVisibility: 'visible' },
+};
+
+export default function Masonry({ items, columns, estimate, renderItem, start = 0, gap = 1.5, skipOffscreen = false, sx, ...rest }) {
   const cols = useMemo(() => placeInColumns(items, columns, estimate), [items, columns, estimate]);
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap, ...sx }} {...rest}>
       {cols.map((col, i) => (
-        <Box key={i} sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <Box key={i} sx={skipOffscreen ? SKIPPING : COLUMN}>
           {col.map(({ item, index }) => (
-            <div key={item.id ?? index} data-masonry-index={start + index}>
+            <div key={item.id ?? index} data-masonry-index={start + index} style={skipOffscreen ? { containIntrinsicSize: `auto ${Math.round(estimate(item))}px` } : undefined}>
               {renderItem(item, start + index)}
             </div>
           ))}

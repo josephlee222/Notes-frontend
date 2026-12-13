@@ -8,11 +8,12 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import Today from '@mui/icons-material/Today';
 import TopBar from '../components/TopBar';
 import { useNotes } from '../hooks';
-import { DUR, EASE, transition, useMotionNav } from '../motion';
+import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../motion';
 import { collectTasks, plainText, setDone } from '../tasks';
 import InlineMarkdown from '../components/InlineMarkdown';
 import { useShell } from '../components/shell';
 import Page from '../components/Page';
+import { timeOf } from '../format';
 import { useSearchParams } from 'react-router-dom';
 
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -112,7 +113,7 @@ export default function Calendar() {
               {n.encrypted ? 'Locked note' : n.title || 'Untitled'}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {new Date(reminder ? n.reminder_at : n[by]).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              {timeOf(new Date(reminder ? n.reminder_at : n[by]))}
             </Typography>
           </Stack>
         </CardContent>
@@ -142,6 +143,16 @@ export default function Calendar() {
     </Card>
   );
 
+  // The chosen day's entries. A busy day can hold hundreds; while the page transition runs only the
+  // first screenful is drawn, the rest right after it (they are below the fold).
+  const settled = useAfterTransition();
+  const dayItems = [
+    ...sel.tasks.filter((t) => !t.done).map(taskRow),
+    ...sel.reminders.map((n) => card(n, true)),
+    ...sel.tasks.filter((t) => t.done).map(taskRow),
+    ...sel.notes.map((n) => card(n, false)),
+  ].slice(0, settled ? undefined : 12);
+
   const byToggle = (
     <ToggleButtonGroup exclusive size="small" value={by} onChange={(_, v) => v && setBy(v)} color="primary" sx={roomy ? {} : { mb: 1.5, display: 'flex', justifyContent: 'center' }}>
       <ToggleButton value="updated_at">Edited</ToggleButton>
@@ -154,10 +165,7 @@ export default function Calendar() {
           {day.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
         </Typography>
         <Stack spacing={1}>
-          {sel.tasks.filter((t) => !t.done).map(taskRow)}
-          {sel.reminders.map((n) => card(n, true))}
-          {sel.tasks.filter((t) => t.done).map(taskRow)}
-          {sel.notes.map((n) => card(n, false))}
+          {dayItems}
           {!sel.reminders.length && !sel.notes.length && !sel.tasks.length && (
             <Typography variant="body2" color="text.secondary">
               Nothing on this day.

@@ -8,7 +8,8 @@ const poll = () => {
   finishWaiters = new Set();
   w.forEach((f) => f());
 };
-const afterTransition = (fn) => {
+/** Calls fn once no page transition is running (now, if none is); returns a function that cancels it. */
+export const afterTransition = (fn) => {
   if (!transitionActive()) return fn(), () => {};
   if (!finishWaiters.size) requestAnimationFrame(poll);
   finishWaiters.add(fn);

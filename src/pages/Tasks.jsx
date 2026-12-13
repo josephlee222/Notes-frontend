@@ -41,13 +41,14 @@ import InlineMarkdown from '../components/InlineMarkdown';
 import { collectLabels, hasLabel } from '../notes';
 import Page from '../components/Page';
 
-function group(due) {
+// The day keys group() compares against, worked out once per render rather than once per task.
+const groupDays = () => ({ today: todayKey(), tomorrow: dayOffset(1), week: dayOffset(7) });
+function group(due, days) {
   if (!due) return 'none';
-  const t = todayKey();
-  if (due < t) return 'overdue';
-  if (due === t) return 'today';
-  if (due === dayOffset(1)) return 'tomorrow';
-  if (due <= dayOffset(7)) return 'week';
+  if (due < days.today) return 'overdue';
+  if (due === days.today) return 'today';
+  if (due === days.tomorrow) return 'tomorrow';
+  if (due <= days.week) return 'week';
   return 'later';
 }
 
@@ -239,10 +240,11 @@ export default function Tasks() {
   const tasks = useMemo(() => collectTasks((notes || []).filter((n) => !n.archived && !hidden.some((h) => hasLabel(n, h)))), [notes, hidden]);
   const open = tasks.filter((t) => !t.done || leaving[t.key]);
   const done = tasks.filter((t) => t.done && !leaving[t.key]);
+  const days = groupDays();
   const groups = GROUPS.map(([k, label]) => ({
     k,
     label,
-    items: open.filter((t) => group(t.due) === k).sort((a, b) => (a.due || '').localeCompare(b.due || '')),
+    items: open.filter((t) => group(t.due, days) === k).sort((a, b) => (a.due || '').localeCompare(b.due || '')),
   })).filter((g) => g.items.length);
 
   const toggle = async (task, checked) => {
@@ -294,8 +296,9 @@ export default function Tasks() {
     }),
     [],
   );
-  // Long lists draw the first rows at once and the rest while the browser is idle.
-  const [shown, listRef] = useProgressiveCount(open.length, { initial: 30, step: 60 });
+  // Long lists draw the first screenful at once (what the page transition shows) and the rest while
+  // the browser is idle.
+  const [shown, listRef] = useProgressiveCount(open.length, { initial: 16, step: 60 });
   const visible = [];
   for (let left = shown, start = 0, i = 0; i < groups.length && left > 0; i++) {
     const items = groups[i].items.slice(0, left);

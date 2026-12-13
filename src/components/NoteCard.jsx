@@ -5,7 +5,7 @@ import PushPin from '@mui/icons-material/PushPin';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
-import { friendlyDate } from '../format';
+import { formatDate, friendlyDate } from '../format';
 import { noteColor } from '../notes';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
@@ -15,7 +15,6 @@ import PeopleOutline from '@mui/icons-material/PeopleOutlined';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
-import Check from '@mui/icons-material/Check';
 import CheckBox from '@mui/icons-material/CheckBox';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import { imageSize, isOwnUpload, sized } from '../media';
@@ -48,14 +47,42 @@ function Highlight({ text, q }) {
 }
 
 // Material 3 assist chips for metadata: outlined, with an icon.
+const REMINDER = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
+
+// The round select mark on a card's corner. It is drawn with pseudo-elements that appear once
+// an ancestor (the list) carries data-selecting, so select mode starts and ends without a render
+// of every card; only cards whose `selected` changes re-render. It pops in when it appears.
+const MARK = {
+  content: '""',
+  position: 'absolute',
+  // Laid out inside the card's column, then nudged over the corner (a negative top would spill into the previous column).
+  top: 0,
+  left: 0,
+  transform: 'translate(-6px, -6px)',
+  width: 24,
+  height: 24,
+  borderRadius: '50%',
+  pointerEvents: 'none',
+  animation: 'var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-pop-in',
+  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+};
+const TICK = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z%27/%3E%3C/svg%3E") center / 16px no-repeat';
+const WRAP = {
+  position: 'relative',
+  breakInside: 'avoid',
+  mb: 1.5,
+  '[data-selecting] &::before': { ...MARK, zIndex: 2, boxShadow: 1, border: '2px solid', borderColor: 'text.disabled', bgcolor: 'background.paper' },
+  '[data-selecting] &[data-selected]::before': { borderColor: 'accent.main', bgcolor: 'accent.main' },
+  '[data-selecting] &[data-selected]::after': { ...MARK, zIndex: 3, bgcolor: 'accent.contrastText', WebkitMask: TICK, mask: TICK },
+};
 
 /**
  * A note in a list. Callbacks get the note as an argument (onClick(note), onLongPress(note),
  * onSwipe(action, note), onToggleTask(offset, note)), so a list can pass the same functions to every
  * card and a card only re-renders when its own note or state changes.
  */
-const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selecting, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
+const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
   const openLo = (openLabel || '').toLowerCase();
   const cardLabels = (note.tags || [])
@@ -71,7 +98,11 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
   const locked = note.locked;
   // Previews keep the note's shape; while searching they start near the first matching line.
   const { img, lines, files } = cardParts(note, q, tickedToBottom);
-  const canTick = !selecting && !!onToggleTask && note.permission !== 'view';
+  const canTick = !!onToggleTask && note.permission !== 'view';
+  // Select mode is read from the list's data-selecting attribute when a finger or key acts, so
+  // entering and leaving it doesn't re-render every card (see MARK and selectScope.js).
+  const selecting = () => !!wrapRef.current?.closest('[data-selecting]');
+  const ticking = () => canTick && !selecting();
   const tint = noteColor(note.color, theme.palette.mode);
   const ref = useRef(null);
   const drag = useRef(null);
@@ -87,6 +118,8 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
     if (!el) return;
     el.style.transition = settle && !reducedMotion() ? transition('transform', DUR.short4, EASE.emphasized) + ', ' + transition('opacity', 180, EASE.linear) : 'none';
     el.style.transform = x ? `translateX(${x}px)` : '';
+    // A card in a masonry grid is clipped to its box while it skips off-screen rendering (see Masonry).
+    if (x) wrapRef.current?.parentElement?.classList.add('masonry-free');
     const w = el.offsetWidth || 200;
     wrapRef.current?.style.setProperty('--swipe', String(Math.min(1, Math.abs(x) / (w * SWIPE_AT))));
     const sd = Math.sign(x);
@@ -122,7 +155,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
     longPressed.current = false;
     pressType.current = e.pointerType;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, moved: false };
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, active: false, moved: false, still: selecting() || !onSwipe };
     clearTimeout(pressTimer.current);
     pressTimer.current = setTimeout(() => {
       drag.current = null;
@@ -139,7 +172,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
     if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pressTimer.current);
-    if (selecting || !onSwipe) return; // no swiping while selecting, or where cards don't swipe
+    if (d.still) return; // no swiping while selecting, or where cards don't swipe
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // vertical scroll wins
@@ -193,34 +226,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
   const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
   return (
-    <Box ref={wrapRef} sx={{ position: 'relative', breakInside: 'avoid', mb: 1.5 }}>
-      {selecting && (
-        <Box
-          className="anim-pop-in"
-          sx={{
-            position: 'absolute',
-            // Laid out inside the card's column, then nudged over the corner (a negative top would spill into the previous column).
-            top: 0,
-            left: 0,
-            transform: 'translate(-6px, -6px)',
-            width: 24,
-            height: 24,
-            borderRadius: '50%',
-            zIndex: 2,
-            pointerEvents: 'none',
-            boxShadow: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2px solid',
-            borderColor: selected ? 'accent.main' : 'text.disabled',
-            bgcolor: selected ? 'accent.main' : 'background.paper',
-            color: 'accent.contrastText',
-          }}
-        >
-          {selected && <Check sx={{ fontSize: 16 }} />}
-        </Box>
-      )}
+    <Box ref={wrapRef} data-selected={selected ? '' : undefined} sx={WRAP}>
       {side !== 0 && (
         <Box
           aria-hidden
@@ -266,7 +272,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
         ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
       }}
     >
-      <CardActionArea onClick={() => onClick(note)} onContextMenu={onContextMenu} aria-pressed={selecting ? !!selected : undefined}>
+      <CardActionArea onClick={() => onClick(note)} onContextMenu={onContextMenu} aria-pressed={selected ? true : undefined}>
         {img && (
           <Picture
             key={img}
@@ -318,21 +324,21 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                       aria-checked={l.checked}
                       aria-label={l.text || 'Checklist item'}
                       tabIndex={canTick ? 0 : -1}
-                      onPointerDown={(e) => canTick && e.stopPropagation()}
+                      onPointerDown={(e) => ticking() && e.stopPropagation()}
                       onClick={(e) => {
-                        if (!canTick) return;
+                        if (!ticking()) return;
                         e.stopPropagation();
                         e.preventDefault();
                         onToggleTask(l.offset, note);
                       }}
                       onKeyDown={(e) => {
-                        if (canTick && (e.key === ' ' || e.key === 'Enter')) {
+                        if ((e.key === ' ' || e.key === 'Enter') && ticking()) {
                           e.preventDefault();
                           e.stopPropagation();
                           onToggleTask(l.offset, note);
                         }
                       }}
-                      sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {} }}
+                      sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {}, '[data-selecting] &': { cursor: 'inherit', bgcolor: 'transparent' } }}
                     >
                       {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
                     </Box>
@@ -389,7 +395,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                   size="small"
                   variant="outlined"
                   icon={<AlarmOutlined />}
-                  label={new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  label={formatDate(new Date(note.reminder_at), REMINDER)}
                   sx={metaChip}
                 />
               )}

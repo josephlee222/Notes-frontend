@@ -1,45 +1,52 @@
-import { useEffect, useState } from 'react';
-import { listNotes, listTemplates, listTrash } from './notes';
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { listNotes, listNow, listTemplates, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
 import { listTransition } from './motion';
-import { onSignOut, sessionEpoch } from './session';
 
 const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}`).join(',');
+const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
 
-// The last list read from the device, per kind, so a page that mounts again (coming back from a
-// note) shows its notes on its first render. That keeps the card a closing note shrinks back into
-// on screen, and avoids a loading flash. Refreshed by every load; dropped on sign-out.
-const cache = new Map();
-onSignOut('notes-cache', () => cache.clear());
+/**
+ * Lets a page that is kept alive but hidden (the notes list behind a note, see App's ListLayer) stop
+ * redrawing for every change: the value is a ref whose `current` is true while hidden. The page reads
+ * the latest notes when it renders again on showing.
+ */
+export const NotesPausedContext = createContext(null);
 
+/**
+ * The notes on this device (or the trash, or the templates), kept up to date. The list is read from
+ * the device's in-memory copy while rendering (listNow), so a page that mounts again, or the notes
+ * list shown again after being kept hidden behind a note (see App's ListLayer), has the latest notes
+ * in its first frame: the card a closing note shrinks into already shows the edit, and nothing
+ * flashes while loading. null until the device's notes have been read once.
+ * animate: notes added, removed or reordered by a change move to their places (listTransition).
+ */
 export function useNotes({ trash = false, templates = false, animate = false } = {}) {
   const kind = trash ? 'trash' : templates ? 'templates' : 'notes';
-  const [notes, setNotes] = useState(() => cache.get(kind) ?? null);
-  useEffect(() => {
-    let alive = true;
-    let last = cache.has(kind) ? sig(cache.get(kind)) : null;
-    let first = !cache.has(kind);
-    const load = () => {
-      const epoch = sessionEpoch();
-      return (trash ? listTrash() : templates ? listTemplates() : listNotes()).then((n) => {
-        if (epoch === sessionEpoch()) cache.set(kind, n);
-        if (!alive) return;
-        const s = sig(n);
-        // Animate only when notes were added, removed or reordered.
-        if (animate && !first && s !== last) listTransition(() => setNotes(n));
-        else setNotes(n);
-        last = s;
-        first = false;
-      });
-    };
-    load();
-    const off = onNotesChanged(load);
-    return () => {
-      alive = false;
-      off();
-    };
-  }, [kind, trash, templates, animate]);
-  return notes;
+  const paused = useContext(NotesPausedContext);
+  const subscribe = useCallback(
+    (notify) => {
+      let alive = true;
+      let last = sig(listNow(kind));
+      const changed = () =>
+        LOAD[kind]().then((n) => {
+          if (!alive || paused?.current) return;
+          const s = sig(n);
+          // Animate only when notes were added, removed or reordered.
+          if (animate && last !== sig(undefined) && s !== last) listTransition(notify);
+          else notify();
+          last = s;
+        });
+      if (listNow(kind) === undefined) changed(); // the device's notes aren't in memory yet: read them
+      const off = onNotesChanged(changed);
+      return () => {
+        alive = false;
+        off();
+      };
+    },
+    [kind, animate, paused],
+  );
+  return useSyncExternalStore(subscribe, () => listNow(kind) ?? null);
 }
 
 export function useSyncState() {

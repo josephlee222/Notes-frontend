@@ -15,6 +15,7 @@ import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
 import NoteCard from '../components/NoteCard';
+import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
 
@@ -52,6 +53,7 @@ export default function Trash() {
       return terms.every((t) => hay.includes(t));
     });
   }, [notes, q]);
+  const selectScope = useSelectScope(selecting, selected, shown);
 
   const toggle = (id) =>
     setSelected((s) => {
@@ -174,7 +176,7 @@ export default function Trash() {
             No notes in trash match “{q}”
           </Typography>
         )}
-        <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
+        <Box {...selectScope} sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
           {shown.map((n) => {
             const left = daysLeft(n);
             return (
@@ -182,7 +184,6 @@ export default function Trash() {
                 key={n.id}
                 note={n}
                 q={q.trim()}
-                selecting={selecting}
                 selected={selected.has(n.id)}
                 onLongPress={() => setSelected((s) => (s.has(n.id) ? s : new Set(s).add(n.id)))}
                 onClick={() => toggle(n.id)}

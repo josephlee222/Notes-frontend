@@ -44,6 +44,9 @@ export default function NavMenu({ open, onClose, rail }) {
   const sync = useSyncSummary();
   const newNote = useNewNote();
   const [editLabels, setEditLabels] = useState(false);
+  // Built on first open, then kept (hidden) so later opens only slide it in.
+  const [built, setBuilt] = useState(open);
+  if (open && !built) setBuilt(true);
   const items = navItemsFor(user);
   const group = (g) => items.filter((i) => i.group === g);
   const openEditLabels = () => {
@@ -93,6 +96,7 @@ export default function NavMenu({ open, onClose, rail }) {
       <Drawer
         open={open}
         onClose={onClose}
+        keepMounted={built}
         slots={rail ? { transition: Expand } : undefined}
         slotProps={{ paper: { sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
       >
