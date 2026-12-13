@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePref } from '../prefs';
-import { AppBar, Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Close from '@mui/icons-material/Close';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
@@ -47,6 +47,7 @@ const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((
 const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((m) => ({ default: m.ColorDialog })));
 import { useLoad } from '../useReset';
 import NoteCard from '../components/NoteCard';
+import { useSelectScope } from '../components/selectScope';
 import { estimateCard, searchText } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useHideOnScroll } from './notes/useHideOnScroll';
@@ -307,7 +308,6 @@ export default function NotesList({ pane = false, activeId = null }) {
       q={sq.trim()}
       archiveView={archiveView}
       openLabel={tag}
-      selecting={selecting}
       selected={selected.has(n.id)}
       active={activeId === n.id}
       tickedToBottom={tickedToBottom}
@@ -323,18 +323,41 @@ export default function NotesList({ pane = false, activeId = null }) {
     return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} /> : null;
   };
 
-  // The contextual bar and the search bar fade into each other (Material 3 contextual top app bar).
-  const [selState, setSelState] = useState({ selecting, left: false });
-  if (selState.selecting !== selecting) setSelState({ selecting, left: selState.left || !selecting });
+  // The contextual bar fades in over the search bar (Material 3 contextual top app bar). It covers
+  // the search bar instead of replacing it, so the list doesn't move, and stays mounted once used so
+  // it can fade out too; while fading out it keeps the last count.
+  const [selBar, setSelBar] = useState({ selecting, used: false, count: 0 });
+  if (selBar.selecting !== selecting || (selecting && selBar.count !== selected.size))
+    setSelBar({ selecting, used: selBar.used || selecting, count: selecting ? selected.size : selBar.count });
+  const selectScope = useSelectScope(selecting, selected, shown);
   const tipEnter = useEnterClass('anim-fade-in');
-  const selectionBar = selecting && (
-    <AppBar position="sticky" className="anim-fade-in" sx={{ pt: 'env(safe-area-inset-top)', viewTransitionName: pane ? 'none' : 'appbar', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
-      <Toolbar>
+  const selectionBar = selBar.used && (
+    <Box
+      role="toolbar"
+      aria-label="Selected notes"
+      inert={!selecting}
+      className="anim-fade-in"
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 1,
+        display: 'flex',
+        alignItems: 'center',
+        pt: 'env(safe-area-inset-top)',
+        bgcolor: 'primaryContainer.main',
+        color: 'primaryContainer.contrastText',
+        opacity: selecting ? 1 : 0,
+        visibility: selecting ? 'visible' : 'hidden',
+        transition: transition(['opacity', 'visibility'], DUR.short4, EASE.linear),
+        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+      }}
+    >
+      <Toolbar sx={{ flex: 1, minWidth: 0 }}>
         <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
           <Close />
         </IconButton>
         <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-          {selected.size}
+          {selBar.count}
           <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
             {' '}selected
           </Box>
@@ -390,16 +413,13 @@ export default function NotesList({ pane = false, activeId = null }) {
           </MenuItem>
         </Menu>
       </Toolbar>
-    </AppBar>
+    </Box>
   );
 
   return (
     <Page
       header={
-        <>
-          {selectionBar}
-          {!selecting && (
-            <SearchHeader
+        <SearchHeader
               inputRef={searchRef}
               q={q}
               setQ={setQ}
@@ -410,10 +430,9 @@ export default function NotesList({ pane = false, activeId = null }) {
               title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
               onClearTitle={() => navTransition('fade', () => nav('/'))}
               onFocusChange={setSearchFocus}
-              className={selState.left ? 'anim-fade-in' : undefined}
+              overlay={selectionBar}
+              covered={selecting}
             />
-          )}
-        </>
       }
     >
       <ColorDialog
@@ -442,7 +461,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         }}
       />
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
-      <Box sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
+      <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
           <SearchFilters value={filters} onChange={setFilters} tree={filterTree} labelColors={prefs.colors} labelSort={prefs.sort} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
