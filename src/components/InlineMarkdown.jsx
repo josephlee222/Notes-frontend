@@ -4,8 +4,14 @@ import remarkGfm from 'remark-gfm';
 
 const INLINE = ['p', 'strong', 'em', 'del', 'code', 'a'];
 
+// Anything Markdown (or GFM's bare links) could turn into formatting. Most task text has none of it and
+// is shown as it is, skipping the parser: lists of tasks render many of these at once.
+const MARKUP = /[*_~`[\]\\<>!&#]|https?:|www\.|@|^\s*([-+]|\d+[.)])\s/;
+
 // One line of Markdown (bold, italics, strikethrough, code, links) without block layout, for task text.
 export default function InlineMarkdown({ children }) {
+  const text = String(children || '');
+  if (!MARKUP.test(text)) return text;
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -24,7 +30,7 @@ export default function InlineMarkdown({ children }) {
         ),
       }}
     >
-      {String(children || '').replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, t, a) => a || t)}
+      {text.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, t, a) => a || t)}
     </ReactMarkdown>
   );
 }

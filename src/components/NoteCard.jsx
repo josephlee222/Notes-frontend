@@ -5,7 +5,7 @@ import PushPin from '@mui/icons-material/PushPin';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
-import { friendlyDate } from '../format';
+import { formatDate, friendlyDate } from '../format';
 import { noteColor } from '../notes';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
@@ -48,6 +48,7 @@ function Highlight({ text, q }) {
 }
 
 // Material 3 assist chips for metadata: outlined, with an icon.
+const REMINDER = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
 
 /**
@@ -391,7 +392,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                   size="small"
                   variant="outlined"
                   icon={<AlarmOutlined />}
-                  label={new Date(note.reminder_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  label={formatDate(new Date(note.reminder_at), REMINDER)}
                   sx={metaChip}
                 />
               )}
