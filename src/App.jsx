@@ -49,7 +49,7 @@ const EditorLab = lazy(() => import('./pages/EditorLab'));
 import { checkLocalReminders, refreshPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
-import { NotesPausedContext } from './hooks';
+import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
@@ -109,10 +109,10 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
   if (shown && gone) setGone(false);
   // Hidden, it doesn't redraw for changes to the notes or to scrolling (see useNotes, useScrolled and
   // useHideOnScroll); showing it again re-renders it with the latest notes, as its location changes.
-  const paused = useRef(!shown);
+  const [paused] = useState(() => pausedFlag(!shown));
   useLayoutEffect(() => {
-    paused.current = !shown;
-  }, [shown]);
+    paused.set(!shown);
+  }, [shown, paused]);
   useEffect(() => {
     if (shown || keep) return undefined;
     let idleId = 0;

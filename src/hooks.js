@@ -8,10 +8,38 @@ const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
 
 /**
  * Lets a page that is kept alive but hidden (the notes list behind a note, see App's ListLayer) stop
- * redrawing for every change: the value is a ref whose `current` is true while hidden. The page reads
- * the latest notes when it renders again on showing.
+ * redrawing for every change: the value is a flag (pausedFlag) whose `current` is true while hidden.
+ * The page reads the latest notes when it renders again on showing.
  */
 export const NotesPausedContext = createContext(null);
+
+/** A flag for NotesPausedContext: `current`, set(value) and subscribe(listener). */
+export function pausedFlag(initial) {
+  const listeners = new Set();
+  const flag = {
+    current: initial,
+    set: (v) => {
+      if (v === flag.current) return;
+      flag.current = v;
+      listeners.forEach((l) => l());
+    },
+    subscribe: (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+  return flag;
+}
+
+const noSubscribe = () => () => {};
+/**
+ * True while the page this is in is kept alive but hidden. For the few parts that must react, such as
+ * the + button, which is portalled out of the hidden page; only the caller re-renders.
+ */
+export function usePaused() {
+  const flag = useContext(NotesPausedContext);
+  return useSyncExternalStore(flag?.subscribe ?? noSubscribe, () => !!flag?.current);
+}
 
 /**
  * The notes on this device (or the trash, or the templates), kept up to date. The list is read from
