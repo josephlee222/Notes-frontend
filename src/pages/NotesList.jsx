@@ -16,7 +16,7 @@ import { useShell } from '../components/shell';
 import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
-import { useNotes, useOnline, useSyncState } from '../hooks';
+import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
 import { getMeta } from '../db';
 import { sync } from '../sync';
 import Refresh from '@mui/icons-material/Refresh';
@@ -551,29 +551,36 @@ export default function NotesList({ pane = false, activeId = null }) {
         {grid(others, pinned.length)}
         </div>
       </Box>
-      {!rail && !archiveView && !sharedView && (
-      // Rendered at the end of <body> so page enter animations can't pull it away from the screen corner.
-      <Portal disablePortal={pane}>
+      {!rail && !archiveView && !sharedView && <NewNoteFab fabRef={fabRef} pane={pane} away={fabHidden || selecting} onClick={() => newNote()} />}
+    </Page>
+  );
+}
+
+// The + button. Rendered at the end of <body> so page enter animations can't pull it away from the
+// screen corner; being outside the list, it leaves by itself while the list is hidden behind a note
+// (usePaused re-renders only this, not the list).
+function NewNoteFab({ fabRef, pane, away, onClick }) {
+  if (usePaused()) return null;
+  return (
+    <Portal disablePortal={pane}>
       <Fab
         ref={fabRef}
         color="primary"
         aria-label="New note"
-        onClick={() => newNote()}
+        onClick={onClick}
         sx={{
           position: pane ? 'sticky' : 'fixed',
           ...(pane ? { float: 'right', mr: 2.5, mb: 2.5, bottom: 20 } : { right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }),
           width: 64,
           height: 64,
-          transform: fabHidden || selecting ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',
-          opacity: fabHidden || selecting ? 0 : 1,
+          transform: away ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',
+          opacity: away ? 0 : 1,
           transition: `${transition('transform', DUR.medium1, EASE.emphasized)}, ${transition('opacity', DUR.short4, EASE.linear)}`,
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}
       >
         <Add fontSize="large" />
       </Fab>
-      </Portal>
-      )}
-    </Page>
+    </Portal>
   );
 }
