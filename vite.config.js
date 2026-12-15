@@ -8,6 +8,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 // large and rarely used, so they're cached the first time they're opened instead (see runtimeCaching).
 const offlineChunks = new Set();
 const OFFLINE_LIBS = /node_modules[\\/](yjs|jszip|workbox-window)[\\/]/;
+// Pages left out: the editor test page, and Admin, which only admins open and which needs the server
+// anyway. App fetches Admin ahead for admins while idle, so it is still cached for them (lazy-chunks).
+const NOT_OFFLINE = /EditorLab|pages[\\/]AdminHub/;
 
 function offlineChunkList() {
   return {
@@ -24,12 +27,11 @@ function offlineChunkList() {
         chunk.imports.forEach(add);
         chunk.dynamicImports.forEach((dyn) => {
           const id = byFile.get(dyn)?.facadeModuleId || '';
-          if (!id.includes('node_modules') || OFFLINE_LIBS.test(id)) add(dyn);
+          if ((!id.includes('node_modules') || OFFLINE_LIBS.test(id)) && !NOT_OFFLINE.test(id)) add(dyn);
         });
       };
       for (const chunk of byFile.values()) if (chunk.isEntry) add(chunk.fileName);
-      // The editor test page and its code stay out of the offline cache.
-      for (const chunk of byFile.values()) if (/EditorLab/.test(chunk.facadeModuleId || '')) offlineChunks.delete(chunk.fileName);
+      for (const chunk of byFile.values()) if (NOT_OFFLINE.test(chunk.facadeModuleId || '')) offlineChunks.delete(chunk.fileName);
     },
   };
 }

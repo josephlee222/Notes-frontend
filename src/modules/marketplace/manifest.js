@@ -1,9 +1,11 @@
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { defineModule } from '../defineModule';
 
 export default defineModule({
   id: 'marketplace',
   name: 'Template marketplace',
   summary: 'Browse templates other people shared, and share your own',
+  Icon: StorefrontOutlined,
   category: 'organise',
   requires: ['templates'],
   // For now the marketplace is the Browse tab of the Templates page (templates/Marketplace.jsx); it

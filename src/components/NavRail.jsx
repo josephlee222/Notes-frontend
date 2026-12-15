@@ -10,6 +10,7 @@ import LabelsSection from './LabelsSection';
 import EditLabelsDialog from './EditLabelsDialog';
 import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transition } from '../motion';
 import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
+import { usePresence } from './usePresence';
 import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
 
 export const RAIL_WIDTH = 80;
@@ -29,6 +30,8 @@ export default function NavRail({ onMenu, menuOpen }) {
   const nav = useNavigate();
   const { user } = useAuth();
   const [items] = useRailItems(user);
+  // Places added or removed while the rail is showing (a module switched on or off) grow and shrink.
+  const shown = usePresence(items, DUR.short4);
   const newNote = useNewNote();
   const trashCount = useNotes({ trash: true })?.length || 0;
   const dock = useMediaQuery(DOCK_QUERY);
@@ -184,6 +187,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         flexDirection: 'column',
         alignItems: 'center',
         gap: compact ? 0.5 : 0.75,
+        '--rail-gap': compact ? '4px' : '6px',
         pt: 'calc(8px + env(safe-area-inset-top))',
         pb: 2,
         // Never scroll sideways. On short windows it still scrolls up and down, without a
@@ -206,7 +210,11 @@ export default function NavRail({ onMenu, menuOpen }) {
           <Add />
         </Fab>
       </Tooltip>
-      {items.map(dest)}
+      {shown.map(([d, phase]) => (
+        <Box key={d.id} className={phase ? `rail-${phase}` : undefined} sx={{ width: '100%' }} inert={phase === 'leave' || undefined}>
+          {dest(d)}
+        </Box>
+      ))}
     </Box>
       {/* Labels panel beside the rail: docked on computers, a sheet over the page on tablets. */}
       {dock ? (

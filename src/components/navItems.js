@@ -12,6 +12,7 @@ import { SPLIT_QUERY, useMotionNav } from '../motion';
 import { useMediaQuery } from '@mui/material';
 import { addLabel, createNote, labelKey } from '../notes';
 import { MODULE_NAV } from '../modules';
+import { moduleOn } from '../modules/state';
 
 // Every place you can go, in one list. The rail, the expanded menu and the phone menu all read
 // from here. Core places are listed below; modules (src/modules/) add theirs in their manifest.
@@ -40,7 +41,8 @@ export const RAIL_MAX = 6;
 // Notes is home: it always stays on the rail.
 export const RAIL_FIXED = 'notes';
 
-export const navItemsFor = (user) => NAV_ITEMS.filter((i) => !i.admin || user?.is_admin);
+/** The places this user can go: admin pages for admins, and a module's places only while it is on. */
+export const navItemsFor = (user) => NAV_ITEMS.filter((i) => (!i.admin || user?.is_admin) && moduleOn(user, i.module));
 
 /** The rail's items, in menu order, as chosen in Settings (kept per device). */
 export function useRailItems(user) {

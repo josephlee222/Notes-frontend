@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Api, getToken, setToken, setUnauthorizedHandler } from './api';
+import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
 import { claimDevice, endSession } from './session';
 import { sync } from './sync';
 
@@ -21,6 +21,15 @@ export function AuthProvider({ children }) {
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
     else localStorage.removeItem(USER_KEY);
     setUser(u);
+  }, []);
+
+  // Change the saved user from its latest value (several quick module switches in a row).
+  const updateUser = useCallback((fn) => {
+    setUser((prev) => {
+      const next = prev && fn(prev);
+      if (next) localStorage.setItem(USER_KEY, JSON.stringify(next));
+      return next || prev;
+    });
   }, []);
 
   // Signing out stops everything running for the account and wipes its data from this device
@@ -50,14 +59,29 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => expire());
   }, [expire]);
 
-  // Refresh profile when online; offline keeps the cached user.
+  // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
+  // again (at most once a minute), so an admin's change to the feature modules shows up without a reload,
+  // and so does a module the server just refused.
   useEffect(() => {
-    if (!getToken()) return;
-    Api.me()
-      .then((res) => saveUser(res.user || res))
-      .catch((e) => {
-        if (e.status === 401) expire();
-      });
+    let last = 0;
+    const refresh = (force) => {
+      if (!getToken() || !navigator.onLine || Date.now() - last < (force ? 3000 : 60_000)) return;
+      last = Date.now();
+      Api.me()
+        .then((res) => getToken() && saveUser(res.user || res))
+        .catch((e) => {
+          if (e.status === 401) expire();
+        });
+    };
+    refresh(true);
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    const onStale = () => refresh(true);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(MODULES_STALE, onStale);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(MODULES_STALE, onStale);
+    };
   }, [saveUser, expire]);
 
   const finishAuth = useCallback(
@@ -76,12 +100,13 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       setUser: saveUser,
+      updateUser,
       login: async (u, p) => finishAuth(await Api.login(u, p)),
       register: async (u, p, d) => finishAuth(await Api.register(u, p, d)),
       logout,
       signingOut,
     }),
-    [user, saveUser, finishAuth, logout, signingOut],
+    [user, saveUser, updateUser, finishAuth, logout, signingOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

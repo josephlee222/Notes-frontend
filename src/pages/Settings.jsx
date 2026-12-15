@@ -61,6 +61,9 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import FeatureSettings from '../modules/FeatureSettings';
+import { featuresSummary } from '../modules/features';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useLoad } from '../useReset';
 
 function Header({ children }) {
@@ -271,12 +274,12 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  // 'theme' | 'account' | 'password' | 'lock' | 'editor' | 'notebooks' | 'ai' | 'grant';
-  // the avatar menu's "Manage account" opens Account directly.
+  // 'theme' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant';
+  // the avatar menu's "Manage account" opens Account directly, and a module's "turned off" page opens Features (?page=features).
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
   const [linked] = useState(() => new URLSearchParams(location.search).get('page'));
-  const [page, setPage] = useState(() => (linked === 'account' ? 'account' : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
+  const [page, setPage] = useState(() => (['account', 'features'].includes(linked) ? linked : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
   useEffect(() => {
     if (linked !== 'apps' && linked !== 'tokens') return;
     const t = setTimeout(() => document.getElementById(linked === 'apps' ? 'ai-apps' : 'ai-tokens')?.scrollIntoView({ block: 'start' }), 600);
@@ -317,6 +320,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
           <Row icon={<TextFieldsRounded />} primary="Editor" secondary={editorPref === 'rich' ? 'Rich text' : 'Markdown'} onClick={() => setPage('editor')} />
           {rail && <Row icon={<ViewSidebarOutlined />} primary="Navigation rail" secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
+          {user?.modules?.length > 0 && <Row icon={<ExtensionOutlined />} primary="Features" secondary={featuresSummary(user.modules)} onClick={() => setPage('features')} />}
           {editorPref !== 'rich' && <Row
             icon={<FormatColorTextOutlined />}
             primary="Format Markdown while editing"
@@ -426,6 +430,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
         <SubPage open={page === 'rail'} title="Navigation rail" onClose={close}>
           <RailItemsPicker user={user} />
+        </SubPage>
+
+        <SubPage open={page === 'features'} title="Features" onClose={close}>
+          <FeatureSettings online={online} />
         </SubPage>
 
         <SubPage open={page === 'notebooks'} title="Public notebooks" onClose={close}>

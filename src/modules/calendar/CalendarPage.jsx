@@ -10,6 +10,7 @@ import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
 import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
 import { collectTasks, plainText, setDone } from '../../tasks';
+import { useModule } from '../useModules';
 import InlineMarkdown from '../../components/InlineMarkdown';
 import { useShell } from '../../components/shell';
 import Page from '../../components/Page';
@@ -52,6 +53,8 @@ export default function Calendar() {
   const side = useMediaQuery('(min-width:1100px)');
   const perCell = side ? 3 : 2;
 
+  // Tasks' due dates show here only while the Tasks module is on.
+  const withTasks = useModule('tasks');
   const index = useMemo(() => {
     const map = new Map();
     const add = (k, kind, n) => {
@@ -64,13 +67,13 @@ export default function Calendar() {
       if (n.reminder_at) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
     }
     // Tasks with a due date ("📅 2026-12-12") sit on that day.
-    for (const t of collectTasks((notes || []).filter((n) => !n.archived))) {
+    for (const t of withTasks ? collectTasks((notes || []).filter((n) => !n.archived)) : []) {
       if (!t.due) continue;
       const [y, m, d] = t.due.split('-').map(Number);
       add(dayKey(new Date(y, m - 1, d)), 'tasks', t);
     }
     return map;
-  }, [notes, by]);
+  }, [notes, by, withTasks]);
 
   const cells = useMemo(() => {
     const first = new Date(month);
