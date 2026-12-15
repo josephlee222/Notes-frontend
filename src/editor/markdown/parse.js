@@ -1,7 +1,7 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
+import remarkMath from '../../markdown/remarkMath';
 import remarkBreaks from 'remark-breaks';
 import { remarkLazyLines } from '../../markdown/lazyLines';
 import { UNSUPPORTED } from './errors';

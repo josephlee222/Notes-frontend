@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useState } from 'react';
+import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from './Picture';
 import Attachment from './Attachment';
@@ -13,6 +13,7 @@ import { Box } from '@mui/material';
 import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
+import { useWideMath, wideMathSx } from '../markdown/wideMath';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('./Mermaid'));
@@ -92,6 +93,8 @@ function Img({ src, alt, resizeTo, link, ...props }) {
 
 export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null }) {
   const ex = useExtras(children);
+  const rootRef = useRef(null);
+  useWideMath(rootRef, !!ex && typeof children === 'string' && children.includes('$'));
   // The renderers below keep the same identity between renders. If they were new functions every
   // time, React would throw away and rebuild every picture (and diagram) whenever the note
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
@@ -170,8 +173,10 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   }, [imageWidth, linkImages, toggles, cb]);
   return (
     <Box
+      ref={rootRef}
       className="markdown"
       sx={(t) => ({
+        ...wideMathSx,
         wordBreak: 'break-word',
         lineHeight: 1.65,
         '& .pic': { borderRadius: '8px', my: 1 },

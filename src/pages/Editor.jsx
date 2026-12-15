@@ -916,6 +916,7 @@ export default function Editor() {
               ))}
               <InputBase
                 inputRef={titleRef}
+                fullWidth
                 placeholder="Title"
                 value={title}
                 inputComponent={GrowTextarea}
