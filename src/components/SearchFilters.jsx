@@ -16,6 +16,7 @@ import { NOTE_COLORS, noteColor } from '../notes';
 import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { useModule } from '../modules/useModules';
 import { useResetOn } from '../useReset';
 
 const COLOR_LABELS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', grey: 'Grey', pink: 'Pink' };
@@ -106,6 +107,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
 
 export default function SearchFilters({ value, onChange, tree, labelColors, labelSort = 'az', count, onMenu, hideLabel }) {
   const theme = useTheme();
+  const reminders = useModule('reminders');
   const [menu, setMenu] = useState(null);
   const open = (kind) => (e) => {
     setMenu({ kind, el: e.currentTarget });
@@ -184,8 +186,8 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
           ['todo', 'Open tasks', <TaskAltRounded key="i" />],
           ['image', 'Image', <ImageOutlined key="i" />],
           ['files', 'Files', <AttachFileRounded key="i" sx={{ transform: 'rotate(45deg)' }} />],
-          ['reminder', 'Reminder', <AlarmOutlined key="i" />],
-        ].map(([k, label, icon]) => (
+          reminders && ['reminder', 'Reminder', <AlarmOutlined key="i" />],
+        ].filter(Boolean).map(([k, label, icon]) => (
           <Chip
             key={k}
             variant="outlined"

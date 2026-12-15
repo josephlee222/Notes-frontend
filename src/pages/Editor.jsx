@@ -46,7 +46,6 @@ import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
-import CommentsPanel from '../components/CommentsPanel';
 import { Avatar, AvatarGroup } from '@mui/material';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
@@ -100,6 +99,10 @@ import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
+import { lazyDialog } from '../lazyDialog';
+
+// The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
+const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
 // chosen in Settings it starts loading as soon as this page does.
@@ -211,6 +214,10 @@ export default function Editor() {
   const { user } = useAuth();
   const graphOn = moduleOn(user, 'graph');
   const templatesOn = moduleOn(user, 'templates');
+  const commentsOn = moduleOn(user, 'comments');
+  const remindersOn = moduleOn(user, 'reminders');
+  // Locked notes off stops locking new notes; a locked note can still be opened and unlocked (core).
+  const lockOn = moduleOn(user, 'lock');
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const selRef = useRef(null);
@@ -671,7 +678,8 @@ export default function Editor() {
 
   const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
-  const canComment = !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
+  const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
+  if (canComment) CommentsPanel.preload(); // cached after the first call
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -838,7 +846,7 @@ export default function Editor() {
               // Pin, colour, labels and reminder are each person's own, also on notes shared with them.
               ['color', 'Colour', <PaletteOutlined key="i" />],
               ['labels', 'Labels', <LabelOutlined key="i" />],
-              ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
+              remindersOn && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
               graphOn && !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
               templatesOn && !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
             ],
@@ -846,7 +854,7 @@ export default function Editor() {
             [!readOnly && !tooBig && !checklistMode && ['source', rich ? 'Edit Markdown source' : 'Rich text editing', rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
             [
               !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
-              isOwner && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+              isOwner && (lockOn || note.locked) && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
             ],
             [
               !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
@@ -883,7 +891,7 @@ export default function Editor() {
         </Menu>
 
         <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: readOnly ? 4 : 10 }}>
-          {(note.tags?.length > 0 || note.reminder_at || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
+          {(note.tags?.length > 0 || (remindersOn && note.reminder_at) || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
               {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
               {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
@@ -894,7 +902,7 @@ export default function Editor() {
               {(note.tags || []).map((t) => (
                 <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
-              {note.reminder_at && (
+              {remindersOn && note.reminder_at && (
                 <Chip
                   size="small"
                   icon={<AlarmOutlined />}
@@ -1117,9 +1125,9 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
-      <MountOnOpen open={dialog === 'comments' && !sideComments}>
+      <MountOnOpen open={commentsOn && dialog === 'comments' && !sideComments}>
       <CommentsPanel
-        open={dialog === 'comments' && !sideComments}
+        open={commentsOn && dialog === 'comments' && !sideComments}
         onClose={() => setDialog(null)}
         noteId={id}
         quote={commentQuote}
@@ -1193,7 +1201,7 @@ export default function Editor() {
       </Dialog>
     </Box>
       {/* On wide screens comments sit beside the note, so it stays readable and text can be quoted. */}
-      {sideComments && dialog === 'comments' && (
+      {commentsOn && sideComments && dialog === 'comments' && (
         <CommentsPanel
           inline
           open

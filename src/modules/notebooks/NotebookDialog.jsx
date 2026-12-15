@@ -4,10 +4,10 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
-import { Api } from '../api';
-import { useShell } from './shell';
-import { useOnline } from '../hooks';
-import { useAuth } from '../AuthContext';
+import { Api } from '../../api';
+import { useShell } from '../../components/shell';
+import { useOnline } from '../../hooks';
+import { useAuth } from '../../AuthContext';
 
 const slugify = (label) =>
   (label || '')

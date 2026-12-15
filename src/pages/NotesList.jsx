@@ -35,6 +35,7 @@ import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { useAuth } from '../AuthContext';
+import { moduleOn } from '../modules/state';
 import { toggleTask } from '../markdown/text';
 import { useBackToClose } from '../backstack';
 import { Api } from '../api';
@@ -42,7 +43,7 @@ import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
 // Bulk colour and labels, and publishing a label: fetched when first opened.
-const NotebookDialog = lazyDialog(() => import('../components/NotebookDialog'));
+const NotebookDialog = lazyDialog(() => import('../modules/notebooks/NotebookDialog'));
 const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((m) => ({ default: m.LabelsDialog })));
 const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((m) => ({ default: m.ColorDialog })));
 import { useLoad } from '../useReset';
@@ -74,7 +75,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const { rail } = useShell();
   const { user } = useAuth();
   const [menuEl, setMenuEl] = useState(null);
-  const reminders = view === 'reminders';
+  // A module's view is gone while the module is off: the list shows all notes instead.
+  const reminders = view === 'reminders' && moduleOn(user, 'reminders');
   const archiveView = view === 'archive';
   const sharedView = view === 'shared';
   const heading = tag || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
@@ -213,7 +215,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const allPinned = selecting && selNotes().every((n) => n.pinned);
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
-  const notebooks = useLoad(!!tag && online, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
+  const canPublish = moduleOn(user, 'notebooks');
+  const notebooks = useLoad(!!tag && online && canPublish, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
   const published = tag && online && notebooks.data && !notebooks.error ? notebooks.data.some((n) => labelKey(n.label) === labelKey(tag)) : null;
   const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
@@ -221,7 +224,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const publishLabel = published ? 'Public notebook' : 'Publish as notebook';
   const sortButton = (
     <>
-      {tag && !narrow && (
+      {tag && canPublish && !narrow && (
         <Tooltip title={publishLabel}>
           <IconButton color={published ? 'primary' : 'inherit'} aria-label={publishLabel} onClick={() => setNotebookOpen(true)}>
             <PublicOutlined />
@@ -229,8 +232,8 @@ export default function NotesList({ pane = false, activeId = null }) {
         </Tooltip>
       )}
       <NotebookDialog open={notebookOpen} onClose={() => setNotebookOpen(false)} label={tag} onChanged={refreshNotebooks} />
-      <Tooltip title={tag && narrow ? 'Sort and publish' : 'Sort'}>
-        <IconButton color="inherit" aria-label={tag && narrow ? 'Sort and publish' : 'Sort'} onClick={(e) => setSortEl(e.currentTarget)}>
+      <Tooltip title={tag && canPublish && narrow ? 'Sort and publish' : 'Sort'}>
+        <IconButton color="inherit" aria-label={tag && canPublish && narrow ? 'Sort and publish' : 'Sort'} onClick={(e) => setSortEl(e.currentTarget)}>
           <SortIcon />
         </IconButton>
       </Tooltip>
@@ -252,8 +255,8 @@ export default function NotesList({ pane = false, activeId = null }) {
             {label}
           </MenuItem>
         ))}
-        {tag && narrow && <Divider />}
-        {tag && narrow && (
+        {tag && canPublish && narrow && <Divider />}
+        {tag && canPublish && narrow && (
           <MenuItem
             onClick={() => {
               setSortEl(null);

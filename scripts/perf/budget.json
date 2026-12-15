@@ -5,7 +5,9 @@
   "editorGzipKB": 170,
   "modules": {
     "calendar": 6,
+    "comments": 6,
     "graph": 9,
+    "notebooks": 5,
     "tasks": 7,
     "templates": 6
   }

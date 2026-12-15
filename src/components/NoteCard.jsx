@@ -23,6 +23,7 @@ import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { cardParts, snippet } from './noteCardParts';
+import { useModule } from '../modules/useModules';
 
 const SWIPE_AT = 0.35;
 
@@ -83,6 +84,9 @@ const WRAP = {
  * card and a card only re-renders when its own note or state changes.
  */
 const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
+  // Comment counts and reminder chips belong to their modules.
+  const comments = useModule('comments');
+  const reminders = useModule('reminders');
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
   const openLo = (openLabel || '').toLowerCase();
   const cardLabels = (note.tags || [])
@@ -297,7 +301,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                 {files > 1 && files}
               </Box>
             )}
-            {note.comment_count > 0 && (
+            {comments && note.comment_count > 0 && (
               <Box component="span" aria-label={`${note.comment_count} comment${note.comment_count === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
                 <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />
                 {note.comment_count}
@@ -388,9 +392,9 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
               {note.permission === 'view' ? ' · view only' : ''}
             </Typography>
           )}
-          {(cardLabels.length > 0 || note.reminder_at) && (
+          {(cardLabels.length > 0 || (reminders && note.reminder_at)) && (
             <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 1 }}>
-              {note.reminder_at && (
+              {reminders && note.reminder_at && (
                 <Chip
                   size="small"
                   variant="outlined"

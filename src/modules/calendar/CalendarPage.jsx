@@ -55,6 +55,7 @@ export default function Calendar() {
 
   // Tasks' due dates show here only while the Tasks module is on.
   const withTasks = useModule('tasks');
+  const withReminders = useModule('reminders');
   const index = useMemo(() => {
     const map = new Map();
     const add = (k, kind, n) => {
@@ -64,7 +65,7 @@ export default function Calendar() {
     for (const n of notes || []) {
       if ((!n.title && !n.content && !n.encrypted) || n.archived) continue;
       if (n[by]) add(dayKey(new Date(n[by])), 'notes', n);
-      if (n.reminder_at) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
+      if (withReminders && n.reminder_at) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
     }
     // Tasks with a due date ("📅 2026-12-12") sit on that day.
     for (const t of withTasks ? collectTasks((notes || []).filter((n) => !n.archived)) : []) {
@@ -73,7 +74,7 @@ export default function Calendar() {
       add(dayKey(new Date(y, m - 1, d)), 'tasks', t);
     }
     return map;
-  }, [notes, by, withTasks]);
+  }, [notes, by, withTasks, withReminders]);
 
   const cells = useMemo(() => {
     const first = new Date(month);
@@ -102,7 +103,7 @@ export default function Calendar() {
   };
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const upcoming = (notes || [])
-    .filter((n) => n.reminder_at && !n.archived && new Date(n.reminder_at) >= today)
+    .filter((n) => withReminders && n.reminder_at && !n.archived && new Date(n.reminder_at) >= today)
     .sort((a, b) => a.reminder_at.localeCompare(b.reminder_at))
     .slice(0, 5);
 
