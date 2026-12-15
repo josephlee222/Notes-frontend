@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../AuthContext', () => ({ useAuth: () => null })); // keeps the account store (IndexedDB) out of the test
 import { allowedUploads, contentModules, uploadModule } from './content';
 
 const f = (type) => ({ type });
