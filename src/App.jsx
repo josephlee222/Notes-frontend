@@ -29,6 +29,8 @@ import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
 import { MODULE_ROUTES } from './modules';
+import { ModuleRoute } from './modules/ModuleRoute';
+import { moduleOn } from './modules/state';
 // Loaded on first use, and fetched ahead while the app is idle (see Shell).
 // The note page (with the Markdown renderer and the note dialogs) is the first page fetched once the
 // list is up, and straight away when the app opens on a note.
@@ -44,9 +46,7 @@ const LAZY_PAGES = [
   { Page: Settings, preload: 40 },
   { Page: Trash, preload: 50 },
   ...MODULE_ROUTES.filter((r) => r.Page),
-]
-  .sort((a, b) => a.preload - b.preload)
-  .map((p) => p.Page);
+].sort((a, b) => a.preload - b.preload);
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const SharedNote = lazy(() => import('./pages/SharedNote'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
@@ -186,11 +186,15 @@ function Shell({ themePref, setThemePref }) {
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
   const signedIn = !!user;
   const isAdmin = !!user?.is_admin;
+  const userRef = useLatest(user);
+  // Changes when a module is switched, so a page turned on is fetched ahead too (already fetched ones return at once).
+  const modulesKey = (user?.modules || []).filter((m) => m.enabled).map((m) => m.id).join();
   useEffect(() => {
     if (!signedIn) return;
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
     // One page per idle moment, most used first, so start-up work isn't delayed.
-    const pages = isAdmin ? [...LAZY_PAGES, AdminHub] : LAZY_PAGES;
+    // Pages of modules that are off aren't fetched until they are turned on.
+    const pages = [...LAZY_PAGES.filter((p) => moduleOn(userRef.current, p.module)).map((p) => p.Page), ...(isAdmin ? [AdminHub] : [])];
     let i = 0;
     let cancelled = false;
     const next = () => {
@@ -201,7 +205,7 @@ function Shell({ themePref, setThemePref }) {
     return () => {
       cancelled = true;
     };
-  }, [signedIn, isAdmin]);
+  }, [signedIn, isAdmin, modulesKey, userRef]);
   useLayoutEffect(() => {
     notifyLocationChanged(navType === 'POP');
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -341,8 +345,12 @@ function Shell({ themePref, setThemePref }) {
                           <Route path="/note/:id" element={<Editor />} />
                           <Route path="/admin" element={<AdminHub />} />
                           <Route path="/trash" element={<Trash />} />
-                          {MODULE_ROUTES.map(({ path, Page, redirect }) => (
-                            <Route key={path} path={path} element={Page ? <Page /> : <Navigate to={redirect} replace />} />
+                          {MODULE_ROUTES.map(({ path, Page, redirect, module }) => (
+                            <Route
+                              key={path}
+                              path={path}
+                              element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
+                            />
                           ))}
                           <Route path="/new" element={<NewNote />} />
                           <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />

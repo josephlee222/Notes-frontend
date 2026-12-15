@@ -4,8 +4,24 @@ A module is a feature with its own folder here: `tasks/`, `graph/`, `calendar/` 
 `manifest.js` says what the feature adds to the app; the registry (`index.js`) collects every
 manifest, and the rail, menu and router read from the registry instead of listing features themselves.
 
-Today every module is on for everyone. Later phases of the modules plan add per-user and admin
-switches, editor features, settings pages and more slots; the manifest grows with them.
+Some modules can be switched off: the server lists them (`app/modules.py` in the backend) and sends
+each one's state with the account as `user.modules` (`[{ id, enabled, locked, reason }]`). The admin
+sets a policy per module (Admin › Features: off, available, on, always on) and people choose within it
+(Settings › Features). A module the server doesn't list is on for everyone. Later phases make more
+modules switchable and add editor features, settings pages and more slots; the manifest grows with them.
+
+## When a module is off
+
+- Its rail and menu items are gone (`navItemsFor`), its routes show a "turned off" page
+  (`ModuleRoute.jsx`, `ModuleOff.jsx`) and its pages aren't fetched ahead.
+- Anything outside the module that belongs to it checks `useModule(id)` or `moduleOn(user, id)`
+  (`state.js`): the note menu's "Show in graph" and "Save as template", the template starter, the
+  calendar's tasks, the marketplace's Browse tab.
+- Nothing is deleted. The server refuses the module's API (403, `code: "module_disabled"`), which makes
+  the app refresh the account, and hides its tools from AI apps.
+- Switching is instant (`useModuleSwitch`): the list changes at once with the server's rules
+  (`applySwitch`: on brings what it requires, off takes what requires it), then the server's answer
+  replaces it.
 
 ## Adding a module
 
@@ -36,6 +52,7 @@ switches, editor features, settings pages and more slots; the manifest grows wit
 | `id` | Same as the folder name. Lower case, digits and dashes. |
 | `version` | Semver, `1.0.0` by default. |
 | `name`, `summary` | What people will see when they turn the module on or off. |
+| `Icon` | The module's icon in Settings › Features and Admin › Features (else its first nav item's). |
 | `category` | `organise`, `explore`, `together`, `content` or `ai` (see `CATEGORIES`). |
 | `requires` | Modules it can't work without. |
 | `enhances` | Modules it adds more to when they are on (Calendar shows Tasks' due dates). |

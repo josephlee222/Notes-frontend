@@ -5,6 +5,7 @@ export default defineModule({
   id: 'templates',
   name: 'Templates',
   summary: 'Start new notes from notes you saved as templates',
+  Icon: DashboardCustomizeOutlined,
   category: 'organise',
   nav: [
     // The marketplace is a tab of this page, so its old address keeps Templates highlighted.

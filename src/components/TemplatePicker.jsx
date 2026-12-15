@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { BUILT_IN_TEMPLATES } from '../templates';
 import { noteColor } from '../notes';
+import { useModule } from '../modules/useModules';
 import Markdown from './Markdown';
 
 export function TemplateCard({ t, onClick }) {
@@ -39,6 +40,7 @@ export function TemplateCard({ t, onClick }) {
 }
 
 export default function TemplatePicker({ open, onClose, onPick }) {
+  const market = useModule('marketplace');
   const mine = (useNotes({ templates: true }) || []).filter((t) => t.title || t.content);
   const nav = useNavigate();
   const full = useMediaQuery('(max-width:599px)');
@@ -71,9 +73,11 @@ export default function TemplatePicker({ open, onClose, onPick }) {
             <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
               Start from a template
             </Typography>
-            <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
-              Browse
-            </Button>
+            {market && (
+              <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
+                Browse
+              </Button>
+            )}
           </Toolbar>
         </AppBar>
       ) : (
@@ -85,9 +89,11 @@ export default function TemplatePicker({ open, onClose, onPick }) {
       </Box>
       {!full && (
         <DialogActions>
-          <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse} sx={{ mr: 'auto' }}>
-            Browse marketplace
-          </Button>
+          {market && (
+            <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse} sx={{ mr: 'auto' }}>
+              Browse marketplace
+            </Button>
+          )}
           <Button color="inherit" onClick={onClose}>
             Close
           </Button>

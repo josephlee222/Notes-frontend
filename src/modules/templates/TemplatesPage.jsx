@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppBar, Portal, Tab, Tabs } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import Marketplace from './Marketplace';
+import { useModule } from '../useModules';
 import Markdown from '../../components/Markdown';
 import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Fab, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
@@ -21,7 +22,9 @@ import Page from '../../components/Page';
 export default function Templates() {
   const templates = useNotes({ templates: true });
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'browse' ? 'browse' : 'mine';
+  // The Browse tab and publishing belong to the marketplace module (which needs this one).
+  const market = useModule('marketplace');
+  const tab = market && params.get('tab') === 'browse' ? 'browse' : 'mine';
   const theme = useTheme();
   const { toast } = useShell();
   const [pub, setPub] = useState(null);
@@ -42,12 +45,12 @@ export default function Templates() {
       header={
         <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
           <TopBar title="Templates" />
-          <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
+          {market && <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
             <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
               <Tab value="mine" label="Mine" />
               <Tab value="browse" label="Browse" />
             </Tabs>
-          </AppBar>
+          </AppBar>}
         </Box>
       }
     >
@@ -88,7 +91,7 @@ export default function Templates() {
                     </Box>
                   </CardContent>
                 </CardActionArea>
-                <CardActions sx={{ pt: 0, justifyContent: 'flex-end' }}>
+                {market && <CardActions sx={{ pt: 0, justifyContent: 'flex-end' }}>
                   <Button
                     size="small"
                     color="inherit"
@@ -100,7 +103,7 @@ export default function Templates() {
                   >
                     Publish
                   </Button>
-                </CardActions>
+                </CardActions>}
               </Card>
             ))}
         </Stack>

@@ -113,9 +113,18 @@ html[data-vt='panel']::view-transition-old(labels-panel) { animation: var(--dur-
 .anim-pop-in { animation: var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-pop-in; }
 .anim-drop-in { animation: var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-drop-in; }
 
+/* Rail destinations added or removed while the rail is on screen (a module switched in Settings, or
+   the rail picker): they grow from nothing and shrink away, so the others slide instead of jumping.
+   --rail-gap is the rail's gap, closed up along with the item. */
+@keyframes rail-grow { from { max-height: 0; margin-bottom: calc(-1 * var(--rail-gap, 0px)); opacity: 0; scale: 0.6; } to { max-height: 72px; } }
+@keyframes rail-shrink { from { max-height: 72px; } to { max-height: 0; margin-bottom: calc(-1 * var(--rail-gap, 0px)); opacity: 0; scale: 0.6; } }
+.rail-enter { overflow: hidden; animation: var(--dur-medium2) var(--ease-emphasized-decelerate) backwards rail-grow; }
+.rail-leave { overflow: hidden; pointer-events: none; animation: var(--dur-short4) var(--ease-emphasized-accelerate) forwards rail-shrink; }
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
-  .anim-pop-enter, .anim-fade-in, .anim-rise-in, .anim-pop-in, .anim-drop-in { animation: none !important; }
+  .anim-pop-enter, .anim-fade-in, .anim-rise-in, .anim-pop-in, .anim-drop-in, .rail-enter { animation: none !important; }
+  .rail-leave { display: none; }
 }

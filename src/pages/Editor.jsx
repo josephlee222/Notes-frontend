@@ -65,6 +65,7 @@ import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { encryptNote, getDek, hasPin, lockWord } from '../lock';
 import { useAuth } from '../AuthContext';
+import { moduleOn } from '../modules/state';
 import { useNotes, useOnline } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
@@ -208,6 +209,8 @@ export default function Editor() {
   const [dialog, setDialog] = useState(loc.state?.openDialog || null);
   const theme = useTheme();
   const { user } = useAuth();
+  const graphOn = moduleOn(user, 'graph');
+  const templatesOn = moduleOn(user, 'templates');
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const selRef = useRef(null);
@@ -836,8 +839,8 @@ export default function Editor() {
               ['color', 'Colour', <PaletteOutlined key="i" />],
               ['labels', 'Labels', <LabelOutlined key="i" />],
               ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
-              !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
-              !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
+              graphOn && !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
+              templatesOn && !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
             ],
             [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
             [!readOnly && !tooBig && !checklistMode && ['source', rich ? 'Edit Markdown source' : 'Rich text editing', rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
@@ -932,7 +935,7 @@ export default function Editor() {
                 inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next', minRows: 1 }}
               />
               </Box>
-              {!title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
+              {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               {checklistMode ? (
                 <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : rich ? (

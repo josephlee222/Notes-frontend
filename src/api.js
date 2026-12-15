@@ -96,12 +96,17 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
         429,
       );
     }
+    // A feature module was turned off (by an admin, or on another device): refresh the account so the app hides it.
+    if (res.status === 403 && data?.code === 'module_disabled') window.dispatchEvent(new Event(MODULES_STALE));
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
   }
   // A password change or "sign out other devices" returns a fresh token for this device.
   if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
   return data;
 }
+
+/** Fired when the server says a module is off, so AuthContext refreshes the user's module list. */
+export const MODULES_STALE = 'notes:modules-stale';
 
 export const Api = {
   config: () => api('/api/config', { auth: false }),
@@ -156,6 +161,10 @@ export const Api = {
   unpublish: (id) => api(`/api/marketplace/${id}`, { method: 'DELETE' }),
   install: (id) => api(`/api/marketplace/${id}/install`, { method: 'POST' }),
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
+  modules: () => api('/api/modules'),
+  setModule: (id, enabled) => api(`/api/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { enabled } }),
+  adminModules: () => api('/api/admin/modules'),
+  setModulePolicy: (id, policy) => api(`/api/admin/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { policy } }),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.
