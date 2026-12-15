@@ -107,6 +107,8 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
 
 /** Fired when the server says a module is off, so AuthContext refreshes the user's module list. */
 export const MODULES_STALE = 'notes:modules-stale';
+// "Allow AI apps" is the AI apps module: after changing it (or connecting, which turns it on), refresh the list.
+const modulesChanged = (r) => (window.dispatchEvent(new Event(MODULES_STALE)), r);
 
 export const Api = {
   config: () => api('/api/config', { auth: false }),
@@ -217,14 +219,14 @@ export const Api = {
   oauthRequest: (request) => api(`/api/oauth/request?request=${encodeURIComponent(request)}`),
   oauthConsent: (body) => api('/api/oauth/consent', { method: 'POST', body }),
   aiSettings: () => api('/api/mcp/settings'),
-  setAiEnabled: (enabled) => api('/api/mcp/settings', { method: 'PUT', body: { enabled } }),
+  setAiEnabled: (enabled) => api('/api/mcp/settings', { method: 'PUT', body: { enabled } }).then(modulesChanged),
   setAiCards: (views_enabled) => api('/api/mcp/settings', { method: 'PUT', body: { views_enabled } }),
   aiApps: () => api('/api/mcp/apps'),
   aiActivity: (grantId) => api(`/api/mcp/grants/${grantId}/activity`),
   disconnectAi: (grantId) => api(`/api/mcp/grants/${grantId}`, { method: 'DELETE' }),
   updateAiGrant: (grantId, body) => api(`/api/mcp/grants/${grantId}`, { method: 'PATCH', body }),
   aiTokens: () => api('/api/mcp/tokens'),
-  createAiToken: (body) => api('/api/mcp/tokens', { method: 'POST', body }),
+  createAiToken: (body) => api('/api/mcp/tokens', { method: 'POST', body }).then(modulesChanged),
   adminMcp: () => api('/api/admin/mcp'),
   setAdminMcp: (enabled) => api('/api/admin/mcp', { method: 'PUT', body: { enabled } }),
   setAdminCards: (cards_mode) => api('/api/admin/mcp', { method: 'PUT', body: { cards_mode } }),

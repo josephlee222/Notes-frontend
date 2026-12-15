@@ -60,7 +60,7 @@ import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
 import FeatureSettings from '../modules/FeatureSettings';
-import { moduleOn } from '../modules/state';
+import { moduleOn, moduleState } from '../modules/state';
 import { featuresSummary } from '../modules/features';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { lazyDialog } from '../lazyDialog';
@@ -327,7 +327,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Header>Sharing</Header>
           {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />}
 
-          <Row
+          {moduleState(user, 'ai')?.reason !== 'admin_off' && <Row
             icon={<SmartToyOutlined />}
             primary="AI apps"
             secondary={
@@ -336,7 +336,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
                 : 'Off · let Claude and other AI apps use your notes'
             }
             onClick={() => setPage('ai')}
-          />
+          />}
 
           <Header>Security</Header>
           {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? `${lockKind(user) === 'passphrase' ? 'Passphrase' : 'PIN'} set · locked notes are encrypted` : 'Set a PIN or passphrase to lock and encrypt notes'} onClick={() => setPage('lock')} />}

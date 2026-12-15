@@ -27,6 +27,12 @@ modules switchable and add editor features, settings pages and more slots; the m
   a diagram as its code, a file or a recording as a plain link. Its insert actions go, and uploads of
   its kind of file are stopped with a message (`allowedUploads`), as the server would refuse them.
   Drawings are pictures, so they keep showing. Settings › Features shows the manifest's `offText`.
+- Live editing follows the note's owner: on your own notes the app doesn't start a live session while it
+  is off, and on someone else's note the server refuses it (403, or a 4403 close) when its owner has it
+  off. The session then ends and edits merge through ordinary sync, so nothing is lost.
+- AI apps is the "Allow AI apps" switch in Settings › AI apps (the same setting on the server). Changing
+  it there, or creating an access token, refreshes the module list. Its row in Settings goes when the
+  admin turns AI apps off.
 - A module's bigger parts load on demand from its folder (`comments/CommentsPanel.jsx`,
   `notebooks/NotebookDialog.jsx`, `notebooks/NotebooksSettings.jsx`), so they are counted in its budget.
 - Nothing is deleted. The server refuses the module's API (403, `code: "module_disabled"`), which makes

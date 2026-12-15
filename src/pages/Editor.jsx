@@ -349,7 +349,9 @@ export default function Editor() {
   const shared = !!note && (note.collaborator_count > 0 || !isOwner);
 
   // Live editing: everyone with the note open types into one shared document and sees each other's cursors.
-  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted;
+  // A note's live editing follows its owner's Live editing switch: the server refuses it on notes whose owner
+  // turned it off, and the session then ends and edits merge through ordinary sync.
+  const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && (!isOwner || moduleOn(user, 'live'));
   const { editors, titleCursors, contentCursors } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, richEd }, userId: user?.id });
 
   const toggleArchive = async () => {
