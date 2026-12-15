@@ -14,6 +14,7 @@ import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
 import { LinkClicks } from './plugins/links';
+import { useWideMath } from '../markdown/wideMath';
 
 const NO_CONTEXT = {};
 
@@ -252,10 +253,12 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
   // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
   // large style sheet, only when something it shows changes.
+  const boxRef = useRef(null);
+  useWideMath(boxRef);
   const body = useMemo(
     () => (
       <NoteViewContext.Provider value={context}>
-        <Box sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
+        <Box ref={boxRef} sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
           <EditorContent editor={editor} />
         </Box>
       </NoteViewContext.Provider>

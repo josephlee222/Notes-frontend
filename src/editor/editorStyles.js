@@ -1,9 +1,12 @@
+import { wideMathSx } from '../markdown/wideMath';
+
 // Looks of the WYSIWYG editor's content, matching the note preview (components/Markdown.jsx).
 export const editorSx = (t) => {
   const dark = t.palette.mode === 'dark';
   const accent = dark ? t.palette.primary.light : t.palette.primary.dark;
   const chip = { borderRadius: '8px', px: '6px', mx: '1px', fontSize: '0.88em', whiteSpace: 'nowrap', cursor: 'pointer' };
   return {
+    ...wideMathSx,
     '& .wysiwyg': {
       outline: 'none',
       minHeight: '40vh',
