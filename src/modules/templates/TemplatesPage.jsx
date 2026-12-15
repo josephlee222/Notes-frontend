@@ -2,21 +2,21 @@ import { useState } from 'react';
 import { AppBar, Portal, Tab, Tabs } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import Marketplace from './Marketplace';
-import Markdown from '../components/Markdown';
+import Markdown from '../../components/Markdown';
 import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Fab, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
-import { Api } from '../api';
-import { useShell } from '../components/shell';
-import { CATEGORIES } from '../templateCategories';
+import { Api } from '../../api';
+import { useShell } from '../../components/shell';
+import { CATEGORIES } from '../../templateCategories';
 import { useTheme } from '@mui/material/styles';
 import Add from '@mui/icons-material/Add';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 
-import TopBar from '../components/TopBar';
-import { useNotes } from '../hooks';
-import { createNote, noteColor } from '../notes';
-import { noteVtProps, useMotionNav } from '../motion';
-import Page from '../components/Page';
+import TopBar from '../../components/TopBar';
+import { useNotes } from '../../hooks';
+import { createNote, noteColor } from '../../notes';
+import { noteVtProps, useMotionNav } from '../../motion';
+import Page from '../../components/Page';
 
 export default function Templates() {
   const templates = useNotes({ templates: true });

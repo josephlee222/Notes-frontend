@@ -33,11 +33,18 @@ const rows = [
   ['Offline precache', precacheBytes, budget.precacheKB, `${precache.length} files`],
   ['Note editor chunk (gzip)', editorJs, budget.editorGzipKB, `${editorChunk.length} file`],
 ];
+// Each module's own code (src/modules/<id>/), from the list the build writes. Budgets are per module in
+// budget.json (`modules`); a module without one is reported but not checked.
+const moduleChunks = fs.existsSync(path.join(dist, 'module-chunks.json')) ? JSON.parse(read('module-chunks.json')) : {};
+for (const [id, files] of Object.entries(moduleChunks).sort()) {
+  rows.push([`Module ${id} (gzip)`, files.reduce((s, f) => s + gz(f), 0), budget.modules?.[id], `${files.length} file${files.length === 1 ? '' : 's'}`]);
+}
+
 let over = 0;
 for (const [label, bytes, limit, note] of rows) {
   const bad = limit != null && kb(bytes) > limit;
   over += bad;
-  console.log(`${bad ? '✗' : '✓'} ${label.padEnd(28)} ${String(kb(bytes)).padStart(6)} KB  (budget ${limit} KB, ${note})`);
+  console.log(`${bad ? '✗' : '✓'} ${label.padEnd(28)} ${String(kb(bytes)).padStart(6)} KB  (${limit == null ? 'no budget' : `budget ${limit} KB`}, ${note})`);
 }
 if (process.argv.includes('--files')) {
   console.log('\nStart-up files:');

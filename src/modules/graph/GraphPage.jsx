@@ -10,14 +10,14 @@ import SearchRounded from '@mui/icons-material/SearchRounded';
 import Close from '@mui/icons-material/Close';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useSearchParams } from 'react-router-dom';
-import TopBar from '../components/TopBar';
-import { useNotes } from '../hooks';
-import { buildGraph, nodeRadius, simulation } from '../graph';
-import { noteColor } from '../notes';
-import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../motion';
-import { useBackToClose } from '../backstack';
-import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../labels';
-import { useResetOn } from '../useReset';
+import TopBar from '../../components/TopBar';
+import { useNotes } from '../../hooks';
+import { buildGraph, nodeRadius, simulation } from '../../graph';
+import { noteColor } from '../../notes';
+import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../../motion';
+import { useBackToClose } from '../../backstack';
+import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../../labels';
+import { useResetOn } from '../../useReset';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
