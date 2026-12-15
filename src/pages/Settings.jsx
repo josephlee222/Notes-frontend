@@ -25,8 +25,6 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
-import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
-import NotebookDialog from '../components/NotebookDialog';
 import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
 import PhotoSizeSelectLargeOutlined from '@mui/icons-material/PhotoSizeSelectLargeOutlined';
 import FormatColorTextOutlined from '@mui/icons-material/FormatColorTextOutlined';
@@ -62,9 +60,13 @@ import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
 import FeatureSettings from '../modules/FeatureSettings';
+import { moduleOn } from '../modules/state';
 import { featuresSummary } from '../modules/features';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { useLoad } from '../useReset';
+import { lazyDialog } from '../lazyDialog';
+
+// The Public notebooks module's settings page is its own chunk, fetched when opened.
+const PublicNotebooks = lazyDialog(() => import('../modules/notebooks/NotebooksSettings'));
 
 function Header({ children }) {
   return (
@@ -85,41 +87,6 @@ function Row({ icon, primary, secondary, onClick, end, disabled }) {
 }
 
 // A settings sub-page: full screen on phones, a dialog on larger screens.
-function PublicNotebooks({ open, user, online }) {
-  const [edit, setEdit] = useState(null);
-  const loaded = useLoad(open && online, () => Api.notebooks().then((r) => r.notebooks || []), []);
-  const list = loaded.data || null;
-  const error = open && !online ? 'Connect to the internet to see your notebooks.' : loaded.error;
-  const load = loaded.reload;
-  const page = `${location.origin}/u/${user?.username}`;
-  return (
-    <Stack spacing={1.5} sx={{ pt: 1 }}>
-      <Typography variant="body2" color="text.secondary">
-        To publish a label, open it from the menu and tap the globe button. Your public page lists every notebook:{' '}
-        <a href={page} target="_blank" rel="noopener" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>
-          {page.replace(/^https?:\/\//, '')}
-        </a>
-      </Typography>
-      {error && <Typography color="text.secondary">{error}</Typography>}
-      {list && !list.length && <Typography color="text.secondary">You haven't published any notebooks yet.</Typography>}
-      {list && list.length > 0 && (
-        <List sx={{ mx: -3 }}>
-          {list.map((nb) => (
-            <Row
-              key={nb.id}
-              icon={<MenuBookOutlined />}
-              primary={nb.title || nb.label}
-              secondary={`${nb.label.split('/').join(' › ')} · ${nb.note_count} note${nb.note_count === 1 ? '' : 's'}`}
-              onClick={() => setEdit(nb)}
-            />
-          ))}
-        </List>
-      )}
-      <NotebookDialog open={!!edit} notebook={edit} onClose={() => setEdit(null)} onChanged={load} />
-    </Stack>
-  );
-}
-
 function SubPage({ open, title, onClose, children, actions, small }) {
   const phone = useMediaQuery('(max-width:599px)');
   const full = phone && !small;
@@ -342,7 +309,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             onClick={() => setShrinkPhotos(!shrinkPhotos)}
             end={<Switch edge="end" checked={!!shrinkPhotos} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Make photos smaller before uploading' } }} />}
           />
-          <Row
+          {moduleOn(user, 'reminders') && <Row
             icon={<NotificationsActiveOutlined />}
             primary="Reminder notifications"
             secondary={
@@ -355,10 +322,10 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             disabled={push === 'unsupported' || push === 'denied' || !online}
             onClick={() => togglePush(push !== 'subscribed')}
             end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': 'Reminder notifications' } }} />}
-          />
+          />}
 
           <Header>Sharing</Header>
-          <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />
+          {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />}
 
           <Row
             icon={<SmartToyOutlined />}
@@ -372,7 +339,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />
 
           <Header>Security</Header>
-          <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? `${lockKind(user) === 'passphrase' ? 'Passphrase' : 'PIN'} set · locked notes are encrypted` : 'Set a PIN or passphrase to lock and encrypt notes'} onClick={() => setPage('lock')} />
+          {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? `${lockKind(user) === 'passphrase' ? 'Passphrase' : 'PIN'} set · locked notes are encrypted` : 'Set a PIN or passphrase to lock and encrypt notes'} onClick={() => setPage('lock')} />}
 
           <Header>Storage and data</Header>
           <ListItem sx={{ py: 1.25, px: 2 }}>

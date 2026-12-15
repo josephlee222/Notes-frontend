@@ -1,5 +1,5 @@
 // Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
-import { colorFor, initials } from '../people';
+import { colorFor, initials } from '../../people';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, Drawer, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
@@ -13,14 +13,14 @@ import ReplayRounded from '@mui/icons-material/ReplayRounded';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
-import { Api } from '../api';
-import { useOnline } from '../hooks';
-import { useShell } from './shell';
-import { useBackToClose } from '../backstack';
-import { dateTime, dateOnly } from '../format';
-import { chevronTransition } from '../motion';
-import { personColor } from '../people';
-import { useResetOn } from '../useReset';
+import { Api } from '../../api';
+import { useOnline } from '../../hooks';
+import { useShell } from '../../components/shell';
+import { useBackToClose } from '../../backstack';
+import { dateTime, dateOnly } from '../../format';
+import { chevronTransition } from '../../motion';
+import { personColor } from '../../people';
+import { useResetOn } from '../../useReset';
 
 const POLL_MS = 10000;
 

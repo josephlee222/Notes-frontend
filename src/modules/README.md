@@ -15,8 +15,14 @@ modules switchable and add editor features, settings pages and more slots; the m
 - Its rail and menu items are gone (`navItemsFor`), its routes show a "turned off" page
   (`ModuleRoute.jsx`, `ModuleOff.jsx`) and its pages aren't fetched ahead.
 - Anything outside the module that belongs to it checks `useModule(id)` or `moduleOn(user, id)`
-  (`state.js`): the note menu's "Show in graph" and "Save as template", the template starter, the
-  calendar's tasks, the marketplace's Browse tab.
+  (`state.js`): the note menu's "Show in graph", "Save as template", "Remind me" and "Lock note", the
+  template starter, the Comments button and panel, reminder chips on cards and notes, the Reminder
+  filter and view, the publish button on labels, Settings rows (reminder notifications, public
+  notebooks, note lock), the calendar's tasks and reminders, the marketplace's Browse tab.
+- Locked notes off only stops locking new notes: a locked note still opens and can be unlocked, and
+  the Note lock settings stay while a PIN or passphrase is set.
+- A module's bigger parts load on demand from its folder (`comments/CommentsPanel.jsx`,
+  `notebooks/NotebookDialog.jsx`, `notebooks/NotebooksSettings.jsx`), so they are counted in its budget.
 - Nothing is deleted. The server refuses the module's API (403, `code: "module_disabled"`), which makes
   the app refresh the account, and hides its tools from AI apps.
 - Switching is instant (`useModuleSwitch`): the list changes at once with the server's rules
