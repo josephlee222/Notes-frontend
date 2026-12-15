@@ -10,7 +10,8 @@ npm run build
 npm run size              # add -- --files to list the start-up files by size
 ```
 
-Fails when the start-up download, the offline precache or a module's own code (`modules` in
+Fails when the start-up download, the offline precache (core only: module files are cached per person
+by `src/modules/warm.js`) or a module's own code (`modules` in
 `budget.json`, from the `module-chunks.json` the build writes; see `src/modules/README.md`) grows past
 `budget.json`. When it fails, load
 the new code on demand (`src/lazyPage.jsx` for pages, a dynamic `import()` for libraries) or, if the

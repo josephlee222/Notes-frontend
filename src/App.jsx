@@ -31,6 +31,7 @@ import { lazyPage } from './lazyPage';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
 import { moduleOn } from './modules/state';
+import { warmModules } from './modules/warm';
 // Loaded on first use, and fetched ahead while the app is idle (see Shell).
 // The note page (with the Markdown renderer and the note dialogs) is the first page fetched once the
 // list is up, and straight away when the app opens on a note.
@@ -197,13 +198,17 @@ function Shell({ themePref, setThemePref }) {
     const pages = [...LAZY_PAGES.filter((p) => moduleOn(userRef.current, p.module)).map((p) => p.Page), ...(isAdmin ? [AdminHub] : [])];
     let i = 0;
     let cancelled = false;
+    let stopWarm = null;
     const next = () => {
-      if (cancelled || i >= pages.length) return;
-      pages[i++].preload().catch(() => {}).finally(() => idle(next));
+      if (cancelled) return;
+      // Then the files of every module that is on (libraries, styles and fonts too), for offline use.
+      if (i >= pages.length) stopWarm = warmModules((id) => moduleOn(userRef.current, id));
+      else pages[i++].preload().catch(() => {}).finally(() => idle(next));
     };
     idle(next);
     return () => {
       cancelled = true;
+      stopWarm?.();
     };
   }, [signedIn, isAdmin, modulesKey, userRef]);
   useLayoutEffect(() => {
