@@ -87,7 +87,7 @@ export default function NavRail({ onMenu, menuOpen }) {
   );
   const dest = (d) => {
     const isLabels = d.id === 'labels';
-    const on = isLabels ? labels || inLabel : !(labels && !dock) && isHere(loc, d.to);
+    const on = isLabels ? labels || inLabel : !(labels && !dock) && isHere(loc, d);
     const count = d.count === 'trash' ? trashCount : 0;
     const button = (
       <ButtonBase
@@ -95,7 +95,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         onClick={() => {
           if (isLabels) return setLabels(!labels);
           if (!dock) setLabels(false);
-          if (!isHere(loc, d.to)) navTransition('fade', () => nav(d.to));
+          if (!isHere(loc, d)) navTransition('fade', () => nav(d.to));
         }}
         aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}

@@ -1,12 +1,7 @@
 import { createElement } from 'react';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
-import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
-import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
-import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutlined';
-import HubOutlined from '@mui/icons-material/HubOutlined';
-import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
@@ -16,25 +11,25 @@ import { useLocation } from 'react-router-dom';
 import { SPLIT_QUERY, useMotionNav } from '../motion';
 import { useMediaQuery } from '@mui/material';
 import { addLabel, createNote, labelKey } from '../notes';
+import { MODULE_NAV } from '../modules';
 
 // Every place you can go, in one list. The rail, the expanded menu and the phone menu all read
-// from here, so a new page is one entry. `group` places it in the menu: 'main' at the top, then the
+// from here. Core places are listed below; modules (src/modules/) add theirs in their manifest.
+// `order` sets the place in the list. `group` places it in the menu: 'main' at the top, then the
 // labels tree, then 'more' and 'app'. `short` is the rail caption when the full label is too long.
+// `also` lists other paths that count as this place, and `prefix` makes every path under `to` count.
 // The Labels entry has no route: on the rail it opens the labels panel, in the menu it is the tree.
-export const NAV_ITEMS = [
-  { id: 'notes', to: '/', label: 'Notes', Icon: NotesOutlined, group: 'main' },
-  { id: 'reminders', to: '/?view=reminders', label: 'Reminders', Icon: AlarmOutlined, group: 'main' },
-  { id: 'tasks', to: '/tasks', label: 'Tasks', Icon: TaskAltRounded, group: 'main' },
-  { id: 'calendar', to: '/calendar', label: 'Calendar', Icon: CalendarMonthOutlined, group: 'main' },
-  { id: 'labels', to: null, label: 'Labels', Icon: LabelOutlined, group: 'labels' },
-  { id: 'shared', to: '/?view=shared', label: 'Shared with me', short: 'Shared', Icon: PeopleOutline, group: 'more' },
-  { id: 'graph', to: '/graph', label: 'Graph', Icon: HubOutlined, group: 'more' },
-  { id: 'templates', to: '/templates', label: 'Templates', Icon: DashboardCustomizeOutlined, group: 'more' },
-  { id: 'archive', to: '/?view=archive', label: 'Archive', Icon: ArchiveOutlined, group: 'more' },
-  { id: 'trash', to: '/trash', label: 'Trash', Icon: DeleteOutlined, group: 'more', count: 'trash' },
-  { id: 'admin', to: '/admin', label: 'Admin', Icon: AdminPanelSettingsOutlined, group: 'app', admin: true },
-  { id: 'settings', to: '/settings', label: 'Settings', Icon: SettingsOutlined, group: 'app' },
+const CORE_NAV = [
+  { id: 'notes', to: '/', label: 'Notes', Icon: NotesOutlined, group: 'main', order: 10 },
+  { id: 'labels', to: null, label: 'Labels', Icon: LabelOutlined, group: 'labels', order: 50 },
+  { id: 'shared', to: '/?view=shared', label: 'Shared with me', short: 'Shared', Icon: PeopleOutline, group: 'more', order: 60 },
+  { id: 'archive', to: '/?view=archive', label: 'Archive', Icon: ArchiveOutlined, group: 'more', order: 90 },
+  { id: 'trash', to: '/trash', label: 'Trash', Icon: DeleteOutlined, group: 'more', order: 100, count: 'trash' },
+  { id: 'admin', to: '/admin', prefix: true, label: 'Admin', Icon: AdminPanelSettingsOutlined, group: 'app', order: 110, admin: true },
+  { id: 'settings', to: '/settings', label: 'Settings', Icon: SettingsOutlined, group: 'app', order: 120 },
 ];
+
+export const NAV_ITEMS = [...CORE_NAV, ...MODULE_NAV].sort((a, b) => a.order - b.order);
 
 export const navIcon = (item) => createElement(item.Icon);
 
@@ -58,12 +53,14 @@ export function useRailItems(user) {
 /** One line for Settings: what the rail shows now. */
 export const railSummary = (items) => items.map((i) => i.short || i.label).join(', ');
 
-export function isHere(loc, to) {
-  if (!to) return false;
-  const [path, query = ''] = to.split('?');
+/** Whether `item` (a nav item) is the place the app is showing now. */
+export function isHere(loc, item) {
+  if (!item.to) return false;
+  const [path, query = ''] = item.to.split('?');
   // An open note (two-pane layout) keeps the list it was opened from highlighted.
   const pathname = loc.pathname.startsWith('/note/') ? '/' : loc.pathname;
-  if (path !== pathname && !(path === '/admin' && pathname.startsWith('/admin')) && !(path === '/templates' && pathname === '/marketplace')) return false;
+  const samePath = path === pathname || item.also?.includes(pathname) || (item.prefix && pathname.startsWith(`${path}/`));
+  if (!samePath) return false;
   const want = new URLSearchParams(query);
   const have = new URLSearchParams(loc.search);
   for (const k of ['view', 'tag']) {

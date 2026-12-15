@@ -66,7 +66,7 @@ export default function NavMenu({ open, onClose, rail }) {
     return (
       <ListItemButton
         key={i.id}
-        selected={isHere(loc, i.to)}
+        selected={isHere(loc, i)}
         onClick={() => go(i.to)}
         sx={{
           minHeight: 48,

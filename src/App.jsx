@@ -28,6 +28,7 @@ import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
+import { MODULE_ROUTES } from './modules';
 // Loaded on first use, and fetched ahead while the app is idle (see Shell).
 // The note page (with the Markdown renderer and the note dialogs) is the first page fetched once the
 // list is up, and straight away when the app opens on a note.
@@ -36,11 +37,16 @@ if (location.pathname.startsWith('/note/')) Editor.preload().catch(() => {});
 const AdminHub = lazyPage(() => import('./pages/AdminHub'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Trash = lazyPage(() => import('./pages/Trash'));
-const Templates = lazyPage(() => import('./pages/Templates'));
-const Calendar = lazyPage(() => import('./pages/Calendar'));
-const Tasks = lazyPage(() => import('./pages/Tasks'));
-const Graph = lazyPage(() => import('./pages/Graph'));
-const LAZY_PAGES = [Editor, Tasks, Calendar, Settings, Trash, Templates, Graph];
+// Pages fetched ahead while the app is idle, most used first: core pages plus every module page
+// (src/modules/), ordered by `preload`.
+const LAZY_PAGES = [
+  { Page: Editor, preload: 10 },
+  { Page: Settings, preload: 40 },
+  { Page: Trash, preload: 50 },
+  ...MODULE_ROUTES.filter((r) => r.Page),
+]
+  .sort((a, b) => a.preload - b.preload)
+  .map((p) => p.Page);
 const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
 const SharedNote = lazy(() => import('./pages/SharedNote'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
@@ -335,11 +341,9 @@ function Shell({ themePref, setThemePref }) {
                           <Route path="/note/:id" element={<Editor />} />
                           <Route path="/admin" element={<AdminHub />} />
                           <Route path="/trash" element={<Trash />} />
-                          <Route path="/templates" element={<Templates />} />
-                          <Route path="/calendar" element={<Calendar />} />
-                          <Route path="/tasks" element={<Tasks />} />
-                          <Route path="/graph" element={<Graph />} />
-                          <Route path="/marketplace" element={<Navigate to="/templates?tab=browse" replace />} />
+                          {MODULE_ROUTES.map(({ path, Page, redirect }) => (
+                            <Route key={path} path={path} element={Page ? <Page /> : <Navigate to={redirect} replace />} />
+                          ))}
                           <Route path="/new" element={<NewNote />} />
                           <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
                           <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />

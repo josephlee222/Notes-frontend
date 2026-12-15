@@ -34,6 +34,26 @@ function offlineChunkList() {
   };
 }
 
+// Which built files belong to which module (src/modules/<id>/), written as module-chunks.json. `npm run size`
+// reports each module's size from it, and later phases use it to cache an enabled module for offline use.
+function moduleChunkList() {
+  return {
+    name: 'module-chunk-list',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const byModule = {};
+      for (const chunk of Object.values(bundle)) {
+        // Manifests are part of the start-up code by design; only a module's own chunks count.
+        if (chunk.type !== 'chunk' || chunk.isEntry) continue;
+        const owners = new Set(chunk.moduleIds.map((id) => id.match(/[\\/]src[\\/]modules[\\/]([^\\/]+)[\\/]/)?.[1]).filter(Boolean));
+        for (const id of owners) (byModule[id] ||= []).push(chunk.fileName);
+      }
+      for (const files of Object.values(byModule)) files.sort();
+      this.emitFile({ type: 'asset', fileName: 'module-chunks.json', source: `${JSON.stringify(byModule, null, 2)}\n` });
+    },
+  };
+}
+
 export default defineConfig({
   resolve: {
     // Mermaid ships its own copy of KaTeX; share the app's so maths is downloaded once.
@@ -59,6 +79,7 @@ export default defineConfig({
   plugins: [
     react(),
     offlineChunkList(),
+    moduleChunkList(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

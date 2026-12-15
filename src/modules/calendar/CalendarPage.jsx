@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { useToday } from '../useLatest';
+import { useToday } from '../../useLatest';
 import { Box, ButtonBase, Card, Checkbox, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import Today from '@mui/icons-material/Today';
-import TopBar from '../components/TopBar';
-import { useNotes } from '../hooks';
-import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../motion';
-import { collectTasks, plainText, setDone } from '../tasks';
-import InlineMarkdown from '../components/InlineMarkdown';
-import { useShell } from '../components/shell';
-import Page from '../components/Page';
-import { timeOf } from '../format';
+import TopBar from '../../components/TopBar';
+import { useNotes } from '../../hooks';
+import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
+import { collectTasks, plainText, setDone } from '../../tasks';
+import InlineMarkdown from '../../components/InlineMarkdown';
+import { useShell } from '../../components/shell';
+import Page from '../../components/Page';
+import { timeOf } from '../../format';
 import { useSearchParams } from 'react-router-dom';
 
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

@@ -2,5 +2,11 @@
   "startupJsGzipKB": 300,
   "startupCssGzipKB": 30,
   "precacheKB": 2900,
-  "editorGzipKB": 170
+  "editorGzipKB": 170,
+  "modules": {
+    "calendar": 6,
+    "graph": 9,
+    "tasks": 7,
+    "templates": 6
+  }
 }

@@ -27,15 +27,15 @@ import Check from '@mui/icons-material/Check';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
-import TopBar from '../components/TopBar';
-import Markdown from '../components/Markdown';
-import { Api } from '../api';
-import { useAuth } from '../AuthContext';
-import { useShell } from '../components/shell';
-import { createNote, noteColor } from '../notes';
-import { sync } from '../sync';
-import { useOnline } from '../hooks';
-import { CATEGORIES } from '../templateCategories';
+import TopBar from '../../components/TopBar';
+import Markdown from '../../components/Markdown';
+import { Api } from '../../api';
+import { useAuth } from '../../AuthContext';
+import { useShell } from '../../components/shell';
+import { createNote, noteColor } from '../../notes';
+import { sync } from '../../sync';
+import { useOnline } from '../../hooks';
+import { CATEGORIES } from '../../templateCategories';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
