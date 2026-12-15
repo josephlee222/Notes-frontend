@@ -76,6 +76,12 @@ export const editorSx = (t) => {
       '& .voice-note, & .attachment-node > .attachment, & .raw-node > pre': { transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .math-node--block': { display: 'block', my: '0.6em', overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
       '& .math-node:hover': { bgcolor: dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)' },
+      // A module that is off (src/modules/content.js): formulas show as typed, files and recordings as plain links.
+      '& .math-source': { fontFamily: 'inherit', fontStyle: 'normal', whiteSpace: 'pre-wrap' },
+      '& .math-source--block': { display: 'block', fontFamily: 'ui-monospace, "Roboto Mono", monospace', fontSize: '0.9em' },
+      '& .plain-file-node': { borderRadius: '4px', transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .plain-file-node a': { color: accent },
+      '& .is-selected.plain-file-node': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },
       '& .code-node': { position: 'relative' },
       '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: 12, color: 'text.secondary', userSelect: 'none', zIndex: 1 },
       '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },

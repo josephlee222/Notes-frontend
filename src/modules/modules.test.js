@@ -11,7 +11,7 @@ import { NAV_ITEMS } from '../components/navItems';
 vi.mock('../notes', () => ({ addLabel: () => [], createNote: () => null, labelKey: (s) => s }));
 
 const DIR = path.dirname(new URL(import.meta.url).pathname);
-const KEYS = ['id', 'version', 'name', 'summary', 'category', 'Icon', 'requires', 'enhances', 'nav', 'routes'];
+const KEYS = ['id', 'version', 'name', 'summary', 'category', 'Icon', 'offText', 'requires', 'enhances', 'nav', 'routes'];
 const NAV_KEYS = ['id', 'to', 'label', 'short', 'Icon', 'group', 'order', 'also', 'prefix', 'count', 'admin'];
 const ROUTE_KEYS = ['path', 'load', 'preload', 'redirect'];
 const ids = MODULES.map((m) => m.id);

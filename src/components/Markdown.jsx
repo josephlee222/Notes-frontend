@@ -14,16 +14,18 @@ import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
+import { useContentModules } from '../modules/content';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('./Mermaid'));
 
 let extras = null;
 let extrasPromise = null;
-const needsExtras = (md) => /```|\$|\\\(|\\\[/.test(md || '');
-function useExtras(md) {
+// Code blocks need highlighting; formulas need maths (unless Maths is off: then they stay as typed).
+const needsExtras = (md, math) => (math ? /```|\$|\\\(|\\\[/ : /```/).test(md || '');
+function useExtras(md, math) {
   const [, force] = useState(0);
-  const want = needsExtras(md);
+  const want = needsExtras(md, math);
   useEffect(() => {
     if (!want || extras) return;
     extrasPromise ||= import('./markdownExtras').then((m) => (extras = m.default));
@@ -50,6 +52,15 @@ const SCHEMA = {
 const KATEX = { trust: false, strict: 'ignore', maxSize: 50, maxExpand: 500, output: 'htmlAndMathml' };
 
 const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
+
+// A file or recording whose module is off: an ordinary link to it, so nothing in the note is hidden.
+function PlainLink({ href, children }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
 
 // True inside a Markdown link, so an image there keeps the link instead of getting its own.
 const InLink = createContext(false);
@@ -92,9 +103,10 @@ function Img({ src, alt, resizeTo, link, ...props }) {
 }
 
 export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null }) {
-  const ex = useExtras(children);
+  const on = useContentModules();
+  const ex = useExtras(children, on.math);
   const rootRef = useRef(null);
-  useWideMath(rootRef, !!ex && typeof children === 'string' && children.includes('$'));
+  useWideMath(rootRef, !!ex && on.math && typeof children === 'string' && children.includes('$'));
   // The renderers below keep the same identity between renders. If they were new functions every
   // time, React would throw away and rebuild every picture (and diagram) whenever the note
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
@@ -104,9 +116,11 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   const media = {
     img({ src, alt, node: _node, ...props }) {
       if (AUDIO_RE.test(src || '')) {
+        const label = (alt || 'Voice note').replace(/^🎤\s*/, '🎤 ');
+        if (!on.media) return <PlainLink href={src}>{label}</PlainLink>;
         return (
           <span className="voice-note">
-            <span className="voice-label">{(alt || 'Voice note').replace(/^🎤\s*/, '🎤 ')}</span>
+            <span className="voice-label">{label}</span>
             <audio src={src} controls preload="metadata" />
           </span>
         );
@@ -122,7 +136,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           </WikiLink>
         );
       }
-      if (isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
+      if (on.attachments && isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
       return (
         <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
           <InLink.Provider value={true}>{kids}</InLink.Provider>
@@ -130,7 +144,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       );
     },
     code({ className, children: kids, node: _node, ...props }) {
-      if (/language-mermaid/.test(className || '')) {
+      if (on.diagrams && /language-mermaid/.test(className || '')) {
         return (
           <Suspense fallback={null}>
             <Mermaid code={String(kids).trim()} />
@@ -146,7 +160,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     pre({ children: kids, node, ...props }) {
       const c = node?.children?.[0];
       const cls = c?.properties?.className;
-      if (Array.isArray(cls) && cls.includes('language-mermaid')) return <>{kids}</>;
+      if (on.diagrams && Array.isArray(cls) && cls.includes('language-mermaid')) return <>{kids}</>;
       return <pre {...props}>{kids}</pre>;
     },
   };
@@ -170,7 +184,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles, cb]);
+  }, [imageWidth, linkImages, toggles, cb, on]);
   return (
     <Box
       ref={rootRef}
@@ -230,10 +244,14 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       <Sizes.Provider value={imageSizes}>
       <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
-        remarkPlugins={ex ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
+        remarkPlugins={ex && on.math ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
         rehypePlugins={
           ex
-            ? [[rehypeSanitize, SCHEMA], [ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: ['mermaid'] }], [ex.rehypeKatex, KATEX]]
+            ? [
+                [rehypeSanitize, SCHEMA],
+                [ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }],
+                ...(on.math ? [[ex.rehypeKatex, KATEX]] : []),
+              ]
             : [[rehypeSanitize, SCHEMA]]
         }
         skipHtml

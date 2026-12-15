@@ -1,5 +1,6 @@
 // Helpers for the feature switches in Settings and Admin (loaded with those pages, not at start-up).
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import { CATEGORIES } from './defineModule';
 import { moduleManifest } from './state';
 
 export const moduleIcon = (id) => {
@@ -20,6 +21,26 @@ export function featureRows(list) {
   };
   list.filter((m) => !parentOf(m.id)).forEach((m) => add(m, 0));
   return out;
+}
+
+const GROUP_LABELS = { organise: 'Organise', explore: 'Explore and publish', together: 'Work together', content: 'In your notes', ai: 'AI apps' };
+
+/** featureRows() split under headings by category, in CATEGORIES order (a module stays under the module it needs). */
+export function featureGroups(list) {
+  const rows = featureRows(list);
+  const groups = [];
+  let current = null;
+  for (const cat of CATEGORIES) {
+    for (const r of rows) {
+      const root = r.depth === 0 ? r : null;
+      if (root) current = moduleManifest(r.id)?.category || 'organise';
+      if (current !== cat) continue;
+      let g = groups.at(-1);
+      if (g?.id !== cat) groups.push((g = { id: cat, label: GROUP_LABELS[cat] || cat, rows: [] }));
+      g.rows.push(r);
+    }
+  }
+  return groups;
 }
 
 /** One line for the Settings row: what is off. */

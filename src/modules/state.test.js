@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applySwitch, dependents, missingDeps, moduleOn, reasonText } from './state';
-import { featureRows, featuresSummary } from './features';
+import { featureGroups, featureRows, featuresSummary } from './features';
 import { navItemsFor } from '../components/navItems';
 
 vi.mock('../notes', () => ({ addLabel: () => [], createNote: () => null, labelKey: (s) => s }));
@@ -55,6 +55,13 @@ describe('feature settings helpers', () => {
       ['tasks', 0],
       ['templates', 0],
       ['marketplace', 1],
+    ]);
+  });
+
+  it('groups the rows by category, keeping a module under the one it needs', () => {
+    expect(featureGroups(all()).map((g) => [g.id, g.rows.map((r) => r.id)])).toEqual([
+      ['organise', ['tasks', 'templates', 'marketplace']],
+      ['explore', ['graph']],
     ]);
   });
 
