@@ -64,7 +64,8 @@ import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { encryptNote, getDek, hasPin, lockWord } from '../lock';
 import { useAuth } from '../AuthContext';
-import { moduleOn } from '../modules/state';
+import { moduleManifest, moduleOn } from '../modules/state';
+import { allowedUploads, useContentModules } from '../modules/content';
 import { useNotes, useOnline } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
@@ -218,6 +219,8 @@ export default function Editor() {
   const remindersOn = moduleOn(user, 'reminders');
   // Locked notes off stops locking new notes; a locked note can still be opened and unlocked (core).
   const lockOn = moduleOn(user, 'lock');
+  // Files and recordings: their insert actions go while the module is off (content.js).
+  const contentOn = useContentModules();
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const selRef = useRef(null);
@@ -314,12 +317,15 @@ export default function Editor() {
   // Files go to the upload manager, which shrinks big photos, uploads two at a time and keeps going if
   // the note is closed. Finished files come back through the inserter registered below.
   const uploadFiles = (files) => {
-    const list = [...files];
+    let list = [...files];
     if (!list.length) return;
     if (!navigator.onLine) {
       toast('Adding files needs an internet connection');
       return;
     }
+    const { ok: allowed, off } = allowedUploads(list, contentOn);
+    if (off.length) toast(`${off.map((m) => moduleManifest(m)?.name || m).join(' and ')} ${off.length === 1 ? 'is' : 'are'} turned off in Settings › Features`);
+    list = allowed;
     const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
     if (big.length) toast(`${big.length === 1 ? big[0].name : `${big.length} files`} ${big.length === 1 ? 'is' : 'are'} too big. Files can be up to ${MAX_UPLOAD_MB} MB.`);
     const ok = list.filter((f) => !big.includes(f));
@@ -723,15 +729,19 @@ export default function Editor() {
           { label: 'Code', icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', 'code')), on: isOn('code') },
           { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
           { label: online ? 'Image' : 'Image (needs internet)', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
-          { label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online },
+          ...(contentOn.attachments ? [{ label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
         ]
       : []),
   ];
   const insertItems = [
     { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' },
-    { label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' },
-    { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint: online ? null : 'Needs internet' },
-    { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint: online ? null : 'Needs internet' },
+    ...(contentOn.attachments ? [{ label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' }] : []),
+    ...(contentOn.media
+      ? [
+          { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint: online ? null : 'Needs internet' },
+          { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint: online ? null : 'Needs internet' },
+        ]
+      : []),
     { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
     { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
     { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
@@ -1008,7 +1018,7 @@ export default function Editor() {
               />
               )}
             </Stack>
-          {!checklistMode && !rich && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
@@ -1061,7 +1071,7 @@ export default function Editor() {
       <input
         ref={fileRef}
         type="file"
-        accept="image/*,audio/*"
+        accept={contentOn.media ? 'image/*,audio/*' : 'image/*'}
         multiple
         hidden
         onChange={(e) => {

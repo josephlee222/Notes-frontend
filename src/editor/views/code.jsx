@@ -1,14 +1,16 @@
 import { lazy, Suspense, useState } from 'react';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
+import { useContentModules } from '../../modules/content';
 
 const Mermaid = lazy(() => import('../../components/Mermaid'));
 
 // Fenced code: the text stays editable in place, with the language shown in the corner. Mermaid
-// blocks show the diagram, with a button to edit its source.
+// blocks show the diagram, with a button to edit its source (just the code while Diagrams is off).
 export function CodeBlockView({ node, editor }) {
+  const { diagrams } = useContentModules();
   const lang = node.attrs.language || '';
-  const mermaid = lang.toLowerCase() === 'mermaid';
+  const mermaid = diagrams && lang.toLowerCase() === 'mermaid';
   const [editing, setEditing] = useState(!node.textContent.trim());
   const showSource = !mermaid || editing;
   return (

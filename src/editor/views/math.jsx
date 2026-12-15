@@ -3,9 +3,10 @@ import { NodeViewWrapper } from '@tiptap/react';
 import { Box } from '@mui/material';
 import SourceDialog from './SourceDialog';
 import { useNoteView } from './context';
+import { useContentModules } from '../../modules/content';
 
 // $x$ and $$x$$, drawn with KaTeX (loaded on first use, the same chunk as the reading view's). Tap to
-// edit the source.
+// edit the source. With Maths turned off they show as typed, and KaTeX isn't loaded.
 let katex = null;
 let loading = null;
 const loadKatex = () => (loading ||= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => (katex = m.default || m)));
@@ -31,8 +32,13 @@ function Rendered({ latex, block }) {
   return <Box component="span" sx={{ display: block ? 'block' : 'inline' }} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+function Source({ latex, block }) {
+  return block ? <span className="math-source math-source--block">{`$$\n${latex}\n$$`}</span> : <span className="math-source">{`$${latex}$`}</span>;
+}
+
 function MathView({ node, updateAttributes, selected, editor, block }) {
   const { readOnly } = useNoteView();
+  const { math } = useContentModules();
   const [editing, setEditing] = useState(false);
   const editable = !readOnly && editor.isEditable;
   const latex = node.attrs.latex;
@@ -44,7 +50,7 @@ function MathView({ node, updateAttributes, selected, editor, block }) {
       role={editable ? 'button' : undefined}
       aria-label={editable ? `Maths: ${latex}. Edit` : undefined}
     >
-      <Rendered latex={latex} block={block} />
+      {math ? <Rendered latex={latex} block={block} /> : <Source latex={latex} block={block} />}
       {editable && (
         <SourceDialog
           open={editing}
@@ -58,11 +64,11 @@ function MathView({ node, updateAttributes, selected, editor, block }) {
             if (!next) editor.chain().focus().deleteSelection().run();
             else updateAttributes({ latex: next });
           }}
-          preview={(v) => (
+          preview={math ? (v) => (
             <Box sx={{ mt: 2, textAlign: 'center', overflowX: 'auto' }}>
               <Rendered latex={v} block />
             </Box>
-          )}
+          ) : undefined}
         />
       )}
     </NodeViewWrapper>

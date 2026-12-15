@@ -6,6 +6,8 @@ import { createNote } from '../notes';
 import { shrinkPhoto } from '../uploads/shrink';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
+import { useAuth } from '../AuthContext';
+import { contentModules } from '../modules/content';
 
 async function readShared(id) {
   const cache = await caches.open('share-target');
@@ -27,6 +29,8 @@ export default function NewNote() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const { toast } = useShell();
+  const { user } = useAuth();
+  const userRef = useRef(user);
   const started = useRef(false);
 
   useEffect(() => {
@@ -37,8 +41,10 @@ export default function NewNote() {
       const sharedId = params.get('shared');
       let init = {};
       let openDialog = null;
+      // Voice notes, and shared recordings or PDFs, only while their module is on.
+      const on = contentModules(userRef.current);
       if (type === 'checklist') init = { content: '- [ ] ' };
-      if (type === 'voice') openDialog = 'voice';
+      if (type === 'voice' && on.media) openDialog = 'voice';
       if (sharedId) {
         const s = await readShared(sharedId).catch(() => null);
         if (s) {
@@ -50,7 +56,9 @@ export default function NewNote() {
           }
           if (s.text) parts.push(s.text);
           if (s.url && !(s.text || '').includes(s.url)) parts.push(s.url);
-          const media = s.files.filter((f) => /^(image|audio)\//.test(f.type) || f.type === 'application/pdf');
+          const media = s.files.filter((f) =>
+            f.type === 'application/pdf' ? on.attachments : f.type.startsWith('audio/') ? on.media : f.type.startsWith('image/'),
+          );
           for (const f of media) {
             if (!navigator.onLine) {
               toast('Shared images need an internet connection to upload');

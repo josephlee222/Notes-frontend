@@ -21,6 +21,12 @@ modules switchable and add editor features, settings pages and more slots; the m
   notebooks, note lock), the calendar's tasks and reminders, the marketplace's Browse tab.
 - Locked notes off only stops locking new notes: a locked note still opens and can be unlocked, and
   the Note lock settings stay while a PIN or passphrase is set.
+- Content modules (Maths, Diagrams, File attachments, Voice notes and drawing; `content.js`) never
+  change a note. While one is off, the reading view (`Markdown.jsx`) and the editor's node views
+  (`editor/views/`) show its content as plain text: a formula as its `$source$` (KaTeX isn't loaded),
+  a diagram as its code, a file or a recording as a plain link. Its insert actions go, and uploads of
+  its kind of file are stopped with a message (`allowedUploads`), as the server would refuse them.
+  Drawings are pictures, so they keep showing. Settings › Features shows the manifest's `offText`.
 - A module's bigger parts load on demand from its folder (`comments/CommentsPanel.jsx`,
   `notebooks/NotebookDialog.jsx`, `notebooks/NotebooksSettings.jsx`), so they are counted in its budget.
 - Nothing is deleted. The server refuses the module's API (403, `code: "module_disabled"`), which makes
@@ -59,7 +65,8 @@ modules switchable and add editor features, settings pages and more slots; the m
 | `version` | Semver, `1.0.0` by default. |
 | `name`, `summary` | What people will see when they turn the module on or off. |
 | `Icon` | The module's icon in Settings › Features and Admin › Features (else its first nav item's). |
-| `category` | `organise`, `explore`, `together`, `content` or `ai` (see `CATEGORIES`). |
+| `category` | `organise`, `explore`, `together`, `content` or `ai` (see `CATEGORIES`): the heading it is listed under in Settings › Features. |
+| `offText` | Optional: what notes show while the module is off, shown in Settings › Features instead of `summary`. |
 | `requires` | Modules it can't work without. |
 | `enhances` | Modules it adds more to when they are on (Calendar shows Tasks' due dates). |
 | `nav` | Rail and menu items, in the shape of `navItems.js`. `order` places the item among all items (core ones use 10, 50, 60, 90 to 120); `also` lists other paths that count as this place. |

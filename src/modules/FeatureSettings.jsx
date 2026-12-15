@@ -10,6 +10,7 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  ListSubheader,
   Switch,
   Typography,
 } from '@mui/material';
@@ -18,7 +19,7 @@ import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
-import { featureRows, moduleIcon, nameOf, names } from './features';
+import { featureGroups, moduleIcon, nameOf, names } from './features';
 import { useModuleSwitch } from './useModules';
 
 /**
@@ -76,60 +77,67 @@ export default function FeatureSettings({ online }) {
         </Typography>
       )}
       <List sx={{ mx: -3 }}>
-        {featureRows(list).map((m) => {
-          const Icon = moduleIcon(m.id);
-          const why = reasonText(m);
-          const summary = moduleManifest(m.id)?.summary;
-          return (
-            <ListItemButton
-              key={m.id}
-              onClick={() => flip(m)}
-              disabled={!online || m.locked}
-              sx={{
-                minHeight: 64,
-                py: 1,
-                pl: 3 + m.depth * 4.5,
-                pr: 3,
-                alignItems: 'flex-start',
-                // Locked rows stay readable: only the switch looks disabled.
-                '&.Mui-disabled': { opacity: 1 },
-              }}
-            >
-              <ListItemIcon
+        {featureGroups(list).flatMap((g) => [
+          <ListSubheader key={`h-${g.id}`} disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
+            {g.label}
+          </ListSubheader>,
+          ...g.rows.map((m) => {
+            const Icon = moduleIcon(m.id);
+            const why = reasonText(m);
+            const man = moduleManifest(m.id);
+            // While it is off, say what notes show instead (content modules).
+            const summary = !m.enabled && man?.offText ? man.offText : man?.summary;
+            return (
+              <ListItemButton
+                key={m.id}
+                onClick={() => flip(m)}
+                disabled={!online || m.locked}
                 sx={{
-                  mt: 1,
-                  color: m.enabled ? 'text.primary' : 'text.disabled',
-                  transition: transition('color', DUR.short4, EASE.standard),
+                  minHeight: 64,
+                  py: 1,
+                  pl: 3 + m.depth * 4.5,
+                  pr: 3,
+                  alignItems: 'flex-start',
+                  // Locked rows stay readable: only the switch looks disabled.
+                  '&.Mui-disabled': { opacity: 1 },
                 }}
               >
-                <Icon />
-              </ListItemIcon>
-              <ListItemText
-                primary={nameOf(m.id)}
-                secondary={
-                  <>
-                    {summary}
-                    {why && (
-                      <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
-                        {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
-                        {why}
-                      </Typography>
-                    )}
-                  </>
-                }
-                slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
-              />
-              <Switch
-                edge="end"
-                checked={m.enabled}
-                disabled={!online || m.locked}
-                tabIndex={-1}
-                sx={{ mt: 0.5, flexShrink: 0 }}
-                slotProps={{ input: { 'aria-label': nameOf(m.id) } }}
-              />
-            </ListItemButton>
-          );
-        })}
+                <ListItemIcon
+                  sx={{
+                    mt: 1,
+                    color: m.enabled ? 'text.primary' : 'text.disabled',
+                    transition: transition('color', DUR.short4, EASE.standard),
+                  }}
+                >
+                  <Icon />
+                </ListItemIcon>
+                <ListItemText
+                  primary={nameOf(m.id)}
+                  secondary={
+                    <>
+                      {summary}
+                      {why && (
+                        <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
+                          {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
+                          {why}
+                        </Typography>
+                      )}
+                    </>
+                  }
+                  slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
+                />
+                <Switch
+                  edge="end"
+                  checked={m.enabled}
+                  disabled={!online || m.locked}
+                  tabIndex={-1}
+                  sx={{ mt: 0.5, flexShrink: 0 }}
+                  slotProps={{ input: { 'aria-label': nameOf(m.id) } }}
+                />
+              </ListItemButton>
+            );
+          }),
+        ])}
       </List>
       <Dialog open={!!confirm?.open} onClose={closeConfirm} maxWidth="xs">
         {confirm && (
