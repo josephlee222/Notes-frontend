@@ -167,6 +167,14 @@ export const Api = {
   setModule: (id, enabled) => api(`/api/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { enabled } }),
   adminModules: () => api('/api/admin/modules'),
   setModulePolicy: (id, policy) => api(`/api/admin/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { policy } }),
+  // Custom modules (Admin › Features): install or update from a zip, go back to the previous version, remove.
+  installModule: (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api('/api/admin/modules/packages', { method: 'POST', form }).then(modulesChanged);
+  },
+  undoModuleUpdate: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}/undo`, { method: 'POST' }).then(modulesChanged),
+  removeModule: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(modulesChanged),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.

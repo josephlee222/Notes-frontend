@@ -104,3 +104,16 @@ the build keeps it in the core.
 - A module may import from another module only if it `requires` it. Until pages can take parts from
   other modules, a part that lives on another module's page stays in that module's folder (the
   marketplace's Browse tab is `templates/Marketplace.jsx`).
+
+## Custom modules (phase 4)
+
+Admins install modules made outside this app from a zip (Admin › Features › Custom modules,
+`CustomModulesAdmin.jsx`): install, update to a newer version, undo the last update, remove, and set the
+policy as for a built-in module. A new module starts off. The server checks the package
+(`app/modules/custom` in the backend) and serves its files on their own origin (`MODULES_EXT_ORIGIN`,
+production `https://notes-ext.cat2.link`), so a module never runs inside the app's page and can't reach its
+storage or sign-in.
+
+`user.modules` lists installed custom modules with a `custom` object (name, version, `base` URL, `entry`, `icon`,
+`permissions`, `slots`, `network`). Until the app can open them (phase 4 part 2: page slot, SDK, consent),
+Settings › Features leaves them out.

@@ -1,0 +1,212 @@
+import { useRef, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+  Typography,
+} from '@mui/material';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
+import { Api } from '../api';
+import { formatBytes } from '../format';
+import { DUR, EASE } from '../motion';
+import PolicyPicker from './PolicyPicker';
+
+// What a custom module may ask for, in plain words (module.json "permissions"; showing things is always allowed).
+const CAN = {
+  'notes.read': 'Read notes',
+  'notes.write': 'Change notes',
+  'labels.read': 'See labels',
+  storage: 'Keep its own data',
+  events: 'Know when notes change',
+};
+const WHERE = {
+  page: (s) => `A page${s.title ? ` (${s.title})` : ''}`,
+  settings: () => 'A Settings panel',
+  panel: (s) => `A note side panel (${s.title})`,
+  codeblock: (s) => `“${s.language}” code blocks`,
+  note_action: (s) => `Note menu: ${s.title}`,
+  command: (s) => `Command: ${s.title}`,
+};
+
+const enterSx = {
+  '@keyframes moduleIn': { from: { opacity: 0, transform: 'translateY(8px) scale(0.98)' }, to: { opacity: 1, transform: 'none' } },
+  animation: `moduleIn ${DUR.medium2}ms ${EASE.emphasizedDecelerate} both`,
+  '@media (prefers-reduced-motion: reduce)': { animation: `moduleIn ${DUR.short2}ms linear both`, '@keyframes moduleIn': { from: { opacity: 0 }, to: { opacity: 1 } } },
+};
+
+function ModuleIcon({ info }) {
+  const [broken, setBroken] = useState(false);
+  if (info.icon && info.base && !broken) {
+    return <Box component="img" src={info.base + info.icon} alt="" onError={() => setBroken(true)} sx={{ width: 24, height: 24, flex: 'none', borderRadius: '6px' }} />;
+  }
+  return <ExtensionOutlined sx={{ color: 'text.secondary' }} />;
+}
+
+/**
+ * Admin › Features › Custom modules: install a module from its zip, update it (a newer version from a zip),
+ * go back after an update, remove it, and set its policy like a built-in module. A new module starts off.
+ */
+export default function CustomModulesAdmin({ list, setRows, change, saving, toast }) {
+  const picker = useRef(null);
+  const [busy, setBusy] = useState(null); // 'install' | module id
+  const [error, setError] = useState('');
+  const [removing, setRemoving] = useState(null);
+
+  const install = async (file) => {
+    if (!file) return;
+    setError('');
+    setBusy('install');
+    try {
+      const r = await Api.installModule(file);
+      setRows(r.modules);
+      const m = r.modules.find((x) => x.id === r.installed.id);
+      toast(`${m?.name || r.installed.id} ${r.installed.version} installed${m?.policy === 'off' ? '. Choose who can use it below.' : ''}`);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const act = async (m, run, done) => {
+    setBusy(m.id);
+    try {
+      setRows(await run());
+      toast(done);
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Box component="section" aria-labelledby="custom-modules" sx={{ mt: 4 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+        <Typography id="custom-modules" variant="subtitle1" component="h2" sx={{ flex: 1, fontWeight: 600 }}>
+          Custom modules
+        </Typography>
+        <Button
+          variant="outlined"
+          startIcon={busy === 'install' ? <CircularProgress size={18} /> : <UploadFileOutlined />}
+          disabled={!!busy}
+          onClick={() => picker.current?.click()}
+          sx={{ borderRadius: '99px', textTransform: 'none' }}
+        >
+          Install module
+        </Button>
+        <input
+          ref={picker}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          data-testid="module-file"
+          onChange={(e) => {
+            install(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Add features made outside this app from a module&apos;s zip file. A module runs in its own sandbox, apart from the app and its sign-in, and can only do what it lists below.
+      </Typography>
+      {error && (
+        <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, ...enterSx }}>
+          {error}
+        </Alert>
+      )}
+      <Stack spacing={1.5}>
+        {list.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
+            No custom modules installed.
+          </Typography>
+        )}
+        {list.map((m) => {
+          const info = m.custom;
+          const on = new Date(info.installed_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+          return (
+            <Card key={m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2, ...enterSx }} data-module={m.id}>
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                <Box sx={{ pt: 0.25 }}>
+                  <ModuleIcon key={info.base + (info.icon || '')} info={info} />
+                </Box>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 600 }} noWrap>
+                    {m.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    Version {info.version} · {formatBytes(info.size)} · installed {on}
+                    {info.installed_by ? ` by ${info.installed_by}` : ''}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    {m.users_on} of {m.users_total} {m.users_total === 1 ? 'person has' : 'people have'} it on
+                  </Typography>
+                  {info.summary && (
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>
+                      {info.summary}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label="What it can do">
+                {info.permissions.length === 0 && <Chip size="small" variant="outlined" label="Doesn't use your notes" />}
+                {info.permissions.map((p) => (
+                  <Chip key={p} size="small" variant="outlined" label={CAN[p] || p} />
+                ))}
+                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={`Connects to ${info.network.map((o) => new URL(o).host).join(', ')}`} />}
+              </Box>
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+                Shows as: {info.slots.map((s) => WHERE[s.type]?.(s) || s.type).join(' · ')}
+              </Typography>
+              <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+                <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
+                  Update
+                </Button>
+                {info.can_undo && (
+                  <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), `${m.name} is back to the previous version`)} sx={{ textTransform: 'none' }}>
+                    Undo update
+                  </Button>
+                )}
+                <Box sx={{ flex: 1 }} />
+                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none' }}>
+                  Remove
+                </Button>
+              </Box>
+            </Card>
+          );
+        })}
+      </Stack>
+      <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Remove {removing?.name}?</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary">It disappears for everyone, with its files and everyone&apos;s setting for it. Notes stay as they are.</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setRemoving(null)}>
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              const m = removing;
+              setRemoving(null);
+              act(m, () => Api.removeModule(m.id), `${m.name} removed`);
+            }}
+          >
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
+  );
+}

@@ -1,18 +1,14 @@
 import { useState } from 'react';
-import { Alert, Box, Card, Skeleton, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Box, Card, Skeleton, Stack, Typography } from '@mui/material';
 import { Api, MODULES_STALE } from '../api';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
 import { useLoad } from '../useReset';
 import { DUR, EASE, transition } from '../motion';
 import { moduleIcon, nameOf } from './features';
+import CustomModulesAdmin from './CustomModulesAdmin';
+import PolicyPicker from './PolicyPicker';
 
-const POLICIES = [
-  { id: 'off', label: 'Off', help: 'Hidden for everyone. Nobody can turn it on.' },
-  { id: 'available', label: 'Available', help: 'Off until each person turns it on in Settings › Features.' },
-  { id: 'default_on', label: 'On', help: 'On for everyone. Each person can turn it off.' },
-  { id: 'always_on', label: 'Always on', help: 'On for everyone. Nobody can turn it off.' },
-];
 
 /**
  * Admin › Features: the policy for each feature module, and how many people have it on. People choose
@@ -24,13 +20,15 @@ export default function ModulesAdmin() {
   const loaded = useLoad(online, () => Api.adminModules(), []);
   const [rows, setRows] = useState(null);
   const [saving, setSaving] = useState(null);
-  const list = rows || loaded.data;
+  const all = rows || loaded.data;
+  const list = all?.filter((m) => !m.custom);
+  const custom = all?.filter((m) => m.custom);
 
   const change = async (m, policy) => {
     if (!policy || policy === m.policy) return;
     setSaving(m.id);
-    const before = list;
-    setRows(list.map((r) => (r.id === m.id ? { ...r, policy } : r)));
+    const before = all;
+    setRows(all.map((r) => (r.id === m.id ? { ...r, policy } : r)));
     try {
       setRows(await Api.setModulePolicy(m.id, policy));
       // The admin's own switches may have changed too.
@@ -55,7 +53,6 @@ export default function ModulesAdmin() {
         {online && !list && !loaded.error && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={132} sx={{ borderRadius: '16px' }} />)}
         {list?.map((m) => {
           const Icon = moduleIcon(m.id);
-          const policy = POLICIES.find((p) => p.id === m.policy) || POLICIES[2];
           const share = m.users_total ? m.users_on / m.users_total : 0;
           return (
             <Card key={m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
@@ -84,47 +81,12 @@ export default function ModulesAdmin() {
                   }}
                 />
               </Box>
-              <ToggleButtonGroup
-                exclusive
-                size="small"
-                fullWidth
-                value={m.policy}
-                disabled={!online || saving === m.id}
-                onChange={(_, v) => change(m, v)}
-                aria-label={`${m.name} for everyone`}
-                sx={{
-                  mt: 1.5,
-                  // A Material 3 segmented button: one pill, the chosen segment filled.
-                  borderRadius: '99px',
-                  '& .MuiToggleButton-root': {
-                    textTransform: 'none',
-                    py: 0.625,
-                    fontWeight: 500,
-                    color: 'text.primary',
-                    borderColor: 'divider',
-                    transition: transition(['background-color', 'color'], DUR.short4, EASE.standard),
-                  },
-                  '& .MuiToggleButtonGroup-firstButton': { borderRadius: '99px 0 0 99px' },
-                  '& .MuiToggleButtonGroup-lastButton': { borderRadius: '0 99px 99px 0' },
-                  '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': {
-                    bgcolor: 'primaryContainer.main',
-                    color: 'primaryContainer.contrastText',
-                  },
-                }}
-              >
-                {POLICIES.map((p) => (
-                  <ToggleButton key={p.id} value={p.id}>
-                    {p.label}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
-                {policy.help}
-              </Typography>
+              <PolicyPicker policy={m.policy} name={m.name} disabled={!online || saving === m.id} onChange={(v) => change(m, v)} />
             </Card>
           );
         })}
       </Stack>
+      {online && all && <CustomModulesAdmin list={custom} setRows={setRows} change={change} saving={saving} toast={toast} />}
     </Box>
   );
 }
