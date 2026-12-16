@@ -10,6 +10,7 @@ import { useOnline } from '../hooks';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
 import { useModuleSwitch } from './useModules';
+import { CustomIcon } from './custom/info';
 
 // Shown instead of a module's page when someone opens it (a bookmark, an old link, another device)
 // while the module is off. Turning it on here shows the page in place.
@@ -23,7 +24,10 @@ export default function ModuleOffPage({ id }) {
   const enter = useEnterClass('anim-rise-in');
   const m = moduleManifest(id);
   const state = moduleState(user, id);
-  const name = m?.name || id;
+  // A custom module has no manifest here: its name, summary and icon come from the server.
+  const custom = state?.custom;
+  const name = m?.name || custom?.name || id;
+  const summary = m?.summary || custom?.summary?.replace(/\.$/, '');
   const Icon = m?.Icon || ExtensionOffOutlined;
   const why = reasonText(state);
   const canTurnOn = !!state && !state.locked;
@@ -51,14 +55,14 @@ export default function ModuleOffPage({ id }) {
             color: 'text.secondary',
           }}
         >
-          <Icon sx={{ fontSize: 44 }} />
+          {custom && !m ? <CustomIcon info={custom} fallback={ExtensionOffOutlined} sx={{ fontSize: 44 }} /> : <Icon sx={{ fontSize: 44 }} />}
         </Box>
         <Typography variant="h6" sx={{ mt: 2.5, fontWeight: 600 }}>
           {name} is turned off
         </Typography>
-        {m?.summary && (
+        {summary && (
           <Typography color="text.secondary" sx={{ mt: 1 }}>
-            {m.summary}.
+            {summary}.
           </Typography>
         )}
         {why && (

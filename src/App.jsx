@@ -40,6 +40,8 @@ if (location.pathname.startsWith('/note/')) Editor.preload().catch(() => {});
 const AdminHub = lazyPage(() => import('./pages/AdminHub'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Trash = lazyPage(() => import('./pages/Trash'));
+// Pages of custom modules (installed by an admin, shown in a sandboxed frame). Not preloaded: most people have none.
+const CustomModulePage = lazyPage(() => import('./modules/custom/CustomModulePage'));
 // Pages fetched ahead while the app is idle, most used first: core pages plus every module page
 // (src/modules/), ordered by `preload`.
 const LAZY_PAGES = [
@@ -357,6 +359,7 @@ function Shell({ themePref, setThemePref }) {
                               element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
                             />
                           ))}
+                          <Route path="/m/:id/*" element={<CustomModulePage />} />
                           <Route path="/new" element={<NewNote />} />
                           <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
                           <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />

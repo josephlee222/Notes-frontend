@@ -1,0 +1,138 @@
+// The app's side of the custom module protocol (host API 1). A module's page runs in a frame with no
+// origin (sandbox="allow-scripts allow-forms", no allow-same-origin), so it can't read the app's storage
+// or token. It talks to the app with JSON-RPC 2.0 messages over postMessage; module-sdk/notes-sdk.js is
+// the module's side.
+//
+//   module -> app   { jsonrpc: '2.0', id, method, params }   a request; the app answers { id, result } or
+//                                                            { id, error: { code, message, data: { code } } }
+//   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }   when the theme changes
+//
+// Requests: host.hello (first call: host API, module, theme, granted permissions), ui.toast, ui.openNote,
+// ui.navigate, and the server methods (notes.list, notes.get, notes.create, notes.update, labels.list),
+// which need the permission the person agreed to and are checked again by the server.
+export const HOST_API = 1;
+
+/** Server methods and the permission each needs (mirrors app/modules/custom/rpc.py). */
+export const SERVER_METHODS = {
+  'notes.list': 'notes.read',
+  'notes.get': 'notes.read',
+  'notes.create': 'notes.write',
+  'notes.update': 'notes.write',
+  'labels.list': 'labels.read',
+};
+
+// JSON-RPC error codes. Application errors carry the server's own code (consent_needed, conflict...) in data.code.
+const INVALID = -32600;
+const NOT_FOUND = -32601;
+const APP_ERROR = -32000;
+
+const rpcError = (code, message, data) => ({ code, message, ...(data ? { data } : {}) });
+
+/** A path inside the app a module may send people to (no other sites, no protocol tricks). */
+export const safeAppPath = (to) => typeof to === 'string' && /^\/(?![/\\])[^\s]*$/.test(to) && to.length <= 500;
+
+/**
+ * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
+ * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
+ * navigate }. Returns { theme(next), granted(next), dispose() }; onHello runs when the module says hello
+ * (the page then shows the frame).
+ */
+export function connectModule({ frame, module, theme, granted, call, ui, onHello, target = window }) {
+  let state = { theme, granted: granted || [] };
+  const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
+
+  const handlers = {
+    'host.hello': () => {
+      onHello?.();
+      return { hostApi: HOST_API, module, theme: state.theme, granted: state.granted };
+    },
+    'ui.toast': ({ message } = {}) => {
+      if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
+      ui.toast(message.trim().slice(0, 200));
+      return null;
+    },
+    'ui.openNote': ({ id } = {}) => {
+      if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) throw rpcError(INVALID, 'ui.openNote needs a note id');
+      ui.openNote(id);
+      return null;
+    },
+    'ui.navigate': ({ to } = {}) => {
+      if (!safeAppPath(to)) throw rpcError(INVALID, 'ui.navigate takes a path in the app, like /settings');
+      ui.navigate(to);
+      return null;
+    },
+  };
+
+  const answer = async (id, method, params) => {
+    try {
+      let result;
+      if (handlers[method]) result = await handlers[method](params);
+      else if (SERVER_METHODS[method]) {
+        const perm = SERVER_METHODS[method];
+        if (!state.granted.includes(perm)) {
+          throw rpcError(APP_ERROR, `Not allowed: ${perm}`, { code: 'consent_needed', permission: perm });
+        }
+        try {
+          result = (await call(method, params || {}))?.result ?? null;
+        } catch (e) {
+          const { error, ...data } = e.data || {};
+          throw rpcError(APP_ERROR, e.message || error || 'Request failed', { ...data, code: e.code || (e.status ? `http_${e.status}` : 'network') });
+        }
+      } else throw rpcError(NOT_FOUND, `Unknown method ${String(method).slice(0, 40)}`);
+      if (id !== undefined) post({ id, result: result ?? null });
+    } catch (e) {
+      if (id === undefined) return;
+      post({ id, error: typeof e?.code === 'number' ? e : rpcError(APP_ERROR, String(e?.message || e)) });
+    }
+  };
+
+  const onMessage = (e) => {
+    if (!frame.contentWindow || e.source !== frame.contentWindow) return;
+    const msg = e.data;
+    if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return;
+    const okId = msg.id === undefined || typeof msg.id === 'number' || typeof msg.id === 'string';
+    if (!okId) return;
+    answer(msg.id, msg.method, msg.params && typeof msg.params === 'object' ? msg.params : undefined);
+  };
+  target.addEventListener('message', onMessage);
+
+  return {
+    theme(next) {
+      state = { ...state, theme: next };
+      post({ method: 'host.theme', params: next });
+    },
+    granted(next) {
+      state = { ...state, granted: next || [] };
+    },
+    dispose() {
+      target.removeEventListener('message', onMessage);
+    },
+  };
+}
+
+/** The theme as modules see it: colours, font, corner radius and motion (from the MUI theme). */
+export function themeTokens(theme, reducedMotion) {
+  const p = theme.palette;
+  return {
+    mode: p.mode,
+    colors: {
+      primary: p.primary.main,
+      onPrimary: p.primary.contrastText,
+      accent: p.accent?.main || p.primary.main,
+      onAccent: p.accent?.contrastText || p.primary.contrastText,
+      primaryContainer: p.primaryContainer?.main || p.action.selected,
+      onPrimaryContainer: p.primaryContainer?.contrastText || p.text.primary,
+      background: p.background.default,
+      surface: p.surface?.main || p.background.default,
+      paper: p.background.paper,
+      text: p.text.primary,
+      textMuted: p.text.secondary,
+      divider: p.divider,
+      hover: p.action.hover,
+      error: p.error.main,
+    },
+    font: theme.typography.fontFamily,
+    radius: theme.shape.borderRadius,
+    motion: { reduced: !!reducedMotion, ease: 'cubic-bezier(0.2, 0, 0, 1)', short: 200, medium: 300 },
+  };
+}

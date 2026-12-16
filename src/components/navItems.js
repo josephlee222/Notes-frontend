@@ -13,6 +13,8 @@ import { useMediaQuery } from '@mui/material';
 import { addLabel, createNote, labelKey } from '../notes';
 import { MODULE_NAV } from '../modules';
 import { moduleOn } from '../modules/state';
+import { customNav } from '../modules/custom/info';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 
 // Every place you can go, in one list. The rail, the expanded menu and the phone menu all read
 // from here. Core places are listed below; modules (src/modules/) add theirs in their manifest.
@@ -41,8 +43,13 @@ export const RAIL_MAX = 6;
 // Notes is home: it always stays on the rail.
 export const RAIL_FIXED = 'notes';
 
-/** The places this user can go: admin pages for admins, and a module's places only while it is on. */
-export const navItemsFor = (user) => NAV_ITEMS.filter((i) => (!i.admin || user?.is_admin) && moduleOn(user, i.module));
+/** The places this user can go: admin pages for admins, and a module's places only while it is on (custom modules included). */
+export const navItemsFor = (user) => {
+  const items = NAV_ITEMS.filter((i) => (!i.admin || user?.is_admin) && moduleOn(user, i.module));
+  // Custom modules with a page (installed by an admin, on for this person) join the "more" group.
+  const custom = customNav(user, ExtensionOutlined);
+  return custom.length ? [...items, ...custom].sort((a, b) => a.order - b.order) : items;
+};
 
 /** The rail's items, in menu order, as chosen in Settings (kept per device). */
 export function useRailItems(user) {
