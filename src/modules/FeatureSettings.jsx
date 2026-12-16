@@ -33,7 +33,8 @@ export default function FeatureSettings({ online }) {
   // { id, deps, open }: waiting for "Turn off". Kept after closing so the dialog keeps its text while it fades.
   const [confirm, setConfirm] = useState(null);
   const closeConfirm = () => setConfirm((c) => c && { ...c, open: false });
-  const list = user?.modules || [];
+  // Custom modules join this list once the app can open them (modules phase 4, part 2).
+  const list = (user?.modules || []).filter((m) => !m.custom);
 
   const apply = async (id, on) => {
     const bringing = on ? missingDeps(list, id) : [];
