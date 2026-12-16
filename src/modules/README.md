@@ -115,5 +115,21 @@ production `https://notes-ext.cat2.link`), so a module never runs inside the app
 storage or sign-in.
 
 `user.modules` lists installed custom modules with a `custom` object (name, version, `base` URL, `entry`, `icon`,
-`permissions`, `slots`, `network`). Until the app can open them (phase 4 part 2: page slot, SDK, consent),
-Settings › Features leaves them out.
+`permissions`, `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
+
+- `info.js` (start-up code, no MUI): `customNav()` adds a menu and rail item for each module that is on and
+  has a `page` slot (group "more", before Trash); `iconFor()` draws an .svg icon as a mask in the text colour
+  (a .png as it is); permission and slot words.
+- `CustomModulePage.jsx` (lazy, `/m/<id>`): off → the usual "turned off" page; offline → "Connect to the
+  internet"; missing consent → a consent screen listing only what isn't agreed yet (so an update that asks
+  for more asks again); otherwise the page in `<iframe sandbox="allow-scripts allow-forms">`. Without
+  `allow-same-origin` the frame has no origin: no storage, no service worker, nothing shared between
+  modules. It fades in when the module says hello (or 1.5 s after loading, for pages without the SDK); a
+  spinner shows only after 400 ms; after 15 s it offers Try again.
+- `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello`, `ui.toast`,
+  `ui.openNote`, `ui.navigate` (app paths only) are answered here; `notes.*` and `labels.*` are checked
+  against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
+  sent as `host.theme`.
+
+Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do and
+Take back. The module side (SDK, pack script, Kanban example) is in `/module-sdk`.

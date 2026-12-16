@@ -19,23 +19,7 @@ import { Api } from '../api';
 import { formatBytes } from '../format';
 import { DUR, EASE } from '../motion';
 import PolicyPicker from './PolicyPicker';
-
-// What a custom module may ask for, in plain words (module.json "permissions"; showing things is always allowed).
-const CAN = {
-  'notes.read': 'Read notes',
-  'notes.write': 'Change notes',
-  'labels.read': 'See labels',
-  storage: 'Keep its own data',
-  events: 'Know when notes change',
-};
-const WHERE = {
-  page: (s) => `A page${s.title ? ` (${s.title})` : ''}`,
-  settings: () => 'A Settings panel',
-  panel: (s) => `A note side panel (${s.title})`,
-  codeblock: (s) => `“${s.language}” code blocks`,
-  note_action: (s) => `Note menu: ${s.title}`,
-  command: (s) => `Command: ${s.title}`,
-};
+import { permissionShort, slotText } from './custom/info';
 
 const enterSx = {
   '@keyframes moduleIn': { from: { opacity: 0, transform: 'translateY(8px) scale(0.98)' }, to: { opacity: 1, transform: 'none' } },
@@ -159,12 +143,12 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label="What it can do">
                 {info.permissions.length === 0 && <Chip size="small" variant="outlined" label="Doesn't use your notes" />}
                 {info.permissions.map((p) => (
-                  <Chip key={p} size="small" variant="outlined" label={CAN[p] || p} />
+                  <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
                 {info.network?.length > 0 && <Chip size="small" variant="outlined" label={`Connects to ${info.network.map((o) => new URL(o).host).join(', ')}`} />}
               </Box>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
-                Shows as: {info.slots.map((s) => WHERE[s.type]?.(s) || s.type).join(' · ')}
+                Shows as: {info.slots.map(slotText).join(' · ')}
               </Typography>
               <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>

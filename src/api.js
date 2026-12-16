@@ -14,9 +14,12 @@ export function setToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = null) {
     super(message);
     this.status = status;
+    // The server's machine-readable reason (e.g. consent_needed) and details, when it sends them.
+    this.code = data?.code || null;
+    this.data = data;
   }
 }
 
@@ -94,11 +97,15 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
       throw new ApiError(
         mins ? `Too many attempts. Try again in ${mins} minute${mins > 1 ? 's' : ''}.` : data?.error || 'Too many attempts. Please wait a few minutes and try again.',
         429,
+        data,
       );
     }
     // A feature module was turned off (by an admin, or on another device): refresh the account so the app hides it.
-    if (res.status === 403 && data?.code === 'module_disabled') window.dispatchEvent(new Event(MODULES_STALE));
-    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+    // A custom module that needs consent again (an update asked for more) refreshes it the same way.
+    if (res.status === 403 && (data?.code === 'module_disabled' || data?.code === 'consent_needed')) {
+      window.dispatchEvent(new Event(MODULES_STALE));
+    }
+    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status, data);
   }
   // A password change or "sign out other devices" returns a fresh token for this device.
   if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
@@ -175,6 +182,12 @@ export const Api = {
   },
   undoModuleUpdate: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}/undo`, { method: 'POST' }).then(modulesChanged),
   removeModule: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(modulesChanged),
+  moduleAudit: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/audit`),
+  // Custom modules for the signed-in person: agree to (or take back) what a module asks for, and the calls
+  // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list.
+  moduleConsent: (id, allow) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow } }),
+  moduleCall: (id, method, params) =>
+    api(`/api/ext/${encodeURIComponent(id)}/rpc`, { method: 'POST', body: { method, params }, retry: false }),
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.

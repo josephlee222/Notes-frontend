@@ -44,9 +44,8 @@ export function featureGroups(list) {
 }
 
 /** One line for the Settings row: what is off. */
-export function featuresSummary(all) {
-  const list = all?.filter((m) => !m.custom); // custom modules are listed from phase 4 part 2
-  const off = (list || []).filter((m) => !m.enabled).map((m) => nameOf(m.id));
+export function featuresSummary(list) {
+  const off = (list || []).filter((m) => !m.enabled).map((m) => m.custom?.name || nameOf(m.id));
   if (!list?.length) return 'Choose which parts of the app you use';
   if (!off.length) return 'Everything is on';
   return `${off.slice(0, 2).join(', ')}${off.length > 2 ? ` and ${off.length - 2} more` : ''} turned off`;

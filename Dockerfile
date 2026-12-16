@@ -19,9 +19,11 @@ ENV API_UPSTREAM=https://notes-api.cat2.link \
 # http://notes-api-internal:8002. Empty: no WebSocket, live editors poll through API_UPSTREAM.
 ENV LIVE_UPSTREAM=""
 # Content-Security-Policy: "enforce" applies it; anything else only reports violations (report-only).
-# CSP_UPLOADS_ORIGIN is where uploaded files are served from (the API's PUBLIC_URL).
+# CSP_UPLOADS_ORIGIN is where uploaded files are served from (the API's PUBLIC_URL); CSP_MODULES_ORIGIN is
+# where custom modules' pages come from (the API's MODULES_EXT_ORIGIN), the only frames the app shows.
 ENV CSP_MODE=report \
-    CSP_UPLOADS_ORIGIN=https://notes-api.cat2.link
+    CSP_UPLOADS_ORIGIN=https://notes-api.cat2.link \
+    CSP_MODULES_ORIGIN=https://notes-ext.cat2.link
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
