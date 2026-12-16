@@ -3,7 +3,7 @@ import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
 
-const Mermaid = lazy(() => import('../../components/Mermaid'));
+const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
 
 // Fenced code: the text stays editable in place, with the language shown in the corner. Mermaid
 // blocks show the diagram, with a button to edit its source (just the code while Diagrams is off).

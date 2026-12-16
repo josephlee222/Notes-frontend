@@ -84,6 +84,23 @@ modules switchable and add editor features, settings pages and more slots; the m
   bigger goes behind a `load` function. The test refuses other imports.
 - Each module's own code is reported by `npm run size` (from `dist/module-chunks.json`, written by
   the build) and checked against its budget in `scripts/perf/budget.json` (`modules`).
+
+## Downloads and offline use
+
+Each module is its own download. The build (`vite.config.js`, `splitBundle`) gives a chunk to a module
+when it is the module's page or part (a dynamic import of a file in `src/modules/<id>/`), a library
+listed for it in `MODULE_LIBS` (KaTeX for `math`, Yjs for `live`), or shared only by that module's
+chunks. Chunks the core imports directly stay in the core. It writes the list, with each module's
+styles and fonts (`MODULE_ASSETS`), to `module-chunks.json`.
+
+The service worker's precache holds the core only. Module files are left out of it and are fetched
+once the app is idle by `warm.js`, for the modules that are on for this person; the service worker's
+runtime caches (`lazy-chunks`, `lazy-styles`, `fonts`) keep them for offline use. A module that is off
+is never downloaded, and turning it on later warms it the next time the app is idle.
+
+To give a new library to a module, add it to `MODULE_LIBS`; load it only through a dynamic `import()`
+from the module's folder (e.g. `math/katex.js`, `math/render.js`), never statically from core code, or
+the build keeps it in the core.
 - A module may import from another module only if it `requires` it. Until pages can take parts from
   other modules, a part that lives on another module's page stays in that module's folder (the
   marketplace's Browse tab is `templates/Marketplace.jsx`).

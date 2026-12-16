@@ -4,54 +4,106 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // Files the service worker precaches, so the app opens and works offline. Filled in once the bundle is
 // written: the start-up code plus everything it can load on demand from the app's own pages and features
-// (src/), live editing (yjs) and backups (jszip). Diagrams (Mermaid) and PDF previews stay out: they are
-// large and rarely used, so they're cached the first time they're opened instead (see runtimeCaching).
+// (src/) and backups (jszip), except modules' own files (below). Mermaid's diagram types and PDF previews
+// stay out too: they are large and rarely used, so they're cached the first time they're opened instead
+// (see runtimeCaching).
 const offlineChunks = new Set();
-const OFFLINE_LIBS = /node_modules[\\/](yjs|jszip|workbox-window)[\\/]/;
+const OFFLINE_LIBS = /node_modules[\\/](jszip|workbox-window)[\\/]/;
+
+// Modules' own files: chunks of src/modules/<id>/ (see moduleChunks) and of the libraries below. They stay
+// out of the precache and are cached for people who have the module on (src/modules/warm.js), listed in
+// module-chunks.json.
+const MODULE_LIBS = {
+  math: /node_modules[\\/](katex|rehype-katex|micromark-extension-math|mdast-util-math)[\\/]/,
+  live: /node_modules[\\/](yjs|lib0)[\\/]/,
+};
+// Fonts that come with a module's styles and are worth having offline (KaTeX's everyday faces; rarer
+// ones are cached when a formula needs them).
+const MODULE_ASSETS = {
+  math: /KaTeX_(Main-Regular|Main-Bold|Math-Italic|AMS-Regular|Size[1-4]-Regular)-[\w-]+\.woff2$|katex-[\w-]+\.css$/,
+};
+const moduleFiles = new Set(); // every file in module-chunks.json, left out of the precache
+
+const moduleOfId = (id) =>
+  id.match(/[\\/]src[\\/]modules[\\/]([^\\/]+)[\\/]/)?.[1] || Object.keys(MODULE_LIBS).find((m) => MODULE_LIBS[m].test(id)) || null;
+
 // Pages left out: the editor test page, and Admin, which only admins open and which needs the server
 // anyway. App fetches Admin ahead for admins while idle, so it is still cached for them (lazy-chunks).
 const NOT_OFFLINE = /EditorLab|pages[\\/]AdminHub/;
 
-function offlineChunkList() {
-  return {
-    name: 'offline-chunk-list',
-    apply: 'build',
-    generateBundle(_, bundle) {
-      offlineChunks.clear();
-      const byFile = new Map(Object.values(bundle).filter((c) => c.type === 'chunk').map((c) => [c.fileName, c]));
-      const add = (file) => {
-        if (offlineChunks.has(file)) return;
-        const chunk = byFile.get(file);
-        if (!chunk) return;
-        offlineChunks.add(file);
-        chunk.imports.forEach(add);
-        chunk.dynamicImports.forEach((dyn) => {
-          const id = byFile.get(dyn)?.facadeModuleId || '';
-          if ((!id.includes('node_modules') || OFFLINE_LIBS.test(id)) && !NOT_OFFLINE.test(id)) add(dyn);
-        });
-      };
-      for (const chunk of byFile.values()) if (chunk.isEntry) add(chunk.fileName);
-      for (const chunk of byFile.values()) if (NOT_OFFLINE.test(chunk.facadeModuleId || '')) offlineChunks.delete(chunk.fileName);
-    },
+/**
+ * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its
+ * id. A module owns a chunk loaded on demand from one of its files (Rolldown moves code shared with others
+ * into other chunks), or a shared chunk of only its code and libraries. A chunk that precached code imports
+ * directly stays core, so start-up and offline code never waits on a module's download.
+ */
+function splitBundle(bundle) {
+  const chunks = new Map(Object.values(bundle).filter((c) => c.type === 'chunk').map((c) => [c.fileName, c]));
+  const owner = new Map();
+  for (const c of chunks.values()) {
+    if (c.isEntry || c.moduleIds.every((id) => id.endsWith('.css'))) continue; // style-only stubs are dropped
+    let id = null;
+    if (c.isDynamicEntry && c.facadeModuleId) id = moduleOfId(c.facadeModuleId);
+    else {
+      const ids = new Set(c.moduleIds.filter((m) => !m.startsWith('\0')).map(moduleOfId));
+      if (ids.size === 1) id = [...ids][0];
+    }
+    if (id) owner.set(c.fileName, id);
+  }
+  const offline = new Set();
+  const add = (file) => {
+    const c = chunks.get(file);
+    if (!c || offline.has(file)) return;
+    offline.add(file);
+    owner.delete(file);
+    c.imports.forEach(add);
+    c.dynamicImports.forEach((dyn) => {
+      const id = chunks.get(dyn)?.facadeModuleId || '';
+      if ((!id.includes('node_modules') || OFFLINE_LIBS.test(id)) && !NOT_OFFLINE.test(id) && !owner.has(dyn)) add(dyn);
+    });
   };
+  for (const c of chunks.values()) if (c.isEntry) add(c.fileName);
+  // A module's download also holds what its chunks import that isn't precached (icons or helpers it shares
+  // with another module, say).
+  const byModule = {};
+  const styleOnly = (file) => chunks.get(file)?.moduleIds.every((id) => id.endsWith('.css'));
+  const take = (id, file) => {
+    if (offline.has(file) || styleOnly(file) || (byModule[id] ||= new Set()).has(file)) return;
+    byModule[id].add(file);
+    chunks.get(file)?.imports.forEach((dep) => take(id, dep));
+  };
+  for (const [file, id] of owner) take(id, file);
+  return { offline, byModule };
 }
 
-// Which built files belong to which module (src/modules/<id>/), written as module-chunks.json. `npm run size`
-// reports each module's size from it, and later phases use it to cache an enabled module for offline use.
-function moduleChunkList() {
+// Files for the precache (offlineChunks) and module-chunks.json: { id: [files] }, each module's own chunks,
+// the CSS they bring and the fonts in MODULE_ASSETS. `npm run size` checks each module against its budget,
+// and the app caches the files of the modules a person has on (src/modules/warm.js).
+function chunkLists() {
   return {
-    name: 'module-chunk-list',
+    name: 'offline-and-module-chunks',
     apply: 'build',
     generateBundle(_, bundle) {
-      const byModule = {};
-      for (const chunk of Object.values(bundle)) {
-        // Manifests are part of the start-up code by design; only a module's own chunks count.
-        if (chunk.type !== 'chunk' || chunk.isEntry) continue;
-        const owners = new Set(chunk.moduleIds.map((id) => id.match(/[\\/]src[\\/]modules[\\/]([^\\/]+)[\\/]/)?.[1]).filter(Boolean));
-        for (const id of owners) (byModule[id] ||= []).push(chunk.fileName);
+      const { offline, byModule } = splitBundle(bundle);
+      offlineChunks.clear();
+      offline.forEach((f) => offlineChunks.add(f));
+      moduleFiles.clear();
+      const out = {};
+      for (const [id, files] of Object.entries(byModule)) {
+        const list = new Set(files);
+        for (const f of files) for (const css of bundle[f]?.viteMetadata?.importedCss || []) list.add(css);
+        out[id] = [...list];
       }
-      for (const files of Object.values(byModule)) files.sort();
-      this.emitFile({ type: 'asset', fileName: 'module-chunks.json', source: `${JSON.stringify(byModule, null, 2)}\n` });
+      for (const asset of Object.values(bundle)) {
+        if (asset.type !== 'asset') continue;
+        for (const [id, re] of Object.entries(MODULE_ASSETS)) if (re.test(asset.fileName) && !out[id]?.includes(asset.fileName)) (out[id] ||= []).push(asset.fileName);
+      }
+      for (const files of Object.values(out)) {
+        files.sort();
+        files.forEach((f) => moduleFiles.add(f));
+      }
+      const sorted = Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+      this.emitFile({ type: 'asset', fileName: 'module-chunks.json', source: `${JSON.stringify(sorted, null, 2)}\n` });
     },
   };
 }
@@ -80,8 +132,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    offlineChunkList(),
-    moduleChunkList(),
+    chunkLists(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -120,21 +171,17 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App code and styles are precached for offline use (see offlineChunks above). Of the fonts only
-        // Roboto's Latin subsets and KaTeX's everyday maths faces are, so an equation looks right offline
-        // even if it was never opened online. Other scripts and rarer maths faces (fraktur, script...) are
-        // fetched by the browser only when text needs them, and cached then.
-        globPatterns: [
-          '**/*.{css,html,svg,png,js}',
-          'assets/roboto-latin-*.woff2',
-          'assets/KaTeX_{Main-Regular,Main-Bold,Math-Italic,AMS-Regular,Size1-Regular,Size2-Regular,Size3-Regular,Size4-Regular}-*.woff2',
-        ],
+        // App code and styles are precached for offline use (see offlineChunks above), apart from modules'
+        // files, which are cached for the people who have them on. Of the fonts only Roboto's Latin subsets
+        // are; KaTeX's everyday faces come with the Maths module. Other scripts and rarer maths faces
+        // (fraktur, script...) are fetched by the browser only when text needs them, and cached then.
+        globPatterns: ['**/*.{css,html,svg,png,js}', 'assets/roboto-latin-*.woff2'],
         globIgnores: ['**/node_modules/**', '.vite/**'],
         manifestTransforms: [
           async (entries) => {
             const seen = new Set(); // icons come from both the glob and the web manifest
             const manifest = entries.filter(({ url }) => {
-              if (seen.has(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
+              if (seen.has(url) || moduleFiles.has(url) || /^module-chunks\.json$/.test(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
               seen.add(url);
               return true;
             });
@@ -150,6 +197,12 @@ export default defineConfig({
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && /\.m?js$/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'lazy-chunks', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
+          {
+            // Styles of lazy chunks and modules (KaTeX's); file names carry a hash, so they never change.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && url.pathname.endsWith('.css'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'lazy-styles', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 60 } },
           },
           {
             // Fonts left out of the precache (other scripts, KaTeX); file names carry a hash, so they never change.

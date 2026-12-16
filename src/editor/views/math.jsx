@@ -3,17 +3,15 @@ import { NodeViewWrapper } from '@tiptap/react';
 import { Box } from '@mui/material';
 import SourceDialog from './SourceDialog';
 import { useNoteView } from './context';
+import { loadKatex, loadedKatex } from '../../modules/math/katex';
 import { useContentModules } from '../../modules/content';
 
 // $x$ and $$x$$, drawn with KaTeX (loaded on first use, the same chunk as the reading view's). Tap to
 // edit the source. With Maths turned off they show as typed, and KaTeX isn't loaded.
-let katex = null;
-let loading = null;
-const loadKatex = () => (loading ||= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => (katex = m.default || m)));
 const OPTS = { trust: false, strict: 'ignore', maxSize: 50, maxExpand: 500, output: 'htmlAndMathml', throwOnError: false };
 
 function useKatex() {
-  const [k, setK] = useState(katex);
+  const [k, setK] = useState(loadedKatex);
   useEffect(() => {
     if (!k) loadKatex().then(setK);
   }, [k]);

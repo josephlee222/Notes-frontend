@@ -1,12 +1,15 @@
 {
   "startupJsGzipKB": 300,
   "startupCssGzipKB": 30,
-  "precacheKB": 2900,
+  "precacheKB": 2400,
   "editorGzipKB": 170,
   "modules": {
     "calendar": 6,
     "comments": 6,
+    "diagrams": 16,
     "graph": 9,
+    "live": 32,
+    "math": 210,
     "notebooks": 5,
     "tasks": 7,
     "templates": 6

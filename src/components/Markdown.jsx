@@ -17,21 +17,28 @@ import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
-const Mermaid = lazy(() => import('./Mermaid'));
+const Mermaid = lazy(() => import('../modules/diagrams/Mermaid'));
 
-let extras = null;
-let extrasPromise = null;
-// Code blocks need highlighting; formulas need maths (unless Maths is off: then they stay as typed).
-const needsExtras = (md, math) => (math ? /```|\$|\\\(|\\\[/ : /```/).test(md || '');
+// Plugins loaded the first time a note needs them: highlighting for code blocks, and KaTeX for formulas
+// (the Maths module's own download, so never while Maths is off: formulas then stay as typed).
+const EXTRAS = {
+  code: { test: /```/, load: () => import('./markdownExtras') },
+  math: { test: /\$|\\\(|\\\[/, load: () => import('../modules/math/render') },
+};
+const loaded = {};
+const loading = {};
 function useExtras(md, math) {
   const [, force] = useState(0);
-  const want = needsExtras(md, math);
+  const wantCode = EXTRAS.code.test.test(md || '');
+  const wantMath = math && EXTRAS.math.test.test(md || '');
   useEffect(() => {
-    if (!want || extras) return;
-    extrasPromise ||= import('./markdownExtras').then((m) => (extras = m.default));
-    extrasPromise.then(() => force((x) => x + 1));
-  }, [want]);
-  return want ? extras : null;
+    for (const [k, want] of [['code', wantCode], ['math', wantMath]]) {
+      if (!want || loaded[k]) continue;
+      loading[k] ||= EXTRAS[k].load().then((m) => (loaded[k] = m.default));
+      loading[k].then(() => force((x) => x + 1));
+    }
+  }, [wantCode, wantMath]);
+  return { code: wantCode ? loaded.code || null : null, math: wantMath ? loaded.math || null : null };
 }
 
 
@@ -106,7 +113,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   const on = useContentModules();
   const ex = useExtras(children, on.math);
   const rootRef = useRef(null);
-  useWideMath(rootRef, !!ex && on.math && typeof children === 'string' && children.includes('$'));
+  useWideMath(rootRef, !!ex.math && typeof children === 'string' && children.includes('$'));
   // The renderers below keep the same identity between renders. If they were new functions every
   // time, React would throw away and rebuild every picture (and diagram) whenever the note
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
@@ -244,16 +251,12 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       <Sizes.Provider value={imageSizes}>
       <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
-        remarkPlugins={ex && on.math ? [remarkGfm, ex.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
-        rehypePlugins={
-          ex
-            ? [
-                [rehypeSanitize, SCHEMA],
-                [ex.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }],
-                ...(on.math ? [[ex.rehypeKatex, KATEX]] : []),
-              ]
-            : [[rehypeSanitize, SCHEMA]]
-        }
+        remarkPlugins={ex.math ? [remarkGfm, ex.math.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
+        rehypePlugins={[
+          [rehypeSanitize, SCHEMA],
+          ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),
+          ...(ex.math ? [[ex.math.rehypeKatex, KATEX]] : []),
+        ]}
         skipHtml
         urlTransform={(url) => (url.startsWith('wiki:') || /^due:\d{4}-\d{2}-\d{2}$/.test(url) ? url : defaultUrlTransform(url))}
         components={components}

@@ -1,8 +1,6 @@
-// Heavier Markdown plugins, loaded on demand.
+// Code highlighting for the Markdown renderer, loaded the first time a note has a code block. Maths has
+// its own loader in the Maths module (src/modules/math/render.js).
 import rehypeHighlight from 'rehype-highlight';
-import remarkMath from '../markdown/remarkMath';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import './highlight.css';
 
-export default { rehypeHighlight, remarkMath, rehypeKatex };
+export default { rehypeHighlight };
