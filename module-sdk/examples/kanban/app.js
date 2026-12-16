@@ -14,6 +14,7 @@ let loaded = false;
 let busy = 0; // moves and adds in flight: a refresh waits for them
 let adding = null; // column index with the new-card box open
 let drag = null;
+let changes = 0; // bumped by every local change, so a refresh that started before it is thrown away
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -47,8 +48,11 @@ function say(text, action) {
 // ---- Loading -------------------------------------------------------------------------------------------------------
 
 async function load() {
+  const at = changes;
   try {
     const lists = await Promise.all(COLUMNS.map((c) => notes.list({ label: c.label, limit: 50 })));
+    // A card moved or added while this was loading: what came back is already out of date.
+    if (at !== changes || busy) return;
     // A note with two board labels shows once, in the later column.
     const seen = new Set();
     const next = COLUMNS.map(() => []);
@@ -102,6 +106,8 @@ function cardEl(c, col) {
 }
 
 function render({ focus } = {}) {
+  // Keep keyboard focus on the same card when the board is drawn again.
+  focus = focus || document.activeElement?.closest?.('.card')?.dataset.id;
   const before = new Map([...board.querySelectorAll('.card')].map((n) => [n.dataset.id, n.getBoundingClientRect()]));
   const scrolls = [...board.querySelectorAll('.cards')].map((n) => n.scrollTop);
   board.setAttribute('aria-busy', String(!loaded));
@@ -182,6 +188,7 @@ async function add(i, value) {
   const [title, ...rest] = value.split('\n');
   const temp = { id: `new-${Date.now()}`, title, excerpt: rest.join(' ').trim(), tags: [COLUMNS[i].label], saving: true };
   cards[i] = [temp, ...cards[i]];
+  changes++;
   render();
   busy++;
   try {
@@ -208,6 +215,7 @@ async function move(id, to, { focus } = {}) {
   const moved = { ...card, tags, saving: true };
   cards[from] = cards[from].filter((c) => c.id !== id);
   cards[to] = [moved, ...cards[to]];
+  changes++;
   render({ focus: focus && id });
   busy++;
   try {
