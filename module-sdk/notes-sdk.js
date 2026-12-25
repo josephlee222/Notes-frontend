@@ -1,8 +1,8 @@
 // Notes module SDK, host API 1. Copy this file into your module (scripts/pack.mjs does it for you) and
 // import it from your page:
 //
-//   import { connect, notes, labels, ui, onTheme } from './notes-sdk.js';
-//   const { theme, granted } = await connect();   // applies the app's theme as CSS variables
+//   import { connect, notes, labels, ui, onContext, onTheme } from './notes-sdk.js';
+//   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
 // Your page runs in a sandboxed frame without an origin of its own: no cookies, localStorage or
@@ -11,8 +11,11 @@
 const host = window.parent;
 const pending = new Map();
 const themeListeners = new Set();
+const contextListeners = new Set();
 let nextId = 1;
 let current = null;
+let shown = {};
+let fitting = null;
 
 const post = (msg) => host.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
@@ -53,6 +56,10 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (m.method === 'host.theme' && m.params) applyTheme(m.params);
+  if (m.method === 'host.context' && m.params) {
+    shown = m.params;
+    contextListeners.forEach((fn) => fn(shown));
+  }
 });
 
 /**
@@ -87,13 +94,71 @@ export function onTheme(fn) {
 export const theme = () => current;
 
 /**
- * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, theme, granted }:
- * granted lists the permissions the person agreed to. The app shows your page once this is called, so
- * call it as soon as your page can draw something.
+ * What this frame shows. A code block: { code, language }. A side panel or a note menu action:
+ * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}.
+ */
+export const context = () => shown;
+
+/** Run fn with the context now and every time it changes (the block's code, the note open beside the
+ *  panel, a new saved version of it). Returns a function that stops it. */
+export function onContext(fn) {
+  contextListeners.add(fn);
+  fn(shown);
+  return () => contextListeners.delete(fn);
+}
+
+/**
+ * Keep the frame as tall as the page's content. connect() does this for code blocks; a note menu action calls
+ * it once it has something to show, which opens it in a dialog. The page must not take its height from the
+ * frame (no height: 100% on html or body). Returns a function that stops it.
+ */
+export function fitHeight() {
+  if (fitting) return fitting;
+  const root = document.documentElement;
+  let last = 0;
+  root.style.overflowY = 'hidden';
+  const send = () => {
+    // (A little less than a pixel over is rounding, not content.)
+    const height = Math.ceil(root.getBoundingClientRect().height - 0.1);
+    if (!height || height === last) return;
+    last = height;
+    request('ui.resize', { height }).then(
+      // Taller than the app allows here: scroll inside the frame.
+      (r) => height === last && (root.style.overflowY = r?.height && r.height < height ? 'auto' : 'hidden'),
+      () => {},
+    );
+  };
+  const watch = new ResizeObserver(send);
+  watch.observe(root);
+  send();
+  fitting = () => {
+    watch.disconnect();
+    root.style.overflowY = '';
+    fitting = null;
+  };
+  return fitting;
+}
+
+/**
+ * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
+ * language? }, context, theme, granted }: granted lists the permissions the person agreed to. The app shows
+ * your page once this is called, so call it as soon as your page can draw something.
+ *
+ * In a code block the frame then follows your page's height; draw first (onContext runs at once), or the
+ * block opens empty. A note menu action stays out of sight: just do the work and call ui.close(), or draw
+ * something and call fitHeight() to open it in a dialog.
  */
 export async function connect() {
   const hello = await request('host.hello', {}, 15_000);
   if (hello.theme) applyTheme(hello.theme);
+  shown = hello.context || {};
+  const type = hello.slot?.type;
+  // After the caller's own first drawing, which runs when this promise resolves.
+  if (type === 'codeblock') setTimeout(fitHeight);
+  // Escape closes panels and dialogs like the app's own, unless the page used the key.
+  if (type === 'panel' || type === 'note_action') {
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && ui.close());
+  }
   return hello;
 }
 
@@ -109,6 +174,22 @@ export const notes = {
    *  updatedAt, a note changed since rejects with code "conflict" (err.data.note is the note now). */
   update: (id, fields, { updatedAt } = {}) =>
     request('notes.update', { id, ...fields, ...(updatedAt ? { updated_at: updatedAt } : {}) }).then((r) => r.note),
+  /** (note, (note) => fields) -> the note. Like update, for changes worked out from the note itself (its labels
+   *  plus one, say): when the note changed since, the function runs again on the note as it is now. The open
+   *  note changes whenever the person types, so prefer this in side panels and menu actions. Return null from
+   *  the function to leave the note alone. */
+  change: async (note, edit) => {
+    for (let tries = 0; ; tries++) {
+      const fields = edit(note);
+      if (!fields) return note;
+      try {
+        return await notes.update(note.id, fields, { updatedAt: note.updated_at });
+      } catch (e) {
+        if (e.code !== 'conflict' || !e.data.note || tries === 3) throw e;
+        note = e.data.note;
+      }
+    }
+  },
 };
 
 export const labels = {
@@ -123,4 +204,6 @@ export const ui = {
   openNote: (id) => request('ui.openNote', { id }),
   /** Go to a page of the app, like /settings. */
   navigate: (to) => request('ui.navigate', { to }),
+  /** Close this side panel, or finish this note menu action. */
+  close: () => request('ui.close'),
 };

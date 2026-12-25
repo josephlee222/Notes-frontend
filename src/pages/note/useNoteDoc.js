@@ -158,6 +158,24 @@ export function useNoteDoc(id, initial, { toast }) {
     [id, flush],
   );
 
+  // The open note was changed on the server from this page (a module's panel or menu action): bring the
+  // change in now. Text still being typed stays as it is, and sync merges the two.
+  const refresh = useCallback(async () => {
+    await sync().catch(() => {});
+    const n = await getNote(id);
+    const l = latest.current;
+    if (!n || n.deleted || l.deleted) return;
+    noteRef.current = n;
+    setNote(n);
+    // Live notes get the text from their live session.
+    if (n.locked || !l.loaded || !l.saved || liveRef.current) return;
+    if (n.title !== l.title || n.content !== l.content) {
+      Object.assign(l, { title: n.title || '', content: n.content || '', base: n.updated_at });
+      setTitle(l.title);
+      setContent(l.content);
+    }
+  }, [id, noteRef]);
+
   // `lazy`: the rich editor already shows the text, so the page needn't re-render on every keystroke;
   // it catches up once typing pauses.
   useEffect(() => () => clearTimeout(contentTimer.current), []);
@@ -204,5 +222,6 @@ export function useNoteDoc(id, initial, { toast }) {
     change,
     catchUp,
     discard,
+    refresh,
   };
 }

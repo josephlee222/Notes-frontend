@@ -120,16 +120,31 @@ storage or sign-in.
 - `info.js` (start-up code, no MUI): `customNav()` adds a menu and rail item for each module that is on and
   has a `page` slot (group "more", before Trash); `iconFor()` draws an .svg icon as a mask in the text colour
   (a .png as it is); permission and slot words.
-- `CustomModulePage.jsx` (lazy, `/m/<id>`): off → the usual "turned off" page; offline → "Connect to the
-  internet"; missing consent → a consent screen listing only what isn't agreed yet (so an update that asks
-  for more asks again); otherwise the page in `<iframe sandbox="allow-scripts allow-forms">`. Without
-  `allow-same-origin` the frame has no origin: no storage, no service worker, nothing shared between
-  modules. It fades in when the module says hello (or 1.5 s after loading, for pages without the SDK); a
-  spinner shows only after 400 ms; after 15 s it offers Try again.
-- `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello`, `ui.toast`,
-  `ui.openNote`, `ui.navigate` (app paths only) are answered here; `notes.*` and `labels.*` are checked
+- `useModuleFrame.js`: one frame and its connection for any slot. Loading and giving up (a spinner only after
+  400 ms, ready at hello, or 1.5 s after loading for pages without the SDK, given up after 15 s), theme and
+  context changes, server calls, and a sync after a module changed something.
+- `ModuleView.jsx`: a slot that fills its container: offline → "Connect to the internet"; missing consent → a
+  consent screen listing only what isn't agreed yet (so an update that asks for more asks again); otherwise the
+  page in `<iframe sandbox="allow-scripts allow-forms">`. Without `allow-same-origin` the frame has no origin:
+  no storage, no service worker, nothing shared between modules.
+- `CustomModulePage.jsx` (lazy, `/m/<id>`): the `page` slot, or the usual "turned off" page.
+- `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
+  (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
+  block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in
+  it. `framePool.js` decides which blocks have a frame (6 at once, up to 12 if more are on screen together);
+  `Morph` (`src/motion`) moves the block and the text under it when its height changes.
+- `ModulePanel.jsx` (lazy): the `panel` slot, in the same shell as Comments (`components/NotePanel.jsx`). It stays
+  open from note to note on wide screens.
+- `ModuleAction.jsx` (lazy): the `note_action` slot. The page runs out of sight and opens in a dialog only when
+  it says how tall it is.
+- `useNoteHost.js`: for panels and actions, saves and syncs the open note before a module reads it, and brings a
+  module's change into the page (`refresh` in `pages/note/useNoteDoc.js`).
+- The note menu takes its module entries (`noteMenuItems()`) when it opens, so they never move while it shows.
+- `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
+  it shows), `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only), `ui.resize` and `ui.close` are answered here; `notes.*` and `labels.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
-  sent as `host.theme`.
+  sent as `host.theme`, changes of the block's code or the open note as `host.context`.
 
 Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do and
-Take back. The module side (SDK, pack script, Kanban example) is in `/module-sdk`.
+Take back. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
+the last 7 days in numbers and the newest 200. The module side (SDK, pack script, Kanban example) is in `/module-sdk`.

@@ -1,7 +1,7 @@
 # Notes module SDK
 
-Custom modules add pages (and later code-block renderers, side panels and note menu actions) to Notes
-without changing the app. An admin installs a module's zip in **Admin › Features › Install module** and
+Custom modules add pages, code blocks, note side panels and note menu actions to Notes without changing
+the app. An admin installs a module's zip in **Admin › Features › Install module** and
 chooses who gets it; people turn it on in **Settings › Features** and agree to what it asks for the
 first time they open it.
 
@@ -16,7 +16,10 @@ first time they open it.
 - Anything to do with notes goes through the app (`notes-sdk.js`), which checks the permissions the person
   agreed to; the server checks them again, limits the rate (240 calls and 30 changes a minute) and logs
   every call for the admin. Text changes are saved as a version named "<module> (module)" in History.
-- Modules open only while online. Offline, the app says so instead of showing the page.
+- Modules open only while online. Offline, the app says so instead of showing the page, and code blocks show
+  their code.
+- Every call for a person's notes is listed for the admin in **Admin › Features › Activity** (what kind of call,
+  for whom, how it ended; never titles or text).
 
 ## module.json
 
@@ -42,21 +45,54 @@ first time they open it.
 - `permissions`: `notes.read`, `notes.write`, `labels.read` (`storage` and `events` come in a later
   host API). Ask only for what you use: people see each one in plain words. A new version that asks for more
   is asked about again.
-- `slots`: `page` works now (a page in the menu and rail, at `/m/<id>`). `codeblock`, `panel`,
-  `note_action`, `command` and `settings` are accepted and will appear in later parts.
+- `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
+  otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
+
+## Slots
+
+| `type` | Where | Needs | Its page gets (`context()`) |
+| --- | --- | --- | --- |
+| `page` | The menu and rail, at `/m/<id>` | `title` optional | `{}` |
+| `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language }` |
+| `panel` | The note's menu; opens beside the note, or as a sheet on phones | `title` | `{ note: { id, permission, updated_at } }` |
+| `note_action` | The note's menu; runs on the open note | `title` | `{ note: { id, permission, updated_at } }` |
+
+**Code blocks.** The block is drawn wherever a note is read or edited, for people who have the module on; it
+follows the reader's modules, not the note owner's. The note keeps its plain code, and shows it while the module
+is off, offline, not allowed yet or not ready. A module can't change the block. Notes can come from other
+people, so treat the code as plain text (`textContent`, never `innerHTML`). Each block has its own frame,
+started when it is about to scroll into view; at most 6 run at once (up to 12 if more are on screen together),
+and a block may lose its frame and get a new one later, so keep nothing in it. The frame is as tall as your page,
+up to 2,400 px: don't use `height: 100%` or `vh`, and leave the background transparent. `onContext` runs again
+when the code changes. `title` names the block (and its entry in the editor's Insert menu, which starts it with
+`template`, up to 2,000 characters). If two modules claim a language, the first by name gets it. `mermaid`,
+`math`, `latex`, `katex` and `tex` are the app's own.
+
+**Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
+the open note changes or a new version of it is saved. What the person has typed is saved before your
+`notes.get`, and your changes show in the open note at once.
+
+**Note menu actions.** The page starts out of sight. Do the work, say so with `ui.toast` and call `ui.close()`;
+or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. An action that
+does neither is stopped after 15 seconds.
+
+Panels and actions aren't offered on locked notes.
 
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, ui, onTheme } from './notes-sdk.js';
+import { connect, notes, labels, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
-const { theme, granted } = await connect(); // the app shows the page from here on
+const { slot, context, granted } = await connect(); // the app shows the page from here on
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
 const note = await notes.get(list[0].id);
 await notes.update(note.id, { tags: ['Board/Done'] }, { updatedAt: note.updated_at });
+await notes.change(note, (now) => ({ tags: [...now.tags, 'Seen'] })); // runs again if the note changed meanwhile
 await notes.create({ title: 'New card', tags: ['Board/To do'] });
 ui.toast('Saved');
 ui.openNote(note.id);
+ui.close(); // a side panel or a note menu action
+onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
 ```
 
 Errors are `NotesError`s with a `code`: `consent_needed`, `not_declared`, `conflict` (with `err.data.note`),
@@ -83,3 +119,7 @@ and 500 files.
 Drag a card to move it (press and hold first on touch screens), or focus it and use the left and right
 arrow keys; click or Enter opens the note. Changes check `updated_at`, so a card changed elsewhere isn't
 overwritten.
+
+It uses every slot: a page (`index.html`), a ` ```kanban ` code block (`block.html`; lines starting with `- ` are
+cards, other lines name columns), a side panel with the note's column (`panel.html`) and an "Add to board" menu
+action (`action.html`), which only opens a dialog when the note is on the board already.

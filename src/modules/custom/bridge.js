@@ -5,11 +5,16 @@
 //
 //   module -> app   { jsonrpc: '2.0', id, method, params }   a request; the app answers { id, result } or
 //                                                            { id, error: { code, message, data: { code } } }
-//   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }   when the theme changes
+//   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }       when the theme changes
+//                   { jsonrpc: '2.0', method: 'host.context', params: context }   when what the slot shows changes
 //
-// Requests: host.hello (first call: host API, module, theme, granted permissions), ui.toast, ui.openNote,
-// ui.navigate, and the server methods (notes.list, notes.get, notes.create, notes.update, labels.list),
+// Requests: host.hello (first call: host API, module, slot, context, theme, granted permissions), ui.toast,
+// ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit their content), ui.close (panels
+// and menu actions), and the server methods (notes.list, notes.get, notes.create, notes.update, labels.list),
 // which need the permission the person agreed to and are checked again by the server.
+//
+// The context depends on the slot: a code block gets { code, language }, a side panel and a note menu action
+// get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 export const HOST_API = 1;
 
 /** Server methods and the permission each needs (mirrors app/modules/custom/rpc.py). */
@@ -31,20 +36,28 @@ const rpcError = (code, message, data) => ({ code, message, ...(data ? { data } 
 /** A path inside the app a module may send people to (no other sites, no protocol tricks). */
 export const safeAppPath = (to) => typeof to === 'string' && /^\/(?![/\\])[^\s]*$/.test(to) && to.length <= 500;
 
+/** Whether a server method changes something. */
+export const isWrite = (method) => /\.(create|update|delete|set)$/.test(method);
+
+// Taller than anything a frame should ask for; each slot has its own, lower limit.
+const MAX_HEIGHT = 20000;
+
 /**
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
+ * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate }. Returns { theme(next), granted(next), dispose() }; onHello runs when the module says hello
- * (the page then shows the frame).
+ * navigate, resize?, close? }; resize(height) returns the height given. Returns { theme(next), granted(next),
+ * context(next), dispose() }; onHello runs when the module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, theme, granted, call, ui, onHello, target = window }) {
-  let state = { theme, granted: granted || [] };
+export function connectModule({ frame, module, slot, context, theme, granted, call, ui, onHello, target = window }) {
+  let state = { theme, granted: granted || [], context: context || {} };
+  const place = slot ? { type: slot.type, title: slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, theme: state.theme, granted: state.granted };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, granted: state.granted };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -59,6 +72,15 @@ export function connectModule({ frame, module, theme, granted, call, ui, onHello
     'ui.navigate': ({ to } = {}) => {
       if (!safeAppPath(to)) throw rpcError(INVALID, 'ui.navigate takes a path in the app, like /settings');
       ui.navigate(to);
+      return null;
+    },
+    'ui.resize': ({ height } = {}) => {
+      if (typeof height !== 'number' || !(height >= 0)) throw rpcError(INVALID, 'ui.resize needs a height in pixels');
+      // Slots with a size of their own (a page, a side panel) ignore it.
+      return { height: ui.resize ? ui.resize(Math.min(Math.ceil(height), MAX_HEIGHT)) : null };
+    },
+    'ui.close': () => {
+      ui.close?.();
       return null;
     },
   };
@@ -103,6 +125,10 @@ export function connectModule({ frame, module, theme, granted, call, ui, onHello
     },
     granted(next) {
       state = { ...state, granted: next || [] };
+    },
+    context(next) {
+      state = { ...state, context: next || {} };
+      post({ method: 'host.context', params: state.context });
     },
     dispose() {
       target.removeEventListener('message', onMessage);
