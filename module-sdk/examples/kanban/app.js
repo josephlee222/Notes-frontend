@@ -1,10 +1,9 @@
 // Kanban: a sample Notes module. Cards are notes; a note's column is its label (Board/To do, Board/Doing,
 // Board/Done). Drag a card to another column (long-press first on touch screens), or focus it and press
 // the left or right arrow key; Enter opens the note in the app.
+import { COLUMNS, el, tagsIn } from './board.js';
 import { connect, notes, ui } from './notes-sdk.js';
 
-const PREFIX = 'Board/';
-const COLUMNS = ['To do', 'Doing', 'Done'].map((name) => ({ name, label: PREFIX + name }));
 const board = document.getElementById('board');
 const status = document.getElementById('status');
 const reduced = () => getComputedStyle(document.documentElement).getPropertyValue('--notes-medium').trim() === '0ms';
@@ -16,13 +15,6 @@ let adding = null; // column index with the new-card box open
 let drag = null;
 let changes = 0; // bumped by every local change, so a refresh that started before it is thrown away
 
-const el = (tag, cls, text) => {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-};
-const columnOf = (label) => COLUMNS.findIndex((c) => c.label.toLowerCase() === label.toLowerCase());
 const canMove = (c) => !c.locked && c.permission !== 'view' && !c.saving;
 const open = (c) => !c.saving && ui.openNote(c.id);
 const find = (id) => {
@@ -211,7 +203,7 @@ async function move(id, to, { focus } = {}) {
     ui.toast(card.locked ? 'Locked notes stay where they are' : 'You can only view this note');
     return;
   }
-  const tags = [...card.tags.filter((t) => columnOf(t) < 0 && !t.toLowerCase().startsWith(PREFIX.toLowerCase())), COLUMNS[to].label];
+  const tags = tagsIn(card.tags, to);
   const moved = { ...card, tags, saving: true };
   cards[from] = cards[from].filter((c) => c.id !== id);
   cards[to] = [moved, ...cards[to]];

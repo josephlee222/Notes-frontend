@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, createElement, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from './Picture';
 import Attachment from './Attachment';
@@ -15,6 +15,7 @@ import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
+import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('../modules/diagrams/Mermaid'));
@@ -109,8 +110,22 @@ function Img({ src, alt, resizeTo, link, ...props }) {
   );
 }
 
-export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null }) {
+const languageOf = (cls) => (Array.isArray(cls) ? cls.find((c) => /^language-./.test(c))?.slice(9).toLowerCase() : null);
+// The text of a code block, whatever the highlighter made of it.
+const hastText = (n) => (n?.type === 'text' ? n.value : (n?.children || []).map(hastText).join(''));
+
+// A fenced block in a language one of the person's own modules draws (whoever wrote the note).
+function DrawnBlock({ renderer, code, children }) {
+  const Block = useModuleBlock(true);
+  const [open, setOpen] = useState(false);
+  if (!Block) return children;
+  return createElement(Block, { renderer, code, open, onOpen: setOpen }, children);
+}
+
+// moduleBlocks: let custom modules draw their code blocks (small previews never do).
+export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null, moduleBlocks = imageWidth >= 900 }) {
   const on = useContentModules();
+  const drawn = useCodeRenderers();
   const ex = useExtras(children, on.math);
   const rootRef = useRef(null);
   useWideMath(rootRef, !!ex.math && typeof children === 'string' && children.includes('$'));
@@ -168,7 +183,14 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       const c = node?.children?.[0];
       const cls = c?.properties?.className;
       if (on.diagrams && Array.isArray(cls) && cls.includes('language-mermaid')) return <>{kids}</>;
-      return <pre {...props}>{kids}</pre>;
+      const renderer = moduleBlocks && drawn[languageOf(cls)];
+      const pre = <pre {...props}>{kids}</pre>;
+      if (!renderer) return pre;
+      return (
+        <DrawnBlock renderer={renderer} code={hastText(c).replace(/\n$/, '')}>
+          {pre}
+        </DrawnBlock>
+      );
     },
   };
   return toggles
@@ -191,7 +213,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles, cb, on]);
+  }, [imageWidth, linkImages, toggles, cb, on, drawn, moduleBlocks]);
   return (
     <Box
       ref={rootRef}

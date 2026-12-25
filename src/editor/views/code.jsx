@@ -1,13 +1,23 @@
-import { lazy, Suspense, useState } from 'react';
+import { createElement, lazy, Suspense, useEffect, useState } from 'react';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
+import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
 
 const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
 
 // Fenced code: the text stays editable in place, with the language shown in the corner. Mermaid
 // blocks show the diagram, with a button to edit its source (just the code while Diagrams is off).
-export function CodeBlockView({ node, editor }) {
+// Blocks in a language one of the person's modules draws show the module's drawing.
+export function CodeBlockView(props) {
+  const lang = (props.node.attrs.language || '').toLowerCase();
+  const renderer = useCodeRenderers()[lang];
+  const Block = useModuleBlock(!!renderer);
+  if (renderer && Block) return createElement(DrawnBlockView, { ...props, renderer, Block });
+  return <PlainBlockView {...props} />;
+}
+
+function PlainBlockView({ node, editor }) {
   const { diagrams } = useContentModules();
   const lang = node.attrs.language || '';
   const mermaid = diagrams && lang.toLowerCase() === 'mermaid';
@@ -36,6 +46,53 @@ export function CodeBlockView({ node, editor }) {
       <pre style={showSource ? undefined : { display: 'none' }}>
         <NodeViewContent as="code" />
       </pre>
+    </NodeViewWrapper>
+  );
+}
+
+// The code shows, with the drawing under it, while the caret is in it: the Edit button puts it there, and
+// so do the arrow keys and Tasks links. It folds away when the caret leaves or with Done.
+function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
+  const code = node.textContent;
+  const [inside, setInside] = useState(false);
+  const [peek, setPeek] = useState(false); // a note that can't be edited: just show the code
+  useEffect(() => {
+    const check = () => {
+      const pos = getPos();
+      const at = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+      const { from, to } = editor.state.selection;
+      setInside(!!at && editor.isEditable && from > pos && to < pos + at.nodeSize);
+    };
+    // Only once the person is in the editor: a note opens with the caret at its start.
+    const moved = () => editor.view.hasFocus() && check();
+    editor.on('selectionUpdate', moved);
+    editor.on('focus', check);
+    if (editor.view.hasFocus()) queueMicrotask(moved);
+    return () => {
+      editor.off('selectionUpdate', moved);
+      editor.off('focus', check);
+    };
+  }, [editor, getPos]);
+  const onOpen = (open) => {
+    if (!editor.isEditable) return setPeek(open);
+    if (!open) {
+      setInside(false);
+      editor.commands.blur();
+      return undefined;
+    }
+    setInside(true);
+    editor.commands.focus(getPos() + 1 + node.content.size, { scrollIntoView: false });
+    return undefined;
+  };
+  return (
+    <NodeViewWrapper className="code-node">
+      {createElement(
+        Block,
+        { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? ['Edit', 'Done'] : undefined },
+        <pre>
+          <NodeViewContent as="code" />
+        </pre>,
+      )}
     </NodeViewWrapper>
   );
 }

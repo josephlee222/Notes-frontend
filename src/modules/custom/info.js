@@ -13,6 +13,37 @@ export const customEntry = (user, id) => (user?.modules || []).find((m) => m.id 
 /** The module's page slot, or null. */
 export const pageSlot = (info) => info?.slots?.find((s) => s.type === 'page') || null;
 
+const NO_RENDERERS = Object.freeze({});
+/**
+ * { language: { id, info, slot } } for the fenced code languages this person's modules draw themselves. When two
+ * modules claim one language, the first by name gets it.
+ */
+export function codeRenderers(user) {
+  let out = null;
+  for (const m of customModules(user)) {
+    for (const slot of m.custom.slots || []) {
+      if (slot.type !== 'codeblock' || !m.custom.base) continue;
+      out ||= {};
+      out[slot.language] ||= { id: m.id, info: m.custom, slot };
+    }
+  }
+  return out || NO_RENDERERS;
+}
+
+/**
+ * What modules add to a note's menu: side panels and actions, as [{ key, type, id, info, slot, label }]. Two
+ * entries with the same title get their module's name too.
+ */
+export function noteMenuItems(user) {
+  const items = customModules(user).flatMap((m) =>
+    (m.custom.slots || [])
+      .filter((s) => m.custom.base && (s.type === 'panel' || s.type === 'note_action'))
+      .map((slot) => ({ key: `module:${m.id}:${slot.type}:${slot.title}`, type: slot.type, id: m.id, info: m.custom, slot, label: slot.title })),
+  );
+  const count = (label) => items.filter((i) => i.slot.title === label).length;
+  return items.map((i) => (count(i.label) > 1 ? { ...i, label: `${i.label} (${i.info.name})` } : i));
+}
+
 /** Permissions the module's version asks for that this person hasn't agreed to yet. */
 export const missingConsent = (info) => (info?.permissions || []).filter((p) => !(info.granted || []).includes(p));
 

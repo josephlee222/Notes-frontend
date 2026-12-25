@@ -6,6 +6,7 @@
   "modules": {
     "calendar": 6,
     "comments": 6,
+    "custom": 15,
     "diagrams": 16,
     "graph": 9,
     "live": 32,

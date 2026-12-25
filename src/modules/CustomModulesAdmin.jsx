@@ -14,12 +14,16 @@ import {
   Typography,
 } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes } from '../format';
+import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE } from '../motion';
 import PolicyPicker from './PolicyPicker';
 import { permissionShort, slotText } from './custom/info';
+
+const ModuleActivity = lazyDialog(() => import('./ModuleActivity'));
 
 const enterSx = {
   '@keyframes moduleIn': { from: { opacity: 0, transform: 'translateY(8px) scale(0.98)' }, to: { opacity: 1, transform: 'none' } },
@@ -37,13 +41,16 @@ function ModuleIcon({ info }) {
 
 /**
  * Admin › Features › Custom modules: install a module from its zip, update it (a newer version from a zip),
- * go back after an update, remove it, and set its policy like a built-in module. A new module starts off.
+ * go back after an update, see what it did (Activity), remove it, and set its policy like a built-in module. A
+ * new module starts off.
  */
 export default function CustomModulesAdmin({ list, setRows, change, saving, toast }) {
   const picker = useRef(null);
   const [busy, setBusy] = useState(null); // 'install' | module id
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState(null);
+  // The module whose activity shows; it stays while the dialog closes.
+  const [activity, setActivity] = useState({ open: false, module: null });
 
   const install = async (file) => {
     if (!file) return;
@@ -151,7 +158,10 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                 Shows as: {info.slots.map(slotText).join(' · ')}
               </Typography>
               <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0.5, sm: 1 }, mt: 1.5, mx: -1, '& .MuiButton-root': { px: 1, minWidth: 0 } }}>
+                <Button size="small" startIcon={<HistoryRounded />} onClick={() => setActivity({ open: true, module: m })} sx={{ textTransform: 'none' }}>
+                  Activity
+                </Button>
                 <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
                   Update
                 </Button>
@@ -169,6 +179,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           );
         })}
       </Stack>
+      <ModuleActivity open={activity.open} module={activity.module} onClose={() => setActivity((a) => ({ ...a, open: false }))} />
       <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
         <DialogTitle>Remove {removing?.name}?</DialogTitle>
         <DialogContent>

@@ -65,6 +65,9 @@ import { SetPinDialog } from '../components/LockSettings';
 import { encryptNote, getDek, hasPin, lockWord } from '../lock';
 import { useAuth } from '../AuthContext';
 import { moduleManifest, moduleOn } from '../modules/state';
+import { CustomIcon, noteMenuItems } from '../modules/custom/info';
+import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { allowedUploads, useContentModules } from '../modules/content';
 import { useNotes, useOnline } from '../hooks';
 import { useContained, usePane } from '../components/pane';
@@ -104,6 +107,9 @@ import { lazyDialog } from '../lazyDialog';
 
 // The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
 const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
+// Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
+const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
+const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
 // chosen in Settings it starts loading as soon as this page does.
@@ -112,6 +118,9 @@ const WysiwygEditor = lazy(loadRich);
 if (getPref('editor') === 'rich') loadRich();
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
+// The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
+// note, each of which mounts this page anew.
+const besideNote = { panel: null };
 // The Markdown field's last selection, kept for inserts after it loses focus.
 const keep = (ref, sel) => {
   ref.current = sel;
@@ -210,7 +219,12 @@ export default function Editor() {
   const [lockWarning, setLockWarning] = useState(null);
   const lockConfirmed = useRef(false);
   const [menuEl, setMenuEl] = useState(null);
-  const [dialog, setDialog] = useState(loc.state?.openDialog || null);
+  // What custom modules add to the menu, as it was when the menu opened: nothing moves under the pointer
+  // while it shows. The panel and action that run are kept by their key (see noteMenuItems).
+  const [menuModules, setMenuModules] = useState([]);
+  const [modulePanel, setModulePanel] = useState(besideNote.panel);
+  const [moduleAction, setModuleAction] = useState(null);
+  const [dialog, setDialog] = useState(loc.state?.openDialog || (besideNote.panel && 'module') || null);
   const theme = useTheme();
   const { user } = useAuth();
   const graphOn = moduleOn(user, 'graph');
@@ -219,6 +233,7 @@ export default function Editor() {
   const remindersOn = moduleOn(user, 'reminders');
   // Locked notes off stops locking new notes; a locked note can still be opened and unlocked (core).
   const lockOn = moduleOn(user, 'lock');
+  const renderers = useCodeRenderers();
   // Files and recordings: their insert actions go while the module is off (content.js).
   const contentOn = useContentModules();
   const textRef = useRef(null);
@@ -230,6 +245,10 @@ export default function Editor() {
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
   const sideComments = useMediaQuery('(min-width:840px)');
+  const besides = sideComments && dialog === 'module' ? modulePanel : null;
+  useEffect(() => {
+    besideNote.panel = besides;
+  }, [besides]);
   // With the side panel open, selecting text in the note quotes it in the next comment.
   useEffect(() => {
     if (!sideComments || dialog !== 'comments') return;
@@ -293,6 +312,9 @@ export default function Editor() {
       el.setSelectionRange(start + before.length, start + before.length + picked.length);
     });
   };
+
+  // A fenced block on lines of its own.
+  const insertBlock = (language, text) => insert(`\n\n\`\`\`${language}\n${text}\n\`\`\`\n`);
 
   const linePrefix = (prefix) => {
     const r = richEd();
@@ -750,6 +772,12 @@ export default function Editor() {
     { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> ') },
     { label: 'Code', icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', 'code')) },
     ...(rich ? [{ label: 'Code block', icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock') }] : []),
+    // Blocks custom modules draw, starting with the module's example text.
+    ...Object.values(renderers).map(({ info, slot }) => ({
+      label: slot.title || `${info.name} block`,
+      icon: <CustomIcon info={info} fallback={ExtensionOutlined} />,
+      run: () => insertBlock(slot.language, slot.template || ''),
+    })),
   ];
 
   return (
@@ -827,7 +855,14 @@ export default function Editor() {
                 {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
               </IconButton>
             </Tooltip>
-            <IconButton color="inherit" onClick={(e) => setMenuEl(e.currentTarget)} aria-label="More options">
+            <IconButton
+              color="inherit"
+              onClick={(e) => {
+                setMenuModules(note.locked || note.encrypted ? [] : noteMenuItems(user));
+                setMenuEl(e.currentTarget);
+              }}
+              aria-label="More options"
+            >
               <MoreVert />
             </IconButton>
           </TopBar>
@@ -852,7 +887,7 @@ export default function Editor() {
         }
       >
         <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
-          {/* Grouped: organise, share, history and lock, archive and trash. */}
+          {/* Grouped: organise, share, custom modules, history and lock, archive and trash. */}
           {[
             [
               // Pin, colour, labels and reminder are each person's own, also on notes shared with them.
@@ -863,6 +898,7 @@ export default function Editor() {
               templatesOn && !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
             ],
             [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
+            menuModules.map((m) => [m.key, m.label, <CustomIcon key="i" info={m.info} fallback={ExtensionOutlined} />, m]),
             [!readOnly && !tooBig && !checklistMode && ['source', rich ? 'Edit Markdown source' : 'Rich text editing', rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
             [
               !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
@@ -876,12 +912,17 @@ export default function Editor() {
             .map((g) => g.filter(Boolean))
             .filter((g) => g.length)
             .flatMap((g, i) => (i ? [['divider-' + i], ...g] : g))
-            .map(([key, label, icon]) => key.startsWith('divider') ? <Divider key={key} sx={{ my: '4px !important' }} /> : (
+            .map(([key, label, icon, module]) => key.startsWith('divider') ? <Divider key={key} sx={{ my: '4px !important' }} /> : (
             <MenuItem
               key={key}
+              disabled={!!module && !online}
               onClick={async () => {
                 setMenuEl(null);
-                if (key === 'delete') setConfirmDelete(true);
+                if (module?.type === 'panel') {
+                  setModulePanel(key);
+                  setDialog('module');
+                } else if (module) setModuleAction(key);
+                else if (key === 'delete') setConfirmDelete(true);
                 else if (key === 'archive') toggleArchive();
                 else if (key === 'lock') {
                   lockConfirmed.current = false;
@@ -898,6 +939,11 @@ export default function Editor() {
             >
               <ListItemIcon>{icon}</ListItemIcon>
               {label}
+              {module && !online && (
+                <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', pl: 2 }}>
+                  Needs internet
+                </Typography>
+              )}
             </MenuItem>
           ))}
         </Menu>
@@ -962,7 +1008,7 @@ export default function Editor() {
                 <Suspense
                   fallback={
                     // Until the editor's code arrives (a moment, the first time), the note shows formatted.
-                    <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes}>{content}</Markdown> : null}</Box>
+                    <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>
                   }
                 >
                   <WysiwygEditor
@@ -1146,6 +1192,8 @@ export default function Editor() {
         onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
       />
       </MountOnOpen>
+      <ModulePanel open={dialog === 'module' && !sideComments && !note.locked} item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />
+      {moduleAction && <ModuleAction key={moduleAction} open item={moduleAction} onDone={() => setModuleAction(null)} note={note} flush={flush} refresh={doc.refresh} />}
       <MountOnOpen open={dialog === 'set-pin'}>
       <SetPinDialog
         open={dialog === 'set-pin'}
@@ -1222,6 +1270,9 @@ export default function Editor() {
           quote={commentQuote}
           onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
         />
+      )}
+      {besides && !note.locked && !note.encrypted && settled && (
+        <ModulePanel inline open item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />
       )}
     </Box>
   );

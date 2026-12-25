@@ -1,0 +1,61 @@
+/* Colours, font, radius and timing come from the app (notes-sdk.js applyTheme); these are fallbacks. */
+:root {
+  --notes-background: #f5f5f5;
+  --notes-paper: #fff;
+  --notes-surface: #f5f5f5;
+  --notes-text: rgba(0, 0, 0, 0.87);
+  --notes-text-muted: rgba(0, 0, 0, 0.6);
+  --notes-divider: rgba(0, 0, 0, 0.12);
+  --notes-hover: rgba(0, 0, 0, 0.04);
+  --notes-primary: #8a5a00;
+  --notes-primary-container: #ffe082;
+  --notes-on-primary-container: #261900;
+  --notes-error: #d32f2f;
+  --notes-font: system-ui, sans-serif;
+  --notes-radius: 16px;
+  --notes-ease: cubic-bezier(0.2, 0, 0, 1);
+  --notes-short: 200ms;
+  --notes-medium: 300ms;
+  --column: rgba(0, 0, 0, 0.035);
+}
+[data-theme='dark'] {
+  --column: rgba(255, 255, 255, 0.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --notes-short: 0ms;
+    --notes-medium: 0ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  color: var(--notes-text);
+  font: 14px/1.45 var(--notes-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes saving {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

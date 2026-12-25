@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, safeAppPath, SERVER_METHODS } from './bridge';
-import { customNav, missingConsent } from './info';
+import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 
 function setup(over = {}) {
   const sent = [];
@@ -107,5 +107,68 @@ describe('custom module info', () => {
     expect(Object.keys(SERVER_METHODS)).toContain('notes.update');
     expect(safeAppPath('/note/1')).toBe(true);
     expect(safeAppPath('/\\evil')).toBe(false);
+  });
+});
+
+describe('module slots inside notes', () => {
+  const slot = { type: 'codeblock', language: 'kanban', title: 'Kanban board', entry: 'block.html', template: 'To do' };
+
+  it('tells the module where it shows and what, and when that changes', async () => {
+    const t = setup({ slot, context: { code: 'To do', language: 'kanban' } });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).toMatchObject({ slot: { type: 'codeblock', title: 'Kanban board', language: 'kanban' }, context: { code: 'To do' } });
+    t.b.context({ code: 'Doing', language: 'kanban' });
+    expect(t.sent[1].msg).toEqual({ jsonrpc: '2.0', method: 'host.context', params: { code: 'Doing', language: 'kanban' } });
+    await t.send(req(2, 'host.hello'));
+    expect(t.sent[2].msg.result.context.code).toBe('Doing');
+  });
+
+  it('is a page without a slot', async () => {
+    const t = setup();
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).toMatchObject({ slot: { type: 'page' }, context: {} });
+  });
+
+  it('takes the height a module asks for, within reason, where the slot has one to give', async () => {
+    const resize = vi.fn((h) => Math.min(h, 500));
+    const t = setup({ ui: { toast: vi.fn(), resize } });
+    await t.send(req(1, 'ui.resize', { height: 120.2 }));
+    expect(resize).toHaveBeenLastCalledWith(121);
+    expect(t.sent[0].msg.result).toEqual({ height: 121 });
+    await t.send(req(2, 'ui.resize', { height: 1e9 }));
+    expect(t.sent[1].msg.result).toEqual({ height: 500 });
+    for (const [i, height] of [[3, -1], [4, 'tall'], [5, NaN]]) await t.send(req(i, 'ui.resize', { height }));
+    expect(t.sent.slice(2).map((m) => m.msg.error.code)).toEqual([-32600, -32600, -32600]);
+    const page = setup();
+    await page.send(req(1, 'ui.resize', { height: 100 }));
+    expect(page.sent[0].msg.result).toEqual({ height: null });
+  });
+
+  it('closes slots that can close', async () => {
+    const close = vi.fn();
+    const t = setup({ ui: { toast: vi.fn(), close } });
+    await t.send(req(1, 'ui.close'));
+    expect(close).toHaveBeenCalledTimes(1);
+    const page = setup();
+    await page.send(req(1, 'ui.close'));
+    expect(page.sent[0].msg.result).toBe(null);
+  });
+
+  const user = (...mods) => ({ modules: mods.map(([id, slots, over]) => ({ id, enabled: true, custom: { name: id, version: '1.0.0', base: `https://ext/${id}/`, entry: 'index.html', permissions: [], slots }, ...over })) });
+  const panel = { type: 'panel', title: 'Board', entry: 'panel.html' };
+  const action = { type: 'note_action', title: 'Add to board', entry: 'action.html' };
+
+  it('finds who draws a language: modules that are on, the first by order', () => {
+    const u = user(['a', [slot]], ['b', [slot, { ...slot, language: 'lanes' }]], ['c', [{ ...slot, language: 'off' }], { enabled: false }]);
+    const got = codeRenderers(u);
+    expect(Object.fromEntries(Object.entries(got).map(([l, r]) => [l, r.id]))).toEqual({ kanban: 'a', lanes: 'b' });
+    expect(codeRenderers(null)).toBe(codeRenderers({ modules: [] }));
+  });
+
+  it('lists panels and actions for the note menu, naming the module when titles clash', () => {
+    const items = noteMenuItems(user(['a', [slot, panel, action]], ['b', [panel]], ['c', [action], { enabled: false }]));
+    expect(items.map((i) => [i.type, i.label])).toEqual([['panel', 'Board (a)'], ['note_action', 'Add to board'], ['panel', 'Board (b)']]);
+    expect(new Set(items.map((i) => i.key)).size).toBe(3);
+    expect(noteMenuItems(null)).toEqual([]);
   });
 });

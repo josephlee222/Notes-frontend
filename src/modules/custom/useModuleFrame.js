@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { useNavigate } from 'react-router-dom';
+import { Api } from '../../api';
+import { useShell } from '../../components/shell';
+import { useMotionNav } from '../../motion';
+import { scheduleSync } from '../../sync';
+import { useLatest } from '../../useLatest';
+import { connectModule, isWrite, themeTokens } from './bridge';
+
+// Show a spinner only if the module is slow to start, so a quick one just fades in.
+export const SPINNER_DELAY = 400;
+// A module that never says hello (no SDK) is shown once its page has loaded and this much time passed.
+const HELLO_WAIT = 1500;
+// Nothing at all after this long: offer to try again.
+export const GIVE_UP = 15000;
+
+/**
+ * One module frame and its connection to the app, for any slot (page, code block, side panel, menu action):
+ * loading and giving up, theme and context changes, and calls to the server. The component decides how the
+ * frame looks; it renders the iframe and reads `phase`.
+ *
+ *   module     { id, info, slot }
+ *   context    what the slot shows (see bridge.js); keep it the same object until it changes
+ *   ui         the slot's own answers: { resize(height), close(), openNote(id), navigate(path) }
+ *   before     async (method, params), run before a server call (save the open note, say)
+ *   after      (method, params, result), run after a server call that changed something
+ *   needsHello true for slots that only make sense with the SDK (a page without it is shown anyway)
+ */
+export function useModuleFrame({ module, context, ui, before, after, needsHello = false }) {
+  const { id, info, slot } = module;
+  const theme = useTheme();
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const nav = useNavigate();
+  const motionNav = useMotionNav();
+  const { toast } = useShell();
+  const frame = useRef(null);
+  const bridge = useRef(null);
+  // 'loading' -> 'ready' (hello, or loaded without the SDK) | 'failed'
+  const [phase, setPhase] = useState('loading');
+  const [loaded, setLoaded] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const tokens = useMemo(() => themeTokens(theme, reduced), [theme, reduced]);
+  const latest = useLatest({ slot, tokens, granted: info.granted, context, ui, before, after, toast, nav, motionNav });
+
+  useEffect(() => {
+    const now = latest.current;
+    const b = connectModule({
+      frame: frame.current,
+      module: { id, name: info.name, version: info.version },
+      slot: now.slot,
+      context: now.context,
+      theme: now.tokens,
+      granted: now.granted,
+      call: async (method, params) => {
+        await latest.current.before?.(method, params);
+        const answer = await Api.moduleCall(id, method, params);
+        if (isWrite(method)) {
+          // The change is on the server: bring it to this device's notes too.
+          if (latest.current.after) latest.current.after(method, params, answer?.result);
+          else scheduleSync(200);
+        }
+        return answer;
+      },
+      ui: {
+        toast: (m) => latest.current.toast(m),
+        openNote: (noteId) => (latest.current.ui?.openNote || ((n) => latest.current.motionNav.openNote(n, { search: window.location.search })))(noteId),
+        navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
+        ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
+        ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
+      },
+      onHello: () => setPhase('ready'),
+    });
+    bridge.current = b;
+    return () => {
+      b.dispose();
+      bridge.current = null;
+    };
+  }, [id, info.name, info.version, slot.entry, attempt, latest]);
+
+  // Changes after the first message; the first values went with hello.
+  const seen = useRef({ tokens, context });
+  useEffect(() => {
+    if (seen.current.tokens !== tokens) bridge.current?.theme(tokens);
+    if (seen.current.context !== context) bridge.current?.context(context);
+    seen.current = { tokens, context };
+  }, [tokens, context]);
+  useEffect(() => bridge.current?.granted(info.granted), [info.granted]);
+
+  useEffect(() => {
+    if (phase !== 'loading') return undefined;
+    const spin = setTimeout(() => setSlow(true), SPINNER_DELAY);
+    const fail = setTimeout(() => setPhase('failed'), GIVE_UP);
+    return () => (clearTimeout(spin), clearTimeout(fail));
+  }, [phase, attempt]);
+  // Loaded but silent (a module without the SDK): show it anyway after a moment.
+  useEffect(() => {
+    if (!loaded || needsHello || phase !== 'loading') return undefined;
+    const t = setTimeout(() => setPhase('ready'), HELLO_WAIT);
+    return () => clearTimeout(t);
+  }, [loaded, phase, needsHello]);
+
+  const retry = () => {
+    setPhase('loading');
+    setLoaded(false);
+    setSlow(false);
+    setAttempt((a) => a + 1);
+  };
+  return {
+    phase,
+    slow,
+    retry,
+    // Give these to the iframe on their own: <iframe key={frameKey} ref={frameRef} {...frameProps} />.
+    frameKey: attempt,
+    frameRef: frame,
+    frameProps: {
+      title: slot.title || info.name,
+      src: info.base + slot.entry,
+      // No allow-same-origin: the page gets an origin of its own ("null"), so modules can't share storage.
+      sandbox: 'allow-scripts allow-forms',
+      allow: '',
+      referrerPolicy: 'no-referrer',
+      onLoad: () => setLoaded(true),
+      'data-testid': 'module-frame',
+      'data-slot': slot.type,
+      'data-ready': phase === 'ready' ? '1' : '0',
+      style: { border: 0, display: 'block', colorScheme: theme.palette.mode },
+    },
+  };
+}
