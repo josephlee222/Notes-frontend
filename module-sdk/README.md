@@ -42,9 +42,9 @@ first time they open it.
   installing a higher version updates the module (the admin can undo once).
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
-- `permissions`: `notes.read`, `notes.write`, `labels.read` (`storage` and `events` come in a later
-  host API). Ask only for what you use: people see each one in plain words. A new version that asks for more
-  is asked about again.
+- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `events`, `webhooks`. Ask only for what
+  you use: people see each one in plain words. A new version that asks for more is asked about again.
+- `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
 - `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
   otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
 
@@ -81,7 +81,7 @@ Panels and actions aren't offered on locked notes.
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, granted } = await connect(); // the app shows the page from here on
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -93,20 +93,86 @@ ui.toast('Saved');
 ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
+await storage.set('view', { sort: 'title' }); // kept on the server for this person
+const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
+notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
 Errors are `NotesError`s with a `code`: `consent_needed`, `not_declared`, `conflict` (with `err.data.note`),
-`locked`, `read_only`, `rate_limited`, `module_disabled`, `timeout`.
+`locked`, `read_only`, `rate_limited`, `storage_full` (with `err.data.used` and `limit`), `module_disabled`,
+`timeout`.
 
 `connect()` applies the app's theme as CSS variables on `<html>` (`--notes-primary`, `--notes-background`,
 `--notes-paper`, `--notes-text`, `--notes-text-muted`, `--notes-divider`, `--notes-hover`, `--notes-font`,
 `--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`...) and `data-theme="light|dark"`, and keeps
 them up to date when the person switches themes. Durations are `0ms` when they prefer reduced motion.
 
+## Storage
+
+With the `storage` permission a module keeps small JSON values on the server, by key: up to 1 MB and 1,000 keys for
+each person, keys up to 128 characters. They are the same on all the person's devices, and no other module or person
+sees them. The last write wins, so keep things that change on their own under keys of their own.
+
+They stay while the module is off, are part of the person's export (`modules/<id>.json`), and are deleted when the
+person deletes them (**Settings › Features**) or an admin removes the module. So start from defaults when a key is
+missing.
+
+## Hearing about changes
+
+With the `events` permission, `notes.onChange` runs while the page is open, about a second after a note changes
+anywhere: in the app, on another device, by someone it is shared with, or by an AI app. It says which notes, not
+what is in them. Your module's own changes come back too, with the `updated_at` your call returned.
+
+While someone types, changes come every second or so. Don't call the server for each of them: wait a few seconds
+between refreshes, as the sample's `follow()` does.
+
+## Webhooks
+
+A webhook tells a server of yours when notes change, also while nobody has the app open:
+
+```json
+"permissions": ["notes.read", "webhooks"],
+"webhook": {
+  "url": "https://hooks.example.com/notes",
+  "events": ["note.created", "note.updated", "note.deleted"],
+  "include": "note"
+}
+```
+
+- `url`: https, on a public address. Redirects aren't followed.
+- `events`: all three when left out.
+- `include`: `ids` (the default) says only which note; `note` sends the note as `notes.get` returns it and also needs
+  `notes.read`. Locked notes go without title and text either way.
+
+Messages go out only for people who have the module on and agreed to it. The consent screen names your host and says
+whether notes go along, so a version that changes either asks everyone again.
+
+```json
+{
+  "type": "note.updated",
+  "timestamp": "2026-12-26T03:58:00Z",
+  "data": { "module": "kanban", "person": "5f0c1e9a7b2d4c6e8f013579", "note": { "id": "…", "title": "…", "content": "…", "tags": [], "updated_at": "…" } }
+}
+```
+
+`person` tells people apart without saying who they are; it stays the same for your module. A note shared between
+two people who use the module gives a message for each. Edits are gathered: a message goes out 10 seconds after the
+last one, at the latest a minute after the first, with the note as it is then.
+
+Messages follow [Standard Webhooks](https://www.standardwebhooks.com), so its libraries can check them: the headers
+`webhook-id`, `webhook-timestamp` and `webhook-signature` (`v1,` and the base64 HMAC-SHA256 of
+`<id>.<timestamp>.<body>`). The admin finds the signing secret, a test button and the latest error in
+**Admin › Features › Webhook**. Check the signature before you trust a message; `examples/webhook-receiver.mjs` is a
+small server that does.
+
+Answer with any 2xx within 10 seconds, and do slow work afterwards. Anything else is tried again after 30 seconds,
+2 minutes, 10 minutes, 1 hour and twice 4 hours, then given up; 410 gives up at once. A message can arrive twice, so
+remember each `webhook-id` for a day.
+
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-1.0.0.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-1.2.0.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package. Packages may hold .html, .js, .mjs, .css, .json,
@@ -116,9 +182,9 @@ and 500 files.
 ## Example: Kanban
 
 `examples/kanban` is a board of notes in three columns (labels `Board/To do`, `Board/Doing`, `Board/Done`).
-Drag a card to move it (press and hold first on touch screens), or focus it and use the left and right
-arrow keys; click or Enter opens the note. Changes check `updated_at`, so a card changed elsewhere isn't
-overwritten.
+Drag a card to its place (press and hold first on touch screens), or focus it and use the arrow keys; click or
+Enter opens the note. Changes check `updated_at`, so a card changed elsewhere isn't overwritten. The order of the
+cards is kept with `storage`, and the open board follows changes made elsewhere with `notes.onChange`.
 
 It uses every slot: a page (`index.html`), a ` ```kanban ` code block (`block.html`; lines starting with `- ` are
 cards, other lines name columns), a side panel with the note's column (`panel.html`) and an "Add to board" menu

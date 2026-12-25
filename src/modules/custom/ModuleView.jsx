@@ -5,6 +5,7 @@ import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import SendOutlined from '@mui/icons-material/SendOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -27,6 +28,7 @@ const PERMISSION_ICONS = {
   'labels.read': LabelOutlined,
   storage: StorageOutlined,
   events: NotificationsActiveOutlined,
+  webhooks: SendOutlined,
 };
 
 /** A module slot that fills its container: offline, asking for permission, or the module's frame. */
@@ -112,7 +114,7 @@ export function Consent({ id, info, onCancel, onDone }) {
         {again ? 'The new version would also like to:' : `${info.name} was added by your admin. It would like to:`}
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, textAlign: 'left', display: 'grid', gap: 1 }}>
           {missing.map((p, i) => {
-            const PIcon = PERMISSION_ICONS[p] || ExtensionOutlined;
+            const PIcon = PERMISSION_ICONS[p.split(':')[0]] || ExtensionOutlined;
             return (
               <Box
                 component="li"

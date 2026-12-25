@@ -88,4 +88,8 @@ async function move(column) {
   drawOthers().catch(() => {});
 }
 
-connect().then(() => onContext((c) => c.note && load(c.note)));
+connect().then(() => {
+  onContext((c) => c.note && load(c.note));
+  // Cards moved elsewhere: the list of what else is in this column. (The open note itself comes with the context.)
+  notes.onChange((list) => note && !saving && list.some((n) => n.id !== id) && drawOthers().catch(() => {}));
+});

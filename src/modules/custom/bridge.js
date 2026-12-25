@@ -7,11 +7,13 @@
 //                                                            { id, error: { code, message, data: { code } } }
 //   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }       when the theme changes
 //                   { jsonrpc: '2.0', method: 'host.context', params: context }   when what the slot shows changes
+//                   { jsonrpc: '2.0', method: 'notes.changed', params: { changes: [{ id, type, updated_at }] } }
+//                                                   with the events permission, when the person's notes change
 //
 // Requests: host.hello (first call: host API, module, slot, context, theme, granted permissions), ui.toast,
 // ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit their content), ui.close (panels
-// and menu actions), and the server methods (notes.list, notes.get, notes.create, notes.update, labels.list),
-// which need the permission the person agreed to and are checked again by the server.
+// and menu actions), and the server methods (notes.*, labels.list and storage.*, listed below), which need the
+// permission the person agreed to and are checked again by the server.
 //
 // The context depends on the slot: a code block gets { code, language }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
@@ -24,6 +26,10 @@ export const SERVER_METHODS = {
   'notes.create': 'notes.write',
   'notes.update': 'notes.write',
   'labels.list': 'labels.read',
+  'storage.get': 'storage',
+  'storage.list': 'storage',
+  'storage.set': 'storage',
+  'storage.delete': 'storage',
 };
 
 // JSON-RPC error codes. Application errors carry the server's own code (consent_needed, conflict...) in data.code.
@@ -36,8 +42,8 @@ const rpcError = (code, message, data) => ({ code, message, ...(data ? { data } 
 /** A path inside the app a module may send people to (no other sites, no protocol tricks). */
 export const safeAppPath = (to) => typeof to === 'string' && /^\/(?![/\\])[^\s]*$/.test(to) && to.length <= 500;
 
-/** Whether a server method changes something. */
-export const isWrite = (method) => /\.(create|update|delete|set)$/.test(method);
+/** Whether a server method changes notes. */
+export const isWrite = (method) => SERVER_METHODS[method] === 'notes.write';
 
 // Taller than anything a frame should ask for; each slot has its own, lower limit.
 const MAX_HEIGHT = 20000;
@@ -47,7 +53,7 @@ const MAX_HEIGHT = 20000;
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
  * navigate, resize?, close? }; resize(height) returns the height given. Returns { theme(next), granted(next),
- * context(next), dispose() }; onHello runs when the module says hello (the page then shows the frame).
+ * context(next), changed(changes), dispose() }; onHello runs when the module says hello (the page then shows the frame).
  */
 export function connectModule({ frame, module, slot, context, theme, granted, call, ui, onHello, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
@@ -129,6 +135,9 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
     context(next) {
       state = { ...state, context: next || {} };
       post({ method: 'host.context', params: state.context });
+    },
+    changed(changes) {
+      if (state.granted.includes('events')) post({ method: 'notes.changed', params: { changes } });
     },
     dispose() {
       target.removeEventListener('message', onMessage);

@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import HistoryRounded from '@mui/icons-material/HistoryRounded';
+import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes } from '../format';
@@ -24,12 +25,15 @@ import PolicyPicker from './PolicyPicker';
 import { permissionShort, slotText } from './custom/info';
 
 const ModuleActivity = lazyDialog(() => import('./ModuleActivity'));
+const ModuleWebhook = lazyDialog(() => import('./ModuleWebhook'));
 
 const enterSx = {
   '@keyframes moduleIn': { from: { opacity: 0, transform: 'translateY(8px) scale(0.98)' }, to: { opacity: 1, transform: 'none' } },
   animation: `moduleIn ${DUR.medium2}ms ${EASE.emphasizedDecelerate} both`,
   '@media (prefers-reduced-motion: reduce)': { animation: `moduleIn ${DUR.short2}ms linear both`, '@keyframes moduleIn': { from: { opacity: 0 }, to: { opacity: 1 } } },
 };
+
+const people = (n) => `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`;
 
 function ModuleIcon({ info }) {
   const [broken, setBroken] = useState(false);
@@ -41,7 +45,8 @@ function ModuleIcon({ info }) {
 
 /**
  * Admin › Features › Custom modules: install a module from its zip, update it (a newer version from a zip),
- * go back after an update, see what it did (Activity), remove it, and set its policy like a built-in module. A
+ * go back after an update, see what it did (Activity) and how
+ * its webhook is doing, remove it, and set its policy like a built-in module. A
  * new module starts off.
  */
 export default function CustomModulesAdmin({ list, setRows, change, saving, toast }) {
@@ -51,6 +56,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
   const [removing, setRemoving] = useState(null);
   // The module whose activity shows; it stays while the dialog closes.
   const [activity, setActivity] = useState({ open: false, module: null });
+  const [webhook, setWebhook] = useState({ open: false, module: null });
 
   const install = async (file) => {
     if (!file) return;
@@ -139,7 +145,13 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   </Typography>
                   <Typography variant="caption" color="text.secondary" component="div">
                     {m.users_on} of {m.users_total} {m.users_total === 1 ? 'person has' : 'people have'} it on
+                    {info.saved?.people > 0 && ` · keeps ${formatBytes(info.saved.bytes)} for ${people(info.saved.people)}`}
                   </Typography>
+                  {info.webhook?.last_error && (
+                    <Typography variant="caption" color="error" component="div" sx={{ overflowWrap: 'anywhere' }}>
+                      Webhook: {info.webhook.last_error}
+                    </Typography>
+                  )}
                   {info.summary && (
                     <Typography variant="body2" sx={{ mt: 0.5 }}>
                       {info.summary}
@@ -162,6 +174,11 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                 <Button size="small" startIcon={<HistoryRounded />} onClick={() => setActivity({ open: true, module: m })} sx={{ textTransform: 'none' }}>
                   Activity
                 </Button>
+                {info.webhook && (
+                  <Button size="small" startIcon={<SendOutlined />} onClick={() => setWebhook({ open: true, module: m })} sx={{ textTransform: 'none' }}>
+                    Webhook
+                  </Button>
+                )}
                 <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
                   Update
                 </Button>
@@ -170,8 +187,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                     Undo update
                   </Button>
                 )}
-                <Box sx={{ flex: 1 }} />
-                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none' }}>
+                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none', ml: 'auto' }}>
                   Remove
                 </Button>
               </Box>
@@ -179,11 +195,20 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           );
         })}
       </Stack>
+      <ModuleWebhook open={webhook.open} module={webhook.module} onClose={() => setWebhook((w) => ({ ...w, open: false }))} />
       <ModuleActivity open={activity.open} module={activity.module} onClose={() => setActivity((a) => ({ ...a, open: false }))} />
       <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
         <DialogTitle>Remove {removing?.name}?</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">It disappears for everyone, with its files and everyone&apos;s setting for it. Notes stay as they are.</Typography>
+          <Typography color="text.secondary">
+            It disappears for everyone, with its files and everyone&apos;s setting for it
+            {removing?.custom.saved?.people > 0 && `, and what it keeps for ${people(removing.custom.saved.people)} (${formatBytes(removing.custom.saved.bytes)}) is deleted`}. Notes stay as they are.
+          </Typography>
+          {removing?.custom.saved?.people > 0 && (
+            <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+              To hide it and keep what it saved, set it to Off instead.
+            </Typography>
+          )}
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setRemoving(null)}>

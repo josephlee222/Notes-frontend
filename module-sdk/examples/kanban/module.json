@@ -1,14 +1,16 @@
 {
   "id": "kanban",
   "name": "Kanban",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "hostApi": 1,
   "summary": "A board of your notes: move cards between To do, Doing and Done",
   "icon": "icon.svg",
   "entry": "index.html",
   "permissions": [
+    "events",
     "notes.read",
-    "notes.write"
+    "notes.write",
+    "storage"
   ],
   "slots": [
     {

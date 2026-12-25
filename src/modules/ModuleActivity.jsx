@@ -5,6 +5,8 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
+import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import HistoryToggleOffRounded from '@mui/icons-material/HistoryToggleOffRounded';
 import { Api } from '../api';
@@ -21,9 +23,11 @@ const rowsIn = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
+const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, webhook: SendOutlined };
+
 function Row({ row }) {
   const bad = row.outcome !== 'ok';
-  const Icon = bad ? ErrorOutlineRounded : row.kind === 'write' ? EditNoteOutlined : row.method.startsWith('labels') ? LabelOutlined : VisibilityOutlined;
+  const Icon = bad ? ErrorOutlineRounded : row.kind === 'write' ? EditNoteOutlined : ICONS[row.method.split('.')[0]] || VisibilityOutlined;
   return (
     <Box component="li" sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', py: 1 }}>
       <Icon fontSize="small" sx={{ mt: '2px', color: bad ? 'error.main' : row.kind === 'write' ? 'text.primary' : 'text.secondary' }} />
@@ -38,7 +42,7 @@ function Row({ row }) {
           )}
         </Typography>
         <Typography variant="caption" component="div" color={bad ? 'error.main' : 'text.secondary'} sx={{ overflowWrap: 'anywhere' }}>
-          {bad ? outcomeWord(row.outcome) : `For ${row.user || 'a removed account'}`}
+          {bad ? outcomeWord(row.outcome, row.method) : `For ${row.user || 'a removed account'}`}
           {bad && (
             <Box component="span" sx={{ color: 'text.secondary' }}>
               {' '}
@@ -57,7 +61,10 @@ function Row({ row }) {
 /** What a custom module did through the app: the last 7 days in numbers and its newest calls, without note titles. */
 export default function ModuleActivity({ open, onClose, module }) {
   const phone = useMediaQuery('(max-width:599px)');
-  const { data, error, reload } = useLoad(open && !!module, () => Api.moduleAudit(module.id), [module?.id], { keepData: false });
+  const load = () => Api.moduleAudit(module.id).then((audit) => ({ of: module.id, ...audit }));
+  const { data: loaded, error, reload } = useLoad(open && !!module, load, [module?.id]);
+  // What was loaded stays while the dialog closes, but never shows under another module's name.
+  const data = loaded?.of === module?.id ? loaded : undefined;
   const [filter, setFilter] = useState('all');
   const week = useMemo(() => weekSummary(data?.week), [data]);
   const calls = data?.calls;

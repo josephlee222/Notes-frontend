@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when } from './activity';
+import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when, hookStatus } from './activity';
 
 const now = new Date(2026, 11, 26, 12, 0);
 const at = (h, m, day = 26) => new Date(2026, 11, day, h, m).toISOString();
@@ -55,8 +55,25 @@ describe('module activity', () => {
     expect(FILTERS.changes(call({ kind: 'write', outcome: 'conflict' }))).toBe(false);
     expect(FILTERS.problems(call({ outcome: 'error' }))).toBe(true);
     expect(methodWord('notes.update')).toBe('Changed a note');
-    expect(methodWord('storage.get')).toBe('storage.get');
+    expect(methodWord('files.get')).toBe('files.get'); // a newer server's method
+    expect(outcomeWord('error', 'webhook')).toMatch(/given up/);
     expect(outcomeWord('ok')).toBe('');
     expect(outcomeWord('denied')).toMatch(/permission/);
+  });
+
+  it('counts only changes to notes as changes', () => {
+    const w = weekSummary([
+      { method: 'storage.set', outcome: 'ok', count: 5 },
+      { method: 'notes.update', outcome: 'ok', count: 2 },
+      { method: 'webhook', outcome: 'error', count: 1 },
+    ]);
+    expect(w).toMatchObject({ total: 8, writes: 2, problems: 1 });
+  });
+
+  it('says how a webhook is doing', () => {
+    const at = '2026-12-26T03:58:00Z';
+    expect(hookStatus({ waiting: 0 })).toEqual({ ok: null, text: 'Nothing sent yet', note: '' });
+    expect(hookStatus({ last_ok_at: at, waiting: 1 })).toMatchObject({ ok: true, text: 'Working', note: expect.stringMatching(/^Last received .*\. 1 message waiting$/) });
+    expect(hookStatus({ last_ok_at: at, last_error: 'Answered with status 500', last_error_at: at, waiting: 3 })).toMatchObject({ ok: false, text: 'Answered with status 500', note: expect.stringMatching(/3 messages waiting/) });
   });
 });
