@@ -201,7 +201,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       for (const c of changes) tr.step(new ReplaceStep(c.from, c.to, c.slice));
       // A caret inside text that was replaced is put back at the same place in the Markdown. Anywhere else it stays with
       // the letter before it: what someone else types right there comes after it, so two people can write side by side.
-      const inside = (p) => changes.some((c) => p > c.from && p < c.to);
+      const inside = (p) => changes.some((c) => p > c.from && p <= c.to);
       if (caret && (inside(sel.anchor) || inside(sel.head))) {
         const [a, h] = caret.map((o) => shiftOffset(before, md, o));
         bridge.adopt(tr.doc);

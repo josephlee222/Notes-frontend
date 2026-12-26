@@ -6,11 +6,10 @@
 // note that turned out to be locked on another device is kept in note.unsent, { base, text }, next to the locked note:
 // on this device only, until the note is unlocked here (settled).
 import { decryptNote, encryptNote, getDek } from './lock';
-import { mergeNote } from './merge';
+import { mergeNote, sameText } from './merge';
 
 export const isLocked = (n) => !!(n.locked || n.encrypted);
 export const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
-export const sameText = (a, b) => a.title === b.title && a.content === b.content;
 const readable = (text) => ({ ...textOf(text), locked: false, encrypted: null });
 const sealed = async (text) => ({ title: '', content: '', locked: true, encrypted: await encryptNote(text) });
 

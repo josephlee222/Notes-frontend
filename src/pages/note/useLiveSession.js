@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { composing } from '../../composition';
 import { changeNote, getNote } from '../../db';
 import { LiveSession } from '../../live';
+import { mergeNote, sameText } from '../../merge';
 import { sync, withBase } from '../../sync';
 import { plainCaret } from './useShowText';
 
@@ -72,6 +73,13 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         await flush();
         const n = await getNote(id);
         const l = latest.current;
+        const have = n && !n.locked ? textOf(n) : l.seen;
+        if (!sameText(have, l.seen)) {
+          // A sync has just stored someone else's text, and it isn't on screen yet.
+          const text = mergeNote(l.seen, have, textOf(l));
+          l.seen = have;
+          show(text);
+        }
         return { text: textOf(l), base: typeof n?.base_content === 'string' ? { title: n.base_title || '', content: n.base_content } : l.seen };
       },
       // Called after every exchange with the server (about once a second): only re-render when

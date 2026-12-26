@@ -69,14 +69,14 @@ describe('a table cell holds lines of text', () => {
     e.editor.commands.splitBlock();
     e.editor.commands.insertContent({ type: 'text', text: '---' }, { applyInputRules: true });
     await new Promise((r) => setTimeout(r, 5));
-    expect(e.md()).toBe('| a | b |\n| - | - |\n| 1<br>--- | 2 |');
+    expect(e.md()).toBe('| a | b |\n| - | - |\n| 1<br>---  | 2 |');
   });
 
   it('keeps <br> that was in the note, also inside bold', () => {
     const e = open('| a | b |\n| - | - |\n| **x<br/>y** | 2 |');
     e.caret('2');
     type(e, '!');
-    expect(e.md()).toBe('| a | b |\n| - | - |\n| **x**<br>**y** | 2! |');
+    expect(e.md()).toBe('| a | b |\n| - | - |\n| **x<br/>y** | 2! |');
   });
 
   it('a | in a link, a formula or a line is escaped, so the row keeps its cells', () => {

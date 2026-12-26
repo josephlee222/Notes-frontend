@@ -1,10 +1,12 @@
 import { getSchema } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { FEATURES, schemaExtensions } from '../extensions';
-import { pieces } from '../../merge';
+import { edits, pieces, shift } from '../../merge';
 import { makeParser, mdast } from './parse';
 import { makeSerializer } from './serialize';
 import { plainText } from './plainText';
+
+const KEEP_MAX = 10000; // letters in a block whose own way of writing is kept (see keep): checking takes time with every key
 
 // Keeps a note's Markdown and its editor document in step.
 //
@@ -116,11 +118,12 @@ export class MarkdownBridge {
     let suf = 0;
     while (suf < kids.length - pre && suf < old.length - pre && kids[kids.length - 1 - suf] === old[old.length - 1 - suf].node) suf++;
     const mid = kids.slice(pre, kids.length - suf).map((node, k) => {
-      const was = old[pre + k];
+      const was = pre + k < old.length - suf ? old[pre + k] : null;
       // A block that is back to how it was when the note opened (undo, or typed back) gets its original text.
       const orig = this.original(node);
       if (orig) return { ...orig, node };
-      return { node, fresh: true, ...this.write(node), sep: was && pre + k < old.length - suf ? was.sep : '\n\n', pair: was && pre + k < old.length - suf ? was.pair : null };
+      const { own, plain } = this.write(node);
+      return { node, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null };
     });
     const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)];
     this.entries = entries;
@@ -128,20 +131,34 @@ export class MarkdownBridge {
     return this.md;
   }
 
-  // One edited block -> its Markdown. A block that can't be written keeps its text, as plain lines: a fault in one
-  // block never stops the note from saving.
+  // One edited block -> its Markdown as this editor writes it. A block that can't be written keeps its text, as plain
+  // lines: a fault in one block never stops the note from saving.
   write(node) {
     try {
-      return { src: this.serializeBlock(node) };
+      return { own: this.serializeBlock(node), plain: false };
     } catch (e) {
       console.error(e);
-      return { src: plainText(node), plain: true };
+      return { own: plainText(node), plain: true };
     }
   }
 
   // Whether a block in the Markdown last written lost its formatting that way.
   get plain() {
     return this.entries.some((e) => e.plain);
+  }
+
+  // The Markdown of an edited block. `own`: as this editor writes it. `was`: the block before the edit, which may have
+  // been written otherwise: a list indented another way, or the words someone is typing in the Markdown field right now,
+  // with a space at the end. Then only the edit goes into that, and the rest stays as it is.
+  keep(node, own, was) {
+    if (!was?.src || was.src.length > KEEP_MAX) return own;
+    was.own ??= this.write(was.node).own;
+    if (was.own === was.src) return own;
+    const moved = edits(was.own, was.src);
+    let { src } = was;
+    for (const [start, end, text] of edits(was.own, own)) src = src.slice(0, shift(moved, start)) + text + src.slice(shift(moved, end));
+    const { blocks, lead, trail } = this.parseBlocks(src);
+    return blocks.length === 1 && !lead && !trail && blocks[0].node.eq(node) ? src : own;
   }
 
   join(entries) {
@@ -288,6 +305,8 @@ const BR = /<br\s*\/?>/iy; // where a line ends in a table cell
 function alignBlock(block, at, src) {
   const out = [];
   let j = 0;
+  // A space at the start or end of a paragraph, or a letter right after some marks, is written as &#x20;.
+  const coded = src.includes('&#x');
   const find = (s) => {
     const k = s ? src.indexOf(s, j) : -1;
     return k >= 0 && k - j < 80 ? k : j;
@@ -301,9 +320,15 @@ function alignBlock(block, at, src) {
       out.push([pos + 1, j, 0]);
     } else if (n.isText) {
       for (let i = 0; i < n.text.length; i++) {
-        const hit = find(n.text[i]);
-        out.push([pos + i, hit, 1]);
-        j = hit + 1;
+        let hit = find(n.text[i]);
+        let len = 1;
+        if (coded) {
+          const code = `&#x${n.text.charCodeAt(i).toString(16).toUpperCase()};`;
+          const k = src.slice(j, j + 80).indexOf(code);
+          if (k >= 0 && (j + k <= hit || src[hit] !== n.text[i])) [hit, len] = [j + k, code.length];
+        }
+        out.push([pos + i, hit, len]);
+        j = hit + len;
       }
     } else if (n.isLeaf) {
       const md = ATOM_MD[n.type.name]?.(n) || '';
@@ -313,6 +338,11 @@ function alignBlock(block, at, src) {
       const len = Math.max(1, (close > hit ? close : hit + md.length) - hit);
       out.push([pos, hit, len]);
       j = hit + len;
+    } else if (n.isTextblock && !n.content.size && /Item$/.test(parent.type.name)) {
+      // An empty list item: the end of its line.
+      while (src[j] === '\n') j++;
+      while (j < src.length && src[j] !== '\n') j++;
+      out.push([pos + 1, j, 0]);
     }
     return true;
   });

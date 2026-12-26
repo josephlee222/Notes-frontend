@@ -208,6 +208,8 @@ export function merge3(base, mine, theirs) {
   return merged.endsWith('\n') && !mine.endsWith('\n') && !theirs.endsWith('\n') ? merged.slice(0, -1) : merged;
 }
 
+export const sameText = (a, b) => a.title === b.title && a.content === b.content;
+
 /** The same for a note's title and text. A title is one line: theirs, unless only mine changed. */
 export function mergeNote(base, mine, theirs) {
   return {
@@ -227,7 +229,7 @@ const asLine = (line) => line.replace(/^([ \t]*)\d+(?=[.)])/, '$1').replace(/\n$
 /**
  * What turned a into b, as small edits: [start, end, new text] in a's offsets, last first, so that making one doesn't
  * move the ones still to come. What stayed the same in between (the items below a new one in a numbered list, the ones
- * a ticked item moved past) is left alone: someone else may be typing there.
+ * a ticked item moved past, the end of a line cut in two) is left alone: someone else may be typing there.
  */
 export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
   if (a === b) return [];
@@ -242,34 +244,43 @@ export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
   const rest = to && a.length - to;
   const old = split(a.slice(from, a.length - rest));
   const now = split(b.slice(from, b.length - rest));
-  const out = [];
-  let at = from;
-  let i = 0;
-  let j = 0;
-  const upTo = (i2, j2) => {
-    const was = old.slice(i, i2).join('');
-    for (const [x, y, text] of edits(was, now.slice(j, j2).join(''), i2 - i === 1 && j2 - j === 1 ? smaller : []).reverse()) out.push([at + x, at + y, text]);
-    at += was.length;
-    i = i2;
-    j = j2;
+  const cut = (list, deep) => {
+    const out = [];
+    let at = from;
+    let i = 0;
+    let j = 0;
+    const upTo = (i2, j2) => {
+      const was = old.slice(i, i2).join('');
+      for (const [x, y, text] of edits(was, now.slice(j, j2).join(''), deep || (i2 - i === 1 && j2 - j === 1) ? smaller : []).reverse()) out.push([at + x, at + y, text]);
+      at += was.length;
+      i = i2;
+      j = j2;
+    };
+    for (const [start, end, { length }] of [...list, [old.length, old.length, []]]) {
+      while (i < start) upTo(i + 1, j + 1);
+      upTo(end, j + length);
+    }
+    return out.reverse();
   };
-  for (const [start, end, { length }] of [...pieces(old.map(asLine), now.map(asLine)), [old.length, old.length, []]]) {
-    while (i < start) upTo(i + 1, j + 1);
-    upTo(end, j + length);
-  }
-  return out.reverse();
+  const lines = old.map(asLine);
+  const list = changes(lines, now.map(asLine));
+  const gone = (l) => l.reduce((n, [start, end]) => n + end - start, 0);
+  const less = (x, y) => (gone(y) < gone(x) ? y : x);
+  const best = less([whole], cut(finer(lines, list)));
+  // A line cut in two, or two joined: comparing the words of all of them together takes less text out.
+  return gone(best) && list.some(([start, end, { length }]) => end - start !== length) ? less(best, cut(list, true)) : best;
 }
 
-/** Where an offset in the old text is in the new one: unchanged around the edits, else as close as they allow. */
-export function shiftOffset(a, b, o) {
-  if (a == null) return o;
+/** Where an offset is after `edits`: unchanged around them, else as close as they allow. */
+export function shift(list, o) {
   let out = o;
-  for (const [start, end, text] of edits(a, b)) {
+  for (const [start, end, text] of list) {
     if (o <= start) continue;
     out += o >= end ? text.length - (end - start) : Math.min(0, start + text.length - o);
   }
   return out;
 }
+export const shiftOffset = (a, b, o) => (a == null ? o : shift(edits(a, b), o));
 
 /** The edit that made `next` from `was`, made on `now`: `was` with what someone else changed in it. */
 export function rebase(was, next, now) {

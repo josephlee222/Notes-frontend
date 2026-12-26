@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Api } from '../../api';
+import { composing } from '../../composition';
 import { getNote, putNote } from '../../db';
 import { encryptNote, getDek, isUnlocked, onLockChange, onLocking } from '../../lock';
 import { openNote } from '../../lockedNotes';
-import { isLocked, keepUnsent, readText, sameText, textOf } from '../../lockedText';
+import { isLocked, keepUnsent, readText, textOf } from '../../lockedText';
 import { liveCovers } from '../../live';
-import { mergeNote } from '../../merge';
+import { mergeNote, sameText } from '../../merge';
 import { owns, purgeNote, restoreNote, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
 import { dropDraft, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
@@ -217,7 +218,6 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
 
   // The stored note as it is now, brought into the open page: its settings, and its text unless something typed
   // here isn't stored yet (saving it merges the two) or a live session brings the text.
-  const composing = useRef(null);
   const taking = useRef(0);
   const takeIn = useCallback(async () => {
     const turn = ++taking.current;
@@ -258,7 +258,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     setNote((x) => (x && aside(x) === aside(n) ? x : n));
     if (!text || !l.loaded || !l.saved || l.writing || liveCovers(id)) return;
     if (!sameText(text, l.seen)) {
-      if (composing.current && composing.current === document.activeElement) return;
+      if (composing()) return; // the rest of this runs when the word is done, see below
       l.seen = textOf(text);
       l.typed = false;
       show(l.seen);
@@ -267,19 +267,10 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   }, [id, noteRef, missingRef, show, toCopy]);
   useEffect(() => onNotesChanged(takeIn), [takeIn]);
 
-  // An input method (Japanese, Chinese...) in the middle of a word in a plain text field: a new text would break the
-  // word off and leave its first half behind, so it waits. (The rich editor does this by itself.)
   useEffect(() => {
-    const on = (e) => {
-      composing.current = e.type === 'compositionstart' && e.target.tagName === 'TEXTAREA' ? e.target : null;
-      if (e.type === 'compositionend') setTimeout(takeIn);
-    };
-    document.addEventListener('compositionstart', on);
+    const on = () => setTimeout(takeIn);
     document.addEventListener('compositionend', on);
-    return () => {
-      document.removeEventListener('compositionstart', on);
-      document.removeEventListener('compositionend', on);
-    };
+    return () => document.removeEventListener('compositionend', on);
   }, [takeIn]);
 
   // Puts what is typed in the stored note, which may have changed since `seen`. Resolves to the note, or to why not.

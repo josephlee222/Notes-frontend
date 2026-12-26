@@ -19,7 +19,7 @@ export function loadYjs() {
 }
 import { api } from './api';
 import { b64, unb64 } from './base64';
-import { edits, mergeNote } from './merge';
+import { edits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
@@ -40,7 +40,6 @@ export const liveCovers = (id) => !!sessions.get(id)?.joined;
 export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
 
 const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
-const sameText = (a, b) => a.title === b.title && a.content === b.content;
 
 /**
  * One open note's live session. It keeps the shared document twice:
@@ -78,6 +77,7 @@ export class LiveSession {
     this.cursor = null;
     this.failures = 0;
     this.broken = 0;
+    this.restUntil = 0;
     this.doc = null; // made on joining (see _meet)
     this.known = null;
   }
@@ -368,10 +368,12 @@ export class LiveSession {
   _takeIn() {
     clearTimeout(this.wait);
     if (!this.joined || this.stopped || !this.inbox.length) return;
-    if (this.opts.composing?.()) {
-      this.wait = setTimeout(() => this._takeIn(), WORD_WAIT);
+    const rest = this.restUntil - Date.now();
+    if (rest > 0 || this.opts.composing?.()) {
+      this.wait = setTimeout(() => this._takeIn(), Math.max(rest, WORD_WAIT));
       return;
     }
+    const start = Date.now();
     const before = this.text;
     const sel = this._selRel(this.opts.getSelection?.());
     this._apply();
@@ -379,6 +381,8 @@ export class LiveSession {
     if (!sameText(before, after)) this.opts.onRemote?.({ ...after, sel: this._selAbs(sel) });
     // Cursors are stored relative to the text, so their positions moved with it.
     this.opts.onPeers?.(this.peers);
+    // Showing it takes a while in a very long note. The keys pressed here come first, however fast others type.
+    this.restUntil = Date.now() + 2 * (Date.now() - start);
   }
 
   // Over the socket when it's up, else (or if it drops mid-request) over HTTP. Updates are idempotent,

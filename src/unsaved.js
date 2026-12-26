@@ -5,8 +5,8 @@
 // the text in localStorage, which is done on the spot, and it is brought back when the app next starts
 // (restoreDrafts) or the note is opened again (withDraft). Not for locked notes: their text is never stored unencrypted.
 import { getNote } from './db';
-import { isLocked, keepUnsent, sameText, textOf } from './lockedText';
-import { mergeNote } from './merge';
+import { isLocked, keepUnsent, textOf } from './lockedText';
+import { mergeNote, sameText } from './merge';
 import { updateNote, writable } from './notes';
 import { currentAccount, DRAFT_PREFIX } from './session';
 import { keepCopy } from './sync';
