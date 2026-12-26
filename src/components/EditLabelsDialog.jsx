@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   AppBar,
   Box,
   Button,
   ButtonBase,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -36,15 +37,20 @@ import PushPin from '@mui/icons-material/PushPin';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import DriveFileMoveOutlined from '@mui/icons-material/DriveFileMoveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
-import { addLabel, getExtraLabels, labelKey, LABEL_MAX, setExtraLabels, typedLabel } from '../notes';
-import { deleteLabel, renameLabel } from '../labelChanges';
+import { addLabel, isUnder, labelKey, LABEL_MAX, movedLabel, typedLabel } from '../notes';
 import { useNotes } from '../hooks';
-import { buildLabelTree, flatten, LABEL_COLORS, isPinned, moveLabelPrefs, removeLabelPrefs, setLabelPrefs, togglePin, useLabelPrefs } from '../labels';
+import { ancestorsOf, flatten, getLabelPrefs, isPinned, LABEL_COLORS, setLabelPrefs, togglePin, useLabelPrefs, useLabelTree } from '../labels';
+import { keyBefore } from '../labelNow';
+import { useLatest } from '../useLatest';
 import { ColorDot, LabelMenu } from './LabelsSection';
+import { labelNote } from './labelNote';
+import LabelQuestions from './LabelQuestions';
+import Toast from './Toast';
+import { shownLabel, useLabelChanges } from './useLabelChanges';
 import { useShell } from './shell';
-import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { canAnimate, chevronTransition, foldProps, toggleFold, useRowMotion } from '../motion';
 import { isEnter, isEscape } from '../keys';
-import { msg, num, t, tn } from '../i18n';
+import { msg, num, sentences, t } from '../i18n';
 
 const INDENT = 14; // px per level, as in the sidebar
 const SORTS = [
@@ -53,41 +59,79 @@ const SORTS = [
   ['recent', msg('Recently used')],
 ];
 
-// Rename a label to a new place, carrying its pins and colours along. done: said when it's done.
-async function moveLabel(from, to, toast, done) {
-  if (!(await renameLabel(from, to))) {
-    toast(t('That name is too long: labels can have up to {n} characters, with everything they are nested under', { n: num(LABEL_MAX) }));
-    return;
-  }
-  moveLabelPrefs(from, to);
-  toast(done);
+// The field a label is renamed in, instead of its row's name. It saves on Enter, with the button and when it is left.
+// onSave(name, byKey) resolves once that is done, or was called off.
+function RenameField({ node, uses, onSave, onCancel, onDelete }) {
+  const [value, setValue] = useState(node.path);
+  // (What is asked first takes the focus, which isn't leaving the field.)
+  const busy = useRef(false);
+  const during = async (act) => {
+    busy.current = true;
+    await act();
+    busy.current = false;
+  };
+  const save = (byKey) => {
+    const name = addLabel([], typedLabel(value))[0];
+    if (busy.current) return;
+    if (!name || name === node.path || value === node.path) onCancel(byKey);
+    else during(() => onSave(name, byKey));
+  };
+  const named = (labels) => labels.some((label) => isUnder(label, node.path));
+  const note =
+    labelNote(value) ||
+    sentences(
+      uses && named(uses.notebooks.map((n) => n.label)) && t('The public notebook moves along and keeps its address.'),
+      uses && uses.apps.some((a) => named(a.labels)) && t('AI apps limited to this label keep seeing its notes.'),
+    );
+  const noteId = useId();
+  const noteRef = useRef(null);
+  return (
+    <>
+      <Box sx={{ flex: 1, minWidth: 0, ml: 1, py: 0.5 }}>
+        <InputBase
+          autoFocus
+          fullWidth
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (isEnter(e)) save(true);
+            if (isEscape(e)) {
+              e.stopPropagation();
+              onCancel(true);
+            }
+          }}
+          onBlur={(e) => !e.relatedTarget?.closest?.('[data-label-action]') && save(false)}
+          sx={{ borderBottom: 2, borderColor: 'primary.main' }}
+          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), 'aria-describedby': noteId, maxLength: LABEL_MAX }}
+        />
+        <Collapse in={!!note} appear onEntered={() => noteRef.current?.scrollIntoView({ block: 'nearest', behavior: canAnimate() ? 'smooth' : 'auto' })}>
+          <Typography ref={noteRef} id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', pt: 0.5, scrollMargin: '16px' }}>
+            {note}
+          </Typography>
+        </Collapse>
+      </Box>
+      <Tooltip title={t('Delete label')}>
+        <IconButton data-label-action aria-label={t('Delete {name}', { name: node.path })} onMouseDown={(e) => e.preventDefault()} onClick={() => during(onDelete)}>
+          <DeleteOutlined />
+        </IconButton>
+      </Tooltip>
+      <IconButton data-label-action aria-label={t('Save label')} onClick={() => save(true)} sx={{ color: 'primary.dark' }}>
+        <Check />
+      </IconButton>
+    </>
+  );
 }
 
-function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onToggle }) {
-  const { toast } = useShell();
-  const prefs = useLabelPrefs();
-  const [value, setValue] = useState(node.path);
-  const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [menu, setMenu] = useState(null);
-  const [colorMenu, setColorMenu] = useState(null);
+// focused: the row the focus comes (back) to, after its label was changed with the keyboard.
+function Row({ node, field, focused, open, onToggle, onEdit, onMenu, dragging, setDragging, dragRef, onDropLabel }) {
+  const colors = useLabelPrefs('colors');
+  const pinned = isPinned(node.path, useLabelPrefs('pinned'));
+  const color = LABEL_COLORS[colors[node.key]] || null;
   const [over, setOver] = useState(false);
-  const pinned = isPinned(node.path, prefs);
-  const color = LABEL_COLORS[prefs.colors?.[node.key]] || null;
-  const save = async () => {
-    const v = typedLabel(value).trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
-    setEditing(false);
-    if (!v || v === node.path || value === node.path) {
-      setValue(node.path);
-      return;
-    }
-    const merging = all.some((o) => o.key === labelKey(v) && o.key !== node.key);
-    await moveLabel(node.path, v, toast, merging ? t('Merged into {label}', { label: v.split('/').join(' › ') }) : t('Label renamed'));
-  };
-  const startEdit = () => {
-    setValue(node.path);
-    setEditing(true);
-  };
+  const name = useRef(null);
+  useEffect(() => {
+    if (focused) name.current?.focus();
+  }, [focused]);
   // Dropping one label on another nests it there.
   const canDrop = () => {
     const d = dragRef.current;
@@ -103,14 +147,10 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
         setOver(true);
       }}
       onDragLeave={() => setOver(false)}
-      onDrop={async (e) => {
+      onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        if (!canDrop()) return;
-        const from = dragRef.current;
-        dragRef.current = null;
-        setDragging(null);
-        await moveLabel(from.path, `${node.path}/${from.leaf}`, toast, t('Moved into {label}', { label: node.path.split('/').join(' › ') }));
+        if (canDrop()) onDropLabel(node);
       }}
       sx={{
         position: 'relative',
@@ -141,7 +181,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
       </Box>
       <Box
         className="drag-handle"
-        draggable={!editing}
+        draggable={!field}
         title={t('Drag onto another label to nest it')}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = 'move';
@@ -155,170 +195,88 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
           dragRef.current = null;
           setDragging(null);
         }}
-        sx={{ width: 28, flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: editing ? 'auto' : 'grab', color: color || 'text.secondary' }}
+        sx={{ width: 28, flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: field ? 'auto' : 'grab', color: color || 'text.secondary' }}
       >
         {color ? <ColorDot color={color} size={12} /> : <LabelOutlined sx={{ fontSize: 20 }} />}
       </Box>
-      {editing ? (
-        <InputBase
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (isEnter(e)) save();
-            if (isEscape(e)) {
-              e.stopPropagation();
-              setValue(node.path);
-              setEditing(false);
-            }
-          }}
-          onBlur={(e) => !e.relatedTarget?.closest?.('[data-label-action]') && save()}
-          sx={{ flex: 1, minWidth: 0, ml: 1, borderBottom: 2, borderColor: 'primary.main' }}
-          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), maxLength: LABEL_MAX }}
-        />
-      ) : (
-        <ButtonBase
-          onClick={startEdit}
-          aria-label={t('Label {name}, rename', { name: node.path })}
-          sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1 }}
-        >
-          <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
-            {node.leaf}
-          </Typography>
-          {pinned && <PushPin aria-label={t('Pinned', { ctx: 'label' })} sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}
-          {node.total > 0 && (
-            <Typography component="span" variant="caption" color="text.secondary" sx={{ flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-              {num(node.total)}
-            </Typography>
-          )}
-        </ButtonBase>
-      )}
-      {editing ? (
+      {field || (
         <>
-          <Tooltip title={t('Delete label')}>
-            <IconButton data-label-action aria-label={t('Delete {name}', { name: node.path })} onMouseDown={(e) => e.preventDefault()} onClick={() => setConfirm(true)}>
-              <DeleteOutlined />
-            </IconButton>
-          </Tooltip>
-          <IconButton data-label-action aria-label={t('Save label')} onClick={save} sx={{ color: 'primary.dark' }}>
-            <Check />
+          <ButtonBase
+            ref={name}
+            onClick={() => onEdit(node.key)}
+            aria-label={t('Label {name}, rename', { name: node.path })}
+            sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1 }}
+          >
+            <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
+              {node.leaf}
+            </Typography>
+            {pinned && <PushPin aria-label={t('Pinned', { ctx: 'label' })} sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}
+            {node.total > 0 && (
+              <Typography component="span" variant="caption" color="textSecondary" sx={{ flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                {num(node.total)}
+              </Typography>
+            )}
+          </ButtonBase>
+          <IconButton aria-label={t('More for {name}', { name: node.path })} aria-haspopup="menu" onClick={(e) => onMenu(node, e.currentTarget)} sx={{ color: 'text.secondary' }}>
+            <MoreVert />
           </IconButton>
         </>
-      ) : (
-        <IconButton aria-label={t('More for {name}', { name: node.path })} onClick={(e) => setMenu(e.currentTarget)} sx={{ color: 'text.secondary' }}>
-          <MoreVert />
-        </IconButton>
       )}
-      <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)} slotProps={{ list: { dense: true } }}>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            startEdit();
-          }}
-        >
-          <ListItemIcon>
-            <EditOutlined fontSize="small" />
-          </ListItemIcon>
-          {t('Rename')}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            togglePin(node.path);
-          }}
-        >
-          <ListItemIcon>{pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}</ListItemIcon>
-          {pinned ? t('Unpin from sidebar') : t('Pin to sidebar')}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setColorMenu(menu);
-            setMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <PaletteOutlined fontSize="small" />
-          </ListItemIcon>
-          {t('Colour')}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            onMoveTo(node);
-          }}
-        >
-          <ListItemIcon>
-            <DriveFileMoveOutlined fontSize="small" />
-          </ListItemIcon>
-          {t('Move to…')}
-        </MenuItem>
-        <Divider />
-        <MenuItem
-          onClick={() => {
-            setMenu(null);
-            setConfirm(true);
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <ListItemIcon sx={{ color: 'inherit' }}>
-            <DeleteOutlined fontSize="small" />
-          </ListItemIcon>
-          {t('Delete')}
-        </MenuItem>
-      </Menu>
-      <LabelMenu anchor={colorMenu} path={node.path} onClose={() => setColorMenu(null)} colorsOnly />
-      <Dialog open={confirm} onClose={() => setConfirm(false)}>
-        <DialogTitle>{t('Delete the label "{name}"?', { name: node.path.split('/').join(' › ') })}</DialogTitle>
-        <Box sx={{ px: 3 }}>
-          <Typography color="text.secondary">
-            {node.children.length
-              ? tn(
-                  node.own,
-                  'It is removed from one note. The notes themselves stay, and labels nested in it are kept.',
-                  'It is removed from {n} notes. The notes themselves stay, and labels nested in it are kept.',
-                )
-              : tn(node.own, 'It is removed from one note. The notes themselves stay.', 'It is removed from {n} notes. The notes themselves stay.')}
-          </Typography>
-        </Box>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setConfirm(false)}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={async () => {
-              setConfirm(false);
-              setEditing(false);
-              await deleteLabel(node.path);
-              removeLabelPrefs(node.path);
-              toast(t('Label deleted'));
-            }}
-          >
-            {t('Delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 }
 
+// Renaming, pinning, colouring, moving and deleting one label: one menu for all rows. at: { node, el, colors }.
+function RowMenu({ at, onClose, onEdit, onMove, onDelete, onColors }) {
+  const pins = useLabelPrefs('pinned');
+  // Closing, it keeps the words it had.
+  const [node, setNode] = useState(null);
+  if (at && at.node !== node) setNode(at.node);
+  const pinned = !!node && isPinned(node.path, pins);
+  const item = (Icon, text, act, sx) => (
+    <MenuItem
+      onClick={() => {
+        onClose();
+        act(node);
+      }}
+      sx={sx}
+    >
+      <ListItemIcon sx={sx && { color: 'inherit' }}>
+        <Icon fontSize="small" />
+      </ListItemIcon>
+      {text}
+    </MenuItem>
+  );
+  return (
+    <>
+      <Menu anchorEl={at?.el} open={!!at && !at.colors} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': node ? t('Options for {label}', { label: shownLabel(node.path) }) : undefined } }}>
+        {item(EditOutlined, t('Rename'), (n) => onEdit(n.key))}
+        {item(pinned ? PushPin : PushPinOutlined, pinned ? t('Unpin from sidebar') : t('Pin to sidebar'), (n) => togglePin(n.path))}
+        {item(PaletteOutlined, t('Colour'), () => onColors(at))}
+        {item(DriveFileMoveOutlined, t('Move to…'), onMove)}
+        <Divider />
+        {item(DeleteOutlined, t('Delete'), onDelete, { color: 'error.main' })}
+      </Menu>
+      <LabelMenu anchor={at?.colors ? at.el : null} path={node?.path} onClose={onClose} colorsOnly />
+    </>
+  );
+}
+
 // Pick a new parent for a label: the touch-friendly way to nest or un-nest.
-function MoveDialog({ node, rows, onClose }) {
-  const { toast } = useShell();
+function MoveDialog({ node, rows, onClose, onMove }) {
   const [q, setQ] = useState('');
   if (!node) return null;
   const targets = rows.filter((r) => r.key !== node.key && !r.key.startsWith(`${node.key}/`) && r.key !== node.parent?.key);
   const shown = targets.filter((r) => r.path.toLowerCase().includes(q.trim().toLowerCase()));
-  const go = async (parent) => {
+  const go = (parent) => {
     onClose();
-    const done = parent ? t('Moved into {label}', { label: parent.path.split('/').join(' › ') }) : t('Moved to the top level');
-    await moveLabel(node.path, parent ? `${parent.path}/${node.leaf}` : node.leaf, toast, done);
+    onMove(node, parent);
   };
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('Move "{name}"', { name: node.leaf })}</DialogTitle>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Move "{name}"', { name: node.leaf })}</DialogTitle>
       <DialogContent sx={{ px: 1.5, pb: 0 }}>
-        {targets.length > 8 && <TextField size="small" fullWidth placeholder={t('Find a label')} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1, px: 1 }} />}
+        {targets.length > 8 && <TextField size="small" fullWidth placeholder={t('Find a label')} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1, px: 1 }} slotProps={{ htmlInput: { 'aria-label': t('Find a label') } }} />}
         <List dense>
           {node.depth > 0 && (
             <ListItemButton onClick={() => go(null)} sx={{ borderRadius: '12px' }}>
@@ -327,7 +285,7 @@ function MoveDialog({ node, rows, onClose }) {
           )}
           {shown.map((r) => (
             <ListItemButton key={r.key} onClick={() => go(r)} sx={{ borderRadius: '12px' }}>
-              <ListItemText primary={r.path.split('/').join(' › ')} slotProps={{ primary: { sx: { overflowWrap: 'anywhere' } } }} />
+              <ListItemText primary={shownLabel(r.path)} slotProps={{ primary: { sx: { overflowWrap: 'anywhere' } } }} />
             </ListItemButton>
           ))}
         </List>
@@ -339,35 +297,80 @@ function MoveDialog({ node, rows, onClose }) {
   );
 }
 
-export default function EditLabelsDialog({ open, onClose }) {
-  const full = useMediaQuery('(max-width:599px)');
+function EditLabels({ full, titleId, changes, say, onClose }) {
   const notes = useNotes();
-  const prefs = useLabelPrefs();
-  const { toast } = useShell();
-  const sort = prefs.sort || 'az';
-  const tree = useMemo(() => buildLabelTree(notes), [notes]);
+  const sort = useLabelPrefs('sort');
+  const tree = useLabelTree(notes);
   const [closed, setClosed] = useState(() => new Set());
-  const rows = flatten(tree.roots, sort, (n) => !closed.has(n.key));
-  const allRows = flatten(tree.roots, sort);
+  // (A label that was just renamed is still as open or closed as it was.)
+  const isOpen = (n) => !closed.has(n.key) && !closed.has(keyBefore(n.key));
+  const rows = flatten(tree.roots, sort, isOpen);
   const [name, setName] = useState('');
+  const [editing, setEditing] = useState(null); // the key of the label being renamed
+  const [focus, setFocus] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [moving, setMoving] = useState(null);
+  const [sortMenu, setSortMenu] = useState(null);
   const [dragging, setDragging] = useState(null);
   const dragRef = useRef(null);
   const [overTop, setOverTop] = useState(false);
-  const [moving, setMoving] = useState(null);
-  const [sortMenu, setSortMenu] = useState(null);
+  const list = useRef(null);
+  useRowMotion(list, keyBefore);
+
   const toggle = (n) => {
-    const next = new Set(closed);
-    if (next.has(n.key)) next.delete(n.key);
-    else next.add(n.key);
-    toggleFold(n.key, !next.has(n.key), () => setClosed(next));
+    const opening = !isOpen(n);
+    toggleFold(n.key, opening, () =>
+      setClosed((s) => {
+        const others = [...s].filter((k) => k !== n.key && k !== keyBefore(n.key));
+        return new Set(opening ? others : [...others, n.key]);
+      }),
+    );
+  };
+  // Shows a label's row, whatever it is in, with the focus if the person got there with it.
+  const reveal = (path, focused) => {
+    setClosed((s) => new Set([...s].filter((k) => !ancestorsOf(labelKey(path)).includes(k))));
+    if (focused) setFocus(labelKey(path));
+  };
+  const edit = (key) => {
+    setFocus(null);
+    setEditing(key);
+  };
+  const cancel = (node, byKey) => {
+    setEditing(null);
+    if (byKey) setFocus(node.key);
+  };
+  const move = async (node, to, text, focused) => {
+    setFocus(null);
+    const path = await changes.move(node.path, to, text);
+    setEditing(null);
+    if (path) setClosed((s) => new Set([...s].map((k) => labelKey(movedLabel(k, node.path, path)))));
+    reveal(path || node.path, focused);
+  };
+  const moveInto = (node, parent, focused) =>
+    move(node, parent ? `${parent.path}/${node.leaf}` : node.leaf, parent ? t('Moved into {label}', { label: shownLabel(parent.path) }) : t('Moved to the top level'), focused);
+  const dropOn = (parent) => {
+    const node = dragRef.current || dragging;
+    dragRef.current = null;
+    setDragging(null);
+    moveInto(node, parent);
+  };
+  const remove = async (node) => {
+    const i = rows.findIndex((n) => n.key === node.key);
+    const next = node.children.length ? node : rows[i + 1] || rows[i - 1];
+    const done = await changes.remove(node);
+    if (done || editing !== node.key) setEditing(null);
+    if (done) setFocus(next?.key);
   };
   const create = () => {
-    const v = typedLabel(name).trim();
-    if (!v) return;
-    setExtraLabels(addLabel(getExtraLabels(), v));
+    const path = addLabel([], typedLabel(name))[0];
+    if (!path) return;
+    const had = tree.byKey.get(labelKey(path));
+    if (!had) setLabelPrefs({ extra: addLabel(getLabelPrefs().extra, path) });
     setName('');
-    toast(t('Created {label}', { label: v.replace(/\s*\/\s*/g, '/').split('/').join(' › ') }));
+    reveal(path);
+    say(had ? t('You already have the label {label}', { label: shownLabel(had.path) }) : t('Created {label}', { label: shownLabel(path) }));
   };
+
   const sortName = t(SORTS.find(([v]) => v === sort)[1]);
   const sortButton = (
     <Button
@@ -383,28 +386,21 @@ export default function EditLabelsDialog({ open, onClose }) {
     </Button>
   );
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="sm"
-      fullScreen={full}
-      slotProps={{ paper: { sx: (t) => ({ bgcolor: full ? 'background.default' : 'background.paper', backgroundImage: 'none', ...(full ? {} : { borderRadius: '28px' }), ...(t.palette.mode === 'dark' && !full ? { bgcolor: '#262626' } : {}) }) } }}
-    >
+    <>
       {full ? (
         <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
           <Toolbar>
             <IconButton edge="start" color="inherit" aria-label={t('Close')} onClick={onClose}>
               <Close />
             </IconButton>
-            <Typography variant="h6" sx={{ ml: 1, flex: 1 }}>
+            <Typography id={titleId} variant="h6" component="h2" sx={{ ml: 1, flex: 1 }}>
               {t('Edit labels')}
             </Typography>
             {sortButton}
           </Toolbar>
         </AppBar>
       ) : (
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+        <DialogTitle id={titleId} sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
           <Box sx={{ flex: 1 }}>{t('Edit labels')}</Box>
           {sortButton}
         </DialogTitle>
@@ -434,18 +430,24 @@ export default function EditLabelsDialog({ open, onClose }) {
           sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, height: 48, borderRadius: '24px', bgcolor: 'surface.search', '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' } }}
         >
           <AddRounded sx={{ color: 'text.secondary' }} />
-          <InputBase value={name} onChange={(e) => setName(e.target.value)} placeholder={t('New label')} sx={{ flex: 1 }} inputProps={{ 'aria-label': t('New label name'), enterKeyHint: 'done' }} />
+          <InputBase
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('New label')}
+            sx={{ flex: 1 }}
+            inputProps={{ 'aria-label': t('New label name'), 'aria-describedby': `${titleId}-new`, enterKeyHint: 'done', maxLength: LABEL_MAX }}
+          />
           {name.trim() && (
             <Button type="submit" variant="contained" size="small" sx={{ minHeight: 36 }}>
               {t('Create')}
             </Button>
           )}
         </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
-          {t('Type "/" to nest, for example Work/Projects.')}
+        <Typography id={`${titleId}-new`} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
+          {labelNote(name) || t('Type "/" to nest, for example Work/Projects.')}
         </Typography>
       </Box>
-      <Box component="ul" sx={{ m: 0, px: 1, pb: 2 }}>
+      <Box component="ul" ref={list} sx={{ m: 0, px: 1, pb: 2 }}>
         {dragging && dragging.depth > 0 && (
           <Box
             component="li"
@@ -454,13 +456,10 @@ export default function EditLabelsDialog({ open, onClose }) {
               setOverTop(true);
             }}
             onDragLeave={() => setOverTop(false)}
-            onDrop={async (e) => {
+            onDrop={(e) => {
               e.preventDefault();
               setOverTop(false);
-              const from = dragRef.current || dragging;
-              dragRef.current = null;
-              setDragging(null);
-              await moveLabel(from.path, from.leaf, toast, t('Moved to the top level'));
+              dropOn(null);
             }}
             sx={{ listStyle: 'none', minHeight: 44, my: 0.5, borderRadius: '22px', border: '2px dashed', borderColor: overTop ? 'primary.main' : 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', typography: 'body2' }}
           >
@@ -468,23 +467,81 @@ export default function EditLabelsDialog({ open, onClose }) {
           </Box>
         )}
         {rows.map((n) => (
-          <Row key={n.key} node={n} all={allRows} dragging={dragging} setDragging={setDragging} dragRef={dragRef} onMoveTo={setMoving} open={!closed.has(n.key)} onToggle={toggle} />
+          <Row
+            key={n.key}
+            node={n}
+            focused={focus === n.key}
+            open={isOpen(n)}
+            onToggle={toggle}
+            onEdit={edit}
+            onMenu={(node, el) => setMenu({ node, el })}
+            dragging={dragging}
+            setDragging={setDragging}
+            dragRef={dragRef}
+            onDropLabel={dropOn}
+            field={
+              editing === n.key && (
+                <RenameField
+                  node={n}
+                  uses={changes.uses}
+                  onSave={(to, byKey) => move(n, to, t('Label renamed'), byKey)}
+                  onCancel={(byKey) => cancel(n, byKey)}
+                  onDelete={() => remove(n)}
+                />
+              )
+            }
+          />
         ))}
         {!rows.length && (
-          <Typography color="text.secondary" sx={{ px: 2, py: 3, textAlign: 'center' }}>
+          <Typography component="li" color="textSecondary" sx={{ px: 2, py: 3, textAlign: 'center', listStyle: 'none' }}>
             {t('No labels yet. Type a name above to create one.')}
           </Typography>
         )}
       </Box>
       {!full && (
         <DialogActions>
-          <Typography variant="caption" color="text.secondary" sx={{ flex: 1, px: 1.5 }}>
+          <Typography variant="caption" color="textSecondary" sx={{ flex: 1, px: 1.5 }}>
             {t('Tap a name to rename it. Drag a label onto another to nest it.')}
           </Typography>
           <Button onClick={onClose}>{t('Done')}</Button>
         </DialogActions>
       )}
-      <MoveDialog node={moving} rows={allRows} onClose={() => setMoving(null)} />
-    </Dialog>
+      <RowMenu at={menu} onClose={() => setMenu(null)} onEdit={edit} onMove={setMoving} onDelete={remove} onColors={(at) => setMenu({ ...at, colors: true })} />
+      <MoveDialog key={moving?.key} node={moving} rows={flatten(tree.roots, sort)} onClose={() => setMoving(null)} onMove={(node, parent) => moveInto(node, parent, true)} />
+    </>
+  );
+}
+
+export default function EditLabelsDialog({ open, onClose }) {
+  const full = useMediaQuery('(max-width:599px)');
+  const titleId = useId();
+  const { toast } = useShell();
+  // What was done is said here, where Undo is within reach of the keyboard, and goes on in the page when this closes.
+  const [message, setMessage] = useState(null);
+  const showing = useLatest(open);
+  const say = (text, action) => (showing.current ? setMessage({ text, action, key: Date.now() }) : toast(text, action));
+  const close = () => {
+    if (message) toast(message.text, message.action);
+    setMessage(null);
+    onClose();
+  };
+  const changes = useLabelChanges(open, say);
+  return (
+    <>
+      <Dialog
+        open={open}
+        onClose={close}
+        fullWidth
+        maxWidth="sm"
+        fullScreen={full}
+        aria-labelledby={titleId}
+        slotProps={{ paper: { sx: (t) => ({ bgcolor: full ? 'background.default' : 'background.paper', backgroundImage: 'none', ...(full ? {} : { borderRadius: '28px' }), ...(t.palette.mode === 'dark' && !full ? { bgcolor: '#262626' } : {}) }) } }}
+      >
+        <EditLabels full={full} titleId={titleId} changes={changes} say={say} onClose={close} />
+        <Toast msg={message} onClose={() => setMessage(null)} />
+      </Dialog>
+      {/* Beside the dialog, not in it: leaving a field with Done can close it before what is asked shows. */}
+      <LabelQuestions question={changes.question} />
+    </>
   );
 }

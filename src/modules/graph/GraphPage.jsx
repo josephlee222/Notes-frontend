@@ -59,7 +59,7 @@ export default function Graph() {
   const [showUnlinked, setShowUnlinked] = useState(() => localStorage.getItem('notes.graph.unlinked') === '1');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [menuEl, setMenuEl] = useState(null);
-  const labelPrefs = useLabelPrefs();
+  const labelColors = useLabelPrefs('colors');
   const [colorBy, setColorBy] = useState(() => localStorage.getItem('notes.graph.colorBy') || (Object.keys(getLabelPrefs().colors || {}).length ? 'label' : 'note'));
   const [finding, setFinding] = useState(false);
   const phone = useMediaQuery('(max-width:599px)');
@@ -322,7 +322,7 @@ export default function Graph() {
   const labelHues = useMemo(() => {
     const counts = new Map();
     for (const n of shown.nodes) if (n.label) counts.set(n.label.toLowerCase(), { name: n.label, c: (counts.get(n.label.toLowerCase())?.c || 0) + 1 });
-    const own = (k) => LABEL_COLORS[labelPrefs.colors?.[k]];
+    const own = (k) => LABEL_COLORS[labelColors[k]];
     const ranked = [...counts.entries()].sort((a, b) => b[1].c - a[1].c);
     const hues = LABEL_HUES[dark ? 'dark' : 'light'];
     const out = new Map(ranked.filter(([k]) => own(k)).map(([k, v]) => [k, { name: v.name, hue: own(k) }]));
@@ -331,7 +331,7 @@ export default function Graph() {
       .slice(0, 3)
       .forEach(([k, v], i) => out.set(k, { name: v.name, hue: hues[i] }));
     return out;
-  }, [shown, dark, labelPrefs]);
+  }, [shown, dark, labelColors]);
   const fillFor = (n) => {
     if (colorBy === 'label') return labelHues.get(n.label?.toLowerCase())?.hue || (dark ? theme.palette.grey[700] : theme.palette.grey[400]);
     return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff');

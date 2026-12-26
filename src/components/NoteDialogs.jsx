@@ -33,8 +33,9 @@ import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
 import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
-import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
+import { ancestorsOf, colorOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
+import { labelNote } from './labelNote';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { Checkbox, IconButton, ListItemIcon } from '@mui/material';
@@ -65,7 +66,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
     setQ('');
     setOpenKeys(new Set(own.flatMap((x) => ancestorsOf(labelKey(x)))));
   });
-  const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
+  const tree = useLabelTree(notes, tags);
   const has = (name) => tags.some((tag) => labelKey(tag) === labelKey(name));
   const noRoom = tags.length >= LABELS_MAX;
   const add = (name) => (noRoom ? tags : addLabel(tags, name));
@@ -118,7 +119,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             }
           }}
           placeholder={t('Search or create a label')}
-          helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : t('Use "/" to nest, for example Work/Projects')}
+          helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : labelNote(q) || t('Use "/" to nest, for example Work/Projects')}
           slotProps={{ htmlInput: { maxLength: LABEL_MAX }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
@@ -157,7 +158,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             </ListItemButton>
           )}
           {rows.map((node) => {
-            const own = LABEL_COLORS[prefs.colors?.[node.key]];
+            const own = LABEL_COLORS[prefs.colors[node.key]];
             const open = matchKeys ? true : openKeys.has(node.key);
             const kids = node.children.length > 0;
             const within = !open && kids ? inside(node) : 0;

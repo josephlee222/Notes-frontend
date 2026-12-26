@@ -7,8 +7,7 @@ import { mergeSettings, putSettings, SETTINGS } from './settings.fake';
 
 vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' });
 vi.stubGlobal('window', { dispatchEvent: () => {}, addEventListener: () => {} });
-let extra = '[]';
-vi.stubGlobal('localStorage', { getItem: (k) => (k === 'notes.extraLabels' ? extra : null), setItem: (_, v) => (extra = v), removeItem: () => {} });
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
 
 const T0 = Date.parse('2026-12-20T00:00:00Z');
@@ -71,8 +70,10 @@ async function device() {
   vi.doMock('./live', () => ({ liveCovers: () => false }));
   vi.doMock('./lock', () => ({}));
   vi.doMock('./session', () => ({ accountChanged: () => false, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false }));
+  vi.doMock('./backstack', () => ({}));
   vi.doMock('./api', () => ({
     ApiError,
+    api: async () => failing(0),
     getToken: () => 't',
     Api: {
       putNote: (p) => ask('put', plain(p), () => putNote(plain(p))),
@@ -83,9 +84,9 @@ async function device() {
       listNotes: async () => ({ notes: plain([...server.values()]), server_time: at(0) }),
     },
   }));
-  const [{ sync }, notes, { deleteLabel, renameLabel }] = await Promise.all([import('./sync'), import('./notes'), import('./labelChanges')]);
+  const [{ sync }, notes, { deleteLabel, renameLabel }, { getLabelPrefs, setLabelPrefs }] = await Promise.all([import('./sync'), import('./notes'), import('./labelChanges'), import('./labels')]);
   await sync();
-  return { rows, sync, ...notes, deleteLabel, renameLabel, row: () => rows.get('n'), writes: () => writes, order: async () => (await notes.listNotes()).map((n) => n.id) };
+  return { rows, sync, ...notes, deleteLabel, renameLabel, getLabelPrefs, setLabelPrefs, row: () => rows.get('n'), writes: () => writes, order: async () => (await notes.listNotes()).map((n) => n.id) };
 }
 
 let phone;
@@ -93,7 +94,6 @@ let laptop;
 const reminder = '2027-01-02T08:00:00.000Z';
 const onServer = () => server.get('n');
 beforeEach(async () => {
-  extra = '[]';
   server = new Map([['n', { id: 'n', title: 'Doctor', content: 'Call', pinned: false, tags: ['Home'], permission: 'owner', created_at: at(0), updated_at: at(0), edited_at: at(0) }]]);
   requests = [];
   before = null;
@@ -325,7 +325,7 @@ describe('many notes at once', () => {
   it('a label is renamed, merged or deleted in all of them, and put back as it was', async () => {
     server.set('v', { ...onServer(), id: 'v', permission: 'view', tags: ['work/Ideas'] });
     server.set('m', { ...onServer(), id: 'm', tags: ['Work', 'x', 'Job'] });
-    extra = '["Work/Empty"]';
+    phone.setLabelPrefs({ extra: ['Work/Empty'] });
     await phone.sync();
     const was = await phone.order();
     const tags = () => ['n000', 'v', 'm'].map((id) => phone.rows.get(id).tags);
@@ -333,13 +333,13 @@ describe('many notes at once', () => {
     const renamed = await phone.renameLabel('Work', 'Job');
     expect(renamed.count).toBe(302);
     expect(tags()).toEqual([['Job', 'n0'], ['Job/Ideas'], ['Job', 'x']]);
-    expect(phone.getExtraLabels()).toEqual(['Job/Empty']);
+    expect(phone.getLabelPrefs().extra).toEqual(['Job/Empty']);
     await phone.sync();
     expect(server.get('v').tags).toEqual(['Job/Ideas']);
     expect(await phone.order()).toEqual(was);
     await renamed.undo();
     expect(tags()).toEqual(at0);
-    expect(phone.getExtraLabels()).toEqual(['Work/Empty']);
+    expect(phone.getLabelPrefs().extra).toEqual(['Work/Empty']);
 
     const deleted = await phone.deleteLabel('work');
     expect(tags()).toEqual([['n0'], ['work/Ideas'], ['x', 'Job']]);

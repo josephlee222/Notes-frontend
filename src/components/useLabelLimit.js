@@ -1,7 +1,8 @@
 // Which notes an AI app may see: all of them, or only the ones with some labels. LabelLimit.jsx draws the choice.
 import { useMemo, useRef, useState } from 'react';
 import { useNotes, useSyncState } from '../hooks';
-import { addLabel, collectLabels, labelKey, typedLabel } from '../notes';
+import { flatten, useLabelTree } from '../labels';
+import { addLabel, labelKey, typedLabel } from '../notes';
 
 /** The most labels one app can be limited to (app/mcp_api.py). */
 export const LIMIT_MAX = 20;
@@ -52,7 +53,8 @@ export function unusedLabels({ labels, text, composing }, known) {
 /** The choice as state, for <LabelLimit>. read() gives what to save (see finish); when it is undefined the field says why. */
 export function useLabelLimit(labels = null) {
   const notes = useNotes();
-  const known = useMemo(() => collectLabels(notes || []).tags.map((tag) => tag.name), [notes]);
+  const tree = useLabelTree(notes);
+  const known = useMemo(() => flatten(tree.roots).map((n) => n.path), [tree]);
   // Until this device has all notes, a label that isn't on any of them may still exist.
   const complete = !!useSyncState().lastSync;
   const [now, set] = useState(() => choiceOf(labels));

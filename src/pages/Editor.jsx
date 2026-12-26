@@ -66,6 +66,7 @@ import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
 import { lockNote, unlockNote } from '../lockedNotes';
+import { isLocked } from '../lockedText';
 import { useAuth } from '../AuthContext';
 import { moduleManifest, moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
@@ -177,7 +178,7 @@ export default function Editor() {
   const loc = useLocation();
   const nav = useNavigate();
   const { toast } = useShell();
-  const labelPrefs = useLabelPrefs();
+  const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
   const pane = usePane();
@@ -534,7 +535,7 @@ export default function Editor() {
 
   const findByTitle = (t) => {
     const k = t.trim().toLowerCase();
-    return (others || []).find((n) => n.id === t || (!n.encrypted && (n.title || '').trim().toLowerCase() === k));
+    return (others || []).find((n) => n.id === t || (!isLocked(n) && (n.title || '').trim().toLowerCase() === k));
   };
   const openWiki = async (t) => {
     await flush();
@@ -551,7 +552,7 @@ export default function Editor() {
     if (!others || encrypted || !settled) return [];
     const t = (title || '').trim().toLowerCase();
     return others.filter((n) => {
-      if (n.id === id || n.encrypted || !n.content) return false;
+      if (n.id === id || isLocked(n) || !n.content) return false;
       const c = lowerContent(n);
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
@@ -588,7 +589,7 @@ export default function Editor() {
   };
   const suggestions = suggest
     ? (others || [])
-        .filter((n) => n.id !== id && !n.encrypted && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
+        .filter((n) => n.id !== id && !isLocked(n) && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
         .slice(0, 8)
     : [];
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
@@ -1113,7 +1114,7 @@ export default function Editor() {
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || t('Shared')}${readOnly ? ` · ${t('view only')}` : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {remindersOn && note.reminder_at && (
                 <Chip

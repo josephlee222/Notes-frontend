@@ -12,6 +12,7 @@ const stack = []; // { id, close, viaBack }
 const dead = new Map(); // id -> href of the entry
 let seq = 0;
 let last = history.state;
+let page = { state: history.state, href: location.href }; // the page the router shows, under any overlays
 
 const newId = () => `${Date.now().toString(36)}-${++seq}`;
 
@@ -20,6 +21,7 @@ for (const m of ['pushState', 'replaceState']) {
   history[m] = (state, ...rest) => {
     orig(state, ...rest);
     last = history.state;
+    if (!last?.__overlay) page = { state: last, href: location.href };
   };
 }
 
@@ -31,6 +33,13 @@ function open(close) {
   history.pushState({ ...history.state, __overlay: entry.id }, '');
   stack.push(entry);
   return entry;
+}
+
+/** Replaces the address of the page while an overlay may be open over it (replace: asks the router to). */
+export function renamePage(replace) {
+  const id = history.state?.__overlay;
+  replace();
+  if (id) history.replaceState({ ...history.state, __overlay: id }, '');
 }
 
 function closedElsewhere(entry) {
@@ -54,6 +63,8 @@ window.addEventListener('popstate', (e) => {
       s.viaBack = true;
       s.close();
     }
+    // The page was given another address while the overlay was open: this entry still has the one before.
+    if (location.href !== page.href) history.replaceState({ ...page.state, __overlay: curId }, '', page.href);
     return;
   }
   // Leaving a dead overlay entry backwards to the same page: skip it with one more step back.
@@ -64,8 +75,10 @@ window.addEventListener('popstate', (e) => {
       e.stopImmediatePropagation();
       dead.delete(d);
       history.back();
+      return;
     }
   }
+  page = { state: history.state, href: location.href };
 });
 
 // Hook for overlays that aren't MUI modals (selection mode, search).

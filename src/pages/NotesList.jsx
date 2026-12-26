@@ -31,7 +31,8 @@ import Check from '@mui/icons-material/Check';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Masonry from '../components/Masonry';
 import { useProgressiveCount } from '../components/masonryLayout';
-import { buildLabelTree, useLabelPrefs } from '../labels';
+import { useServerTold } from '../labels';
+import { useLabelNow } from '../labelNow';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
@@ -69,9 +70,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
-  const prefs = useLabelPrefs();
   const [params] = useSearchParams();
-  const tag = params.get('tag');
+  const tag = useLabelNow(params.get('tag'));
   const view = params.get('view');
   const { rail } = useShell();
   const { user } = useAuth();
@@ -119,7 +119,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting]);
 
-  const filtered = useMemo(() => {
+  // What the search finds, before the label filter: its menu says how many of these each label has.
+  const found = useMemo(() => {
     if (!notes) return [];
     let list = notes.filter((n) => !untouched(n));
     const s = sq.trim().toLowerCase();
@@ -131,7 +132,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (tag) list = list.filter((n) => hasLabel(n, tag));
     if (reminders)
       list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
-    if (hasFilters(filters)) list = list.filter((n) => matchesFilters(n, filters, hasLabel));
+    const others = { ...filters, label: null };
+    if (hasFilters(others)) list = list.filter((n) => matchesFilters(n, others, hasLabel));
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
@@ -139,10 +141,12 @@ export default function NotesList({ pane = false, activeId = null }) {
       return terms.every((t) => hay.includes(t));
     });
   }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
-  const filtering = !!sq.trim() || hasFilters(filters);
+  const label = useLabelNow(filters.label);
+  const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
+  const chosen = { ...filters, label };
+  const filtering = !!sq.trim() || hasFilters(chosen);
   // The filter row shows while searching: the field focused, a query typed or a filter set.
   const showFilters = !selecting && (filtering || searchFocus || filterMenu);
-  const filterTree = useMemo(() => (showFilters ? buildLabelTree(notes || []) : { roots: [], byKey: new Map() }), [showFilters, notes]);
 
   const total = notes ? notes.filter((n) => !untouched(n)).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -206,7 +210,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
   const canPublish = moduleOn(user, 'notebooks');
-  const notebooks = useLoad(!!tag && online && canPublish, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
+  const told = useServerTold();
+  const notebooks = useLoad(!!tag && online && canPublish, () => Api.notebooks().then((r) => r.notebooks || []), [tag, told], { keepData: false });
   const published = tag && online && notebooks.data && !notebooks.error ? notebooks.data.some((n) => labelKey(n.label) === labelKey(tag)) : null;
   const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
@@ -456,7 +461,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
-          <SearchFilters value={filters} onChange={setFilters} tree={filterTree} labelColors={prefs.colors} labelSort={prefs.sort} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+          <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
         {!tipSeen && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
           <Card
