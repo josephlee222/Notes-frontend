@@ -247,7 +247,8 @@ export default function Editor() {
   };
   const switchSource = () => {
     const el = textRef.current;
-    carry.current = richEd() ? leaveRich() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    const inField = el && (el === document.activeElement || !selRef.current);
+    carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current;
     doc.catchUp();
     setSuggest(null);
     setTrouble(null);
@@ -340,7 +341,7 @@ export default function Editor() {
 
   // Editing in the Markdown field: inserts, line marks, its keys, undo.
   const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef, onHistory });
-  useShowText(showRef, { titleRef, textRef, listRef, richEd, source, onListGone });
+  useShowText(showRef, { titleRef, textRef, listRef, selRef, richEd, source, onListGone });
   useEffect(() => {
     const sel = carry.current;
     if (!sel) return;

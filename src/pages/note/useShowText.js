@@ -21,9 +21,10 @@ export function plainCaret({ titleRef, textRef, listRef }) {
  * - sel: where the caret goes, when the caller knows ({ field, start, end } from live editing); otherwise it stays with the
  *   text it was in.
  * - own: the person changed it, by another way than typing: a step for undo.
+ * - selRef: the Markdown field's last selection, for when it lost the focus.
  * - onListGone([start, end]): the caret was in a checklist, and with this text the page shows the note in another editor.
  */
-export function useShowText(showRef, { titleRef, textRef, listRef, richEd, source, onListGone }) {
+export function useShowText(showRef, { titleRef, textRef, listRef, selRef, richEd, source, onListGone }) {
   const before = useCallback(
     (was, next, sel, own) => {
       const rd = richEd();
@@ -33,6 +34,8 @@ export function useShowText(showRef, { titleRef, textRef, listRef, richEd, sourc
         if (place) rd.select(sel.start, sel.end, { focus: false });
       }
       if (next.content !== undefined && own && textRef.current) source.changed(was.content, next.content);
+      // Without the focus (a menu is open, say) the field forgets where its caret was: the place kept for it moves along.
+      if (next.content !== undefined && textRef.current) selRef.current &&= selRef.current.map((o) => shiftOffset(was.content, next.content, o));
       const now = plainCaret({ titleRef, textRef, listRef });
       if (next.content !== undefined) listRef.current?.setMarkdown(next.content, { own });
       const text = now && next[now.field];
@@ -45,7 +48,7 @@ export function useShowText(showRef, { titleRef, textRef, listRef, richEd, sourc
         if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
       };
     },
-    [titleRef, textRef, listRef, richEd, source, onListGone],
+    [titleRef, textRef, listRef, selRef, richEd, source, onListGone],
   );
   useEffect(() => {
     showRef.current = before;
