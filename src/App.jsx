@@ -403,7 +403,7 @@ function Shell({ themePref, setThemePref }) {
       {oauthPage ? (
         user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
       ) : publicPage ? (
-        <PageBoundary resetKey={loc.pathname} home={false}>
+        <PageBoundary resetKey={loc.pathname} home={!!user}>
         <Routes>
           <Route path="/s/:shareId" element={<Suspense fallback={null}><SharedNote /></Suspense>} />
           <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />
