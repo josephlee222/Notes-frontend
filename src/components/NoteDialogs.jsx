@@ -419,7 +419,7 @@ function LinkPanel({ note, onShareId }) {
 // Versions of a locked note are encrypted like the note. (One locked with an earlier PIN may not open here.)
 async function readable(versions) {
   const texts = await Promise.all(versions.map(readText));
-  return versions.flatMap((v, i) => (texts[i] ? [v.encrypted ? { ...v, ...textOf(texts[i]) } : v] : []));
+  return versions.flatMap((v, i) => (texts[i] ? [{ ...v, ...textOf(texts[i]) }] : []));
 }
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
@@ -427,8 +427,8 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
   const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
-  // The list only has how each version begins: the whole text comes when one is opened.
-  const { data: whole, error: noText } = useLoad(open && !!sel, () => (sel.content === undefined ? Api.version(note.id, sel.id) : sel), [sel?.id], opts);
+  // The list only has how each version begins (preview): the whole text comes when one is opened.
+  const { data: whole, error: noText } = useLoad(open && !!sel, () => (sel.preview ? Api.version(note.id, sel.id) : sel), [sel?.id], opts);
   const { data: versions = null, error } = useLoad(
     open,
     () =>

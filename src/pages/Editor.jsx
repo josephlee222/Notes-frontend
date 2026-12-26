@@ -1192,7 +1192,10 @@ export default function Editor() {
                   <WysiwygEditor
                     ref={richRef}
                     value={content}
-                    onChange={(md) => change({ content: md }, true)}
+                    onChange={(md) => {
+                      if (md.length > RICH_MAX) carry.current = richEd()?.selection(); // the Markdown field takes over
+                      change({ content: md }, true);
+                    }}
                     placeholder={readOnly ? '' : t('Start writing…')}
                     readOnly={readOnly}
                     autoFocus={!!loc.state?.isNew}
