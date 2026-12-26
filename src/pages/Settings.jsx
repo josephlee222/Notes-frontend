@@ -8,7 +8,6 @@ import {
   Button,
   IconButton,
   List,
-  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemIcon,
@@ -43,11 +42,11 @@ import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
-import { Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Switch, FormControlLabel } from '@mui/material';
+import { Dialog, DialogActions, DialogContent, DialogTitle, Switch, FormControlLabel } from '@mui/material';
 import { useRef } from 'react';
 import { exportNotes, importFiles } from '../backup';
 import { disablePush, ensurePush, pushEndpoint, pushState } from '../push';
-import { formatBytes } from '../format';
+import { storageText } from '../format';
 import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
 import { languageName, languagePref, t, tn } from '../i18n';
@@ -65,6 +64,8 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import StorageBar from '../components/StorageBar';
+import { useMotionNav } from '../motion';
 import FeatureSettings from '../modules/FeatureSettings';
 import { moduleOn, moduleState } from '../modules/state';
 import { featuresSummary } from '../modules/features';
@@ -204,8 +205,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
-  const used = user?.storage_used || 0;
-  const quota = user?.storage_quota;
+  const motionNav = useMotionNav();
 
   useEffect(() => {
     const h = () => setCanInstall(true);
@@ -357,30 +357,19 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
 
           <Header>{t('Storage and data')}</Header>
-          <ListItem sx={{ py: 1.25, px: 2 }}>
-            <ListItemIcon>
-              <StorageOutlined />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('Storage')}
-              secondary={
+          <Row
+            icon={<StorageOutlined />}
+            primary={t('Storage')}
+            secondary={
+              user && (
                 <>
-                  {quota != null
-                    ? t('{used} of {quota} used. Uploaded images count toward it.', { used: formatBytes(used), quota: formatBytes(quota) })
-                    : t('{used} used · No limit. Uploaded images count toward it.', { used: formatBytes(used) })}
-                  {quota != null && (
-                    <LinearProgress
-                      component="span"
-                      variant="determinate"
-                      value={Math.min(100, (used / Math.max(quota, 1)) * 100)}
-                      color={used / quota > 0.9 ? 'error' : 'primary'}
-                      sx={{ display: 'block', height: 6, borderRadius: '3px', mt: 1 }}
-                    />
-                  )}
+                  {storageText(user)}
+                  <StorageBar user={user} sx={{ mt: 1 }} />
                 </>
-              }
-            />
-          </ListItem>
+              )
+            }
+            onClick={() => motionNav.go('/settings/storage', 'forward')}
+          />
           <Row icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Download all notes as Markdown files in a zip')} onClick={doExport} />
           <Row icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('Add .md files or a zip of them')} onClick={() => importRef.current?.click()} />
           <input

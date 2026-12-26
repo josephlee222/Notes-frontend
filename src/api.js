@@ -251,6 +251,9 @@ export const Api = {
       }
       xhr.send(form);
     }),
+  // Everything this person uploaded with where the server sees it used, and deleting files for good (Settings › Storage).
+  uploads: () => api('/api/uploads?uses=1'),
+  deleteUploads: (ids) => api('/api/uploads/delete', { method: 'POST', body: { ids }, retry: true }),
   listUsers: () => api('/api/admin/users'),
   createUser: (body) => api('/api/admin/users', { method: 'POST', body }),
   updateUser: (id, body) => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),

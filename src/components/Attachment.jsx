@@ -4,29 +4,15 @@ import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { alpha } from '@mui/material/styles';
-import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
-import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
-import FolderZipOutlined from '@mui/icons-material/FolderZipOutlined';
-import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
-import SlideshowOutlined from '@mui/icons-material/SlideshowOutlined';
-import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import PdfPage from './pdf/PdfPage';
 import { loadPdf } from './pdf/pdfDoc';
 import PdfViewer from './pdf/PdfViewer';
 import { extOf, attachmentsIn } from './attachments';
+import FileIcon from './FileIcon';
 import { isEnter } from '../keys';
 import { t, tn } from '../i18n';
-
-function iconFor(ext) {
-  if (ext === 'pdf') return <PictureAsPdfOutlined />;
-  if (/^(zip|rar|7z|gz|tgz|tar|bz2|xz)$/.test(ext)) return <FolderZipOutlined />;
-  if (/^(csv|tsv|xls|xlsx|ods|numbers)$/.test(ext)) return <TableChartOutlined />;
-  if (/^(ppt|pptx|odp|key)$/.test(ext)) return <SlideshowOutlined />;
-  if (/^(doc|docx|odt|rtf|txt|md|pages)$/.test(ext)) return <DescriptionOutlined />;
-  return <InsertDriveFileOutlined />;
-}
 
 function PdfThumb({ url, onPages }) {
   const [pdf, setPdf] = useState(null);
@@ -105,7 +91,7 @@ export default function Attachment({ href, title, children, compact = false }) {
       {pdf && !compact && <PdfThumb url={href} onPages={setPages} />}
       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1 }}>
         <Box component="span" sx={{ display: 'flex', color: pdf ? '#d93025' : 'accent.main', '& svg': { fontSize: 28 } }}>
-          {iconFor(ext)}
+          <FileIcon ext={ext} />
         </Box>
         <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'block' }}>
           <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15, lineHeight: 1.4, color: 'text.primary' }} noWrap>
@@ -193,7 +179,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
                 '& svg': { fontSize: 20, color: ext === 'pdf' ? '#d93025' : 'accent.main' },
               })}
             >
-              {iconFor(ext)}
+              <FileIcon ext={ext} />
               <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {f.name}
               </Box>
