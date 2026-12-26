@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
@@ -14,23 +14,39 @@ import { lazyDialog } from '../lazyDialog';
 
 const FileMenu = lazyDialog(() => import('./FileMenu'));
 
-function PdfThumb({ url, onPages }) {
+function FirstPage({ url, onPages, onError }) {
   const { pdf, error } = usePdf(url);
   useEffect(() => {
-    if (pdf) onPages?.(pdf.numPages);
-  }, [pdf, onPages]);
-  if (error) return null;
+    if (pdf) onPages(pdf.numPages);
+    if (error) onError();
+  }, [pdf, error, onPages, onError]);
+  if (!pdf) return <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />;
   return (
-    <Box component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
-      {pdf ? (
-        <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
-          <Box component="span" sx={{ boxShadow: 1 }}>
-            <PdfPage pdf={pdf} n={1} width={240} />
-          </Box>
-        </Box>
-      ) : (
-        <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />
-      )}
+    <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
+      <Box component="span" sx={{ boxShadow: 1 }}>
+        <PdfPage pdf={pdf} n={1} width={240} />
+      </Box>
+    </Box>
+  );
+}
+
+// The top of the first page. The file is read when the card is about to come on screen: a note can hold many, and each
+// is a download and a worker of its own.
+function PdfThumb({ url, onPages }) {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
+  useEffect(() => {
+    // (scrollMargin counts inside a page that scrolls by itself; where it isn't known the card is read once it is seen.)
+    const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && (setNear(true), io.disconnect()), { rootMargin: '400px', scrollMargin: '400px' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  if (failed) return null;
+  return (
+    <Box ref={ref} component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
+      {near && <FirstPage url={url} onPages={onPages} onError={fail} />}
       <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: (theme) => `linear-gradient(transparent, ${theme.palette.background.paper})` }} />
     </Box>
   );
@@ -79,7 +95,7 @@ export default function Attachment({ href, title, children, compact = false, onR
       onClick={openIt}
       onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && openIt(e)}
     >
-      {pdf && !compact && <PdfThumb url={href} onPages={setPages} />}
+      {pdf && !compact && <PdfThumb key={href} url={href} onPages={setPages} />}
       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1 }}>
         <Box component="span" sx={{ display: 'flex', color: pdf ? '#d93025' : 'accent.main', '& svg': { fontSize: 28 } }}>
           <FileIcon ext={ext} />

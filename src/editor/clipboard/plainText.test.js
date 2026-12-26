@@ -83,6 +83,14 @@ describe('plain text comes in as it is written', () => {
   it('line ends are line breaks, an empty line starts a paragraph', () => {
     expect(pasted('Dear Bob,\r\nline two\r\n\r\nNew paragraph\r\n')).toBe('xDear Bob,\nline two\n\nNew paragraph');
   });
+  it('one Undo leaves what was typed just before', () => {
+    const e = open('x');
+    e.select('x');
+    e.editor.view.dispatch(e.editor.state.tr.insertText('typed '));
+    e.paste('pasted');
+    e.editor.commands.undo();
+    expect(e.md()).toBe('xtyped');
+  });
   it('Markdown is read, also with Windows line ends and with ticks as other programs write them', () => {
     expect(pasted('# Title\r\n- a **b**')).toBe('x\n\n# Title\n\n- a **b**');
     expect(pasted('☐ milk\n☑ eggs')).toBe('x\n\n- [ ] milk\n- [x] eggs');
@@ -128,6 +136,35 @@ describe('plain text comes in as it is written', () => {
     expect(at((c) => c.setTextSelection(3))).toBe('- [x] a\n- [ ] b\n- [ ] x1\n- [ ] y');
     expect(at(() => {})).toBe('- [ ] x\n- [x] a\n- [ ] b\n- [ ] 1\n- [ ] y');
     expect(at((c) => c.deleteRange({ from: 3, to: 5 }))).toBe('- [x] a\n- [ ] b\n- [ ] y');
+  });
+  it('… and when its first or last item lacks something: the note can still be read back', () => {
+    for (const html of ['<ul><li></li><li>b</li><li></li></ul>', '<ul><li>a</li><li><p></p><ul><li>c</li></ul></li></ul>'])
+      for (const into of ['x', '- x\n- y', '> x']) {
+        const md = pasted({ 'text/html': html, 'text/plain': 'b' }, into);
+        expect(new MarkdownBridge().load(md).toString()).not.toContain('raw');
+      }
+  });
+  it('behind code in a line only words are more of it', () => {
+    expect(pasted({ 'text/html': '<p><b>word</b></p>', 'text/plain': 'word' }, '`x`')).toBe('`xword`');
+    expect(pasted(bullets, '`x`')).toBe('`x`\n\n- a\n  - c\n- b');
+    expect(pasted({ 'text/html': '<p data-pm-slice="1 1 []"><img src="/api/a.png" alt="pic"></p>', 'text/plain': 'pic' }, '`x`')).toBe('`x`![pic](/api/a.png)');
+  });
+  it('what was cut here comes back as it was: file cards, raw Markdown, dates, line ends', () => {
+    const own = (inside, text = 'x') => ({ 'text/html': inside.replace(/>/, ' data-pm-slice="1 1 []">'), 'text/plain': text });
+    const types = (data) => {
+      const e = open('');
+      e.paste(data);
+      const out = [];
+      e.editor.state.doc.descendants((n) => void (n.isLeaf && !n.isText && out.push(n.type.name)));
+      return [out, e.md()];
+    };
+    expect(types(own('<p><a href="/api/a.pdf" data-attachment="" title="attachment 1 MB">📎 a.pdf</a> <code data-raw="">&lt;u&gt;</code></p>'))).toEqual([['attachment', 'rawInline'], '[📎 a.pdf](/api/a.pdf "attachment 1 MB") <u>']);
+    expect(types({ 'text/html': '<pre data-pm-slice="0 0 []" data-raw="">&lt;details&gt;</pre><p>b</p>', 'text/plain': 'x' })).toEqual([['rawBlock'], '<details>\n\nb']);
+    expect(types(own('<p><span date="2026-12-24" raw="due: 2026-12-24" data-due="2026-12-24">📅 2026-12-24</span> <span raw="# no" data-due="2026-12-24">x</span></p>'))[1]).toBe('due: 2026-12-24 📅 2026-12-24');
+    const e = open('x\ny');
+    e.editor.commands.setTextSelection(1);
+    e.paste(own('<p>line<br></p>'));
+    expect(e.md()).toBe('line\nx\ny');
   });
   it('a table from Excel into a table fills its cells, and only the first row is a header', () => {
     const e = open('| a | b |\n| - | - |\n| x | 2 |\n| 3 | 4 |');

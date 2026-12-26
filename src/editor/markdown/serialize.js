@@ -75,6 +75,10 @@ const startsEmpty = (list) => {
 const EDGES = { inlineCode: ['`', '`'], inlineMath: ['$', '$'], image: ['!', ')'], link: ['[', ')'] };
 const edges = (node) => EDGES[node.type] || [firstChar(node.value || ' '), lastChar(node.value || ' ')];
 
+// In a list item, a table right below a list or a quote would be read as more text of the last line there. (1: an empty
+// line between them; without an answer the library's own rules say.)
+const beforeTable = (above, below) => (below.type === 'table' && /^(?:list|blockquote)$/.test(above.type) ? 1 : undefined);
+
 export function makeSerializer(features) {
   const nodeMap = {};
   const markMap = {};
@@ -86,6 +90,7 @@ export function makeSerializer(features) {
   }
   // How many blank lines go between two parts of an item or a quote.
   const join = [
+    beforeTable,
     (above, below) => {
       if (above.type !== 'paragraph') return undefined;
       if (!above.children.length && !above.box) return 0; // what an item with an empty line of its own holds is right under its sign
