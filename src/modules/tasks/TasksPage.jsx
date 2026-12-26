@@ -37,6 +37,7 @@ import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
+import { inlinePlain } from '../../preview';
 import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle, todayKey } from '../../tasks';
 import InlineMarkdown from '../../components/InlineMarkdown';
 import { hasLabel, labelKey } from '../../notes';
@@ -115,7 +116,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         checked={done}
         disabled={readOnly}
         onChange={(e) => onToggle(task, e.target.checked)}
-        slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: task.text }) } }}
+        slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: inlinePlain(task.text) }) } }}
         sx={{ mt: '1px', color: 'text.secondary', '&.Mui-checked': { color: 'accent.main' } }}
       />
       <ButtonBase onClick={(e) => onOpen(task, e.currentTarget.closest('[data-task-row]'))} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
@@ -158,7 +159,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         </Stack>
       </ButtonBase>
       {!readOnly && (
-        <IconButton aria-label={t('More for {name}', { name: task.text })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
+        <IconButton aria-label={t('More for {name}', { name: inlinePlain(task.text) })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
           <MoreVert />
         </IconButton>
       )}

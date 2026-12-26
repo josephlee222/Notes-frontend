@@ -29,6 +29,7 @@ import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import TopBar from '../../components/TopBar';
 import Markdown from '../../components/Markdown';
+import PreviewLines from '../../components/PreviewLines';
 import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
@@ -158,15 +159,21 @@ export default function Marketplace({ embedded = false }) {
           {!items && !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={130} sx={{ borderRadius: '16px' }} />)}
           {(items || []).map((tpl) => (
             <Card key={tpl.id} sx={tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
-              <CardActionArea onClick={() => setOpen(tpl)} sx={{ height: '100%', alignItems: 'flex-start' }}>
-                <CardContent>
+              <CardActionArea onClick={() => setOpen(tpl)} sx={{ height: '100%', display: 'flex' }}>
+                <CardContent sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column' }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                     {tpl.title}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: 40 }}>
-                    {tpl.description || (tpl.content || '').replace(/\s+/g, ' ').slice(0, 120)}
-                  </Typography>
-                  <Stack direction="row" spacing={1} sx={{ mt: 1.5, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+                  <Box sx={{ minHeight: 40, mb: 1.5 }}>
+                    {tpl.description ? (
+                      <Typography variant="body2" color="textSecondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {tpl.description}
+                      </Typography>
+                    ) : (
+                      <PreviewLines md={tpl.content} max={3} short />
+                    )}
+                  </Box>
+                  <Stack direction="row" spacing={1} sx={{ mt: 'auto', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
                     {tpl.category && <Chip size="small" variant="outlined" label={cap(categoryName(tpl.category))} />}
                     {tpl.hidden && <Chip size="small" variant="outlined" color="warning" label={t('Hidden')} />}
                     <Typography variant="caption" color="text.secondary">
