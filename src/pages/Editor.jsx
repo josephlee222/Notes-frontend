@@ -175,7 +175,8 @@ export default function Editor() {
   const { toast } = useShell();
   const labelPrefs = useLabelPrefs();
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
-  const doc = useNoteDoc(id, initial, { toast });
+  const showRef = useRef(null);
+  const doc = useNoteDoc(id, initial, { toast, showRef });
   const { note, setNote, missing, title, content, unlocked, setUnlocked, decrypted, setDecrypted, latest, liveRef, flush, change } = doc;
   const [mdStyling] = usePref('mdStyling');
   // Rich text (the default) or Markdown (Settings › Editor); the note menu switches one note to the other.
@@ -193,6 +194,9 @@ export default function Editor() {
   const richOn = useLatest(rich);
   // The rich editor once it's loaded and showing this note, else null.
   const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
+  useEffect(() => {
+    showRef.current = (md) => richEd()?.setMarkdown(md);
+  }, [richEd]);
   const richActive = useRichActive(rich ? richEditor : null);
   const isOn = (name) => rich && richActive.split(' ').includes(name);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text.

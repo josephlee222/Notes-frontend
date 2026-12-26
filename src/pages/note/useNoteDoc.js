@@ -13,7 +13,8 @@ import { t } from '../../i18n';
 // `latest` holds the text as typed (ahead of React state while the rich editor runs lazily) plus
 // bookkeeping: loaded (text is the note's, safe to save), saved, deleted, base (updated_at the
 // edit started from). `liveRef.current`, when set by the live session, hears every local edit.
-export function useNoteDoc(id, initial, { toast }) {
+// `showRef.current(text)`, set by the page, puts a text in the rich editor right away (see show()).
+export function useNoteDoc(id, initial, { toast, showRef }) {
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
   const [reload, setReload] = useState(0);
@@ -193,6 +194,18 @@ export function useNoteDoc(id, initial, { toast }) {
     saveTimer.current = setTimeout(flush, 500);
   };
 
+  // Shows a text that wasn't typed here: a restored version, a template, a table from its dialog, another
+  // device's changes. It doesn't save by itself; pass the same text to change() if it should.
+  const show = useCallback((next) => {
+    clearTimeout(contentTimer.current);
+    if (next.title !== undefined) setTitle(next.title);
+    if (next.content !== undefined) {
+      setContent(next.content);
+      showRef.current?.(next.content);
+    }
+    Object.assign(latest.current, next);
+  }, [showRef]);
+
   // The rich editor may be ahead of `content` (lazy updates): show what was typed right away.
   const catchUp = () => {
     clearTimeout(contentTimer.current);
@@ -221,6 +234,7 @@ export function useNoteDoc(id, initial, { toast }) {
     liveRef,
     flush,
     change,
+    show,
     catchUp,
     discard,
     refresh,

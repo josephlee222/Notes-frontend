@@ -250,7 +250,14 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { flash: f }).setMeta('addToHistory', false));
   }, [editor, flash]);
 
-  useImperativeHandle(ref, () => editorApi(editor, bridgeRef), [editor]);
+  // Text from outside (a sync, someone else, a restored version) goes in through this call, not through `value`:
+  // that prop also brings back our own typing, rendered late, and can't tell the two apart when they are equal.
+  const setMarkdown = useCallback((md) => {
+    const late = sent.current.filter((s) => s !== md);
+    applyRef.current?.(md);
+    sent.current = late;
+  }, []);
+  useImperativeHandle(ref, () => editorApi(editor, bridgeRef, setMarkdown), [editor, setMarkdown]);
 
   // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
   // large style sheet, only when something it shows changes.
@@ -308,7 +315,7 @@ const BLOCKS = {
 };
 
 // EDITOR_API: what the note page uses (the same shape as its Markdown field adapter).
-function editorApi(editor, bridgeRef) {
+function editorApi(editor, bridgeRef, setMarkdown) {
   const ready = () => editor && !editor.isDestroyed && bridgeRef.current;
   const leaf = (n) => n.type.spec.renderText?.({ node: n }) ?? (n.attrs?.alt || n.attrs?.name || n.attrs?.target || n.attrs?.latex || '');
   return {
@@ -320,6 +327,8 @@ function editorApi(editor, bridgeRef) {
       return editor?.view?.dom || null;
     },
     rich: true,
+    // Shows this Markdown now, whatever was typed before it; the caret stays with the text around it.
+    setMarkdown,
     hasFocus: () => !!editor && !editor.isDestroyed && editor.view.hasFocus(),
     focus: (opts) => editor?.commands.focus(undefined, opts),
     // [start, end] of the selection in the Markdown.
