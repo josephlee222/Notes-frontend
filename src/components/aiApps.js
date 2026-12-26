@@ -1,5 +1,5 @@
 // Wording for AI app access (scopes, label limits) and how long ago something happened.
-import { dateOnly } from '../format';
+import { dateOnly, shorten } from '../format';
 import { commas, msg, t, tn } from '../i18n';
 
 export const SCOPE_TEXT = {
@@ -18,12 +18,8 @@ export function ago(iso) {
   return dateOnly(iso);
 }
 
-const NAME_MAX = 60;
 /** An app's name for a title: apps pick their own, up to 120 letters long. */
-export function shortName(name) {
-  const letters = [...name];
-  return letters.length > NAME_MAX ? `${letters.slice(0, NAME_MAX).join('').trimEnd()}…` : name;
-}
+export const shortName = (name) => shorten(name, 60);
 
 export const usedText = (iso) => (iso ? t('used {when}', { when: ago(iso) }) : t('used never'));
 

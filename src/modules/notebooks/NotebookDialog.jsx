@@ -159,7 +159,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
             disabled={loading}
             helperText={
               <>
-                <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }} title={shownBase + address}>
+                <Box component="span" sx={{ display: 'block', overflowWrap: 'anywhere', color: 'text.primary' }}>
                   {shownBase}
                   <b>{address}</b>
                 </Box>

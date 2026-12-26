@@ -127,13 +127,15 @@ function DeleteQuestion({ node, published, apps, unsure, answer }) {
       <DialogContent>
         <Stack spacing={1.5}>
           <Text>
-            {node.children.length
-              ? tn(
-                  node.own,
-                  'It is removed from one note. The notes themselves stay, and labels nested in it are kept.',
-                  'It is removed from {n} notes. The notes themselves stay, and labels nested in it are kept.',
-                )
-              : tn(node.own, 'It is removed from one note. The notes themselves stay.', 'It is removed from {n} notes. The notes themselves stay.')}
+            {!node.own
+              ? sentences(t('No note has this label.'), node.children.length > 0 && t('Labels nested in it are kept.'))
+              : node.children.length
+                ? tn(
+                    node.own,
+                    'It is removed from one note. The notes themselves stay, and labels nested in it are kept.',
+                    'It is removed from {n} notes. The notes themselves stay, and labels nested in it are kept.',
+                  )
+                : tn(node.own, 'It is removed from one note. The notes themselves stay.', 'It is removed from {n} notes. The notes themselves stay.')}
           </Text>
           {apps.length > 0 && <Text>{t('{apps} can only see notes with this label, and will see none of them any more.', { apps: commas(apps) })}</Text>}
           {(published || unsure) && (

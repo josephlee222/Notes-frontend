@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   AppBar,
   Box,
@@ -49,7 +49,7 @@ import LabelQuestions from './LabelQuestions';
 import Toast from './Toast';
 import { shownLabel, useLabelChanges } from './useLabelChanges';
 import { useShell } from './shell';
-import { canAnimate, chevronTransition, foldProps, toggleFold, useRowMotion } from '../motion';
+import { canAnimate, chevronTransition, foldProps, showRow, toggleFold, useRowMotion } from '../motion';
 import { isEnter, isEscape } from '../keys';
 import { msg, num, sentences, t } from '../i18n';
 
@@ -63,8 +63,9 @@ const SORTS = [
 const Waiting = () => <CircularProgress size={20} color="inherit" aria-label={t('Loading')} />;
 
 // The field a label is renamed in, instead of its row's name. It saves on Enter, with the button and when it is left.
-// onSave(name, byKey) resolves once that is done, or was called off. checking: see useLabelChanges.
-function RenameField({ node, uses, checking, onSave, onCancel, onDelete }) {
+// onSave(name, byKey) resolves once that is done, or was called off. checking: see useLabelChanges. onGone(el): the row
+// gets lower, see useRowMotion.
+function RenameField({ node, uses, checking, onSave, onCancel, onDelete, onGone }) {
   const [value, setValue] = useState(node.path);
   // (What is asked first takes the focus, which isn't leaving the field.)
   const busy = useRef(false);
@@ -90,9 +91,14 @@ function RenameField({ node, uses, checking, onSave, onCancel, onDelete }) {
     );
   const noteId = useId();
   const noteRef = useRef(null);
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => onGone(el);
+  }, [onGone]);
   return (
     <>
-      <Box sx={{ flex: 1, minWidth: 0, ml: 1, py: 0.5 }}>
+      <Box ref={box} sx={{ flex: 1, minWidth: 0, ml: 1, py: 0.5 }}>
         <InputBase
           autoFocus
           fullWidth
@@ -109,11 +115,6 @@ function RenameField({ node, uses, checking, onSave, onCancel, onDelete }) {
           sx={{ borderBottom: 2, borderColor: 'primary.main' }}
           inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), 'aria-describedby': noteId, maxLength: LABEL_MAX, readOnly: checking }}
         />
-        <Collapse in={!!note} appear onEntered={() => noteRef.current?.scrollIntoView({ block: 'nearest', behavior: canAnimate() ? 'smooth' : 'auto' })}>
-          <Typography ref={noteRef} id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', pt: 0.5, scrollMargin: '16px' }}>
-            {note}
-          </Typography>
-        </Collapse>
       </Box>
       <Tooltip title={t('Delete label')}>
         <IconButton data-label-action aria-label={t('Delete {name}', { name: node.path })} onMouseDown={(e) => e.preventDefault()} onClick={() => during(onDelete)}>
@@ -123,6 +124,12 @@ function RenameField({ node, uses, checking, onSave, onCancel, onDelete }) {
       <IconButton data-label-action aria-label={t('Save label')} onClick={() => save(true)} sx={{ color: 'primary.dark' }}>
         {checking ? <Waiting /> : <Check />}
       </IconButton>
+      {/* On a line of its own, under the name: the buttons stay beside the field. */}
+      <Collapse in={!!note} appear sx={{ flexBasis: '100%' }} onEntered={() => noteRef.current?.scrollIntoView({ block: 'nearest', behavior: canAnimate() ? 'smooth' : 'auto' })}>
+        <Typography ref={noteRef} id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', pl: '68px', pr: 1.5, pb: 1, scrollMargin: '16px' }}>
+          {note}
+        </Typography>
+      </Collapse>
     </>
   );
 }
@@ -135,7 +142,10 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
   const [over, setOver] = useState(false);
   const name = useRef(null);
   useEffect(() => {
-    if (focused) name.current?.focus();
+    const el = name.current;
+    if (!focused || !el) return;
+    el.focus({ preventScroll: true });
+    showRow(el);
   }, [focused]);
   // Dropping one label on another nests it there.
   const canDrop = () => {
@@ -161,6 +171,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
         position: 'relative',
         listStyle: 'none',
         display: 'flex',
+        flexWrap: field ? 'wrap' : 'nowrap',
         alignItems: 'center',
         minHeight: 48,
         pl: 0.5 + node.depth * (INDENT / 8),
@@ -210,7 +221,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
             ref={name}
             onClick={() => onEdit(node.key)}
             aria-label={t('Label {name}, rename', { name: node.path })}
-            sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1 }}
+            sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1, scrollMargin: '72px 0 16px', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
           >
             <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
               {node.leaf}
@@ -320,7 +331,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
   const dragRef = useRef(null);
   const [overTop, setOverTop] = useState(false);
   const list = useRef(null);
-  useRowMotion(list, keyBefore);
+  const rowGone = useRowMotion(list, keyBefore);
 
   const toggle = (n) => {
     const opening = !isOpen(n);
@@ -498,6 +509,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
                   onSave={(to, byKey) => move(n, to, t('Label renamed'), byKey)}
                   onCancel={(byKey) => cancel(n, byKey)}
                   onDelete={() => remove(n)}
+                  onGone={rowGone}
                 />
               )
             }
@@ -532,7 +544,7 @@ export default function EditLabelsDialog({ open, onClose }) {
   const showing = useLatest(open);
   const say = (text, action) => (showing.current ? setMessage({ text, action, key: Date.now() }) : toast(text, action));
   const close = () => {
-    if (message) toast(message.text, message.action);
+    if (message) toast(message.text, message.action, true);
     setMessage(null);
     onClose();
   };
