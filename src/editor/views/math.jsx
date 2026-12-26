@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper } from '@tiptap/react';
 import { Box } from '@mui/material';
 import SourceDialog from './SourceDialog';
+import { closeWindow } from './closeWindow';
 import { useNoteView } from './context';
 import { leaveSelected } from '../plugins/closedBlocks';
 import { loadKatex, loadedKatex } from '../../modules/math/katex';
@@ -36,16 +38,18 @@ function Source({ latex, block }) {
   return block ? <span className="math-source math-source--block">{`$$\n${latex}\n$$`}</span> : <span className="math-source">{`$${latex}$`}</span>;
 }
 
-function MathView({ node, updateAttributes, deleteNode, selected, editor, block }) {
+function MathView({ node, getPos, updateAttributes, deleteNode, selected, editor, block }) {
   const { readOnly } = useNoteView();
   const { math } = useContentModules();
   const [editing, setEditing] = useState(false);
   const editable = !readOnly && editor.isEditable;
   const latex = node.attrs.latex;
-  const close = () => {
-    setEditing(false);
-    editor.view.dispatch(leaveSelected(editor.state.tr, editor.view));
-  };
+  const close = () =>
+    closeWindow(editor, () => {
+      setEditing(false);
+      const { doc, tr } = editor.state;
+      editor.view.dispatch(leaveSelected(tr.setSelection(NodeSelection.create(doc, getPos())), editor.view));
+    });
   return (
     <NodeViewWrapper
       as={block ? 'div' : 'span'}
@@ -66,8 +70,8 @@ function MathView({ node, updateAttributes, deleteNode, selected, editor, block 
           onSave={(v) => {
             const next = block ? v.trim() : v.replace(/\n/g, ' ').trim();
             if (next) {
-              updateAttributes({ latex: next });
               close();
+              updateAttributes({ latex: next });
             } else {
               setEditing(false);
               deleteNode();

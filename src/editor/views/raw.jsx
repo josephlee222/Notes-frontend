@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import { NodeViewWrapper, useEditorState } from '@tiptap/react';
 import SourceDialog from './SourceDialog';
+import { closeWindow } from './closeWindow';
 import { useNoteView } from './context';
 import { closeRaw, openedRaw, saveRaw } from '../plugins/rawEdit';
 import { t } from '../../i18n';
@@ -28,7 +29,7 @@ export function RawDialog({ editor, bridge }) {
       open={src !== null}
       title={t('Edit as Markdown')}
       value={src ?? ''}
-      onClose={() => editor.view.dispatch(closeRaw(editor.state.tr, editor.view))}
+      onClose={() => closeWindow(editor, () => editor.view.dispatch(closeRaw(editor.state.tr, editor.view)))}
       onSave={(draft) => {
         const tr = saveRaw(editor.state, bridge.current, draft) || editor.state.tr;
         // The window gives the focus back to where it was, then the text gets it, with the caret in its new place.
