@@ -240,3 +240,60 @@ describe('random lists', () => {
     }
   });
 });
+
+// What is written reads back as what was on the screen.
+describe('lists and what is around them', () => {
+  const shape = (doc) => JSON.stringify(doc.toJSON()).replace(/"(?:bullet|spread)":[^,}]+,?/g, '');
+  const reads = (note) => expect(shape(new MarkdownBridge().load(note.md))).toBe(shape(note.doc));
+
+  test('an empty item right under a line of text is no heading', () => {
+    const nested = openNote('- a|').press('Enter', 'Tab');
+    expect(nested.md).toBe('- a\n\n  -');
+    reads(nested);
+    expect(nested.type('b').md).toBe('- a\n  - b');
+    const under = openNote('Buy:\n- m|\n- eggs').press('Backspace');
+    expect(under.md).toBe('Buy:\n\n-\n- eggs');
+    reads(under);
+    expect(under.type('tea').md).toBe('Buy:\n- tea\n- eggs');
+  });
+  test('a sign typed on the second line of a box stays text', () => {
+    const note = openNote('- [ ] a|').press('Shift-Enter').type('- b');
+    expect(note.md).toBe('- [ ] a\n  \\- b');
+    reads(note);
+  });
+  test('an empty quote is a quote', () => {
+    const note = openNote('a|\n\nb').press('Enter').type('> ');
+    expect(note.md).toBe('a\n\n>\n\nb');
+    reads(note);
+  });
+  test('two lists that come together get other signs, for as long as nothing is in between', () => {
+    const md = '-   one\n\nx|\n\n-   two\n-   three';
+    const note = openNote(md).press('Backspace');
+    expect(note.md).toBe('-   one\n\n\n* two\n* three');
+    expect(note.type('y').md).toBe(md.replace('x|', 'y'));
+    expect(openNote(md).press('Backspace', 'Mod-z').md).toBe(md.replace('|', ''));
+  });
+  test('also next to a list that stays as typed', () => {
+    const raw = '- # head\n- b';
+    expect(kinds(openNote(raw).doc)).toEqual(['rawBlock']);
+    for (const md of [`${raw}\n\n|x`, `|x\n\n${raw}`, `- y\n\n|x\n\n${raw}`]) {
+      const note = openNote(md).type('- ');
+      expect(note.md).toContain(raw);
+      reads(note);
+    }
+  });
+  test('a block with an indent stays out of a list above it', () => {
+    const note = openNote('one|\n\n    code\n\ntwo').press('Mod-Shift-8');
+    expect(note.md).toBe('- one\n\n```\ncode\n```\n\ntwo');
+    reads(note);
+    expect(note.press('Mod-z').md).toBe('one\n\n    code\n\ntwo');
+  });
+  test('undo gives back two lists that an edit made one', () => {
+    const md = 'text\n\n|x\n\n- [X] a\n\n\n- b';
+    const note = openNote(md).type('[] ');
+    const two = note.md;
+    note.key('Mod-z');
+    expect(note.md).toBe(md.replace('|', '[] '));
+    expect(two).toContain('* [x] a');
+  });
+});

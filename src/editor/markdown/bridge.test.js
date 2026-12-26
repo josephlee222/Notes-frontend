@@ -44,6 +44,14 @@ describe('untouched notes come back byte for byte', () => {
     const doc = bridge.load(md);
     expect(bridge.toMarkdown(doc)).toBe(md);
   });
+  test('one that starts with the mark some Windows programs put there', () => {
+    const md = '\ufeff---\ntitle: a\n---\n\n- one\n- two\n\nLast';
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    expect(doc.content.content.map((n) => n.type.name)).toEqual(['rawBlock', 'bulletList', 'paragraph']);
+    expect(b.toMarkdown(doc)).toBe(md);
+    expect(b.toMarkdown(doc.replace(doc.content.size - 1, doc.content.size - 1, new Slice(Fragment.from(b.schema.text('!')), 0, 0)))).toBe(`${md}!`);
+  });
   test('CommonMark spec examples', () => {
     const bad = spec.tests.filter((t) => {
       const b = new MarkdownBridge();

@@ -10,6 +10,8 @@ import { UNSUPPORTED } from './errors';
 // note exactly the way the preview shows it.
 const processor = unified().use(remarkParse).use(GFM).use(remarkMath).use(remarkLazyLines).use(remarkBreaks);
 
+const BOM = '\ufeff';
+
 export function mdast(md) {
   return processor.runSync(processor.parse(md), md);
 }
@@ -133,6 +135,12 @@ export function makeParser(schema, features) {
 
   // Returns the document's top-level blocks with their source, plus the text before and after them.
   return function parse(md) {
+    // (A mark that some Windows programs put before the text of a file isn't counted by the Markdown reader: every
+    // block would start and end one letter off.)
+    if (md.startsWith(BOM)) {
+      const rest = parse(md.slice(1));
+      return { ...rest, lead: BOM + rest.lead };
+    }
     const tree = mdast(md);
     const segs = segment(md, tree);
     const blocks = segs.map((s, i) => ({
