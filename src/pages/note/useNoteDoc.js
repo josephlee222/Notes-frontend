@@ -10,7 +10,7 @@ import { liveCovers } from '../../live';
 import { mergeNote, sameText } from '../../merge';
 import { owns, purgeNotes, restoreNote, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
-import { dropDraft, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
+import { draftTyping, dropDraft, dropTyping, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
 import { uploadsInto } from '../../uploads/queue';
 import { useLatest } from '../../useLatest';
 import { t } from '../../i18n';
@@ -383,6 +383,19 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       }),
     [id, flush, noteRef],
   );
+  // The same for what is being typed in a module's block, which isn't in the text yet.
+  useEffect(() => {
+    const on = () => {
+      const l = latest.current;
+      if (document.visibilityState !== 'hidden') dropTyping(id);
+      else if (l.loaded && !l.deleted && !noteRef.current?.locked) draftTyping(id, textOf(l));
+    };
+    document.addEventListener('visibilitychange', on);
+    return () => {
+      document.removeEventListener('visibilitychange', on);
+      dropTyping(id);
+    };
+  }, [id, noteRef]);
 
   // Unlocked again with the note still open: what waited for the key, and what changed meanwhile.
   useEffect(() => {

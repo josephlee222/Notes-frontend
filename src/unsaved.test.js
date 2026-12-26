@@ -20,7 +20,7 @@ const stored = {};
 globalThis.localStorage = new Proxy(stored, {
   get: (s, k) => ({ getItem: (x) => s[x] ?? null, setItem: (x, v) => (s[x] = v), removeItem: (x) => delete s[x] })[k],
 });
-const { drafted, dropDraft, onSaveNow, restoreDrafts, saveNow, withDraft, writeDraft } = await import('./unsaved');
+const { drafted, draftTyping, dropDraft, dropTyping, onSaveNow, onTyping, restoreDrafts, saveNow, withDraft, writeDraft } = await import('./unsaved');
 
 const T = (content, title = 'T') => ({ title, content });
 beforeEach(() => {
@@ -101,6 +101,53 @@ describe('drafts', () => {
     writeDraft('a', T('b'), T('a'));
     dropDraft('a');
     expect(stored).toEqual({});
+  });
+});
+
+describe('what is being typed in a module’s block', () => {
+  const board = (cards) => `To do\n\n\`\`\`kanban\nTo do\n${cards}Done\n\`\`\`\n\nEnd`;
+  const typed = (was, code) => onTyping(() => ({ language: 'kanban', was: `To do\n${was}Done`, code: `To do\n${code}Done` }));
+
+  it('is in the note when the app starts again', async () => {
+    const off = [onTyping(() => null), typed('- one\n', '- one\n- $& typed\n')];
+    notes.set('a', T(board('- one\n')));
+    draftTyping('a', T(board('- one\n')));
+    await restoreDrafts();
+    expect(notes.get('a').content).toBe(board('- one\n- $& typed\n'));
+    expect(stored).toEqual({});
+    off.forEach((f) => f());
+  });
+
+  it('goes next to text that wasn’t stored yet either, whichever draft comes first', async () => {
+    const off = typed('- one\n', '- one\n- typed\n');
+    const now = T(`${board('- one\n')}, typed on`);
+    const drafts = [() => writeDraft('a', now, T(board('- one\n'))), () => draftTyping('a', now)];
+    for (const list of [drafts, [...drafts].reverse()]) {
+      notes.set('a', T(board('- one\n')));
+      list.forEach((f) => f());
+      await restoreDrafts();
+      expect(notes.get('a').content).toBe(`${board('- one\n- typed\n')}, typed on`);
+    }
+    off();
+  });
+
+  it('is left alone while its page may come back to it', async () => {
+    const text = T(board('- one\n'));
+    draftTyping('a', text); // nothing is being typed
+    expect(stored).toEqual({});
+    const off = typed('- one\n', '- one\n- typed\n');
+    draftTyping('a', T('no such block here'));
+    expect(stored).toEqual({});
+    draftTyping('a', text);
+    dropDraft('a'); // the note itself was stored
+    expect(Object.keys(stored)).toHaveLength(1);
+    expect(withDraft({ id: 'a', ...text })).toEqual(text);
+    vi.resetModules();
+    const next = await import('./unsaved'); // unless the app has just started: the note may open before restoreDrafts gets to it
+    expect(next.withDraft({ id: 'a', ...text })).toEqual(T(board('- one\n- typed\n')));
+    dropTyping('a');
+    expect(stored).toEqual({});
+    off();
   });
 });
 

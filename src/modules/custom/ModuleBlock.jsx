@@ -5,6 +5,7 @@ import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, Morph, transition } from '../../motion';
+import { onTyping } from '../../unsaved';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent } from './info';
 import { inertSx, joinPool } from './framePool';
@@ -170,6 +171,7 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const change = useLatest(editable ? onChange : null);
   const draft = useRef({ text: '' });
   useDraftKept(draft, change);
+  useEffect(() => onTyping(() => (draft.current.text && draft.current.whole ? { language, ...draft.current.whole } : null)), [language]);
   const ui = useMemo(
     () => ({
       ...(editable ? { update: (next, was) => change.current(next, was) } : {}),
