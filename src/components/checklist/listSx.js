@@ -123,7 +123,6 @@ export const listSx = (t) => ({
     '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: '-6px', borderRadius: '12px' },
     '& > span': { mx: 0, backgroundColor: 'transparent' },
   },
-  '& .cl-done .cl-due > span': { color: t.palette.text.disabled, borderColor: t.palette.divider },
   '@container (min-width: 520px)': {
     '& .cl-main': { flexDirection: 'row', gap: '8px' },
     '& .cl-due': { marginTop: '2px' },

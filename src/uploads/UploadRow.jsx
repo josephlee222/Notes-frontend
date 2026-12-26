@@ -99,9 +99,9 @@ function saveToDevice(file) {
 /**
  * One file on its way into a note: how far it is, or what keeps it and what can be done about it. `state`, `sent` and
  * `tries` are the job's own (it is changed in place, so they are what says that there is something new to draw).
- * `children`: a line under the name.
+ * `children`: a line under the name. `onStorage`: opens the list of files in the account, when that is full.
  */
-export default memo(function UploadRow({ job, state, sent, online, children }) {
+export default memo(function UploadRow({ job, state, sent, online, onStorage, children }) {
   const { toast } = useShell();
   const [menuEl, setMenuEl] = useState(null);
   const { id, name } = job;
@@ -183,6 +183,11 @@ export default memo(function UploadRow({ job, state, sent, online, children }) {
           {state === 'refused' && (
             <Button size="small" onClick={retry}>
               {t('Retry')}
+            </Button>
+          )}
+          {state === 'refused' && job.refused === t('Your storage is full') && (
+            <Button size="small" onClick={onStorage}>
+              {t('Free up space')}
             </Button>
           )}
           <Button size="small" onClick={save}>

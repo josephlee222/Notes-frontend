@@ -1645,6 +1645,7 @@
   "Keep the app open: this device has no room to store it.": "請讓應用程式保持開啟：這部裝置沒有空間儲存它。",
   "Send {name} again": "重新傳送「{name}」",
   "Cancel upload of {name}": "取消上傳「{name}」",
+  "Free up space": "釋出空間",
   "Save to device": "儲存到裝置",
   "Files not in their notes yet": "尚未加入筆記的檔案",
   "They're kept on this device until they're in their note.": "它們會保存在這部裝置上，直到加入筆記。",

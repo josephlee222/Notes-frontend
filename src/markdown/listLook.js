@@ -32,5 +32,5 @@ export const listLook = {
   '& ul, & ol': { pl: '1.6em', my: '0.4em' },
   '& li ul, & li ol': { my: 0 },
 };
-/** The text of a ticked item. */
-export const tickedLook = { color: 'text.secondary', textDecoration: 'line-through' };
+/** The text of a ticked item. (What is done is never late: its own date loses the colour that DueChip gives it.) */
+export const tickedLook = { color: 'text.secondary', textDecoration: 'line-through', '& > .due, & > .react-renderer .due': { color: 'inherit !important', borderColor: 'divider !important' } };

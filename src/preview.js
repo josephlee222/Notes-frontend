@@ -1,5 +1,6 @@
 import { parseDue } from './due';
 import { t } from './i18n';
+import { frontMatter } from './markdown/frontMatter';
 import { inlinePlain } from './markdown/plain';
 
 export { inlinePlain };
@@ -16,8 +17,8 @@ export function previewLines(md, max = 8, tickedLast = false) {
     if (all.length && all.every((l) => l.type === 'task')) return [...all.filter((l) => !l.checked), ...all.filter((l) => l.checked)].slice(0, max);
   }
   const out = [];
-  const lines = (md || '').split('\n');
-  let offset = 0;
+  let offset = frontMatter(md || '').length; // (settings, not text)
+  const lines = (md || '').slice(offset).split('\n');
   let fence = null;
   let maths = false;
   for (const raw of lines) {

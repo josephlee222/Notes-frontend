@@ -1645,6 +1645,7 @@
   "Keep the app open: this device has no room to store it.": "アプリを開いたままにしてください。このデバイスには保存できる空き容量がありません。",
   "Send {name} again": "「{name}」をもう一度送信",
   "Cancel upload of {name}": "{name}のアップロードをキャンセル",
+  "Free up space": "空き容量を増やす",
   "Save to device": "デバイスに保存",
   "Files not in their notes yet": "まだノートに入っていないファイル",
   "They're kept on this device until they're in their note.": "ノートに入るまで、このデバイスに保存されます。",

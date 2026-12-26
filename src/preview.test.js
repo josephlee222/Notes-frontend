@@ -60,6 +60,8 @@ describe('plainNote', () => {
 it('says how a note begins, on one line', () => {
   expect(oneLine('# Trip\n\n**Agenda:** 3\\*4\n- [ ] pay 📅 2026-12-31\n- [x]\n\n```\nx\n```\n> 必ず')).toBe('Trip · Agenda: 3*4 · pay · 必ず');
   expect(oneLine(undefined)).toBe('');
+  expect(oneLine('---\ntitle: x\ntags: [a, b]\n---\n# Trip')).toBe('Trip');
+  expect(previewLines('---\ntitle: x\n---\n- [ ] a')[0]).toMatchObject({ text: 'a', offset: 17 });
 });
 
 it('is quick on odd text', () => {

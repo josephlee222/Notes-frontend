@@ -1645,6 +1645,7 @@
   "Keep the app open: this device has no room to store it.": "请保持应用打开：此设备没有空间存储它。",
   "Send {name} again": "重新发送“{name}”",
   "Cancel upload of {name}": "取消上传“{name}”",
+  "Free up space": "释放空间",
   "Save to device": "保存到设备",
   "Files not in their notes yet": "尚未加入笔记的文件",
   "They're kept on this device until they're in their note.": "它们会保存在此设备上，直到加入笔记。",

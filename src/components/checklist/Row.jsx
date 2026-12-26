@@ -65,7 +65,7 @@ export default memo(function Row({ item, level, field, flash, cursors, start, re
         </div>
         {date && (
           <button type="button" className="cl-due" data-does="date" disabled={readOnly} title={readOnly ? undefined : t('Change date')}>
-            <DueChip date={date} />
+            <DueChip date={date} done={checked} />
           </button>
         )}
       </div>
