@@ -4,7 +4,7 @@
 // picture. App calls preload() for every page while the app is idle after sign-in, and the service
 // worker keeps the files for offline use. If a page is opened before its code has arrived, the
 // transition waits for it (up to MAX_CODE_WAIT in CodeWaiting.jsx) instead of showing a blank page.
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import Waiting from './components/CodeWaiting';
 
 export function lazyPage(load) {
@@ -20,7 +20,10 @@ export function lazyPage(load) {
     ));
   const Lazy = lazy(() => preload().then(() => ({ default: Loaded })));
   function Page(props) {
-    if (Loaded) return <Loaded {...props} />;
+    // Decided once, when the page opens. Going over to Loaded later, on whatever draws the app again next, would
+    // start the page over: its dialogs close, what was typed is gone and it scrolls to the top.
+    const [Ready] = useState(() => Loaded);
+    if (Ready) return <Ready {...props} />;
     return (
       <Suspense fallback={<Waiting />}>
         <Lazy {...props} />
