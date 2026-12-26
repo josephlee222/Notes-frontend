@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 vi.mock('../config', () => ({ API_BASE: 'https://api.test' }));
 const { attachmentMarkdown, attachmentsIn } = await import('./attachments');
 const { MarkdownBridge } = await import('../editor/markdown/bridge');
+const { inlinePlain } = await import('../markdown/plain');
 
 const url = 'https://api.test/uploads/11111111-2222-3333-4444-555555555555.pdf';
 const cards = (md) => {
@@ -19,7 +20,8 @@ test.each([
   ['_DSC1234.NEF', '_DSC1234.NEF'],
   ['見積書（最終）🎉.pdf', '見積書（最終）🎉.pdf'],
   ['$5 (a|b) "x".pdf', '$5 (a|b) "x".pdf'],
-  ['__init__.py', '\\_\\_init__.py'],
+  ['__init__.py', '\\_\\_init\\__.py'],
+  ['a__.py', 'a\\__.py'],
   ['*draft* v2.pdf', '\\*draft* v2.pdf'],
   ['a`b`c.pdf', 'a\\`b`c.pdf'],
   ['~~old~~.pdf', '\\~\\~old\\~~.pdf'],
@@ -32,6 +34,7 @@ test.each([
   expect(md).toBe(`[📎 ${written}](${url} "attachment 2 KB")`);
   expect(cards(md)).toEqual([name]);
   expect(attachmentsIn(`before ${md} after`)).toMatchObject([{ name, href: url, size: '2 KB', index: 7, length: md.length }]);
+  expect(inlinePlain(md)).toBe(`📎 ${name}`); // (on the note's card in the list)
 });
 
 test('brackets and line ends would end the link: they become spaces', () => {

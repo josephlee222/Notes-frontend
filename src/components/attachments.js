@@ -23,8 +23,9 @@ export function formatSize(bytes) {
 export const fileName = (name) => name.replace(/[[\]\s]+/g, ' ').trim() || t('file', { ctx: 'name' });
 
 // What Markdown would read as bold, code or a tag (__init__.py, *draft*.pdf) stands there with backslashes: a link with
-// more than plain text in it isn't a file card.
-const SIGNS = /\\(?=[!-/:-@[-`{-~]|$)|([*`~$])(?=.*\1)|(?<![\p{L}\p{N}]_*)_(?=.*_(?![\p{L}\p{N}_]))|<(?=[a-z/!?])|&(?=#?\w+;)/giu;
+// more than plain text in it isn't a file card. (Of __ at the end of a word one, too: plain.js takes the pair for bold that
+// began in another line.)
+const SIGNS = /\\(?=[!-/:-@[-`{-~]|$)|([*`~$])(?=.*\1)|(?<![\p{L}\p{N}]_*)_(?=.*_(?![\p{L}\p{N}_]))|_(?=_+(?![\p{L}\p{N}_]))|<(?=[a-z/!?])|&(?=#?\w+;)/giu;
 export const nameText = (name) => name.replace(SIGNS, '\\$&');
 const nameIn = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
