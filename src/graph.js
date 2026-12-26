@@ -1,7 +1,7 @@
 // Builds the link graph from local notes, so it works offline. Links resolve the same way as the
 // editor and the server: [[note id]] or [[Title]] (case-insensitive, the newest note wins).
 import { t } from './i18n';
-import { labelKey } from './notes';
+import { byEdited, labelKey } from './noteFields';
 import { onSignOut } from './session';
 
 const WIKI = /\[\[([^\]\n|]+)(?:\|[^\]\n]+)?\]\]/g;
@@ -19,7 +19,7 @@ function linkTargets(content) {
 export function buildGraph(notes, { includeArchived = false, label = null } = {}) {
   const live = (notes || []).filter((n) => !n.deleted_at && !n.is_template && (includeArchived || !n.archived));
   const byTitle = new Map();
-  for (const n of [...live].sort((a, b) => (a.updated_at || '').localeCompare(b.updated_at || ''))) {
+  for (const n of [...live].sort((a, b) => byEdited(b, a))) {
     if (!n.encrypted && n.title?.trim()) byTitle.set(n.title.trim().toLowerCase(), n);
   }
   const byId = new Map(live.map((n) => [n.id, n]));

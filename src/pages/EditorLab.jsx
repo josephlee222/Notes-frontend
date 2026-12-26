@@ -5,6 +5,7 @@ import Page from '../components/Page';
 import WysiwygEditor from '../editor/WysiwygEditor';
 import { checkNote } from '../editor/markdown/check';
 import { getAllNotes } from '../db';
+import { byEdited } from '../noteFields';
 import sample from '../editor/markdown/fixtures/everyday.md?raw';
 import { useResetOn } from '../useReset';
 
@@ -42,7 +43,7 @@ export default function EditorLab() {
   const timing = useRef({ t0: 0, samples: [] });
 
   useEffect(() => {
-    getAllNotes().then((all) => setNotes(all.filter((n) => !n.deleted && !n.encrypted && !n.locked && n.content).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))));
+    getAllNotes().then((all) => setNotes(all.filter((n) => !n.deleted && !n.encrypted && !n.locked && n.content).sort(byEdited)));
   }, []);
 
   useResetOn([source, noteId, notes], () => {

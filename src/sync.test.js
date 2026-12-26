@@ -4,18 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map();
 const meta = new Map();
+const changeNotes = (ids, fn) =>
+  ids.map((id) => {
+    const next = fn(store.get(id));
+    if (next === null) store.delete(id);
+    else if (next) store.set(id, next);
+    return store.get(id);
+  });
 vi.mock('./db', () => ({
   onExternalChange: () => {},
   getDirtyNotes: async () => [...store.values()].filter((n) => n.dirty),
   getNote: async (id) => store.get(id),
   putNote: async (n) => store.set(n.id, n),
   deleteNoteLocal: async (id) => store.delete(id),
-  changeNote: async (id, fn) => {
-    const next = fn(store.get(id));
-    if (next === null) store.delete(id);
-    else if (next) store.set(id, next);
-    return store.get(id);
-  },
+  changeNote: async (id, fn) => changeNotes([id], fn)[0],
+  changeNotes: async (ids, fn) => changeNotes(ids, fn),
   storeRemoteNotes: async (notes, prep) => notes.forEach((n) => !store.get(n.id)?.dirty && store.set(n.id, prep(n))),
   getMeta: async (k) => meta.get(k),
   setMeta: async (k, v) => meta.set(k, v),

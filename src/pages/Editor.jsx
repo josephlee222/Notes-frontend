@@ -775,6 +775,7 @@ export default function Editor() {
     const [head, body] = {
       offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
       trash: () => [t('This note is in Trash'), t('Restore it to read or edit it.')],
+      theirs: () => [t('The owner moved this note to Trash'), t('It comes back here if they restore it.')],
       gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
     }[missing]();
     return (
