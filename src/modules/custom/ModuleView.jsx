@@ -125,7 +125,7 @@ export function Consent({ id, info, onCancel, onDone }) {
                   alignItems: 'flex-start',
                   p: 1.5,
                   pr: 2,
-                  borderRadius: 3,
+                  borderRadius: '16px',
                   bgcolor: 'action.hover',
                   '@keyframes permIn': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },
                   animation: `permIn ${DUR.medium2}ms ${EASE.emphasizedDecelerate} ${80 + i * 40}ms both`,
