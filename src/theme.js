@@ -1,11 +1,16 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
+import { language, LANGUAGES } from './i18n';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 
 // Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
 // focus rings and selected tabs use a dark amber that passes WCAG contrast on light surfaces.
 export const AMBER_FILL = amber[600]; // #FFB300
 const AMBER_TEXT_LIGHT = '#8A5A00'; // 5.9:1 on white
+
+// Roboto has no Japanese or Chinese characters: the language's own system fonts come next, so shared
+// characters take the shapes its readers expect (system-ui alone may pick another language's font).
+const fontFamily = () => ['Roboto', '"Noto Sans"', LANGUAGES.find((l) => l.id === language())?.fonts, 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'].filter(Boolean).join(', ');
 
 export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
@@ -34,7 +39,7 @@ export function buildTheme(mode, reduced = false) {
       ...(reduced ? { create: () => 'none' } : {}),
     },
     typography: {
-      fontFamily: 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+      fontFamily: fontFamily(),
       button: { textTransform: 'none', fontWeight: 600, letterSpacing: 0.2 },
     },
     components: {

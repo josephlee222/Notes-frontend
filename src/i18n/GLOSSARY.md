@@ -1,0 +1,82 @@
+# Words for the app's terms
+
+Use these everywhere, so a thing has one name in the app. Add a row when a new term appears.
+
+| English | 日本語 (ja) | 简体中文 (zh-Hans) | 繁體中文 (zh-Hant) |
+| --- | --- | --- | --- |
+| note | ノート | 笔记 | 筆記 |
+| New note | 新しいノート | 新建笔记 | 新增筆記 |
+| Untitled | 無題 | 无标题 | 無標題 |
+| label | ラベル | 标签 | 標籤 |
+| checklist / checklist item | チェックリスト / 項目 | 清单 / 清单项 | 清單 / 清單項目 |
+| task | タスク | 任务 | 任務 |
+| ticked / tick | チェック済み / チェックを付ける | 已勾选 / 勾选 | 已勾選 / 勾選 |
+| due date | 期限 | 截止日期 | 截止日期 |
+| overdue | 期限切れ | 已逾期 | 已逾期 |
+| reminder / Remind me | リマインダー / リマインダーを設定 | 提醒 / 提醒我 | 提醒 / 提醒我 |
+| calendar | カレンダー | 日历 | 日曆 |
+| graph (map of linked notes) | グラフ | 关系图 | 關聯圖 |
+| template | テンプレート | 模板 | 範本 |
+| marketplace | マーケットプレイス | 模板市场 | 範本市集 |
+| notebook (published label) | ノートブック | 笔记本 | 筆記本 |
+| trash / Move to trash | ゴミ箱 / ゴミ箱に移動 | 回收站 / 移至回收站 | 垃圾桶 / 移至垃圾桶 |
+| Delete forever | 完全に削除 | 永久删除 | 永久刪除 |
+| archive (verb and place) | アーカイブ | 归档 | 封存 |
+| pin / unpin (a note) | 固定 / 固定を解除 | 置顶 / 取消置顶 | 置頂 / 取消置頂 |
+| PIN (the code) | PIN | PIN | PIN |
+| passphrase | パスフレーズ | 密码短语 | 密碼片語 |
+| password | パスワード | 密码 | 密碼 |
+| lock / unlock (a note) | ロック / ロックを解除 | 锁定 / 解锁 | 鎖定 / 解鎖 |
+| share (with people) / Shared with me | 共有 / 共有されたノート | 共享 / 与我共享 | 共用 / 與我共用 |
+| public link | 公開リンク | 公开链接 | 公開連結 |
+| Can edit / Can view | 編集可 / 閲覧のみ | 可编辑 / 仅可查看 | 可編輯 / 僅可檢視 |
+| owner / collaborator | オーナー / 共同編集者 | 所有者 / 协作者 | 擁有者 / 協作者 |
+| comment / resolve | コメント / 解決済みにする | 评论 / 标为已解决 | 留言 / 標示為已解決 |
+| history / version | 変更履歴 / バージョン | 历史记录 / 版本 | 版本記錄 / 版本 |
+| live editing | 同時編集 | 实时协作 | 即時共同編輯 |
+| sync | 同期 | 同步 | 同步 |
+| offline / online | オフライン / オンライン | 离线 / 在线 | 離線 / 連線 |
+| sign in / sign out | ログイン / ログアウト | 登录 / 退出登录 | 登入 / 登出 |
+| account / username / display name | アカウント / ユーザー名 / 表示名 | 帐号 / 用户名 / 显示名称 | 帳號 / 使用者名稱 / 顯示名稱 |
+| user | ユーザー | 用户 | 使用者 |
+| admin (person) / Admin (page) | 管理者 / 管理 | 管理员 / 管理 | 管理員 / 管理 |
+| settings | 設定 | 设置 | 設定 |
+| feature | 機能 | 功能 | 功能 |
+| custom module | カスタムモジュール | 自定义模块 | 自訂模組 |
+| navigation rail (side bar) | サイドバー | 侧边栏 | 側邊欄 |
+| editor | エディター | 编辑器 | 編輯器 |
+| rich text / Markdown source | リッチテキスト / Markdownソース | 富文本 / Markdown 源码 | 格式化文字 / Markdown 原始碼 |
+| heading, bold, italic, strikethrough | 見出し、太字、斜体、取り消し線 | 标题、粗体、斜体、删除线 | 標題、粗體、斜體、刪除線 |
+| bulleted / numbered list | 箇条書き / 番号付きリスト | 项目符号列表 / 编号列表 | 項目符號清單 / 編號清單 |
+| code block / quote / table / divider | コードブロック / 引用 / 表 / 区切り線 | 代码块 / 引用 / 表格 / 分隔线 | 程式碼區塊 / 引用 / 表格 / 分隔線 |
+| maths / formula / diagram | 数式 / 数式 / 図 | 数学公式 / 公式 / 图表 | 數學公式 / 公式 / 圖表 |
+| image, photo, picture | 画像、写真、画像 | 图片、照片、图片 | 圖片、相片、圖片 |
+| voice note / drawing | 音声メモ / 手書き | 语音笔记 / 手绘 | 語音筆記 / 手繪 |
+| file / attachment / upload | ファイル / 添付ファイル / アップロード | 文件 / 附件 / 上传 | 檔案 / 附件 / 上傳 |
+| storage (space) | ストレージ | 存储空间 | 儲存空間 |
+| export / import / download | エクスポート / インポート / ダウンロード | 导出 / 导入 / 下载 | 匯出 / 匯入 / 下載 |
+| backup / server | バックアップ / サーバー | 备份 / 服务器 | 備份 / 伺服器 |
+| AI apps | AIアプリ | AI 应用 | AI 應用程式 |
+| connected app / disconnect | 接続済みアプリ / 接続を解除 | 已连接的应用 / 断开连接 | 已連結的應用程式 / 中斷連結 |
+| access token | アクセストークン | 访问令牌 | 存取權杖 |
+| interactive card | インタラクティブカード | 交互式卡片 | 互動式卡片 |
+| webhook | Webhook | Webhook | Webhook |
+| device | デバイス | 设备 | 裝置 |
+| notification | 通知 | 通知 | 通知 |
+| search / filter / sort | 検索 / フィルター / 並べ替え | 搜索 / 筛选 / 排序 | 搜尋 / 篩選 / 排序 |
+| Save, Cancel, Close, Done, Delete, Remove | 保存、キャンセル、閉じる、完了、削除、削除 | 保存、取消、关闭、完成、删除、移除 | 儲存、取消、關閉、完成、刪除、移除 |
+
+## Tone
+
+Plain and friendly, like the English: say what happens, in few words. Translate the meaning, not the words, and leave out
+"you" and "your" where the language does.
+
+- **日本語**: sentences in です・ます; buttons, menu items and titles as short nouns or verb forms (保存、ラベルを編集、削除しますか?).
+  Never あなた. No space between Japanese and Latin letters or digits (Markdownで編集、{n}件). Half-width digits, 「」 for quotes,
+  full-width 。、（）： but half-width ? as in Material apps. Long katakana end in ー (サーバー、ユーザー、フォルダー).
+- **简体中文**: Mainland wording. 你, not 您. A space between Chinese and Latin letters or digits (支持 Markdown，{n} 条笔记), full-width
+  punctuation （，。？：）, “” for quotes.
+- **繁體中文**: Taiwan wording, written for its readers and not converted from Simplified (檔案, 預設, 使用者, 連結, 影片, 程式碼). 你, not 您. A
+  space between Chinese and Latin letters or digits, full-width punctuation, 「」 for quotes.
+- A full stop where the English has one; labels, buttons and titles have none. "…" stays "…". " · " stays " · ".
+- Names stay as they are: Cloud Notepad, Markdown, Claude, Mermaid, LaTeX, PDF, URL, MCP, key names (Ctrl, Enter).

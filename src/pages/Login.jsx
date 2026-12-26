@@ -3,6 +3,8 @@ import { Alert, Box, Button, Paper, Stack, Tab, Tabs, TextField, Typography } fr
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { useAuth } from '../AuthContext';
 import { Api } from '../api';
+import { LanguageButton } from '../components/LanguagePicker';
+import { t } from '../i18n';
 
 export default function Login({ reason }) {
   const { login, register } = useAuth();
@@ -25,7 +27,7 @@ export default function Login({ reason }) {
     e.preventDefault();
     setError('');
     if (mode === 'register' && form.password !== form.confirm) {
-      setError('Passwords do not match');
+      setError(t('Passwords do not match'));
       return;
     }
     setBusy(true);
@@ -33,7 +35,7 @@ export default function Login({ reason }) {
       if (mode === 'login') await login(form.username.trim(), form.password);
       else await register(form.username.trim(), form.password, form.display_name.trim() || undefined);
     } catch (err) {
-      setError(err.status === 0 ? 'You are offline. Connect to the internet to sign in.' : err.message);
+      setError(err.status === 0 ? t('You are offline. Connect to the internet to sign in.') : err.message);
     } finally {
       setBusy(false);
     }
@@ -44,11 +46,13 @@ export default function Login({ reason }) {
       sx={{
         minHeight: '100dvh',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 1.5,
         p: 2,
-        background: (t) =>
-          t.palette.mode === 'dark' ? 'linear-gradient(180deg,#2b2b2b,#1c1c1c)' : 'linear-gradient(180deg,#e0e0e0,#f5f5f5)',
+        background: (theme) =>
+          theme.palette.mode === 'dark' ? 'linear-gradient(180deg,#2b2b2b,#1c1c1c)' : 'linear-gradient(180deg,#e0e0e0,#f5f5f5)',
       }}
     >
       <Paper sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: '28px' }} elevation={0}>
@@ -60,27 +64,27 @@ export default function Login({ reason }) {
             Cloud Notepad
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {reason || 'Your notes, everywhere. Even offline.'}
+            {reason || t('Your notes, everywhere. Even offline.')}
           </Typography>
         </Stack>
         {allowReg && (
           <Tabs value={mode} onChange={(_, v) => setMode(v)} variant="fullWidth" sx={{ mb: 2 }}>
-            <Tab value="login" label="Sign in" />
-            <Tab value="register" label="Create account" />
+            <Tab value="login" label={t('Sign in')} />
+            <Tab value="register" label={t('Create account')} />
           </Tabs>
         )}
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
             {!error && expired && mode === 'login' && (
-              <Alert severity="info">You were signed out, for example after a password change on another device. Sign in again; notes on this device are kept.</Alert>
+              <Alert severity="info">{t('You were signed out, for example after a password change on another device. Sign in again; notes on this device are kept.')}</Alert>
             )}
-            <TextField label="Username" value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
+            <TextField label={t('Username')} value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
             {mode === 'register' && (
-              <TextField label="Display name (optional)" value={form.display_name} onChange={set('display_name')} />
+              <TextField label={t('Display name (optional)')} value={form.display_name} onChange={set('display_name')} />
             )}
             <TextField
-              label="Password"
+              label={t('Password')}
               type="password"
               value={form.password}
               onChange={set('password')}
@@ -88,19 +92,20 @@ export default function Login({ reason }) {
               required
             />
             {mode === 'register' && (
-              <TextField label="Confirm password" type="password" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" required />
+              <TextField label={t('Confirm password')} type="password" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" required />
             )}
             <Button type="submit" variant="contained" size="large" disabled={busy}>
-              {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+              {busy ? t('Please wait…') : mode === 'login' ? t('Sign in') : t('Create account')}
             </Button>
             {mode === 'login' && (
               <Typography variant="body2" color="text.secondary" align="center">
-                Forgot your password? Ask your admin to reset it.
+                {t('Forgot your password? Ask your admin to reset it.')}
               </Typography>
             )}
           </Stack>
         </Box>
       </Paper>
+      <LanguageButton onError={setError} />
     </Box>
   );
 }

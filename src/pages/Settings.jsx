@@ -36,6 +36,7 @@ import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import DevicesOtherOutlined from '@mui/icons-material/DevicesOtherOutlined';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import { usePref } from '../prefs';
+import { isEnter } from '../keys';
 import { hasPin, lockKind } from '../lock';
 import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
@@ -48,6 +49,9 @@ import { disablePush, ensurePush, pushState } from '../push';
 import { formatBytes } from '../format';
 import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
+import { languageName, languagePref, t, tn } from '../i18n';
+import { LanguageChoice } from '../components/LanguagePicker';
+import TranslateRounded from '@mui/icons-material/TranslateRounded';
 import { useAuth } from '../AuthContext';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
@@ -103,7 +107,7 @@ function SubPage({ open, title, onClose, children, actions, small }) {
       {full ? (
         <AppBar position="sticky">
           <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label="Back" onClick={onClose}>
+            <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onClose}>
               <ArrowBack />
             </IconButton>
             <Typography variant="h6" sx={{ ml: 1, flex: 1 }}>
@@ -118,7 +122,7 @@ function SubPage({ open, title, onClose, children, actions, small }) {
       {(actions || !full) && (
         <DialogActions>
           <Button color="inherit" onClick={onClose}>
-            {actions ? 'Cancel' : 'Close'}
+            {actions ? t('Cancel') : t('Close')}
           </Button>
           {actions}
         </DialogActions>
@@ -163,8 +167,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     if (on) {
       const r = await ensurePush();
       setPush(r === 'error' ? 'off' : r);
-      if (r === 'error') toast('Could not turn on notifications. Check your connection.');
-      if (r === 'denied') toast('Notifications are blocked in your browser settings');
+      if (r === 'error') toast(t('Could not turn on notifications. Check your connection.'));
+      if (r === 'denied') toast(t('Notifications are blocked in your browser settings'));
     } else {
       await disablePush();
       setPush('off');
@@ -173,15 +177,15 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
   const doExport = async () => {
     const n = await exportNotes();
-    toast(`Exported ${n} note${n === 1 ? '' : 's'}`);
+    toast(tn(n, 'Exported {n} note', 'Exported {n} notes'));
   };
 
   const doImport = async (files) => {
     try {
       const n = await importFiles([...files]);
-      toast(n ? `Imported ${n} note${n === 1 ? '' : 's'}` : 'No Markdown files found');
+      toast(n ? tn(n, 'Imported {n} note', 'Imported {n} notes') : t('No Markdown files found'));
     } catch (e) {
-      toast(`Import failed: ${e.message}`);
+      toast(t('Import failed: {error}', { error: e.message }));
     }
   };
 
@@ -209,7 +213,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     try {
       const res = await Api.updateMe({ display_name: displayName });
       setUser(res.user || res);
-      toast('Profile saved');
+      toast(t('Profile saved'));
     } catch (e) {
       toast(e.message);
     }
@@ -219,13 +223,13 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     e.preventDefault();
     setPwError('');
     if (pw.next !== pw.confirm) {
-      setPwError('New passwords do not match');
+      setPwError(t('New passwords do not match'));
       return false;
     }
     try {
       await Api.updateMe({ current_password: pw.current, new_password: pw.next });
       setPw({ current: '', next: '', confirm: '' });
-      toast('Password changed. Other devices were signed out.');
+      toast(t('Password changed. Other devices were signed out.'));
       return true;
     } catch (err) {
       setPwError(err.message);
@@ -241,7 +245,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  // 'theme' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant';
+  // 'theme' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant';
   // the avatar menu's "Manage account" opens Account directly, and a module's "turned off" page opens Features (?page=features).
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
@@ -263,94 +267,99 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
       .catch(() => {});
   };
   useEffect(loadAiCount, [aiRefresh]);
-  const themeLabel = { system: 'System default', light: 'Light', dark: 'Dark' }[themePref];
+  const themeLabel = { system: t('System default'), light: t('Light', { ctx: 'theme' }), dark: t('Dark', { ctx: 'theme' }) }[themePref];
 
   return (
-    <Page header={<TopBar title="Settings" />}>
+    <Page header={<TopBar title={t('Settings')} />}>
       <Box sx={{ pb: 6, maxWidth: 640, mx: 'auto' }}>
         <List disablePadding>
-          <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label="Account">
+          <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label={t('Account')}>
             <ListItemAvatar>
               <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
                 {(user?.display_name || user?.username || '?')[0].toUpperCase()}
               </Avatar>
             </ListItemAvatar>
-            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ' · Admin' : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
+            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
             <ChevronRight color="action" />
           </ListItemButton>
 
           {canInstall && (
-            <Row icon={<InstallMobile />} primary="Install app" secondary="Add Cloud Notepad to your home screen. It works offline too." onClick={install} />
+            <Row icon={<InstallMobile />} primary={t('Install app')} secondary={t('Add Cloud Notepad to your home screen. It works offline too.')} onClick={install} />
           )}
 
-          <Header>General</Header>
-          <Row icon={<DarkModeOutlined />} primary="Theme" secondary={themeLabel} onClick={() => setPage('theme')} />
-          <Row icon={<TextFieldsRounded />} primary="Editor" secondary={editorPref === 'rich' ? 'Rich text' : 'Markdown'} onClick={() => setPage('editor')} />
-          {rail && <Row icon={<ViewSidebarOutlined />} primary="Navigation rail" secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
-          {user?.modules?.length > 0 && <Row icon={<ExtensionOutlined />} primary="Features" secondary={featuresSummary(user.modules)} onClick={() => setPage('features')} />}
+          <Header>{t('General')}</Header>
+          <Row icon={<DarkModeOutlined />} primary={t('Theme')} secondary={themeLabel} onClick={() => setPage('theme')} />
+          <Row icon={<TranslateRounded />} primary={t('Language')} secondary={languagePref() === 'system' ? t('System default ({language})', { language: languageName() }) : languageName()} onClick={() => setPage('language')} />
+          <Row icon={<TextFieldsRounded />} primary={t('Editor')} secondary={editorPref === 'rich' ? t('Rich text') : 'Markdown'} onClick={() => setPage('editor')} />
+          {rail && <Row icon={<ViewSidebarOutlined />} primary={t('Navigation rail')} secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
+          {user?.modules?.length > 0 && <Row icon={<ExtensionOutlined />} primary={t('Features')} secondary={featuresSummary(user.modules)} onClick={() => setPage('features')} />}
           {editorPref !== 'rich' && <Row
             icon={<FormatColorTextOutlined />}
-            primary="Format Markdown while editing"
-            secondary="Dim symbols like ## and |, and make headings stand out"
+            primary={t('Format Markdown while editing')}
+            secondary={t('Dim symbols like ## and |, and make headings stand out')}
             onClick={() => setMdStyling(!mdStyling)}
-            end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Format Markdown while editing' } }} />}
+            end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Format Markdown while editing') } }} />}
           />}
           <Row
             icon={<PlaylistAddCheckOutlined />}
-            primary="Move ticked items to the bottom"
-            secondary="In checklists, group ticked items under the list"
+            primary={t('Move ticked items to the bottom')}
+            secondary={t('In checklists, group ticked items under the list')}
             onClick={() => setTickedToBottom(!tickedToBottom)}
-            end={<Switch edge="end" checked={!!tickedToBottom} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Move ticked items to the bottom' } }} />}
+            end={<Switch edge="end" checked={!!tickedToBottom} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Move ticked items to the bottom') } }} />}
           />
           <Row
             icon={<PhotoSizeSelectLargeOutlined />}
-            primary="Make photos smaller before uploading"
-            secondary="Much faster on mobile data. Photos stay sharp, up to 2560 px."
+            primary={t('Make photos smaller before uploading')}
+            secondary={t('Much faster on mobile data. Photos stay sharp, up to 2560 px.')}
             onClick={() => setShrinkPhotos(!shrinkPhotos)}
-            end={<Switch edge="end" checked={!!shrinkPhotos} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Make photos smaller before uploading' } }} />}
+            end={<Switch edge="end" checked={!!shrinkPhotos} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Make photos smaller before uploading') } }} />}
           />
           {moduleOn(user, 'reminders') && <Row
             icon={<NotificationsActiveOutlined />}
-            primary="Reminder notifications"
+            primary={t('Reminder notifications')}
             secondary={
               push === 'denied'
-                ? 'Blocked. Allow notifications for this site in your browser settings.'
+                ? t('Blocked. Allow notifications for this site in your browser settings.')
                 : push === 'unsupported'
-                  ? "Not supported here. On iPhone, add the app to your home screen first."
-                  : 'On this device'
+                  ? t('Not supported here. On iPhone, add the app to your home screen first.')
+                  : t('On this device')
             }
             disabled={push === 'unsupported' || push === 'denied' || !online}
             onClick={() => togglePush(push !== 'subscribed')}
-            end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': 'Reminder notifications' } }} />}
+            end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': t('Reminder notifications') } }} />}
           />}
 
-          <Header>Sharing</Header>
-          {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary="Public notebooks" secondary="Labels you've published as read-only websites" onClick={() => setPage('notebooks')} />}
+          <Header>{t('Sharing')}</Header>
+          {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary={t('Public notebooks')} secondary={t("Labels you've published as read-only websites")} onClick={() => setPage('notebooks')} />}
 
           {moduleState(user, 'ai')?.reason !== 'admin_off' && <Row
             icon={<SmartToyOutlined />}
-            primary="AI apps"
+            primary={t('AI apps')}
             secondary={
               user?.mcp_enabled
-                ? `On${aiCount != null ? ` · ${aiCount} connected app${aiCount === 1 ? '' : 's'}` : ''}`
-                : 'Off · let Claude and other AI apps use your notes'
+                ? aiCount == null
+                  ? t('On')
+                  : tn(aiCount, 'On · {n} connected app', 'On · {n} connected apps')
+                : t('Off · let Claude and other AI apps use your notes')
             }
             onClick={() => setPage('ai')}
           />}
 
-          <Header>Security</Header>
-          {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary="Note lock" secondary={hasPin(user) ? `${lockKind(user) === 'passphrase' ? 'Passphrase' : 'PIN'} set · locked notes are encrypted` : 'Set a PIN or passphrase to lock and encrypt notes'} onClick={() => setPage('lock')} />}
+          <Header>{t('Security')}</Header>
+          {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
 
-          <Header>Storage and data</Header>
+          <Header>{t('Storage and data')}</Header>
           <ListItem sx={{ py: 1.25, px: 2 }}>
             <ListItemIcon>
               <StorageOutlined />
             </ListItemIcon>
             <ListItemText
-              primary="Storage"
+              primary={t('Storage')}
               secondary={
                 <>
-                  {formatBytes(used)} used{quota != null ? ` of ${formatBytes(quota)}` : ' · No limit'}. Uploaded images count toward it.
+                  {quota != null
+                    ? t('{used} of {quota} used. Uploaded images count toward it.', { used: formatBytes(used), quota: formatBytes(quota) })
+                    : t('{used} used · No limit. Uploaded images count toward it.', { used: formatBytes(used) })}
                   {quota != null && (
                     <LinearProgress
                       component="span"
@@ -364,8 +373,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               }
             />
           </ListItem>
-          <Row icon={<FileDownloadOutlined />} primary="Export notes" secondary="Download all notes as Markdown files in a zip" onClick={doExport} />
-          <Row icon={<FileUploadOutlined />} primary="Import notes" secondary="Add .md files or a zip of them" onClick={() => importRef.current?.click()} />
+          <Row icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Download all notes as Markdown files in a zip')} onClick={doExport} />
+          <Row icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('Add .md files or a zip of them')} onClick={() => importRef.current?.click()} />
           <input
             ref={importRef}
             type="file"
@@ -380,37 +389,41 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
         </List>
 
-        <SubPage open={page === 'theme'} title="Theme" onClose={close} small>
+        <SubPage open={page === 'theme'} title={t('Theme')} onClose={close} small>
           <RadioGroup value={themePref} onChange={(e) => { setThemePref(e.target.value); close(); }} sx={{ px: 1 }}>
             {['system', 'light', 'dark'].map((v) => (
-              <FormControlLabel key={v} value={v} control={<Radio />} label={{ system: 'System default', light: 'Light', dark: 'Dark' }[v]} sx={{ minHeight: 48 }} />
+              <FormControlLabel key={v} value={v} control={<Radio />} label={{ system: t('System default'), light: t('Light', { ctx: 'theme' }), dark: t('Dark', { ctx: 'theme' }) }[v]} sx={{ minHeight: 48 }} />
             ))}
           </RadioGroup>
         </SubPage>
 
-        <SubPage open={page === 'editor'} title="Editor" onClose={close} small>
+        <SubPage open={page === 'language'} title={t('Language')} onClose={close} small>
+          <LanguageChoice onDone={close} onError={toast} />
+        </SubPage>
+
+        <SubPage open={page === 'editor'} title={t('Editor')} onClose={close} small>
           <RadioGroup value={editorPref} onChange={(e) => { setEditorPref(e.target.value); close(); }} sx={{ px: 1 }}>
-            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text="Type Markdown as plain text, with symbols like ## and **" />} sx={{ minHeight: 56, py: 0.5 }} />
-            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title="Rich text" text="Formatting shows as you type. Notes are still saved as Markdown." />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text={t('Type Markdown as plain text, with symbols like ## and **')} />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title={t('Rich text')} text={t('Formatting shows as you type. Notes are still saved as Markdown.')} />} sx={{ minHeight: 56, py: 0.5 }} />
           </RadioGroup>
         </SubPage>
 
-        <SubPage open={page === 'rail'} title="Navigation rail" onClose={close}>
+        <SubPage open={page === 'rail'} title={t('Navigation rail')} onClose={close}>
           <RailItemsPicker user={user} />
         </SubPage>
 
-        <SubPage open={page === 'features'} title="Features" onClose={close}>
+        <SubPage open={page === 'features'} title={t('Features')} onClose={close}>
           <FeatureSettings online={online} />
         </SubPage>
 
-        <SubPage open={page === 'notebooks'} title="Public notebooks" onClose={close}>
+        <SubPage open={page === 'notebooks'} title={t('Public notebooks')} onClose={close}>
           <PublicNotebooks open={page === 'notebooks'} user={user} online={online} />
         </SubPage>
 
         {/* One page for AI apps: the switch, how to connect, connected apps and access tokens. */}
         <SubPage
           open={page === 'ai'}
-          title="AI apps"
+          title={t('AI apps')}
           onClose={() => {
             close();
             Api.me().then((r) => setUser(r.user || r)).catch(() => {});
@@ -419,11 +432,11 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
         >
           <AiSetup open={page === 'ai'} online={online} toast={toast} />
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, mt: 4, mb: 0.5 }} id="ai-apps">
-            Connected apps
+            {t('Connected apps')}
           </Typography>
           <ConnectedApps open={page === 'ai'} online={online} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, mt: 4, mb: 0.5 }} id="ai-tokens">
-            Access tokens
+            {t('Access tokens')}
           </Typography>
           <AccessTokens open={page === 'ai'} online={online} toast={toast} refresh={aiRefresh} onOpen={(g) => { setGrant(g); setPage('grant'); }} />
         </SubPage>
@@ -437,90 +450,90 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />
         </SubPage>
 
-        <SubPage open={page === 'lock'} title="Note lock" onClose={close}>
+        <SubPage open={page === 'lock'} title={t('Note lock')} onClose={close}>
           <LockSettings online={online} />
         </SubPage>
 
-        <SubPage open={page === 'account'} title="Account" onClose={close}>
+        <SubPage open={page === 'account'} title={t('Account')} onClose={close}>
           <Stack spacing={2} sx={{ pt: 1, alignItems: 'center' }}>
             <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 72, height: 72, fontSize: 32 }}>
               {(displayName || user?.username || '?')[0].toUpperCase()}
             </Avatar>
-            <Typography color="text.secondary">@{user?.username}{user?.is_admin ? ' · Admin' : ''}</Typography>
+            <Typography color="text.secondary">@{user?.username}{user?.is_admin ? ` · ${t('Admin')}` : ''}</Typography>
           </Stack>
           <Stack spacing={2} sx={{ pt: 3 }}>
             <TextField
-              label="Display name"
+              label={t('Display name')}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && displayName !== (user?.display_name || '') && saveProfile()}
+              onKeyDown={(e) => isEnter(e) && displayName !== (user?.display_name || '') && saveProfile()}
               slotProps={{
                 input: {
                   endAdornment: displayName !== (user?.display_name || '') && (
                     <Button size="small" onClick={saveProfile} disabled={!online}>
-                      Save
+                      {t('Save')}
                     </Button>
                   ),
                 },
               }}
-              helperText="Shown to people you share notes with"
+              helperText={t('Shown to people you share notes with')}
             />
-            <TextField label="Username" value={user?.username || ''} disabled helperText="Usernames can't be changed" />
+            <TextField label={t('Username')} value={user?.username || ''} disabled helperText={t("Usernames can't be changed")} />
           </Stack>
           <List sx={{ mx: -3, mt: 1 }}>
-            <Row icon={<PasswordOutlined />} primary="Change password" onClick={() => setPage('password')} disabled={!online} />
+            <Row icon={<PasswordOutlined />} primary={t('Change password')} onClick={() => setPage('password')} disabled={!online} />
             <Row
               icon={<DevicesOtherOutlined />}
-              primary="Sign out other devices"
-              secondary="Keeps you signed in here"
+              primary={t('Sign out other devices')}
+              secondary={t('Keeps you signed in here')}
               disabled={!online}
               onClick={async () => {
                 try {
                   await Api.logoutAll();
-                  toast('Other devices were signed out');
+                  toast(t('Other devices were signed out'));
                 } catch (e) {
-                  toast(e.message || 'Could not sign out other devices');
+                  toast(e.message || t('Could not sign out other devices'));
                 }
               }}
             />
-            <Row icon={<LogoutOutlined />} primary="Sign out" onClick={() => onLogout()} />
-            <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>Delete account</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
+            <Row icon={<LogoutOutlined />} primary={t('Sign out')} onClick={() => onLogout()} />
+            <Row icon={<DeleteForeverOutlined color="error" />} primary={<Box component="span" sx={{ color: 'error.main' }}>{t('Delete account')}</Box>} onClick={() => setDelOpen(true)} disabled={!online} />
           </List>
         </SubPage>
 
         <SubPage
           open={page === 'password'}
-          title="Change password"
+          title={t('Change password')}
           onClose={() => setPage('account')}
           actions={
             <Button type="submit" form="pw-form" variant="contained" disabled={!online}>
-              Change password
+              {t('Change password')}
             </Button>
           }
         >
           <Stack spacing={2} component="form" id="pw-form" onSubmit={async (e) => { if (await changePw(e)) setPage('account'); }} sx={{ pt: 1 }}>
             {pwError && <Alert severity="error">{pwError}</Alert>}
-            <TextField label="Current password" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
-            <TextField label="New password" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />
-            <TextField label="Confirm new password" type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
+            <TextField label={t('Current password')} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
+            <TextField label={t('New password')} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />
+            <TextField label={t('Confirm new password')} type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
           </Stack>
         </SubPage>
 
         <Dialog open={delOpen} onClose={() => setDelOpen(false)} fullWidth maxWidth="xs">
-          <DialogTitle>Delete your account?</DialogTitle>
+          <DialogTitle>{t('Delete your account?')}</DialogTitle>
           <DialogContent>
             <Stack spacing={2}>
-              <Typography color="text.secondary">This permanently deletes your account, notes and images.</Typography>
+              <Typography color="text.secondary">{t('This permanently deletes your account, notes and images.')}</Typography>
               {delError && <Alert severity="error">{delError}</Alert>}
-              <TextField label="Password" type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" />
+              <TextField label={t('Password')} type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" />
             </Stack>
           </DialogContent>
           <DialogActions>
             <Button color="inherit" onClick={() => setDelOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button color="error" variant="contained" disabled={!delPw} onClick={deleteAccount}>
-              Delete account
+              {t('Delete account')}
             </Button>
           </DialogActions>
         </Dialog>

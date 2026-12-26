@@ -10,12 +10,21 @@ import '@fontsource/roboto/700.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { startLanguage, useLanguage } from './i18n';
 
 installOverlayScrollbars();
 installKeyboardInset();
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// Another language draws the whole app anew, so nothing keeps text in the old one.
+// eslint-disable-next-line react-refresh/only-export-components
+function Root() {
+  return <App key={useLanguage()} />;
+}
+
+startLanguage().then(() =>
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  ),
 );

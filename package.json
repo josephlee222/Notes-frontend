@@ -9,6 +9,7 @@
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "size": "node scripts/perf/size.mjs",
+    "i18n": "node scripts/i18n.mjs",
     "test": "vitest run"
   },
   "dependencies": {

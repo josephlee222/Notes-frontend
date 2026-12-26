@@ -1,3 +1,5 @@
+import { language, locale, num, t } from './i18n';
+
 export function formatBytes(n) {
   if (n == null) return '';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -7,17 +9,17 @@ export function formatBytes(n) {
     v /= 1024;
     i++;
   }
-  return `${v < 10 && i > 0 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  return `${num(v < 10 && i > 0 ? Number(v.toFixed(1)) : Math.round(v))} ${units[i]}`;
 }
 
 // toLocaleDateString and friends build a new formatter on every call, which adds up in lists (a few
 // hundred task rows or calendar entries cost tens of ms on a phone). One formatter per set of options.
 const formatters = new Map();
-/** Same as date.toLocaleString([], opts), with the formatter kept for next time. */
+/** Same as date.toLocaleString(), in the app's language and with the formatter kept for next time. */
 export function formatDate(date, opts) {
-  const key = JSON.stringify(opts);
+  const key = language() + JSON.stringify(opts);
   let f = formatters.get(key);
-  if (!f) formatters.set(key, (f = new Intl.DateTimeFormat([], opts)));
+  if (!f) formatters.set(key, (f = new Intl.DateTimeFormat(locale(), opts)));
   return f.format(date);
 }
 const TIME = { hour: 'numeric', minute: '2-digit' };
@@ -36,10 +38,10 @@ export function friendlyDate(iso) {
   if (sameDay(d, now)) return timeOf(d);
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (sameDay(d, y)) return 'Yesterday';
+  if (sameDay(d, y)) return t('Yesterday');
   return formatDate(d, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 // A full date and time with the month in words, such as "9 Dec 2026, 6:34 AM".
-export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
-export const dateOnly = (iso) => (iso ? new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }) : '');
+export const dateTime = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }) : '');
+export const dateOnly = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium' }) : '');
