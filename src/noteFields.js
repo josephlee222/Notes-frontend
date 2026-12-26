@@ -3,7 +3,7 @@
 // Settings go up as changes. While a note has some that the server hasn't answered yet it carries base_settings, what
 // the server has of them, and the server applies only what differs from that: a pin set here and a label added on
 // another device both stay. (A clean note is as the server has it, so it needs none. One that has unsent changes and
-// no base was changed before the app kept it, or is new to the server: its settings are sent as a whole.)
+// no base was changed before the app kept it: its settings are sent as a whole.)
 
 export const labelKey = (t) => (t || '').trim().toLowerCase();
 
@@ -61,7 +61,8 @@ export function edit(n, fields) {
   const at = new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
   const next = { ...n, edited_at: editedAt(n), ...fields, updated_at: at, dirty: true };
   if (!('edited_at' in fields) && written(n, next)) next.edited_at = at;
-  if (changedSettings(n, next).length) next.settings_at = at;
+  // (The server goes by it when a colour or reminder was changed on two devices. Another setting would make it look later.)
+  if (changedSettings(n, next).some((k) => k === 'color' || k === 'reminder_at')) next.settings_at = at;
   const base = n.dirty ? n.base_settings : settingsOf(n);
   if (base) next.base_settings = baseAfter(base, n, next);
   // (Stored by a version of the app that didn't keep it: what the server has of a locked note without edits.)

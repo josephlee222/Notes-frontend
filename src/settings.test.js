@@ -142,6 +142,61 @@ describe('settings changed on one device and the note on another', () => {
   });
 });
 
+describe('a reminder that was moved on two devices', () => {
+  const set = async (d, fields) => {
+    await later();
+    await d.updateNote('n', fields);
+  };
+  const other = '2027-01-03T08:00:00.000Z';
+
+  it('is the later one, also when something else was changed after both', async () => {
+    await set(laptop, { reminder_at: reminder });
+    await laptop.sync();
+    await set(phone, { reminder_at: other });
+    await set(laptop, { pinned: true, tags: ['Home', 'Health'] });
+    await laptop.sync();
+    await phone.sync();
+    expect(onServer()).toMatchObject({ reminder_at: other, pinned: true, tags: ['Home', 'Health'] });
+  });
+
+  it('and also when that was on the device with the earlier one', async () => {
+    await set(phone, { reminder_at: other });
+    await set(laptop, { reminder_at: reminder });
+    await laptop.sync();
+    await set(phone, { archived: true });
+    await phone.sync();
+    expect(onServer()).toMatchObject({ reminder_at: reminder, archived: true });
+  });
+});
+
+describe('a new note', () => {
+  it('whose first answer never came leaves what was set on another device since alone', async () => {
+    const { id } = await phone.createNote({ title: 'Shopping', content: 'milk', tags: ['Home'] });
+    before = () => {
+      before = null;
+      putNote(plain(requests.at(-1)[1])); // it did arrive
+      failing(0);
+    };
+    await phone.sync();
+    await laptop.sync();
+    await laptop.updateNote(id, { pinned: true, tags: ['Lists'], reminder_at: reminder });
+    await laptop.sync();
+    await phone.updateNote(id, { content: 'milk\neggs', color: 'red' });
+    await phone.sync();
+    const all = { content: 'milk\neggs', pinned: true, tags: ['Lists'], reminder_at: reminder, color: 'red' };
+    expect(server.get(id)).toMatchObject(all);
+    expect(phone.rows.get(id)).toMatchObject({ ...all, dirty: false });
+  });
+
+  it('goes up as a note, with all it was given, also before anything is written in it', async () => {
+    const { id } = await phone.createNote({ tags: ['Home'] });
+    await phone.updateNote(id, { color: 'red' });
+    await phone.sync();
+    expect(requests.map(([name]) => name)).toEqual(['put']);
+    expect(server.get(id)).toMatchObject({ tags: ['Home'], color: 'red', pinned: false });
+  });
+});
+
 describe('settings changed while an answer is on its way', () => {
   it.each([
     ['of settings', { pinned: true }, 'settings'],
@@ -201,13 +256,13 @@ describe('many notes at once', () => {
 
   it('go up in two requests, with only what changed', async () => {
     const had = phone.writes();
-    const { count } = await phone.updateNotes(ids, { pinned: true });
+    const { count } = await phone.updateNotes(ids, { color: 'red' });
     expect(phone.writes()).toBe(had + 1); // on the device in one go too
     await phone.sync();
     expect(count).toBe(300);
     expect(requests.map(([name, items]) => [name, items.length])).toEqual([['settings', 200], ['settings', 100]]);
-    expect(requests[0][1][0]).toEqual({ id: 'n000', pinned: true, base_settings: { pinned: false }, settings_at: expect.any(String) });
-    expect(ids.every((id) => server.get(id).pinned && phone.rows.get(id).pinned && !phone.rows.get(id).dirty)).toBe(true);
+    expect(requests[0][1][0]).toEqual({ id: 'n000', color: 'red', base_settings: { color: null }, settings_at: expect.any(String) });
+    expect(ids.every((id) => server.get(id).color && phone.rows.get(id).color && !phone.rows.get(id).dirty)).toBe(true);
   });
 
   it('Undo puts back what they had, their order too, and nothing that was changed since', async () => {
@@ -255,7 +310,7 @@ describe('many notes at once', () => {
     await phone.createNote({ id: 'new', title: 'New', pinned: true });
     phone.rows.set('n002', { ...phone.rows.get('n002'), color: 'red', dirty: true, updated_at: new Date().toISOString() });
     await phone.sync();
-    expect(requests.map(([name, p]) => [name, p.id, !!p.base_settings])).toEqual([['put', 'n001', true], ['put', 'n002', false], ['put', 'new', false]]);
+    expect(requests.map(([name, p]) => [name, p.id, !!p.base_settings])).toEqual([['put', 'n001', true], ['put', 'n002', false], ['put', 'new', true]]);
     expect(['n001', 'n002'].map((id) => server.get(id).color)).toEqual(['red', 'red']);
   });
 

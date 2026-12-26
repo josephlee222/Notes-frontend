@@ -236,9 +236,9 @@ async function send(n, guard) {
 
 // Notes in which only settings were changed since the server last had them, and notes deleted from Trash, go up
 // together: a label renamed in 300 notes is two requests. (sent_hashes: the server may have a text this device took
-// back since.)
+// back since. permission: a new note has none until the server has answered.)
 const settingsOnly = (n) =>
-  !n.purge && !n.unsent && !n.sent_hashes && !!n.base_settings && (n.permission === 'view' || !textEdited(n)) && changedSettings(n.base_settings, n).length > 0;
+  !n.purge && !n.unsent && !n.sent_hashes && !!n.permission && !!n.base_settings && (n.permission === 'view' || !textEdited(n)) && changedSettings(n.base_settings, n).length > 0;
 const settingsItem = (n) => {
   const pick = (from) => Object.fromEntries(changedSettings(n.base_settings, n).map((k) => [k, from[k]]));
   return { id: n.id, ...pick(settingsOf(n)), base_settings: pick(n.base_settings), settings_at: n.settings_at };
@@ -278,7 +278,7 @@ export const refusedNote = (e) => e?.status >= 400 && e.status <= 500 && e.statu
 /** A new note of this account, as it is stored on this device. */
 export const newNote = (init) => {
   const now = new Date().toISOString();
-  return {
+  const note = {
     id: crypto.randomUUID(),
     title: '',
     content: '',
@@ -298,6 +298,7 @@ export const newNote = (init) => {
     ...init,
     dirty: true,
   };
+  return { ...note, base_settings: settingsOf(note) }; // what the server has once it gets there
 };
 
 // Someone else's note this person can no longer write in -> the note of their own that has the unsent text.

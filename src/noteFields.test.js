@@ -32,7 +32,7 @@ describe('when a note was edited', () => {
   });
 
   it('is never before the version it changes, whatever this device thinks the time is', () => {
-    const n = edit(note({ updated_at: '2026-12-26T10:09:00.123456Z' }), { content: 'x', pinned: true });
+    const n = edit(note({ updated_at: '2026-12-26T10:09:00.123456Z' }), { content: 'x', color: 'red' });
     expect(n).toMatchObject({ updated_at: '2026-12-26T10:09:00.124Z', edited_at: '2026-12-26T10:09:00.124Z', settings_at: '2026-12-26T10:09:00.124Z' });
   });
 });
@@ -52,6 +52,14 @@ describe('what goes up with a change of settings', () => {
     expect(changes(n)).toEqual({ pinned: [true, false], tags: [['Work', 'Home', 'New'], ['Work', 'Home']] });
     n = edit(edit(note(), { tags: ['work', 'Home'] }), { tags: ['Work', 'Home'] });
     expect(changes(n)).toEqual({ tags: [['work', 'Home'], ['Work', 'Home']] });
+  });
+
+  it('when the colour or reminder was changed, which nothing else makes later', () => {
+    expect(edit(note(), { pinned: true, tags: [] }).settings_at).toBeUndefined();
+    const n = edit(note(), { color: 'red' });
+    vi.setSystemTime(Date.parse(now) + 60e3);
+    expect(edit(n, { pinned: true, content: 'x' }).settings_at).toBe(n.updated_at);
+    expect(edit(n, { reminder_at: now }).settings_at).toBe(new Date().toISOString());
   });
 
   it('no base for a note that was changed before the app kept one', () => {

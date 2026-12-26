@@ -22,7 +22,7 @@ export function mergeSettings(held, sent, now = new Date().toISOString()) {
   }
   for (const k of Object.keys(out)) if (same(out[k], of(held, k))) delete out[k];
   if (!Object.keys(out).length) return {};
-  return { ...out, ...('deleted' in out ? { deleted_at: out.deleted ? now : null } : {}), settings_at: at, updated_at: [now, held.updated_at].sort()[1] };
+  return { ...out, ...('deleted' in out ? { deleted_at: out.deleted ? now : null } : {}), ...('color' in out || 'reminder_at' in out ? { settings_at: at } : {}), updated_at: [now, held.updated_at].sort()[1] };
 }
 
 /** POST /api/notes/settings on a Map of notes. allowed(note) gives an error's status, or nothing. */
