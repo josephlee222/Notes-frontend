@@ -199,8 +199,28 @@ function onePlace(base, mine, theirs) {
   return mine.slice(0, tp + delta) + put + mine.slice(t1 + delta);
 }
 
+// The editor used to write some characters as codes, **Agenda:&#x20;**&#x62;udget for **Agenda:** budget, and takes them
+// out when it writes a paragraph again; so does the server's clean-up of stored notes.
+const CODE = /&#x([\dA-F]{1,5}|10[\dA-F]{4});/g;
+const bare = (line) => line.replace(CODE, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/[\s*_]/g, '');
+const hasCode = (text) => text.search(CODE) >= 0;
+
+// The texts to merge (what they started from first), with the lines whose codes are gone in one of them written like that
+// in all: nobody edited those, and they must not clash with a line someone did edit.
+function withoutCodes(...texts) {
+  const clean = new Map();
+  for (const line of texts.flatMap(linesOf)) if (!hasCode(line)) clean.set(bare(line), line.replace(/\n$/, ''));
+  const now = new Map();
+  for (const line of linesOf(texts[0]).filter(hasCode)) {
+    const found = line.split('&#xA;').map((part) => clean.get(bare(part))); // (that was a line break)
+    if (found.every(Boolean)) now.set(line, found.join('\n') + (line.endsWith('\n') ? '\n' : ''));
+  }
+  return texts.map((text) => linesOf(text).map((line) => now.get(line) ?? line).join(''));
+}
+
 /** `mine` and `theirs` both started from `base`: a text with the changes of both. Where they clash, mine comes first. */
 export function merge3(base, mine, theirs) {
+  if (base !== mine && base !== theirs && hasCode(base)) [base, mine, theirs] = withoutCodes(base, mine, theirs);
   if (theirs === base || mine === theirs) return mine;
   if (mine === base) return theirs;
   const simple = onePlace(base, mine, theirs);

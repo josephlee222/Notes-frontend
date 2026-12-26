@@ -3,6 +3,7 @@ import { imageSize } from '../media';
 import { getPref } from '../prefs';
 import { hasCjk } from '../cjk';
 import { language } from '../i18n';
+import { plainNote } from '../markdown/plain';
 import { previewLines } from '../preview';
 
 // What a note card shows, worked out from the note's data alone (no React): the preview lines and
@@ -12,7 +13,7 @@ import { previewLines } from '../preview';
 export function matchLines(lines, q) {
   if (!q) return lines;
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const i = lines.findIndex((l) => l.text && terms.some((t) => l.text.toLowerCase().includes(t)));
+  const i = lines.findIndex((l) => terms.some((t) => l.text?.toLowerCase().includes(t) || l.due?.includes(t)));
   const from = i > 1 ? i - 1 : 0;
   return lines.slice(from, from + 8).filter((l, k, a) => !(l.type === 'gap' && (k === 0 || k === a.length - 1)));
 }
@@ -34,12 +35,14 @@ export function firstImage(md) {
   return null;
 }
 
-// The lowercase text search looks through, built once per version of a note.
+// The lowercase text search looks through, built once per version of a note: what people read, and the Markdown
+// (so the addresses behind links are found too).
 const haystacks = new WeakMap();
 export function searchText(n) {
   let h = haystacks.get(n);
   if (h == null) {
-    h = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}\n${n.locked ? '' : n.ocr_text || ''}`.toLowerCase();
+    const text = n.locked ? '' : `${n.content}\n${plainNote(n.content)}\n${n.ocr_text || ''}`;
+    h = `${n.title}\n${(n.tags || []).join(' ')}\n${text}`.toLowerCase();
     haystacks.set(n, h);
   }
   return h;

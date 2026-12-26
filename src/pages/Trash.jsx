@@ -16,6 +16,7 @@ import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
 import NoteCard from '../components/NoteCard';
+import { searchText } from '../components/noteCardParts';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
@@ -49,10 +50,7 @@ export default function Trash() {
     const list = notes || [];
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return list;
-    return list.filter((n) => {
-      const hay = `${n.title}\n${n.locked ? '' : n.content}\n${(n.tags || []).join(' ')}`.toLowerCase();
-      return terms.every((t) => hay.includes(t));
-    });
+    return list.filter((n) => terms.every((t) => searchText(n).includes(t)));
   }, [notes, q]);
   const selectScope = useSelectScope(selecting, selected, shown);
 

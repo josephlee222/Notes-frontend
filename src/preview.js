@@ -1,22 +1,14 @@
+import { parseDue } from './due';
 import { t } from './i18n';
+import { inlinePlain } from './markdown/plain';
 
-// Turns a note's Markdown into a few short lines for a card preview, keeping its shape:
-// line breaks, one checklist item per line, headings; tables and code blocks are left out.
-const AUDIO = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
+export { inlinePlain };
 
-export function inlinePlain(s) {
-  return s
-    .replace(/!\[[^\]]*]\(([^)]*)\)/g, (_, u) => (AUDIO.test(u) ? `🎤 ${t('Voice note')} ` : ''))
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/(\*\*|__|~~|`)/g, '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/(?:(^|\W)\*|(^|[^\p{L}\w])_)([^*_]+)(?:\*|_(?!\p{L}))(?=\W|$)/gu, '$1$2$3')
-    .replace(/\$\$?/g, '')
-    .trim();
-}
+const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[( |x|X)\](?:\s+(.*))?$/;
+const RULE = /^\s*([*_-])(?:\s*\1){2,}$/;
 
+// Turns a note's Markdown into a few short lines for a card preview, keeping its shape: line breaks, one checklist
+// item per line with its due date apart, headings; tables and code blocks are left out.
 export function previewLines(md, max = 8, tickedLast = false) {
   // A pure checklist with "ticked items to the bottom" on lists unticked items first.
   if (tickedLast && max < Infinity) {
@@ -27,12 +19,13 @@ export function previewLines(md, max = 8, tickedLast = false) {
   const lines = (md || '').split('\n');
   let offset = 0;
   let fence = null;
+  let maths = false;
   for (const raw of lines) {
     const start = offset;
     offset += raw.length + 1;
     if (out.length >= max) break;
-    const line = raw.trimEnd();
-    const f = /^\s*(```|~~~)\s*(\w*)/.exec(line);
+    const line = raw.replace(/^\s*(?:>\s?)+/, '').trimEnd(); // (a quote reads like the rest)
+    const f = !maths && /^\s*(```|~~~)\s*(\w*)/.exec(line);
     if (f) {
       if (fence) fence = null;
       else {
@@ -42,14 +35,19 @@ export function previewLines(md, max = 8, tickedLast = false) {
       continue;
     }
     if (fence) continue;
-    if (/^\s*\|/.test(line) || /^\s*:?-{3,}/.test(line) && line.includes('|')) continue;
-    if (!line.trim()) {
+    if (/^\s*\$\$$/.test(line)) {
+      maths = !maths;
+      continue;
+    }
+    if (/^\s*\|/.test(line) || (/^\s*:?-{3,}/.test(line) && line.includes('|'))) continue;
+    if (!line.trim() || (!maths && RULE.test(line))) {
       if (out.length && out[out.length - 1].type !== 'gap') out.push({ type: 'gap' });
       continue;
     }
-    let m = /^\s*[-*+]\s+\[( |x|X)\]\s*(.*)$/.exec(line);
+    let m = TASK.exec(line);
     if (m) {
-      out.push({ type: 'task', checked: m[1] !== ' ', text: inlinePlain(m[2]), offset: start });
+      const { due, text } = parseDue(m[2] || '');
+      out.push({ type: 'task', checked: m[1] !== ' ', text: inlinePlain(text), due, offset: start });
       continue;
     }
     m = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -63,9 +61,16 @@ export function previewLines(md, max = 8, tickedLast = false) {
       if (text) out.push({ type: 'bullet', marker: /\d/.test(m[2]) ? m[2] : '•', text, indent: m[1].length >= 2 });
       continue;
     }
-    const text = inlinePlain(line.replace(/^\s*>\s?/, ''));
+    const text = maths ? line.trim() : inlinePlain(line);
     if (text) out.push({ type: 'text', text });
   }
   while (out.length && out[out.length - 1].type === 'gap') out.pop();
   return out;
 }
+
+/** How a note begins, on one line. */
+export const oneLine = (md) =>
+  previewLines(md)
+    .map((l) => l.text)
+    .filter(Boolean)
+    .join(' · ');

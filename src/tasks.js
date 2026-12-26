@@ -1,18 +1,15 @@
 // Tasks: every checklist item ("- [ ] ...") in every note, gathered into one list.
 // A due date is written in the item itself as "📅 2026-12-12" (also read: "due:2026-12-12"), so it
 // travels with the note, works offline and reads fine in any Markdown app.
-import { formatDate } from './format';
-import { LANGUAGES, language, t } from './i18n';
+import { parseDue } from './due';
+import { LANGUAGES, language } from './i18n';
 import { isLocked } from './lockedText';
 import { createNote, updateNote } from './notes';
 
-const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
-const DUE = /\s*(?:📅\s*|\bdue:\s*)(\d{4}-\d{2}-\d{2})\b/;
+export { dayOffset, dueLabel, parseDue, todayKey } from './due';
+export { inlinePlain as plainText } from './markdown/plain'; // a task's text without Markdown marks
 
-export function parseDue(text) {
-  const m = DUE.exec(text);
-  return m ? { due: m[1], text: (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim() } : { due: null, text: text.trim() };
-}
+const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
 
 // [{ line, raw, indent, done, text, due }] for one note's content.
 export function tasksIn(content) {
@@ -46,14 +43,6 @@ export function collectTasks(notes) {
   }
   return out;
 }
-
-const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const todayKey = () => localDay(new Date());
-export const dayOffset = (n) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return localDay(d);
-};
 
 // Find the task's line again (the note may have changed since the list was drawn): same line if it
 // still matches, otherwise the nearest identical line.
@@ -123,32 +112,3 @@ export async function addTask(text, due, notes) {
     return { content: `${content ? `${content}\n` : ''}${line}\n` };
   });
 }
-
-const parseDay = (k) => {
-  const [y, m, d] = k.split('-').map(Number);
-  return new Date(y, m - 1, d);
-};
-
-const WEEKDAY = { weekday: 'long' };
-const SHORT_DAY = { weekday: 'short', month: 'short', day: 'numeric' };
-const SHORT_DAY_YEAR = { ...SHORT_DAY, year: 'numeric' };
-export function dueLabel(due) {
-  const today = todayKey();
-  if (due === today) return t('Today');
-  if (due === dayOffset(1)) return t('Tomorrow');
-  if (due === dayOffset(-1)) return t('Yesterday');
-  const d = parseDay(due);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const days = Math.round((d - parseDay(today)) / 86400000);
-  if (days > 1 && days < 7) return formatDate(d, WEEKDAY);
-  return formatDate(d, sameYear ? SHORT_DAY : SHORT_DAY_YEAR);
-}
-
-// A task's text without Markdown marks, for tight spots like calendar cells.
-export const plainText = (s) =>
-  (s || '')
-    .replace(/!?\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, a, b) => b || a)
-    .replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2')
-    // _ inside a word is part of it (snake_case), also in scripts whose letters aren't \w.
-    .replace(/(?:(^|\W)\*|(^|[^\p{L}\w])_)(\S.*?)(?:\*|_(?!\p{L}))(?=\W|$)/gu, '$1$2$3');
