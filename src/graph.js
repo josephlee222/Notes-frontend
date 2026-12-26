@@ -1,6 +1,7 @@
 // Builds the link graph from local notes, so it works offline. Links resolve the same way as the
 // editor and the server: [[note id]] or [[Title]] (case-insensitive, the newest note wins).
 import { t } from './i18n';
+import { isLocked } from './lockedText';
 import { byEdited, labelKey } from './noteFields';
 import { onSignOut } from './session';
 
@@ -20,14 +21,14 @@ export function buildGraph(notes, { includeArchived = false, label = null } = {}
   const live = (notes || []).filter((n) => !n.deleted_at && !n.is_template && (includeArchived || !n.archived));
   const byTitle = new Map();
   for (const n of [...live].sort((a, b) => byEdited(b, a))) {
-    if (!n.encrypted && n.title?.trim()) byTitle.set(n.title.trim().toLowerCase(), n);
+    if (!isLocked(n) && n.title?.trim()) byTitle.set(n.title.trim().toLowerCase(), n);
   }
   const byId = new Map(live.map((n) => [n.id, n]));
   const edges = [];
   const seen = new Set();
   const deg = new Map();
   for (const n of live) {
-    if (n.encrypted || n.locked) continue;
+    if (isLocked(n)) continue;
     for (const t of linkTargets(n.content)) {
       const target = byId.get(t) || byTitle.get(t.toLowerCase());
       if (!target || target.id === n.id) continue;
@@ -44,7 +45,7 @@ export function buildGraph(notes, { includeArchived = false, label = null } = {}
     .filter(inLabel)
     .map((n) => ({
       id: n.id,
-      title: n.encrypted || n.locked ? t('Locked note') : n.title?.trim() || t('Untitled'),
+      title: isLocked(n) ? t('Locked note') : n.title?.trim() || t('Untitled'),
       color: n.color || null,
       label: (n.tags || [])[0]?.split('/')[0]?.trim() || null,
       degree: deg.get(n.id) || 0,

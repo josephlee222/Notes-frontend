@@ -10,6 +10,7 @@ import Today from '@mui/icons-material/Today';
 import TopBar from '../../components/TopBar';
 import { inReminders } from '../../components/noteFilters';
 import { useNotes } from '../../hooks';
+import { isLocked } from '../../lockedText';
 import { editedAt } from '../../noteFields';
 import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
 import { collectTasks, plainText, setDone } from '../../tasks';
@@ -121,7 +122,7 @@ export default function Calendar() {
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {reminder && <AlarmOutlined fontSize="small" sx={{ color: 'primary.main' }} />}
             <Typography sx={{ fontWeight: 600, flex: 1 }} noWrap>
-              {n.encrypted ? t('Locked note') : n.title || t('Untitled')}
+              {isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
             </Typography>
             {n.archived && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
             <Typography variant="caption" color="text.secondary">
@@ -327,7 +328,7 @@ export default function Calendar() {
                         <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
                       <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
-                        {task ? plainText(task.text) : n.encrypted ? t('Locked note') : n.title || t('Untitled')}
+                        {task ? plainText(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
                       </Typography>
                     </Stack>
                   ))}
