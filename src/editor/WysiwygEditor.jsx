@@ -16,7 +16,7 @@ import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tabl
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines } from './plugins/cardLines';
 import { Chips } from './plugins/chips';
-import { ClosedBlocks, goInside, lineAfter, noteStart } from './plugins/closedBlocks';
+import { ClosedBlocks, goInside, leaveSelected, lineAfter, noteStart } from './plugins/closedBlocks';
 import { keyboardInset } from '../keyboardInset';
 import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
@@ -223,6 +223,10 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       if (!tr) return;
       view.dispatch(tr);
       bridge.adopt(editor.state.doc);
+      // When all there is now is a closed block (a list that shows as Markdown since someone put a heading in it), that is
+      // selected, and the next letter typed here would take its place: go on below it.
+      const { selection, tr: next } = editor.state;
+      if (view.hasFocus() && state.selection instanceof TextSelection && selection instanceof NodeSelection) view.dispatch(leaveSelected(next, view).setMeta('addToHistory', false));
     },
     [editor],
   );

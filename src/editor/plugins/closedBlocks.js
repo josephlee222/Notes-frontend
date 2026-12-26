@@ -31,14 +31,14 @@ function newLine(tr, pos) {
 }
 
 // Puts the caret on an empty line after the top-level block that holds `pos` when that block is closed,
-// reusing an empty textblock that already follows.
-export function lineAfter(tr, pos, view) {
+// reusing an empty textblock that already follows. `code`: also after code.
+export function lineAfter(tr, pos, view, code = false) {
   const { doc } = tr;
   const index = doc.resolve(pos).index(0);
   const top = doc.maybeChild(index);
   if (!top) return false;
   const end = doc.resolve(0).posAtIndex(index + 1);
-  if (!isWhole(top, end - top.nodeSize, view)) return false;
+  if (!(code && top.type.spec.code) && !isWhole(top, end - top.nodeSize, view)) return false;
   const next = doc.nodeAt(end);
   if (next && next.isTextblock && !next.content.size) caretAt(tr, end + 1);
   else newLine(tr, end);

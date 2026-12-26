@@ -315,4 +315,16 @@ describe('lists and what is around them', () => {
     expect(note.md).toBe(md.replace('|', '[] '));
     expect(two).toContain('* [x] a');
   });
+  test('text right under a list stays out of it', () => {
+    for (const box of ['- [ ]', '- [ ] ']) {
+      const note = openNote(`- [ ] a|\n${box}\nfirst\nsecond`);
+      expect(kinds(note.doc)).toEqual(['taskList', 'paragraph']);
+      expect(note.type('!').md).toBe(`- [ ] a!\n${box}\nfirst\nsecond`);
+    }
+    const note = openNote('- a\n- b|\ntext').press('Tab');
+    expect(note.md).toBe('- a\n  - b\n\ntext');
+    reads(note);
+    expect(note.press('Shift-Tab').md).toBe('- a\n- b\ntext');
+    reads(openNote('- a\n- b\n|text').type('\u3000'));
+  });
 });

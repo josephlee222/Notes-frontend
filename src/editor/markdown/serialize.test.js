@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import spec from 'commonmark-spec';
 import { Transform } from '@tiptap/pm/transform';
 import { MarkdownBridge } from './bridge';
@@ -184,7 +184,7 @@ describe('anything typed is read back the same', () => {
   });
 });
 
-test('in a list item: a table below a list or a quote, and one in an empty item, are read back as tables', () => {
+test('in a list item: what is below a list, a quote or a line of text, or in an empty item, is read back as it was', () => {
   const n = s.nodes;
   const table = n.table.create(null, n.tableRow.create(null, n.tableHeader.create(null, paragraph('c'))));
   const list = (...blocks) => n.bulletList.create(null, [n.listItem.create(null, blocks), n.listItem.create(null, paragraph('e'))]);
@@ -193,10 +193,22 @@ test('in a list item: a table below a list or a quote, and one in an empty item,
     [list(paragraph('a'), n.blockquote.create(null, paragraph('b')), table), '- a\n  > b\n\n  | c |\n  | - |\n- e'],
     [list(paragraph(), table), '-\n  | c |\n  | - |\n- e'],
     [list(paragraph(), n.codeBlock.create(null, s.text('c'))), '-\n  ```\n  c\n  ```\n- e'],
+    [list(paragraph('a'), n.blockquote.create(null, n.orderedList.create(null, [n.listItem.create(null, paragraph()), n.listItem.create(null, paragraph('b'))]))), '- a\n\n  > 1.\n  > 2. b\n- e'],
   ]) {
     expect(write(block)).toBe(md);
     expect(read(md).firstChild.toString()).toBe(block.toString());
   }
+});
+
+test('a list that can only be written as plain lines still lets the note be saved', () => {
+  const b = new MarkdownBridge();
+  const doc = b.load('<hr>\n\n- a');
+  b.serializeBlock = () => {
+    throw new Error('a fault');
+  };
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(b.toMarkdown(new Transform(doc).insert(doc.content.size - 3, b.schema.text('!')).doc)).toBe('<hr>\n\na!');
+  error.mockRestore();
 });
 
 test('the examples of the Markdown specification are written without codes', () => {

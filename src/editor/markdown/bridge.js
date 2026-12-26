@@ -212,7 +212,7 @@ export class MarkdownBridge {
       const isList = LISTS.has(e.node.type.name);
       const taken = [above, next[i]?.node.type.name === 'rawBlock' && listSign(next[i])]; // (a raw one can't have another sign)
       let node = null;
-      if (isList && taken.includes(sign)) node = e.node.type.create({ ...e.node.attrs, bullet: SIGNS.find((s) => s.includes(sign)).find((s) => !taken.includes(s)) }, e.node.content);
+      if (isList && sign && taken.includes(sign)) node = e.node.type.create({ ...e.node.attrs, bullet: SIGNS.find((s) => s.includes(sign)).find((s) => !taken.includes(s)) }, e.node.content);
       else if (above && (last.fresh || last.pair !== pairName(last, e)) && isUnder(last.src, e.src)) node = e.node;
       else if (next[i] && isOpen(e)) node = e.node;
       if (!node) return (last = e);
@@ -372,7 +372,7 @@ const moreLines = (sep) => Math.min(Math.max(sep.split('\n').length - 3, 0), 100
 function gapBetween(a, b, lines) {
   // A gap without a blank line only stays if the same kinds of block still meet there (a heading straight over a
   // paragraph, say). Anything else gets a blank line, so blocks can't run together.
-  const same = a.pair === pairName(a, b) && (!(a.fresh || b.fresh) || (tightOk(a.node, b.node) && !(a.node.type.name === 'paragraph' && NO_ITEM.test(b.src))));
+  const same = a.pair === pairName(a, b) && (!(a.fresh || b.fresh) || (tightOk(a.node, b.node, b.src) && !(a.node.type.name === 'paragraph' && NO_ITEM.test(b.src))));
   const { sep } = a;
   if (lines === moreLines(sep) && (/\n[ \t\r]*\n/.test(sep) || (sep && same))) return sep;
   return '\n'.repeat(lines + 2);
@@ -479,12 +479,14 @@ function isOpen({ node, src }) {
   return !!sign && !(src.includes('\n') && end.startsWith(sign) && !end.replaceAll(sign[0], ''));
 }
 const widthOf = (s) => s.replace(/\t/g, '    ').length;
-function tightOk(a, b) {
+function tightOk(a, b, src) {
   const x = a.type.name;
   const y = b.type.name;
   if (x === 'heading' || y === 'heading' || y === 'codeBlock' || (x === 'rawBlock' && a.attrs.src.startsWith('---'))) return true; // (--- is front matter)
   if (x === 'paragraph' && LISTS.has(y)) return y !== 'orderedList' || (b.attrs.start ?? 1) === 1;
-  if (LISTS.has(x) && (y === 'paragraph' || LISTS.has(y))) return true;
+  // (Text right under a list is a line of its own, but under what is nested in the last item it is more of that.)
+  if (LISTS.has(x) && y === 'paragraph') return a.lastChild.lastChild.type.name === y && !/^\s/.test(src);
+  if (LISTS.has(x) && LISTS.has(y)) return true;
   return false;
 }
 

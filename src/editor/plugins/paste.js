@@ -6,6 +6,7 @@ import { findTable, handlePaste as fillCells } from '@tiptap/pm/tables';
 import { headerCells, isInTable, sliceForCell } from '../tables';
 import { copyText, looksLikeMarkdown, readText, textSlice } from '../clipboard/plainText';
 import { takesFiles } from '../clipboard/takesFiles';
+import { lineAfter } from './closedBlocks';
 
 // Copying, pasting and dropping (the work itself is in ../clipboard):
 //  - files (pictures, voice notes, documents) go to options.onFiles, which uploads them;
@@ -95,6 +96,23 @@ function put(view, e, slice, rules = true) {
   return true;
 }
 
+// The caret after a paste, when what came in ends with a block: the library puts it at the start of the text below, and
+// what is typed next would run into that. It goes to the end of the pasted text, or to a line below a table, code or a
+// card.
+function caretAfter(trs, state, view) {
+  let [from, end] = [null, null];
+  for (const tr of trs) {
+    if (end !== null) [from, end] = [tr.mapping.map(from, -1), tr.mapping.map(end, -1)];
+    if (tr.getMeta('paste')) tr.mapping.maps.at(-1)?.forEach((_from, _to, start, to) => ([from, end] = [start, to]));
+  }
+  const { selection, tr } = state;
+  if (end === null || !selection.empty || selection.head <= end) return null;
+  const $end = state.doc.resolve(end);
+  if (!$end.depth && lineAfter(tr, end - 1, view, true)) return tr;
+  const last = Selection.findFrom($end, -1, true);
+  return last && last.head > from ? tr.setSelection(last) : null;
+}
+
 export const Paste = Extension.create({
   name: 'notePaste',
   addOptions: () => ({ getBridge: () => null, onFiles: null }),
@@ -103,6 +121,7 @@ export const Paste = Extension.create({
     let dropAt = null; // under the pointer, while a drop is handled: the caret can be somewhere else
     let asText = false; // the paste being handled is Ctrl+Shift+V
     let own = false; // … comes from this editor
+    let page = null;
     const readMarkdown = (view, e, text) => {
       const bridge = opts.getBridge();
       const slice = bridge && looksLikeMarkdown(text) && markdownSlice(bridge, text);
@@ -111,6 +130,11 @@ export const Paste = Extension.create({
     return [
       new Plugin({
         key: new PluginKey('notePaste'),
+        view: (view) => {
+          page = view;
+          return {};
+        },
+        appendTransaction: (trs, _old, state) => caretAfter(trs, state, page),
         props: {
           handleDOMEvents: {
             focus() {
