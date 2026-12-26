@@ -7,6 +7,14 @@ const now = () => new Date().toISOString();
 // server ignores the settings in an edit that looks older than what it has).
 const after = (n) => new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
 
+export const owns = (n) => !n.permission || n.permission === 'owner';
+/** Whether this person can still write in the stored note. In Trash, its owner can; anyone else has lost it. */
+export const writable = (n) => !!n && !n.purge && n.permission !== 'view' && (!n.deleted || owns(n));
+
+/** A note made just now that nothing was ever put in: lists leave it out. (One that was emptied shows: its History has
+ *  the text.) */
+export const untouched = (n) => !n.title && !n.content && !n.encrypted && n.updated_at === n.created_at;
+
 /** What the server keeps of a note's title, and the most labels and characters of one label. */
 export const TITLE_MAX = 255;
 export const LABEL_MAX = 255;

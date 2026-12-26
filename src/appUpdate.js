@@ -3,7 +3,10 @@ import { saveNow } from './unsaved';
 
 const HOUR = 3600e3;
 const inDialog = () => !!document.querySelector('.MuiModal-root:not(.MuiModal-hidden)');
-const inUse = () => (document.visibilityState === 'visible' && document.hasFocus()) || inDialog();
+const working = new Set();
+/** isWorking() is true while a reload would cut something off, such as a file on its way up. */
+export const holdUpdate = (isWorking) => working.add(isWorking);
+const inUse = () => (document.visibilityState === 'visible' && document.hasFocus()) || inDialog() || [...working].some((f) => f());
 let asked = false;
 
 /** The person tapped Reload in this window. */

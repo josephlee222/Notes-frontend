@@ -7,13 +7,13 @@ import { openNote } from '../../lockedNotes';
 import { isLocked, keepUnsent, readText, sameText, textOf } from '../../lockedText';
 import { liveCovers } from '../../live';
 import { mergeNote } from '../../merge';
-import { purgeNote, restoreNote, updateNote } from '../../notes';
+import { owns, purgeNote, restoreNote, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
-import { dropDraft, onSaveNow, restoreDrafts, writeDraft } from '../../unsaved';
+import { dropDraft, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
 import { uploadsInto } from '../../uploads/queue';
 import { useLatest } from '../../useLatest';
 import { t } from '../../i18n';
-import { isBlank, remember } from './blank';
+import { isBlank, leftBlank, remember } from './blank';
 
 // The open note's text and how it is kept: loading (from this device, a sync or the server),
 // unlocking and decrypting, and saving typed changes half a second after typing stops, or every two seconds
@@ -21,12 +21,12 @@ import { isBlank, remember } from './blank';
 // copy (toCopy), storage that fails is said (unsaved) and tried again, and a note left empty goes to Trash.
 //
 // `latest` holds the text as typed (ahead of React state while the rich editor runs lazily) plus
-// bookkeeping: loaded (text is the note's, safe to save), saved, deleted, writing (saves under way), and `seen`:
-// the text this editor and the stored note last had in common (`sealed`: how that was stored, for a locked note). The
-// stored note can change under an open editor (a sync brings another device's text, another tab saves); it differs
-// from `seen` then, and that change is brought into the editor (takeIn), or first merged with what was typed here in
-// the meantime (flush). It can also be locked or unlocked there: the stored note says how text is kept, not what this
-// page last showed.
+// bookkeeping: loaded (text is the note's, safe to save), saved, deleted, writing (saves under way), typed (the last
+// change was made here, not brought in from the stored note), and `seen`: the text this editor and the stored note last
+// had in common (`sealed`: how that was stored, for a locked note). The stored note can change under an open editor (a
+// sync brings another device's text, another tab saves); it differs from `seen` then, and that change is brought into
+// the editor (takeIn), or first merged with what was typed here in the meantime (flush). It can also be locked or
+// unlocked there: the stored note says how text is kept, not what this page last showed.
 // `liveRef.current`, when set by the live session (useLiveSession), hears every local edit and gives saves their base.
 // `showRef.current`, set by the page, puts a text in the open editor (see useShowText).
 // All there is to a note but its text and what sync keeps with it, to see if the page has to change.
@@ -40,12 +40,8 @@ const LOST = 'lost'; // it can't be written in any more
 const MOVED = 'moved'; // locked, unlocked or changed in between: look again
 const NO_KEY = 'no key'; // it waits until the note is unlocked
 
-const owns = (n) => !n.permission || n.permission === 'owner';
-// Whether this person can still write in the stored note. In Trash, its owner can; anyone else has lost it.
-const writable = (n) => !!n && !n.purge && n.permission !== 'view' && (!n.deleted || owns(n));
-
-/** isNew: the note was made to be opened here. onCopy(copyId, note): it can't be written in any more, and what was
- *  typed is in this copy. */
+/** isNew: the note was made to be opened here. onCopy(copyId, note, open): it can't be written in any more, and what
+ *  was typed is in this copy; open says whether the page still shows it. */
 export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false); // false, 'gone', 'trash' or 'offline'
@@ -63,10 +59,17 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   );
   const saveTimer = useRef(null);
   const contentTimer = useRef(null);
-  const flushRef = useRef(null); // flush, for takeIn above it
+  const flushRef = useRef(null); // flush, for what comes before it
   const noteRef = useLatest(note);
   const liveRef = useRef(null);
   const [unsaved, setUnsaved] = useState(false); // this device's storage refused the text
+  const openRef = useRef(false);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
   const onCopyRef = useLatest(onCopy);
   const isNewRef = useLatest(isNew);
   useEffect(() => void forgetCopy(id), [id]);
@@ -111,10 +114,14 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
         return;
       }
       if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
-      setTitle(n.title || '');
-      setContent(n.content || '');
-      latest.current = { ...textOf(n), seen: textOf(n), loaded: true, deleted: false, saved: true };
+      // What was typed here before and couldn't be stored comes back as typed text.
+      const text = withDraft(n);
+      setTitle(text.title);
+      setContent(text.content);
+      latest.current = { ...text, seen: textOf(n), loaded: true, deleted: false, saved: sameText(text, textOf(n)) };
       remember(latest.current);
+      if (latest.current.saved) dropDraft(id);
+      else flushRef.current();
     });
     return () => {
       alive = false;
@@ -194,14 +201,18 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     }
     let text;
     let copy;
-    do {
-      text = textOf(l);
-      copy = await keepCopy({ id }, locked ? { encrypted: await encryptNote(text) } : text);
-    } while (!sameText(text, textOf(l)));
+    try {
+      do {
+        text = textOf(l);
+        copy = await keepCopy({ id }, locked ? { encrypted: await encryptNote(text) } : text);
+      } while (!sameText(text, textOf(l)));
+    } finally {
+      l.leaving = false; // not stored: the next try is a new one
+    }
     l.deleted = true;
     forgetCopy(id);
     dropDraft(id);
-    if (copy) onCopyRef.current?.(copy, noteRef.current);
+    if (copy) onCopyRef.current?.(copy, noteRef.current, openRef.current);
   }, [id, noteRef, onCopyRef]);
 
   // The stored note as it is now, brought into the open page: its settings, and its text unless something typed
@@ -249,6 +260,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     if (!sameText(text, l.seen)) {
       if (composing.current && composing.current === document.activeElement) return;
       l.seen = textOf(text);
+      l.typed = false;
       show(l.seen);
     }
     l.sealed = n.encrypted;
@@ -381,18 +393,17 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     if (unlocked) flush().then(takeIn);
   }, [unlocked, flush, takeIn]);
 
-  // Left empty. A note made just now goes without a trace; one that held something goes to Trash, with the text it
-  // held. One that other people have (or have the link to) just stays empty: they may be about to write in it.
+  // Left empty (see leftBlank). In Trash it has the text it held.
   const leaveBlank = useCallback(async () => {
     const l = latest.current;
     const n = noteRef.current;
-    if (liveRef.current || !owns(n) || n.collaborator_count > 0 || n.share_id || uploadsInto(id)) return flush();
-    if (!l.kept && !isNewRef.current && (n.base_title !== undefined || n.base_encrypted)) return flush();
+    const goes = leftBlank(l, n, isNewRef.current);
+    if (goes === 'stays' || liveRef.current || uploadsInto(id)) return flush();
     if (n.locked && !getDek()) return undefined;
     l.deleted = true; // nothing more to store from here
     clearTimeout(saveTimer.current);
     dropDraft(id);
-    if (!l.kept) return purgeNote(id);
+    if (goes === 'gone') return purgeNote(id);
     const kept = n.locked ? { title: '', content: '', encrypted: await encryptNote(l.kept) } : l.kept;
     const now = await updateNote(id, (stored) => {
       const have = textOf(stored);
@@ -415,7 +426,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       const stays = window.location.pathname === `/note/${id}`;
       (isBlank(l) && !stays ? leaveBlank() : flush())
         .then(() => {
-          if (!l.saved && !l.deleted) setTimeout(restoreDrafts, RETRY); // storage failed: there is a draft
+          if (!l.saved && !l.deleted) setTimeout(() => restoreDrafts().catch(() => {}), RETRY); // storage failed: there is a draft
           return sync();
         })
         .catch(() => {});
@@ -441,7 +452,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       contentTimer.current = setTimeout(() => setContent(latest.current.content), 300);
     } else if (patch.content !== undefined) setContent(patch.content);
     const l = latest.current;
-    Object.assign(l, patch, { saved: false, since: l.since || Date.now() });
+    Object.assign(l, patch, { saved: false, typed: true, since: l.since || Date.now() });
     remember(l);
     liveRef.current?.localEdit(patch);
     clearTimeout(saveTimer.current);

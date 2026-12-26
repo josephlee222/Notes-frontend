@@ -419,13 +419,16 @@ function LinkPanel({ note, onShareId }) {
 // Versions of a locked note are encrypted like the note. (One locked with an earlier PIN may not open here.)
 async function readable(versions) {
   const texts = await Promise.all(versions.map(readText));
-  return versions.flatMap((v, i) => (texts[i] ? [{ ...v, ...textOf(texts[i]) }] : []));
+  return versions.flatMap((v, i) => (texts[i] ? [v.encrypted ? { ...v, ...textOf(texts[i]) } : v] : []));
 }
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
   const fullScreen = useMediaQuery('(max-width:600px)');
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
+  const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
+  // The list only has how each version begins: the whole text comes when one is opened.
+  const { data: whole, error: noText } = useLoad(open && !!sel, () => (sel.content === undefined ? Api.version(note.id, sel.id) : sel), [sel?.id], opts);
   const { data: versions = null, error } = useLoad(
     open,
     () =>
@@ -433,14 +436,14 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         .then(() => Api.versions(note.id))
         .then((r) => readable(r.versions || [])),
     [note?.id],
-    { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) },
+    opts,
   );
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <DialogTitle>{sel ? dateTime(sel.created_at) : t('Version history')}</DialogTitle>
       <DialogContent dividers>
-        {error && <Alert severity="warning">{error}</Alert>}
+        {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
         {!error && !versions && (
           <Box aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
@@ -483,7 +486,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                       )}
                     </>
                   }
-                  secondary={(v.title || '') + (v.content ? ` · ${v.content.slice(0, 80)}` : '')}
+                  secondary={(v.title || '') + (v.preview || v.content ? ` · ${(v.preview || v.content).slice(0, 80)}` : '')}
                   slotProps={{ secondary: { noWrap: true } }}
                 />
               </ListItemButton>
@@ -495,7 +498,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
               {sel.title || t('Untitled')}
             </Typography>
-            <Markdown>{sel.content}</Markdown>
+            {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
           </>
         )}
       </DialogContent>
@@ -505,7 +508,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
             <Button color="inherit" onClick={() => setSel(null)}>
               {t('Back')}
             </Button>
-            <Button variant="contained" onClick={() => onRestore(sel)}>
+            <Button variant="contained" disabled={!whole} onClick={() => onRestore(whole)}>
               {t('Restore this version')}
             </Button>
           </>

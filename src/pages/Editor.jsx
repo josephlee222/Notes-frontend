@@ -181,11 +181,13 @@ export default function Editor() {
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
   const showRef = useRef(null);
   const pane = usePane();
-  // The note can't be written in any more: go on in the copy that has what was typed.
-  const onCopy = (copy, from) => {
+  // The note can't be written in any more: go on in the copy that has what was typed. Someone who already left the
+  // note stays where they are.
+  const onCopy = (copy, from, open) => {
     const title = from.title || t('Untitled');
-    toast(t("You can't edit “{title}” any more. What you wrote is in this copy of your own.", { title }));
-    nav(`/note/${copy}${pane ? location.search : ''}`, { replace: true });
+    const go = (opts) => nav(`/note/${copy}${pane ? location.search : ''}`, opts);
+    toast(t("You can't edit “{title}” any more. What you wrote is in a copy of your own.", { title }), open ? undefined : { label: t('Open'), onClick: () => go() });
+    if (open) go({ replace: true });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
   const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, latest, liveRef, flush, change, put } = doc;
@@ -1130,7 +1132,7 @@ export default function Editor() {
               variant="outlined"
               sx={{ mb: 1.5 }}
               action={
-                <Button color="inherit" size="small" onClick={copyAll}>
+                <Button color="inherit" size="small" onClick={copyAll} sx={{ whiteSpace: 'nowrap' }}>
                   {t('Copy text')}
                 </Button>
               }

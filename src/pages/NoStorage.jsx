@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 
-const BOX = { maxWidth: 420, margin: '20vh auto 0', padding: 24, font: '16px/1.5 Roboto, system-ui, sans-serif', textAlign: 'center', textWrap: 'balance' };
+// The page behind it is light or dark as the device is (index.html).
+const BOX = { colorScheme: 'light dark', color: 'CanvasText', maxWidth: 420, margin: '20vh auto 0', padding: 24, font: '16px/1.5 Roboto, system-ui, sans-serif', textAlign: 'center', textWrap: 'balance' };
 const BUTTON = { font: 'inherit', fontWeight: 500, padding: '10px 24px', marginTop: 8, border: 0, borderRadius: 24, background: '#FFC107', color: '#261900', cursor: 'pointer' };
 
 /** Instead of the app, when the browser doesn't let it keep notes on the device. Plain, so that it always shows. */

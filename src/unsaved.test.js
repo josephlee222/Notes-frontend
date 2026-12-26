@@ -6,8 +6,9 @@ const copies = [];
 vi.mock('./db', () => ({ getNote: async (id) => notes.get(id) }));
 vi.mock('./sync', () => ({ keepCopy: async (n, { title, content }) => copies.push({ of: n.id, title, content }) }));
 vi.mock('./notes', () => ({
+  writable: (n) => !!n && !n.purge && n.permission !== 'view' && (!n.deleted || !n.permission),
   updateNote: async (id, fn) => {
-    const fields = fn(notes.get(id));
+    const fields = fn({ id, ...notes.get(id) });
     if (fields) notes.set(id, { ...notes.get(id), ...fields, dirty: true });
   },
 }));
@@ -19,7 +20,7 @@ const stored = {};
 globalThis.localStorage = new Proxy(stored, {
   get: (s, k) => ({ getItem: (x) => s[x] ?? null, setItem: (x, v) => (s[x] = v), removeItem: (x) => delete s[x] })[k],
 });
-const { dropDraft, onSaveNow, restoreDrafts, saveNow, writeDraft } = await import('./unsaved');
+const { dropDraft, onSaveNow, restoreDrafts, saveNow, withDraft, writeDraft } = await import('./unsaved');
 
 const T = (content, title = 'T') => ({ title, content });
 beforeEach(() => {
@@ -42,13 +43,14 @@ describe('drafts', () => {
     expect(stored).toEqual({});
   });
 
-  it('become a note of their own when theirs is gone or view only', async () => {
-    notes.set('v', { ...T('theirs'), permission: 'view' });
+  it('become a note of their own when theirs is gone, view only or deleted by its owner', async () => {
+    notes.set('v', { ...T('theirs'), permission: 'view' }).set('t', { ...T('theirs'), permission: 'edit', deleted: true });
     writeDraft('v', T('mine'), T('theirs'));
+    writeDraft('t', T('mine as well'), T('theirs'));
     writeDraft('gone', T('mine too'), T(''));
     writeDraft('empty', T('', ''), T('x'));
     await restoreDrafts();
-    expect(copies).toEqual([{ of: 'v', ...T('mine') }, { of: 'gone', ...T('mine too') }]);
+    expect(copies).toEqual([{ of: 'v', ...T('mine') }, { of: 't', ...T('mine as well') }, { of: 'gone', ...T('mine too') }]);
     expect(stored).toEqual({});
   });
 
@@ -63,6 +65,16 @@ describe('drafts', () => {
     expect([...notes.values()].map((n) => n.content)).toEqual(['a', '', 'x']);
     expect(copies).toEqual([]);
     expect(stored).toEqual({ 'notes.theme': 'dark' });
+  });
+
+  it('show in their note when it is opened again before that', () => {
+    const n = { id: 'a', ...T('one\ntwo\nfrom the phone') };
+    expect(withDraft(n)).toEqual(T(n.content));
+    writeDraft('a', T('one, typed on\ntwo'), T('one\ntwo'));
+    expect(withDraft(n)).toEqual(T('one, typed on\ntwo\nfrom the phone'));
+    expect(withDraft({ ...n, content: 'one, typed on\ntwo' })).toEqual(T('one, typed on\ntwo'));
+    user = 2;
+    expect(withDraft(n)).toEqual(T(n.content));
   });
 
   it('go once the note is stored', () => {

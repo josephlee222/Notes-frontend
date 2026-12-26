@@ -138,7 +138,8 @@ export const Api = {
   // person deleted it from Trash here (which the server may not know yet).
   purgeNote: (id, trashed) => api(`/api/notes/${encodeURIComponent(id)}/permanent${trashed ? '?trashed=1' : ''}`, { method: 'DELETE' }),
   emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
-  versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions`),
+  versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions?brief=1`),
+  version: (id, vid) => api(`/api/notes/${encodeURIComponent(id)}/versions/${vid}`),
   share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),
   unshare: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'DELETE' }),
   shared: (shareId) => api(`/api/shared/${encodeURIComponent(shareId)}`, { auth: false }),

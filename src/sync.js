@@ -208,8 +208,7 @@ async function send(n, guard) {
   guard();
   // Deleted forever on another device while it was edited here, or put in Trash by the person it belongs to: what was
   // written since is kept.
-  const lost = stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner');
-  if (lost && textEdited(n) && (n.title || n.content || n.encrypted)) await keepNewCopy(n);
+  if (stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner')) await keepEdit(n);
   await storeAnswer(n, stored || n, withText);
 }
 
@@ -247,9 +246,9 @@ export const copyOf = (id) => copies.get(id);
 export const forgetCopy = (id) => copies.delete(id);
 
 /** Keeps the text of a note that can't be saved there any more as a note of this account's own: in the copy made for
- *  it before (copyOf), or a new one. Resolves to the copy's id, or null when nobody is signed in. */
+ *  it before (copyOf), or a new one. Resolves to the copy's id, or null when this account isn't signed in any more. */
 export async function keepCopy(note, { title, content, encrypted }) {
-  if (!getToken()) return null;
+  if (!getToken() || accountChanged()) return null;
   const text = encrypted
     ? { title: '', content: '', locked: true, encrypted }
     : { title: t('{title} (unsaved copy)', { title: (title || t('Untitled')).slice(0, 200) }), content };
@@ -264,8 +263,12 @@ export async function keepCopy(note, { title, content, encrypted }) {
   return copies.get(note.id);
 }
 
-// The same, in a new copy: the note's earlier one, if there is one, has other words.
-const keepNewCopy = (n) => (forgetCopy(n.id), keepCopy(n, n));
+// The same for a note's unsent text, if there is any, in a new copy: the note's earlier one has other words.
+async function keepEdit(n) {
+  if (!textEdited(n) || !(n.title || n.content || n.encrypted)) return;
+  forgetCopy(n.id);
+  await keepCopy(n, n);
+}
 
 // What happens to a note the server refused:
 // - lost access to someone else's note (403, 404, 409): unsent text is kept as a new note of this
@@ -280,7 +283,7 @@ export async function keepRefused(n, e, guard = () => {}) {
     return;
   }
   n = (await db.getNote(n.id)) || n; // with what was typed since it was sent
-  if (textEdited(n)) await keepNewCopy(n);
+  await keepEdit(n);
   const now = e.status === 403 && (await Api.getNote(n.id).catch(() => null));
   guard();
   if (now?.id) await db.putNote(withBase({ ...now, dirty: false }));

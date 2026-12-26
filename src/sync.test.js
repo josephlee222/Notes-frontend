@@ -142,6 +142,13 @@ describe('sync with a refused note', () => {
     expect([...store.values()].filter((n) => !n.deleted)).toEqual([expect.objectContaining({ content: 'mine, edited' })]);
   });
 
+  it('makes no copy of a note that was only emptied', async () => {
+    store.set('s', note('s', { permission: 'edit', title: '', content: '' }));
+    put.mockRejectedValue(new ApiError('Note not found', 404));
+    await sync();
+    expect(store.size).toBe(0);
+  });
+
   it('goes on after a note the server stumbles over', async () => {
     store.set('a', note('a'));
     store.set('b', note('b'));

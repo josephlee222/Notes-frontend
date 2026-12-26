@@ -14,7 +14,7 @@ vi.mock('./sync', () => ({ emitNotesChanged: () => {}, scheduleSync: () => {}, n
 vi.mock('./lock', () => ({}));
 let labels = '[]';
 globalThis.localStorage = { getItem: () => labels, setItem: (_, v) => (labels = v) };
-const { createNote, fitTitle, getExtraLabels, renameLabel, TITLE_MAX, updateNote } = await import('./notes');
+const { createNote, fitTitle, getExtraLabels, renameLabel, TITLE_MAX, untouched, updateNote } = await import('./notes');
 
 beforeEach(() => {
   notes.clear();
@@ -45,6 +45,13 @@ it('updateNote: stored() runs once the note is stored, and not when nothing was'
   await updateNote('a', () => null, stored);
   await updateNote('nowhere', () => ({ content: 'z' }), stored);
   expect(stored).toHaveBeenCalledTimes(1);
+});
+
+it('untouched: a new blank note, not one that was emptied', () => {
+  const at = '2026-12-26T10:00:00.000Z';
+  const n = { title: '', content: '', created_at: at, updated_at: at };
+  expect(untouched(n)).toBe(true);
+  for (const p of [{ title: 'x' }, { content: 'x' }, { encrypted: {} }, { updated_at: '2026-12-26T10:00:02.000Z' }]) expect(untouched({ ...n, ...p })).toBe(false);
 });
 
 describe('renameLabel', () => {

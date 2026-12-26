@@ -3,11 +3,11 @@
 // Every open editor registers how it stores its text (onSaveNow), so whatever is about to end the page can have it
 // stored first. A page that is closed or put away may not get to finish that: for this case the editor also puts
 // the text in localStorage, which is done on the spot, and it is brought back when the app next starts
-// (restoreDrafts). Not for locked notes: their text is never stored unencrypted.
+// (restoreDrafts) or the note is opened again (withDraft). Not for locked notes: their text is never stored unencrypted.
 import { getNote } from './db';
 import { isLocked, keepUnsent, sameText, textOf } from './lockedText';
 import { mergeNote } from './merge';
-import { updateNote } from './notes';
+import { updateNote, writable } from './notes';
 import { currentAccount, DRAFT_PREFIX } from './session';
 import { keepCopy } from './sync';
 
@@ -28,25 +28,33 @@ export function writeDraft(id, { title, content }, seen) {
   }
 }
 export const dropDraft = (id) => localStorage.removeItem(DRAFT_PREFIX + id);
+function readDraft(id) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_PREFIX + id));
+    return draft?.seen && String(draft.user) === String(currentAccount()) ? draft : null; // else of someone here before
+  } catch {
+    return null; // cut off half-way
+  }
+}
+
+/** The text of the stored note n with its draft, if there is one, brought in: what changed on both sides is kept. */
+export function withDraft(n) {
+  const text = textOf(n);
+  const draft = !isLocked(n) && readDraft(n.id);
+  return draft ? mergeNote(draft.seen, text, draft) : text;
+}
 
 /** Puts the drafts of this account into their notes. A note that changed since keeps both changes. */
 export async function restoreDrafts() {
   for (const key of Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX))) {
     const id = key.slice(DRAFT_PREFIX.length);
-    let draft = null;
-    try {
-      draft = JSON.parse(localStorage.getItem(key));
-    } catch {
-      /* cut off half-way */
-    }
-    const note = await getNote(id);
-    const mine = draft?.seen && String(draft.user) === String(currentAccount()); // else of someone here before
-    if (mine && (!note || note.permission === 'view')) {
+    const draft = readDraft(id);
+    if (draft && !writable(await getNote(id))) {
       if (draft.title || draft.content) await keepCopy({ id }, draft);
-    } else if (mine && !sameText(draft, draft.seen)) {
+    } else if (draft && !sameText(draft, draft.seen)) {
       await updateNote(id, (n) => {
         if (isLocked(n)) return { unsent: keepUnsent(n.unsent, draft.seen, textOf(draft)) }; // locked elsewhere since
-        const text = mergeNote(draft.seen, textOf(n), draft);
+        const text = withDraft(n);
         return sameText(text, textOf(n)) ? null : text;
       });
     }

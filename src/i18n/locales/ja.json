@@ -1088,7 +1088,7 @@
   "Locking removes the public link.": "ロックすると、公開リンクが解除されます。",
   "Locking removes the {n} people it's shared with and the public link.": "ロックすると、{n}人との共有と公開リンクが解除されます。",
   "Locking removes the {n} people it's shared with.": "ロックすると、{n}人との共有が解除されます。",
-  "You can't edit “{title}” any more. What you wrote is in this copy of your own.": "「{title}」は編集できなくなりました。書いた内容は、このあなた用のコピーに残っています。",
+  "You can't edit “{title}” any more. What you wrote is in a copy of your own.": "「{title}」は編集できなくなりました。書いた内容は、自分用のコピーに保存されています。",
   "This note is view only now": "このノートは閲覧のみになりました",
   "link text": "リンクのテキスト",
   "italic": "斜体",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBlank, remember } from './blank';
+import { isBlank, leftBlank, remember } from './blank';
 
 const n = (content, title = '') => ({ title, content });
 
@@ -31,5 +31,25 @@ describe('remember', () => {
   });
   it('has nothing for a note that never held anything', () => {
     expect(kept('', '- [ ] ', '')).toBeUndefined();
+  });
+});
+
+describe('leftBlank', () => {
+  const goes = (l, note = {}, isNew = false) => leftBlank(l, note, isNew);
+  const emptied = { kept: n('words'), typed: true };
+  it('goes to Trash when it was emptied here', () => {
+    expect(goes(emptied)).toBe('trash');
+    expect(goes(emptied, { permission: 'owner' }, true)).toBe('trash');
+    expect(goes({ ...emptied, typed: false })).toBe('stays'); // in another window, by someone who goes on there
+  });
+  it('goes without a trace when it is new and never held anything', () => {
+    expect(goes({}, {}, true)).toBe('gone');
+    expect(goes({})).toBe('stays');
+  });
+  it('stays when other people have it', () => {
+    for (const note of [{ permission: 'edit' }, { collaborator_count: 1 }, { share_id: 'x' }]) {
+      expect(goes(emptied, note)).toBe('stays');
+      expect(goes({}, note, true)).toBe('stays');
+    }
   });
 });
