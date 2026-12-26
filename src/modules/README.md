@@ -128,7 +128,8 @@ storage or sign-in.
 - `useModuleFrame.js`: one frame and its connection for any slot. Loading and giving up (a spinner only after
   400 ms, ready at hello, or 1.5 s after loading for pages without the SDK, given up after 15 s), theme and
   context changes, server calls, and a sync after a module changed something.
-- `ModuleView.jsx`: a slot that fills its container: offline → "Connect to the internet"; missing consent → a
+- `ModuleView.jsx`: a slot that fills its container: offline → "Connect to the internet"; no `base`
+  (the server is missing its files, as after a restore from an old backup) → "can't be opened right now"; missing consent → a
   consent screen listing only what isn't agreed yet (so an update that asks for more asks again); otherwise the
   page in `<iframe sandbox="allow-scripts allow-forms">`. Without `allow-same-origin` the frame has no origin:
   no storage, no service worker, nothing shared between modules.

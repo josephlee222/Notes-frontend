@@ -44,6 +44,13 @@ export function ModuleView({ module, onCancel, ...rest }) {
         {t("Modules made outside the app open only while you're online. Your notes are still here.")}
       </StateView>
     );
+  // Without an address the server can't show it: its files are missing, after a restore from an old backup say.
+  if (!info.base)
+    return (
+      <StateView Icon={ErrorOutlineRounded} title={t("{name} can't be opened right now", { name: info.name })}>
+        {t('The server is missing its files. An admin can install it again in Admin › Features.')}
+      </StateView>
+    );
   if (missingConsent(info).length) return <Consent id={id} info={info} onCancel={onCancel} />;
   // A new version starts afresh.
   return <ModuleFrame key={`${id}@${info.version}`} module={module} onReady={() => setOpened(true)} {...rest} />;

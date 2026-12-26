@@ -22,10 +22,8 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import Refresh from '@mui/icons-material/Refresh';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { Chip, Dialog, DialogActions, DialogTitle, FormControlLabel, Menu, MenuItem, Stack, Switch } from '@mui/material';
 import MoreVert from '@mui/icons-material/MoreVert';
-import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
@@ -35,6 +33,8 @@ import { formatBytes, formatDate, dateTime } from '../format';
 import { msg, num, t, tn } from '../i18n';
 import { initial } from '../people';
 import { AdminCards } from '../components/AiCards';
+import BackupCard, { BackupWarning } from '../components/BackupCard';
+import { useBackups } from '../components/useBackups';
 import { useLoad } from '../useReset';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
@@ -196,100 +196,6 @@ function BarChart({ title, data: all, unit, counted }) {
             </Paper>
           )}
         </Box>
-      )}
-    </Paper>
-  );
-}
-
-const BACKUP_STATUS = { queued: msg('queued'), running: msg('running'), success: msg('success'), failed: msg('failed') };
-
-function BackupCard() {
-  const [b, setB] = useState(null);
-  const [err, setErr] = useState('');
-  const [running, setRunning] = useState(false);
-  const load = useCallback(() => {
-    Api.backups()
-      .then((r) => {
-        setB(r);
-        setErr('');
-      })
-      .catch((e) => setErr(e.message));
-  }, []);
-  useEffect(load, [load]);
-  const run = async () => {
-    setRunning(true);
-    try {
-      await Api.runBackup();
-      setTimeout(load, 2500);
-    } catch (e) {
-      setErr(e.message);
-    } finally {
-      setTimeout(() => setRunning(false), 2500);
-    }
-  };
-  const last = b?.last;
-  const ok = last?.status === 'success' || last?.status === 'ok' || last?.status === 'done';
-  const statusLabel = !last ? t('No backup yet') : ok ? t('Last backup succeeded') : last.status === 'running' ? t('Backup running') : t('Last backup failed');
-  return (
-    <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
-          {t('Backups')}
-        </Typography>
-        <Button size="small" variant="contained" onClick={run} disabled={running || !b}>
-          {t(running ? 'Starting…' : 'Back up now')}
-        </Button>
-      </Box>
-      {err && <Alert severity="warning">{err}</Alert>}
-      {!b && !err && <Skeleton variant="text" sx={{ width: '60%' }} />}
-      {b && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-            {ok ? <CheckCircleOutline sx={{ color: 'success.main' }} fontSize="small" /> : <ErrorOutline sx={{ color: last ? 'error.main' : 'text.disabled' }} fontSize="small" />}
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {statusLabel}
-            </Typography>
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            {last?.at ? `${dateTime(last.at)}${last.size ? ` · ${formatBytes(last.size)}` : ''}` : ''}
-            {last?.error ? ` · ${last.error}` : ''}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {b.enabled === false ? t('Automatic backups are off') : t('Schedule: Daily at {time} UTC', { time: `${String(b.hour_utc).padStart(2, '0')}:00` })}
-            {' · '}
-            {b.destination === 'local' ? t('Stored on this server only') : t('Stored on {place}', { place: b.destination })}
-          </Typography>
-          {b.destination === 'local' && (
-            <Box sx={{ mt: 1, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
-              <InfoOutlined sx={{ color: 'primary.main', mt: '1px' }} fontSize="small" />
-              <Typography variant="body2" color="text.secondary">
-                {t('Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.')}
-              </Typography>
-            </Box>
-          )}
-          {b.history?.length > 0 && (
-            <Box sx={{ overflowX: 'auto' }}>
-            <Table size="small" sx={{ mt: 1 }}>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t('When')}</TableCell>
-                  <TableCell>{t('Status')}</TableCell>
-                  <TableCell align="right">{t('Size')}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {b.history.slice(0, 7).map((h, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{dateTime(h.at)}</TableCell>
-                    <TableCell>{t(BACKUP_STATUS[h.status] || h.status)}</TableCell>
-                    <TableCell align="right">{h.size ? formatBytes(h.size) : ''}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            </Box>
-          )}
-        </>
       )}
     </Paper>
   );
@@ -595,6 +501,7 @@ export default function Dashboard({ embedded = false }) {
   });
   const stats = loaded.data || null;
   const { error, reload: load } = loaded;
+  const backups = useBackups(!!user?.is_admin);
   if (!user?.is_admin) return <Navigate to="/" replace />;
 
   return (
@@ -608,6 +515,7 @@ export default function Dashboard({ embedded = false }) {
       )}
       <Box sx={{ p: 2, pb: 6, maxWidth: 900, mx: 'auto', display: 'grid', gap: 2, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {error && <Alert severity="warning">{error}</Alert>}
+        <BackupWarning {...backups} />
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
           {stats ? (
             <>
@@ -624,7 +532,7 @@ export default function Dashboard({ embedded = false }) {
           <>
             <BarChart title={t('New users')} unit={t('Sign-ups')} counted={(n) => tn(n, '{n} sign-up', '{n} sign-ups')} data={stats.signups_by_day || []} />
             <BarChart title={t('Notes created')} unit={t('Notes')} counted={(n) => tn(n, '{n} note', '{n} notes')} data={stats.notes_by_day || []} />
-            <BackupCard />
+            <BackupCard {...backups} />
             <McpCard />
             <ActivityCard />
           </>

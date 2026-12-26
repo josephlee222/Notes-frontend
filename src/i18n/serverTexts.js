@@ -75,6 +75,9 @@ export const SERVER_TEXTS = [
   // Reminders and backups (app/push.py, app/backups.py)
   msg('Push notifications are not configured on the server', 'server'),
   msg('A backup is already queued or running', 'server'),
+  msg('The server restarted during this backup', 'server'),
+  msg('Not enough disk space for a backup: it needs {need} MB and {free} MB is free', 'server'),
+  msg('The database is damaged: {problem}', 'server'),
   // Features and custom modules (app/modules/)
   msg('{name} is turned off for this account', 'server'),
   msg('Your admin manages this module', 'server'),
@@ -85,6 +88,7 @@ export const SERVER_TEXTS = [
   msg('The package needs a module.json at its root', 'server'),
   msg('The package is over {n} MB', 'server'),
   msg('There is no earlier version to go back to', 'server'),
+  msg('The files of version {version} are missing; install its zip file again', 'server'),
   msg('This module needs a newer version of Notes (host API {n}; this server supports {max})', 'server'),
   msg('Version {version} of {name} is already installed; raise "version" in module.json to update it', 'server'),
   msg('This module was built for host API {n}, which is no longer supported', 'server'),
