@@ -38,7 +38,11 @@ is a paragraph, written with `<br>` between them. `tables.js` turns anything tha
   A view that fails to draw shows its node as text (`guarded.jsx`).
 - `tables.js`: what the table window, inserting and pasting do to tables.
 - `plugins/`: editor-only behaviour: `overlays.js` (other people's carets, the open-at-line flash),
-  `paste.js` (files to upload, Markdown pasted as text, pasting in table cells), `highlight.js` (code colours, loaded on use).
+  `paste.js` (what copying, pasting and dropping do where), `highlight.js` (code colours, loaded on use).
+- `clipboard/`: the work behind `paste.js`. `html.js` tidies the HTML other programs put on the clipboard (Word's lists
+  are paragraphs, checklists come in six ways, merged cells) before the features' own rules read it, and is loaded once
+  someone writes; `plainText.js` is the plain text in both directions; `takesFiles.js` says when a paste is a file
+  rather than text with a picture of itself. `fixtures.js` has the HTML the tests use, with made-up words.
 - `WysiwygEditor.jsx`: the component. Its ref is the note page's adapter: selection and text as
   Markdown offsets, formatting commands, inserting Markdown, the `[[` picker. Outside text (live
   editing, restoring a version) replaces only the blocks that changed, and waits while the keyboard

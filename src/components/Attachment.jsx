@@ -4,7 +4,7 @@ import { alpha } from '@mui/material/styles';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import PdfPage from './pdf/PdfPage';
-import { loadPdf } from './pdf/pdfDoc';
+import { usePdf } from './pdf/pdfDoc';
 import PdfViewer from './pdf/PdfViewer';
 import FileButton from './FileButton';
 import { extOf, attachmentsIn } from './attachments';
@@ -15,23 +15,11 @@ import { lazyDialog } from '../lazyDialog';
 const FileMenu = lazyDialog(() => import('./FileMenu'));
 
 function PdfThumb({ url, onPages }) {
-  const [pdf, setPdf] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const { pdf, error } = usePdf(url);
   useEffect(() => {
-    let alive = true;
-    loadPdf(url).then(
-      (d) => {
-        if (!alive) return;
-        setPdf(d);
-        onPages?.(d.numPages);
-      },
-      () => alive && setFailed(true),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [url, onPages]);
-  if (failed) return null;
+    if (pdf) onPages?.(pdf.numPages);
+  }, [pdf, onPages]);
+  if (error) return null;
   return (
     <Box component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
       {pdf ? (

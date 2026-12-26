@@ -1,5 +1,5 @@
 import { forwardRef, memo } from 'react';
-import { Box, InputBase } from '@mui/material';
+import { Box, GlobalStyles, InputBase } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import GrowTextarea from './GrowTextarea';
 import { GROW_SX } from './growSx';
@@ -181,6 +181,8 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
   const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
     <Box sx={{ position: 'relative' }}>
+      {/* On phones the page itself scrolls, under the bar and the tools: the browser keeps the line being typed clear of them. */}
+      <GlobalStyles styles={{ html: { scrollPadding: '64px 0 calc(68px + env(safe-area-inset-bottom))' } }} />
       {on && (
         <Box
           aria-hidden
