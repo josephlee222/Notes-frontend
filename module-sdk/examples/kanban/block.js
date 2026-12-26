@@ -7,7 +7,7 @@ import { plain } from './checklist.js';
 import { grow, h, icon, isEnter, isEscape, reduced } from './dom.js';
 import { dragging, sortable } from './drag.js';
 import { dayText, speak, speaksEnglish, t } from './i18n.js';
-import { addCard, cardNow, laneNow, moveCard, parse, setDone, setText, setTextOf } from './lanes.js';
+import { addCard, cardNow, laneNow, moveCard, namesIn, parse, setDone, setText, setTextOf } from './lanes.js';
 import { measure, slide } from './motion.js';
 import { block, connect, context, onContext, ui } from './notes-sdk.js';
 
@@ -62,13 +62,13 @@ function draw({ landed } = {}) {
 function placeLanes(code, parsed) {
   const next = parsed.map(() => null);
   const free = lanes.filter((lane) => !lane.field);
+  const names = namesIn(drawn);
   lanes.forEach((lane, i) => {
     if (!lane.field) return;
-    let at = laneNow(code, parse(drawn)[i]?.name, i);
+    let at = laneNow(code, names, i);
     if (at < 0) {
-      // (As many as before: it has another name now.)
-      if (parsed.length < lanes.length && lane.field.value.trim()) say(t('The column “{column}” is gone. What you typed is still here.', { column: lane.name.textContent }));
-      at = Math.max(0, Math.min(i, parsed.length - 1));
+      if (lane.field.value.trim()) say(gone(lane.name.textContent));
+      at = Math.min(i, parsed.length - 1);
     }
     if (next[at]) {
       typeIn(next[at], lane.field.value);
@@ -131,9 +131,10 @@ function update(node, card) {
 
 const done = []; // { code, next } of the changes made here, for Ctrl+Z
 const say = (text) => ui.toast(text).catch(() => {});
+const gone = (column) => t('The column “{column}” is gone. What you typed is still here.', { column });
 
-// What there is to a change besides its edit. typed: words of the person's own in it; back(): put them in their field
-// again; undo: it takes another one back.
+// What there is to a change besides its edit. typed: words of the person's own in it, for the column with this name;
+// back(): put them in their field again; undo: it takes another one back.
 const changes = changesTo({
   read: () => context().code ?? '',
   write: (code) => block.update(code),
@@ -141,10 +142,11 @@ const changes = changesTo({
     if (!change.undo) done.push({ code, next });
     keep();
   },
-  lost(change) {
+  lost(change, { code }) {
     draw();
     change.back?.();
-    say(change.back ? t("Couldn't change the board. What you typed is still here.") : t("Couldn't change the board. Try again."));
+    if (code === 'gone') say(gone(change.column));
+    else say(change.back ? t("Couldn't change the board. What you typed is still here.") : t("Couldn't change the board. Try again."));
     keep();
   },
 });
@@ -167,23 +169,31 @@ function onCard(card, edit) {
 }
 /** Move a card to number `at` of lane `to`, or nothing when either is gone by then. */
 function moveTo(card, to, at) {
-  const { name } = parse(drawn)[to];
+  const names = namesIn(drawn);
   return onCard(card, (code, line) => {
-    const lane = laneNow(code, name, to);
+    const lane = laneNow(code, names, to);
     return lane < 0 ? code : moveCard(code, line, lane, at);
   });
 }
 
 let kept = '';
-/** Tell the app what is typed but not in the note yet: it keeps that when the whole block goes away (someone deletes it). */
+/** Tell the app what is typed but not in the note yet, and the block's text with that in it: this page can go away at any
+ *  moment (the person leaves the note, someone deletes the block). */
 function keep() {
-  const fields = [...root.querySelectorAll('textarea')].filter((f) => f.value !== f.defaultValue).map((f) => f.value);
-  const text = [...changes.waiting.map((c) => c.typed), ...fields].filter((s) => s?.trim()).join('\n');
-  if (text !== kept) block.draft((kept = text));
+  const fields = [...root.querySelectorAll('textarea')].filter((f) => f.value.trim() && f.value !== f.defaultValue).map((f) => f.change());
+  const typed = [...changes.waiting, ...fields].map((c) => c.typed).filter(Boolean).join('\n');
+  if (!typed && !kept) return;
+  kept = typed;
+  block.draft(typed, fields.reduce((code, { edit }) => code && edit(code), changes.text()));
 }
 root.addEventListener('input', keep);
 
 // ---- Typing ----------------------------------------------------------------------------------------------------------
+
+// A field's change() is what is typed in it, as a change to the block's text.
+
+/** The column on screen that was number i when they were called `names`, or what is in its place now. */
+const laneFor = (names, i) => lanes[laneNow(drawn, names, i)] || lanes[i] || lanes.at(-1);
 
 /** Type in a card. back: what was typed there before and couldn't be saved. */
 function edit(node, back) {
@@ -195,23 +205,28 @@ function edit(node, back) {
   typing = { node };
   const was = known(card);
   const lane = laneOf(node);
-  const { name } = parse(drawn)[lane];
+  const names = namesIn(drawn);
+  const column = lanes[lane].name.textContent;
+  area.change = () => {
+    const typed = area.value;
+    const back = () => {
+      const now = [...cards.values()].find((n) => n.card.line === cardNow(drawn, was));
+      if (now && !typing) edit(now, typed);
+      else typeIn(laneFor(names, lane), typed);
+    };
+    return { edit: (code) => setTextOf(code, was, laneNow(code, names, lane), typed), ...(typed.trim() ? { typed, column, back } : {}) };
+  };
   const finish = (save, focus) => {
     if (typing?.node !== node) return;
     typing = null;
     area.remove();
     node.classList.remove('typing');
-    const typed = area.value;
-    if (!save || typed.trim() === card.body) {
+    if (!save || area.value.trim() === card.body) {
       draw();
       keep();
     } else {
-      const back = () => {
-        const now = [...cards.values()].find((n) => n.card.line === cardNow(drawn, was));
-        if (now && !typing) edit(now, typed);
-        else typeIn(lanes[lane] || lanes.at(-1), typed);
-      };
-      change((code) => setTextOf(code, was, laneNow(code, name, lane), typed), typed.trim() ? { typed, back } : {});
+      const made = area.change();
+      change(made.edit, made);
     }
     if (focus) (node.isConnected ? node : [...cards.values()].find((n) => n.card.line === card.line))?.focus();
   };
@@ -242,16 +257,18 @@ function typeIn(lane, text = '') {
 }
 function openField(lane) {
   const area = grow(h('textarea', { rows: 1, 'aria-label': t('New card in {column}', { column: lane.name.textContent }), placeholder: t('What needs doing?') }));
-  const add = () => {
+  area.change = () => {
     const typed = area.value.trim();
+    const i = lanes.indexOf(lane);
+    const names = namesIn(drawn);
+    return { edit: (code) => addCard(code, laneNow(code, names, i), typed), typed, column: lane.name.textContent, back: () => typeIn(laneFor(names, i), typed) };
+  };
+  const add = () => {
+    const made = area.change();
     area.value = '';
     area.dispatchEvent(new Event('input'));
-    if (!typed) return false;
-    const i = lanes.indexOf(lane);
-    const name = parse(drawn)[i]?.name;
-    const back = () => typeIn(lanes[laneNow(drawn, name, i)] || lanes.at(-1), typed);
-    change((code) => addCard(code, laneNow(code, name, i), typed), { typed, back });
-    return true;
+    if (made.typed) change(made.edit, made);
+    return !!made.typed;
   };
   const end = (focus) => {
     if (lane.field !== area) return;
@@ -333,6 +350,7 @@ connect().then(async ({ language }) => {
   onContext(() => {
     changes.heard();
     draw();
+    keep();
   });
   await spoken;
   if (!speaksEnglish()) draw();

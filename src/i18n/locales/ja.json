@@ -882,7 +882,7 @@
   "Allow": "許可",
   "{name} couldn't draw this block.": "「{name}」でこのブロックを描画できませんでした。",
   "Couldn't copy": "コピーできませんでした",
-  "The block you were typing in is gone. You typed: {text}": "ブロックがなくなりました。入力していた内容：{text}",
+  "What you typed in the block couldn't be saved: {text}": "ブロックに入力した内容を保存できませんでした：{text}",
   "Connect to the internet to use {name}": "「{name}」を使うには、インターネットに接続してください",
   "Modules made outside the app open only while you're online. Your notes are still here.": "アプリの外で作られたモジュールは、オンラインのときだけ開けます。ノートはこれまでどおり使えます。",
   "{name} can't be opened right now": "「{name}」は現在開けません",

@@ -83,8 +83,10 @@ view-only one, a preview) `editable` is false, so draw no controls then.
 
 If the text changed meanwhile, `block.update` rejects with `conflict`, and `onContext` has the newer text, usually a few
 milliseconds later. Make the change again on that text rather than drop it: someone may be typing in the same block all the
-time. Tell the app about words that aren't in the block's text yet with `block.draft(text)`, and `''` once they are; if the
-block is deleted meanwhile, the app gives them back to the person. The Kanban example does both, in `changes.js` and `block.js`.
+time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
+the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
+without hearing of it: when they left the note, the app then gives the block that text; when the block was deleted, or
+without `code`, it gives them their words back in a message. The Kanban example does both, in `changes.js` and `block.js`.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -115,7 +117,7 @@ ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
 await block.update(newCode); // a code block, while context().editable
-block.draft(field.value); // what is typed in it and isn't in its text yet
+block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
@@ -207,7 +209,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.1.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.2.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package. Packages may hold .html, .js, .mjs, .css, .json,

@@ -617,8 +617,10 @@ export default function Editor() {
       openWiki: (t) => wikiCb.current.openWiki(t),
       wikiExists: (t) => !!wikiCb.current.findByTitle(t),
       others,
+      // Not when it has just been locked elsewhere, or its text went to a copy: nothing would store it.
+      takesText: () => latest.current.loaded && !latest.current.deleted,
     }),
-    [imageSizes, readOnly, others, wikiCb],
+    [imageSizes, readOnly, others, wikiCb, latest],
   );
 
   // The table window: `table` is the one it changes (null for a new one). In the rich editor the caret says which;

@@ -4,7 +4,7 @@ import { arrange, boardOf, checkBoards, cleanName, columnOf, dateOf, insertAt, i
 import { changesTo } from './changes.js';
 import { append, itemsIn, tick } from './checklist.js';
 import { dayText } from './i18n.js';
-import { addCard, cardNow, laneNow, moveCard, parse, setDone, setText, setTextOf } from './lanes.js';
+import { addCard, cardNow, laneNow, moveCard, namesIn, parse, setDone, setText, setTextOf } from './lanes.js';
 
 const board = { id: 'b', name: 'Work', columns: [{ id: 't', name: 'To do' }, { id: 'd', name: 'Doing' }, { id: 'x', name: 'Done', done: true }] };
 const note = (id, tags, more) => ({ id, tags, title: id, excerpt: '', ...more });
@@ -193,7 +193,7 @@ describe('boards in a code block', () => {
     expect(setText(code, 6, ' ')).toBe('To do\n- Plan 📅 2026-12-30\n- [ ] Book\n\n# Doing:\nDone');
     expect(addCard(code, 1, 'New')).toBe('To do\n- Plan 📅 2026-12-30\n- [ ] Book\n\n# Doing:\n- [ ] New\nDone\n- [x] Send');
     expect(addCard('A\nB', 0, 'x')).toBe('A\n- x\nB');
-    expect(addCard('A\nB', 5, 'x')).toBe('A\nB\n- x');
+    expect(addCard('A\nB', -1, 'x')).toBe(null);
     expect(addCard('', 0, 'x')).toBe('- x');
   });
   it('finds a card again after someone else changed the block', () => {
@@ -201,12 +201,19 @@ describe('boards in a code block', () => {
     expect(cardNow('x\n- a\n- b\n- a', { raw: '- a', line: 3, body: 'a' })).toBe(3);
     expect(cardNow('x\n- [x] Book\n- Booking', was)).toBe(1);
     expect(cardNow('x\n- Booking\nBook', was)).toBe(-1);
-    expect(['To do', 'Doing', 'Gone', null].map((name) => laneNow(`- loose\nNew\n${code}`, name, 0))).toEqual([2, 3, -1, 0]);
-    expect(laneNow('A\nB\nA', 'A', 2)).toBe(2);
+    expect(['To do', 'Doing', 'Gone', null].map((name) => laneNow(`- loose\nNew\n${code}`, [name], 0))).toEqual([2, 3, -1, 0]);
+    expect(laneNow('A\nB\nA', ['A', 'B', 'A'], 2)).toBe(2);
     expect(setTextOf(`- New\n${code}`, was, 0, 'Book a room').split('\n')[3]).toBe('- [ ] Book a room');
     expect(setTextOf(code.replace('- [ ] Book', '- [x] Book'), was, 0, 'Book a room').split('\n')[2]).toBe('- [x] Book a room'); // ticked meanwhile
     expect(setTextOf('To do\nDone', was, 1, 'Book a room')).toBe('To do\nDone\n- Book a room'); // removed meanwhile
     expect(setTextOf('To do\nDone', was, 1, '')).toBe('To do\nDone');
+    expect(setTextOf('To do\nDone', was, -1, 'Book a room')).toBe(null); // and its column, too
+  });
+  it('finds a column again that has another name now, but not one that is gone', () => {
+    const names = namesIn('To do\nDoing\nDone');
+    expect(['To do\nDoin\nDone', 'To do\nIn progress\n- a\nDone'].map((now) => laneNow(now, names, 1))).toEqual([1, 1]);
+    expect(['To do\nDone', 'To do\nDone\nLater', 'To do\nNow\nLater\nDone', ''].map((now) => laneNow(now, names, 1))).toEqual([-1, -1, -1, -1]);
+    expect(['', 'To do'].map((now) => laneNow(now, namesIn(''), 0))).toEqual([0, 0]);
   });
   it('reads Windows line ends', () => {
     expect(parse('To do\r\n- a\r\n- [ ] b\r\nDone').map((l) => [l.name, ...l.cards.map((c) => c.text)])).toEqual([['To do', 'a', 'b'], ['Done']]);
@@ -236,7 +243,7 @@ describe('changes to a code block', () => {
     };
     return a;
   }
-  const add = (text, name = 'To do') => ({ edit: (code) => addCard(code, laneNow(code, name, 0), text), typed: text });
+  const add = (text, names = ['To do'], i = 0) => ({ edit: (code) => addCard(code, laneNow(code, names, i), text), typed: text });
   const settle = () => new Promise((r) => setTimeout(r));
 
   it('makes a change again on the newest text when someone else typed meanwhile', async () => {
@@ -271,6 +278,27 @@ describe('changes to a code block', () => {
       await settle();
     }
     expect(a.real).toBe(`To do\n${Array.from({ length: 12 }, (_, i) => `- c${i}`).join('\n')}\nDone\n- 01234567891011`);
+  });
+
+  it('puts a card in its column while someone is typing that column’s name', async () => {
+    const a = app('To do\nDoing\nDone\n- old');
+    a.typed('To do\nDoing n\nDone\n- old');
+    a.board.make(add('mine', ['To do', 'Doing', 'Done'], 1));
+    a.tell();
+    await settle();
+    expect(a.real).toBe('To do\nDoing n\n- mine\nDone\n- old');
+  });
+
+  it('gives a card back when its column is gone, and goes on with the next one', async () => {
+    const a = app('To do\nDoing\nDone\n- old');
+    a.typed('To do\nDone\n- old');
+    a.board.make(add('mine', ['To do', 'Doing', 'Done'], 1));
+    a.board.make(add('next', ['To do', 'Doing', 'Done'], 0));
+    a.tell();
+    expect(a.board.text()).toBe('To do\n- next\nDone\n- old');
+    await settle();
+    expect(a.lost).toEqual([['mine', 'gone']]);
+    expect(a.real).toBe('To do\n- next\nDone\n- old');
   });
 
   it('hears of the newer text before it hears of the refusal', async () => {
