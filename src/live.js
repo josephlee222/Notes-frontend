@@ -41,15 +41,17 @@ export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.len
 
 // The same change can often be read in two ways: a new item right above another one is "\n- " after the line above, and
 // just as well after the "\n- " of the next. Whoever types into it would then write between the parts of someone else's
-// line, and undo leaves the wrong halves. So new lines are put in right after the line above them.
+// line, and undo leaves the wrong halves. So new lines are put in right after the line above them, and lines that go do so
+// from there: a new item made under one that someone removes would run into the next one.
 function asLines(old, list) {
   return list.map(([start, end, added], i) => {
     const change = [start, end, added];
-    if (end > start || !added.includes('\n')) return change;
-    const least = Math.max(list[i + 1]?.[1] ?? 0, start - added.length); // (last ones first, see edits)
-    for (let at = start; at > least && old[at - 1] === added.at(-1); ) {
-      added = old[--at] + added.slice(0, -1);
-      if (added[0] === '\n') change.splice(0, 3, at, at, added);
+    let lines = added || old.slice(start, end);
+    if ((added && end > start) || !lines.includes('\n')) return change;
+    const least = Math.max(list[i + 1]?.[1] ?? 0, start - lines.length); // (last ones first, see edits)
+    for (let at = start; at > least && old[at - 1] === lines.at(-1); ) {
+      lines = old[--at] + lines.slice(0, -1);
+      if (lines[0] === '\n') change.splice(0, 3, at, at + end - start, added && lines);
     }
     return change;
   });

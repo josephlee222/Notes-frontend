@@ -501,6 +501,16 @@ describe('a session', () => {
     expect(now).toBe('- milk\n- eggs\n- butter\n\nEnd');
   });
 
+  it('a new item under one that someone removes at that moment stays an item', async () => {
+    const [a, b] = enter('- [ ] eggs\n- [ ] milk\n- [ ] tea', 0, 0);
+    await settle();
+    a.edit(21, 21, '\n- [ ] bread');
+    b.edit(17, 28, ''); // "milk\n- [ ] ", as the change reads from the left
+    await settle();
+    expect([a.text.content, b.text.content]).toEqual(Array(2).fill('- [ ] eggs\n- [ ] bread\n- [ ] tea'));
+    expect(b.s.undo()).toMatchObject({ content: '- [ ] eggs\n- [ ] milk\n- [ ] bread\n- [ ] tea' });
+  });
+
   it('undo takes back a word from an input method whole, not letter by letter', async () => {
     const [a] = enter('one', 3);
     await settle();
