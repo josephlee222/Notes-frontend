@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
-// What node views need from the note page: picture sizes, opening and checking note links, and
-// whether the note can be changed. Provided by WysiwygEditor's `context` prop.
+// What node views need from the note page: picture sizes, opening and checking note links, whether the note can be
+// changed, and (takesText) whether the page still stores what goes in its text. Provided by WysiwygEditor's `context` prop.
 export const NoteViewContext = createContext({ imageSizes: null, openWiki: null, wikiExists: null, readOnly: false });
 export const useNoteView = () => useContext(NoteViewContext);
 

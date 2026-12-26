@@ -1,11 +1,9 @@
 import * as db from './db';
 import { emitNotesChanged, newNote, scheduleSync } from './sync';
+import { byEdited, carry, edit, labelKey } from './noteFields';
 import { locale } from './i18n';
 
-const now = () => new Date().toISOString();
-// The time of an edit: always later than the version it changes, also when this device's clock runs behind (the
-// server ignores the settings in an edit that looks older than what it has).
-const after = (n) => new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
+export { labelKey };
 
 export const owns = (n) => !n.permission || n.permission === 'owner';
 /** Whether this person can still write in the stored note. In Trash, its owner can; anyone else has lost it. */
@@ -39,38 +37,59 @@ export async function createNote(init = {}) {
   return note;
 }
 
+const alike = (a, b) => a === b || (typeof a !== 'string' && JSON.stringify(a ?? null) === JSON.stringify(b ?? null));
+
+// Changes notes in one go. Resolves to id -> [before, after] of those the patch was for. (A note that has all of the
+// fields already is left alone: nothing to send, and it stays where it is.)
+async function change(ids, patch, stored) {
+  const done = new Map();
+  await db.changeNotes(ids, (n) => {
+    const fields = n && (typeof patch === 'function' ? patch(n) : patch);
+    if (!fields) return undefined;
+    const same = Object.keys(fields).every((k) => alike(n[k], fields[k]));
+    const next = same ? undefined : edit(n, fields);
+    done.set(n.id, [n, next || n]);
+    return next;
+  });
+  if (done.size) {
+    stored?.();
+    emitNotesChanged();
+    scheduleSync();
+  }
+  return done;
+}
+
 /** patch: the fields to change, or a function that works them out from the note as it is now (anything that adds to
  *  or edits a text should: the note may have changed since it was read), or gives null to leave it alone.
  *  Resolves to the new note, or null when nothing was changed. stored() runs as soon as it is stored, before the
  *  rest of the app hears of it. */
-export async function updateNote(id, patch, stored) {
-  let changed = false;
-  const note = await db.changeNote(id, (n) => {
-    const fields = n && (typeof patch === 'function' ? patch(n) : patch);
-    if (!fields) return undefined;
-    changed = true;
-    // (Stored by a version of the app that didn't keep it: what the server has of a locked note without edits.)
-    const base = n.encrypted && !n.dirty && !n.base_encrypted ? { base_encrypted: n.encrypted } : null;
-    return { ...n, ...base, ...fields, updated_at: after(n), dirty: true };
-  });
-  if (!changed) return null;
-  stored?.();
-  emitNotesChanged();
-  scheduleSync();
-  return note;
+export const updateNote = async (id, patch, stored) => (await change([id], patch, stored)).get(id)?.[1] ?? null;
+
+/** The same for the settings of many notes at once, which is as quick as for one. Resolves to { count, undo }: how many
+ *  notes it was for, and a function that puts back what this changed in them and nothing else. */
+export async function updateNotes(ids, patch, stored) {
+  const done = await change(ids, patch, stored);
+  const undo = (putBack) =>
+    updateNotes(
+      [...done.keys()],
+      (n) => {
+        const [before, after] = done.get(n.id);
+        return carry(n, after, before);
+      },
+      putBack,
+    );
+  return { count: done.size, undo };
 }
 
-export async function deleteNote(id) {
-  return updateNote(id, { deleted: true, deleted_at: now() });
-}
+/** Trashing and restoring, for updateNote and updateNotes. In a shared note that is up to its owner. */
+export const toTrash = (n) => (owns(n) ? { deleted: true, deleted_at: new Date().toISOString() } : null);
+export const FROM_TRASH = { deleted: false, deleted_at: null };
+export const deleteNote = (id) => updateNote(id, toTrash);
+export const restoreNote = (id) => updateNote(id, FROM_TRASH);
 
-export async function restoreNote(id) {
-  return updateNote(id, { deleted: false, deleted_at: null });
-}
-
-// Delete forever. Works offline: the note is hidden now and removed from the server on next sync.
-export async function purgeNote(id) {
-  if (!(await db.changeNote(id, (n) => n && { ...n, purge: true, dirty: true }))) return;
+// Delete forever. Works offline: the notes are hidden now and removed from the server on next sync.
+export async function purgeNotes(ids) {
+  await db.changeNotes(ids, (n) => n && { ...n, purge: true, dirty: true });
   emitNotesChanged();
   scheduleSync(200);
 }
@@ -88,10 +107,11 @@ const LISTS = {
   notes: (all) =>
     visible(all)
       .filter((n) => !n.deleted && !n.is_template)
-      .sort((a, b) => (b.pinned - a.pinned) || b.updated_at.localeCompare(a.updated_at)),
+      .sort((a, b) => (b.pinned - a.pinned) || byEdited(a, b)),
+  // (Someone else's note in their Trash shows nowhere: only they can restore it, and then it is back.)
   trash: (all) =>
     visible(all)
-      .filter((n) => n.deleted)
+      .filter((n) => n.deleted && owns(n))
       .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at)),
   templates: (all) => {
     const lang = locale();
@@ -108,12 +128,11 @@ export const listTrash = () => db.derived('trash', LISTS.trash);
 export const listNow = (kind) => db.derivedNow(kind, LISTS[kind]);
 
 // Labels are case-insensitive and can nest with "/" (e.g. "Work/Projects").
-export const labelKey = (t) => (t || '').trim().toLowerCase();
 /** A label as typed: Japanese and Chinese keyboards write ／ for the / that nests one label in another. */
 export const typedLabel = (text) => text.replaceAll('／', '/');
 
 export function addLabel(tags, label) {
-  const l = (label || '').trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
+  const l = (label || '').trim().replace(/\s*\/[\s/]*/g, '/').replace(/^\/|\/$/g, '');
   if (!l) return tags || [];
   const list = tags || [];
   return list.some((t) => labelKey(t) === labelKey(l)) ? list : [...list, l];
@@ -123,94 +142,23 @@ export function dedupeLabels(tags) {
   return (tags || []).reduce((acc, t) => addLabel(acc, t), []);
 }
 
+/** Whether path is label, or nested under it. */
+export function isUnder(path, label) {
+  const [p, k] = [labelKey(path), labelKey(label)];
+  return p === k || p.startsWith(`${k}/`);
+}
 // True when a note has the label or one nested under it.
-export function hasLabel(note, label) {
-  const k = labelKey(label);
-  return (note.tags || []).some((t) => {
-    const tk = labelKey(t);
-    return tk === k || tk.startsWith(`${k}/`);
-  });
-}
+export const hasLabel = (note, label) => (note.tags || []).some((t) => isUnder(t, label));
 
-const extraKey = 'notes.extraLabels';
-export function getExtraLabels() {
-  try {
-    return JSON.parse(localStorage.getItem(extraKey) || '[]');
-  } catch {
-    return [];
-  }
-}
-export function setExtraLabels(list) {
-  localStorage.setItem(extraKey, JSON.stringify(dedupeLabels(list)));
-  emitNotesChanged();
-}
-
-// Returns labels as a flat, sorted list with depth, so the drawer can indent nested ones.
-export function collectLabels(notes) {
-  const map = new Map();
-  const touch = (name, add) => {
-    const parts = name.split('/').filter(Boolean);
-    for (let i = 1; i <= parts.length; i++) {
-      const path = parts.slice(0, i).join('/');
-      const k = labelKey(path);
-      const cur = map.get(k) || { name: path, count: 0, depth: i - 1, leaf: parts[i - 1] };
-      if (i === parts.length) cur.count += add;
-      map.set(k, cur);
-    }
-  };
-  for (const n of notes || []) for (const t of dedupeLabels(n.tags)) touch(t, 1);
-  for (const t of getExtraLabels()) touch(t, 0);
-  const lang = locale();
-  const tags = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, lang, { sensitivity: 'base' }));
-  return { tags };
-}
-
-/** Rename a label (and anything nested under it) across all notes. False, and nothing changes, when that would make a
- *  label longer than the server keeps: cut short, two of them could become one. */
-export async function renameLabel(from, to) {
-  const fk = labelKey(from);
-  const under = (t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`);
-  const renamed = (t) => (labelKey(t) === fk ? to : under(t) ? to + t.slice(from.length) : t);
-  const notes = (await allNotes()).filter((n) => n.permission !== 'view' && (n.tags || []).some(under));
-  if ([from, ...notes.flatMap((n) => n.tags)].some((t) => under(t) && renamed(t).length > LABEL_MAX)) return false;
-  for (const n of notes) await updateNote(n.id, (now) => ({ tags: dedupeLabels((now.tags || []).map(renamed).filter(Boolean)) }));
-  setExtraLabels(getExtraLabels().map(renamed).filter(Boolean));
-  return true;
-}
-
-export async function deleteLabel(label) {
-  const k = labelKey(label);
-  const all = await allNotes();
-  for (const n of all) {
-    if (n.permission === 'view' || !(n.tags || []).some((t) => labelKey(t) === k)) continue;
-    await updateNote(n.id, { tags: n.tags.filter((t) => labelKey(t) !== k) });
-  }
-  setExtraLabels(getExtraLabels().filter((t) => labelKey(t) !== k));
-}
+/** Where path is once the label from is called to: "Work/Clients" is "Job/Clients" with Work and Job, and a label that
+ *  isn't under from stays what it is. (By its parts, not its length: a letter can be longer in lower case, like İ.) */
+export const movedLabel = (path, from, to) => (isUnder(path, from) ? [to, ...path.trim().split('/').slice(from.split('/').length)].join('/') : path);
 
 // Folders were merged into labels: move any folder onto the note's labels. Safe to run repeatedly.
 export async function migrateFolders() {
-  const all = await allNotes();
-  let n = 0;
-  for (const note of all) {
-    const dup = (note.tags || []).length !== dedupeLabels(note.tags).length;
-    if (!note.folder && !dup) continue;
-    if (note.permission === 'view') continue;
-    // Nudge updated_at by 1 ms so the server accepts it without moving the note to the top of the list.
-    await db.changeNote(note.id, (now) => now && {
-      ...now,
-      tags: addLabel(dedupeLabels(now.tags), now.folder || ''),
-      folder: null,
-      updated_at: new Date((Date.parse(now.updated_at) || 0) + 1).toISOString(),
-      dirty: true,
-    });
-    n++;
-  }
-  if (n) {
-    emitNotesChanged();
-    scheduleSync(500);
-  }
-  return n;
+  const old = (n) => (owns(n) && n.folder) || (n.tags || []).length !== dedupeLabels(n.tags).length;
+  const ids = (await allNotes()).filter(old).map((n) => n.id);
+  if (ids.length) await updateNotes(ids, (n) => ({ tags: addLabel(dedupeLabels(n.tags), n.folder || ''), folder: null }));
 }
 
 export const listTemplates = () => db.derived('templates', LISTS.templates);

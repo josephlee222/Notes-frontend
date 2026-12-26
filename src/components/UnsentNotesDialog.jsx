@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
-import { exportNotes } from '../backup';
 import { t } from '../i18n';
 
 /** Asked before notes that only this device has are deleted from it (signing out, signing in as someone else):
@@ -19,7 +18,7 @@ export default function UnsentNotesDialog({ open, title, text, action, onCancel,
         <Button color="inherit" onClick={onCancel}>
           {t('Cancel')}
         </Button>
-        <Button color="inherit" onClick={() => exportNotes().catch(() => onError?.(t('Export failed')))}>
+        <Button color="inherit" onClick={() => import('../backup').then((m) => m.exportNotes()).catch(() => onError?.(t('Export failed')))}>
           {t('Export first')}
         </Button>
         <Button variant="contained" color="error" onClick={onContinue}>

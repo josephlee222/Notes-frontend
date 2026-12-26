@@ -1,7 +1,7 @@
 {
   "id": "kanban",
   "name": "Kanban",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "hostApi": 2,
   "summary": "Boards of your notes: columns, dates, checklists and labels",
   "icon": "icon.svg",

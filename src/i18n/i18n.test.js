@@ -68,6 +68,7 @@ describe('t() and friends', () => {
     const ja = await load({ '{a}, {b}': '{a}、{b}', '{text} ({more})': '{text}（{more}）' });
     expect(all(ja)).toEqual(['A、B、C', 'A、B', '', 'A（2）', 'A. B.']);
     expect(ja.sentences('はい。', 'いいえ。')).toBe('はい。いいえ。');
+    expect(ja.sentences(false, null)).toBe('');
   });
 
   it('writes dates and numbers for the app\'s language, the way the person\'s own locale does where it can', async () => {

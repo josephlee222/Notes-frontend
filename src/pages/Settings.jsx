@@ -112,13 +112,13 @@ function SubPage({ open, title, onClose, children, actions, small }) {
             <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onClose}>
               <ArrowBack />
             </IconButton>
-            <Typography variant="h6" sx={{ ml: 1, flex: 1 }}>
+            <Typography variant="h6" noWrap sx={{ ml: 1, flex: 1 }}>
               {title}
             </Typography>
           </Toolbar>
         </AppBar>
       ) : (
-        <DialogTitle>{title}</DialogTitle>
+        <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{title}</DialogTitle>
       )}
       <DialogContent sx={full ? { pt: 2 } : undefined}>{children}</DialogContent>
       {(actions || !full) && (

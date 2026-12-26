@@ -38,6 +38,8 @@ export default {
   'No cards': 'カードはありません',
   'Add a card': 'カードを追加',
   "Couldn't change the board. Try again.": 'ボードを変更できませんでした。もう一度お試しください。',
+  "Couldn't change the board. What you typed is still here.": 'ボードを変更できませんでした。入力した内容はそのまま残っています。',
+  'The column “{column}” is gone. What you typed is still here.': '列「{column}」はなくなりました。入力した内容はそのまま残っています。',
   Card: 'カード',
   'Empty cards are removed': '空のカードは削除されます',
   'New card in {column}': '「{column}」の新しいカード',

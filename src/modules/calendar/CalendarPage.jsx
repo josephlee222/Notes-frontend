@@ -10,6 +10,8 @@ import Today from '@mui/icons-material/Today';
 import TopBar from '../../components/TopBar';
 import { inReminders } from '../../components/noteFilters';
 import { useNotes } from '../../hooks';
+import { isLocked } from '../../lockedText';
+import { editedAt } from '../../noteFields';
 import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
 import { collectTasks, plainText, setDone } from '../../tasks';
 import { useModule } from '../useModules';
@@ -20,6 +22,8 @@ import { formatDate, timeOf } from '../../format';
 import { num, t } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
 
+// A note shows on the day it was last edited or the day it was created.
+const whenOf = (n, by) => (by === 'edited' ? editedAt(n) : n.created_at);
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const sameDay = (a, b) => dayKey(a) === dayKey(b);
 
@@ -49,7 +53,7 @@ export default function Calendar() {
       setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
     }
   }
-  const [by, setBy] = useState('updated_at');
+  const [by, setBy] = useState('edited');
   // Tablets and up: taller cells that name what's on each day. Wide windows: the month fills
   // the height and the chosen day sits in a panel beside it instead of below.
   const roomy = useMediaQuery('(min-width:600px)');
@@ -67,7 +71,8 @@ export default function Calendar() {
     };
     for (const n of notes || []) {
       if (!n.title && !n.content && !n.encrypted) continue;
-      if (n[by] && !n.archived) add(dayKey(new Date(n[by])), 'notes', n);
+      const at = whenOf(n, by);
+      if (at && !n.archived) add(dayKey(new Date(at)), 'notes', n);
       if (withReminders && inReminders(n)) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
     }
     // Tasks with a due date ("📅 2026-12-12") sit on that day.
@@ -117,11 +122,11 @@ export default function Calendar() {
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {reminder && <AlarmOutlined fontSize="small" sx={{ color: 'primary.main' }} />}
             <Typography sx={{ fontWeight: 600, flex: 1 }} noWrap>
-              {n.encrypted ? t('Locked note') : n.title || t('Untitled')}
+              {isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
             </Typography>
             {n.archived && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
             <Typography variant="caption" color="text.secondary">
-              {timeOf(new Date(reminder ? n.reminder_at : n[by]))}
+              {timeOf(new Date(reminder ? n.reminder_at : whenOf(n, by)))}
             </Typography>
           </Stack>
         </CardContent>
@@ -163,8 +168,8 @@ export default function Calendar() {
 
   const byToggle = (
     <ToggleButtonGroup exclusive size="small" value={by} onChange={(_, v) => v && setBy(v)} color="primary" sx={roomy ? {} : { mb: 1.5, display: 'flex', justifyContent: 'center' }}>
-      <ToggleButton value="updated_at">{t('Edited')}</ToggleButton>
-      <ToggleButton value="created_at">{t('Created')}</ToggleButton>
+      <ToggleButton value="edited">{t('Edited')}</ToggleButton>
+      <ToggleButton value="created">{t('Created')}</ToggleButton>
     </ToggleButtonGroup>
   );
   const dayPanel = (
@@ -323,7 +328,7 @@ export default function Calendar() {
                         <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
                       <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
-                        {task ? plainText(task.text) : n.encrypted ? t('Locked note') : n.title || t('Untitled')}
+                        {task ? plainText(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
                       </Typography>
                     </Stack>
                   ))}

@@ -3,6 +3,7 @@ import { composing } from '../../composition';
 import { changeNote, getNote } from '../../db';
 import { LiveSession } from '../../live';
 import { mergeNote, sameText } from '../../merge';
+import { writable } from '../../notes';
 import { sync, withBase } from '../../sync';
 import { plainCaret } from './useShowText';
 
@@ -100,15 +101,17 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         sync(); // the rest has been waiting too
       },
       // Live editing was turned off, or this person's access changed: the sync finds out which.
-      onEnd: () => {
+      onEnd: async () => {
         const l = latest.current;
         clearTimeout(downTimer);
         setDown(false);
         setPeers([]);
         setLiveCursors([]);
-        // Stored again even when it was: the note's base has moved on since.
-        if (s.joined && !(s.readOnly && l.saved)) l.saved = false;
-        release().then(() => sync());
+        // Stored again even when it was: the note's base has moved on since. But not when a sync has already heard that
+        // the note can't be written in any more: storing would make a copy then, and nothing they wrote is missing.
+        if (s.joined && !(l.saved && (s.readOnly || !writable(await getNote(id))))) l.saved = false;
+        await release();
+        sync();
       },
     });
     liveRef.current = {

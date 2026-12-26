@@ -4,18 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map();
 const meta = new Map();
+const changeNotes = (ids, fn) =>
+  ids.map((id) => {
+    const next = fn(store.get(id));
+    if (next === null) store.delete(id);
+    else if (next) store.set(id, next);
+    return store.get(id);
+  });
 vi.mock('./db', () => ({
   onExternalChange: () => {},
   getDirtyNotes: async () => [...store.values()].filter((n) => n.dirty),
   getNote: async (id) => store.get(id),
   putNote: async (n) => store.set(n.id, n),
   deleteNoteLocal: async (id) => store.delete(id),
-  changeNote: async (id, fn) => {
-    const next = fn(store.get(id));
-    if (next === null) store.delete(id);
-    else if (next) store.set(id, next);
-    return store.get(id);
-  },
+  changeNote: async (id, fn) => changeNotes([id], fn)[0],
+  changeNotes: async (ids, fn) => changeNotes(ids, fn),
   storeRemoteNotes: async (notes, prep) => notes.forEach((n) => !store.get(n.id)?.dirty && store.set(n.id, prep(n))),
   getMeta: async (k) => meta.get(k),
   setMeta: async (k, v) => meta.set(k, v),
@@ -36,7 +39,7 @@ vi.mock('./api', async (orig) => ({
   Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), getNote: (id) => get(id), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
-const { copyOf, keepCopy, newNote, sync, subscribeSync, onServerChanges } = await import('./sync');
+const { copyOf, keepCopy, newNote, sync, subscribeSync, onServerChanges, onWrittenInTrash } = await import('./sync');
 const { ApiError } = await import('./api');
 
 const note = (id, extra = {}) => ({ id, title: id, content: 'text', base_title: id, base_content: 'text', updated_at: '2026-12-12T00:00:00Z', dirty: true, ...extra });
@@ -354,6 +357,44 @@ describe('a note whose text a live session sends', () => {
     await sync();
     expect(put.mock.calls[1][0]).toMatchObject({ content: 'text and mine', base_content: 'text' });
     expect(store.get('a')).toMatchObject({ content: 'text and theirs and mine', dirty: false });
+  });
+});
+
+describe('a note that was put in Trash on another device', () => {
+  // As the server has it: words that go in while it is there move both times to now.
+  const inTrash = (wentIn) => ({ deleted: true, deleted_at: '2026-12-12T09:00:00Z', edited_at: wentIn ? '2026-12-12T09:00:00Z' : '2026-12-12T00:00:00Z' });
+
+  it('says so when words written here went into it, and only then', async () => {
+    const told = vi.fn();
+    const stop = onWrittenInTrash(told);
+    store.set('a', note('a', { content: 'text and two new pages' }));
+    store.set('locked', note('locked', { title: '', content: '', base_title: undefined, base_content: undefined, base_encrypted: 'E1', encrypted: 'E2' }));
+    store.set('pinned', note('pinned', { pinned: true }));
+    store.set('binned', note('binned', { content: 'text and more', deleted: true })); // put there here
+    store.set('read', note('read', { content: 'text and more' })); // sent before without an answer, then put there with it
+    store.set('sealed', note('sealed', { title: '', content: '', encrypted: 'E1' })); // only locked here
+    store.set('b', note('b', { content: 'text and more' }));
+    put.mockImplementation(async (p) => ({ ...p, permission: 'owner', ...(p.id !== 'b' && inTrash(!['read', 'sealed'].includes(p.id))) }));
+    await sync();
+    expect(told.mock.calls.map(([notes]) => notes.map((n) => n.id))).toEqual([['a', 'locked']]);
+    expect(store.get('a')).toMatchObject({ content: 'text and two new pages', deleted: true, dirty: false });
+    await sync();
+    expect(told).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('says so too when the server went away before the sync was done', async () => {
+    const told = vi.fn();
+    const stop = onWrittenInTrash(told);
+    store.set('a', note('a', { content: 'text and two new pages' }));
+    store.set('b', note('b', { content: 'text and more' }));
+    put.mockImplementation(async (p) => {
+      if (p.id === 'b') throw new ApiError('gone', 0);
+      return { ...p, permission: 'owner', ...inTrash(true) };
+    });
+    await sync();
+    expect(told).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 

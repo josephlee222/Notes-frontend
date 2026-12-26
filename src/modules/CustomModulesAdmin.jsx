@@ -19,11 +19,11 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
-import { commas, num, serverText, t, tn } from '../i18n';
+import { num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE } from '../motion';
 import PolicyPicker from './PolicyPicker';
-import { permissionShort, slotText } from './custom/info';
+import { permissionShort, slotText } from './custom/words';
 
 const ModuleActivity = lazyDialog(() => import('./ModuleActivity'));
 const ModuleWebhook = lazyDialog(() => import('./ModuleWebhook'));
@@ -113,7 +113,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
         />
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and can only do what it lists below.")}
+        {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and asks each person before it uses their notes. Install only modules you trust: one that can read notes could also pass them on.")}
       </Typography>
       {error && (
         <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, ...enterSx }}>
@@ -169,7 +169,6 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                 {info.permissions.map((p) => (
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
-                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={t('Connects to {hosts}', { hosts: commas(info.network.map((o) => new URL(o).host)) })} />}
               </Box>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}

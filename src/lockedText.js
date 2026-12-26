@@ -7,6 +7,7 @@
 // on this device only, until the note is unlocked here (settled).
 import { decryptNote, encryptNote, getDek } from './lock';
 import { mergeNote, sameText } from './merge';
+import { carry, editedAt, settingsOf } from './noteFields';
 
 export const isLocked = (n) => !!(n.locked || n.encrypted);
 export const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
@@ -30,8 +31,6 @@ export async function settled(n) {
   return { ...(n.encrypted ? await sealed(both) : both), unsent: undefined };
 }
 
-const SETTINGS = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'is_template', 'deleted', 'deleted_at'];
-
 /** The server has something else (theirs) than what the edit n was made from: the fields that have both. null when
  *  that takes the key and it isn't here. */
 export async function reconcile(n, theirs) {
@@ -41,11 +40,15 @@ export async function reconcile(n, theirs) {
   const lock = mineLocked !== wasLocked ? mineLocked : !!theirs.encrypted;
   const base = wasLocked ? null : { title: n.base_title || '', content: n.base_content || '' };
   const edited = mineLocked !== wasLocked || (mineLocked ? n.encrypted !== n.base_encrypted : !sameText(textOf(n), base));
-  const settings = n.updated_at >= theirs.updated_at ? Object.fromEntries(SETTINGS.map((k) => [k, n[k]])) : {};
+  // (An edit from before the app kept a base for the settings: the later one has them all.)
+  const settings = n.base_settings ? carry(theirs, n.base_settings, n) : n.updated_at >= theirs.updated_at ? { ...settingsOf(n), deleted_at: n.deleted_at } : {};
   if (!edited) return settings;
+  settings.edited_at = [editedAt(n), editedAt(theirs)].sort()[1];
   const [from, mine, others] = await Promise.all([base || readText({ encrypted: n.base_encrypted }), readText(n), readText(theirs)]);
   if (theirs.encrypted && !mineLocked && !wasLocked && !(others && getDek())) return { ...settings, unsent: { base, text: textOf(n) } };
   if (!from || !mine || !others || (lock && !getDek())) return null;
   const both = mergeNote(from, others, mine);
+  // Words that go into a note in Trash get their full time there: the server can only see from this that there are any.
+  if (theirs.deleted && !sameText(both, others)) settings.edited_at = new Date().toISOString();
   return { ...settings, ...(lock ? await sealed(both) : readable(both)) };
 }

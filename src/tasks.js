@@ -3,6 +3,7 @@
 // travels with the note, works offline and reads fine in any Markdown app.
 import { formatDate } from './format';
 import { LANGUAGES, language, t } from './i18n';
+import { isLocked } from './lockedText';
 import { createNote, updateNote } from './notes';
 
 const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
@@ -40,7 +41,7 @@ export function tasksIn(content) {
 export function collectTasks(notes) {
   const out = [];
   for (const n of notes || []) {
-    if (n.deleted || n.encrypted || n.is_template) continue;
+    if (n.deleted || isLocked(n) || n.is_template) continue;
     for (const t of tasksIn(n.content)) out.push({ ...t, note: n, key: `${n.id}:${t.line}:${t.raw}` });
   }
   return out;
@@ -67,7 +68,7 @@ function locate(lines, task) {
 
 function editLine(task, fn) {
   return updateNote(task.note.id, (n) => {
-    if (n.permission === 'view' || n.encrypted) return null;
+    if (n.permission === 'view' || isLocked(n)) return null;
     const lines = (n.content || '').split('\n');
     const i = locate(lines, task);
     if (i < 0) return null;
@@ -101,7 +102,7 @@ export function renameTask(task, text) {
 // The note quick add writes to: yours titled "Tasks" in the app's language, or else in any other language it
 // speaks, so changing the language doesn't start a second one.
 function tasksNote(notes) {
-  const mine = (notes || []).filter((n) => !n.deleted && !n.archived && !n.encrypted && !n.is_template && (!n.permission || n.permission === 'owner'));
+  const mine = (notes || []).filter((n) => !n.deleted && !n.archived && !isLocked(n) && !n.is_template && (!n.permission || n.permission === 'owner'));
   const own = LANGUAGES.find((l) => l.id === language()).tasksNote;
   for (const title of [own, ...LANGUAGES.map((l) => l.tasksNote)]) {
     const note = mine.find((n) => (n.title || '').trim().toLowerCase() === title.toLowerCase());

@@ -13,7 +13,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, navTransition, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
-import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, untouched, updateNote } from '../notes';
+import { addLabel, createNote, hasLabel, labelKey, NOTE_COLORS, toTrash, untouched, updateNote, updateNotes } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
 import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
@@ -31,7 +31,8 @@ import Check from '@mui/icons-material/Check';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Masonry from '../components/Masonry';
 import { useProgressiveCount } from '../components/masonryLayout';
-import { buildLabelTree, useLabelPrefs } from '../labels';
+import { useServerTold } from '../labels';
+import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
@@ -69,9 +70,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
-  const prefs = useLabelPrefs();
   const [params] = useSearchParams();
-  const tag = params.get('tag');
+  const tag = useLabelNow(params.get('tag'));
   const view = params.get('view');
   const { rail } = useShell();
   const { user } = useAuth();
@@ -119,7 +119,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting]);
 
-  const filtered = useMemo(() => {
+  // What the search finds, before the label filter: its menu says how many of these each label has.
+  const found = useMemo(() => {
     if (!notes) return [];
     let list = notes.filter((n) => !untouched(n));
     const s = sq.trim().toLowerCase();
@@ -131,7 +132,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (tag) list = list.filter((n) => hasLabel(n, tag));
     if (reminders)
       list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
-    if (hasFilters(filters)) list = list.filter((n) => matchesFilters(n, filters, hasLabel));
+    const others = { ...filters, label: null };
+    if (hasFilters(others)) list = list.filter((n) => matchesFilters(n, others, hasLabel));
     if (!s) return list;
     const terms = s.split(/\s+/).filter(Boolean);
     return list.filter((n) => {
@@ -139,10 +141,12 @@ export default function NotesList({ pane = false, activeId = null }) {
       return terms.every((t) => hay.includes(t));
     });
   }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
-  const filtering = !!sq.trim() || hasFilters(filters);
+  const label = useKeptLabel(filters.label);
+  const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
+  const chosen = { ...filters, label };
+  const filtering = !!sq.trim() || hasFilters(chosen);
   // The filter row shows while searching: the field focused, a query typed or a filter set.
   const showFilters = !selecting && (filtering || searchFocus || filterMenu);
-  const filterTree = useMemo(() => (showFilters ? buildLabelTree(notes || []) : { roots: [], byKey: new Map() }), [showFilters, notes]);
 
   const total = notes ? notes.filter((n) => !untouched(n)).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -185,39 +189,29 @@ export default function NotesList({ pane = false, activeId = null }) {
     return () => window.removeEventListener('notes:search', onSearch);
   }, []);
 
-  const onSwipe = async (n, action) => {
-    if (action === 'archive') {
-      const archived = !n.archived;
-      await updateNote(n.id, { archived, pinned: archived ? false : n.pinned });
-      toast(archived ? t('Archived') : t('Moved back to notes'), {
-        label: t('Undo'),
-        onClick: () => updateNote(n.id, { archived: n.archived, pinned: n.pinned }),
-      });
-    } else if (action === 'trash') {
-      await deleteNote(n.id);
-      toast(t('Moved to trash'), { label: t('Undo'), onClick: () => restoreNote(n.id) });
-    } else {
-      if (archiveView) return;
-      await updateNote(n.id, { pinned: !n.pinned });
-      toast(n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' }), { label: t('Undo'), onClick: () => updateNote(n.id, { pinned: n.pinned }) });
-    }
+  // Changes the settings of notes (patch: see updateNotes), and says so with Undo. `say(count)` is what the toast says.
+  const organise = async (list, patch, say) => {
+    const { count, undo } = await updateNotes(list.map((n) => n.id), patch);
+    toast(say(count), count > 0 && { label: t('Undo'), onClick: undo });
+  };
+  const inArchive = (archived) => (archived ? { archived, pinned: false } : { archived });
+  const onSwipe = (n, action) => {
+    if (action === 'archive') organise([n], inArchive(!n.archived), () => (n.archived ? t('Moved back to notes') : t('Archived')));
+    else if (!archiveView) organise([n], { pinned: !n.pinned }, () => (n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' })));
   };
 
   // Pin, archive, colour and labels are each person's own, so shared notes take part too (trash skips them).
   const selNotes = () => filtered.filter((n) => selected.has(n.id));
-  // `say(count)` is what the toast says afterwards.
-  const bulk = async (say, fn, undo) => {
-    const list = selNotes();
-    const before = list.map((n) => ({ ...n }));
-    for (const n of list) await fn(n);
+  const bulk = async (patch, say) => {
+    await organise(selNotes(), patch, say);
     clearSel();
-    toast(say(list.length), undo && { label: t('Undo'), onClick: () => before.forEach((b) => undo(b)) });
   };
   const allPinned = selecting && selNotes().every((n) => n.pinned);
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
   const canPublish = moduleOn(user, 'notebooks');
-  const notebooks = useLoad(!!tag && online && canPublish, () => Api.notebooks().then((r) => r.notebooks || []), [tag], { keepData: false });
+  const told = useServerTold();
+  const notebooks = useLoad(!!tag && online && canPublish, () => Api.notebooks().then((r) => r.notebooks || []), [tag, told], { keepData: false });
   const published = tag && online && notebooks.data && !notebooks.error ? notebooks.data.some((n) => labelKey(n.label) === labelKey(tag)) : null;
   const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
@@ -376,11 +370,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               color="inherit"
               aria-label={allPinned ? t('Unpin selected') : t('Pin selected')}
               onClick={() =>
-                bulk(
-                  (count) => (allPinned ? tn(count, 'Unpinned {n} note', 'Unpinned {n} notes') : tn(count, 'Pinned {n} note', 'Pinned {n} notes')),
-                  (n) => updateNote(n.id, { pinned: !allPinned }),
-                  (b) => updateNote(b.id, { pinned: b.pinned }),
-                )
+                bulk({ pinned: !allPinned }, (count) => (allPinned ? tn(count, 'Unpinned {n} note', 'Unpinned {n} notes') : tn(count, 'Pinned {n} note', 'Pinned {n} notes')))
               }
             >
               {allPinned ? <PushPinOutlined /> : <PushPin />}
@@ -392,11 +382,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             color="inherit"
             aria-label={archiveView ? t('Unarchive selected') : t('Archive selected')}
             onClick={() =>
-              bulk(
-                (count) => (archiveView ? tn(count, 'Unarchived {n} note', 'Unarchived {n} notes') : tn(count, 'Archived {n} note', 'Archived {n} notes')),
-                (n) => updateNote(n.id, { archived: !archiveView, pinned: archiveView ? n.pinned : false }),
-                (b) => updateNote(b.id, { archived: b.archived, pinned: b.pinned }),
-              )
+              bulk(inArchive(!archiveView), (count) => (archiveView ? tn(count, 'Unarchived {n} note', 'Unarchived {n} notes') : tn(count, 'Archived {n} note', 'Archived {n} notes')))
             }
           >
             {archiveView ? <UnarchiveOutlined /> : <ArchiveOutlined />}
@@ -406,13 +392,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           <IconButton
             color="inherit"
             aria-label={t('Delete selected')}
-            onClick={() =>
-              bulk(
-                (count) => tn(count, 'Moved to trash {n} note', 'Moved to trash {n} notes'),
-                (n) => (n.permission && n.permission !== 'owner' ? null : deleteNote(n.id)),
-                (b) => restoreNote(b.id),
-              )
-            }
+            onClick={() => bulk(toTrash, (count) => (count ? tn(count, 'Moved to trash {n} note', 'Moved to trash {n} notes') : t('Only the owner can move a shared note to trash')))}
           >
             <DeleteOutlined />
           </IconButton>
@@ -465,11 +445,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         onClose={() => setBulkDialog(null)}
         onSave={(color) => {
           setBulkDialog(null);
-          bulk(
-            (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'),
-            (n) => updateNote(n.id, { color }),
-            (b) => updateNote(b.id, { color: b.color }),
-          );
+          bulk({ color }, (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'));
         }}
       />
       <LabelsDialog
@@ -479,17 +455,13 @@ export default function NotesList({ pane = false, activeId = null }) {
         onSave={({ tags }) => {
           setBulkDialog(null);
           if (!tags.length) return;
-          bulk(
-            (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'),
-            (n) => updateNote(n.id, { tags: tags.reduce((acc, t) => addLabel(acc, t), n.tags || []) }),
-            (b) => updateNote(b.id, { tags: b.tags }),
-          );
+          bulk((n) => ({ tags: tags.reduce(addLabel, n.tags || []) }), (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'));
         }}
       />
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
-          <SearchFilters value={filters} onChange={setFilters} tree={filterTree} labelColors={prefs.colors} labelSort={prefs.sort} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+          <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
         {!tipSeen && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
           <Card

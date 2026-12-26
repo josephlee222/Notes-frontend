@@ -165,35 +165,38 @@ export async function putNote(note) {
 }
 
 /**
- * One change to one note, worked out from what the database holds right now: fn(note) returns the note to store,
- * null to delete it, or undefined to leave it alone. It runs inside the transaction that writes the result, so a
- * sync or another tab can't put something else there in between and have it overwritten. fn must not wait for
+ * One change to one or many notes, worked out from what the database holds right now: fn(note) returns the note to
+ * store, null to delete it, or undefined to leave it alone. It runs inside the transaction that writes the results, so
+ * a sync or another tab can't put something else there in between and have it overwritten. fn must not wait for
  * anything, or do anything but work out the note (it runs again if the first try doesn't get through). Resolves to
- * the note as it is afterwards (undefined when there is none); rejects when it couldn't be stored.
+ * the notes as they are afterwards (undefined where there is none); rejects, with nothing changed, when they couldn't
+ * be stored.
  */
-export async function changeNote(id, fn) {
+export async function changeNotes(ids, fn) {
   await loadMirror();
   let now;
   let next;
   await withDb(async (db) => {
     const tx = db.transaction('notes', 'readwrite');
-    now = await tx.store.get(id);
+    now = await Promise.all(ids.map((id) => tx.store.get(id)));
     try {
-      next = fn(now);
+      next = now.map((n) => fn(n));
     } catch (e) {
       tx.done.catch(() => {});
       tx.abort();
       throw e;
     }
-    await Promise.all([next === undefined ? null : next ? tx.store.put(next) : tx.store.delete(id), tx.done]);
+    await Promise.all([...next.map((n, i) => (n === undefined ? null : n ? tx.store.put(n) : tx.store.delete(ids[i]))), tx.done]);
   });
-  if (next === undefined) return now;
-  if (next) mirror?.set(id, next);
-  else mirror?.delete(id);
+  const written = ids.filter((id, i) => next[i] !== undefined);
+  if (!written.length) return now;
+  ids.forEach((id, i) => next[i] && mirror?.set(id, next[i]));
+  ids.forEach((id, i) => next[i] === null && mirror?.delete(id));
   version++;
-  announce([id]);
-  return next || undefined;
+  announce(written);
+  return next.map((n, i) => (n === undefined ? now[i] : n || undefined));
 }
+export const changeNote = async (id, fn) => (await changeNotes([id], fn))[0];
 
 export async function deleteNoteLocal(id) {
   await loadMirror();

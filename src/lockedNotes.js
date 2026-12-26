@@ -3,6 +3,7 @@
 import { changeNote, getNote } from './db';
 import { decryptNote, encryptNote, getDek, hasLock } from './lock';
 import { isLocked, readText, settled, textOf } from './lockedText';
+import { editedAt } from './noteFields';
 import { allNotes, updateNote } from './notes';
 import { sync, withBase } from './sync';
 
@@ -53,7 +54,7 @@ export async function openNote(id) {
     const { title, content, old } = await decryptNote(n.encrypted);
     if (n.unsent && getDek()) return settled(n);
     if (!old) return null;
-    if (getDek()) return { encrypted: await encryptNote({ title, content }) };
+    if (getDek()) return { encrypted: await encryptNote({ title, content }), edited_at: editedAt(n) }; // nobody wrote in it
     if (hasLock()) throw new Error('Locked'); // the key went while the note was being opened
     return { title, content, locked: false, encrypted: null };
   });

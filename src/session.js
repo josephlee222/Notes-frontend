@@ -39,6 +39,7 @@ const ACCOUNT_KEYS = [
   'notes.extraLabels',
   'notes.labels.recent',
   'notes.labels.open',
+  'notes.labelMoves',
   'notes.tasks.hiddenLabels',
   'notes.shownReminders',
   'notes.pushRegistered',

@@ -12,6 +12,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeIt
 Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
 
 const { mergeNote } = await import('./merge');
+const { mergeSettings, putSettings, SETTINGS } = await import('./settings.fake');
 const { ApiError } = await import('./api');
 let server; // { notes, user }
 
@@ -22,8 +23,15 @@ const TEXT = ['title', 'content', 'locked', 'encrypted'];
 const BASE = ['base_title', 'base_content', 'base_encrypted', 'sent_hashes'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
-function putNote(p) {
+function putNote({ base_settings, settings_at, ...p }) {
   const s = server.notes.get(p.id);
+  if (s && base_settings) {
+    // Settings are worked in on their own, once the text is in.
+    putNote(omit(p, SETTINGS));
+    const now = server.notes.get(p.id);
+    server.notes.set(p.id, { ...now, ...mergeSettings(now, { ...p, base_settings, settings_at }) });
+    return { ...server.notes.get(p.id) };
+  }
   const now = new Date().toISOString();
   const store = (fields) => {
     const n = omit({ ...s, updated_at: now, ...fields }, BASE);
@@ -62,6 +70,13 @@ async function device() {
   vi.resetModules();
   const rows = new Map();
   const meta = new Map();
+  const changeNotes = (ids, fn) =>
+    ids.map((id) => {
+      const next = fn(rows.get(id));
+      if (next === null) rows.delete(id);
+      else if (next) rows.set(id, next);
+      return rows.get(id);
+    });
   vi.doMock('./db', () => ({
     onExternalChange: () => {},
     derived: async (_, fn) => fn([...rows.values()]),
@@ -69,12 +84,8 @@ async function device() {
     getNote: async (id) => rows.get(id),
     putNote: async (n) => rows.set(n.id, n),
     deleteNoteLocal: async (id) => rows.delete(id),
-    changeNote: async (id, fn) => {
-      const next = fn(rows.get(id));
-      if (next === null) rows.delete(id);
-      else if (next) rows.set(id, next);
-      return rows.get(id);
-    },
+    changeNote: async (id, fn) => changeNotes([id], fn)[0],
+    changeNotes: async (ids, fn) => changeNotes(ids, fn),
     storeRemoteNotes: async (notes, prep) => notes.forEach((n) => !rows.get(n.id)?.dirty && rows.set(n.id, prep(n))),
     getMeta: async (k) => meta.get(k),
     setMeta: async (k, v) => meta.set(k, v),
@@ -87,6 +98,7 @@ async function device() {
     getToken: () => 't',
     Api: {
       putNote: async (p) => putNote(JSON.parse(JSON.stringify(p))),
+      putSettings: async (items) => putSettings(server.notes, JSON.parse(JSON.stringify(items))),
       listNotes: async () => ({ notes: [...server.notes.values()].map((n) => ({ ...n })), server_time: at(0) }),
       getNote: async (id) => ({ ...server.notes.get(id) }),
       purgeNote: async (id) => server.notes.delete(id),
@@ -105,7 +117,7 @@ async function device() {
     sync,
     lock,
     ...locked,
-    purgeNote: notes.purgeNote,
+    purgeNotes: notes.purgeNotes,
     row: () => rows.get('n'),
     read: async () => (await readText(self.row()))?.content,
     // What the open editor does with a typed text (useNoteDoc's storeText).
@@ -321,6 +333,19 @@ describe('a locked note edited on two devices', () => {
     expect(onServer()).toMatchObject({ locked: false, content: START.replace('bottom', 'bottom B') });
   });
 
+  it('counts as written in now when the words go in while it is in Trash, also if they are older than its last edit', async () => {
+    await b.edit(editB);
+    await later();
+    await a.edit(editA);
+    await a.change({ deleted: true });
+    await a.sync();
+    const { edited_at } = onServer();
+    await b.sync();
+    expect(await b.read()).toBe(both);
+    expect(onServer().deleted).toBe(true);
+    expect(onServer().edited_at > edited_at).toBe(true);
+  });
+
   it('settings changed on one and text on the other both stay', async () => {
     await b.edit(editB);
     await a.change({ color: 'red' });
@@ -328,6 +353,19 @@ describe('a locked note edited on two devices', () => {
     await a.sync();
     expect(onServer().color).toBe('red');
     expect(await a.read()).toBe(START.replace('bottom', 'bottom B'));
+  });
+
+  it('settings changed on both stay with both texts', async () => {
+    await b.edit(editB);
+    await b.change({ pinned: true, tags: ['B'] });
+    await later();
+    await a.change({ color: 'red', tags: ['A'] });
+    await a.edit(editA);
+    await a.sync();
+    const { edited_at } = a.row();
+    await b.sync();
+    expect(onServer()).toMatchObject({ color: 'red', pinned: true, tags: ['A', 'B'], edited_at });
+    expect(await b.read()).toBe(both);
   });
 
   it('an older edit of its text leaves a newer colour alone', async () => {
@@ -349,7 +387,7 @@ it('a note with words that wait for the key can be deleted forever', async () =>
   await a.sync();
   await b.sync();
   expect(b.row().unsent).toBeTruthy();
-  await b.purgeNote('n');
+  await b.purgeNotes(['n']);
   await b.sync();
   expect(onServer()).toBeUndefined();
   expect(b.row()).toBeUndefined();
@@ -392,8 +430,10 @@ describe('removing the PIN', () => {
     await expect(c.openNote('n')).rejects.toThrow('Locked');
     // Entering it once is enough for all its notes.
     expect(await c.lock.unlockOld(server.user, '1111')).toBe(true);
+    const { edited_at } = c.row();
     await c.openWaiting();
     await c.sync();
+    expect(c.row()).toMatchObject({ dirty: false, edited_at }); // nobody wrote in it
     const d = await device();
     await d.sync();
     await d.unlock('2222');

@@ -24,14 +24,36 @@ const PAGE = Math.random().toString(36).slice(2);
 const keyOf = (id) => `${DRAFT_PREFIX}${id}.${PAGE}`;
 const allKeys = (prefix = '') => Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX + prefix));
 
-/** Keeps text for the note; seen is the text it was made from, as far as this device had stored it. */
-export function writeDraft(id, { title, content }, seen) {
+function write(key, { title, content }, seen) {
   try {
-    localStorage.setItem(keyOf(id), JSON.stringify({ user: currentAccount(), title, content, seen }));
+    localStorage.setItem(key, JSON.stringify({ user: currentAccount(), title, content, seen }));
   } catch {
     /* no room: the editor says so when storing the note fails as well */
   }
 }
+/** Keeps text for the note; seen is the text it was made from, as far as this device had stored it. */
+export const writeDraft = (id, text, seen) => write(keyOf(id), text, seen);
+
+// What is being typed in a block that a module draws (a card for a board, say) is in the module's own field, and gets to
+// the note's text when it is done. While the page is out of sight, those words have a draft of their own: the page may not
+// come back (closed, reloaded, ended by the phone). If it does, they are still in their field, so only an app that starts
+// takes this draft. One that runs already (`started`) leaves it to the other page.
+const TYPING = '.typing';
+let started = false;
+const typing = new Set();
+/** fn() gives { language, was, code } of a block: its text, and that text with what is being typed in it now. Or null. */
+export function onTyping(fn) {
+  typing.add(fn);
+  return () => typing.delete(fn);
+}
+/** The page goes out of sight, with this text in the note. (A block in a list isn't found: its lines are indented.) */
+export function draftTyping(id, text) {
+  const put = (content, b) => (b ? content.replace(`${b.language}\n${b.was}\n`, () => `${b.language}\n${b.code}\n`) : content);
+  const content = [...typing].map((fn) => fn()).reduce(put, text.content);
+  if (content !== text.content) write(keyOf(id) + TYPING, { ...text, content }, text);
+}
+/** It is back, or the note was left: what was typed there is in its text by then. */
+export const dropTyping = (id) => localStorage.removeItem(keyOf(id) + TYPING);
 
 // The note's drafts as { key, raw, draft }; draft is null when it was cut off half-way or is of someone here before.
 function draftsOf(id) {
@@ -61,7 +83,7 @@ export function dropDraft(id) {
 
 /** The text of the stored note n with its drafts, if there are any, brought in: what changed on both sides is kept. */
 export function withDraft(n) {
-  const drafts = isLocked(n) ? [] : draftsOf(n.id).filter((d) => d.draft);
+  const drafts = isLocked(n) ? [] : draftsOf(n.id).filter((d) => d.draft && !(started && d.key.endsWith(TYPING)));
   taken.set(n.id, drafts);
   return drafts.reduce((text, { draft }) => mergeNote(draft.seen, text, draft), textOf(n));
 }
@@ -87,4 +109,5 @@ export async function restoreDrafts() {
     }
     drop(drafts);
   }
+  started = true;
 }

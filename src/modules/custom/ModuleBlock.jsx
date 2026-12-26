@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, Morph, transition } from '../../motion';
+import { onTyping } from '../../unsaved';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent } from './info';
 import { inertSx, joinPool } from './framePool';
@@ -167,10 +169,14 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const { language } = renderer.slot;
   const editable = !!onChange && !!renderer.info.granted?.includes('notes.write');
   const context = useMemo(() => ({ code, language, editable }), [code, language, editable]);
-  const change = useLatest(onChange);
+  const change = useLatest(editable ? onChange : null);
+  const draft = useRef({ text: '' });
+  useDraftKept(draft, change);
+  useEffect(() => onTyping(() => (draft.current.text && draft.current.whole ? { language, ...draft.current.whole } : null)), [language]);
   const ui = useMemo(
     () => ({
       ...(editable ? { update: (next, was) => change.current(next, was) } : {}),
+      draft: (text, whole) => (draft.current = { text: text.trim(), whole }),
       resize: (asked) => {
         const height = Math.min(Math.max(asked, MIN_HEIGHT), MAX_HEIGHT);
         onHeight(height);
@@ -182,6 +188,36 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, needsHello: true });
   useEffect(() => onPhase(phase), [phase, onPhase]);
   return <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />;
+}
+
+/** The frame goes with everything in it when the person leaves the note, or someone deletes the block or stops sharing it.
+ *  What was being typed there (`draft`, a ref) goes in the note like any other text; where that can't be, it can be copied.
+ *  (A layout effect: before a page that closes stores its text.) */
+function useDraftKept(draft, change) {
+  const toast = useLatest(useShell().toast);
+  useLayoutEffect(
+    () => () => {
+      const { text, whole } = draft.current;
+      if (!text || (whole && takes(change.current, whole))) return;
+      const copy = () =>
+        navigator.clipboard.writeText(text).then(
+          () => toast.current(t('Copied')),
+          () => toast.current(t("Couldn't copy")),
+        );
+      const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text;
+      toast.current(t("What you typed in the block couldn't be saved: {text}", { text: shown }), { label: t('Copy'), onClick: copy, stays: 20000 });
+    },
+    [draft, change, toast],
+  );
+}
+function takes(change, { code, was }) {
+  if (!change) return false;
+  try {
+    change(code, was);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** A line under the code: what is in the way of the drawing, and what to do about it. */
