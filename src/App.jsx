@@ -73,8 +73,9 @@ import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { useLatest } from './useLatest';
 
-// With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
-const MaybeScrollHost = ({ on, children }) => (on ? <ScrollHost>{children}</ScrollHost> : children);
+// With the navigation rail, pages scroll inside their own body; on phones the window scrolls. A page to `keep` isn't
+// built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it.
+const MaybeScrollHost = ({ on, keep, children }) => (on || keep ? <ScrollHost on={on}>{children}</ScrollHost> : children);
 
 function EditorKeyed() {
   const { id } = useParams();
@@ -396,7 +397,7 @@ function Shell({ themePref, setThemePref }) {
                       className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
                       sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
                     >
-                      <MaybeScrollHost on={rail}>
+                      <MaybeScrollHost on={rail} keep={loc.pathname.startsWith('/m/')}>
                         <PageBoundary>
                         <Routes>
                           <Route path="/note/:id" element={<Editor />} />

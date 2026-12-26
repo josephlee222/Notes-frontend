@@ -1,0 +1,32 @@
+/* The fields of a card (fields.js), and small print. */
+.named {
+  display: grid;
+  gap: 6px;
+}
+.named > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.named textarea {
+  max-height: 40vh;
+  resize: none;
+}
+.note {
+  margin: 0;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--notes-primary);
+}

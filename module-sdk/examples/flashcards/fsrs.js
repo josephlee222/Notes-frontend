@@ -1,7 +1,7 @@
 // When to ask a card again: FSRS-6 (github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm) with its default
 // weights, the schedule Anki and others use. For each card it keeps how long the memory lasts (`s`, stability: days
 // until the chance of knowing it falls to 90%) and how hard the card is (`d`, 1 to 10), and asks again about when that
-// chance is reached. New and forgotten cards first come back after minutes (the steps below), then after days.
+// chance is reached (or another one the person prefers, `keep`). New and forgotten cards first come back after minutes (the steps below), then after days.
 //
 // Pure: fsrs.test.js checks it against the numbers of ts-fsrs, the reference implementation.
 
@@ -78,8 +78,9 @@ function remember(card, g, t) {
 
 // ---- Schedule --------------------------------------------------------------------------------------------------------
 
-// (Asked when the chance of knowing it is 90%, which is what stability means.)
-const daysFor = (s) => clamp(Math.round(s), 1, MAX_DAYS);
+/** How likely people want to know a card when it comes back. 90% is what stability is measured by. */
+export const KEEP = 0.9;
+const daysFor = (s, keep) => clamp(Math.round((s * (keep ** (1 / DECAY) - 1)) / FACTOR), 1, MAX_DAYS);
 
 /** Cards learnt together would come back together for good; this moves each by a little, the same way every time. */
 function spread(days, seed, elapsed) {
@@ -95,10 +96,11 @@ function spread(days, seed, elapsed) {
 
 /**
  * What becomes of a card for each answer: [again, hard, good, easy], each { state, step, due, last, s, d, reps, lapses,
- * days }. `card` is null when it is new; `now` in seconds; `seed` (0 to 1) moves the days a little. A learning card's
- * `due` is a time, `days` later cards are due from the start of that day.
+ * days }. `card` is null when it is new; `now` in seconds; `seed` (0 to 1) moves the days a little; `keep` is the chance
+ * of knowing it to wait for: a higher one asks more often. A learning card's `due` is a time, `days` later cards are due
+ * from the start of that day.
  */
-export function outcomes(card, now, seed) {
+export function outcomes(card, now, seed, keep = KEEP) {
   const t = card ? daysBetween(card.last, now) : 0;
   const steps = card && card.state !== LEARNING ? RELEARN_STEPS : LEARN_STEPS;
   const all = [AGAIN, HARD, GOOD, EASY].map((g) => ({
@@ -107,7 +109,7 @@ export function outcomes(card, now, seed) {
     reps: (card?.reps || 0) + 1,
     lapses: (card?.lapses || 0) + (card?.state === REVIEW && g === AGAIN ? 1 : 0),
   }));
-  const days = all.map((c) => spread(daysFor(c.s), seed, t));
+  const days = all.map((c) => spread(daysFor(c.s, keep), seed, t));
   const soon = (c, secs, step) => Object.assign(c, { state: card && card.state !== LEARNING ? RELEARNING : LEARNING, step, due: now + secs, days: 0 });
   const later = (c, n) => Object.assign(c, { state: REVIEW, step: 0, due: dayStart(now, n), days: n });
 
@@ -128,4 +130,10 @@ export function outcomes(card, now, seed) {
   else later(all[2], days[2]);
   later(all[3], Math.max(days[3], all[2].days + 1));
   return all;
+}
+
+/** The memory of a card the person says they know already: well learnt, and asked once in the next one to three months to
+ *  be sure. `seed` spreads a lot of them over those months. */
+export function known(now, seed) {
+  return { state: REVIEW, step: 0, due: dayStart(now, 30 + Math.floor(seed * 60)), last: now, s: 60, d: 5, reps: 1, lapses: 0 };
 }

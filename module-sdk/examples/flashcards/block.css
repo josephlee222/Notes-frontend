@@ -9,12 +9,47 @@ ul {
   list-style: none;
 }
 li {
+  border-bottom: 1px solid var(--notes-divider);
+}
+.card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-height: 40px;
   padding: 8px 4px;
-  border-bottom: 1px solid var(--notes-divider);
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.card.alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+button.card {
+  position: relative;
+  cursor: pointer;
+  outline: none;
+}
+/* (Its ground reaches a little further out than its text.) */
+button.card::before {
+  content: '';
+  position: absolute;
+  inset: 2px -6px;
+  border-radius: 8px;
+  transition: background-color var(--notes-short) linear;
+}
+button.card:focus-visible::before {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  button.card:hover::before {
+    background: var(--notes-hover);
+  }
+}
+.card > * {
+  position: relative;
 }
 li:last-child {
   border-bottom: 0;
@@ -22,10 +57,13 @@ li:last-child {
 li.in {
   animation: rise var(--notes-medium) var(--notes-ease) both;
 }
-li .rich:first-child {
+.front {
   font-weight: 600;
 }
-li .back {
+.gaps .front {
+  font-weight: 500;
+}
+.card .back {
   color: var(--notes-text-muted);
 }
 .rich img {
@@ -56,6 +94,48 @@ li .back {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* ---- Typing a card ---- */
+.edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0 6px;
+}
+.edit .field {
+  background: var(--notes-paper);
+}
+.edit textarea {
+  max-height: 320px;
+}
+.edit-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.edit-foot .space {
+  flex: 1;
+}
+.edit-foot .icon-button {
+  margin-left: -8px;
+}
+@media (min-width: 480px) {
+  .edit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  .edit .note {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+  .edit .check,
+  .edit-foot {
+    order: 2;
+  }
+  .edit .check[hidden] + .edit-foot {
+    grid-column: 1 / -1;
+  }
+}
+
 footer {
   display: flex;
   align-items: center;
@@ -73,6 +153,10 @@ footer .button {
   min-height: 32px;
   padding: 4px 12px;
   font-size: 13px;
+}
+footer svg.icon {
+  width: 18px;
+  height: 18px;
 }
 #root > footer:first-child {
   border-top: 0;

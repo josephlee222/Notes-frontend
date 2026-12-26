@@ -67,6 +67,7 @@ textarea {
   background: var(--notes-hover);
   font-weight: 600;
   text-align: center;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -177,6 +178,11 @@ textarea.field {
   background: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
 }
+.chip.hard {
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: var(--notes-error);
+}
 
 .skeleton {
   border-radius: var(--notes-radius);
@@ -185,9 +191,10 @@ textarea.field {
   animation: shimmer 1.4s linear infinite;
 }
 
-/* Text on a card may have pictures and code. */
+/* Text on a card may have pictures and code, and go from right to left. */
 .rich {
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 .rich img {
   display: block;
@@ -220,5 +227,63 @@ textarea.field {
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
+  }
+}
+
+/* ---- A card in its dialog (cardform.js) ---- */
+.facts {
+  display: grid;
+  gap: 2px;
+}
+.facts .way svg {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.facts .hard {
+  color: var(--notes-error);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.button.act {
+  min-height: 36px;
+  padding: 6px 14px 6px 16px;
+  font-weight: 500;
+}
+.button.act svg.icon {
+  width: 18px;
+  height: 18px;
+}
+.reading {
+  display: grid;
+  gap: 4px;
+  font-size: 16px;
+}
+.reading .rich:first-child {
+  font-weight: 600;
+}
+mark {
+  border-radius: 0.2em;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+  word-break: keep-all; /* (a word that fills a gap stays in one piece) */
+}
+
+/* Contrast themes take shadows and grounds away: draw the edges instead. */
+@media (forced-colors: active) {
+  .button,
+  .field,
+  .chip,
+  .gap {
+    border: 1px solid;
+  }
+  .field:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

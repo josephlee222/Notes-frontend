@@ -23,6 +23,22 @@ export const tn = (n, one, other, vars) => fill(texts?.[other] || (n === 1 ? one
 /** "a · b", without the parts that aren't there. */
 export const list = (parts) => parts.filter(Boolean).join(' · ');
 
+/** "93%" */
+export const percent = (share) => new Intl.NumberFormat(lang, { style: 'percent' }).format(share);
+/** The app's language, for speech.js. */
+export const language = () => lang;
+/** "French": a language's name in the app's language. */
+export function languageName(code) {
+  try {
+    const name = new Intl.DisplayNames([lang], { type: 'language' }).of(code);
+    return name[0].toLocaleUpperCase(lang) + name.slice(1);
+  } catch {
+    return code;
+  }
+}
+/** A day in words: "Mon 5 Jan", or as `format` (Intl's options) says. */
+export const dayName = (at, format = { weekday: 'short', day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, format).format(new Date(at * 1000));
+
 /** "10 min", "3 days", "1.5 yrs" */
 export const amount = (n, unit) =>
   new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: unit === 'year' && n < 10 ? 1 : 0 }).format(n);

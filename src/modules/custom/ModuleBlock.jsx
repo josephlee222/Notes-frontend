@@ -45,10 +45,11 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
   const online = useOnline();
   const text = useTyped(code, open);
   const ask = missingConsent(info).length > 0;
-  const wanted = !ask && !!text.trim();
+  const [running, setRunning] = useState(false);
+  // (An empty block has nothing to draw, but one that was emptied in its drawing stays, with its way to undo that.)
+  const wanted = !ask && (!!text.trim() || running);
   const box = useRef(null);
   const [turn, setTurn] = useState(false); // the pool gave this block a frame
-  const [running, setRunning] = useState(false);
   const [state, setState] = useState({ phase: 'loading', height: null });
   const [round, setRound] = useState(0);
   const [asking, setAsking] = useState(false);
