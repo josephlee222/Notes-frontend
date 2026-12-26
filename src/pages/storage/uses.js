@@ -30,9 +30,10 @@ const placeOf = (n) => ({
   shared: !n.deleted && (!owns(n) || !!n.share_id || n.collaborator_count > 0),
 });
 
-/** Looks through the notes on this device. Resolves to { in: file id -> [note], last edited first, notes: note id -> its files, unsent: ids
+/** Looks through the notes on this device, and the files on their way into one (`waiting`, see uploads/store.js): one that
+ *  is uploaded may still wait for its note, because that is in Trash or locked. Resolves to { in: file id -> [note], last edited first, notes: note id -> its files, unsent: ids
  *  of notes with changes the server doesn't have, locked: how many are locked, closed: those that can't be read now }. */
-export async function lookThrough(notes) {
+export async function lookThrough(notes, waiting = []) {
   const found = { in: new Map(), notes: new Map(), unsent: new Set(), locked: 0, closed: 0 };
   for (const n of [...notes].sort(byEdited)) {
     const files = await filesIn(n);
@@ -44,6 +45,10 @@ export async function lookThrough(notes) {
     found.notes.set(n.id, files);
     if (n.dirty) found.unsent.add(n.id);
     for (const id of files) found.in.set(id, [...(found.in.get(id) || []), placeOf(n)]);
+  }
+  for (const { noteId, res } of waiting) {
+    const n = res && notes.find((note) => note.id === noteId);
+    for (const id of n ? idsIn(res.url) : []) if (!found.notes.get(n.id)?.has(id)) found.in.set(id, [...(found.in.get(id) || []), placeOf(n)]);
   }
   return found;
 }

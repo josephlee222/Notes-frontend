@@ -51,6 +51,14 @@ describe('where files are used', () => {
     expect(await look([n], file(1, [onServer(n)]))).toMatchObject({ places: ['history a'], state: 'unused' });
   });
 
+  it('counts an uploaded file whose note can only take it later, because that is in Trash or locked', async () => {
+    const waiting = (noteId, n) => ({ noteId, res: n && { url: `https://notes.example/uploads/${ID(n)}.png` } });
+    const notes = [note('bin', '', { deleted: true }), locked('safe', ''), note('has', pic(3))];
+    const device = await lookThrough(notes, [waiting('bin', 1), waiting('safe', 2), waiting('has', 3), waiting('gone', 4), waiting('bin')]);
+    const places = (n) => placesOf(file(n), device).map((p) => `${p.type} ${p.id}`);
+    expect([1, 2, 3, 4].map(places)).toEqual([['note bin'], ['note safe'], ['note has'], []]);
+  });
+
   it('leaves history out for a file that is in use elsewhere', async () => {
     const n = note('b', pic(1));
     expect(await look([n], file(1, [{ ...onServer(note('a')), type: 'history' }]))).toMatchObject({ places: ['note b'], state: 'used' });
