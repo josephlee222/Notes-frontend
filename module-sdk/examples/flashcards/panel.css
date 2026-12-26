@@ -1,4 +1,7 @@
 /* The side panel: the open note's cards. */
+:root {
+  --edge: 20px;
+}
 html,
 body {
   height: 100%;
@@ -23,8 +26,8 @@ body.studying,
   margin: 0;
   color: var(--notes-text-muted);
 }
-h2 {
-  margin: 24px 0 8px;
+.cards-head h2 {
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
 }
@@ -44,27 +47,25 @@ h2 {
   display: grid;
   gap: 8px;
 }
+/* (The fields say what they are for themselves.) */
+.add-card .named > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .form-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 4px;
-  cursor: pointer;
+.form-foot .check {
+  padding-left: 4px;
 }
-.check input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--notes-accent);
+.space {
+  flex: 1;
 }
-
 .offer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -93,42 +94,32 @@ h2 {
   white-space: nowrap;
 }
 
-.cards {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cards li {
+/* The list has the look of the page's, and one column. */
+.cards-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px 10px 14px;
-  border-radius: 12px;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 16px;
+}
+.cards-head .icon-button {
+  margin-right: -10px;
+}
+.search .field {
   background: var(--column);
 }
-.cards li.in {
-  animation: rise var(--notes-medium) var(--notes-ease) both;
+.cards {
+  background: none;
 }
-.sides {
-  flex: 1;
+.card-row {
+  min-height: 48px;
+  padding: 8px 12px 8px 14px;
+}
+.card-row .sides {
+  grid-template-columns: minmax(0, 1fr);
+}
+.state {
   min-width: 0;
-}
-.sides > :first-child {
-  font-weight: 600;
-}
-.sides .back {
-  color: var(--notes-text-muted);
-}
-.sides img {
-  max-height: 80px;
-  margin: 4px 0;
-}
-.both svg {
-  width: 18px;
-  height: 18px;
-  color: var(--notes-text-muted);
 }
 .skeleton.row {
   height: 44px;

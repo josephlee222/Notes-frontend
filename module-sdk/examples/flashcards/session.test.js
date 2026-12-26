@@ -85,8 +85,8 @@ describe('a sitting', () => {
     s.next(NOON + 1);
     s.answer(GOOD, NOON + 1);
     s.next(NOON + 2);
-    expect(s.undo().ask.question).toBe('w1');
-    expect(s.undo().ask.question).toBe('w0');
+    expect(s.undo().item.ask.question).toBe('w1');
+    expect(s.undo().item.ask.question).toBe('w0');
     expect(s.current.card).toBe(null);
     expect([s.canUndo, s.left, s.undo()]).toEqual([false, 3, null]);
     expect(play(createSession(gather([deck('d', words(3))], { now: NOON })))).toHaveLength(6);
@@ -119,5 +119,66 @@ describe('practice', () => {
     expect(asked.filter((q) => q === 'w3')).toHaveLength(3);
     expect(asked).toHaveLength(10);
     expect(s.summary).toEqual({ answers: 10, cards: 8, right: 7 });
+  });
+});
+
+describe('a deck’s own ways', () => {
+  it('limit its new cards, and may mix them', () => {
+    const [a, b] = [{ ...deck('a', words(10, 'a')), fresh: 2 }, deck('b', words(10, 'b'))];
+    expect(gather([a, b], { now: NOON, fresh: 7 }).main.map((i) => i.ask.question)).toEqual(['a0', 'b0', 'a1', 'b1', 'b2', 'b3', 'b4']);
+    expect(gather([{ ...a, fresh: 0 }], { now: NOON }).main).toEqual([]);
+    const mixed = (now) => gather([{ ...b, mixed: true }], { now, fresh: 10 }).main.map((i) => i.ask.question);
+    expect(mixed(NOON)).not.toEqual(words(10, 'b'));
+    expect(mixed(NOON).slice().sort()).toEqual(words(10, 'b'));
+    expect(mixed(NOON)).toEqual(mixed(NOON + 3 * DAY));
+  });
+  it('keep to the share to remember', () => {
+    const days = (keep) => {
+      const s = createSession({ ...gather([deck('d', ['a'], { cards: { a: due(20) } })], { now: NOON }), keep });
+      s.next(NOON);
+      return s.outcomes(NOON)[GOOD - 1].days;
+    };
+    expect(days(0.95)).toBeLessThan(days(0.9));
+    expect(days(0.9)).toBeLessThan(days(0.8));
+    expect(days(undefined)).toBe(days(0.9));
+  });
+});
+
+describe('cards that change during a sitting', () => {
+  const start = () => {
+    const s = createSession(gather([deck('d', ['a', 'b', 'c'])], { now: NOON }));
+    s.next(NOON);
+    return s;
+  };
+  it('are left out from then on', () => {
+    const s = start();
+    s.answer(GOOD, NOON); // a waits for its second time
+    s.next(NOON + 1);
+    s.change((i) => (['a', 'b'].includes(i.ask.question) ? null : i.ask));
+    expect([s.current, s.total, s.left, s.canUndo]).toEqual([null, 1, 1, false]);
+    expect(play(s)).toEqual(['c', 'c']);
+    expect(s.summary).toMatchObject({ cards: 1, right: 1 });
+  });
+  it('are asked in their new words, with what was learnt', () => {
+    const s = start();
+    s.answer(AGAIN, NOON);
+    s.next(NOON + 1);
+    const [now] = asks([{ front: 'A', back: 'a!' }]);
+    s.change((i) => (i.ask.question === 'a' ? now : i.ask));
+    expect([s.current.ask.question, s.total]).toEqual(['b', 3]);
+    expect(play(s, () => GOOD, 90)).toContain('A');
+    expect(s.summary).toMatchObject({ cards: 3, right: 2 });
+  });
+  it('can still be taken back when they are there', () => {
+    const s = start();
+    s.answer(GOOD, NOON);
+    s.next(NOON + 1);
+    s.change((i) => (i.ask.question === 'c' ? null : i.ask));
+    expect(s.undo().item.ask.question).toBe('a');
+    expect([s.total, s.left]).toEqual([2, 2]);
+    s.answer(EASY, NOON + 2);
+    const [now] = asks([{ front: 'A', back: 'a!' }]);
+    s.change((i) => (i.ask.question === 'a' ? now : i.ask));
+    expect(s.undo().item.ask).toBe(now);
   });
 });

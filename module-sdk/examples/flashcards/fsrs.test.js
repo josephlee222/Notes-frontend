@@ -115,3 +115,12 @@ describe('days', () => {
     expect(new Date(dayStart(at(2026, 2, 28, 12), 1) * 1000).getHours()).toBe(4);
   });
 });
+
+describe('another share to remember', () => {
+  // ts-fsrs 5.4.2 with request_retention 0.8, 0.85, 0.95 and 0.97, for a card of this stability.
+  it('gives the days of the reference implementation', () => {
+    const card = { state: REVIEW, step: 0, due: 0, last: noon(1), s: 10, d: 5, reps: 3, lapses: 0 };
+    const days = (keep) => outcomes(card, noon(11), undefined, keep).slice(1).map((c) => c.days);
+    expect({ 80: days(0.8), 85: days(0.85), 95: days(0.95), 97: days(0.97) }).toEqual({ 80: [77, 106, 170], 85: [44, 61, 98], 95: [9, 13, 21], 97: [5, 7, 11] });
+  });
+});

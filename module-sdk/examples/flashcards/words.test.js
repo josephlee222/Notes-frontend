@@ -13,7 +13,7 @@ const used = new Set(
     ...[...text.matchAll(new RegExp(`\\btn\\([^'"]+?, (?:${STRING}), (${STRING})`, 'g'))].map((m) => read(m[1])),
   ]),
 );
-const names = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const names = (text) => [...text.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g)].map((m) => m[1]).sort();
 
 describe('the texts', () => {
   it('are found in the code', () => {

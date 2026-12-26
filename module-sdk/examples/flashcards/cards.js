@@ -2,9 +2,13 @@
 //
 //   bonjour :: hello          a card: the front, then the back
 //   le chat ::: the cat       two cards: asked both ways
+//   {{Paris}} is in {{France}}   a sentence with gaps: one card for each, asked with that part missing.
+//                             {{Paris|city}} shows a hint in the gap, and what comes after :: shows with the answer
 //   Q: What is a haiku?       a card over several lines, up to the next empty line or Q:
 //   A: A poem of three lines:
 //   5, 7 and 5 syllables
+//
+// A block belongs to the heading above it: headings are the topics of a deck.
 //
 // Nothing here touches the page or the network, so it is tested on its own (cards.test.js).
 
@@ -17,55 +21,75 @@ const QUESTION = /^(?:Q|問|问)\s*[:：](?![:：])\s*(.*)$/i;
 const ANSWER = /^(?:A|答)\s*[:：](?![:：])\s*(.*)$/i;
 const BULLET = /^[-*+•]\s+/;
 const FENCE = /^\s*(?:`{3,}|~{3,}(?!~))[^\s`]*\s*$/;
+/** A gap: {{what is missing}} or {{what is missing|hint}}. */
+export const GAP = /\{\{([^{}|]*[^{}|\s][^{}|]*)(?:\|([^{}]*))?\}\}/;
+const GAPS = new RegExp(GAP, 'g');
+/** Whether a front is a sentence with gaps. With a back it needs words around them: "{{x}} :: what it does" asks for the
+ *  back, like any other card. */
+export const hasGaps = (front, back = '') => GAP.test(front) && (!back || /[\p{L}\p{N}]/u.test(front.replace(/(`+).*?\1/g, '').replace(GAPS, '')) && GAP.test(front.replace(/(`+).*?\1/g, '')));
+// Anki writes them as {{c1::what is missing::hint}}.
+const ANKI = /\{\{c\d+::((?:(?!::|\}\}).)+)(?:::((?:(?!\}\}).)*))?\}\}/g;
+const fromAnki = (line) => (line.includes('{{c') ? line.replace(ANKI, (_, text, hint) => `{{${text.replace(/[{}|]/g, ' ').trim()}${hint ? `|${hint.replace(/[{}]/g, ' ').trim()}` : ''}}}`) : line);
 
+const SPACED = /^(.*?\S)\s+(:::?|：：：?)\s+(\S.*)$/;
 /** [front, back, both] of a "front :: back" line, or null. A separator with spaces around it wins, so code like
  *  std::vector can be on a card. `strict`: no other will do, for text outside a block. */
 function split(line, strict = false) {
-  const m = /^(.*?\S)\s+(:::?|：：：?)\s+(\S.*)$/.exec(line) || (strict ? /^(.*?[^\s:：])\s*(：：：?)\s*([^\s:：].*)$/ : /^(.*?[^\s:：])\s*(:::?|：：：?)\s*([^\s:：].*)$/).exec(line);
+  const m = SPACED.exec(line) || (strict ? /^(.*?[^\s:：])\s*(：：：?)\s*([^\s:：].*)$/ : /^(.*?[^\s:：])\s*(:::?|：：：?)\s*([^\s:：].*)$/).exec(line);
   return m ? [m[1].trim(), m[3].trim(), m[2].length === 3] : null;
 }
 
 /** Going through lines: whether the text after this one still belongs to a Q:/A: card. */
 const inLong = (open, line) => !!line.trim() && (open || QUESTION.test(line.trim().replace(BULLET, '')));
 
-/** The cards in a block's text: { cards: [{ front, back, both }], odd: [lines that aren't cards] }. */
+/** The cards in a block's text: { cards: [{ front, back, both, gaps? }], odd: [lines that aren't cards] }. A sentence
+ *  with gaps is a card with `gaps: true`: its text is in `front`, and `back` is what shows with the answer, or ''. */
 export function parse(code, strict = false) {
+  const { cards, odd } = scan(code, strict);
+  return { cards: cards.map(({ from: _from, to: _to, ...card }) => card), odd };
+}
+
+/** The same, each card with its lines in the block: from, and to (the line after it). */
+function scan(code, strict = false) {
   const cards = [];
   const odd = [];
-  let open = null; // a Q:/A: card being read: { q: [], a: null | [] , raw: [] }
-  const close = () => {
+  let open = null; // a Q:/A: card being read: { q: [], a: null | [], raw: [], from }
+  const close = (to) => {
     if (!open) return;
     const front = open.q.join('\n').trim();
     const back = (open.a || []).join('\n').trim();
-    if (front && back) cards.push({ front, back, both: false });
+    if (front && back) cards.push({ front, back, both: false, from: open.from, to });
     else odd.push(...open.raw);
     open = null;
   };
-  for (const raw of code.split(/\r?\n/)) {
+  const lines = code.split(/\r?\n/);
+  lines.forEach((raw, i) => {
     const line = raw.trim();
-    if (!line) {
-      close();
-      continue;
-    }
+    if (!line) return close(i);
     const text = line.replace(BULLET, '');
     const q = QUESTION.exec(text);
     if (q) {
-      close();
-      open = { q: [q[1]], a: null, raw: [line] };
-      continue;
+      close(i);
+      open = { q: [q[1]], a: null, raw: [line], from: i };
+      return undefined;
     }
     if (open) {
       const a = !open.a && ANSWER.exec(text);
       open.raw.push(line);
       if (a) open.a = [a[1]];
       else (open.a || open.q).push(line);
-      continue;
+      return undefined;
     }
+    const at = { from: i, to: i + 1 };
+    const sentence = strict ? '' : fromAnki(text);
+    const [front, back] = SPACED.test(sentence) ? split(sentence) : [sentence, ''];
+    if (hasGaps(front, back)) return void cards.push({ front, back, both: false, gaps: true, ...at });
     const pair = split(text, strict) || (text !== line && split(line, strict)); // ("- :: minus")
-    if (pair) cards.push({ front: pair[0], back: pair[1], both: pair[2] });
+    if (pair) cards.push({ front: pair[0], back: pair[1], both: pair[2], ...at });
     else odd.push(line);
-  }
-  close();
+    return undefined;
+  });
+  close(lines.length);
   return { cards, odd };
 }
 
@@ -107,11 +131,37 @@ function inner(lines, { from, to, quote }) {
   return quote ? own.map((l) => l.replace(new RegExp(`^(?:\\s*>){1,${quote}} ?`), '')) : own;
 }
 
-/** The cards written in a note, as parse() gives them. */
+const HEADING = /^ {0,3}#{1,6}\s+(\S.*)$/;
+/** A heading's words, without the marks around them. */
+const wordsOf = (heading) => heading.replace(/\s+#+\s*$/, '').replace(/!?\[([^\]]*)\]\([^()]*\)/g, '$1').replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2').trim();
+
+/** The cards written in a note, as parse() gives them, each with its `topic`: the heading above its block, or null. */
 export function cardsIn(content) {
   const lines = linesOf(content);
-  const found = fences(lines).filter((f) => f.language === LANGUAGE).map((f) => parse(inner(lines, f).join('\n')));
-  return found.flatMap((f) => f.cards);
+  const all = fences(lines);
+  return all
+    .filter((f) => f.language === LANGUAGE)
+    .flatMap((f) => {
+      const topic = topicAt(lines, all, f);
+      return parse(inner(lines, f).join('\n')).cards.map((card) => ({ ...card, topic }));
+    });
+}
+
+/** The heading above a block. */
+function topicAt(lines, all, block) {
+  // (Not in code: a "# comment" there isn't one.)
+  const inCode = (i) => all.some((f) => i >= f.from && i <= f.to && f !== block);
+  for (let i = block.from - 1; i >= 0; i--) {
+    const heading = HEADING.exec(lines[i])?.[1];
+    if (heading && !inCode(i)) return wordsOf(heading) || null;
+  }
+  return null;
+}
+
+/** The topics of a list of cards, in their order; [] when they are all one. */
+export function topicsOf(cards) {
+  const all = [...new Set(cards.map((c) => c.topic ?? null))];
+  return all.length > 1 ? all : [];
 }
 
 // ---- What is asked ---------------------------------------------------------------------------------------------------
@@ -132,20 +182,31 @@ export function hash(text) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(8, '0').slice(-8);
 }
 
+/** Which way round a deck asks its cards: as they are written, both ways, or only the back first. */
+export const WAYS = ['written', 'both', 'back'];
+
+/** A sentence with only the gap at `place` left in it, as `keep` writes that one. */
+function gapAt(text, place, keep) {
+  let i = 0;
+  return text.replace(GAPS, (_, words, hint) => (i++ === place ? keep(words.trim(), hint?.trim()) : words.trim()));
+}
+
 /**
- * Everything a list of cards asks: [{ id, plain, sum, pair, question, answer, reverse }]. A card asked both ways
- * gives two. `id` comes from the question, so changing an answer (or moving the card) keeps what was learnt; `sum` comes
- * from the answer, so a card whose question was corrected is found again (decks.js). `pair` is the card both ways share.
- * Two cards with one question (bank: money, bank: river) are told apart by their answers: the first has the `plain`
- * id, of the question alone, the others `plain.sum`.
+ * Everything a list of cards asks: [{ id, plain, sum, pair, question, answer, reverse, want?, extra? }]. A card asked both
+ * ways gives two, a sentence one for each gap: its question has {{}} (or {{|hint}}) where the gap is, its answer has the
+ * words there in {{}}, `want` is those words, and `extra` what shows with the answer. `id` comes from the question, so changing an answer (or moving the
+ * card) keeps what was learnt; `sum` comes from the answer, so a card whose question was corrected is found again
+ * (decks.js). `pair` is the card's place in the list, which both its ways share. Two cards with one question (bank:
+ * money, bank: river) are told apart by their answers: the first has the `plain` id, of the question alone, the others
+ * `plain.sum`.
  */
-export function asks(cards) {
+export function asks(cards, way = 'written') {
   const out = [];
   const ids = new Set();
   const seen = new Set();
-  const add = (question, answer, reverse, pair) => {
-    const q = normal(question);
-    const a = normal(answer);
+  const add = (question, answer, reverse, pair, gap = null) => {
+    const q = normal(gap ? gap.plain : question);
+    const a = normal(gap ? gap.want : answer);
     const same = `${reverse}\n${q}\n${a}`;
     if (seen.has(same)) return; // written twice
     seen.add(same);
@@ -154,11 +215,18 @@ export function asks(cards) {
     const id = ids.has(plain) ? `${plain}.${sum}` : plain;
     if (ids.has(id)) return;
     ids.add(id);
-    out.push({ id, plain, sum, pair, question, answer, reverse });
+    out.push({ id, plain, sum, pair, question, answer, reverse, ...(gap && { want: gap.want }), ...(gap?.extra && { extra: gap.extra }) });
   };
-  cards.forEach((c, i) => add(c.front, c.back, false, i));
+  cards.forEach((c, i) => {
+    if (!c.gaps) return way !== 'back' && add(c.front, c.back, false, i);
+    [...c.front.matchAll(GAPS)].forEach(([, words], place) => {
+      const question = gapAt(c.front, place, (_, hint) => (hint ? `{{|${hint}}}` : '{{}}'));
+      add(question, gapAt(c.front, place, (text) => `{{${text}}}`), false, i, { plain: gapAt(c.front, place, () => '{{}}'), want: words.trim(), extra: c.back });
+    });
+    return undefined;
+  });
   // Backwards after all the forwards: people first learn to recognise a word, then to come up with it.
-  cards.forEach((c, i) => c.both && add(c.back, c.front, true, i));
+  cards.forEach((c, i) => !c.gaps && (c.both || way !== 'written') && add(c.back, c.front, true, i));
   return out;
 }
 
@@ -173,7 +241,14 @@ export function scriptOf(cards) {
 // ---- Writing cards ---------------------------------------------------------------------------------------------------
 
 /** A card as text for a block. */
-export function toText({ front, back, both }) {
+export function toText({ front, back = '', both, gaps }) {
+  if (gaps) {
+    const line = front.replace(/\s+/g, ' ').trim();
+    // (What would make it something else than a sentence with gaps goes.)
+    const safe = QUESTION.test(line.replace(BULLET, '')) || SPACED.test(line) ? line.replace(/\s+(?:：|:){2,3}\s+/g, ': ').replace(QUESTION, '$1') : line;
+    const more = back.trim().replace(/\s*\n\s*/g, '<br>');
+    return `${BULLET.test(safe) ? '- ' : ''}${safe}${more && ` :: ${more}`}`;
+  }
   const f = front.trim();
   const b = back.trim();
   const line = `${f} ${both ? ':::' : '::'} ${b}`;
@@ -186,27 +261,74 @@ export function toText({ front, back, both }) {
   return both ? `${long(f, b)}\n${long(b, f)}` : long(f, b);
 }
 
-/** The note's text with cards added: at the end of its last flashcards block, or in a new block at the end. */
-export function addCards(content, cards) {
+/** A block's text with cards added at its end. */
+export function addIn(code, cards) {
+  const own = code.split(/\r?\n/);
+  while (own.length && !own.at(-1).trim()) own.pop();
+  // After a Q:/A: card comes an empty line, or what follows would be part of its answer.
+  if (own.reduce(inLong, false)) own.push('');
+  return [...own, cards.map(toText).join('\n').trimEnd()].join('\n');
+}
+
+/** The note's text with cards added: at the end of its last flashcards block (of a `topic`, as cardsIn() names it, if that
+ *  is still there), or in a new block at the end. */
+export function addCards(content, cards, topic) {
   const text = cards.map(toText).join('\n').trimEnd();
   if (!text) return content || '';
   const lines = linesOf(content);
   const all = fences(lines);
-  const last = all.filter((f) => f.language === LANGUAGE).at(-1);
+  const blocks = all.filter((f) => f.language === LANGUAGE);
+  const last = (topic !== undefined && blocks.filter((f) => topicAt(lines, all, f) === topic).at(-1)) || blocks.at(-1);
   if (!last) {
     // (Code nobody closed goes on to the end of the note: close it, or the cards would be part of it.)
     const open = all.at(-1);
     const before = (content || '').trimEnd() + (open?.to === lines.length ? `\n${open.lead}${open.mark}` : '');
     return `${before}${before ? '\n\n' : ''}\`\`\`${LANGUAGE}\n${text}\n\`\`\`\n`;
   }
-  const own = inner(lines, last);
-  while (own.length && !own.at(-1).trim()) own.pop();
-  const at = last.from + 1 + own.length;
-  const add = text.split('\n').map((l) => (last.lead + l).trimEnd());
-  // After a Q:/A: card comes an empty line, or what follows would be part of its answer.
-  if (own.reduce(inLong, false)) add.unshift(last.lead.trimEnd());
-  if (!last.closed) add.push(last.lead + last.mark);
-  return [...lines.slice(0, at), ...add, ...lines.slice(last.to)].join('\n');
+  const code = addIn(inner(lines, last).join('\n'), cards);
+  const own = code.split('\n').map((l) => (last.lead + l).trimEnd());
+  if (!last.closed) own.push(last.lead + last.mark);
+  return [...lines.slice(0, last.from + 1), ...own, ...lines.slice(last.to)].join('\n');
+}
+
+/** Whether two cards say the same. */
+export const sameCard = (a, b) => a.front === b.front && a.back === b.back && !!a.both === !!b.both && !!a.gaps === !!b.gaps;
+
+/** A block's text with `card` written as `next`, or without it when that is null. A card written twice becomes one. */
+export function editIn(code, card, next) {
+  const lines = code.split(/\r?\n/);
+  const found = scan(code).cards.filter((c) => sameCard(c, card));
+  // (From the last one up, so the line numbers of the others stay right.)
+  found.reverse().forEach(({ from, to }, i) => {
+    const add = [];
+    if (next && i === found.length - 1) {
+      const text = toText(next).trimEnd().split('\n');
+      // Its bullet and its place in the line stay, if it is still one line that says the same with them.
+      const lead = /^\s*(?:[-*+•]\s+)?/.exec(lines[from])[0];
+      const [kept] = text.length === 1 ? parse(lead + text[0]).cards : [];
+      add.push(...(kept && sameCard(kept, parse(text[0]).cards[0] || {}) ? [lead + text[0]] : text));
+      // An empty line where a longer card would go on into it, or it into the next.
+      if (lines.slice(0, from).reduce(inLong, false) && !QUESTION.test(add[0].trim().replace(BULLET, ''))) add.unshift('');
+      if (add.reduce(inLong, false) && lines[to]?.trim() && !QUESTION.test(lines[to].trim().replace(BULLET, ''))) add.push('');
+    }
+    lines.splice(from, to - from, ...add);
+  });
+  return lines.join('\n');
+}
+
+/** The note's text with `card` written as `next`, or without it when that is null, in all its flashcards blocks. */
+export function editCard(content, card, next) {
+  let lines = linesOf(content);
+  let left = next;
+  for (const f of fences(lines).filter((x) => x.language === LANGUAGE).reverse()) {
+    const code = inner(lines, f).join('\n');
+    if (!scan(code).cards.some((c) => sameCard(c, card))) continue;
+    // (In more than one block: it stays in the last.)
+    const now = editIn(code, card, left);
+    left = null;
+    lines = [...lines.slice(0, f.from + 1), ...(now || !code ? now.split('\n').map((l) => (f.lead + l).trimEnd()) : []), ...lines.slice(f.to)];
+  }
+  return lines.join('\n');
 }
 
 /** The text of a new note with what fromText() read. Lines that aren't cards yet go along: they are the person's text,
@@ -279,9 +401,12 @@ export function fromText(text) {
     open = inLong(open, line);
     if (open) return line;
     const cells = line.split('\t').map((c) => c.trim()).filter(Boolean);
-    if (cells.length > 1) return toText({ front: cells[0], back: cells[1], both: false });
+    if (cells.length > 1) {
+      const front = fromAnki(cells[0]);
+      return toText({ front, back: cells[1], both: false, gaps: hasGaps(front, cells[1]) });
+    }
     const t = line.trim().replace(BULLET, '');
-    const pair = !split(t) && halves(t);
+    const pair = !split(t) && !GAP.test(fromAnki(t)) && halves(t);
     return pair ? toText({ front: pair[0], back: pair[1], both: false }) : line;
   });
   return parse(rows.join('\n'));

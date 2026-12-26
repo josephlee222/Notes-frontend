@@ -1,0 +1,164 @@
+/* The cards of a deck as a list (cardlist.js), with its search and filters. */
+.search {
+  position: relative;
+}
+.search .icon {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  width: 22px;
+  height: 22px;
+  color: var(--notes-text-muted);
+  pointer-events: none;
+}
+.search .field {
+  padding-left: 42px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.filters {
+  display: flex;
+  gap: 8px;
+  /* (Up to the edge of the window, so it looks like it goes on.) */
+  margin: 4px calc(var(--edge, 16px) * -1) 0;
+  padding: 8px var(--edge, 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.filters[hidden],
+.search[hidden] {
+  display: none;
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
+.filter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+.filter span {
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.filter[aria-pressed='true'] {
+  background: var(--notes-primary-container);
+  box-shadow: none;
+  color: var(--notes-on-primary-container);
+}
+.filter[aria-pressed='true'] span {
+  color: inherit;
+  opacity: 0.8;
+}
+@media (hover: hover) {
+  .filter:hover:not([aria-pressed='true']) {
+    background: var(--notes-hover);
+  }
+}
+
+.cards {
+  margin: 4px 0 0;
+  padding: 0;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  list-style: none;
+  overflow: hidden;
+}
+.cards li + li {
+  border-top: 1px solid var(--notes-divider);
+}
+.cards .off .sides {
+  opacity: 0.5;
+}
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px 10px 18px;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+.card-row:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--notes-radius);
+}
+@media (hover: hover) {
+  .card-row:hover {
+    background: var(--notes-hover);
+  }
+}
+.card-row .sides {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 2px 16px;
+  min-width: 0;
+}
+.card-row .front {
+  font-weight: 600;
+}
+.card-row .front:only-child {
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+.card-row .back {
+  color: var(--notes-text-muted);
+}
+.card-row .rich img {
+  max-height: 80px;
+  margin: 4px 0;
+}
+.state {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 84px;
+}
+.both svg {
+  width: 18px;
+  height: 18px;
+  color: var(--notes-text-muted);
+}
+.cards li.in {
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.cards:empty,
+.none:empty {
+  display: none;
+}
+.end {
+  height: 1px;
+}
+.none {
+  margin: 24px 8px;
+  color: var(--notes-text-muted);
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .card-row .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .state {
+    min-width: 0;
+  }
+}

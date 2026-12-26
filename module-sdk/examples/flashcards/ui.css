@@ -1,0 +1,303 @@
+/* Menus, dialogs and the message at the bottom (ui.js). */
+:root {
+  --shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.scrim.dim {
+  background: rgba(0, 0, 0, 0.4);
+}
+.menu {
+  position: fixed;
+  z-index: 21;
+  min-width: 216px;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider), var(--shadow);
+}
+.menu.sheet {
+  inset: auto 0 0;
+  max-width: none;
+  max-height: 80vh;
+  max-height: 80dvh;
+  padding: 8px 8px max(12px, env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+}
+.menu.sheet::before {
+  content: '';
+  display: block;
+  width: 32px;
+  height: 4px;
+  margin: 4px auto 8px;
+  border-radius: 2px;
+  background: var(--notes-divider);
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+.menu.sheet button {
+  min-height: 48px;
+}
+.menu button .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--notes-text-muted);
+}
+.menu .label {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.menu .hint {
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .menu button:hover:not(:disabled) {
+    background: var(--notes-hover);
+  }
+}
+.menu button:focus-visible {
+  outline: none;
+  background: var(--notes-hover);
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.menu .danger,
+.menu .danger .icon {
+  color: var(--notes-error);
+}
+.menu hr {
+  margin: 6px 8px;
+  border: 0;
+  border-top: 1px solid var(--notes-divider);
+}
+.menu .title {
+  margin: 0;
+  padding: 4px 12px 8px;
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Dialogs ---- */
+dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--notes-paper);
+  color: var(--notes-text);
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+}
+dialog.wide {
+  width: min(560px, calc(100vw - 24px));
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+  animation: fade var(--notes-short, 200ms) linear; /* (the fallback is for browsers whose backdrop takes no variables) */
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 24px 24px 16px;
+}
+dialog h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-right: -8px;
+}
+.dialog-body .field {
+  background: var(--column);
+}
+/* ---- Settings ---- */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+}
+.setting + .setting,
+.setting + div > .setting:first-child,
+.setting + div > .note:first-child {
+  margin-top: 8px;
+}
+.setting-text {
+  min-width: 0;
+}
+.setting small,
+.options small {
+  display: block;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.select {
+  position: relative;
+  flex: none;
+  max-width: 55%;
+}
+.select select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 34px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--notes-hover);
+  color: var(--notes-text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.select .icon {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.select option {
+  background: var(--notes-paper);
+  color: var(--notes-text);
+}
+.options {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0 -8px;
+  padding: 0;
+  border: 0;
+}
+.options legend {
+  margin-bottom: 6px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+.options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--notes-primary);
+}
+@media (hover: hover) {
+  .options label:hover {
+    background: var(--notes-hover);
+  }
+}
+.options label:has(:checked) {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.options label:has(:checked) small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* ---- The message at the bottom ---- */
+.snack {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translate(-50%, 0);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 48px;
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: #322f28;
+  color: #f6f0e4;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+[data-theme='dark'] .snack {
+  background: #e8e4dc;
+  color: #1d1b16;
+}
+.snack button {
+  flex: none;
+  min-height: 36px;
+  margin-right: -8px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: #ffd75e;
+  font-weight: 600;
+  cursor: pointer;
+}
+[data-theme='dark'] .snack button {
+  color: #6b4700;
+}
+.snack button:focus-visible {
+  outline: 2px solid currentColor;
+}
+/* (Above the buttons that answer.) */
+.studying .snack {
+  bottom: 100px;
+}

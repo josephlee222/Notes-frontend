@@ -1,4 +1,4 @@
-/* The Flashcards page: today, and the decks. */
+/* The Flashcards page: what its views share, and the first one (home.js). deck.css and stats.css have the others. */
 html,
 body.page {
   height: 100%;
@@ -9,12 +9,45 @@ body.page {
   margin: 0 auto;
   padding: 8px 16px 32px;
 }
-#root > div:empty {
+.notice:empty,
+.view > div:empty {
   display: none;
 }
-#root > div > .unsaved {
+.notice .unsaved {
   margin: 0 0 12px;
   animation: none;
+}
+
+/* The heading of a deck and of the statistics. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  margin: 0 -8px 8px;
+}
+.head-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+.head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline: none;
+}
+.head p {
+  margin: 0;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A sitting takes the window as it is, without scrolling the page. */
 body.studying,
@@ -60,6 +93,20 @@ body.studying,
 }
 .week {
   flex: none;
+  display: grid;
+  gap: 6px;
+  margin: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+@media (hover: hover) {
+  .week:hover {
+    background: var(--notes-hover);
+  }
 }
 .week-days {
   display: flex;
@@ -85,8 +132,8 @@ body.studying,
   background: none;
   box-shadow: inset 0 0 0 2px var(--notes-divider);
 }
-.today .week p {
-  margin-top: 6px;
+.week-text {
+  color: var(--notes-text-muted);
   font-size: 12px;
   text-align: center;
 }
@@ -94,9 +141,12 @@ body.studying,
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 4px;
   margin: 24px 0 12px;
   min-height: 40px;
+}
+.toolbar .button {
+  margin-left: 4px;
 }
 .toolbar h2 {
   flex: 1;
@@ -104,43 +154,6 @@ body.studying,
   font-size: 18px;
   font-weight: 600;
 }
-.limit {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 16px 8px 0;
-  color: var(--notes-text-muted);
-  font-size: 13px;
-}
-.select {
-  position: relative;
-}
-.select select {
-  appearance: none;
-  -webkit-appearance: none;
-  min-height: 40px;
-  padding: 0 34px 0 14px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--notes-hover);
-  color: var(--notes-text);
-  font-weight: 500;
-  cursor: pointer;
-}
-.select .icon {
-  position: absolute;
-  top: 10px;
-  right: 8px;
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
-}
-.select option {
-  background: var(--notes-paper);
-  color: var(--notes-text);
-}
-
 .decks {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
@@ -164,36 +177,68 @@ body.studying,
 .deck-skeleton {
   height: 146px;
 }
-.deck-head {
+.deck {
+  position: relative;
+  transition: box-shadow var(--notes-short) linear;
+}
+.deck h3 {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-right: -10px;
-}
-.deck h3 {
-  flex: 1;
-  min-width: 0;
+  min-height: 44px;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .deck h3.untitled {
   color: var(--notes-text-muted);
 }
-.deck-head .icon {
+.deck h3 .icon {
+  flex: none;
   width: 20px;
   height: 20px;
+  margin-right: -4px;
+  color: var(--notes-text-muted);
+}
+/* The deck's name is a button as large as its card. */
+.cover {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--notes-radius);
+}
+.cover:focus-visible {
+  outline: none;
+}
+.cover:focus-visible::after {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .cover:hover::after {
+    background: var(--notes-hover);
+  }
+}
+.deck-foot .button {
+  position: relative; /* (above the cover) */
 }
 .deck-text {
   margin: 0;
   color: var(--notes-text-muted);
   font-size: 13px;
-}
-.deck-text code {
-  font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .meter {
   display: flex;
@@ -261,7 +306,7 @@ body.studying,
   overflow-x: auto;
 }
 
-.new-deck {
+.cards-form {
   margin: 16px 0;
   padding: 16px;
   border-radius: var(--notes-radius);
@@ -269,7 +314,7 @@ body.studying,
   box-shadow: 0 0 0 1px var(--notes-divider);
   animation: rise var(--notes-medium) var(--notes-ease) both;
 }
-.new-deck fieldset {
+.cards-form fieldset {
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -284,8 +329,13 @@ body.studying,
 }
 .form-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+.form-foot .file {
+  margin: 0 auto 0 -8px;
+  padding-inline: 16px;
 }
 
 .skeleton.line {
@@ -314,6 +364,9 @@ body.studying,
 }
 
 @media (max-width: 599px) {
+  :root {
+    --edge: 12px;
+  }
   #root {
     padding: 4px 12px 24px;
   }
@@ -328,6 +381,9 @@ body.studying,
   }
   .week {
     flex: 1 1 100%;
+  }
+  .toolbar h2 {
+    margin-left: 4px;
   }
   .week-days {
     justify-content: space-between;
