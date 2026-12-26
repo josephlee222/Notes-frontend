@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -210,7 +212,9 @@ export default defineConfig({
         ],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
-        importScripts: ['/push-sw.js'],
+        // With its content in the address: browsers and Cloudflare keep the file for weeks, and an update would
+        // install with the old one.
+        importScripts: [`/push-sw.js?${createHash('sha256').update(readFileSync(new URL('./public/push-sw.js', import.meta.url))).digest('hex').slice(0, 8)}`],
         navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/share-target/, /^\/oauth\//],
         runtimeCaching: [
           {
