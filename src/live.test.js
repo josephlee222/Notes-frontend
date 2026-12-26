@@ -398,6 +398,23 @@ describe('a session', () => {
     expect(a.ended).toEqual({ text: { title: 'Trip', content: 'one sent unsent\n\ntwo more' }, base: { title: 'Trip', content: 'one sent\n\ntwo more' } });
   });
 
+  it('says when there is something of one\'s own to take back or bring back', async () => {
+    const [a, b] = enter('one\n\ntwo', 3, 8);
+    const said = [];
+    a.s.opts.onHistory = (now) => said.push(`${now.undo ? 'undo' : ''}${now.redo ? 'redo' : ''}`);
+    await settle();
+    b.edit(8, 8, ' theirs');
+    await settle();
+    expect(said.filter(Boolean)).toEqual([]);
+    a.edit(3, 3, ' mine');
+    await settle();
+    expect(said.at(-1)).toBe('undo');
+    expect(a.s.undo().content).toBe('one\n\ntwo theirs');
+    expect(said.at(-1)).toBe('redo');
+    a.s.undo(true);
+    expect(said.at(-1)).toBe('undo');
+  });
+
   it('covers the note until its last words are sent, and lets go when they cannot be', async () => {
     const [a] = enter('one', 3);
     expect(liveCovers('n1')).toBe(false);
