@@ -19,10 +19,12 @@ export function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** A name as it can stand in a note's text. */
+export const fileName = (name) => name.replace(/[[\]\s]+/g, ' ').trim() || t('file', { ctx: 'name' });
+
 // Markdown for an uploaded attachment: [📎 name](url "attachment 1.2 MB")
 export function attachmentMarkdown(res, file) {
-  const name = (res.original_name || file?.name || t('file', { ctx: 'name' })).replace(/[[\]\n]/g, ' ');
-  return `[📎 ${name}](${res.url} "attachment ${formatSize(res.size)}")`;
+  return `[📎 ${fileName(res.original_name || file?.name || '')}](${res.url} "attachment ${formatSize(res.size)}")`;
 }
 
 export const extOf = (href) => (UPLOAD.exec(href || '') || [])[1] || '';

@@ -8,7 +8,7 @@ import { openNote } from '../../lockedNotes';
 import { isLocked, keepUnsent, readText, textOf } from '../../lockedText';
 import { liveCovers } from '../../live';
 import { mergeNote, sameText } from '../../merge';
-import { owns, purgeNotes, restoreNote, updateNote, writable } from '../../notes';
+import { owns, purgeNotes, restoreNote, untouched, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
 import { draftTyping, dropDraft, dropTyping, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
 import { uploadsInto } from '../../uploads/queue';
@@ -407,7 +407,9 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     const l = latest.current;
     const n = noteRef.current;
     const goes = leftBlank(l, n, isNewRef.current);
-    if (goes === 'stays' || liveRef.current || uploadsInto(id)) return flush();
+    // Waiting for a picture: it shows in the lists, where a note nothing was ever put in doesn't.
+    if (uploadsInto(id)) return flush().then(() => updateNote(id, (s) => (untouched(s) ? { edited_at: new Date().toISOString() } : null)));
+    if (goes === 'stays' || liveRef.current) return flush();
     if (n.locked && !getDek()) return undefined;
     l.deleted = true; // nothing more to store from here
     clearTimeout(saveTimer.current);
@@ -461,7 +463,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       contentTimer.current = setTimeout(() => setContent(latest.current.content), 300);
     } else if (patch.content !== undefined) setContent(patch.content);
     const l = latest.current;
-    Object.assign(l, patch, { saved: false, typed: true, since: l.since || Date.now() });
+    Object.assign(l, patch, { saved: false, typed: true, typedAt: Date.now(), since: l.since || Date.now() });
     remember(l);
     liveRef.current?.localEdit(patch);
     clearTimeout(saveTimer.current);

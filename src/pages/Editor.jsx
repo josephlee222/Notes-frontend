@@ -58,7 +58,7 @@ import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOu
 import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
-import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
+import { ColorDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
@@ -68,11 +68,11 @@ import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
 import { lockNote, unlockNote } from '../lockedNotes';
 import { isLocked } from '../lockedText';
 import { useAuth } from '../AuthContext';
-import { moduleManifest, moduleOn } from '../modules/state';
+import { moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
 import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { allowedUploads, useContentModules } from '../modules/content';
+import { useContentModules } from '../modules/content';
 import { useNotes, useOnline, useUnreachable } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
@@ -80,7 +80,7 @@ import Link from '@mui/icons-material/Link';
 import TableEditor from '../components/TableEditor';
 import { findTableAt, insertTable, replaceTable } from '../components/markdownTables';
 import { Api } from '../api';
-import { useShell } from '../components/shell';
+import { loadMakeFile, useShell } from '../components/shell';
 import { sync } from '../sync';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
@@ -92,15 +92,13 @@ import { isChecklist, itemForLine } from '../components/checklist';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
 import UploadProgress from '../uploads/UploadProgress';
-import { addUploads, registerInserter } from '../uploads/queue';
-import { canShrinkType } from '../uploads/shrinkCore';
-import { MAX_UPLOAD_MB } from '../config';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
 import { useNoteDoc } from './note/useNoteDoc';
+import { useNoteFiles } from './note/useNoteFiles';
 import { useShowText } from './note/useShowText';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
@@ -177,7 +175,7 @@ export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  const { toast } = useShell();
+  const { toast, makeFile } = useShell();
   const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
@@ -271,7 +269,7 @@ export default function Editor() {
   const [menuModules, setMenuModules] = useState([]);
   const [modulePanel, setModulePanel] = useState(besideNote.panel);
   const [moduleAction, setModuleAction] = useState(null);
-  const [dialog, setDialog] = useState(loc.state?.openDialog || (besideNote.panel && 'module') || null);
+  const [dialog, setDialog] = useState((besideNote.panel && 'module') || null);
   const theme = useTheme();
   const { user } = useAuth();
   const graphOn = moduleOn(user, 'graph');
@@ -389,30 +387,17 @@ export default function Editor() {
     });
   };
 
-  // Files go to the upload manager, which shrinks big photos, uploads two at a time and keeps going if
-  // the note is closed. Finished files come back through the inserter registered below.
-  const uploadFiles = (files) => {
-    let list = [...files];
-    if (!list.length) return;
-    if (!navigator.onLine) {
-      toast(t('Adding files needs an internet connection'));
-      return;
-    }
-    const { ok: allowed, off } = allowedUploads(list, contentOn);
-    if (off.length) {
-      const names = listOf(off.map((m) => t(moduleManifest(m)?.name || m)));
-      toast(tn(off.length, '{names} is turned off in Settings › Features', '{names} are turned off in Settings › Features', { names }));
-    }
-    list = allowed;
-    const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
-    const max = num(MAX_UPLOAD_MB);
-    if (big.length === 1) toast(t('{name} is too big. Files can be up to {max} MB.', { name: big[0].name, max }));
-    else if (big.length) toast(tn(big.length, '{n} file is too big. Files can be up to {max} MB.', '{n} files are too big. Files can be up to {max} MB.', { max }));
-    const ok = list.filter((f) => !big.includes(f));
-    if (ok.length) addUploads(id, ok, { notify: toast });
-  };
-  const insertRef = useLatest(insert);
-  useEffect(() => registerInserter(id, (md) => insertRef.current(md)), [id, insertRef]);
+  const { add: uploadFiles, takeOut } = useNoteFiles({
+    id,
+    doc,
+    ready: loaded && !missing && !readOnly && (!note.locked || (unlocked && decrypted)),
+    insert,
+    richEd,
+    textRef,
+    selRef,
+    contentOn,
+    toast,
+  });
 
   // Opened from an AI app: say so once, point at History (every AI edit saves a version), then tidy the
   // address so a reload or a shared link doesn't say it again.
@@ -493,11 +478,6 @@ export default function Editor() {
     await flush();
     await createNote({ is_template: true, title: title, content: latest.current.content, tags: note.tags || [], color: note.color || null });
     toast(t('Saved as template'));
-  };
-
-  const addMedia = async (file) => {
-    setDialog(null);
-    await uploadFiles([file]);
   };
 
   const saveMeta = async (patch) => {
@@ -612,7 +592,7 @@ export default function Editor() {
   };
   // What the rich editor's cards need. Kept the same between keystrokes, so pictures and players don't
   // re-render as you type.
-  const wikiCb = useLatest({ openWiki, findByTitle });
+  const wikiCb = useLatest({ openWiki, findByTitle, takeOut });
   const imageSizes = note?.image_sizes || null;
   const richContext = useMemo(
     () => ({
@@ -623,6 +603,7 @@ export default function Editor() {
       others,
       // Not when it has just been locked elsewhere, or its text went to a copy: nothing would store it.
       takesText: () => latest.current.loaded && !latest.current.deleted,
+      takeOut: (...args) => wikiCb.current.takeOut(...args),
     }),
     [imageSizes, readOnly, others, wikiCb, latest],
   );
@@ -837,6 +818,8 @@ export default function Editor() {
   // Comments are for notes other people can see.
   const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
+  // The windows for recordings and drawings are fetched while the insert sheet is open, so they come up at once.
+  if (insertOpen && contentOn.media) loadMakeFile().catch(() => {});
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -881,8 +864,8 @@ export default function Editor() {
           { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
           { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))), on: isOn('code') },
           { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
-          { id: 'image', label: online ? t('Image') : t('Image (needs internet)'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
-          ...(contentOn.attachments ? [{ id: 'file', label: online ? t('Attach file') : t('Attach file (needs internet)'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
+          { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
+          ...(contentOn.attachments ? [{ id: 'file', label: t('Attach file'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
         ]
       : []),
   ];
@@ -907,15 +890,14 @@ export default function Editor() {
     setLockWarning(null);
     setConfirmDelete(false);
   };
-  const hint = online ? null : t('Needs internet');
   const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
-    { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint },
-    ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint }] : []),
+    { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
+    ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
     ...(contentOn.media
       ? [
-          { id: 'drawing', label: t('Drawing'), icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint },
-          { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint },
+          { id: 'drawing', label: t('Drawing'), icon: <BrushOutlined />, run: () => makeFile(id, 'drawing') },
+          { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => makeFile(id, 'voice') },
         ]
       : []),
     { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
@@ -1253,7 +1235,7 @@ export default function Editor() {
               )}
               </ErrorBoundary>
             </Stack>
-          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} onRemove={(name, c) => takeOut(name, () => change({ content: c }))} />}
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
@@ -1395,12 +1377,6 @@ export default function Editor() {
       </MountOnOpen>
       <MountOnOpen open={!!tableEdit}>
       <TableEditor open={!!tableEdit} table={tableEdit?.table} onClose={() => setTableEdit(null)} onSave={saveTable} onDelete={deleteTable} />
-      </MountOnOpen>
-      <MountOnOpen open={dialog === 'voice'}>
-      <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
-      </MountOnOpen>
-      <MountOnOpen open={dialog === 'draw'}>
-      <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />
       </MountOnOpen>
       <MountOnOpen open={dialog === 'history'}>
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />

@@ -107,6 +107,9 @@ function watchModals() {
           target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
         });
         entries.set(el, entry);
+        // It is in front, so screen readers must get to it. MUI leaves it hidden from them when a menu or sheet that was
+        // closing is gone in the same moment.
+        el.removeAttribute('aria-hidden');
         classWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
       }
     }

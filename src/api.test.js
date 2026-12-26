@@ -1,5 +1,5 @@
 // Gateway errors (502/503/504) and dropped connections are retried once for requests that are safe to repeat.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./session', () => ({ sessionSignal: () => new AbortController().signal }));
 vi.mock('./media', () => ({ rememberSize: () => {} }));
@@ -48,5 +48,58 @@ describe('api retries', () => {
     fetch.mockResolvedValue(reply(404, { error: 'Not found' }));
     await expect(api('/api/notes/x')).rejects.toMatchObject({ status: 404 });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('uploads', () => {
+  let request;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    globalThis.XMLHttpRequest = class {
+      constructor() {
+        request = this;
+        this.upload = {};
+      }
+      open() {}
+      setRequestHeader() {}
+      send() {}
+      abort() {
+        this.onabort?.();
+      }
+      answer(status, body) {
+        Object.assign(this, { status, responseText: body });
+        this.onload();
+      }
+    };
+  });
+  afterEach(() => vi.useRealTimers());
+  const failure = (sent) => sent.then(() => null, (e) => e.status);
+
+  it('a server that never answers counts as no connection, but not while bytes still go out', async () => {
+    const sent = failure(Api.upload(new Blob(['x'])));
+    await vi.advanceTimersByTimeAsync(80_000);
+    request.upload.onprogress({ lengthComputable: true, loaded: 1, total: 2 });
+    await vi.advanceTimersByTimeAsync(80_000);
+    let over = false;
+    sent.then(() => (over = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(over).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await sent).toBe(0);
+  });
+
+  it('a page from the network in between (a sign-in for the wifi) is not an answer', async () => {
+    const sent = failure(Api.upload(new Blob(['x'])));
+    request.answer(200, '<html>Welcome to the hotel</html>');
+    expect(await sent).toBe(0);
+  });
+
+  it('gives what the server says', async () => {
+    const sent = Api.upload(new Blob(['x']));
+    request.answer(201, '{"url":"/uploads/1.png"}');
+    expect((await sent).url).toBe('/uploads/1.png');
+    const refused = Api.upload(new Blob(['x']));
+    request.answer(413, '{"error":"Storage quota exceeded"}');
+    await expect(refused).rejects.toMatchObject({ status: 413, message: 'Your storage is full' });
   });
 });

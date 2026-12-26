@@ -14,10 +14,10 @@ import {
 } from '@mui/material';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
-import { t, tn } from './i18n';
+import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
-import { ShellContext } from './components/shell';
+import { loadMakeFile, ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
 import Login from './pages/Login';
 import NotesList from './pages/NotesList';
@@ -59,6 +59,8 @@ const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
 const EditorLab = lazyPart(() => import('./pages/EditorLab'));
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
+const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
+const MakeFile = lazyDialog(loadMakeFile);
 import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
@@ -77,6 +79,7 @@ import Toast from './components/Toast';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
+import { countFiles, SHOW_FILES, useFileCount } from './uploads/store';
 import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls. A page to `keep` isn't
@@ -229,7 +232,14 @@ function Shell({ themePref, setThemePref }) {
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
-  const [confirmLogout, setConfirmLogout] = useState(0);
+  const [confirmLogout, setConfirmLogout] = useState(null); // { notes, files } that aren't on the server
+  const [showFiles, setShowFiles] = useState(false);
+  const [making, setMaking] = useState(null); // { kind, noteId, on }: a recording or drawing for a note (MakeFile.jsx)
+  const [path, setPath] = useState(loc.pathname);
+  if (path !== loc.pathname) {
+    setPath(loc.pathname);
+    if (making?.on && path === `/note/${making.noteId}`) setMaking({ ...making, on: false }); // its note was left
+  }
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -239,11 +249,13 @@ function Shell({ themePref, setThemePref }) {
   // Keyed on the account, not the user object: refreshing the profile (Settings does) must not
   // restart syncing.
   const uid = user?.id;
+  const [claimedFor, setClaimed] = useState(null); // the account that what is on this device belongs to
   useEffect(() => {
     if (!uid) return;
     // Make sure the notes on this device are this account's before showing or syncing them.
     const claimed = claimDevice(uid);
     claimed.then(restoreDrafts).then(() => sync(), () => sync());
+    claimed.then(countFiles).then(() => setClaimed(uid), () => {});
     claimed.then(syncLabelPrefs, syncLabelPrefs);
     // Ask the browser not to clear the notes when the device runs low on space. (Firefox asks the person: not there.)
     if (navigator.storage?.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
@@ -290,8 +302,21 @@ function Shell({ themePref, setThemePref }) {
       window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
+      setMaking(null); // not for whoever signs in next
     };
   }, [uid]);
+
+  // Files that aren't in their note yet (added offline, or the app was closed): what sends them is loaded when there are some.
+  const filesWait = useFileCount() > 0 && claimedFor === uid;
+  useEffect(() => {
+    if (!uid || !filesWait) return;
+    import('./uploads/queue').then((q) => q.resumeUploads((text, action) => setMsg({ text, action, key: Date.now() })), () => {});
+  }, [uid, filesWait]);
+  useEffect(() => {
+    const show = () => setShowFiles(true);
+    window.addEventListener(SHOW_FILES, show);
+    return () => window.removeEventListener(SHOW_FILES, show);
+  }, []);
 
   // Reminders, while the module is on: this device's push subscription, and the app's own check while it is open.
   const remindersOn = moduleOn(user, 'reminders');
@@ -355,14 +380,21 @@ function Shell({ themePref, setThemePref }) {
     await saveNow();
     await sync();
     // Not on the server, or not even stored on this device because that failed.
-    const unsent = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]);
-    if (unsent.size) setConfirmLogout(unsent.size);
+    const notes = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]).size;
+    const files = await countFiles();
+    if (notes || files) setConfirmLogout({ notes, files });
     else logout();
   };
   const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
-    () => ({ openDrawer: () => setDrawer(true), toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }), rail, logout: () => logoutRef.current() }),
+    () => ({
+      openDrawer: () => setDrawer(true),
+      toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
+      makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
+      rail,
+      logout: () => logoutRef.current(),
+    }),
     [rail, logoutRef],
   );
 
@@ -461,6 +493,8 @@ function Shell({ themePref, setThemePref }) {
             </PaneContext.Provider>
           </Box>
           <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
+          <WaitingFiles open={showFiles} onClose={() => setShowFiles(false)} />
+          <MakeFile open={!!making?.on} kind={making?.kind} noteId={making?.noteId} onClose={() => setMaking((m) => ({ ...m, on: false }))} />
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
@@ -484,16 +518,34 @@ function Shell({ themePref, setThemePref }) {
       />
       <UnsentNotesDialog
         open={!!confirmLogout}
-        title={t('Sign out with unsynced notes?')}
-        text={tn(
-          confirmLogout,
-          '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
-          '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
-        )}
+        title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with files waiting?')}
+        text={
+          confirmLogout &&
+          sentences(
+            confirmLogout.notes > 0 &&
+              tn(
+                confirmLogout.notes,
+                '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
+                '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
+              ),
+            confirmLogout.files > 0 &&
+              tn(
+                confirmLogout.files,
+                "{n} file hasn't been uploaded to its note yet. Signing out now will delete it from this device.",
+                "{n} files haven't been uploaded to their notes yet. Signing out now will delete them from this device.",
+              ),
+          )
+        }
+        notes={confirmLogout?.notes}
+        files={confirmLogout?.files}
         action={t('Sign out anyway')}
-        onCancel={() => setConfirmLogout(0)}
+        onCancel={() => setConfirmLogout(null)}
+        onFiles={() => {
+          setConfirmLogout(null);
+          setShowFiles(true);
+        }}
         onContinue={() => {
-          setConfirmLogout(0);
+          setConfirmLogout(null);
           logout();
         }}
       />
