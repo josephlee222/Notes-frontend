@@ -107,6 +107,7 @@ import { useShowText } from './note/useShowText';
 import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
+import { keepKeys } from './note/keepKeys';
 import { useSourceEdit } from './note/sourceEdit';
 import { takesFiles } from '../editor/clipboard/takesFiles';
 import { useLatest, useWindowListener } from '../useLatest';
@@ -221,6 +222,19 @@ export default function Editor() {
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
   // in a copy (onCopy).
   const carry = useRef(loc.state?.caret || null);
+  const typedAhead = useRef(null); // see keepKeys
+  // Someone else put a line or a picture in the checklist being written in: the text goes on where the caret was.
+  const onListGone = useCallback(
+    (sel) => {
+      const c = latest.current.content;
+      // (The rich editor leaves a space at the end of a line out as it reads it.)
+      const space = richOn.current && c[sel[0] - 1] === ' ' && /^(\n|$)/.test(c.slice(sel[0]));
+      carry.current = sel;
+      typedAhead.current = keepKeys(space ? ' ' : '');
+      setTextMode(true);
+    },
+    [latest, richOn, setTextMode],
+  );
   const switchSource = () => {
     const rd = richEd();
     const el = textRef.current;
@@ -230,24 +244,6 @@ export default function Editor() {
     setTrouble(null);
     setFlipped((f) => !f);
   };
-  useEffect(() => {
-    const sel = carry.current;
-    if (!sel) return;
-    if (rich) {
-      if (!richEditor) return;
-      carry.current = null;
-      richRef.current?.select(sel[0], sel[1]);
-      return;
-    }
-    carry.current = null;
-    requestAnimationFrame(() => {
-      const el = textRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(sel[0], sel[1]);
-      keep(selRef, sel);
-    });
-  }, [rich, richEditor, textMode]);
   const [linkEdit, setLinkEdit] = useState(null);
   const openLink = () => {
     const rd = richEd();
@@ -280,7 +276,7 @@ export default function Editor() {
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const listRef = useRef(null);
-  useShowText(showRef, { titleRef, textRef, listRef, richEd });
+  useShowText(showRef, { titleRef, textRef, listRef, richEd, onListGone });
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
@@ -336,6 +332,32 @@ export default function Editor() {
 
   // Editing in the Markdown field: inserts, line marks, its keys, undo.
   const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef, onHistory });
+  useEffect(() => {
+    const sel = carry.current;
+    if (!sel) return;
+    const goOn = (put) => {
+      const typed = typedAhead.current?.();
+      typedAhead.current = null;
+      if (typed) put(typed);
+    };
+    if (rich) {
+      if (!richEditor) return;
+      carry.current = null;
+      richRef.current?.select(sel[0], sel[1]);
+      goOn((typed) => richRef.current?.insertText(typed));
+      return;
+    }
+    carry.current = null;
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(sel[0], sel[1]);
+      keep(selRef, sel);
+      goOn(source.insert);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only where the text is shown somewhere else
+  }, [rich, richEditor, textMode]);
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
     if (r) {

@@ -18,9 +18,10 @@ export function plainCaret({ titleRef, textRef, listRef }) {
  * sel)` just before React draws the new text, and what it returns just after. The rich editor takes the text here and
  * keeps the caret itself, unless sel says where it goes. A checklist takes it here too; its caret, and the one in the plain fields (see plainCaret), is
  * put back by the function returned. sel: where the caret goes, when the caller knows ({ field, start, end } from live
- * editing); otherwise it stays with the text it was in.
+ * editing); otherwise it stays with the text it was in. onListGone([start, end]): the caret was in a checklist, and with
+ * this text the page shows the note in another editor.
  */
-export function useShowText(showRef, { titleRef, textRef, listRef, richEd }) {
+export function useShowText(showRef, { titleRef, textRef, listRef, richEd, onListGone }) {
   const before = useCallback(
     (was, next, sel) => {
       const rd = richEd();
@@ -34,13 +35,14 @@ export function useShowText(showRef, { titleRef, textRef, listRef, richEd }) {
       const text = now && next[now.field];
       if (!now || text === undefined || text === was[now.field] || (sel && sel.field !== now.field)) return undefined;
       const [start, end] = sel ? [sel.start, sel.end] : [now.start, now.end].map((o) => shiftOffset(was[now.field], text, o));
+      const inList = now.field === 'content' && document.activeElement !== textRef.current;
       return () => {
+        if (inList) return listRef.current ? listRef.current.select(start, end) : text && onListGone([start, end]);
         const el = (now.field === 'title' ? titleRef : textRef).current;
-        if (!el) listRef.current?.select(start, end);
-        else if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
+        if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
       };
     },
-    [titleRef, textRef, listRef, richEd],
+    [titleRef, textRef, listRef, richEd, onListGone],
   );
   useEffect(() => {
     showRef.current = before;
