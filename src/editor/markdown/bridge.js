@@ -6,6 +6,8 @@ import { makeParser, mdast } from './parse';
 import { makeSerializer } from './serialize';
 import { plainText } from './plainText';
 
+const CODE = /&#x[\dA-F]+;/;
+const CODE_BUT_SPACE = /&#x(?!20;[*_~]*(?:\n|$))[\dA-F]+;/;
 const KEEP_MAX = 10000; // letters in a block whose own way of writing is kept (see keep): checking takes time with every key
 
 /**
@@ -135,7 +137,7 @@ export class MarkdownBridge {
       else {
         const theirs = this.theirs(pos, e, now.node);
         changes.push(...theirs);
-        this.entries.push(theirs.length ? now : { ...now, node }); // (with no change, nobody calls adopt())
+        this.entries.push(theirs.length ? { ...now, outside: true } : { ...now, node }); // (with no change, nobody calls adopt())
       }
       pos += node.nodeSize;
     }
@@ -156,8 +158,10 @@ export class MarkdownBridge {
     try {
       let node = Fragment.from(e.node);
       for (const c of [...list].reverse()) node = node.replaceChild(0, node.firstChild.replace(c.from - 1, c.to - 1, c.slice));
-      const back = this.parseBlocks(this.write(node.firstChild).own).blocks;
-      if (back.length !== 1 || !back[0].node.eq(next)) return all;
+      const { own } = this.write(node.firstChild);
+      const back = this.parseBlocks(own).blocks;
+      // (The same text will do: `next` can end in a space, when someone types in the app from before December 2026.)
+      if ((back.length !== 1 || !back[0].node.eq(next)) && own !== this.write(next).own) return all;
     } catch {
       return all;
     }
@@ -185,7 +189,7 @@ export class MarkdownBridge {
       const orig = this.original(node);
       if (orig) return { ...orig, node, helper };
       const { own, plain } = this.write(node);
-      return { node, helper, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null };
+      return { node, helper, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null, outside: was?.outside };
     });
     const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)].map((e) => (!e.unsaid === !e.helper ? e : { ...e, unsaid: !!e.helper }));
     this.entries = this.apart(entries);
@@ -241,16 +245,17 @@ export class MarkdownBridge {
   // The Markdown of an edited block. `own`: as this editor writes it. `was`: the block before the edit, which may have
   // been written otherwise: a list indented another way, or the words someone is typing in the Markdown field right now,
   // with a space at the end. Then only the edit goes into that, and the rest stays as it is. (Not the codes, &#x20;, that
-  // this editor wrote until December 2026: the first edit of a block with them writes it as text.)
+  // this editor wrote until December 2026: the first edit of a block with them writes it as text. But a space at the end
+  // of a line that has just come from someone else is what they are typing right now, in an app from before that.)
   keep(node, own, was) {
-    if (!was?.src || was.src.length > KEEP_MAX || /&#x[\dA-F]+;/.test(was.src)) return own;
+    if (!was?.src || was.src.length > KEEP_MAX || (was.outside ? CODE_BUT_SPACE : CODE).test(was.src)) return own;
     was.own ??= this.write(was.node).own;
     if (was.own === was.src) return own;
     const src = rebase(was.own, own, was.src);
     const { blocks, lead, trail } = this.parseBlocks(src);
     if (blocks.length !== 1 || lead || trail) return own;
     const [{ node: read }] = blocks;
-    return read.eq(node) || this.parseBlocks(own).blocks[0]?.node.eq(read) ? src : own;
+    return read.eq(node) || this.parseBlocks(own).blocks[0]?.node.eq(read) || this.write(read).own === own ? src : own;
   }
 
   join(entries) {

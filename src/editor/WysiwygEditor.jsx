@@ -190,7 +190,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     flushTimer.current = setTimeout(run, 0);
   };
   const apply = useCallback(
-    (md, own) => {
+    (md, { now = false, own = false } = {}) => {
       if (!editor || editor.isDestroyed) return;
       if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
       const bridge = bridgeRef.current;
@@ -198,7 +198,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       const fresh = loadedInto.current !== editor || last.current == null;
       if (!fresh) {
         pending.current = md;
-        if (view.composing) {
+        if (view.composing && !now) {
           flushPending();
           return;
         }
@@ -279,9 +279,10 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
   // Text from outside (a sync, someone else, a restored version) goes in through this call, not through `value`:
   // that prop also brings back our own typing, rendered late, and can't tell the two apart when they are equal.
-  const setMarkdown = useCallback((md, own) => {
+  // now: also in the middle of a word (the Undo button was pressed). own: a step for undo, see outsideChange.
+  const setMarkdown = useCallback((md, how) => {
     const late = sent.current.filter((s) => s !== md);
-    applyRef.current?.(md, own);
+    applyRef.current?.(md, how);
     sent.current = late;
   }, []);
   useImperativeHandle(ref, () => editorApi(editor, bridgeRef, setMarkdown), [editor, setMarkdown]);

@@ -299,6 +299,33 @@ describe('an edit in a block leaves the rest of it as it was written', () => {
     const doc = b.load('* **a:&#x20;**&#x62;c&#x20;\n* 彼&#x306F;**「明日」**&#x3068;言った');
     expect(b.toMarkdown(new Transform(doc).insert(3, b.schema.text('x')).doc)).toBe('* x**a:** bc\n* 彼は**「明日」**と言った');
   });
+  // The app from before December 2026 writes the space someone has just typed at the end of a line as a code.
+  test('and with someone else typing there in an app from before, both keep the space they have just typed', () => {
+    const b = new MarkdownBridge();
+    const at = (doc, words) => {
+      let end;
+      doc.descendants((n, p) => void (n.isText && n.text.startsWith(words) && (end = p + n.nodeSize)));
+      return end;
+    };
+    const type = (doc, words, more) => new Transform(doc).insert(at(doc, words), b.schema.text(more)).doc;
+    let doc = type(b.load('- one\n- two'), 'one', ' ');
+    expect(b.toMarkdown(doc)).toBe('- one\n- two');
+    const theirs = (md) => {
+      const tr = new Transform(doc);
+      for (const c of b.splice(doc, md, [at(doc, 'one')]) || []) tr.step(new ReplaceStep(c.from, c.to, c.slice));
+      b.adopt((doc = tr.doc));
+    };
+    theirs('- one\n- two&#x20;');
+    expect(doc.textBetween(0, doc.content.size, '|')).toBe('one |two ');
+    for (const [key, md] of [
+      ['m', '- one m\n- two&#x20;'],
+      [' ', '- one m\n- two&#x20;'],
+      ['n', '- one m n\n- two&#x20;'],
+    ])
+      expect(b.toMarkdown((doc = type(doc, 'one', key)))).toBe(md);
+    theirs('- one m n\n- two 2');
+    expect(b.toMarkdown(type(doc, 'one', 'o'))).toBe('- one m no\n- two 2');
+  });
 });
 
 describe('blank lines', () => {

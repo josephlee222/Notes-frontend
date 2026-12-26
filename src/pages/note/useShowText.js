@@ -16,28 +16,36 @@ export function plainCaret({ titleRef, textRef, listRef }) {
 /**
  * How a text that wasn't typed here reaches the open editor. useNoteDoc's show() calls `showRef.current(before, next,
  * sel, own)` just before React draws the new text, and what it returns just after. The rich editor takes the text here and
- * keeps the caret itself. A checklist takes it here too; its caret, and the one in the plain fields (see plainCaret), is
- * put back by the function returned. sel: where the caret goes, when the caller knows ({ field, start, end } from live
- * editing); otherwise it stays with the text it was in. own: the person changed it, by another way than typing: a step for
- * undo.
+ * keeps the caret itself, unless sel says where it goes. A checklist takes it here too; its caret, and the one in the plain
+ * fields (see plainCaret), is put back by the function returned.
+ * - sel: where the caret goes, when the caller knows ({ field, start, end } from live editing); otherwise it stays with the
+ *   text it was in.
+ * - own: the person changed it, by another way than typing: a step for undo.
+ * - onListGone([start, end]): the caret was in a checklist, and with this text the page shows the note in another editor.
  */
-export function useShowText(showRef, { titleRef, textRef, listRef, richEd, source }) {
+export function useShowText(showRef, { titleRef, textRef, listRef, richEd, source, onListGone }) {
   const before = useCallback(
     (was, next, sel, own) => {
-      if (next.content !== undefined) richEd()?.setMarkdown(next.content, own);
+      const rd = richEd();
+      if (rd && next.content !== undefined) {
+        const place = sel?.field === 'content';
+        rd.setMarkdown(next.content, { now: place, own });
+        if (place) rd.select(sel.start, sel.end, { focus: false });
+      }
       if (next.content !== undefined && own && textRef.current) source.changed(was.content, next.content);
       const now = plainCaret({ titleRef, textRef, listRef });
       if (next.content !== undefined) listRef.current?.setMarkdown(next.content);
       const text = now && next[now.field];
       if (!now || text === undefined || text === was[now.field] || (sel && sel.field !== now.field)) return undefined;
       const [start, end] = sel ? [sel.start, sel.end] : [now.start, now.end].map((o) => shiftOffset(was[now.field], text, o));
+      const inList = now.field === 'content' && document.activeElement !== textRef.current;
       return () => {
+        if (inList) return listRef.current ? listRef.current.select(start, end) : text && onListGone([start, end]);
         const el = (now.field === 'title' ? titleRef : textRef).current;
-        if (!el) listRef.current?.select(start, end);
-        else if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
+        if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
       };
     },
-    [titleRef, textRef, listRef, richEd, source],
+    [titleRef, textRef, listRef, richEd, source, onListGone],
   );
   useEffect(() => {
     showRef.current = before;

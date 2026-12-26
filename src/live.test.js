@@ -478,6 +478,29 @@ describe('a session', () => {
     expect(a.s.undo(true)).toMatchObject({ content: 'one mine\n\ntwo theirs', sel: { start: 8, end: 8 } });
   });
 
+  it.each([['rich text', RichPerson], ['Markdown', Person]])('undo leaves the line someone else put right there, whole (%s)', async (_name, Kind) => {
+    const text = { title: 'Trip', content: '- milk\n- eggs\n\nEnd' };
+    net.server = new Server(text.title, text.content);
+    people = [new Kind('n1', text, 0), new Kind('n1', text, 0)];
+    await settle();
+    const underEggs = async (p, words) => {
+      p.goTo(p.ends().find(([line]) => /eggs/.test(line))[1]);
+      p.press('Enter');
+      for (const key of Kind === Person ? `- ${words}` : words) {
+        await settle(100);
+        p.press(key);
+      }
+      await settle();
+    };
+    const [a, b] = people;
+    await underEggs(a, 'bread');
+    await underEggs(b, 'butter');
+    expect(a.text.content).toBe('- milk\n- eggs\n- butter\n- bread\n\nEnd');
+    let now;
+    for (let step; (step = a.s.undo()); ) now = step.content;
+    expect(now).toBe('- milk\n- eggs\n- butter\n\nEnd');
+  });
+
   it('undo takes back a word from an input method whole, not letter by letter', async () => {
     const [a] = enter('one', 3);
     await settle();
