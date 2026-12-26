@@ -1030,7 +1030,7 @@ export default function Editor() {
                 placeholder={t('Title')}
                 value={title}
                 inputComponent={GrowTextarea}
-                onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
+                onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') }, false, { title })}
                 onKeyDown={(e) => {
                   if (isEnter(e)) {
                     e.preventDefault(); // titles are one line: Enter moves on to the note
@@ -1044,7 +1044,7 @@ export default function Editor() {
               </Box>
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               {checklistMode ? (
-                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <ChecklistEditor content={content} onChange={(c) => change({ content: c }, false, { content })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : rich ? (
                 <Suspense
                   fallback={
@@ -1055,7 +1055,7 @@ export default function Editor() {
                   <WysiwygEditor
                     ref={richRef}
                     value={content}
-                    onChange={(md) => change({ content: md }, true)}
+                    onChange={(md, was) => change({ content: md }, true, { content: was }).content}
                     placeholder={readOnly ? '' : t('Start writing…')}
                     readOnly={readOnly}
                     autoFocus={!!loc.state?.isNew}
@@ -1075,7 +1075,7 @@ export default function Editor() {
                 placeholder={t('Write in Markdown…')}
                 value={content}
                 onChange={(e) => {
-                  change({ content: e.target.value });
+                  change({ content: e.target.value }, false, { content });
                   updateSuggest(e.target.value, e.target.selectionStart);
                 }}
                 onKeyDown={onSuggestKey}

@@ -149,7 +149,7 @@ async function limitDialog(column) {
 async function deleteColumn(column) {
   const others = state.board.columns.filter((c) => c !== column);
   const ids = state.lists[column.id];
-  const locked = ids.filter((id) => !canEdit(state.cards.get(id))).length;
+  const locked = ids.filter((id) => state.cards.get(id).locked).length;
   if (!ids.length) {
     if (await confirm({ title: t('Delete “{name}”?', { name: column.name }), text: t('It has no cards.'), ok: t('Delete'), danger: true })) act.deleteColumn(column);
     return;

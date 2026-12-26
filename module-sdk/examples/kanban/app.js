@@ -47,8 +47,12 @@ function draw({ landed, fresh = false } = {}) {
   for (const n of shown) n.tabIndex = n === current ? 0 : -1;
   if (focused !== document.activeElement && focused?.isConnected && focus) focused.focus({ preventScroll: true });
   else if (focus && document.activeElement === document.body) {
-    const next = near.find((n) => n?.isConnected && n.offsetParent);
-    if (next?.matches('.card')) focusCard(next);
+    // A part of it was made again: the same button in there, or the card. Else it left.
+    const what = focused.dataset.do;
+    const same = focus.isConnected && focus.offsetParent && ((what && focus.querySelector(`[data-do="${what}"]`)) || (focus.matches('.card') && focus));
+    const next = !same && near.find((n) => n?.isConnected && n.offsetParent);
+    if (same) same.focus({ preventScroll: true });
+    else if (next?.matches('.card')) focusCard(next);
     else next?.focus();
   }
   if (first && state.loaded) first = false;

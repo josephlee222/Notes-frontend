@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { moveCard } from '../../module-sdk/examples/kanban/lanes.js';
-import { applyDiff, difference, differences, shift } from './difference';
+import { applyDiff, difference, differences, rebase, shift } from './difference';
 
 const apply = (was, [from, to, text]) => was.slice(0, from) + text + was.slice(to);
 
@@ -86,5 +86,30 @@ describe('differences', () => {
     expect(moved.indexOf('- Paint')).toBe(moved.indexOf('Doing') + 1);
     expect(moved.at(-1)).toBe('- Plumb');
     expect(both((c) => moveCard(c, 1, 1, 0), (c) => c.replace('Plumb', 'Plumb the sink'))).toEqual(['To do', '- Plumb the sink', 'Doing', '- Paint', '- Four', 'Done', '- Three']);
+  });
+  it('makes an edit again on a text that someone else changed meanwhile', () => {
+    expect(rebase('one two', 'one two!', 'zero one two')).toBe('zero one two!');
+    expect(rebase('a', 'ab', 'a')).toBe('ab');
+    // A word being composed while they put a paragraph right above it, or a letter right before it.
+    expect(rebase('First\n\nかLast', 'First\n\n仮名Last', 'First\n\nHello\n\nかLast')).toBe('First\n\nHello\n\n仮名Last');
+    expect(rebase('ab', 'xb', 'QQab')).toBe('QQxb');
+    expect(rebase('one two', 'one 2', 'one')).toBe('one2');
+    expect(rebase('a😀b', 'a!b', 'a😁b').isWellFormed()).toBe(true);
+  });
+  it('never loses a line they add, nor breaks an emoji', () => {
+    let x = 11;
+    const rnd = (n) => (x = (x * 16807) % 2147483647) % n;
+    const pick = (list) => list[rnd(list.length)];
+    for (let i = 0; i < 3000; i++) {
+      const was = Array.from({ length: 1 + rnd(5) }, () => pick(['one', '😀 two', '- three', '', 'four 📅']));
+      const mine = was.slice();
+      const at = rnd(mine.length);
+      mine[at] = pick(['', '😁', 'mine ']) + mine[at].slice(rnd(3) && mine[at].codePointAt(0) > 0xffff ? 2 : 0);
+      const theirs = was.slice();
+      theirs.splice(rnd(theirs.length + 1), 0, 'NEW');
+      const now = rebase(was.join('\n'), mine.join('\n'), theirs.join('\n'));
+      expect(now).toContain('NEW');
+      expect(now.isWellFormed()).toBe(true);
+    }
   });
 });

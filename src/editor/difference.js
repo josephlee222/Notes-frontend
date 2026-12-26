@@ -65,6 +65,23 @@ export function shift(steps, offset) {
   return offset + by;
 }
 
+/** `at`, or the place before it when that is in the middle of an emoji. */
+const whole = (text, at) => (isLow(text.charCodeAt(at)) ? Math.max(at - 1, 0) : at);
+
+/** The edit that made `next` from `was`, made on `now`: `was` with what someone else changed in it. */
+export function rebase(was, next, now) {
+  if (now === was) return next;
+  const theirs = differences(was, now);
+  return differences(was, next).reduceRight((text, [from, to, put]) => {
+    const end = shift(theirs, to);
+    let at = shift(theirs, from);
+    // Text they put in right before the replaced one stays: the place after `from` moved past it.
+    if (to > from) at = Math.max(at, Math.min(shift(theirs, from + 1) - 1, end));
+    at = whole(text, at);
+    return text.slice(0, at) + put + text.slice(Math.max(at, whole(text, end)));
+  }, now);
+}
+
 /** Change a Yjs text from `was` to `next`, touching only what differs: what others type in between stays. */
 export function applyDiff(ytext, was, next) {
   for (const [from, to, text] of differences(was, next).reverse()) {

@@ -20,7 +20,7 @@ export function loadYjs() {
 import { api } from './api';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
-import { applyDiff } from './editor/difference';
+import { applyDiff, rebase } from './editor/difference';
 
 const REMOTE = 'remote';
 const sessions = new Map(); // note id -> open LiveSession
@@ -119,13 +119,21 @@ export class LiveSession {
     return { title: this.title.toString(), content: this.content.toString() };
   }
 
-  // Local edit: the editor's new text.
-  setText({ title, content }) {
-    if (!this.joined || this.readOnly) return;
+  // Local edit: the new text of the title, the content or both. `base` is what the field showed before it: when
+  // someone else's change came since and isn't on screen yet, the edit is made on the text with that change, or it
+  // would undo it. Returns the text the fields should show now.
+  setText(edit, base) {
+    if (!this.joined || this.readOnly) return edit;
+    const now = { ...edit };
     this.doc.transact(() => {
-      if (title !== undefined) applyDiff(this.title, this.title.toString(), title);
-      if (content !== undefined) applyDiff(this.content, this.content.toString(), content);
+      for (const field of ['title', 'content']) {
+        if (edit[field] === undefined) continue;
+        const text = this[field].toString();
+        if (base?.[field] !== undefined) now[field] = rebase(base[field], edit[field], text);
+        applyDiff(this[field], text, now[field]);
+      }
     });
+    return now;
   }
 
   // sel: { field: 'content' | 'title', start, end } or null.
@@ -168,7 +176,10 @@ export class LiveSession {
   kick(delay) {
     if (this.stopped) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.poll(), delay);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.poll();
+    }, delay);
   }
 
   _interval() {
@@ -220,7 +231,7 @@ export class LiveSession {
     if (this.again) {
       this.again = false;
       this.kick(0);
-    } else this.kick(this._interval());
+    } else if (!this.timer) this.kick(this._interval()); // (else something typed meanwhile goes sooner)
   }
 
   async _send(final) {

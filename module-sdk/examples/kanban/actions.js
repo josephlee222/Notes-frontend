@@ -12,8 +12,8 @@ import { hideSnack, snack } from './ui.js';
 
 /** Where cards are now, to put them back: [{ id, card, column, at }] */
 const places = (ids) => Object.entries(state.lists).flatMap(([column, list]) => list.flatMap((id, at) => (ids.includes(id) ? [{ id, card: state.cards.get(id), column, at }] : [])));
-const takeOut = (ids) => {
-  for (const c of Object.keys(state.lists)) state.lists[c] = state.lists[c].filter((id) => !ids.includes(id));
+const takeOut = (ids, lists = state.lists) => {
+  for (const c of Object.keys(lists)) lists[c] = lists[c].filter((id) => !ids.includes(id));
 };
 const remove = (ids) => {
   takeOut(ids);
@@ -117,7 +117,11 @@ export function moveCards(ids, column, at, { undoable = false, landed } = {}) {
 /** A move that wasn't saved: the cards go back, on whatever board shows by now. */
 function takeBack(board, was, added = []) {
   if (state.board.id === board.id) remove(added);
-  reorder(board, (lists) => (lists === state.lists ? putBack(was) : was.forEach((p) => lists[p.column]?.splice(p.at, 0, p.id))));
+  reorder(board, (lists) => {
+    if (lists === state.lists) return putBack(was);
+    takeOut(was.map((p) => p.id), lists);
+    was.forEach((p) => lists[p.column]?.splice(p.at, 0, p.id));
+  });
 }
 /** Undo: the cards of a board go back to where they were, whatever happened to them since. back(cards): the change to
  *  their notes, from how they are now. */
@@ -230,8 +234,12 @@ function changeText(id, edit, tasks) {
     () => patch(id, { content: next, tasks }),
     () => patch(id, { content: state.cards.get(id)?.base?.content }),
     async () => {
-      const base = state.cards.get(id)?.base || known(await notes.get(id)).base;
-      edits.delete(id);
+      let base;
+      try {
+        base = state.cards.get(id)?.base || known(await notes.get(id)).base;
+      } finally {
+        edits.delete(id); // what is changed from here on goes with the next one
+      }
       const n = await notes.change({ id, ...base }, (now) => {
         const content = mine.list.reduce((text, change) => change(text) ?? text, now.content);
         return content === now.content ? null : { content };
@@ -308,19 +316,25 @@ export function discard(id) {
   if (!unsent().length) said?.();
 }
 
-let asked = null; // the note that was to be opened when something couldn't be saved
+let opening = 0; // the last note asked for is the one that opens
+let asked = ''; // the note that was to be opened, and what wasn't saved then
 /** Open a note, once all that was changed here is saved: leaving the page would drop what is still on its way. */
 export async function openNote(id) {
+  const mine = ++opening;
   const before = failures;
-  if (asked !== id) sendAgain();
-  const slow = setTimeout(() => snack(t('Saving…'), { keep: true }), 300);
-  await saved();
+  sendAgain();
+  // (A message about what couldn't be saved stays.)
+  const slow = setTimeout(() => failures === before && snack(t('Saving…'), { keep: true }), 300);
+  const all = await saved();
   clearTimeout(slow);
+  if (mine !== opening) return;
   hideSnack(true);
-  if (unsent().length && asked !== id) {
-    asked = id; // (Asked twice, it opens.)
-    said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(state.drafts.get(unsent()[0]).card) }), { action: t('Open the note anyway'), onAction: () => ui.openNote(id) });
-  } else if (failures === before) ui.openNote(id); // (else something was just taken back, and the message says so)
+  if (failures !== before) return; // something was just taken back, and the message says so
+  const left = [...[...state.drafts.values()].map((d) => d.card), ...(all ? [] : [...state.cards.values()].filter((c) => c.saving && !c.temp))];
+  const ask = [id, ...left.map((c) => c.id)].join();
+  if (!left.length || asked === ask) return ui.openNote(id); // (asked twice, it opens)
+  asked = ask;
+  said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(left[0]) }), { action: t('Open the note anyway'), onAction: () => ui.openNote(id) });
 }
 
 /** Notes to offer while a new card is typed: ones that match and aren't on the board. */
@@ -417,6 +431,14 @@ export const moveColumn = (column, at, options) =>
 
 /** Remove a column. Its cards go to another one, or off the board. */
 export async function deleteColumn(column, target) {
+  // New cards the server doesn't have yet come along once it does.
+  const draft = () => state.lists[column.id]?.find((id) => state.drafts.has(id));
+  if (draft()) {
+    sendAgain();
+    await saved();
+    if (draft()) return snack(t('“{title}” isn’t saved yet.', { title: titleOf(state.cards.get(draft())) }));
+  }
+  if (!state.lists[column.id]) return; // another board shows by now
   const ids = state.lists[column.id].filter((id) => canEdit(state.cards.get(id)));
   const was = places(ids);
   const off = () => organise(ids, moveLabels(state.board, was.map((p) => p.card), null), { local: () => remove(ids), revert: () => putBack(was) });
@@ -432,8 +454,13 @@ export function sortColumn(column, by) {
     render();
     keepOrder();
   };
+  // (Cards that came since stay, below.)
+  const undo = () => {
+    const now = state.lists[column.id] || [];
+    put([...was.filter((id) => now.includes(id)), ...now.filter((id) => !was.includes(id))]);
+  };
   put(sorted(was, state.cards, by, compareText));
-  snack(t('Sorted “{column}”', { column: column.name }), { action: t('Undo'), onAction: () => put(state.lists[column.id] && was.filter((id) => state.lists[column.id].includes(id))) });
+  snack(t('Sorted “{column}”', { column: column.name }), { action: t('Undo'), onAction: undo });
 }
 
 export function fold(column, on) {

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getNote, putNote } from '../../db';
+import { differences, shift } from '../../editor/difference';
 import { LiveSession } from '../../live';
 import { sync, withBase } from '../../sync';
 
@@ -28,6 +29,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
   useEffect(() => {
     if (!enabled) return;
     const applyRemote = ({ title: t, content: c, sel }) => {
+      richEd()?.show(c); // (Now, not when React gets to it: the next key goes on from this text.)
       setTitle(t);
       setContent(c);
       Object.assign(latest.current, { title: t, content: c });
@@ -75,9 +77,17 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
       onEnd: () => setPeers([]),
     });
     liveRef.current = {
-      localEdit: (patch) => {
-        s.setText(patch);
+      localEdit: (edit, base) => {
+        const now = s.setText(edit, base);
+        // Someone else's change goes in with this edit: the caret stays where it was typed.
+        for (const [field, ref] of [['title', titleRef], ['content', textRef]]) {
+          const el = ref.current;
+          if (now[field] === edit[field] || !el || document.activeElement !== el) continue;
+          const steps = differences(edit[field], now[field]);
+          pendingSel.current = { field, start: shift(steps, el.selectionStart), end: shift(steps, el.selectionEnd) };
+        }
         if (s.peers.length) setLiveCursors(sameOr(s.peerCursors()));
+        return now;
       },
       setCursor: (sel) => s.setCursor(sel),
     };

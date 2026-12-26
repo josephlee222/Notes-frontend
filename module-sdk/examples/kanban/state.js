@@ -69,13 +69,14 @@ export function enqueue(job, ids) {
   return run;
 }
 
-/** When nothing is on its way any more, or after a while. */
+/** When nothing is on its way any more, or after a while. Resolves with whether all is saved. */
 export async function saved(most = 8000) {
   const end = Date.now() + most;
   while (busy && Date.now() < end) {
     await Promise.race([Promise.all([everything, ...tails.values()]), new Promise((r) => setTimeout(r, end - Date.now()))]);
     await new Promise((r) => setTimeout(r)); // (what follows from a change starts now)
   }
+  return !busy;
 }
 
 function sendOrder(board, lists) {
