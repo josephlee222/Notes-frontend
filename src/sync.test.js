@@ -20,7 +20,8 @@ vi.mock('./db', () => ({
   getMeta: async (k) => meta.get(k),
   setMeta: async (k, v) => meta.set(k, v),
 }));
-vi.mock('./live', () => ({ liveCovers: () => false }));
+const live = { covers: false, unsent: false }; // a live session of every note
+vi.mock('./live', () => ({ liveCovers: () => live.covers, liveUnsent: () => live.covers && live.unsent }));
 vi.mock('./lock', () => ({}));
 let otherAccount = false;
 vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
@@ -48,6 +49,7 @@ beforeEach(() => {
   put.mockReset();
   get.mockReset().mockRejectedValue(new Error('404'));
   otherAccount = false;
+  Object.assign(live, { covers: false, unsent: false });
   remote = [];
   globalThis.navigator ??= {};
   Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
@@ -257,6 +259,39 @@ describe('the text an edit is sent with', () => {
     });
     await sync();
     expect([...store.values()].map((n) => n.content)).toEqual(['newer words']);
+  });
+});
+
+describe('a note whose text a live session sends', () => {
+  const answer = { content: 'text and theirs', updated_at: '2026-12-12T00:00:05Z' };
+  const pushed = async (n, during = () => {}) => {
+    store.set('a', note('a', n));
+    live.covers = true;
+    put.mockImplementationOnce(async (p) => {
+      during();
+      return { ...note('a', { dirty: undefined }), ...p, ...answer };
+    });
+    await sync();
+    expect(put.mock.calls[0][0]).not.toHaveProperty('content');
+    return store.get('a');
+  };
+
+  it("takes the server's text once the server has everything typed here", async () => {
+    expect(await pushed({ pinned: true })).toMatchObject({ content: 'text and theirs', base_content: 'text and theirs', pinned: true, dirty: false });
+  });
+
+  it('keeps words the session has not sent, and their base, until it has', async () => {
+    live.unsent = true;
+    expect(await pushed({ content: 'text and mine', pinned: true })).toMatchObject({ content: 'text and mine', base_content: 'text', pinned: true, dirty: true });
+  });
+
+  it('sends them itself if the session ended before it could', async () => {
+    live.unsent = true;
+    expect(await pushed({ content: 'text and mine' }, () => (live.covers = false))).toMatchObject({ content: 'text and mine', base_content: 'text', dirty: true });
+    put.mockImplementationOnce(async (p) => ({ ...p, content: 'text and theirs and mine' }));
+    await sync();
+    expect(put.mock.calls[1][0]).toMatchObject({ content: 'text and mine', base_content: 'text' });
+    expect(store.get('a')).toMatchObject({ content: 'text and theirs and mine', dirty: false });
   });
 });
 

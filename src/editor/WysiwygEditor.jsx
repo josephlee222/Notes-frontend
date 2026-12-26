@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Fragment } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
@@ -195,12 +195,13 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       const focused = view.hasFocus();
       const sel = state.selection;
       const caret = focused ? [bridge.posToOffset(state.doc, sel.anchor), bridge.posToOffset(state.doc, sel.head)] : null;
-      const change = bridge.splice(state.doc, md);
-      if (!change) return;
-      const tr = state.tr.replaceWith(change.from, change.to, Fragment.from(change.nodes)).setMeta('fromMarkdown', true).setMeta('addToHistory', false);
-      // A caret inside the replaced blocks is put back at the same place in the text; anywhere else the
-      // editor's own mapping keeps it.
-      const inside = (p) => p >= change.from && p <= change.to;
+      const changes = bridge.splice(state.doc, md, focused);
+      if (!changes) return;
+      const tr = state.tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
+      for (const c of changes) tr.step(new ReplaceStep(c.from, c.to, c.slice));
+      // A caret inside text that was replaced is put back at the same place in the Markdown. Anywhere else it stays with
+      // the letter before it: what someone else types right there comes after it, so two people can write side by side.
+      const inside = (p) => changes.some((c) => p > c.from && p < c.to);
       if (caret && (inside(sel.anchor) || inside(sel.head))) {
         const [a, h] = caret.map((o) => shiftOffset(before, md, o));
         bridge.adopt(tr.doc);
@@ -212,7 +213,11 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         } catch {
           /* keep the mapped selection */
         }
+      } else if (sel instanceof TextSelection) {
+        const [a, h] = [sel.anchor, sel.head].map((p) => tr.doc.resolve(tr.mapping.map(p, -1)));
+        tr.setSelection(TextSelection.between(a, h));
       }
+      if (state.storedMarks) tr.setStoredMarks(state.storedMarks); // bold was just switched on for the next letter
       view.dispatch(tr);
       bridge.adopt(editor.state.doc);
     },

@@ -1,5 +1,7 @@
 import { getSchema } from '@tiptap/core';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { FEATURES, schemaExtensions } from '../extensions';
+import { pieces } from '../../merge';
 import { makeParser, mdast } from './parse';
 import { makeSerializer } from './serialize';
 import { plainText } from './plainText';
@@ -49,29 +51,54 @@ export class MarkdownBridge {
   }
 
   // Markdown from outside (someone else's edit in a live note, a restored version) -> the smallest
-  // change to the open document: only the top-level blocks that differ are replaced, so the caret,
-  // undo history and node views elsewhere in the note stay as they are. Returns null when nothing
-  // changed, else { from, to, nodes } to replace in `doc`. Call adopt() with the result afterwards.
-  splice(doc, md) {
-    const next = this.load(md);
-    const a = doc.childCount;
-    const b = next.childCount;
-    let pre = 0;
-    while (pre < a && pre < b && doc.child(pre).eq(next.child(pre))) pre++;
-    let suf = 0;
-    while (suf < a - pre && suf < b - pre && doc.child(a - 1 - suf).eq(next.child(b - 1 - suf))) suf++;
-    // Blocks that didn't change keep the editor's node objects, so the next save copies their text.
-    for (let i = 0; i < pre; i++) this.entries[i].node = doc.child(i);
-    for (let i = 0; i < suf; i++) this.entries[b - 1 - i].node = doc.child(a - 1 - i);
+  // changes to the open document, so the caret, undo history and node views elsewhere in the note stay
+  // as they are. Open blocks and incoming ones are lined up by their Markdown, not by what is in them:
+  // an open block can hold what Markdown doesn't say (a new empty paragraph, a line break just typed at
+  // the end of one), and as long as nobody else changed it, it stays exactly so. `typing`: the caret is in
+  // the note; without it, empty paragraphs go.
+  // Returns null when nothing changed, else [{ from, to, slice }] to replace in `doc`, last first.
+  // Call adopt() with the result afterwards.
+  splice(doc, md, typing = true) {
+    const open = this.entries.length === doc.childCount ? this.entries : doc.content.content.map((node) => ({ node, src: this.serializeBlock(node) }));
+    this.load(md);
+    const [blank] = this.entries;
+    const said = open.filter((e) => e.src !== '');
+    const next = this.entries.filter((e) => e.src !== '');
+    const pair = new Map(); // open block -> the incoming one in its place
+    const after = new Map(); // open block (null: the start of the note) -> new ones that come after it
+    let i = 0;
+    let j = 0;
+    for (const [start, end, { length }] of [...pieces(said.map((e) => e.src), next.map((e) => e.src)), [said.length, said.length, []]]) {
+      while (i < start) pair.set(said[i++], next[j++]);
+      const to = j + length;
+      while (i < end && j < to) pair.set(said[i++], next[j++]);
+      if (j < to) after.set(said[i - 1] ?? null, next.slice(j, to));
+      i = end;
+      j = to;
+    }
+    this.entries = [];
+    const changes = [];
+    const add = (pos, list = []) => {
+      if (list.length) changes.push({ from: pos, to: pos, slice: new Slice(Fragment.from(list.map((e) => e.node)), 0, 0) });
+      this.entries.push(...list);
+    };
+    let pos = 0;
+    add(0, after.get(null));
+    for (const e of open) {
+      const now = pair.get(e);
+      const { node } = e;
+      if (e.src === '' && (typing || (!next.length && !this.entries.length))) this.entries.push(e);
+      else if (now && ((now.src === e.src && now.node.type === node.type) || now.node.eq(node))) this.entries.push({ ...now, node });
+      else {
+        changes.push(now ? difference(pos, node, now.node) : { from: pos, to: pos + node.nodeSize, slice: Slice.empty });
+        if (now) this.entries.push(now);
+      }
+      pos += node.nodeSize;
+      add(pos, after.get(e));
+    }
+    if (!this.entries.length) add(pos, [blank]);
     this.reindex();
-    if (pre === a && pre === b) return null;
-    let from = 0;
-    for (let i = 0; i < pre; i++) from += doc.child(i).nodeSize;
-    let to = doc.content.size;
-    for (let i = 0; i < suf; i++) to -= doc.child(a - 1 - i).nodeSize;
-    const nodes = [];
-    for (let i = pre; i < b - suf; i++) nodes.push(next.child(i));
-    return { from, to, nodes };
+    return changes.length ? changes.reverse() : null;
   }
 
   // Markdown -> block nodes, without touching what the bridge remembers (for inserting a snippet:
@@ -170,7 +197,13 @@ export class MarkdownBridge {
   // block, characters are matched up with the block's Markdown in order, skipping syntax.
   posToOffset(doc, pos) {
     const b = this.blockAt(doc, (s, e) => pos > s && pos < e);
-    if (!b) return pos <= 1 ? this.lead.length : this.md.length - this.trail.length;
+    if (!b) {
+      // A new empty paragraph has no Markdown yet: the end of the text above it.
+      const ends = new Map(this.blockOffsets().map((o) => [o.node, o.end]));
+      let above = this.lead.length;
+      doc.forEach((node, at) => at < pos && (above = ends.get(node) ?? above));
+      return above;
+    }
     const map = alignBlock(b.node, b.pos, this.md.slice(b.start, b.end));
     if (!map.length || pos <= map[0][0]) return b.start + (map.length ? map[0][1] : 0);
     let at = map[0];
@@ -200,6 +233,25 @@ export class MarkdownBridge {
     }
     return null;
   }
+}
+
+// The part of an open block (at `pos` in the document) that differs from the incoming one.
+function difference(pos, open, next) {
+  const start = open.sameMarkup(next) ? open.content.findDiffStart(next.content) : null;
+  if (start !== null) {
+    let { a, b } = open.content.findDiffEnd(next.content);
+    // The same letters can count from both ends ("aa" -> "aaa").
+    const twice = Math.max(0, start - Math.min(a, b));
+    a += twice;
+    b += twice;
+    const slice = next.slice(start, b);
+    try {
+      if (open.replace(start, a, slice).eq(next)) return { from: pos + 1 + start, to: pos + 1 + a, slice };
+    } catch {
+      /* the pieces don't fit together: the whole block, then */
+    }
+  }
+  return { from: pos, to: pos + open.nodeSize, slice: new Slice(Fragment.from(next), 0, 0) };
 }
 
 // One schema per feature list, so documents from different bridges can be compared and mixed.

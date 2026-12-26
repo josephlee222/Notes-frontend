@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import cases from './merge.cases.json';
-import { merge3, mergeNote, shiftOffset } from './merge';
+import { edits, merge3, mergeNote, shiftOffset } from './merge';
+
+// The same sequence every run.
+const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 describe('merge3', () => {
   it.each(cases)('$name', ({ base, mine, theirs, merged }) => expect(merge3(base, mine, theirs)).toBe(merged));
-
-  // The same sequence every run.
-  const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
   it('never loses or doubles a typed word', () => {
     const rnd = random(7);
@@ -63,6 +63,38 @@ describe('mergeNote', () => {
   });
 });
 
+describe('edits', () => {
+  const made = (a, list) => list.reduce((s, [start, end, text]) => s.slice(0, start) + text + s.slice(end), a);
+
+  it.each([
+    ['typing in the middle of a line', 'one two', 'one big two', [[4, 4, 'big ']]],
+    ['a ticked item that moves to the bottom leaves the ones it passes alone', '- [ ] a\n- [ ] b\n- [ ] c\n', '- [ ] b\n- [ ] c\n- [x] a\n', [[24, 24, '- [x] a\n'], [0, 8, '']]],
+    ['a new item in a numbered list changes only the numbers below it', '1. aa\n2. bb\n3. cc', '1. aa\n2. new\n3. bb\n4. cc', [[12, 13, '4'], [6, 7, '3'], [6, 6, '2. new\n']]],
+    ['two places in one line', 'Bring **the** map', 'Bring ~~the~~ maps', [[17, 17, 's'], [11, 13, '~~'], [6, 8, '~~']]],
+    // The bell and the thinking face have the same second half.
+    ['one emoji for another', 'a \u{1F514} b', 'a \u{1F914} b', [[2, 4, '\u{1F914}']]],
+  ])('%s', (_name, a, b, list) => {
+    expect(edits(a, b)).toEqual(list);
+    expect(made(a, edits(a, b))).toBe(b);
+  });
+
+  it('always give the new text, and never half an emoji', () => {
+    const rnd = random(11);
+    const pick = (n) => Math.floor(rnd() * n);
+    const bits = ['a', 'b', ' ', '\n', 'word ', '- [ ] ', '1. ', '\u{1F514}', '\u{1F914}', '\u{1F515}', '\u65e5\u672c'];
+    const text = (n) => Array.from({ length: pick(n) }, () => bits[pick(bits.length)]);
+    for (let i = 0; i < 3000; i++) {
+      const from = text(30);
+      const to = [...from];
+      for (let k = pick(4); k >= 0; k--) to.splice(pick(to.length + 1), pick(3), ...text(4));
+      const [a, b] = [from.join(''), to.join('')];
+      const list = edits(a, b);
+      expect(made(a, list)).toBe(b);
+      for (const [start, end, put] of list) expect([a.slice(start, end), put].every((s) => s.isWellFormed())).toBe(true);
+    }
+  });
+});
+
 it('shiftOffset keeps a caret with its text', () => {
   expect(shiftOffset('one two', 'zero one two', 4)).toBe(9);
   expect(shiftOffset('one two', 'one two three', 4)).toBe(4);
@@ -70,4 +102,8 @@ it('shiftOffset keeps a caret with its text', () => {
   expect(shiftOffset('one\n\ntwo three', 'above\n\none\n\ntwo three\n\nbelow', 8)).toBe('above\n\none\n\ntwo'.length);
   expect(shiftOffset('- [ ] a\n- [ ] milk\n- [ ] c', '- [ ] new\n- [x] a\n- [x] milk\n- [ ] c\n- [ ] d', 18)).toBe('- [ ] new\n- [x] a\n- [x] milk'.length);
   expect(shiftOffset('a\nb\nc', '', 3)).toBe(0);
+  // Two changes at once, with the caret between them.
+  expect(shiftOffset('one two three', 'ones two trees', 4)).toBe(5);
+  // In the middle of what was replaced: as close as there is.
+  expect(shiftOffset('one two three', 'one x three', 6)).toBe(5);
 });

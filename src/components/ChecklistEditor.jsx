@@ -11,7 +11,7 @@ import { parseChecklist } from './checklist';
 import { t, tn } from '../i18n';
 import { isComposing, isEnter } from '../keys';
 
-const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' : ' '}] ${i.text}`).join('\n') + '\n';
+const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' : ' '}] ${i.text}`).join('\n');
 
 // Keep-style checklist editing: a tappable box per item, Enter adds the next item,
 // Backspace on an empty item removes it.
@@ -31,6 +31,8 @@ function itemStarts(content) {
   return out;
 }
 
+// ref: the caret as offsets in the Markdown (see plainCaret in useShowText): selection() is { start, end }, or null when
+// it isn't in an item; select(start, end) puts it there, in whichever item that is now.
 export default function ChecklistEditor({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, focusItem }) {
   const [toBottom] = usePref('tickedToBottom');
   const [showTicked, setShowTicked] = useState(() => localStorage.getItem('notes.checklist.ticked') !== '0');
@@ -42,19 +44,19 @@ export default function ChecklistEditor({ ref, content, onChange, readOnly, auto
     onCursor({ start: st.start + el.selectionStart, end: st.start + el.selectionEnd });
   };
   const refs = useRef([]);
-  // The caret as [start, end] in the note's Markdown, or null when it isn't in an item; and putting it there, for when
-  // a text from another device moves the items.
   useImperativeHandle(ref, () => ({
-    selection: () => {
-      const i = refs.current.findIndex((el) => el && el === document.activeElement);
-      return i < 0 ? null : [refs.current[i].selectionStart, refs.current[i].selectionEnd].map((o) => starts[i].start + o);
+    selection() {
+      const el = document.activeElement;
+      const st = starts[refs.current.indexOf(el)];
+      return st ? { start: st.start + el.selectionStart, end: st.start + el.selectionEnd } : null;
     },
-    select: (start, end) => {
-      const i = Math.max(0, starts.filter((s) => s.start <= start).length - 1);
+    select(start, end) {
+      const i = Math.max(0, starts.filter((st) => st.start <= start).length - 1);
       const el = refs.current[i];
       if (!el) return;
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(...[start, end].map((o) => Math.max(0, Math.min(o - starts[i].start, el.value.length))));
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+      const at = (o) => Math.max(0, Math.min(o - starts[i].start, el.value.length));
+      el.setSelectionRange(at(start), at(end));
     },
   }));
   // Display order: item indexes, unticked first when grouping.
@@ -108,7 +110,8 @@ export default function ChecklistEditor({ ref, content, onChange, readOnly, auto
       next = idx.map((k) => next[k]);
     }
     if (focus) focusNext.current = focus;
-    onChange(serialize(next));
+    // The line break at the end stays as it is: two people adding one at once would push the last item's words apart.
+    onChange(serialize(next) + (content.endsWith('\n') ? '\n' : ''));
   };
   const step = (i, d) => {
     const p = order.indexOf(i) + d;

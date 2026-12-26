@@ -1,6 +1,6 @@
 import { Api, ApiError, getToken } from './api';
 import * as db from './db';
-import { liveCovers } from './live';
+import { liveCovers, liveUnsent } from './live';
 import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
 import { reconcile, settled } from './lockedText';
@@ -86,17 +86,29 @@ const baseOf = (n) =>
     : { base_encrypted: undefined, base_title: n.title || '', base_content: n.content || '' };
 export const withBase = (n) => ({ ...n, ...baseOf(n) });
 
-// Stores the server's answer to a note that was sent (n, as it was then; withText: its text went along). If it was
-// edited again meanwhile, those edits stay to be sent next, now made from the text that was sent. Not from the answer:
-// that may hold someone else's words too, and without them the next edit would look like it deletes them.
+// Whether this device's text of a note says something the server's (as far as this device knows) doesn't.
+const textEdited = (n) =>
+  n.encrypted ? n.encrypted !== n.base_encrypted : (n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? '');
+
+// Stores the server's answer to a note that was sent (n, as it was then). If it was edited again meanwhile, those
+// edits stay to be sent next, now made from the text that was sent. Not from the answer: that may hold someone else's
+// words too, and without them the next edit would look like it deletes them.
+// withText: the note's text went along. If a live session carries it instead, this device's text and its base stay as
+// they are, unsent, until the server has all of it.
 function storeAnswer(n, stored, withText) {
   return db.changeNote(n.id, (now) => {
     if (!now) return undefined;
-    if (now.updated_at === n.updated_at && !now.purge) return stored.purged ? null : withBase({ ...stored, dirty: false });
-    // Another tab went on while this one waited: the note has newer answers by now, and a base to go with them.
-    if (!now.dirty || ['base_title', 'base_content', 'base_encrypted'].some((k) => now[k] !== n[k])) return undefined;
-    const rest = { ...now, sent_hashes: undefined, sync_error: undefined };
-    return withText ? { ...rest, ...baseOf(n) } : rest;
+    if (now.updated_at !== n.updated_at || now.purge) {
+      if (!withText || liveCovers(n.id)) return { ...now, sync_error: undefined };
+      // Another tab went on while this one waited: the note has newer answers by now, and a base to go with them.
+      if (!now.dirty || ['base_title', 'base_content', 'base_encrypted'].some((k) => now[k] !== n[k])) return undefined;
+      return { ...now, ...baseOf(n), sent_hashes: undefined, sync_error: undefined };
+    }
+    if (stored.purged) return null;
+    if (withText || !(liveCovers(n.id) ? liveUnsent(n.id) : textEdited(now))) return withBase({ ...stored, dirty: false });
+    scheduleSync(3000);
+    const { title, content, base_title, base_content } = now;
+    return { ...stored, title, content, base_title, base_content, dirty: true };
   });
 }
 
@@ -161,7 +173,7 @@ async function send(n, guard) {
     const payload = toPayload(n);
     const stored = await Api.patchMine(n.id, Object.fromEntries(PERSONAL.map((k) => [k, payload[k]])));
     guard();
-    await storeAnswer(n, stored, false);
+    await storeAnswer(n, stored, true);
     return;
   }
   if (n.purge) {
@@ -176,7 +188,8 @@ async function send(n, guard) {
   if (n.permission && n.permission !== 'owner') OWNER_ONLY.forEach((k) => delete payload[k]);
   // A note open in live editing gets its text saved by the live session; sending it here too
   // could overwrite someone else's newer typing.
-  if (liveCovers(n.id)) {
+  const withText = !liveCovers(n.id);
+  if (!withText) {
     delete payload.title;
     delete payload.content;
   } else if (n.base_encrypted || typeof n.base_content === 'string') {
@@ -195,7 +208,7 @@ async function send(n, guard) {
   guard();
   // Deleted forever on another device while it was edited here: what was written since is kept.
   if (stored?.purged && textEdited(n) && (n.title || n.content || n.encrypted)) await keepNewCopy(n);
-  await storeAnswer(n, stored || n, 'content' in payload);
+  await storeAnswer(n, stored || n, withText);
 }
 
 // The server answered and said no to this note, or stumbled over it (500), as opposed to being unreachable, overloaded
@@ -251,9 +264,6 @@ export async function keepCopy(note, { title, content, encrypted }) {
 
 // The same, in a new copy: the note's earlier one, if there is one, has other words.
 const keepNewCopy = (n) => (forgetCopy(n.id), keepCopy(n, n));
-
-const textEdited = (n) =>
-  n.encrypted ? n.encrypted !== n.base_encrypted : (n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? '');
 
 // What happens to a note the server refused:
 // - lost access to someone else's note (403, 404, 409): unsent text is kept as a new note of this

@@ -27,8 +27,8 @@ import { isBlank, remember } from './blank';
 // from `seen` then, and that change is brought into the editor (takeIn), or first merged with what was typed here in
 // the meantime (flush). It can also be locked or unlocked there: the stored note says how text is kept, not what this
 // page last showed.
-// `liveRef.current`, when set by the live session, hears every local edit. `showRef.current`, set by the page,
-// puts a text in the open editor (see useShowText).
+// `liveRef.current`, when set by the live session (useLiveSession), hears every local edit and gives saves their base.
+// `showRef.current`, set by the page, puts a text in the open editor (see useShowText).
 // All there is to a note but its text and what sync keeps with it, to see if the page has to change.
 const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'base_encrypted', 'sent_hashes', 'updated_at', 'dirty']);
 const aside = (n) => JSON.stringify(n, (k, v) => (TEXT.has(k) ? undefined : v));
@@ -285,8 +285,10 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
             typed = textOf(l);
             l.saved = true;
             const have = textOf(s);
-            // A live session's text already has everyone's changes.
-            return sameText(have, l.seen) || liveCovers(id) ? typed : mergeNote(l.seen, have, typed);
+            // A live session's text already has everyone's changes, and it knows which of them the server has too.
+            const live = liveRef.current?.base();
+            if (live) return { ...typed, base_title: live.title, base_content: live.content, sent_hashes: undefined };
+            return sameText(have, l.seen) ? typed : mergeNote(l.seen, have, typed);
           },
           () => (l.seen = typed),
         );

@@ -72,7 +72,7 @@ import { CustomIcon, noteMenuItems } from '../modules/custom/info';
 import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { allowedUploads, useContentModules } from '../modules/content';
-import { useNotes, useOnline } from '../hooks';
+import { useNotes, useOnline, useUnreachable } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
@@ -425,7 +425,8 @@ export default function Editor() {
   // A note's live editing follows its owner's Live editing switch: the server refuses it on notes whose owner
   // turned it off, and the session then ends and edits merge through ordinary sync.
   const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && (!isOwner || moduleOn(user, 'live'));
-  const { editors, titleCursors, contentCursors } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, richEd }, userId: user?.id });
+  const { editors, titleCursors, contentCursors, down } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, listRef, richEd }, userId: user?.id });
+  const unreachable = useUnreachable() || down;
 
   const toggleArchive = async () => {
     await flush();
@@ -697,6 +698,8 @@ export default function Editor() {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
+    } else if (mod && (k === 'z' || k === 'y') && [titleRef.current, textRef.current].includes(e.target) && liveRef.current?.undo(e.shiftKey || k === 'y')) {
+      e.preventDefault(); // while others type too: only what was typed here
     } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
       e.preventDefault();
       if (k === 'b') insert('**', '**', t('bold'));
@@ -937,17 +940,17 @@ export default function Editor() {
       <Page
         header={
           <TopBar title="" back onBack={closeNote} bg={tint || "background.paper"}>
-            {!online && (
-              <Tooltip title={t("Offline. Changes are saved on this device and sync when you're back online.")}>
+            {(!online || unreachable) && (
+              <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
                 <Box
                   role="status"
                   tabIndex={0}
-                  onClick={() => toast(t("You're offline. Changes are saved on this device and will sync later."))}
+                  onClick={() => (online ? sync() : toast(t("You're offline. Changes are saved on this device and will sync later.")))}
                   sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
                   <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
-                    {t('Offline')}
+                    {online ? t("Can't connect") : t('Offline')}
                   </Box>
                   <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
                     {t('Saved on this device')}

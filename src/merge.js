@@ -106,6 +106,9 @@ function finer(lines, list) {
   return out;
 }
 
+/** What turns the list a into b, item by item where a new one is an edit of the old: [[start, end, new items]] in a's places. */
+export const pieces = (a, b) => finer(a, changes(a, b));
+
 // Everything in b is also in a, in order (or was typed further there).
 function holds(a, b) {
   let i = 0;
@@ -201,7 +204,7 @@ export function merge3(base, mine, theirs) {
   if (simple !== null) return simple;
   // Compare whole lines: make sure every text ends with a newline, and put it back as it was after.
   const [b, m, t] = [base, mine, theirs].map((x) => linesOf(!x || x.endsWith('\n') ? x : `${x}\n`));
-  const merged = weave(b, finer(b, changes(b, m)), finer(b, changes(b, t)), linesMeet).join('');
+  const merged = weave(b, pieces(b, m), pieces(b, t), linesMeet).join('');
   return merged.endsWith('\n') && !mine.endsWith('\n') && !theirs.endsWith('\n') ? merged.slice(0, -1) : merged;
 }
 
@@ -213,34 +216,57 @@ export function mergeNote(base, mine, theirs) {
   };
 }
 
-/** Where an offset in the old text is in the new one: with the line it was in, or as close as the edit allows. */
+// Half of a character outside the basic range (most emoji): the two halves must stay together.
+const HIGH = /[\ud800-\udbff]/;
+const LOW = /[\udc00-\udfff]/;
+
+// What makes a line the same one: not its number in a numbered list, which a new item above changes, and not whether it
+// is the last line of the text.
+const asLine = (line) => line.replace(/^([ \t]*)\d+(?=[.)])/, '$1').replace(/\n$/, '');
+
+/**
+ * What turned a into b, as small edits: [start, end, new text] in a's offsets, last first, so that making one doesn't
+ * move the ones still to come. What stayed the same in between (the items below a new one in a numbered list, the ones
+ * a ticked item moved past) is left alone: someone else may be typing there.
+ */
+export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
+  if (a === b) return [];
+  let [p, s] = ends(a, b);
+  if (p && HIGH.test(a[p - 1])) p--;
+  if (s && LOW.test(a[a.length - s])) s--;
+  const whole = [p, a.length - s, b.slice(p, b.length - s)];
+  if (!split || whole[0] === whole[1] || !whole[2]) return [whole];
+  // Only the lines the change is in.
+  const from = p ? a.lastIndexOf('\n', p - 1) + 1 : 0;
+  const to = a.indexOf('\n', whole[1]) + 1;
+  const rest = to && a.length - to;
+  const old = split(a.slice(from, a.length - rest));
+  const now = split(b.slice(from, b.length - rest));
+  const out = [];
+  let at = from;
+  let i = 0;
+  let j = 0;
+  const upTo = (i2, j2) => {
+    const was = old.slice(i, i2).join('');
+    for (const [x, y, text] of edits(was, now.slice(j, j2).join(''), i2 - i === 1 && j2 - j === 1 ? smaller : []).reverse()) out.push([at + x, at + y, text]);
+    at += was.length;
+    i = i2;
+    j = j2;
+  };
+  for (const [start, end, { length }] of [...pieces(old.map(asLine), now.map(asLine)), [old.length, old.length, []]]) {
+    while (i < start) upTo(i + 1, j + 1);
+    upTo(end, j + length);
+  }
+  return out.reverse();
+}
+
+/** Where an offset in the old text is in the new one: unchanged around the edits, else as close as they allow. */
 export function shiftOffset(a, b, o) {
   if (a == null) return o;
-  const [p, s] = ends(a, b);
-  if (o <= p) return o;
-  if (o >= a.length - s) return o + (b.length - a.length);
-  // Between two places that changed: go through the lines.
-  const cap = (x) => Math.min(x, b.length);
-  const lines = linesOf(`${a}\n`);
-  let line = 0;
-  let from = 0; // where that line starts in a, and in b
-  let to = 0;
-  for (const [start, end, items] of finer(lines, changes(lines, linesOf(`${b}\n`)))) {
-    for (; line < start; line++) {
-      if (o < from + lines[line].length) return cap(to + o - from);
-      from += lines[line].length;
-      to += lines[line].length;
-    }
-    const old = lines.slice(start, end).join('');
-    const put = items.join('');
-    if (o < from + old.length) {
-      const [q, r] = ends(old, put);
-      const at = o - from;
-      return cap(to + (at <= q ? at : at >= old.length - r ? at + put.length - old.length : Math.min(at, put.length - r)));
-    }
-    from += old.length;
-    to += put.length;
-    line = end;
+  let out = o;
+  for (const [start, end, text] of edits(a, b)) {
+    if (o <= start) continue;
+    out += o >= end ? text.length - (end - start) : Math.min(0, start + text.length - o);
   }
-  return cap(to + o - from);
+  return out;
 }
