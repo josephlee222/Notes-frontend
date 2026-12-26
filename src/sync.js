@@ -4,6 +4,7 @@ import { liveCovers, liveUnsent } from './live';
 import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
 import { reconcile, settled } from './lockedText';
+import { carry, changedSettings, edit, editedAt, settingsOf } from './noteFields';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -61,18 +62,15 @@ function toPayload(n) {
     id: n.id,
     title: n.title,
     content: n.content,
-    pinned: !!n.pinned,
-    deleted: !!n.deleted,
-    tags: n.tags || [],
+    ...settingsOf(n),
     folder: null,
-    reminder_at: n.reminder_at || null,
-    archived: !!n.archived,
-    color: n.color || null,
-    is_template: !!n.is_template,
     locked: !!n.locked,
     encrypted: n.encrypted || null,
     created_at: n.created_at,
     updated_at: n.updated_at,
+    edited_at: editedAt(n),
+    base_settings: n.base_settings, // see noteFields.js
+    settings_at: n.settings_at,
   };
 }
 
@@ -88,7 +86,13 @@ export const withBase = (n) => ({ ...n, ...baseOf(n) });
 
 // Whether this device's text of a note says something the server's (as far as this device knows) doesn't.
 const textEdited = (n) =>
-  n.encrypted ? n.encrypted !== n.base_encrypted : (n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? '');
+  n.encrypted || n.base_encrypted ? n.encrypted !== n.base_encrypted : (n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? '');
+
+// The settings in the server's answer to a note that was sent as n, with those changed here since then (now) on top.
+const answered = (n, now, stored) => {
+  const theirs = { ...settingsOf(stored), deleted_at: stored.deleted_at };
+  return { ...theirs, ...carry(theirs, n, now), base_settings: settingsOf(stored), sync_error: undefined };
+};
 
 // Stores the server's answer to a note that was sent (n, as it was then). If it was edited again meanwhile, those
 // edits stay to be sent next, now made from the text that was sent. Not from the answer: that may hold someone else's
@@ -99,16 +103,17 @@ function storeAnswer(n, stored, withText) {
   return db.changeNote(n.id, (now) => {
     if (!now) return undefined;
     if (now.updated_at !== n.updated_at || now.purge) {
-      if (!withText || liveCovers(n.id)) return { ...now, sync_error: undefined };
       // Another tab went on while this one waited: the note has newer answers by now, and a base to go with them.
-      if (!now.dirty || ['base_title', 'base_content', 'base_encrypted'].some((k) => now[k] !== n[k])) return undefined;
-      return { ...now, ...baseOf(n), sent_hashes: undefined, sync_error: undefined };
+      if (!now.dirty) return undefined;
+      if (!withText || liveCovers(n.id)) return { ...now, ...answered(n, now, stored) };
+      if (['base_title', 'base_content', 'base_encrypted'].some((k) => now[k] !== n[k])) return undefined;
+      return { ...now, ...answered(n, now, stored), ...baseOf(n), sent_hashes: undefined };
     }
     if (stored.purged) return null;
     if (withText || !(liveCovers(n.id) ? liveUnsent(n.id) : textEdited(now))) return withBase({ ...stored, dirty: false });
     scheduleSync(3000);
-    const { title, content, base_title, base_content } = now;
-    return { ...stored, title, content, base_title, base_content, dirty: true };
+    const { title, content, base_title, base_content, edited_at } = now;
+    return { ...stored, title, content, base_title, base_content, edited_at, base_settings: settingsOf(stored), dirty: true };
   });
 }
 
@@ -150,7 +155,8 @@ async function pushNote(n, guard) {
       const theirs = withBase(await Api.getNote(n.id));
       guard();
       if (theirs.encrypted || theirs.purged) throw needsKey();
-      fields = { ...theirs, ...(await settled({ ...theirs, unsent: n.unsent })) };
+      const mine = n.base_settings ? carry(theirs, n.base_settings, n) : null;
+      fields = { ...theirs, ...(await settled({ ...theirs, unsent: n.unsent })), ...mine, edited_at: editedAt(n), base_settings: settingsOf(theirs) };
     }
     n = await replace(n, fields);
     if (!n) return;
@@ -166,7 +172,7 @@ async function pushNote(n, guard) {
       guard();
       if (!fields) throw needsKey();
       const updated_at = new Date(Math.max(Date.now(), Date.parse(theirs.updated_at) + 1)).toISOString();
-      n = await replace(n, { ...withBase(theirs), sent_hashes: undefined, sync_error: undefined, ...fields, updated_at, dirty: true });
+      n = await replace(n, { ...withBase(theirs), base_settings: settingsOf(theirs), sent_hashes: undefined, sync_error: undefined, ...fields, updated_at, dirty: true });
       if (!n) return;
       if (n.unsent) throw needsKey();
     }
@@ -226,6 +232,43 @@ async function send(n, guard) {
   await storeAnswer(n, stored || n, withText);
 }
 
+// ---- Many notes at once ----
+
+// Notes in which only settings were changed since the server last had them, and notes deleted from Trash, go up
+// together: a label renamed in 300 notes is two requests. (sent_hashes: the server may have a text this device took
+// back since.)
+const settingsOnly = (n) =>
+  !n.purge && !n.unsent && !n.sent_hashes && !!n.base_settings && (n.permission === 'view' || !textEdited(n)) && changedSettings(n.base_settings, n).length > 0;
+const settingsItem = (n) => {
+  const pick = (from) => Object.fromEntries(changedSettings(n.base_settings, n).map((k) => [k, from[k]]));
+  return { id: n.id, ...pick(settingsOf(n)), base_settings: pick(n.base_settings), settings_at: n.settings_at };
+};
+const storeSettings = (now, n, stored) => {
+  if (!now.dirty) return undefined;
+  if (now.updated_at !== n.updated_at || now.purge) return { ...now, ...answered(n, now, stored) };
+  return { ...now, ...stored, base_settings: undefined, settings_at: undefined, sync_error: undefined, dirty: false };
+};
+
+const BATCH = 200;
+/** request(notes) resolves to { notes }: the ones the server took, for each of which store(now, sent, answer) works
+ *  out what this device keeps. Resolves to the ids of those. The others are left for pushNote, which knows what to do
+ *  about each reason (no access any more, say); all of them, when the server doesn't know the request yet. */
+async function pushTogether(notes, guard, request, store, notStored) {
+  const done = new Set();
+  for (let i = 0; i < notes.length; i += BATCH) {
+    const sent = new Map(notes.slice(i, i + BATCH).map((n) => [n.id, n]));
+    const res = await request([...sent.values()]).catch((e) => {
+      if (!refusedNote(e)) throw e;
+    });
+    guard();
+    if (!res?.notes) break;
+    const got = new Map(res.notes.map((n) => [n.id, n]));
+    await db.changeNotes([...got.keys()], (now) => now && store(now, sent.get(now.id), got.get(now.id))).catch(notStored);
+    got.forEach((_, id) => done.add(id));
+  }
+  return done;
+}
+
 // The server answered and said no to this note, or stumbled over it (500), as opposed to being unreachable, overloaded
 // or the session having ended, which stop the whole sync and are retried later.
 export const refusedNote = (e) => e?.status >= 400 && e.status <= 500 && e.status !== 401 && e.status !== 408 && e.status !== 429;
@@ -251,6 +294,7 @@ export const newNote = (init) => {
     base_content: '',
     created_at: now,
     updated_at: now,
+    edited_at: now,
     ...init,
     dirty: true,
   };
@@ -269,7 +313,7 @@ export async function keepCopy(note, { title, content, encrypted }) {
     ? { title: '', content: '', locked: true, encrypted }
     : { title: t('{title} (unsaved copy)', { title: (title || t('Untitled')).slice(0, 200) }), content };
   const had = copies.get(note.id);
-  if (!had || !(await db.changeNote(had, (n) => n && { ...n, ...text, updated_at: new Date().toISOString(), dirty: true }))) {
+  if (!had || !(await db.changeNote(had, (n) => n && edit(n, text)))) {
     const copy = newNote(text);
     await db.putNote(copy);
     copies.set(note.id, copy.id);
@@ -321,11 +365,16 @@ async function runSync() {
     const dirty = await db.getDirtyNotes();
     const sent = new Map(); // note id -> what sending it up amounted to (see changeType)
     let unstored = null; // why this device couldn't store an answer (it is full, say): the other notes still go up
+    const notStored = (e) => void (unstored = e);
+    const done = [
+      await pushTogether(dirty.filter(settingsOnly), guard, (notes) => Api.putSettings(notes.map(settingsItem)), storeSettings, notStored),
+      await pushTogether(dirty.filter((n) => n.purge && n.deleted), guard, (notes) => Api.purgeNotes(notes.map((n) => n.id)), () => null, notStored),
+    ];
     for (const n of dirty) {
       guard();
       // One note the server refuses must not hold back the others (or the download below).
       try {
-        await pushNote(n, guard);
+        if (!done.some((ids) => ids.has(n.id))) await pushNote(n, guard);
         // (What this person may do with a note comes from the server, the first time it answers.)
         sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission ? 'updated' : 'created');
       } catch (e) {

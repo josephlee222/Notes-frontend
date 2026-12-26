@@ -8,7 +8,7 @@ import { openNote } from '../../lockedNotes';
 import { isLocked, keepUnsent, readText, textOf } from '../../lockedText';
 import { liveCovers } from '../../live';
 import { mergeNote, sameText } from '../../merge';
-import { owns, purgeNote, restoreNote, updateNote, writable } from '../../notes';
+import { owns, purgeNotes, restoreNote, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
 import { dropDraft, onSaveNow, restoreDrafts, withDraft, writeDraft } from '../../unsaved';
 import { uploadsInto } from '../../uploads/queue';
@@ -31,8 +31,10 @@ import { isBlank, leftBlank, remember } from './blank';
 // `liveRef.current`, when set by the live session (useLiveSession), hears every local edit and gives saves their base.
 // `showRef.current`, set by the page, puts a text in the open editor (see useShowText).
 // All there is to a note but its text and what sync keeps with it, to see if the page has to change.
-const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'base_encrypted', 'sent_hashes', 'updated_at', 'dirty']);
+const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'base_encrypted', 'base_settings', 'sent_hashes', 'edited_at', 'settings_at', 'updated_at', 'dirty']);
 const aside = (n) => JSON.stringify(n, (k, v) => (TEXT.has(k) ? undefined : v));
+// Whose Trash a note is in, as `missing` says it.
+const inTrash = (n) => !!n?.deleted && !n.purge && (owns(n) ? 'trash' : 'theirs');
 const PAUSE = 500;
 const MAX_WAIT = 2000;
 const RETRY = 4000;
@@ -45,7 +47,7 @@ const NO_KEY = 'no key'; // it waits until the note is unlocked
  *  was typed is in this copy; open says whether the page still shows it. */
 export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   const [note, setNote] = useState(initial);
-  const [missing, setMissing] = useState(false); // false, 'gone', 'trash' or 'offline'
+  const [missing, setMissing] = useState(false); // false, 'gone', 'trash', 'theirs' (their owner's trash) or 'offline'
   const missingRef = useLatest(missing);
   const [reload, setReload] = useState(0);
   const [title, setTitle] = useState(initial?.title || '');
@@ -104,7 +106,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       if (!alive) return;
       if (!n || n.deleted || n.purge) {
         if (n) setNote(n);
-        setMissing(n && owns(n) && !n.purge ? 'trash' : navigator.onLine ? 'gone' : 'offline');
+        setMissing(inTrash(n) || (navigator.onLine ? 'gone' : 'offline'));
         return;
       }
       setMissing(false);
@@ -240,7 +242,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       return;
     }
     if (gone) {
-      if (!pending) setMissing(n && !n.purge && owns(n) ? 'trash' : 'gone');
+      if (!pending) setMissing(inTrash(n) || 'gone');
       return;
     }
     if (isLocked(n) !== isLocked(noteRef.current)) {
@@ -397,7 +399,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     l.deleted = true; // nothing more to store from here
     clearTimeout(saveTimer.current);
     dropDraft(id);
-    if (goes === 'gone') return purgeNote(id);
+    if (goes === 'gone') return purgeNotes([id]);
     const kept = n.locked ? { title: '', content: '', encrypted: await encryptNote(l.kept) } : l.kept;
     const now = await updateNote(id, (stored) => {
       const have = textOf(stored);

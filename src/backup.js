@@ -1,6 +1,7 @@
 // The zip library is only needed when exporting or importing, so it is loaded then.
 const loadZip = () => import('jszip').then((m) => m.default);
 import { addLabel, allNotes, createNote, dedupeLabels } from './notes';
+import { editedAt } from './noteFields';
 import { getDek } from './lock';
 import { readText, textOf } from './lockedText';
 import { t } from './i18n';
@@ -15,6 +16,7 @@ function toMarkdown(n) {
     `pinned: ${!!n.pinned}`,
     n.reminder_at ? `reminder_at: ${q(n.reminder_at)}` : null,
     `created_at: ${q(n.created_at)}`,
+    `edited_at: ${q(editedAt(n))}`,
     `updated_at: ${q(n.updated_at)}`,
     '---',
     '',
@@ -44,7 +46,7 @@ export async function exportNotes() {
     let name = `${base}.md`;
     for (let i = 2; used.has(name); i++) name = `${base} (${i}).md`;
     used.add(name);
-    zip.file(name, toMarkdown(n), { date: new Date(isoDate(n.updated_at) || Date.now()) });
+    zip.file(name, toMarkdown(n), { date: new Date(isoDate(editedAt(n)) || Date.now()) });
   }
   const blob = await zip.generateAsync({ type: 'blob' });
   const a = document.createElement('a');
@@ -122,6 +124,8 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
     // One from before the import has had its turn: it doesn't ring here, nor from the server (app/notes.py).
     reminder_sent: Date.parse(isoDate(meta.reminder_at)) <= Date.now(),
     created_at: isoDate(meta.created_at) || now,
+    // (Exports from before Dec 2026 only have updated_at. A date ahead of us isn't one it was edited on.)
+    edited_at: [isoDate(meta.edited_at) || isoDate(meta.updated_at) || now, now].sort()[0],
   };
 }
 

@@ -32,6 +32,7 @@ import { useProgressiveCount } from '../../components/masonryLayout';
 import { DUR, EASE, chevronTransition, transition, useMotionNav } from '../../motion';
 import { useShell } from '../../components/shell';
 import { noteColor } from '../../notes';
+import { byEdited } from '../../noteFields';
 import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
@@ -433,7 +434,7 @@ export default function Tasks() {
             <Collapse in={showDone} unmountOnExit>
               {done
                 .slice()
-                .sort((a, b) => (b.note.updated_at || '').localeCompare(a.note.updated_at || ''))
+                .sort((a, b) => byEdited(a.note, b.note))
                 .slice(0, 200)
                 .map((t) => (
                   <TaskRow key={t.key} task={t} {...handlers} />

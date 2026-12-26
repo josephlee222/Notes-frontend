@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { onSignOut } from './session';
+import { editedAt } from './noteFields';
 import { dedupeLabels, getExtraLabels, labelKey } from './notes';
 import { locale, msg } from './i18n';
 
@@ -32,7 +33,7 @@ export function buildLabelTree(notes, extra = []) {
       leafNode.own += 1;
       for (let n = leafNode; n; n = n.parent) {
         n.ids.add(note.id);
-        if ((note.updated_at || '') > n.last) n.last = note.updated_at || '';
+        if (editedAt(note) > n.last) n.last = editedAt(note);
       }
     }
   };

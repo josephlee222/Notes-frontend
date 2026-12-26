@@ -10,7 +10,7 @@ import SelectAll from '@mui/icons-material/SelectAll';
 import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { t, tn, txn } from '../i18n';
-import { purgeNote, restoreNote } from '../notes';
+import { FROM_TRASH, purgeNotes, updateNotes } from '../notes';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
@@ -66,14 +66,14 @@ export default function Trash() {
   const restore = async () => {
     const ids = [...selected];
     clearSel();
-    for (const id of ids) await restoreNote(id);
-    toast(tn(ids.length, 'Note restored', '{n} notes restored'));
+    const { count } = await updateNotes(ids, FROM_TRASH);
+    toast(tn(count, 'Note restored', '{n} notes restored'));
   };
   const purge = async () => {
     const targets = confirm === 'all' ? (notes || []).map((n) => n.id) : [...selected];
     setConfirm(null);
     clearSel();
-    for (const id of targets) await purgeNote(id);
+    await purgeNotes(targets);
     toast(confirm === 'all' ? t('Trash emptied') : tn(targets.length, 'Deleted forever', '{n} notes deleted forever'));
   };
 
