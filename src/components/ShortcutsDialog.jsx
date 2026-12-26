@@ -7,12 +7,12 @@ export default function ShortcutsDialog({ open, onClose }) {
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
       <DialogContent>
-        <Table size="small">
+        <Table size="small" sx={{ '& td:first-of-type': { pl: 0 }, '& td:last-of-type': { pr: 0 } }}>
           <TableBody>
             {SHORTCUTS.map(([keys, does]) => (
               <TableRow key={does}>
-                <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                  <Box component="kbd" sx={{ fontFamily: 'ui-monospace, monospace', px: 0.75, py: 0.25, borderRadius: '4px', bgcolor: 'action.hover', border: 1, borderColor: 'divider' }}>
+                <TableCell sx={{ whiteSpace: { sm: 'nowrap' } }}>
+                  <Box component="kbd" sx={{ display: 'inline-block', fontFamily: 'ui-monospace, monospace', px: 0.75, py: 0.25, borderRadius: '4px', bgcolor: 'action.hover', border: 1, borderColor: 'divider' }}>
                     {keys.reduce((key, other) => t('{key} or {other}', { key, other }))}
                   </Box>
                 </TableCell>
