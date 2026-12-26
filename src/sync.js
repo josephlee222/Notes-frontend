@@ -207,14 +207,18 @@ async function send(n, guard) {
     }
     if (n.sent_hashes) payload.sent_hashes = n.sent_hashes;
     const hash = await textHash(n.encrypted || n.content || '');
-    if (hash) await db.changeNote(n.id, (now) => now && { ...now, sent_hashes: [...(now.sent_hashes || []).filter((h) => h !== hash).slice(-4), hash] });
+    // (A device whose storage is full still sends what it has.)
+    if (hash) await db.changeNote(n.id, (now) => now && { ...now, sent_hashes: [...(now.sent_hashes || []).filter((h) => h !== hash).slice(-4), hash] }).catch(() => {});
     guard();
   }
   const stored = await Api.putNote(payload);
   guard();
   // Deleted forever on another device while it was edited here, or put in Trash by the person it belongs to: what was
-  // written since is kept.
-  if (stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner')) await keepEdit(n);
+  // written since is kept, with what was typed while this was under way.
+  if (stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner')) {
+    n = (await db.getNote(n.id)) || n;
+    await keepEdit(n);
+  }
   await storeAnswer(n, stored || n, withText);
 }
 
@@ -239,6 +243,8 @@ export const newNote = (init) => {
     color: null,
     is_template: false,
     locked: false,
+    base_title: '', // what the server has of it so far
+    base_content: '',
     created_at: now,
     updated_at: now,
     ...init,
@@ -310,19 +316,25 @@ async function runSync() {
   try {
     const dirty = await db.getDirtyNotes();
     const sent = new Map(); // note id -> what sending it up amounted to (see changeType)
+    let unstored = null; // why this device couldn't store an answer (it is full, say): the other notes still go up
     for (const n of dirty) {
       guard();
       // One note the server refuses must not hold back the others (or the download below).
       try {
         await pushNote(n, guard);
-        // (A base is kept from the first time a note is stored from the server.)
-        sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission || n.base_title !== undefined || n.base_encrypted ? 'updated' : 'created');
+        // (What this person may do with a note comes from the server, the first time it answers.)
+        sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission ? 'updated' : 'created');
       } catch (e) {
+        if (e !== SIGNED_OUT && e.status === undefined) {
+          unstored = e;
+          continue;
+        }
         if (e === SIGNED_OUT || !refusedNote(e)) throw e;
         guard();
         await keepRefused(n, e, guard);
       }
     }
+    if (unstored) throw unstored;
     // Devices that did their first full sync before trashed notes were included run one more
     // full listing, so notes trashed elsewhere appear in Trash.
     const backfilled = await db.getMeta('trashBackfilled');

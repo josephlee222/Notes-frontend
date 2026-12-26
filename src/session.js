@@ -45,7 +45,7 @@ const ACCOUNT_KEYS = [
   'notes.pushEndpoint',
   'notes.bioCredential',
 ];
-/** Text not stored yet, one key per note (src/unsaved.js). */
+/** Text not stored yet, one key per note and page (src/unsaved.js). */
 export const DRAFT_PREFIX = 'notes.draft.';
 // Caches holding files an account opened (see vite.config.js) and the reminders it was shown (push.js).
 const ACCOUNT_CACHES = ['note-images', 'reminders'];

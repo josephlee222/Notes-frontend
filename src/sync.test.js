@@ -36,7 +36,7 @@ vi.mock('./api', async (orig) => ({
   Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), getNote: (id) => get(id), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
-const { copyOf, keepCopy, sync, subscribeSync, onServerChanges } = await import('./sync');
+const { copyOf, keepCopy, newNote, sync, subscribeSync, onServerChanges } = await import('./sync');
 const { ApiError } = await import('./api');
 
 const note = (id, extra = {}) => ({ id, title: id, content: 'text', base_title: id, base_content: 'text', updated_at: '2026-12-12T00:00:00Z', dirty: true, ...extra });
@@ -142,6 +142,18 @@ describe('sync with a refused note', () => {
     expect([...store.values()].filter((n) => !n.deleted)).toEqual([expect.objectContaining({ content: 'mine, edited' })]);
   });
 
+  it('and makes one copy, also of what was typed while that was found out', async () => {
+    store.set('t', note('t', { permission: 'edit', content: 'my new words', base_content: 'text' }));
+    put.mockImplementation(async (p) => {
+      if (p.id === 't' && store.get('t').content === 'my new words') store.set('t', { ...store.get('t'), content: 'my new words and more', updated_at: '2026-12-12T00:00:09Z' });
+      return p.id === 't' ? note('t', { permission: 'edit', deleted: true, dirty: undefined }) : { ...p };
+    });
+    await sync();
+    await sync();
+    expect([...store.values()].filter((n) => n.id !== 't').map((n) => n.content)).toEqual(['my new words and more']);
+    expect(store.get('t')).toMatchObject({ deleted: true, dirty: false });
+  });
+
   it('makes no copy of a note that was only emptied', async () => {
     store.set('s', note('s', { permission: 'edit', title: '', content: '' }));
     put.mockRejectedValue(new ApiError('Note not found', 404));
@@ -222,6 +234,30 @@ describe('the text an edit is sent with', () => {
     expect(sent.base_content).toBe('Dear');
     expect(sent.sent_hashes).toEqual([createHash('sha256').update('Dear diary').digest('hex')]);
     expect(store.get('a').sent_hashes).toBeUndefined();
+  });
+
+  it('after the first save of a new note got no answer: what the server may have of it', async () => {
+    store.set('n', newNote({ id: 'n', title: 'Packing', content: 'Passport' }));
+    put.mockRejectedValueOnce(new ApiError('Offline', 0));
+    await sync();
+    edit('n', 'Passport\nCharger');
+    put.mockImplementationOnce(async (p) => ({ ...p }));
+    await sync();
+    const hash = createHash('sha256').update('Passport').digest('hex');
+    expect(put.mock.calls[1][0]).toMatchObject({ content: 'Passport\nCharger', base_content: '', base_title: '', sent_hashes: [hash] });
+  });
+
+  it('goes up from a device that is full, with those of the other notes', async () => {
+    store.set('a', note('a', { content: 'one' })).set('b', note('b', { content: 'two' }));
+    put.mockImplementation(async (p) => ({ ...p }));
+    const full = vi.spyOn(store, 'set').mockImplementation(() => {
+      throw new DOMException('no room', 'QuotaExceededError');
+    });
+    await sync();
+    full.mockRestore();
+    expect(put.mock.calls.map(([p]) => p.content)).toEqual(['one', 'two']);
+    expect(status).toBe('error');
+    expect(store.get('a').dirty).toBe(true);
   });
 
   it('a late answer does not move the base back when another tab went on meanwhile', async () => {
@@ -338,8 +374,8 @@ describe('server changes', () => {
 
   it("includes this device's own edits, once the server has them", async () => {
     meta.set('since', now).set('trashBackfilled', true);
-    store.set('mine', note('mine'));
-    store.set('fresh', note('fresh', { base_title: undefined, base_content: undefined }));
+    store.set('mine', note('mine', { permission: 'owner' }));
+    store.set('fresh', { ...newNote({ id: 'fresh', title: 'fresh', content: 'text' }), updated_at: '2026-12-12T00:00:00Z' });
     put.mockImplementation(async (p) => ({ ...p, permission: 'owner' }));
     remote = [note('mine', { dirty: false }), note('fresh', { dirty: false })];
     expect(await listen()).toEqual(['mine updated', 'fresh created']);

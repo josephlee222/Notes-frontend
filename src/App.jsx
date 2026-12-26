@@ -70,7 +70,7 @@ import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
-import { restoreDrafts, saveNow } from './unsaved';
+import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
@@ -327,8 +327,9 @@ function Shell({ themePref, setThemePref }) {
     if (force === true) return logout();
     await saveNow();
     await sync();
-    const dirty = await getDirtyNotes();
-    if (dirty.length) setConfirmLogout(dirty.length);
+    // Not on the server, or not even stored on this device because that failed.
+    const unsent = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]);
+    if (unsent.size) setConfirmLogout(unsent.size);
     else logout();
   };
   const logoutRef = useLatest(requestLogout);

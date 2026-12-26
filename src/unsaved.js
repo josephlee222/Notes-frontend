@@ -19,45 +19,72 @@ export function onSaveNow(fn) {
 }
 export const saveNow = () => Promise.all([...savers].map((fn) => fn().catch(() => {})));
 
+// A draft belongs to the page that wrote it: the same note can be open in two tabs.
+const PAGE = Math.random().toString(36).slice(2);
+const keyOf = (id) => `${DRAFT_PREFIX}${id}.${PAGE}`;
+const allKeys = (prefix = '') => Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX + prefix));
+
 /** Keeps text for the note; seen is the text it was made from, as far as this device had stored it. */
 export function writeDraft(id, { title, content }, seen) {
   try {
-    localStorage.setItem(DRAFT_PREFIX + id, JSON.stringify({ user: currentAccount(), title, content, seen }));
+    localStorage.setItem(keyOf(id), JSON.stringify({ user: currentAccount(), title, content, seen }));
   } catch {
     /* no room: the editor says so when storing the note fails as well */
   }
 }
-export const dropDraft = (id) => localStorage.removeItem(DRAFT_PREFIX + id);
-function readDraft(id) {
-  try {
-    const draft = JSON.parse(localStorage.getItem(DRAFT_PREFIX + id));
-    return draft?.seen && String(draft.user) === String(currentAccount()) ? draft : null; // else of someone here before
-  } catch {
-    return null; // cut off half-way
-  }
+
+// The note's drafts as { key, raw, draft }; draft is null when it was cut off half-way or is of someone here before.
+function draftsOf(id) {
+  return allKeys(`${id}.`).map((key) => {
+    const raw = localStorage.getItem(key);
+    try {
+      const draft = JSON.parse(raw);
+      return { key, raw, draft: draft?.seen && String(draft.user) === String(currentAccount()) ? draft : null };
+    } catch {
+      return { key, raw, draft: null };
+    }
+  });
+}
+// (Unless that page has written it again since.)
+const drop = (list) => list.forEach(({ key, raw }) => localStorage.getItem(key) === raw && localStorage.removeItem(key));
+
+/** The notes that have one. */
+export const drafted = () => [...new Set(allKeys().map((k) => k.slice(DRAFT_PREFIX.length).split('.')[0]))].filter((id) => draftsOf(id).some((d) => d.draft));
+
+const taken = new Map(); // note id -> drafts of other pages that are in this one's text
+/** This page's text of the note is stored: its draft can go, with those withDraft brought into it. */
+export function dropDraft(id) {
+  localStorage.removeItem(keyOf(id));
+  drop(taken.get(id) || []);
+  taken.delete(id);
 }
 
-/** The text of the stored note n with its draft, if there is one, brought in: what changed on both sides is kept. */
+/** The text of the stored note n with its drafts, if there are any, brought in: what changed on both sides is kept. */
 export function withDraft(n) {
-  const text = textOf(n);
-  const draft = !isLocked(n) && readDraft(n.id);
-  return draft ? mergeNote(draft.seen, text, draft) : text;
+  const drafts = isLocked(n) ? [] : draftsOf(n.id).filter((d) => d.draft);
+  taken.set(n.id, drafts);
+  return drafts.reduce((text, { draft }) => mergeNote(draft.seen, text, draft), textOf(n));
 }
 
 /** Puts the drafts of this account into their notes. A note that changed since keeps both changes. */
 export async function restoreDrafts() {
-  for (const key of Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX))) {
-    const id = key.slice(DRAFT_PREFIX.length);
-    const draft = readDraft(id);
-    if (draft && !writable(await getNote(id))) {
-      if (draft.title || draft.content) await keepCopy({ id }, draft);
-    } else if (draft && !sameText(draft, draft.seen)) {
-      await updateNote(id, (n) => {
-        if (isLocked(n)) return { unsent: keepUnsent(n.unsent, draft.seen, textOf(draft)) }; // locked elsewhere since
-        const text = withDraft(n);
-        return sameText(text, textOf(n)) ? null : text;
-      });
+  for (const id of new Set(allKeys().map((k) => k.slice(DRAFT_PREFIX.length).split('.')[0]))) {
+    const drafts = draftsOf(id);
+    const list = drafts.map((d) => d.draft).filter((d) => d && !sameText(d, d.seen));
+    if (list.length) {
+      const bring = (text) => list.reduce((all, draft) => mergeNote(draft.seen, all, draft), text);
+      if (!writable(await getNote(id))) {
+        const text = bring(list[0].seen);
+        if (text.title || text.content) await keepCopy({ id }, text);
+      } else {
+        await updateNote(id, (n) => {
+          // Locked elsewhere since: they wait there until it is opened.
+          if (isLocked(n)) return { unsent: list.reduce((unsent, draft) => keepUnsent(unsent, draft.seen, textOf(draft)), n.unsent) };
+          const text = bring(textOf(n));
+          return sameText(text, textOf(n)) ? null : text;
+        });
+      }
     }
-    dropDraft(id);
+    drop(drafts);
   }
 }

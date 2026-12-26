@@ -20,7 +20,7 @@ const stored = {};
 globalThis.localStorage = new Proxy(stored, {
   get: (s, k) => ({ getItem: (x) => s[x] ?? null, setItem: (x, v) => (s[x] = v), removeItem: (x) => delete s[x] })[k],
 });
-const { dropDraft, onSaveNow, restoreDrafts, saveNow, withDraft, writeDraft } = await import('./unsaved');
+const { drafted, dropDraft, onSaveNow, restoreDrafts, saveNow, withDraft, writeDraft } = await import('./unsaved');
 
 const T = (content, title = 'T') => ({ title, content });
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe('drafts', () => {
     writeDraft('a', T('b'), T('a'));
     user = 2;
     writeDraft('l', T('secret'), T(''));
-    stored['notes.draft.x'] = '{"user":2,"tit';
+    stored['notes.draft.x.page'] = '{"user":2,"tit';
     stored['notes.theme'] = 'dark';
     await restoreDrafts();
     expect([...notes.values()].map((n) => n.content)).toEqual(['a', '', 'x']);
@@ -75,6 +75,26 @@ describe('drafts', () => {
     expect(withDraft({ ...n, content: 'one, typed on\ntwo' })).toEqual(T('one, typed on\ntwo'));
     user = 2;
     expect(withDraft(n)).toEqual(T(n.content));
+  });
+
+  it('of another tab stay until their text is in the note', async () => {
+    notes.set('a', T('one\ntwo'));
+    writeDraft('a', T('one, typed here\ntwo'), T('one\ntwo'));
+    vi.resetModules();
+    const other = await import('./unsaved');
+    dropDraft('b');
+    other.writeDraft('a', T('one\ntwo, typed there'), T('one\ntwo'));
+    other.dropDraft('a'); // stored there, without what this one has
+    expect(drafted()).toEqual(['a']);
+    expect(other.withDraft({ id: 'a', ...T('one\ntwo, typed there') })).toEqual(T('one, typed here\ntwo, typed there'));
+    other.dropDraft('a');
+    expect(drafted()).toEqual([]);
+
+    writeDraft('a', T('one, typed here\ntwo'), T('one\ntwo'));
+    other.writeDraft('a', T('one\ntwo, typed there'), T('one\ntwo'));
+    await restoreDrafts();
+    expect(notes.get('a').content).toBe('one, typed here\ntwo, typed there');
+    expect(stored).toEqual({});
   });
 
   it('go once the note is stored', () => {
