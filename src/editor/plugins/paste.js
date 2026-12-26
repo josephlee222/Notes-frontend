@@ -1,4 +1,5 @@
 import { Extension } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { findTable, handlePaste as fillCells } from '@tiptap/pm/tables';
@@ -145,6 +146,7 @@ export const Paste = Extension.create({
           handlePaste(view, e, slice) {
             const cd = e.clipboardData;
             if (!cd) return false;
+            view.dispatch(closeHistory(view.state.tr)); // one step to undo, also right after typing
             if (opts.onFiles && takesFiles(cd)) {
               opts.onFiles(cd.files);
               return true;

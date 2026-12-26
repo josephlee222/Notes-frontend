@@ -83,6 +83,14 @@ describe('plain text comes in as it is written', () => {
   it('line ends are line breaks, an empty line starts a paragraph', () => {
     expect(pasted('Dear Bob,\r\nline two\r\n\r\nNew paragraph\r\n')).toBe('xDear Bob,\nline two\n\nNew paragraph');
   });
+  it('one Undo leaves what was typed just before', () => {
+    const e = open('x');
+    e.select('x');
+    e.editor.view.dispatch(e.editor.state.tr.insertText('typed '));
+    e.paste('pasted');
+    e.editor.commands.undo();
+    expect(e.md()).toBe('xtyped');
+  });
   it('Markdown is read, also with Windows line ends and with ticks as other programs write them', () => {
     expect(pasted('# Title\r\n- a **b**')).toBe('x\n\n# Title\n\n- a **b**');
     expect(pasted('☐ milk\n☑ eggs')).toBe('x\n\n- [ ] milk\n- [x] eggs');
