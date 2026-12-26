@@ -1,0 +1,32 @@
+/* What is dragged and what flies over the page (drag.js, motion.js), for the page and for boards in notes. */
+.dragging :is(.card, .column) {
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+.dragging .placeholder {
+  visibility: hidden;
+}
+.card {
+  list-style: none;
+}
+.ghost {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--notes-divider), var(--shadow);
+  animation: lift var(--notes-short) var(--notes-ease) forwards;
+}
+@keyframes lift {
+  to {
+    transform: rotate(1.5deg) scale(1.02);
+  }
+}
+.flying {
+  position: fixed;
+  z-index: 9;
+  pointer-events: none;
+  list-style: none;
+}
+.flying > * {
+  height: 100%;
+}

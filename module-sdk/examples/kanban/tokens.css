@@ -16,10 +16,78 @@
   --notes-ease: cubic-bezier(0.2, 0, 0, 1);
   --notes-short: 200ms;
   --notes-medium: 300ms;
-  --column: rgba(0, 0, 0, 0.035);
+  --notes-on-primary: #fff;
+  --fill: rgba(0, 0, 0, 0.035);
+  --column: var(--fill);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 [data-theme='dark'] {
-  --column: rgba(255, 255, 255, 0.04);
+  --fill: rgba(255, 255, 255, 0.05);
+  /* (Darker than the page, or the cards wouldn't stand out from it.) */
+  --column: rgba(0, 0, 0, 0.28);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Colours by name: --dot for columns and swatches, --tint behind cards (the app's own note colours). */
+[data-color='red'] {
+  --dot: #e57373;
+  --tint: #fde2e1;
+}
+[data-color='orange'] {
+  --dot: #ff9f43;
+}
+[data-color='amber'] {
+  --dot: #f5b700;
+  --tint: #fff1c2;
+}
+[data-color='green'] {
+  --dot: #4caf50;
+  --tint: #e2f5d8;
+}
+[data-color='teal'] {
+  --dot: #26a69a;
+  --tint: #d6f3ef;
+}
+[data-color='blue'] {
+  --dot: #5c8df6;
+  --tint: #dde9fb;
+}
+[data-color='purple'] {
+  --dot: #a47de0;
+  --tint: #ece2fb;
+}
+[data-color='pink'] {
+  --dot: #f06292;
+}
+[data-color='grey'] {
+  --dot: #9e9e9e;
+  --tint: #e8e8e8;
+}
+[data-theme='dark'] [data-color='red'] {
+  --tint: #5c2b29;
+}
+[data-theme='dark'] [data-color='amber'] {
+  --tint: #5c4a14;
+}
+[data-theme='dark'] [data-color='green'] {
+  --tint: #2f4a2a;
+}
+[data-theme='dark'] [data-color='teal'] {
+  --tint: #1f4744;
+}
+[data-theme='dark'] [data-color='blue'] {
+  --tint: #273b5a;
+}
+[data-theme='dark'] [data-color='purple'] {
+  --tint: #40305a;
+}
+[data-theme='dark'] [data-color='grey'] {
+  --tint: #3a3a3a;
+}
+@property --part {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -40,9 +108,42 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 button,
+input,
 textarea {
   font: inherit;
   color: inherit;
+}
+button {
+  touch-action: manipulation;
+}
+[hidden] {
+  display: none !important;
+}
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot, transparent);
+}
+.dot[data-color='none'] {
+  box-shadow: inset 0 0 0 2px var(--notes-text-muted);
+  opacity: 0.6;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 @keyframes card-in {

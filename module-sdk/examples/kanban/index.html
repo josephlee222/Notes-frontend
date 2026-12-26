@@ -5,11 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Board</title>
     <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="drag.css" />
+    <!-- The files app.js needs, fetched together rather than as each one is read. -->
+    <link rel="modulepreload" href="notes-sdk.js" />
+    <link rel="modulepreload" href="board.js" />
+    <link rel="modulepreload" href="checklist.js" />
+    <link rel="modulepreload" href="dom.js" />
+    <link rel="modulepreload" href="i18n.js" />
+    <link rel="modulepreload" href="store.js" />
+    <link rel="modulepreload" href="ui.js" />
+    <link rel="modulepreload" href="drag.js" />
+    <link rel="modulepreload" href="motion.js" />
+    <link rel="modulepreload" href="state.js" />
+    <link rel="modulepreload" href="actions.js" />
+    <link rel="modulepreload" href="cards.js" />
+    <link rel="modulepreload" href="columns.js" />
+    <link rel="modulepreload" href="menus.js" />
+    <link rel="modulepreload" href="toolbar.js" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
+    <div id="bar" class="bar" role="toolbar" hidden></div>
+    <div id="chips" class="chips" hidden></div>
     <main id="board" class="board" aria-busy="true"></main>
-    <p id="status" class="status" role="status" hidden></p>
+    <p id="say" class="sr" role="status"></p>
   </body>
 </html>

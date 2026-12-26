@@ -5,96 +5,389 @@ body {
   background: var(--notes-background);
 }
 body {
-  overflow: hidden;
-}
-
-.board {
-  height: 100%;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(260px, 1fr);
-  gap: 12px;
-  padding: 12px 16px 16px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
-@media (max-width: 640px) {
-  .board {
-    grid-auto-columns: 84%;
-    scroll-snap-type: x mandatory;
-    scroll-padding: 0 16px;
-  }
-  .column {
-    scroll-snap-align: start;
-  }
-}
-
-.column {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  border-radius: var(--notes-radius);
-  background: var(--column);
-  transition: background-color var(--notes-short) linear, box-shadow var(--notes-short) linear;
+  overflow: hidden;
 }
-.column.drop {
-  box-shadow: inset 0 0 0 2px var(--notes-divider);
+@keyframes grow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
-.column header {
+
+/* ---- The bar ---- */
+.bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px 8px;
-  font-weight: 600;
+  padding: 8px 16px 4px;
 }
-.column header .count {
+.boards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+.boards .icon {
+  color: var(--notes-text-muted);
+}
+.boards .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search {
+  position: relative;
+  flex: 0 1 280px;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border-radius: 99px;
+  background: var(--fill);
+  transition: flex-basis var(--notes-medium) var(--notes-ease), box-shadow var(--notes-short) linear;
+}
+.search > .icon {
+  position: absolute;
+  left: 12px;
+  color: var(--notes-text-muted);
+  pointer-events: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 40px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.search input::placeholder {
+  color: var(--notes-text-muted);
+  opacity: 1;
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.search .clear {
+  position: absolute;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+}
+.round,
+.more,
+.clear {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--notes-text-muted);
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear, opacity var(--notes-short) linear;
+}
+.round.on {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--notes-primary);
+  color: var(--notes-on-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  animation: grow-in var(--notes-short) var(--notes-ease);
+}
+@media (hover: hover) {
+  .boards:hover,
+  .round:not(.on):hover,
+  .more:hover,
+  .clear:hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
+}
+[aria-expanded='true']:is(.boards, .round, .more) {
+  background: var(--notes-hover);
+  color: var(--notes-text);
+}
+:is(.boards, .round, .more, .clear, .chip, .stray, .add-column, .column header):focus-visible {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: 0;
+}
+.chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 20px 0;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.chips .chip {
+  min-height: 28px;
+  padding: 2px 6px 2px 12px;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+  animation: grow-in var(--notes-short) var(--notes-ease);
+}
+
+/* ---- The board ---- */
+.board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+  padding: 8px 16px 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 16px;
+}
+.column {
+  flex: 1 1 280px;
+  min-width: 264px;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: min(var(--notes-radius), 16px);
+  background: var(--column);
+  transition: box-shadow var(--notes-short) linear;
+}
+.column.drop {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.column header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 6px 0 16px;
+  border-radius: 14px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.column header .dot[data-color='none'] {
+  display: none;
+}
+.column h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  flex: none;
   min-width: 22px;
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 99px;
   background: var(--notes-hover);
   color: var(--notes-text-muted);
   font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   line-height: 20px;
   text-align: center;
-  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.over .count {
+  background: var(--notes-error);
+  color: var(--notes-paper);
+}
+.column header .more {
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
 }
 .cards {
-  flex: 1;
-  min-height: 48px;
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 2px 8px 8px;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  margin: 0 0 var(--less, 0);
+  padding: 4px 8px calc(8px + var(--room, 0px));
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+.empty {
+  margin: 8px 16px;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
+.empty:not([hidden]) + .cards {
+  padding: 0 8px var(--room, 0);
+}
+.dragging .empty {
+  visibility: hidden;
+}
 
+/* A folded column: a strip with its name down the side. */
+.column.folded {
+  flex: 0 0 48px;
+  min-width: 48px;
+}
+.folded header {
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.folded h2 {
+  writing-mode: vertical-rl;
+  max-height: 70%;
+}
+.folded .count {
+  min-width: 0;
+}
+.folded :is(header .more, .cards, .foot) {
+  display: none;
+}
+@media (hover: hover) {
+  .folded header:hover {
+    background: var(--notes-hover);
+  }
+}
+
+/* ---- Cards ---- */
 .card {
   position: relative;
+  flex: none;
   padding: 10px 12px;
-  border-radius: calc(var(--notes-radius) * 0.75);
-  background: var(--notes-paper);
+  border-radius: 12px;
+  background: var(--tint, var(--notes-paper));
   box-shadow: 0 0 0 1px var(--notes-divider);
   cursor: pointer;
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   outline: none;
-  transition: box-shadow var(--notes-short) linear, opacity var(--notes-short) linear;
-  animation: card-in var(--notes-medium) var(--notes-ease) both;
+  transition: box-shadow var(--notes-short) linear, background-color var(--notes-short) linear;
 }
-.card:hover {
-  box-shadow: 0 0 0 1px var(--notes-divider), 0 1px 3px rgba(0, 0, 0, 0.12);
+@media (hover: hover) {
+  .card:hover {
+    box-shadow: 0 0 0 1px var(--notes-divider), 0 2px 6px rgba(0, 0, 0, 0.12);
+  }
 }
 .card:focus-visible {
   box-shadow: 0 0 0 2px var(--notes-primary);
 }
+.card .cover {
+  margin: -10px -12px 10px;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  background: var(--notes-hover);
+}
+.card .cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+}
+.card .labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 28px 6px 0;
+}
+.card .labels span {
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--notes-hover);
+  color: var(--notes-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .card .title {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding-right: 24px;
   font-weight: 600;
+}
+.card .labels:not([hidden]) + .title {
+  padding-right: 0;
+}
+.card .title span {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.card .title.untitled {
+.card .title .icon {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--notes-text-muted);
+}
+.untitled {
   color: var(--notes-text-muted);
   font-weight: 500;
+}
+.card .title textarea {
+  display: block;
+  width: calc(100% + 40px);
+  margin: -5px -32px -5px -8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 2px var(--notes-primary);
+  font-weight: 600;
+  resize: none;
+  overflow: hidden;
+  outline: none;
 }
 .card .excerpt {
   margin-top: 2px;
@@ -106,103 +399,402 @@ body {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.card.locked .title::before {
-  content: '🔒 ';
+.card .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px -4px -2px;
 }
-/* While dragging, the other cards slide apart where the card would land (app.js makeRoom). */
-.dragging .card {
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--notes-hover);
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.chip .icon {
+  width: 14px;
+  height: 14px;
+}
+button.chip {
+  position: relative;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+/* (Easier to hit than it looks.) */
+button.chip::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.chip.plain {
+  padding: 1px 4px;
+  background: none;
+}
+.chip.late {
+  background: var(--notes-error);
+  color: var(--notes-paper);
+}
+.chip .turn {
+  margin: 0 -4px 0 -2px;
   transition: transform var(--notes-short) var(--notes-ease);
 }
-.dragging .placeholder {
-  visibility: hidden;
+.chip[aria-expanded='true'] .turn {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .card button.chip:not(.late):hover {
+    color: var(--notes-text);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+  }
+}
+.ring {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: conic-gradient(var(--notes-primary) calc(var(--part, 0) * 360deg), var(--notes-divider) 0);
+  -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px);
+  mask: radial-gradient(circle, transparent 4px, #000 4.5px);
+}
+.all .ring {
+  background: #4caf50;
+  color: #fff;
+  -webkit-mask: none;
+  mask: none;
+}
+.all .ring .icon {
+  width: 11px;
+  height: 11px;
+}
+
+/* The ⋯ of a card: always there on touch screens, else when the card is pointed at. */
+.card > .more {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+}
+.card .cover:not([hidden]) ~ .more {
+  background: var(--notes-paper);
+  color: var(--notes-text);
+}
+@media (hover: hover) {
+  .card:not(:hover, :focus-within, :focus) > .more:not([aria-expanded='true']) {
+    opacity: 0;
+  }
+}
+
+.checklist {
+  margin: 8px -4px 0;
+  cursor: default;
+}
+.checklist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.checklist li label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 4px 4px calc(4px + var(--depth, 0) * 16px);
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.checklist li label span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checklist time {
+  flex: none;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.checklist time.late {
+  color: var(--notes-error);
+  font-weight: 600;
+}
+.checklist li.done span {
+  color: var(--notes-text-muted);
+  text-decoration: line-through;
+}
+.checklist li.done time {
+  opacity: 0.6;
+}
+.checklist input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--notes-primary);
+  cursor: inherit;
+}
+.checklist label:has(:disabled) {
+  cursor: default;
+}
+@media (hover: hover) {
+  .checklist label:not(:has(:disabled)):hover {
+    background: var(--notes-hover);
+  }
+}
+.checklist .rest {
+  margin: 2px 4px;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.checklist .skeleton {
+  height: 14px;
+  margin: 7px 4px;
+}
+.add-item {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 5px 8px 5px 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  outline: none;
+}
+.add-item::placeholder {
+  color: var(--notes-text-muted);
+  opacity: 1;
+}
+.add-item:focus {
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 2px var(--notes-primary);
 }
 .card.saving::after {
   content: '';
   position: absolute;
-  inset: auto 12px 4px;
+  inset: auto 12px 3px;
   height: 2px;
   border-radius: 2px;
   background: linear-gradient(90deg, transparent, var(--notes-primary), transparent);
   background-size: 200% 100%;
-  animation: saving 1s linear infinite;
+  opacity: 0;
+  /* (Only for a change that takes a while.) */
+  animation: saving 1s linear 400ms infinite, show 200ms linear 400ms forwards;
 }
-/* The card under the pointer while dragging. */
-.ghost {
-  position: fixed;
-  z-index: 10;
-  pointer-events: none;
-  margin: 0;
-  box-shadow: 0 0 0 1px var(--notes-divider), 0 8px 24px rgba(0, 0, 0, 0.22);
-  transform: rotate(1.5deg) scale(1.02);
-  transition: transform var(--notes-short) var(--notes-ease);
-  animation: none;
+@keyframes show {
+  to {
+    opacity: 1;
+  }
 }
 
-.add {
-  margin: 0 8px 8px;
-  padding: 8px 10px;
+/* ---- Dragging (more in drag.css) ---- */
+.dragging .cards {
+  transition: padding-bottom var(--notes-short) var(--notes-ease), margin-bottom var(--notes-short) var(--notes-ease);
+}
+.ghost.column {
+  background: var(--notes-background);
+  max-width: none;
+  min-width: 0;
+}
+.ghost.column .cards {
+  overflow: hidden;
+}
+
+/* ---- A new card ---- */
+.foot {
+  flex: none;
+  padding: 0 8px 8px;
+}
+.add,
+.add-column {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: calc(var(--notes-radius) * 0.75);
+  border-radius: 12px;
   background: none;
   color: var(--notes-text-muted);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
-  font-weight: 500;
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
-.add:hover,
-.add:focus-visible {
+:is(.add, .add-column):hover {
   background: var(--notes-hover);
   color: var(--notes-text);
-  outline: none;
+}
+.add:focus-visible {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: -2px;
 }
 .new {
-  margin: 0 8px 8px;
-  animation: card-in var(--notes-medium) var(--notes-ease) both;
+  animation: card-in var(--notes-short) var(--notes-ease) both;
 }
 .new textarea {
   display: block;
   width: 100%;
-  min-height: 64px;
-  resize: none;
+  min-height: 60px;
+  max-height: 200px;
   padding: 10px 12px;
   border: 0;
-  border-radius: calc(var(--notes-radius) * 0.75);
+  border-radius: 12px;
   background: var(--notes-paper);
   box-shadow: 0 0 0 2px var(--notes-primary);
+  resize: none;
   outline: none;
+}
+@media (pointer: coarse) {
+  /* (Under 16px phones zoom in on what is typed in.) */
+  .new textarea,
+  .add-item,
+  .card .title textarea,
+  .search input {
+    font-size: 16px;
+  }
 }
 .new .hint {
   margin: 6px 4px 0;
   color: var(--notes-text-muted);
   font-size: 12px;
 }
+@media (pointer: coarse) {
+  .new .hint {
+    display: none;
+  }
+}
+.found {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  animation: card-in var(--notes-short) var(--notes-ease) both;
+}
+.found button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.found button:is(:hover, :focus-visible) {
+  background: var(--notes-hover);
+  outline: none;
+}
+.found span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.found .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--notes-text-muted);
+}
+
+/* ---- After the last column ---- */
+.tail {
+  flex: 0 0 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.add-column {
+  min-height: 48px;
+  border-radius: min(var(--notes-radius), 16px);
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+}
+.stray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px dashed var(--notes-divider);
+  border-radius: min(var(--notes-radius), 16px);
+  background: none;
+  color: var(--notes-text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+.stray:hover {
+  background: var(--notes-hover);
+  color: var(--notes-text);
+}
+.stray span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stray small {
+  white-space: nowrap;
+}
 
 .skeleton {
+  flex: none;
   height: 56px;
-  border-radius: calc(var(--notes-radius) * 0.75);
-  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--column) 50%, var(--notes-hover) 75%);
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--fill) 50%, var(--notes-hover) 75%);
   background-size: 200% 100%;
   animation: saving 1.4s linear infinite;
 }
-.empty {
-  margin: 4px 8px 12px;
-  color: var(--notes-text-muted);
-  font-size: 13px;
-  text-align: center;
-}
 
-.status {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 8px 14px;
-  border-radius: 99px;
-  background: var(--notes-primary-container);
-  color: var(--notes-on-primary-container);
-  font-weight: 500;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  animation: card-in var(--notes-medium) var(--notes-ease) both;
+/* ---- Phones: one column at a time, with a look at the next ---- */
+@media (max-width: 640px) {
+  .bar {
+    padding: 6px 8px 2px;
+    gap: 4px;
+  }
+  .boards {
+    flex: 0 1 auto;
+  }
+  .search {
+    flex: 1 1 96px;
+    min-width: 40px;
+  }
+  .search input {
+    padding: 0 12px 0 38px;
+  }
+  .chips {
+    padding: 4px 12px 0;
+  }
+  .board {
+    padding: 8px 12px 12px;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 12px;
+  }
+  .column {
+    flex: 0 0 84%;
+    max-width: none;
+    scroll-snap-align: start;
+  }
+  .tail {
+    flex: 0 0 60%;
+    scroll-snap-align: end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .card.saving::after {
+    animation: none;
+  }
 }
