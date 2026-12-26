@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
@@ -12,7 +13,9 @@ import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
 import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tables';
 import { CodeHighlight } from './plugins/highlight';
-import { CardLines, lineAfter } from './plugins/cardLines';
+import { CardLines } from './plugins/cardLines';
+import { Chips } from './plugins/chips';
+import { ClosedBlocks, goInside, lineAfter, noteStart } from './plugins/closedBlocks';
 import { keyboardInset } from '../keyboardInset';
 import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
@@ -43,8 +46,9 @@ const NO_CONTEXT = {};
 //   onReady   called with the editor once the note's text is in it (and with null when it goes)
 //   onTrouble called with 'plain' when part of the note could only be written without its formatting, with
 //             'unsaved' when an edit couldn't be written at all, and with null once all is well again
+//   onHistory called with { undo, redo } when whether there is something to take back or to bring back changes
 const WysiwygEditor = forwardRef(function WysiwygEditor(
-  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady, onTrouble },
+  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady, onTrouble, onHistory },
   ref,
 ) {
   const last = useRef(null);
@@ -60,8 +64,13 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     if (kind !== trouble.current) cb.current.onTrouble?.((trouble.current = kind));
   };
   useLayoutEffect(() => {
-    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady, onTrouble };
+    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady, onTrouble, onHistory };
   });
+  const history = useRef({ undo: false, redo: false });
+  const tellHistory = (state) => {
+    const now = { undo: undoDepth(state) > 0, redo: redoDepth(state) > 0 };
+    if (now.undo !== history.current.undo || now.redo !== history.current.redo) cb.current.onHistory?.((history.current = now));
+  };
   // oxlint-disable-next-line react/preserve-manual-memoization -- see the Paste line below
   const extensions = useMemo(
     () => [
@@ -69,6 +78,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       Overlays,
       CodeHighlight,
       CardLines,
+      ClosedBlocks,
+      Chips,
       LinkClicks,
       // The paste plugin calls these later, on paste and drop; nothing reads the refs while rendering.
       // oxlint-disable-next-line react/refs
@@ -134,6 +145,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         cb.current.onCaret?.();
         if (pending.current != null) flushPending();
       },
+      onTransaction: ({ editor: e }) => tellHistory(e.state),
       onSelectionUpdate: ({ transaction }) => {
         if (!transaction.docChanged) cb.current.onCaret?.();
       },
@@ -299,10 +311,24 @@ const BLOCKS = {
   horizontalRule: 'setHorizontalRule',
 };
 
+const LEVELS = { indent: 'sinkListItem', outdent: 'liftListItem' };
+// The kind of list item the caret is in, for LEVELS.
+const itemAt = ({ selection: { $from } }) => {
+  for (let d = $from.depth; d > 0; d--) if (/^(listItem|taskItem)$/.test($from.node(d).type.name)) return $from.node(d).type.name;
+  return null;
+};
+
 // EDITOR_API: what the note page uses (the same shape as its Markdown field adapter).
 function editorApi(editor, bridgeRef, setMarkdown) {
   const ready = () => editor && !editor.isDestroyed && bridgeRef.current;
   const leaf = (n) => n.type.spec.renderText?.({ node: n }) ?? (n.attrs?.alt || n.attrs?.name || n.attrs?.target || n.attrs?.latex || '');
+  // With a card, a picture or a drawing selected, what the page puts in goes after it, not in its place.
+  const goPastSelected = () => {
+    const { selection, tr } = editor.state;
+    if (!(selection instanceof NodeSelection)) return;
+    if (!lineAfter(tr, selection.from, editor.view)) tr.setSelection(Selection.near(selection.$to));
+    editor.view.dispatch(tr.setMeta('addToHistory', false));
+  };
   return {
     editor,
     get bridge() {
@@ -316,6 +342,15 @@ function editorApi(editor, bridgeRef, setMarkdown) {
     setMarkdown,
     hasFocus: () => !!editor && !editor.isDestroyed && editor.view.hasFocus(),
     focus: (opts) => editor?.commands.focus(undefined, opts),
+    // The caret at the very start of the text (from the title).
+    focusStart() {
+      if (!ready()) return;
+      editor.view.dispatch(noteStart(editor.state.tr, editor.view).setMeta('addToHistory', false).scrollIntoView());
+      editor.view.focus();
+    },
+    // Without taking the focus: a tap on the button doesn't open or close a phone's keyboard.
+    undo: () => !!editor?.commands.undo(),
+    redo: () => !!editor?.commands.redo(),
     // [start, end] of the selection in the Markdown.
     selection() {
       if (!ready()) return null;
@@ -330,7 +365,7 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const size = doc.content.size;
       const from = Math.min(b.offsetToPos(doc, start), size);
       const to = Math.min(b.offsetToPos(doc, end), size);
-      let tr = editor.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to)));
+      let tr = goInside(editor.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))));
       if (scroll) tr = tr.scrollIntoView();
       editor.view.dispatch(tr);
       if (focus) editor.view.focus();
@@ -348,6 +383,11 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       return $from.parent.textBetween(0, $from.parentOffset, '\n', leaf);
     },
     isActive: (name, attrs) => !!editor?.isActive(name, attrs),
+    // Whether the caret's list item can go a level in or out.
+    can(name) {
+      const item = ready() && itemAt(editor.state);
+      return !!item && editor.can()[LEVELS[name]](item);
+    },
     command(name, arg) {
       if (!editor) return false;
       // A table cell holds lines of text: no lists, headings or code blocks in it.
@@ -355,7 +395,9 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const chain = editor.chain().focus();
       if (MARKS[name]) return chain[MARKS[name]]().run();
       if (BLOCKS[name]) return chain[BLOCKS[name]]().run();
-      if (name === 'heading') return chain.toggleHeading({ level: arg || 2 }).run();
+      if (LEVELS[name]) return chain[LEVELS[name]](itemAt(editor.state)).run();
+      // (Level 0: ordinary text.)
+      if (name === 'heading') return (arg === 0 ? chain.setParagraph() : chain.toggleHeading({ level: arg || 2 })).run();
       if (name === 'link') {
         if (!arg) return chain.extendMarkRange('link').unsetLink().run();
         const { empty } = editor.state.selection;
@@ -374,10 +416,11 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const block = md.startsWith('\n');
       const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
       if (!slice) return;
+      goPastSelected();
       const inCell = !slice.openStart && tableAt(editor.state);
       const tr = inCell ? insertAtTable(editor.state, slice.content.content) : editor.state.tr.replaceSelection(slice);
       // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
-      if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head);
+      if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head, editor.view);
       editor.view.dispatch(tr.scrollIntoView());
       editor.view.focus();
     },
@@ -389,6 +432,7 @@ function editorApi(editor, bridgeRef, setMarkdown) {
     // Puts a table (Markdown) over the one the caret is in, else in at the caret, with the caret in its cell.
     saveTable(md) {
       if (!ready()) return;
+      goPastSelected();
       const tr = putTable(editor.state, bridgeRef.current.fragment(md)[0]);
       if (tr) editor.view.dispatch(tr);
       editor.view.focus();

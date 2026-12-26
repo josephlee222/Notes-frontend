@@ -10,6 +10,9 @@ export const editorSx = (t) => {
     '& .wysiwyg': {
       outline: 'none',
       minHeight: '40vh',
+      // A tap below the last line goes to the end of the text, also in a note longer than the screen: the editor reaches
+      // into the empty space that the page leaves there.
+      '&[contenteditable="true"]': { minHeight: 'calc(40vh + 56px)', pb: '56px', mb: '-56px' },
       fontSize: 16,
       lineHeight: 1.65,
       wordBreak: 'break-word',
@@ -38,7 +41,7 @@ export const editorSx = (t) => {
       '& code': { fontFamily: 'ui-monospace, "Roboto Mono", monospace', fontSize: '0.9em' },
       '& :not(pre) > code': { px: 0.5, borderRadius: '4px', bgcolor: dark ? 'grey.800' : 'grey.200' },
       '& hr': { border: 0, borderTop: `1px solid ${t.palette.divider}`, my: 2 },
-      '& hr.ProseMirror-selectednode': { borderTopColor: t.palette.primary.main },
+      '& hr.ProseMirror-selectednode': { borderTopColor: t.palette.primary.main, boxShadow: `0 0 0 1px ${t.palette.primary.main}` },
       '& table': { borderCollapse: 'collapse', width: '100%', my: '0.6em', tableLayout: 'auto' },
       '& .tableWrapper': { overflowX: 'auto' },
       '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5, verticalAlign: 'top', minWidth: 48 },
@@ -59,7 +62,7 @@ export const editorSx = (t) => {
       // Node views (editor/views): pictures, voice notes, files, maths, code and diagrams.
       '& .pic-node': { display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .pic-node .pic': { borderRadius: '8px' },
-      '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
+      '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre, & .is-selected.code-node--diagram': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
       '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
       '& .voice-note audio': { width: '100%' },
       '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
@@ -73,7 +76,7 @@ export const editorSx = (t) => {
       '& p.card-line > .react-renderer': { display: 'block' },
       '& .due-node': { display: 'inline-block' },
       '& .math-node': { cursor: 'pointer', borderRadius: '4px', transition: 'box-shadow var(--dur-short4) var(--ease-standard), background-color var(--dur-short4) var(--ease-standard)' },
-      '& .voice-note, & .attachment-node > .attachment, & .raw-node > pre': { transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .voice-note, & .attachment-node > .attachment, & .raw-node > pre, & .code-node--diagram, & .code-node--module > .module-block': { transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .math-node--block': { display: 'block', my: '0.6em', overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
       '& .math-node:hover': { bgcolor: dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)' },
       // A module that is off (src/modules/content.js): formulas show as typed, files and recordings as plain links.
@@ -86,6 +89,7 @@ export const editorSx = (t) => {
       '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: 12, color: 'text.secondary', userSelect: 'none', zIndex: 1 },
       '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },
       '& .code-node--diagram pre': { m: 0, borderRadius: '0 0 8px 8px' },
+      '& .is-selected.code-node--module > .module-block': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },
       '& .raw-node > pre': { cursor: 'pointer' },
       // Live editing: other people's carets and selections.
       '& .live-caret': { position: 'relative', borderLeft: '2px solid', ml: '-1px', mr: '-1px', pointerEvents: 'none' },

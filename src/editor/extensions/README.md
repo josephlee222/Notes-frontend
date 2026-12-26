@@ -31,7 +31,10 @@ is a paragraph, written with `<br>` between them. `tables.js` turns anything tha
   A view that fails to draw shows its node as text (`guarded.jsx`).
 - `tables.js`: what the table window, inserting and pasting do to tables.
 - `plugins/`: editor-only behaviour: `overlays.js` (other people's carets, the open-at-line flash),
-  `paste.js` (files to upload, Markdown pasted as text, pasting in table cells), `highlight.js` (code colours, loaded on use).
+  `paste.js` (files to upload, Markdown pasted as text, pasting in table cells), `highlight.js` (code colours, loaded on use),
+  `closedBlocks.js` (the caret, Backspace and the arrow keys around cards, pictures, tables, rules and drawings: Backspace
+  selects one before it deletes it, and the caret stays out of a drawing's folded source), `chips.js` (the arrow keys past
+  a note link, a date or a formula).
 - `WysiwygEditor.jsx`: the component. Its ref is the note page's adapter: selection and text as
   Markdown offsets, formatting commands, inserting Markdown, the `[[` picker. Outside text (live
   editing, restoring a version) replaces only the blocks that changed, and waits while the keyboard
