@@ -288,6 +288,26 @@ describe('many notes at once', () => {
     expect([phone.rows.get('n001').pinned, phone.rows.get('n002').pinned]).toEqual([true, false]);
   });
 
+  it('one that may only be viewed sends no more than what changed, also on its own', async () => {
+    const theirs = () => server.get('v');
+    server.set('v', { ...onServer(), id: 'v', permission: 'view', reminder_at: '2027-01-02T08:00:00Z' });
+    await phone.sync();
+    await laptop.sync();
+    await laptop.updateNote('v', { tags: ['Home', 'Holiday'], pinned: true });
+    await laptop.sync();
+    const set = { tags: ['Home', 'Holiday'], pinned: true, reminder_at: '2027-01-02T08:00:00Z' };
+    await phone.updateNote('v', { reminder_at: reminder }); // the same time once more
+    await phone.sync();
+    expect(theirs()).toMatchObject(set);
+    expect(phone.rows.get('v')).toMatchObject({ ...set, dirty: false });
+    old = 500;
+    await laptop.updateNote('v', { archived: true });
+    await laptop.sync();
+    await phone.updateNote('v', { color: 'red' });
+    await phone.sync();
+    expect(theirs()).toMatchObject({ ...set, archived: true, color: 'red' });
+  });
+
   it('one the server says no to goes on its own, and holds up nobody', async () => {
     server.get('n001').no = 403;
     await phone.updateNotes(ids.slice(0, 3), { color: 'red' });
