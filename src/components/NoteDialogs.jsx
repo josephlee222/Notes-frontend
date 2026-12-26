@@ -29,6 +29,8 @@ import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
 import { Api } from '../api';
 import Markdown from './Markdown';
+import { plainNote } from '../markdown/plain';
+import { oneLine } from '../preview';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
@@ -373,7 +375,7 @@ function LinkPanel({ note, onShareId }) {
   const nativeShare = async (withLink) => {
     const title = note.title || t('Note');
     try {
-      await navigator.share(withLink ? { title, url } : { title, text: `${note.title ? note.title + '\n\n' : ''}${note.content}` });
+      await navigator.share(withLink ? { title, url } : { title, text: [note.title, plainNote(note.content, { links: true }).trim()].filter(Boolean).join('\n\n') });
     } catch {
       /* cancelled */
     }
@@ -478,16 +480,18 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                         <Chip
                           size="small"
                           label={
-                            v.source.startsWith('Live: ')
-                              ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
-                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                            v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
+                              ? t('Before Notes tidied the formatting')
+                              : v.source.startsWith('Live: ')
+                                ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
+                                : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
                           }
                           sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                         />
                       )}
                     </>
                   }
-                  secondary={(v.title || '') + (v.preview || v.content ? ` · ${(v.preview || v.content).slice(0, 80)}` : '')}
+                  secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
                   slotProps={{ secondary: { noWrap: true } }}
                 />
               </ListItemButton>
