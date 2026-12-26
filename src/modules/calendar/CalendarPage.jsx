@@ -145,7 +145,7 @@ export default function Calendar() {
           slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: inlinePlain(task.text) }) } }}
           sx={{ mt: 0.25, '&.Mui-checked': { color: 'accent.main' } }}
         />
-        <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0 }}>
+        <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
           <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
             <InlineMarkdown>{task.text}</InlineMarkdown>
           </Typography>
