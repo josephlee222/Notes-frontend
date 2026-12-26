@@ -368,8 +368,8 @@ function editorApi(editor, bridgeRef, setMarkdown) {
     },
     // Markdown in at the caret (an upload, a table). Text that starts with a line break goes in as
     // blocks of its own (a picture on its own line); one paragraph otherwise joins the line. In a table cell only
-    // text, pictures and files go in the cell; other blocks go after the table.
-    insertMarkdown(md) {
+    // text, pictures and files go in the cell; other blocks go after the table. focus: false leaves the page where it is.
+    insertMarkdown(md, { focus = true } = {}) {
       if (!ready()) return;
       const block = md.startsWith('\n');
       const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
@@ -378,8 +378,8 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const tr = inCell ? insertAtTable(editor.state, slice.content.content) : editor.state.tr.replaceSelection(slice);
       // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
       if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head);
-      editor.view.dispatch(tr.scrollIntoView());
-      editor.view.focus();
+      editor.view.dispatch(focus ? tr.scrollIntoView() : tr);
+      if (focus) editor.view.focus();
     },
     // The table the caret is in as Markdown, or null.
     table() {

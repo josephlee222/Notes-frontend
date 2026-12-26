@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
-import { t, tn } from './i18n';
+import { sentences, t, tn } from './i18n';
 import { lockChanged } from './lock';
 import { registerAgain } from './push';
 import { claimDevice, endSession, leaveSession, setAccount, signedInAccount, unsentByOthers } from './session';
@@ -130,14 +130,14 @@ export function AuthProvider({ children }) {
     };
   }, [uidRef]);
 
-  // Signing in while this device still has someone else's unsent notes: { count, name, answer(go on?) }.
+  // Signing in while this device still has someone else's unsent notes or files: { notes, files, name, answer(go on?) }.
   const [unsent, setUnsent] = useState(null);
   const finishAuth = useCallback(
     async (res) => {
       const before = loadUser();
-      const notes = await unsentByOthers(res.user.id, before?.id);
-      if (notes.length) {
-        const goOn = await new Promise((answer) => setUnsent({ count: notes.length, name: before?.username, answer }));
+      const left = await unsentByOthers(res.user.id, before?.id);
+      if (left.notes || left.files) {
+        const goOn = await new Promise((answer) => setUnsent({ ...left, name: before?.username, answer }));
         setUnsent(null);
         if (!goOn) throw NOT_NOW;
       }
@@ -171,22 +171,39 @@ export function AuthProvider({ children }) {
       {children}
       <UnsentNotesDialog
         open={!!unsent}
-        title={t("Delete someone else's unsynced notes?")}
+        title={unsent?.notes ? t("Delete someone else's unsynced notes?") : t("Delete someone else's files?")}
         text={
           unsent &&
-          (unsent.name
-            ? tn(
-                unsent.count,
-                '{n} note of @{name} on this device has not been synced to the cloud yet. Signing in with another account deletes it.',
-                '{n} notes of @{name} on this device have not been synced to the cloud yet. Signing in with another account deletes them.',
-                { name: unsent.name },
-              )
-            : tn(
-                unsent.count,
-                '{n} note of another account on this device has not been synced to the cloud yet. Signing in deletes it.',
-                '{n} notes of another account on this device have not been synced to the cloud yet. Signing in deletes them.',
-              ))
+          sentences(
+            unsent.notes > 0 &&
+              (unsent.name
+                ? tn(
+                    unsent.notes,
+                    '{n} note of @{name} on this device has not been synced to the cloud yet. Signing in with another account deletes it.',
+                    '{n} notes of @{name} on this device have not been synced to the cloud yet. Signing in with another account deletes them.',
+                    { name: unsent.name },
+                  )
+                : tn(
+                    unsent.notes,
+                    '{n} note of another account on this device has not been synced to the cloud yet. Signing in deletes it.',
+                    '{n} notes of another account on this device have not been synced to the cloud yet. Signing in deletes them.',
+                  )),
+            unsent.files > 0 &&
+              (unsent.name
+                ? tn(
+                    unsent.files,
+                    "{n} file of @{name} on this device hasn't been uploaded yet. Signing in with another account deletes it.",
+                    "{n} files of @{name} on this device haven't been uploaded yet. Signing in with another account deletes them.",
+                    { name: unsent.name },
+                  )
+                : tn(
+                    unsent.files,
+                    "{n} file of another account on this device hasn't been uploaded yet. Signing in deletes it.",
+                    "{n} files of another account on this device haven't been uploaded yet. Signing in deletes them.",
+                  )),
+          )
         }
+        notes={unsent?.notes}
         action={t('Sign in anyway')}
         onCancel={() => unsent?.answer(false)}
         onContinue={() => unsent?.answer(true)}

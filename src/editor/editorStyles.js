@@ -57,12 +57,17 @@ export const editorSx = (t) => {
       '& .ProseMirror-selectednode:is(.md-wiki, .md-due, .md-attachment, .md-math, .md-raw, .md-math-block)': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: '1px' },
       '& .md-wiki.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
       // Node views (editor/views): pictures, voice notes, files, maths, code and diagrams.
-      '& .pic-node': { display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .pic-node': { display: 'inline-block', position: 'relative', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .pic-node .pic': { borderRadius: '8px' },
+      // Its menu button shows while the picture is pointed at, selected (a tap does that) or reached by keyboard.
+      '& .pic-menu': { position: 'absolute', top: 4, right: 4, opacity: 0, pointerEvents: 'none', transition: 'opacity var(--dur-short4) var(--ease-standard)' },
+      '& .pic-menu button, & .pic-menu button:hover': { bgcolor: 'rgba(0,0,0,.55)', color: '#fff' },
+      '& .pic-node:is(.is-selected, :hover, :focus-within) .pic-menu, & .pic-menu:has([aria-expanded=true])': { opacity: 1, pointerEvents: 'auto' },
       '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
       '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
       '& .voice-note audio': { width: '100%' },
-      '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
+      '& .voice-top': { display: 'flex', alignItems: 'center', justifyContent: 'space-between', m: '-8px -8px -4px 0' },
+      '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary, minWidth: 0, overflowWrap: 'anywhere' },
       '& .attachment-node': { display: 'block' },
       '& .attachment-node > .attachment': { my: 0.5 },
       // A card that fills its line doesn't need the empty line ProseMirror keeps after an inline node.

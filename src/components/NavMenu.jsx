@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Divider, Drawer, Fab, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
+import { Box, ButtonBase, Divider, Drawer, Fab, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import MenuOpen from '@mui/icons-material/MenuOpen';
 import Add from '@mui/icons-material/Add';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -11,6 +11,7 @@ import { useNotes } from '../hooks';
 import { Expand, expandSx, navTransition, TIMING } from '../motion';
 import { useAuth } from '../AuthContext';
 import { useSyncSummary } from './syncSummary';
+import { showFiles } from '../uploads/store';
 import { lazyDialog } from '../lazyDialog';
 
 const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
@@ -120,12 +121,20 @@ export default function NavMenu({ open, onClose, rail }) {
                 {user?.display_name || user?.username}
                 {user?.is_admin ? ` · ${t('Admin')}` : ''}
               </Typography>
+              {/* With files waiting it is a button: 40 px to tap, in the place of the line of text. */}
               {sync.text && (
                 <Typography
                   variant="caption"
                   title={sync.detail || undefined}
                   noWrap
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: rail ? 0 : 0.75, color: sync.kind === 'error' ? 'error.main' : 'text.secondary', '& svg': { fontSize: 16, flexShrink: 0 } }}
+                  {...(sync.files && {
+                    component: ButtonBase,
+                    onClick: () => {
+                      onClose();
+                      showFiles();
+                    },
+                  })}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: rail ? 0 : 0.75, color: sync.kind === 'error' ? 'error.main' : 'text.secondary', '& svg': { fontSize: 16, flexShrink: 0 }, ...(sync.files && { py: '11px', mt: rail ? '-11px' : '-5px', mb: '-11px' }) }}
                 >
                   {syncIcon}
                   {sync.text}
