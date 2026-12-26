@@ -41,7 +41,20 @@ export default function EditorFooter({ className, barTint, noteId, tools, rich, 
           )}
         </Stack>
       )}
-      <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
+      <Stack
+        direction="row"
+        sx={{
+          px: 0.5,
+          py: 0.25,
+          maxWidth: 860,
+          mx: 'auto',
+          alignItems: 'center',
+          justifyContent: { xs: 'space-between', sm: 'flex-start' },
+          // The buttons after the divider are in the Insert menu too: they go when a side panel leaves no room.
+          containerType: 'inline-size',
+          '@container (max-width: 659px)': { '& > [role=separator], & > [role=separator] ~ *': { display: 'none' } },
+        }}
+      >
         <Tooltip title={t('Insert')}>
           <IconButton
             aria-label={t('Insert')}
