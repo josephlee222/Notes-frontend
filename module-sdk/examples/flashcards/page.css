@@ -1,0 +1,340 @@
+/* The Flashcards page: today, and the decks. */
+html,
+body.page {
+  height: 100%;
+  background: var(--notes-background);
+}
+#root {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+#root > div:empty {
+  display: none;
+}
+#root > div > .unsaved {
+  margin: 0 0 12px;
+  animation: none;
+}
+/* A sitting takes the window as it is, without scrolling the page. */
+body.studying,
+.studying #root {
+  height: 100%;
+  overflow: hidden;
+}
+.studying #root {
+  max-width: none;
+  padding: 0;
+}
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 20px 24px;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+}
+.today-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.today h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  outline: none;
+}
+.today p {
+  margin: 4px 0 0;
+  color: var(--notes-text-muted);
+}
+.button.big {
+  min-height: 52px;
+  padding: 12px 28px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+.week {
+  flex: none;
+}
+.week-days {
+  display: flex;
+  gap: 6px;
+}
+.week-days span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--notes-hover);
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color var(--notes-medium) linear;
+}
+.week-days .on {
+  background: var(--notes-accent);
+  color: var(--notes-on-accent);
+}
+.week-days .now:not(.on) {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--notes-divider);
+}
+.today .week p {
+  margin-top: 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0 12px;
+  min-height: 40px;
+}
+.toolbar h2 {
+  flex: 1;
+  margin: 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.limit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 16px 8px 0;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.select {
+  position: relative;
+}
+.select select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 40px;
+  padding: 0 34px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--notes-hover);
+  color: var(--notes-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+.select .icon {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+.select option {
+  background: var(--notes-paper);
+  color: var(--notes-text);
+}
+
+.decks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deck {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 16px 16px;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+}
+.deck.in {
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.deck-skeleton {
+  height: 146px;
+}
+.deck-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: -10px;
+}
+.deck h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck h3.untitled {
+  color: var(--notes-text-muted);
+}
+.deck-head .icon {
+  width: 20px;
+  height: 20px;
+}
+.deck-text {
+  margin: 0;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.deck-text code {
+  font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.meter {
+  display: flex;
+  height: 6px;
+  margin: 10px 0 14px;
+  border-radius: 3px;
+  background: var(--notes-divider);
+  overflow: hidden;
+}
+.meter i {
+  background: var(--notes-accent);
+  transition: width var(--notes-medium) var(--notes-ease);
+}
+.meter .learning {
+  opacity: 0.45;
+}
+.deck-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.later {
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.deck-foot .button {
+  flex: none;
+}
+
+.message {
+  max-width: 480px;
+  margin: 32px auto;
+  text-align: center;
+}
+.message.in {
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.message h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.message p {
+  margin: 0 0 20px;
+  color: var(--notes-text-muted);
+}
+.example {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 0 20px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: start;
+  overflow-x: auto;
+}
+
+.new-deck {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: var(--notes-radius);
+  background: var(--column);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.new-deck fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.found {
+  margin: 0 4px;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.skeleton.line {
+  display: block;
+  width: min(240px, 80%);
+  height: 24px;
+  border-radius: 8px;
+}
+.skeleton.line.short {
+  width: 120px;
+  height: 14px;
+  margin: 4px 0;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 599px) {
+  #root {
+    padding: 4px 12px 24px;
+  }
+  .studying #root {
+    padding: 0;
+  }
+  .today {
+    padding: 20px;
+  }
+  .today .button.big {
+    flex: 1 1 100%;
+  }
+  .week {
+    flex: 1 1 100%;
+  }
+  .week-days {
+    justify-content: space-between;
+  }
+  .week-days span {
+    flex: 0 1 34px;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}

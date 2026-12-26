@@ -1,0 +1,79 @@
+/* A ```flashcards code block. The frame takes this page's height, so nothing here may depend on the frame's. */
+#root {
+  padding: 4px 12px 4px;
+}
+ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--notes-divider);
+}
+li:last-child {
+  border-bottom: 0;
+}
+li.in {
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+li .rich:first-child {
+  font-weight: 600;
+}
+li .back {
+  color: var(--notes-text-muted);
+}
+.rich img {
+  max-height: 120px;
+  margin: 4px 0;
+}
+.way svg {
+  width: 18px;
+  height: 18px;
+  color: var(--notes-text-muted);
+}
+.odd {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--column);
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.odd p {
+  margin: 0;
+}
+.odd .line {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding-left: 4px;
+  border-top: 1px solid var(--notes-divider);
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+footer span {
+  flex: 1;
+}
+footer .button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+#root > footer:first-child {
+  border-top: 0;
+}

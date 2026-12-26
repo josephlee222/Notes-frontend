@@ -14,7 +14,7 @@ import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tabl
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
-import { shiftOffset } from '../merge';
+import { rebase, shiftOffset } from '../merge';
 import { LinkClicks } from './plugins/links';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
@@ -299,18 +299,6 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 });
 
 export default WysiwygEditor;
-
-// An edit that turned `a` into `b`, made again on `p` (a version of `a` with someone else's changes).
-function rebase(a, b, p) {
-  let s = 0;
-  const n = Math.min(a.length, b.length);
-  while (s < n && a[s] === b[s]) s++;
-  let e = 0;
-  while (e < n - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  const from = shiftOffset(a, p, s);
-  const to = Math.max(from, shiftOffset(a, p, a.length - e));
-  return p.slice(0, from) + b.slice(s, b.length - e) + p.slice(to);
-}
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
 const BLOCKS = {

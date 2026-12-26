@@ -270,3 +270,19 @@ export function shiftOffset(a, b, o) {
   }
   return out;
 }
+
+/** The edit that made `next` from `was`, made on `now`: `was` with what someone else changed in it. */
+export function rebase(was, next, now) {
+  if (now === was) return next;
+  const whole = (text, at) => (LOW.test(text[at] || '') ? Math.max(at - 1, 0) : at);
+  let out = now;
+  for (const [start, end, put] of edits(was, next)) {
+    const to = whole(now, shiftOffset(was, now, end));
+    let from = shiftOffset(was, now, start);
+    // What they put in right before the replaced text stays: the place after its first letter moved past it.
+    if (end > start) from = Math.max(from, Math.min(shiftOffset(was, now, start + 1) - 1, to));
+    from = whole(now, from);
+    out = out.slice(0, from) + put + out.slice(Math.max(from, to));
+  }
+  return out;
+}

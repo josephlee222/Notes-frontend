@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
+import { moveCard } from '../module-sdk/examples/kanban/lanes.js';
 import cases from './merge.cases.json';
-import { edits, merge3, mergeNote, shiftOffset } from './merge';
+import { edits, merge3, mergeNote, rebase, shiftOffset } from './merge';
 
 // The same sequence every run.
 const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -91,6 +93,74 @@ describe('edits', () => {
       const list = edits(a, b);
       expect(made(a, list)).toBe(b);
       for (const [start, end, put] of list) expect([a.slice(start, end), put].every((s) => s.isWellFormed())).toBe(true);
+    }
+  });
+});
+
+describe('edits of one block by two people at the same moment', () => {
+  const code = 'To do\n- Paint\n- Plumb\nDoing\n- Four\nDone\n- Three';
+  const both = (mine, theirs) => {
+    const docs = [mine, theirs].map((edit) => {
+      const doc = new Y.Doc({ guid: 'x' });
+      doc.clientID = 1;
+      const text = doc.getText();
+      text.insert(0, code);
+      doc.clientID = edit === mine ? 2 : 3;
+      doc.transact(() => {
+        for (const [start, end, put] of edits(code, edit(code))) {
+          text.delete(start, end - start);
+          text.insert(start, put);
+        }
+      });
+      return doc;
+    });
+    Y.applyUpdate(docs[0], Y.encodeStateAsUpdate(docs[1]));
+    Y.applyUpdate(docs[1], Y.encodeStateAsUpdate(docs[0]));
+    const [a, b] = docs.map((d) => d.getText().toString());
+    expect(a).toBe(b);
+    return a.split('\n');
+  };
+  it('moves two cards', () => {
+    const moved = both((c) => moveCard(c, 1, 1, 0), (c) => moveCard(c, 2, 2, 1));
+    expect([...moved].sort()).toEqual(code.split('\n').sort());
+    expect(moved.indexOf('- Paint')).toBe(moved.indexOf('Doing') + 1);
+    expect(moved.at(-1)).toBe('- Plumb');
+  });
+  it('moves a card and types in another', () => {
+    expect(both((c) => moveCard(c, 1, 1, 0), (c) => c.replace('Plumb', 'Plumb the sink'))).toEqual(['To do', '- Plumb the sink', 'Doing', '- Paint', '- Four', 'Done', '- Three']);
+  });
+  it('keeps a caret at the words it was at', () => {
+    const next = moveCard(code, 1, 1, 0);
+    const end = (t) => t.indexOf('- Plumb') + 7;
+    expect(shiftOffset(code, next, end(code))).toBe(end(next));
+    expect(shiftOffset(code, next, code.length)).toBe(next.length);
+  });
+});
+
+describe('rebase', () => {
+  it('makes an edit again on a text that someone else changed meanwhile', () => {
+    expect(rebase('one two', 'one two!', 'zero one two')).toBe('zero one two!');
+    expect(rebase('a', 'ab', 'a')).toBe('ab');
+    // A word being composed while they put a paragraph right above it, or a letter right before it.
+    expect(rebase('First\n\nかLast', 'First\n\n仮名Last', 'First\n\nHello\n\nかLast')).toBe('First\n\nHello\n\n仮名Last');
+    expect(rebase('ab', 'xb', 'QQab')).toBe('QQxb');
+    expect(rebase('one two', 'one 2', 'one')).toBe('one2');
+    expect(rebase('a😀b', 'a!b', 'a😁b').isWellFormed()).toBe(true);
+  });
+  it('never loses a line they add, nor breaks an emoji', () => {
+    const rnd = random(11);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const count = (n) => Math.floor(rnd() * n);
+    for (let i = 0; i < 3000; i++) {
+      const was = Array.from({ length: 1 + count(5) }, () => pick(['one', '😀 two', '- three', '', 'four 📅']));
+      const mine = was.slice();
+      const at = count(mine.length);
+      mine[at] = pick(['', '😁', 'mine ']) + mine[at].slice(count(3) && mine[at].codePointAt(0) > 0xffff ? 2 : 0);
+      const theirs = was.slice();
+      theirs.splice(count(theirs.length + 1), 0, 'NEW');
+      const now = rebase(was.join('\n'), mine.join('\n'), theirs.join('\n'));
+      expect(now).toContain('NEW');
+      expect(now.isWellFormed()).toBe(true);
     }
   });
 });

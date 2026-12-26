@@ -223,6 +223,28 @@ describe('outside edits replace only what changed', () => {
     // And the document reads the same as a fresh load.
     expect(after.eq(fresh(next))).toBe(true);
   });
+  // [what goes out, what comes in]
+  const small = (was, next) => {
+    const b = new MarkdownBridge();
+    const doc = b.load(was);
+    return (b.splice(doc, next) || []).map((c) => [doc.textBetween(c.from, c.to, '|'), c.slice.content.textBetween(0, c.slice.content.size, '|')]);
+  };
+  test('only the list item or table cell someone else types in changes', () => {
+    expect(small('- one\n- two\n- three\n\nEnd', '- one\n- two\n- threes\n\nEnd')).toEqual([['', 's']]);
+    expect(small('| a | b |\n| - | - |\n| 1 | 2 |', '| a | b |\n| - | - |\n| 1 | 23 |')).toEqual([['', '3']]);
+    expect(small('- boook', '- book')).toEqual([['o', '']]);
+    expect(small('- 😀😀', '- 😀😀😀')).toEqual([['', '😀']]);
+  });
+  test.each([
+    ['One\n\nTwo\n\nThree', 'One\n\nThree'],
+    ['- one\n- three', '- one\n- two\n  - deep\n- three'],
+    ['- one\n- two', '1. one\n2. two'],
+    ['Text', '> Text\n\n```\ncode\n```'],
+    ['```kanban\nTo do\n- a\nDone\n```', '```kanban\nTo do\nDone\n- a\n```'],
+  ])('whole blocks: %j to %j', (was, next) => {
+    const b = new MarkdownBridge();
+    expect(apply(b, b.load(was), next).eq(fresh(next))).toBe(true);
+  });
   test('nothing changed', () => {
     const b = new MarkdownBridge();
     const doc = b.load('# A\n\nB');

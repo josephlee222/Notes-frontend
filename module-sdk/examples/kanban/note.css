@@ -1,22 +1,61 @@
-/* The side panel and the menu action: where one note is on the board. */
+/* The side panel and the menu action: where one note is on the boards. */
 main {
   padding: 4px 20px 20px;
+}
+section {
+  display: grid;
+  gap: 6px;
 }
 p {
   margin: 0 0 12px;
   color: var(--notes-text-muted);
 }
+section p {
+  margin: 0;
+}
 h2 {
-  margin: 20px 0 8px;
+  margin: 20px 0 2px;
   font-size: 13px;
   font-weight: 600;
 }
-.pick {
+#more > p:first-child {
+  margin-top: 12px;
+}
+.boards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.boards button {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  color: var(--notes-text-muted);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.boards button[aria-checked='true'] {
+  background: var(--notes-primary-container);
+  box-shadow: none;
+  color: var(--notes-on-primary-container);
+}
+.pick,
+.others {
   display: grid;
   gap: 6px;
 }
 .pick button,
-.others button {
+.others button,
+.off {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -24,28 +63,33 @@ h2 {
   min-height: 44px;
   padding: 8px 14px;
   border: 0;
-  border-radius: calc(var(--notes-radius) * 0.75);
-  background: var(--column);
+  border-radius: 12px;
+  background: var(--fill);
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear, box-shadow var(--notes-short) linear;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
-.pick button:hover:not(:disabled),
-.others button:hover {
-  background: var(--notes-hover);
+.others button {
+  background: var(--tint, var(--fill));
+}
+@media (hover: hover) {
+  :is(.pick, .others) button:hover:not(:disabled, [aria-pressed='true']),
+  .off:hover:not(:disabled),
+  .boards button:hover:not([aria-checked='true']) {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
+  .others button[data-color]:not([data-color='']):hover {
+    background: var(--tint);
+    filter: brightness(0.97);
+  }
 }
 button:focus-visible {
   outline: 2px solid var(--notes-primary);
   outline-offset: 1px;
 }
-.pick button::before {
-  content: '';
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--notes-text-muted);
+.pick .dot {
   transition: box-shadow var(--notes-short) linear;
 }
 .pick button[aria-pressed='true'] {
@@ -53,31 +97,43 @@ button:focus-visible {
   color: var(--notes-on-primary-container);
   font-weight: 600;
 }
-.pick button[aria-pressed='true']::before {
+.pick button[aria-pressed='true'] .dot[data-color='none'] {
   box-shadow: inset 0 0 0 5px currentColor;
+  opacity: 1;
 }
-.pick button:disabled {
+button:disabled {
   cursor: default;
   opacity: 0.6;
 }
-.pick button.off::before {
-  visibility: hidden;
+.pick button[aria-pressed='true']:disabled {
+  opacity: 1;
 }
-.pick button.off {
+.off {
   background: none;
   color: var(--notes-text-muted);
 }
-.others {
-  display: grid;
-  gap: 6px;
+.off .icon {
+  width: 18px;
+  height: 18px;
+  margin: 0 -4px;
 }
-.others button {
-  animation: card-in var(--notes-medium) var(--notes-ease) both;
+main > .off {
+  margin-top: 6px;
+}
+.others .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--notes-text-muted);
 }
 .skeleton {
   height: 44px;
-  border-radius: calc(var(--notes-radius) * 0.75);
-  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--column) 50%, var(--notes-hover) 75%);
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--fill) 50%, var(--notes-hover) 75%);
   background-size: 200% 100%;
   animation: saving 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
 }

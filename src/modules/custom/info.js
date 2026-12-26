@@ -114,7 +114,7 @@ export function customNav(user, Fallback) {
 export const PERMISSION_WORDS = {
   __proto__: null,
   'notes.read': { short: msg('Read notes'), long: msg('See your notes and the notes shared with you, except locked ones') },
-  'notes.write': { short: msg('Change notes'), long: msg('Create notes and change their text, labels, colour and pins. Each change is kept in History') },
+  'notes.write': { short: msg('Change notes'), long: msg('Create notes, and change their text, labels, colour, pins and reminders or archive them. Text changes are kept in History') },
   'labels.read': { short: msg('See labels'), long: msg('See the names of your labels') },
   storage: { short: msg('Keep its own data'), long: msg('Keep its own settings and data on this server') },
   events: { short: msg('Know when notes change'), long: msg('Be told which notes are created, changed or deleted while it is open') },

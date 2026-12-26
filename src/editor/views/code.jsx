@@ -1,10 +1,12 @@
 import { createElement, Suspense, useEffect, useState } from 'react';
+import { closeHistory } from '@tiptap/pm/history';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
 import { BlockBoundary } from '../../components/ErrorBoundary';
 import { lazyPart } from '../../lazyPart';
+import { edits } from '../../merge';
 import { t } from '../../i18n';
 
 const Mermaid = lazyPart(() => import('../../modules/diagrams/Mermaid'));
@@ -55,6 +57,18 @@ function PlainBlockView({ node, editor }) {
   );
 }
 
+/** Give the code block at `pos` the text `next`, as one step to undo, touching only what differs, so a caret in the
+ *  block and what someone else types in it at the same moment stay put. */
+function setCode(editor, pos, next, was) {
+  const node = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+  if (!editor.isEditable || !node || node.textContent !== was) throw Object.assign(new Error('The block changed meanwhile'), { code: editor.isEditable ? 'conflict' : 'read_only' });
+  const steps = edits(was, next);
+  if (!steps.length) return;
+  const { tr } = editor.state;
+  for (const [from, to, text] of steps) tr.insertText(text, pos + 1 + from, pos + 1 + to);
+  editor.view.dispatch(closeHistory(tr));
+}
+
 // The code shows, with the drawing under it, while the caret is in it: the Edit button puts it there, and
 // so do the arrow keys and Tasks links. It folds away when the caret leaves or with Done.
 function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
@@ -89,6 +103,7 @@ function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
     editor.commands.focus(getPos() + 1 + node.content.size, { scrollIntoView: false });
     return undefined;
   };
+  const onChange = editor.isEditable ? (next, was) => setCode(editor, getPos(), next, was) : undefined;
   const plain = (
     <pre>
       <NodeViewContent as="code" />
@@ -99,7 +114,7 @@ function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
       <BlockBoundary resetKey={renderer} plain={plain}>
         {createElement(
           Block,
-          { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
+          { renderer, code, onChange, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
           plain,
         )}
       </BlockBoundary>

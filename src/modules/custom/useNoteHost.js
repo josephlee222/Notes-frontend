@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getNote } from '../../db';
 import { onNotesChanged, scheduleSync, sync } from '../../sync';
+import { isAbout } from './bridge';
 
 /**
  * What a module's side panel or menu action needs from the open note, for useModuleFrame(): the context (which
@@ -28,13 +29,13 @@ export function useNoteHost({ note, flush, refresh }) {
   const updated = saved.id === id ? saved.at : note.updated_at;
   const context = useMemo(() => ({ note: { id, permission, updated_at: updated } }), [id, permission, updated]);
   const before = useCallback(
-    async (_method, params) => {
-      if (params?.id && params.id !== id) return;
+    async (method, params) => {
+      if ((params?.id || params?.ids) && !isAbout(id, method, params)) return;
       await flush();
       if ((await getNote(id))?.dirty) await sync();
     },
     [id, flush],
   );
-  const after = useCallback((_method, params) => (params?.id === id ? refresh() : scheduleSync(200)), [id, refresh]);
+  const after = useCallback((method, params) => (isAbout(id, method, params) ? refresh() : scheduleSync(200)), [id, refresh]);
   return { context, before, after };
 }

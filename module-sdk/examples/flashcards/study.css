@@ -1,0 +1,335 @@
+/* A sitting (study.js). It fills its container, the page or the side panel. */
+.study {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 4px 16px 16px;
+  overflow: hidden;
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.study-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px;
+}
+.study-top .left {
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.progress {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--notes-divider);
+  overflow: hidden;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--notes-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--notes-medium) var(--notes-ease);
+}
+.study-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+}
+.study-sub .from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.study-sub .icon-button {
+  margin-right: -8px;
+}
+
+/* (On the last screen only leaving and undoing are left; the rest keeps its room.) */
+.over .left,
+.over .study-sub {
+  visibility: hidden;
+}
+
+/* The card scrolls inside itself when it is long, so the buttons stay where they are. */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 2px 0 16px;
+  perspective: 1400px;
+}
+.flash {
+  position: relative;
+  align-self: center;
+  max-height: 100%;
+  min-height: min(100%, 340px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider), 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
+  outline: none;
+  touch-action: pan-y;
+  cursor: pointer;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flash:focus-visible {
+  outline: none; /* the button below says what a key does */
+}
+.flash.shown {
+  cursor: auto;
+}
+.flash-inner {
+  min-height: 0;
+  margin: auto 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y; /* (a scroller doesn't take this from the card around it) */
+  padding: 28px 24px;
+  text-align: center;
+}
+.question {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.question.long {
+  font-size: 22px;
+}
+.question.longer {
+  font-size: 17px;
+  text-align: start;
+  text-wrap: wrap;
+}
+.answer {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--notes-divider);
+  font-size: 24px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.answer.long {
+  font-size: 18px;
+}
+.answer.longer {
+  font-size: 16px;
+  text-align: start;
+  text-wrap: wrap;
+}
+.ghost {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* What letting go of a swiped card would answer. */
+.verdict {
+  position: absolute;
+  top: 16px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--notes-paper);
+  font-weight: 600;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity var(--notes-short) linear, transform var(--notes-short) var(--notes-ease);
+}
+.verdict.on {
+  opacity: 0.55;
+}
+.verdict.sure {
+  opacity: 1;
+  transform: none;
+}
+.verdict.g1 {
+  right: 16px;
+  color: var(--notes-error);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.verdict.g3 {
+  left: 16px;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+.actions .button {
+  min-height: 56px;
+  border-radius: 28px;
+  font-size: 15px;
+}
+.actions.grades {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.actions.grades.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.actions .grade {
+  position: relative;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 4px;
+  border-radius: 20px;
+  line-height: 1.3;
+}
+.grade .name {
+  white-space: nowrap;
+}
+.grade .gap {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grade.g1 {
+  color: var(--notes-error);
+}
+.grade.g3 {
+  background: var(--notes-accent);
+  color: var(--notes-on-accent);
+}
+.actions.ends {
+  grid-auto-flow: row;
+}
+/* Which key does it: for people with a keyboard, so not on touch screens. */
+kbd {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .show kbd {
+    display: inline-block;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.12);
+    font: 500 12px/20px var(--notes-font);
+  }
+  .grade kbd {
+    display: block;
+    position: absolute;
+    top: 4px;
+    right: 12px;
+    font: 500 11px/16px var(--notes-font);
+    opacity: 0.55;
+  }
+}
+
+.unsaved {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--notes-hover);
+  font-size: 13px;
+  text-align: center;
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+
+.finish {
+  align-self: center;
+  text-align: center;
+  animation: rise var(--notes-medium) var(--notes-ease) both;
+}
+.finish .badge {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 20px;
+  border-radius: 28px;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.finish .badge svg {
+  width: 44px;
+  height: 44px;
+}
+.finish .badge path {
+  animation: tick 420ms var(--notes-ease) 140ms both;
+}
+.finish h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+.finish p {
+  margin: 4px 0 0;
+  color: var(--notes-text-muted);
+}
+@keyframes tick {
+  from {
+    transform: scale(0.4);
+    transform-origin: center;
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    transform-origin: center;
+    opacity: 1;
+  }
+}
+[data-theme='dark'] .flash {
+  box-shadow: 0 0 0 1px var(--notes-divider);
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish .badge path {
+    animation: none;
+  }
+}
+@media (max-width: 359px) {
+  .actions .grade {
+    font-size: 13px;
+  }
+}
+/* Low windows: a phone on its side, a small panel. */
+@media (max-height: 460px) {
+  .study-sub {
+    display: none;
+  }
+  .stage {
+    padding-bottom: 8px;
+  }
+  .flash-inner {
+    padding: 16px 20px;
+  }
+  .question {
+    font-size: 22px;
+  }
+  .answer {
+    margin-top: 12px;
+    padding-top: 12px;
+    font-size: 18px;
+  }
+  .actions .button {
+    min-height: 46px;
+  }
+  .actions.ends {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .finish .badge {
+    display: none;
+  }
+}
