@@ -246,9 +246,14 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
       return at && { start: from + at.start, end: from + at.end };
     },
     select,
-    setMarkdown(md) {
+    // own: the person did it (a restored version): a step for undo.
+    setMarkdown(md, { own } = {}) {
+      const was = now.current;
       sent.current = sent.current.filter((s) => s !== md);
       flushSync(() => take(md));
+      if (!own || now.current === was) return;
+      (past.current ||= new History()).add(was, now.current);
+      tell();
     },
     undo: () => undo(),
     redo: () => undo(true),

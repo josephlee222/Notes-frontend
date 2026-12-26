@@ -1,7 +1,7 @@
 // What was done to a checklist here, to take it back and do it again. The browser's own undo knows nothing about rows that
 // come and go, and forgets a field's text as soon as something else changes it.
 import { composing } from '../../composition';
-import { rebase } from '../../merge';
+import { lineEdits, rebase } from '../../merge';
 import { read, write } from './model';
 
 const PAUSE = 1000; // ms between two keys that still belong to one step
@@ -32,7 +32,7 @@ export class History {
     to.push({ ...step, typing: null });
     const [a, b] = redo ? [step.was, step.now] : [step.now, step.was];
     const caret = redo ? step.then : step.caret;
-    return { caret, list: write(a) === write(list) ? b : read(rebase(write(a), write(b), write(list)), list.items) };
+    return { caret, list: write(a) === write(list) ? b : read(rebase(write(a), write(b), write(list), lineEdits), list.items) };
   }
 
   get state() {

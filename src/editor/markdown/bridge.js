@@ -435,13 +435,15 @@ function difference(pos, open, next) {
 }
 
 // The change from `said` to `next`, made to `open` instead (at `pos`), which is another change of `said`. null when
-// both changed the same place.
+// both changed the same place, or a line all of it.
 function onto(pos, said, open, next) {
   if (said.eq(next)) return [];
   if (said.eq(open)) return [difference(pos, open, next)];
   if (!said.sameMarkup(open) || !said.sameMarkup(next)) return null;
   const mine = difference(0, said, open);
   const their = difference(0, said, next);
+  // Nothing in common: another line in its place (lines came in above it), and the caret belongs in the one further on.
+  if (said.isTextblock && said.content.size && their.from <= 1 && their.to >= said.nodeSize - 1) return null;
   const by = their.to <= mine.from ? 0 : their.from >= mine.to ? open.nodeSize - said.nodeSize : null;
   if (by !== null) return [{ from: pos + their.from + by, to: pos + their.to + by, slice: their.slice }];
   if (said.isTextblock || said.childCount !== open.childCount || said.childCount !== next.childCount) return null;
