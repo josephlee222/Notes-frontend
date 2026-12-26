@@ -240,6 +240,8 @@ export default function Editor() {
     const el = textRef.current;
     carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
     doc.catchUp();
+    // (The rich editor doesn't write a space at the end of a line: it goes along, for the next word.)
+    if (rd?.textBefore().endsWith(' ') && latest.current.content[carry.current[0] - 1] !== ' ') typedAhead.current = () => ' ';
     setSuggest(null);
     setTrouble(null);
     setFlipped((f) => !f);
@@ -343,8 +345,11 @@ export default function Editor() {
     if (rich) {
       if (!richEditor) return;
       carry.current = null;
-      richRef.current?.select(sel[0], sel[1]);
-      goOn((typed) => richRef.current?.insertText(typed));
+      const r = richRef.current;
+      r?.select(sel[0], sel[1]);
+      // (Nor does it read one: it is put in again. That changes nothing in the note.)
+      if (!typedAhead.current && sel[0] === sel[1] && latest.current.content[sel[0] - 1] === ' ' && r?.selection()?.[0] === sel[0] - 1) r.insertText(' ', { history: false });
+      goOn((typed) => r?.insertText(typed));
       return;
     }
     carry.current = null;

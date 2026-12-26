@@ -448,8 +448,9 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       if (tr) editor.view.dispatch(tr);
       editor.view.focus();
     },
-    insertText(text) {
-      editor?.chain().focus().insertContent({ type: 'text', text }).run();
+    // history: false: not a step for undo.
+    insertText(text, { history = true } = {}) {
+      editor?.chain().focus().setMeta('addToHistory', history).insertContent({ type: 'text', text }).run();
     },
     // Replaces the `count` characters before the caret with a note link (the [[ picker).
     insertWikiLink(target, count) {
