@@ -14,6 +14,7 @@ import { addLabel, createNote, labelKey } from '../notes';
 import { MODULE_NAV } from '../modules';
 import { moduleOn } from '../modules/state';
 import { customNav } from '../modules/custom/info';
+import { commas, msg, t } from '../i18n';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 
 // Every place you can go, in one list. The rail, the expanded menu and the phone menu all read
@@ -22,14 +23,15 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 // labels tree, then 'more' and 'app'. `short` is the rail caption when the full label is too long.
 // `also` lists other paths that count as this place, and `prefix` makes every path under `to` count.
 // The Labels entry has no route: on the rail it opens the labels panel, in the menu it is the tree.
+// Whoever shows `label` or `short` puts it through t().
 const CORE_NAV = [
-  { id: 'notes', to: '/', label: 'Notes', Icon: NotesOutlined, group: 'main', order: 10 },
-  { id: 'labels', to: null, label: 'Labels', Icon: LabelOutlined, group: 'labels', order: 50 },
-  { id: 'shared', to: '/?view=shared', label: 'Shared with me', short: 'Shared', Icon: PeopleOutline, group: 'more', order: 60 },
-  { id: 'archive', to: '/?view=archive', label: 'Archive', Icon: ArchiveOutlined, group: 'more', order: 90 },
-  { id: 'trash', to: '/trash', label: 'Trash', Icon: DeleteOutlined, group: 'more', order: 100, count: 'trash' },
-  { id: 'admin', to: '/admin', prefix: true, label: 'Admin', Icon: AdminPanelSettingsOutlined, group: 'app', order: 110, admin: true },
-  { id: 'settings', to: '/settings', label: 'Settings', Icon: SettingsOutlined, group: 'app', order: 120 },
+  { id: 'notes', to: '/', label: msg('Notes'), Icon: NotesOutlined, group: 'main', order: 10 },
+  { id: 'labels', to: null, label: msg('Labels'), Icon: LabelOutlined, group: 'labels', order: 50 },
+  { id: 'shared', to: '/?view=shared', label: msg('Shared with me'), short: msg('Shared', 'place'), Icon: PeopleOutline, group: 'more', order: 60 },
+  { id: 'archive', to: '/?view=archive', label: msg('Archive', 'place'), Icon: ArchiveOutlined, group: 'more', order: 90 },
+  { id: 'trash', to: '/trash', label: msg('Trash'), Icon: DeleteOutlined, group: 'more', order: 100, count: 'trash' },
+  { id: 'admin', to: '/admin', prefix: true, label: msg('Admin', 'place'), Icon: AdminPanelSettingsOutlined, group: 'app', order: 110, admin: true },
+  { id: 'settings', to: '/settings', label: msg('Settings'), Icon: SettingsOutlined, group: 'app', order: 120 },
 ];
 
 export const NAV_ITEMS = [...CORE_NAV, ...MODULE_NAV].sort((a, b) => a.order - b.order);
@@ -60,7 +62,7 @@ export function useRailItems(user) {
 }
 
 /** One line for Settings: what the rail shows now. */
-export const railSummary = (items) => items.map((i) => i.short || i.label).join(', ');
+export const railSummary = (items) => commas(items.map((i) => t(i.short || i.label)));
 
 /** Whether `item` (a nav item) is the place the app is showing now. */
 export function isHere(loc, item) {

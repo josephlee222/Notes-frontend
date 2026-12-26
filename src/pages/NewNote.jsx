@@ -7,6 +7,7 @@ import { shrinkPhoto } from '../uploads/shrink';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
+import { t } from '../i18n';
 import { contentModules } from '../modules/content';
 
 async function readShared(id) {
@@ -61,7 +62,7 @@ export default function NewNote() {
           );
           for (const f of media) {
             if (!navigator.onLine) {
-              toast('Shared images need an internet connection to upload');
+              toast(t('Shared images need an internet connection to upload'));
               break;
             }
             try {
@@ -70,7 +71,7 @@ export default function NewNote() {
               const alt = f.name.replace(/\.[^.]+$/, '');
               parts.push(pdf ? attachmentMarkdown(r, f) : f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
             } catch (e) {
-              toast(`Upload failed: ${e.message}`);
+              toast(t('Upload failed: {error}', { error: e.message }));
             }
           }
           init = { title, content: parts.join('\n\n') };
@@ -84,7 +85,7 @@ export default function NewNote() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 16, gap: 2 }}>
       <CircularProgress />
-      <Typography color="text.secondary">Creating note…</Typography>
+      <Typography color="text.secondary">{t('Creating note…')}</Typography>
     </Box>
   );
 }

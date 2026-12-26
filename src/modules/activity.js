@@ -2,29 +2,30 @@
 // ended, and runs of the same call folded into one line. Used by ModuleActivity.jsx, and hookStatus by
 // ModuleWebhook.jsx.
 import { dateTime, formatDate, timeOf } from '../format';
+import { msg, serverText, t, tn } from '../i18n';
 
 const METHOD_WORDS = {
-  'notes.list': 'Listed notes',
-  'notes.get': 'Opened a note',
-  'notes.create': 'Created a note',
-  'notes.update': 'Changed a note',
-  'labels.list': 'Listed labels',
-  'storage.get': 'Read its saved data',
-  'storage.list': 'Listed its saved data',
-  'storage.set': 'Saved its data',
-  'storage.delete': 'Deleted some of its data',
-  webhook: 'Sent a change to its server',
+  'notes.list': msg('Listed notes'),
+  'notes.get': msg('Opened a note'),
+  'notes.create': msg('Created a note'),
+  'notes.update': msg('Changed a note'),
+  'labels.list': msg('Listed labels'),
+  'storage.get': msg('Read its saved data'),
+  'storage.list': msg('Listed its saved data'),
+  'storage.set': msg('Saved its data'),
+  'storage.delete': msg('Deleted some of its data'),
+  webhook: msg('Sent a change to its server'),
 };
-export const methodWord = (m) => METHOD_WORDS[m] || m;
+export const methodWord = (m) => t(METHOD_WORDS[m] || m);
 
 const OUTCOME_WORDS = {
-  denied: 'Refused, no permission',
-  limited: 'Refused, too many calls',
-  conflict: 'Not saved, the note had changed',
-  error: 'Failed',
+  denied: msg('Refused, no permission'),
+  limited: msg('Refused, too many calls'),
+  conflict: msg('Not saved, the note had changed'),
+  error: msg('Failed'),
 };
 /** Why a call didn't go through, or '' when it did. */
-export const outcomeWord = (o, method) => (o === 'ok' ? '' : method === 'webhook' ? 'Not received, given up' : OUTCOME_WORDS[o] || o);
+export const outcomeWord = (o, method) => (o === 'ok' ? '' : method === 'webhook' ? t('Not received, given up') : t(OUTCOME_WORDS[o] || o));
 
 /** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first.
  *  writes: changes to notes. */
@@ -53,8 +54,9 @@ export const FILTERS = {
 
 const GAP = 5 * 60_000;
 /**
- * Calls (newest first) as [{ day, rows }]. The same kind of call for the same person with the same result is
- * one row while no more than five minutes pass between them, also when other calls came in between:
+ * Calls (newest first) as [{ ago, day, rows }]: how many days ago, and the day in words. The same kind of call for
+ * the same person with the same result is one row while no more than five minutes pass between them, also when
+ * other calls came in between:
  * { key, method, kind, outcome, user, version, times, from, to }, at the place of its newest call.
  */
 export function groupCalls(calls, now = new Date()) {
@@ -62,9 +64,9 @@ export function groupCalls(calls, now = new Date()) {
   let open = new Map(); // this day's rows by what they are, while they may still grow
   for (const c of calls) {
     const at = new Date(c.at);
-    const day = dayName(at, now);
-    if (days.at(-1)?.day !== day) {
-      days.push({ day, rows: [] });
+    const ago = daysAgo(at, now);
+    if (days.at(-1)?.ago !== ago) {
+      days.push({ ago, day: dayName(at, ago, now), rows: [] });
       open = new Map();
     }
     const what = [c.method, c.outcome, c.user, c.version].join('|');
@@ -81,11 +83,14 @@ export function groupCalls(calls, now = new Date()) {
   return days;
 }
 
-function dayName(d, now) {
+function daysAgo(d, now) {
   const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const ago = Math.round((start(now) - start(d)) / 86400000);
-  if (ago <= 0) return 'Today';
-  if (ago === 1) return 'Yesterday';
+  return Math.max(0, Math.round((start(now) - start(d)) / 86400000));
+}
+
+function dayName(d, ago, now) {
+  if (ago === 0) return t('Today');
+  if (ago === 1) return t('Yesterday');
   return formatDate(d, d.getFullYear() === now.getFullYear() ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -93,13 +98,21 @@ function dayName(d, now) {
 export function when(row) {
   const a = timeOf(row.from);
   const b = timeOf(row.to);
-  return a === b ? b : `${a} to ${b}`;
+  return a === b ? b : t('{from} to {to}', { from: a, to: b });
 }
 
 /** How the webhook is doing, in one line: { ok: true | false | null (nothing sent yet), text, note }. */
 export function hookStatus(hook) {
-  const waiting = hook.waiting ? `${hook.waiting.toLocaleString()} ${hook.waiting === 1 ? 'message' : 'messages'} waiting` : '';
-  if (hook.last_error) return { ok: false, text: hook.last_error, note: [dateTime(hook.last_error_at), waiting && `${waiting}, tried again for about 9 hours`].filter(Boolean).join('. ') };
-  if (hook.last_ok_at) return { ok: true, text: 'Working', note: [`Last received ${dateTime(hook.last_ok_at)}`, waiting].filter(Boolean).join('. ') };
-  return { ok: null, text: 'Nothing sent yet', note: waiting };
+  const n = hook.waiting;
+  if (hook.last_error) {
+    const date = dateTime(hook.last_error_at);
+    const note = n ? tn(n, '{date}. {n} message waiting, tried again for about 9 hours', '{date}. {n} messages waiting, tried again for about 9 hours', { date }) : date;
+    return { ok: false, text: serverText(hook.last_error), note };
+  }
+  if (hook.last_ok_at) {
+    const date = dateTime(hook.last_ok_at);
+    const note = n ? tn(n, 'Last received {date}. {n} message waiting', 'Last received {date}. {n} messages waiting', { date }) : t('Last received {date}', { date });
+    return { ok: true, text: t('Working'), note };
+  }
+  return { ok: null, text: t('Nothing sent yet'), note: n ? tn(n, '{n} message waiting', '{n} messages waiting') : '' };
 }

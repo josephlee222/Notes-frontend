@@ -59,6 +59,20 @@ describe('edited blocks read back the same', () => {
   });
 });
 
+describe('italics are written so that they read back as italics', () => {
+  test.each([
+    ['between spaces', ['so ', 'it', ' is'], 'so _it_ is'],
+    ['in Japanese, which has none', ['これは', '強調', 'です'], 'これは*強調*です'],
+    ['in Chinese', ['这是', '重点', '内容'], '这是*重点*内容'],
+  ])('%s', (_name, [before, text, after], md) => {
+    const b = new MarkdownBridge();
+    const s = b.schema;
+    const para = s.nodes.paragraph.create(null, [s.text(before), s.text(text, [s.marks.italic.create()]), s.text(after)]);
+    expect(b.serializeBlock(para)).toBe(md);
+    expect(new MarkdownBridge().load(md).child(0).eq(para)).toBe(true);
+  });
+});
+
 describe('line breaks typed in the editor', () => {
   test.each([
     ['one', ['a', 'br', 'b']],

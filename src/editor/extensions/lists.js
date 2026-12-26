@@ -2,6 +2,7 @@ import { BulletList, OrderedList, ListItem, TaskList, TaskItem, ListKeymap } fro
 import { Extension } from '@tiptap/core';
 import { defaultHandlers } from 'mdast-util-to-markdown';
 import { UNSUPPORTED } from '../markdown/errors';
+import { t } from '../../i18n';
 
 // Bullet, numbered and checklist lists. The marker the note used (-, * or +; 1. or 1)) and whether the
 // list had blank lines between items are kept, so an edited list keeps its look.
@@ -43,7 +44,8 @@ export default {
     OrderedList,
     ListItem,
     TaskList,
-    TaskItem.configure({ nested: true }),
+    // Its checkbox is named after the item, without the items nested in it.
+    TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('List item') } }),
     ListKeymap,
     ListStyle,
   ],

@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { NodeViewWrapper } from '@tiptap/react';
 import { DueChip } from '../../components/DueChip';
 import { useNoteView } from './context';
+import { t } from '../../i18n';
 
 // 📅 2026-12-24: the date chip; tap it to pick another date.
 export function DueDateView({ node, updateAttributes, editor }) {
@@ -27,7 +28,7 @@ export function DueDateView({ node, updateAttributes, editor }) {
           ref={input}
           type="date"
           tabIndex={-1}
-          aria-label="Due date"
+          aria-label={t('Due date')}
           value={date}
           onChange={(e) => {
             const d = e.target.value;

@@ -1,6 +1,7 @@
 import { API_BASE, MAX_UPLOAD_MB } from './config';
 import { sessionSignal } from './session';
 import { rememberSize } from './media';
+import { serverText, t, tn } from './i18n';
 
 const TOKEN_KEY = 'notes.token';
 
@@ -70,14 +71,14 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     try {
       res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal, ...(cache ? { cache } : {}) });
     } catch {
-      if (signal?.aborted) throw new ApiError('Signed out', 0);
-      if (last || !navigator.onLine) throw new ApiError('Network unavailable', 0);
+      if (signal?.aborted) throw new ApiError(t('Signed out'), 0);
+      if (last || !navigator.onLine) throw new ApiError(t('Network unavailable'), 0);
       await pause();
       continue;
     }
     if (last || !GATEWAY.has(res.status)) break;
     await pause();
-    if (signal?.aborted) throw new ApiError('Signed out', 0);
+    if (signal?.aborted) throw new ApiError(t('Signed out'), 0);
   }
   let data = null;
   const text = await res.text();
@@ -95,7 +96,9 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
       const wait = Number(res.headers.get('Retry-After'));
       const mins = wait > 0 ? Math.ceil(wait / 60) : 0;
       throw new ApiError(
-        mins ? `Too many attempts. Try again in ${mins} minute${mins > 1 ? 's' : ''}.` : data?.error || 'Too many attempts. Please wait a few minutes and try again.',
+        mins
+          ? tn(mins, 'Too many attempts. Try again in {n} minute.', 'Too many attempts. Try again in {n} minutes.')
+          : serverText(data?.error) || t('Too many attempts. Please wait a few minutes and try again.'),
         429,
         data,
       );
@@ -105,7 +108,7 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     if (res.status === 403 && (data?.code === 'module_disabled' || data?.code === 'consent_needed')) {
       window.dispatchEvent(new Event(MODULES_STALE));
     }
-    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status, data);
+    throw new ApiError(serverText(data?.error) || t('Request failed ({status})', { status: res.status }), res.status, data);
   }
   // A password change or "sign out other devices" returns a fresh token for this device.
   if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
@@ -199,7 +202,7 @@ export const Api = {
   upload: (file, kind, onProgress, signal) =>
     new Promise((resolve, reject) => {
       if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-        reject(new ApiError(`Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
+        reject(new ApiError(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
         return;
       }
       const form = new FormData();
@@ -209,7 +212,7 @@ export const Api = {
       const token = getToken();
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total, e.loaded, e.total);
-      xhr.onerror = () => reject(new ApiError(navigator.onLine ? "Couldn't reach the server" : 'Network unavailable', 0));
+      xhr.onerror = () => reject(new ApiError(navigator.onLine ? t("Couldn't reach the server") : t('Network unavailable'), 0));
       xhr.onload = () => {
         let data = null;
         try {
@@ -220,16 +223,16 @@ export const Api = {
         if (xhr.status >= 200 && xhr.status < 300) {
           rememberSize(data?.url, data?.width, data?.height); // so the new picture holds its space at once
           resolve(data);
-        } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? 'Your storage is full' : `Files can be up to ${MAX_UPLOAD_MB} MB`, 413));
+        } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Your storage is full') : t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
         else {
           if (xhr.status === 401 && token) verifySession();
-          reject(new ApiError(data?.error || `Upload failed (${xhr.status})`, xhr.status));
+          reject(new ApiError(serverText(data?.error) || t('Upload failed ({status})', { status: xhr.status }), xhr.status));
         }
       };
-      let why = 'Signed out';
+      let why = t('Signed out');
       sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });
-      if (signal?.aborted) why = 'Cancelled';
-      signal?.addEventListener('abort', () => { why = 'Cancelled'; xhr.abort(); }, { once: true });
+      if (signal?.aborted) why = t('Cancelled');
+      signal?.addEventListener('abort', () => { why = t('Cancelled'); xhr.abort(); }, { once: true });
       xhr.onabort = () => reject(Object.assign(new ApiError(why, 0), { aborted: true }));
       if (signal?.aborted) {
         xhr.onabort();

@@ -5,10 +5,11 @@ import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import { useNotes } from '../hooks';
 import { BUILT_IN_TEMPLATES } from '../templates';
 import TemplatePicker from './TemplatePicker';
+import { t } from '../i18n';
 
 // Shown in a new, empty note: one tap fills it from a template.
 export default function TemplateStarter({ onPick }) {
-  const mine = (useNotes({ templates: true }) || []).filter((t) => t.title || t.content);
+  const mine = (useNotes({ templates: true }) || []).filter((tpl) => tpl.title || tpl.content);
   const [more, setMore] = useState(false);
   // Fade the right edge only while there is more to scroll to.
   const rowRef = useRef(null);
@@ -24,11 +25,11 @@ export default function TemplateStarter({ onPick }) {
     return () => ro.disconnect();
   }, [check, mine.length]);
   const list = [...mine, ...BUILT_IN_TEMPLATES].slice(0, 5);
-  const pick = (t) => onPick({ title: t.title, content: t.content, tags: t.tags || [], color: t.color || null });
+  const pick = (tpl) => onPick({ title: tpl.title, content: tpl.content, tags: tpl.tags || [], color: tpl.color || null });
   return (
     <>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-        Start from a template
+        {t('Start from a template')}
       </Typography>
       {/* Scrolls sideways; the right edge fades so it's clear there are more. */}
       <Stack
@@ -49,24 +50,24 @@ export default function TemplateStarter({ onPick }) {
         ref={rowRef}
         onScroll={check}
       >
-        {list.map((t) => (
+        {list.map((tpl) => (
           <Chip
-            key={t.id}
+            key={tpl.id}
             variant="outlined"
             icon={<DashboardCustomizeOutlined />}
-            label={t.title || 'Untitled template'}
+            label={tpl.title || t('Untitled template')}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => pick(t)}
+            onClick={() => pick(tpl)}
           />
         ))}
-        <Chip variant="outlined" icon={<MoreHoriz />} label="More" onMouseDown={(e) => e.preventDefault()} onClick={() => setMore(true)} />
+        <Chip variant="outlined" icon={<MoreHoriz />} label={t('More')} onMouseDown={(e) => e.preventDefault()} onClick={() => setMore(true)} />
       </Stack>
       <TemplatePicker
         open={more}
         onClose={() => setMore(false)}
-        onPick={(t) => {
+        onPick={(tpl) => {
           setMore(false);
-          pick(t);
+          pick(tpl);
         }}
       />
     </>

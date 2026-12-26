@@ -33,61 +33,56 @@ import { useNavigate } from 'react-router-dom';
 import { Api } from '../api';
 import { useNotes } from '../hooks';
 import { useLoad, useResetOn } from '../useReset';
-import { collectLabels } from '../notes';
+import { addLabel, collectLabels, typedLabel } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
+import { aside, msg, num, t, tn, tx } from '../i18n';
 import { CardsBadge, CardsSetting, GrantCards } from './AiCards';
 import { clientText, rememberCardsAvailable } from './aiCardsState';
-import { ago, scopeSummary, limitText } from './aiApps';
+import { ago, limitText, SCOPE_TEXT, scopeSummary, usedText } from './aiApps';
 
-const SCOPE_TEXT = {
-  'notes:read': 'Read your notes',
-  'notes:write': 'Create and edit notes',
-  'notes:trash': 'Move notes to the trash',
-  'notes:share': 'Share notes with people',
-};
 const TOOL_TEXT = {
-  search_notes: 'Searched notes',
-  list_notes: 'Listed notes',
-  get_note: 'Read a note',
-  list_labels: 'Listed labels',
-  get_backlinks: 'Looked up backlinks',
-  list_versions: 'Looked at history',
-  get_version: 'Read an old version',
-  list_comments: 'Read comments',
-  list_reminders: 'Checked reminders',
-  list_templates: 'Listed templates',
-  list_trash: 'Looked in the trash',
-  create_note: 'Created a note',
-  append_to_note: 'Added to a note',
-  replace_in_note: 'Edited a note',
-  update_note: 'Rewrote a note',
-  set_note_properties: 'Changed note properties',
-  set_reminder: 'Set a reminder',
-  rename_label: 'Renamed a label',
-  add_comment: 'Commented on a note',
-  resolve_comment: 'Resolved a comment',
-  restore_version: 'Restored an old version',
-  restore_from_trash: 'Restored a note from the trash',
-  upload_image: 'Uploaded an image',
-  trash_note: 'Moved notes to the trash',
-  share_note: 'Shared a note',
-  unshare_note: 'Stopped sharing a note',
-  read_resource: 'Read notes',
-  get_notes: 'Read notes',
-  find_note: 'Looked up a note',
+  search_notes: msg('Searched notes'),
+  list_notes: msg('Listed notes'),
+  get_note: msg('Read a note'),
+  list_labels: msg('Listed labels'),
+  get_backlinks: msg('Looked up backlinks'),
+  list_versions: msg('Looked at history'),
+  get_version: msg('Read an old version'),
+  list_comments: msg('Read comments'),
+  list_reminders: msg('Checked reminders'),
+  list_templates: msg('Listed templates'),
+  list_trash: msg('Looked in the trash'),
+  create_note: msg('Created a note'),
+  append_to_note: msg('Added to a note'),
+  replace_in_note: msg('Edited a note'),
+  update_note: msg('Rewrote a note'),
+  set_note_properties: msg('Changed note properties'),
+  set_reminder: msg('Set a reminder'),
+  rename_label: msg('Renamed a label'),
+  add_comment: msg('Commented on a note'),
+  resolve_comment: msg('Resolved a comment'),
+  restore_version: msg('Restored an old version'),
+  restore_from_trash: msg('Restored a note from the trash'),
+  upload_image: msg('Uploaded an image'),
+  trash_note: msg('Moved notes to the trash'),
+  share_note: msg('Shared a note'),
+  unshare_note: msg('Stopped sharing a note'),
+  read_resource: msg('Read notes'),
+  get_notes: msg('Read notes'),
+  find_note: msg('Looked up a note'),
   // Things done from an interactive card in the app.
-  ui_open_note: 'Opened a note',
-  ui_list_notes: 'Showed more notes',
-  ui_toggle_task: 'Ticked a checklist item',
-  ui_set_task_due: 'Changed a due date',
-  ui_add_task: 'Added a task',
-  ui_agenda: 'Looked at another week',
-  ui_set_reminder: 'Changed a reminder',
-  list_tasks: 'Listed tasks',
-  agenda: 'Looked at the agenda',
+  ui_open_note: msg('Opened a note'),
+  ui_list_notes: msg('Showed more notes'),
+  ui_toggle_task: msg('Ticked a checklist item'),
+  ui_set_task_due: msg('Changed a due date'),
+  ui_add_task: msg('Added a task'),
+  ui_agenda: msg('Looked at another week'),
+  ui_set_reminder: msg('Changed a reminder'),
+  list_tasks: msg('Listed tasks'),
+  agenda: msg('Looked at the agenda'),
 };
-const OUTCOME = { denied: 'not allowed', limited: 'rate limited', error: 'failed', confirm: 'asked to confirm' };
+const OUTCOME = { denied: msg('not allowed'), limited: msg('rate limited'), error: msg('failed'), confirm: msg('asked to confirm') };
 
 // Written out instead of chips, so nobody has to guess what an outlined or filled chip means.
 
@@ -104,7 +99,7 @@ function ScopeChips({ scopes }) {
 
 export function LabelLimitPicker({ value, onChange, disabled }) {
   const notes = useNotes();
-  const options = useMemo(() => collectLabels(notes || []).tags.map((t) => t.name), [notes]);
+  const options = useMemo(() => collectLabels(notes || []).tags.map((tag) => tag.name), [notes]);
   return (
     <Autocomplete
       multiple
@@ -112,7 +107,7 @@ export function LabelLimitPicker({ value, onChange, disabled }) {
       options={options}
       value={value}
       disabled={disabled}
-      onChange={(_, v) => onChange([...new Map(v.map((x) => [x.trim().toLowerCase(), x.trim()])).values()].filter(Boolean).slice(0, 20))}
+      onChange={(_, v) => onChange(v.reduce((all, x) => addLabel(all, options.includes(x) ? x : typedLabel(x)), []).slice(0, 20))}
       getOptionLabel={(o) => o.split('/').join(' › ')}
       renderValue={(vals, getItemProps) =>
         vals.map((o, i) => {
@@ -123,9 +118,9 @@ export function LabelLimitPicker({ value, onChange, disabled }) {
       renderInput={(params) => (
         <TextField
           {...params}
-          label="Limit to labels"
-          placeholder={value.length ? '' : 'All notes'}
-          helperText={value.length ? 'It only sees notes with these labels, including labels nested under them.' : 'Leave empty to let it see all your notes.'}
+          label={t('Limit to labels')}
+          placeholder={value.length ? '' : t('All notes')}
+          helperText={value.length ? t('It only sees notes with these labels, including labels nested under them.') : t('Leave empty to let it see all your notes.')}
         />
       )}
     />
@@ -137,17 +132,17 @@ export function AlwaysIncluded() {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', fontSize: 14 }}>
       <CheckRounded fontSize="small" color="primary" />
-      Always included
+      {t('Always included')}
     </Box>
   );
 }
 
-async function copy(text, toast, what = 'Copied') {
+async function copy(text, toast, what = t('Copied')) {
   try {
     await navigator.clipboard.writeText(text);
     toast?.(what);
   } catch {
-    toast?.('Copy failed; select the text and copy it');
+    toast?.(t('Copy failed; select the text and copy it'));
   }
 }
 
@@ -164,7 +159,7 @@ function CopyField({ label, value, toast, mono = true, sx }) {
           sx: mono ? { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14 } : undefined,
           endAdornment: (
             <InputAdornment position="end">
-              <IconButton aria-label={`Copy ${label}`} onClick={() => copy(value, toast)} edge="end">
+              <IconButton aria-label={t('Copy {name}', { name: label })} onClick={() => copy(value, toast)} edge="end">
                 <ContentCopyRounded />
               </IconButton>
             </InputAdornment>
@@ -196,7 +191,7 @@ function CommandBox({ label, value, toast }) {
             </span>
           ))}
         </Box>
-        <IconButton aria-label={`Copy ${label}`} onClick={() => copy(value, toast)} sx={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
+        <IconButton aria-label={t('Copy {name}', { name: label })} onClick={() => copy(value, toast)} sx={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
           <ContentCopyRounded />
         </IconButton>
       </Box>
@@ -214,7 +209,7 @@ function useAi(open, online) {
       }),
     [],
   );
-  return [s, setS, open && !online ? 'Connect to the internet to manage AI apps.' : error];
+  return [s, setS, open && !online ? t('Connect to the internet to manage AI apps.') : error];
 }
 
 // Settings › AI apps: the on/off switch, the server address and how to connect.
@@ -237,50 +232,50 @@ export function AiSetup({ open, online, toast }) {
   return (
     <Stack spacing={2} sx={{ pt: 1 }}>
       <Typography variant="body2" color="text.secondary">
-        Let AI assistants like Claude search, read and write your notes through the Model Context Protocol (MCP). You approve each app and choose what it can do.
+        {t('Let AI assistants like Claude search, read and write your notes through the Model Context Protocol (MCP). You approve each app and choose what it can do.')}
       </Typography>
-      {!s.globally_enabled && <Alert severity="warning">AI app access is turned off on this server by an admin.</Alert>}
+      {!s.globally_enabled && <Alert severity="warning">{t('AI app access is turned off on this server by an admin.')}</Alert>}
       {/* In a Box: Stack zeroes its children's margins, which would undo the full-bleed row. */}
       <Box>
       <List disablePadding sx={{ mx: -3 }}>
         <ListItemButton onClick={toggle} disabled={busy || !online || !s.globally_enabled} sx={{ px: 3, minHeight: 64 }}>
-          <ListItemText primary="Allow AI apps" secondary={s.enabled ? 'Connected apps can use your notes' : 'Off: connected apps are blocked'} />
-          <Switch edge="end" checked={s.enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Allow AI apps' } }} />
+          <ListItemText primary={t('Allow AI apps')} secondary={s.enabled ? t('Connected apps can use your notes') : t('Off: connected apps are blocked')} />
+          <Switch edge="end" checked={s.enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Allow AI apps') } }} />
         </ListItemButton>
       </List>
       </Box>
       {!s.enabled && s.globally_enabled && (
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
-          Turn on Allow AI apps first, then connect an app with the steps below.
+          {t('Turn on Allow AI apps first, then connect an app with the steps below.')}
         </Typography>
       )}
       {/* While AI apps are off the steps are dimmed and can't be used. */}
       <Stack spacing={2} inert={!s.enabled || undefined} sx={{ opacity: s.enabled ? 1 : 0.45, transition: 'opacity 150ms' }} aria-disabled={!s.enabled}>
-      <CopyField label="Server address" value={url} toast={toast} />
+      <CopyField label={t('Server address')} value={url} toast={toast} />
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Claude (web, desktop and mobile)</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Claude (web, desktop and mobile)')}</Typography>
         <Typography variant="body2" color="text.secondary" component="ol" sx={{ pl: 2.5, my: 0.5 }}>
-          <li>In Claude, open Settings › Connectors and choose Add custom connector.</li>
-          <li>Paste the server address above and add it.</li>
-          <li>Choose Connect. You'll come back here to approve it.</li>
+          <li>{t('In Claude, open Settings › Connectors and choose Add custom connector.')}</li>
+          <li>{t('Paste the server address above and add it.')}</li>
+          <li>{t("Choose Connect. You'll come back here to approve it.")}</li>
         </Typography>
       </Box>
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Claude Code</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ my: 0.5 }}>
-          Run this, then type /mcp in Claude Code to sign in:
+          {t('Run this, then type /mcp in Claude Code to sign in:')}
         </Typography>
-        <CommandBox label="Command" value={`claude mcp add --transport http notes ${url}`} toast={toast} />
+        <CommandBox label={t('Command')} value={`claude mcp add --transport http notes ${url}`} toast={toast} />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Or use an access token instead of signing in: add{' '}
-          <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>--header</Box>{' '}
-          <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>"Authorization: Bearer ntp_…"</Box>.
+          {tx('Or use an access token instead of signing in: add <code>--header</code> <code>"Authorization: Bearer ntp_…"</code>.', {
+            code: (c) => <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>{c}</Box>,
+          })}
         </Typography>
       </Box>
       </Stack>
       <CardsSetting s={s} setS={setS} online={online} toast={toast} />
       <Typography variant="body2" color="text.secondary">
-        Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.
+        {t("Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.")}
       </Typography>
     </Stack>
   );
@@ -290,16 +285,16 @@ export function AiSetup({ open, online, toast }) {
 export function ConnectedApps({ open, online, onOpen, refresh }) {
   const loaded = useLoad(open && online, () => Api.aiApps().then((r) => r.apps || []), [refresh]);
   const apps = loaded.data || null;
-  const error = open && !online ? 'Connect to the internet to see connected apps.' : loaded.error;
+  const error = open && !online ? t('Connect to the internet to see connected apps.') : loaded.error;
   if (error) return <Typography color="text.secondary">{error}</Typography>;
   if (!apps) return <Skeleton variant="rounded" height={120} />;
   if (!apps.length)
     return (
       <Stack spacing={1.5} sx={{ pt: 1, alignItems: 'center', textAlign: 'center', py: 3 }}>
         <SmartToyOutlined sx={{ fontSize: 48, color: 'text.disabled' }} />
-        <Typography sx={{ fontWeight: 500 }}>No apps connected</Typography>
+        <Typography sx={{ fontWeight: 500 }}>{t('No apps connected')}</Typography>
         <Typography variant="body2" color="text.secondary">
-          When you connect an AI app like Claude, it shows up here with what it can do and when it last used your notes.
+          {t('When you connect an AI app like Claude, it shows up here with what it can do and when it last used your notes.')}
         </Typography>
       </Stack>
     );
@@ -325,7 +320,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
                     <br />
                   </>
                 )}
-                Connected {dateOnly(a.created_at)} · used {ago(a.last_used_at)}
+                {t('Connected {date}', { date: dateOnly(a.created_at) })} · {usedText(a.last_used_at)}
                 <br />
                 {a.label_limit?.length > 0 && (
                   <>
@@ -359,7 +354,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
       const r = await Api.updateAiGrant(grant.id, { label_limit: editLimit.length ? editLimit : null });
       setLimit(r?.label_limit ?? (editLimit.length ? editLimit : null));
       setEditLimit(null);
-      toast(editLimit.length ? 'Limited to those labels' : 'It can see all your notes again');
+      toast(editLimit.length ? t('Limited to those labels') : t('It can see all your notes again'));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -374,7 +369,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
   const disconnect = async () => {
     try {
       await Api.disconnectAi(grant.id);
-      toast(pat ? 'Token revoked' : `${grant.name} disconnected`);
+      toast(pat ? t('Token revoked') : t('{name} disconnected', { name: grant.name }));
       onDone();
     } catch (e) {
       toast(e.message);
@@ -384,40 +379,42 @@ export function AppDetail({ grant, online, onDone, toast }) {
     <Stack spacing={2} sx={{ pt: 1 }}>
       <Box>
         <Typography variant="body2" color="text.secondary">
-          {pat ? 'Created' : 'Connected'} {dateTime(grant.created_at)} · last used {ago(grant.last_used_at)}
-          {grant.expires_at ? ` · expires ${dateOnly(grant.expires_at)}` : ''}
+          {pat ? t('Created {date}', { date: dateTime(grant.created_at) }) : t('Connected {date}', { date: dateTime(grant.created_at) })}
+          {' · '}
+          {grant.last_used_at ? t('last used {when}', { when: ago(grant.last_used_at) }) : t('last used never')}
+          {grant.expires_at ? ` · ${t('expires {date}', { date: dateOnly(grant.expires_at) })}` : ''}
           {clientText(grant) ? ` · ${clientText(grant)}` : ''}
         </Typography>
       </Box>
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>It can</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('It can')}</Typography>
         {grant.scopes.filter((s) => SCOPE_TEXT[s]).map((s) => (
-          <Typography key={s} variant="body2">• {SCOPE_TEXT[s]}</Typography>
+          <Typography key={s} variant="body2">• {t(SCOPE_TEXT[s])}</Typography>
         ))}
       </Box>
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>Notes it can see</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('Notes it can see')}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{limitText(limit)}</Typography>
-          <Button size="small" onClick={() => setEditLimit(limit || [])} disabled={!online}>Change</Button>
+          <Button size="small" onClick={() => setEditLimit(limit || [])} disabled={!online}>{t('Change')}</Button>
         </Box>
       </Box>
       <GrantCards grant={grant} online={online} toast={toast} />
       <Dialog open={!!editLimit} onClose={() => setEditLimit(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Notes {grant.name} can see</DialogTitle>
+        <DialogTitle>{t('Notes {name} can see', { name: grant.name })}</DialogTitle>
         <DialogContent>
           <Box sx={{ pt: 1 }}>{editLimit && <LabelLimitPicker value={editLimit} onChange={setEditLimit} />}</Box>
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setEditLimit(null)}>Cancel</Button>
-          <Button variant="contained" onClick={saveLimit} disabled={saving}>Save</Button>
+          <Button color="inherit" onClick={() => setEditLimit(null)}>{t('Cancel')}</Button>
+          <Button variant="contained" onClick={saveLimit} disabled={saving}>{t('Save')}</Button>
         </DialogActions>
       </Dialog>
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Recent activity</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Recent activity')}</Typography>
         {error && <Typography variant="body2" color="text.secondary">{error}</Typography>}
         {!act && !error && <Skeleton variant="rounded" height={80} sx={{ mt: 1 }} />}
-        {act && !act.length && <Typography variant="body2" color="text.secondary">Nothing yet.</Typography>}
+        {act && !act.length && <Typography variant="body2" color="text.secondary">{t('Nothing yet.')}</Typography>}
         {act && act.length > 0 && (
           <List dense sx={{ mx: -3 }}>
             {act.map((r) => (
@@ -426,12 +423,12 @@ export function AppDetail({ grant, online, onDone, toast }) {
                 sx={{ px: 3 }}
                 secondaryAction={
                   r.note_ids.length === 1 && r.outcome === 'ok' ? (
-                    <Button size="small" onClick={() => navigate(`/note/${r.note_ids[0]}`)}>Open</Button>
+                    <Button size="small" onClick={() => navigate(`/note/${r.note_ids[0]}`)}>{t('Open')}</Button>
                   ) : null
                 }
               >
                 <ListItemText
-                  primary={(TOOL_TEXT[r.tool] || r.tool) + (r.count > 1 && r.kind !== 'read' ? ` (${r.count})` : '') + (r.from_card ? ' · from a card' : '') + (OUTCOME[r.outcome] ? ` · ${OUTCOME[r.outcome]}` : '')}
+                  primary={(r.count > 1 && r.kind !== 'read' ? aside(t(TOOL_TEXT[r.tool] || r.tool), num(r.count)) : t(TOOL_TEXT[r.tool] || r.tool)) + (r.from_card ? ` · ${t('from a card')}` : '') + (OUTCOME[r.outcome] ? ` · ${t(OUTCOME[r.outcome])}` : '')}
                   secondary={dateTime(r.created_at) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
                   slotProps={{ primary: { sx: { color: r.outcome === 'ok' ? 'text.primary' : 'text.secondary' } } }}
                 />
@@ -441,18 +438,18 @@ export function AppDetail({ grant, online, onDone, toast }) {
         )}
       </Box>
       <Button color="error" variant="outlined" onClick={() => setConfirm(true)} disabled={!online} sx={{ alignSelf: 'flex-start' }}>
-        {pat ? 'Revoke token' : 'Disconnect'}
+        {pat ? t('Revoke token') : t('Disconnect')}
       </Button>
       <Dialog open={confirm} onClose={() => setConfirm(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{pat ? `Revoke “${grant.name}”?` : `Disconnect ${grant.name}?`}</DialogTitle>
+        <DialogTitle>{pat ? t('Revoke “{name}”?', { name: grant.name }) : t('Disconnect {name}?', { name: grant.name })}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {pat ? 'Anything using this token stops working right away.' : 'It loses access to your notes right away. You can connect it again later.'}
+            {pat ? t('Anything using this token stops working right away.') : t('It loses access to your notes right away. You can connect it again later.')}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setConfirm(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={disconnect}>{pat ? 'Revoke' : 'Disconnect'}</Button>
+          <Button color="inherit" onClick={() => setConfirm(false)}>{t('Cancel')}</Button>
+          <Button color="error" variant="contained" onClick={disconnect}>{pat ? t('Revoke') : t('Disconnect')}</Button>
         </DialogActions>
       </Dialog>
     </Stack>
@@ -467,7 +464,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   const [formError, setFormError] = useState('');
   const loaded = useLoad(open && online, () => Api.aiTokens().then((r) => r.tokens || []), [refresh]);
   const tokens = loaded.data || null;
-  const error = open && !online ? 'Connect to the internet to manage access tokens.' : loaded.error;
+  const error = open && !online ? t('Connect to the internet to manage access tokens.') : loaded.error;
   const load = loaded.reload;
   const submit = async (e) => {
     e.preventDefault();
@@ -486,35 +483,35 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>
       <Typography variant="body2" color="text.secondary">
-        For apps and scripts that can't sign in on their own, such as Claude Code with a fixed header. Treat a token like a password.
+        {t("For apps and scripts that can't sign in on their own, such as Claude Code with a fixed header. Treat a token like a password.")}
       </Typography>
       <Button startIcon={<AddRounded />} variant="contained" onClick={() => setCreate(true)} disabled={!online} sx={{ alignSelf: 'flex-start' }}>
-        New token
+        {t('New token')}
       </Button>
       {error && <Typography color="text.secondary">{error}</Typography>}
       {!tokens && !error && <Skeleton variant="rounded" height={80} />}
-      {tokens && !tokens.length && <Typography color="text.secondary">No access tokens.</Typography>}
+      {tokens && !tokens.length && <Typography color="text.secondary">{t('No access tokens.')}</Typography>}
       {tokens && tokens.length > 0 && (
         <Box>
         <List sx={{ mx: -3 }}>
-          {tokens.map((t) => (
-            <ListItemButton key={t.id} onClick={() => onOpen(t)} sx={{ px: 3, alignItems: 'flex-start' }}>
+          {tokens.map((token) => (
+            <ListItemButton key={token.id} onClick={() => onOpen(token)} sx={{ px: 3, alignItems: 'flex-start' }}>
               <ListItemIcon sx={{ mt: 1 }}>
                 <KeyOutlined />
               </ListItemIcon>
               <ListItemText
-                primary={t.name}
+                primary={token.name}
                 secondary={
                   <>
-                    <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{t.prefix}…</Box> · used {ago(t.last_used_at)} · expires {dateOnly(t.expires_at)}
+                    <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{token.prefix}…</Box> · {usedText(token.last_used_at)} · {t('expires {date}', { date: dateOnly(token.expires_at) })}
                     <br />
-                    {t.label_limit?.length > 0 && (
+                    {token.label_limit?.length > 0 && (
                       <>
-                        {limitText(t.label_limit)}
+                        {limitText(token.label_limit)}
                         <br />
                       </>
                     )}
-                    <ScopeChips scopes={t.scopes} />
+                    <ScopeChips scopes={token.scopes} />
                   </>
                 }
                 slotProps={{ secondary: { component: 'span' } }}
@@ -527,45 +524,45 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
       )}
 
       <Dialog open={create} onClose={() => setCreate(false)} fullWidth maxWidth="xs">
-        <DialogTitle>New access token</DialogTitle>
+        <DialogTitle>{t('New access token')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} component="form" id="token-form" onSubmit={submit} sx={{ pt: 1 }}>
             {formError && <Alert severity="error">{formError}</Alert>}
-            <TextField label="Name" placeholder="e.g. Claude Code on laptop" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
-            <TextField select label="Expires after" value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
-              <MenuItem value={30}>30 days</MenuItem>
-              <MenuItem value={90}>90 days</MenuItem>
-              <MenuItem value={365}>1 year</MenuItem>
+            <TextField label={t('Name')} placeholder={t('e.g. Claude Code on laptop')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
+            <TextField select label={t('Expires after')} value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
+              <MenuItem value={30}>{tn(30, '{n} day', '{n} days')}</MenuItem>
+              <MenuItem value={90}>{tn(90, '{n} day', '{n} days')}</MenuItem>
+              <MenuItem value={365}>{tn(1, '{n} year', '{n} years')}</MenuItem>
             </TextField>
             <LabelLimitPicker value={form.limit} onChange={(limit) => setForm({ ...form, limit })} />
             <List disablePadding sx={{ mx: -1 }}>
               {Object.keys(SCOPE_TEXT).map((s) => (
                 <ListItem key={s} disablePadding sx={{ px: 1, minHeight: 48 }} secondaryAction={
                   s === 'notes:read' ? <AlwaysIncluded /> :
-                  <Switch edge="end" checked={!!form.scopes[s]} onChange={(e) => setForm({ ...form, scopes: { ...form.scopes, [s]: e.target.checked } })} slotProps={{ input: { 'aria-label': SCOPE_TEXT[s] } }} />
+                  <Switch edge="end" checked={!!form.scopes[s]} onChange={(e) => setForm({ ...form, scopes: { ...form.scopes, [s]: e.target.checked } })} slotProps={{ input: { 'aria-label': t(SCOPE_TEXT[s]) } }} />
                 }>
-                  <ListItemText primary={SCOPE_TEXT[s]} />
+                  <ListItemText primary={t(SCOPE_TEXT[s])} />
                 </ListItem>
               ))}
             </List>
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setCreate(false)}>Cancel</Button>
-          <Button type="submit" form="token-form" variant="contained" disabled={!form.name.trim()}>Create</Button>
+          <Button color="inherit" onClick={() => setCreate(false)}>{t('Cancel')}</Button>
+          <Button type="submit" form="token-form" variant="contained" disabled={!form.name.trim()}>{t('Create')}</Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={!!made} fullWidth maxWidth="xs">
-        <DialogTitle>Copy your token</DialogTitle>
+        <DialogTitle>{t('Copy your token')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Alert severity="warning">You won't see this token again. Store it somewhere safe.</Alert>
+            <Alert severity="warning">{t("You won't see this token again. Store it somewhere safe.")}</Alert>
             {made && <CopyField label={made.name} value={made.token} toast={toast} />}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button variant="contained" onClick={() => setMade(null)}>Done</Button>
+          <Button variant="contained" onClick={() => setMade(null)}>{t('Done')}</Button>
         </DialogActions>
       </Dialog>
     </Stack>

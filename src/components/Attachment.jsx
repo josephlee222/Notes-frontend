@@ -16,6 +16,8 @@ import PdfPage from './pdf/PdfPage';
 import { loadPdf } from './pdf/pdfDoc';
 import PdfViewer from './pdf/PdfViewer';
 import { extOf, attachmentsIn } from './attachments';
+import { isEnter } from '../keys';
+import { t, tn } from '../i18n';
 
 function iconFor(ext) {
   if (ext === 'pdf') return <PictureAsPdfOutlined />;
@@ -45,7 +47,7 @@ function PdfThumb({ url, onPages }) {
   }, [url, onPages]);
   if (failed) return null;
   return (
-    <Box component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (t) => alpha(t.palette.text.primary, 0.06), position: 'relative' }}>
+    <Box component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
       {pdf ? (
         <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
           <Box component="span" sx={{ boxShadow: 1 }}>
@@ -55,7 +57,7 @@ function PdfThumb({ url, onPages }) {
       ) : (
         <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />
       )}
-      <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: (t) => `linear-gradient(transparent, ${t.palette.background.paper})` }} />
+      <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: (theme) => `linear-gradient(transparent, ${theme.palette.background.paper})` }} />
     </Box>
   );
 }
@@ -66,10 +68,10 @@ export default function Attachment({ href, title, children, compact = false }) {
   const [pages, setPages] = useState(null);
   const ext = extOf(href);
   const pdf = ext === 'pdf';
-  const label = (typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : '') || 'Attachment';
+  const label = (typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : '') || t('Attachment');
   const name = String(label).replace(/^📎\s*/, '');
   const size = (/^attachment\s+(.+)$/.exec(title || '') || [])[1];
-  const meta = [ext.toUpperCase(), pages ? `${pages} page${pages > 1 ? 's' : ''}` : null, size].filter(Boolean).join(' · ');
+  const meta = [ext.toUpperCase(), pages ? tn(pages, '{n} page', '{n} pages') : null, size].filter(Boolean).join(' · ');
   const openIt = (e) => {
     if (compact) return; // in note previews, a tap opens the note
     e.preventDefault();
@@ -96,7 +98,7 @@ export default function Attachment({ href, title, children, compact = false }) {
       }}
       role={compact ? undefined : 'button'}
       tabIndex={compact ? undefined : 0}
-      aria-label={pdf ? `Open ${name}` : `Download ${name}`}
+      aria-label={pdf ? t('Open {name}', { name }) : t('Download {name}', { name })}
       onClick={openIt}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openIt(e)}
     >
@@ -114,15 +116,15 @@ export default function Attachment({ href, title, children, compact = false }) {
           </Typography>
         </Box>
         {pdf && !compact && (
-          <Tooltip title="Open">
-            <IconButton size="small" aria-label={`Open ${name}`} onClick={openIt}>
+          <Tooltip title={t('Open')}>
+            <IconButton size="small" aria-label={t('Open {name}', { name })} onClick={openIt}>
               <OpenInFullRounded fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
         {!compact && (
-        <Tooltip title="Download">
-          <IconButton size="small" component="a" href={`${href}?download=1`} aria-label={`Download ${name}`} onClick={(e) => e.stopPropagation()}>
+        <Tooltip title={t('Download')}>
+          <IconButton size="small" component="a" href={`${href}?download=1`} aria-label={t('Download {name}', { name })} onClick={(e) => e.stopPropagation()}>
             <FileDownloadOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -155,11 +157,11 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
     }
     onChange(content.slice(0, start) + text + content.slice(end));
   };
-  const md = (f, name) => `[📎 ${name.replace(/[[\]\n]/g, ' ').trim() || 'file'}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
+  const md = (f, name) => `[📎 ${name.replace(/[[\]\n]/g, ' ').trim() || t('file', { ctx: 'name' })}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="overline" color="text.secondary">
-        Files
+        {t('Files')}
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
         {files.map((f, i) => {
@@ -170,8 +172,8 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
               component="button"
               type="button"
               onClick={(e) => setMenu({ el: e.currentTarget, file: f })}
-              aria-label={`${f.name}, file options`}
-              sx={(t) => ({
+              aria-label={t('{name}, file options', { name: f.name })}
+              sx={(theme) => ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 1,
@@ -187,7 +189,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
                 font: 'inherit',
                 fontSize: 14,
                 cursor: 'pointer',
-                '&:hover': { bgcolor: alpha(t.palette.text.primary, 0.05) },
+                '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.05) },
                 '& svg': { fontSize: 20, color: ext === 'pdf' ? '#d93025' : 'accent.main' },
               })}
             >
@@ -215,7 +217,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
           <ListItemIcon>
             <OpenInNewRounded />
           </ListItemIcon>
-          Open
+          {t('Open')}
         </MenuItem>
         {!readOnly && (
           <MenuItem
@@ -227,7 +229,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
             <ListItemIcon>
               <DriveFileRenameOutlineRounded />
             </ListItemIcon>
-            Rename
+            {t('Rename')}
           </MenuItem>
         )}
         {!readOnly && (
@@ -240,22 +242,22 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
             <ListItemIcon>
               <DeleteOutlineRounded />
             </ListItemIcon>
-            Remove from note
+            {t('Remove from note')}
           </MenuItem>
         )}
       </Menu>
       <Dialog open={!!rename} onClose={() => setRename(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Rename file</DialogTitle>
+        <DialogTitle>{t('Rename file')}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             fullWidth
             variant="filled"
-            label="Name"
+            label={t('Name')}
             value={rename?.value || ''}
             onChange={(e) => setRename((r) => ({ ...r, value: e.target.value }))}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && rename?.value.trim()) {
+              if (isEnter(e) && rename?.value.trim()) {
                 replace(rename.file, md(rename.file, rename.value));
                 setRename(null);
               }
@@ -264,7 +266,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRename(null)}>Cancel</Button>
+          <Button onClick={() => setRename(null)}>{t('Cancel')}</Button>
           <Button
             disabled={!rename?.value.trim()}
             onClick={() => {
@@ -272,7 +274,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
               setRename(null);
             }}
           >
-            Rename
+            {t('Rename')}
           </Button>
         </DialogActions>
       </Dialog>

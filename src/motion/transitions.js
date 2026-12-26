@@ -10,6 +10,7 @@ import { flushSync } from 'react-dom';
  *   pane-open / pane-close  list-detail on wide screens: the editor pane slides in beside the list, or out
  *   pane-switch             list-detail: only the editor pane fades through to another note
  *   panel                   a side panel opening beside the page (the docked Labels panel)
+ *   language                the whole app drawn again in another language: a plain cross-fade
  *   list                    cards moving inside a list (insert, remove, reorder)
  *
  * Only elements that take part get a view-transition-name, and only for that transition, so the

@@ -6,8 +6,9 @@ import BackspaceOutlined from '@mui/icons-material/BackspaceOutlined';
 import { hasBiometric, hasPin, lockKind, unlockWithBiometric, unlockWithPin } from '../lock';
 import { migrateLockedNotes } from '../notes';
 import { useAuth } from '../AuthContext';
+import { t, tn } from '../i18n';
 
-export default function LockGate({ onUnlock, title = 'This note is locked' }) {
+export default function LockGate({ onUnlock, title = t('This note is locked') }) {
   const { user, setUser } = useAuth();
   const done = () => {
     migrateLockedNotes().catch(() => {});
@@ -48,14 +49,14 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
     try {
       u = await unlockWithPin(user, pin);
     } catch {
-      setError('Connect to the internet once to finish setting up encryption');
+      setError(t('Connect to the internet once to finish setting up encryption'));
       return;
     }
     if (u) {
       setUser(u);
       done();
     } else {
-      setError(lockKind(user) === 'passphrase' ? 'Wrong passphrase' : 'Wrong PIN');
+      setError(lockKind(user) === 'passphrase' ? t('Wrong passphrase') : t('Wrong PIN'));
       setPin('');
       field.current?.focus();
       setShake(true);
@@ -69,7 +70,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
         <LockOutlined sx={{ fontSize: 56, color: 'primary.main' }} />
         <Typography>{title}</Typography>
         <Typography variant="body2" color="text.secondary">
-          Set a PIN or passphrase in Settings to unlock notes on this device.
+          {t('Set a PIN or passphrase in Settings to unlock notes on this device.')}
         </Typography>
       </Stack>
     );
@@ -88,7 +89,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
         <LockOutlined sx={{ fontSize: 48, color: 'primary.main' }} />
         <Typography variant="h6">{title}</Typography>
         <TextField
-          label="Passphrase"
+          label={t('Passphrase')}
           type="password"
           autoFocus
           fullWidth
@@ -109,12 +110,12 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
         />
         <Stack direction="row" spacing={1}>
           {bio && (
-            <IconButton aria-label="Unlock with fingerprint" onClick={tryBio}>
+            <IconButton aria-label={t('Unlock with fingerprint')} onClick={tryBio}>
               <Fingerprint />
             </IconButton>
           )}
           <Button variant="contained" type="submit" disabled={!pin}>
-            Unlock
+            {t('Unlock')}
           </Button>
         </Stack>
       </Stack>
@@ -134,7 +135,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
           '@keyframes pin-shake': { '25%': { transform: 'translateX(-8px)' }, '75%': { transform: 'translateX(8px)' } },
           '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         }}
-        aria-label={`${pin.length} digits entered`}
+        aria-label={tn(pin.length, '{n} digit entered', '{n} digits entered')}
       >
         {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
           <Box key={i} sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: i < pin.length ? 'primary.main' : 'action.disabled' }} />
@@ -146,11 +147,11 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 72px)', gap: 1.5 }}>
         {keys.map((k) =>
           k === 'bio' ? (
-            <IconButton key={k} aria-label="Unlock with fingerprint" onClick={tryBio} disabled={!bio} sx={{ width: 72, height: 72 }}>
+            <IconButton key={k} aria-label={t('Unlock with fingerprint')} onClick={tryBio} disabled={!bio} sx={{ width: 72, height: 72 }}>
               {bio && <Fingerprint fontSize="large" />}
             </IconButton>
           ) : k === 'del' ? (
-            <IconButton key={k} aria-label="Delete digit" onClick={() => setPin(pin.slice(0, -1))} sx={{ width: 72, height: 72 }}>
+            <IconButton key={k} aria-label={t('Delete digit')} onClick={() => setPin(pin.slice(0, -1))} sx={{ width: 72, height: 72 }}>
               <BackspaceOutlined />
             </IconButton>
           ) : (
@@ -161,7 +162,7 @@ export default function LockGate({ onUnlock, title = 'This note is locked' }) {
         )}
       </Box>
       <Button variant="contained" onClick={submit} disabled={pin.length < 4}>
-        Unlock
+        {t('Unlock')}
       </Button>
     </Stack>
   );

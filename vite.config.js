@@ -29,7 +29,9 @@ const moduleOfId = (id) =>
 
 // Pages left out: the editor test page, and Admin, which only admins open and which needs the server
 // anyway. App fetches Admin ahead for admins while idle, so it is still cached for them (lazy-chunks).
-const NOT_OFFLINE = /EditorLab|pages[\\/]AdminHub/;
+// Language files are cached for the people who use them (public/push-sw.js), listed in locales.json.
+const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
+const NOT_OFFLINE = new RegExp(`EditorLab|pages[\\\\/]AdminHub|${LOCALE.source}`);
 
 /**
  * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its
@@ -103,10 +105,20 @@ function chunkLists() {
         files.forEach((f) => moduleFiles.add(f));
       }
       const sorted = Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+      const locales = Object.values(bundle).flatMap((c) => {
+        const id = c.type === 'chunk' && c.facadeModuleId?.match(LOCALE)?.[1];
+        return id ? [[id, c.fileName]] : [];
+      });
+      this.emitFile({ type: 'asset', fileName: 'locales.json', source: `${JSON.stringify(Object.fromEntries(locales.sort()), null, 2)}\n` });
       this.emitFile({ type: 'asset', fileName: 'module-chunks.json', source: `${JSON.stringify(sorted, null, 2)}\n` });
     },
   };
 }
+
+// The installed app's own texts, for browsers that read `*_localized` members (Chrome and Edge 148 and later;
+// others use the English ones). They follow the browser's language, not the one chosen in the app. The region
+// tags are for browsers that match tags as they are written.
+const inLanguages = (ja, hans, hant) => ({ ja, 'zh-Hans': hans, 'zh-CN': hans, 'zh-SG': hans, 'zh-Hant': hant, 'zh-TW': hant, 'zh-HK': hant });
 
 export default defineConfig({
   resolve: {
@@ -116,6 +128,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        chunkFileNames: (c) => (LOCALE.test(c.facadeModuleId || '') ? 'assets/locale-[name]-[hash].js' : 'assets/[name]-[hash].js'),
         codeSplitting: {
           groups: [
             // React, MUI and the router change only when dependencies are updated, so they get their own
@@ -137,9 +150,16 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
+        lang: 'en',
         name: 'Cloud Notepad',
         short_name: 'Notes',
+        short_name_localized: inLanguages('ノート', '笔记', '筆記'),
         description: 'A simple cloud notepad with Markdown, images and offline support.',
+        description_localized: inLanguages(
+          'Markdown、画像、オフラインに対応したシンプルなクラウドノートです。',
+          '简洁的云端笔记应用，支持 Markdown、图片和离线使用。',
+          '簡潔的雲端筆記應用程式，支援 Markdown、圖片和離線使用。',
+        ),
         theme_color: '#f5f5f5',
         background_color: '#f5f5f5',
         display: 'standalone',
@@ -148,10 +168,10 @@ export default defineConfig({
         scope: '/',
         categories: ['productivity'],
         shortcuts: [
-          { name: 'New note', short_name: 'Note', url: '/new', icons: [{ src: 'shortcut-note.png', sizes: '96x96', type: 'image/png' }] },
-          { name: 'New checklist', short_name: 'Checklist', url: '/new?type=checklist', icons: [{ src: 'shortcut-checklist.png', sizes: '96x96', type: 'image/png' }] },
-          { name: 'Voice note', short_name: 'Voice', url: '/new?type=voice', icons: [{ src: 'shortcut-voice.png', sizes: '96x96', type: 'image/png' }] },
-          { name: 'Search notes', short_name: 'Search', url: '/?search=1', icons: [{ src: 'shortcut-search.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'New note', short_name: 'Note', name_localized: inLanguages('新しいノート', '新建笔记', '新增筆記'), short_name_localized: inLanguages('ノート', '笔记', '筆記'), url: '/new', icons: [{ src: 'shortcut-note.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'New checklist', short_name: 'Checklist', name_localized: inLanguages('新しいチェックリスト', '新建清单', '新增清單'), short_name_localized: inLanguages('リスト', '清单', '清單'), url: '/new?type=checklist', icons: [{ src: 'shortcut-checklist.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Voice note', short_name: 'Voice', name_localized: inLanguages('音声メモ', '语音笔记', '語音筆記'), short_name_localized: inLanguages('音声', '语音', '語音'), url: '/new?type=voice', icons: [{ src: 'shortcut-voice.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Search notes', short_name: 'Search', name_localized: inLanguages('ノートを検索', '搜索笔记', '搜尋筆記'), short_name_localized: inLanguages('検索', '搜索', '搜尋'), url: '/?search=1', icons: [{ src: 'shortcut-search.png', sizes: '96x96', type: 'image/png' }] },
         ],
         share_target: {
           action: '/share-target',
@@ -193,6 +213,13 @@ export default defineConfig({
         importScripts: ['/push-sw.js'],
         navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/share-target/, /^\/oauth\//],
         runtimeCaching: [
+          {
+            // The app's texts in the languages used on this device, without an end date: an app that was closed for
+            // months still opens in its language offline. push-sw.js adds the new file during an app update.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/locale-'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'languages', expiration: { maxEntries: 4 }, matchOptions: { ignoreSearch: true } }, // src/i18n/index.js may add a ?
+          },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && /\.m?js$/.test(url.pathname),
             handler: 'CacheFirst',

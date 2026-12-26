@@ -4,6 +4,7 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import { Api } from '../../api';
 import { useLoad } from '../../useReset';
 import NotebookDialog from './NotebookDialog';
+import { t, tn, tx } from '../../i18n';
 
 // The settings page's rows look like this (same as Settings' Row), kept here so the module stands alone.
 function Row({ icon, primary, secondary, onClick }) {
@@ -20,19 +21,22 @@ export default function PublicNotebooks({ open, user, online }) {
   const [edit, setEdit] = useState(null);
   const loaded = useLoad(open && online, () => Api.notebooks().then((r) => r.notebooks || []), []);
   const list = loaded.data || null;
-  const error = open && !online ? 'Connect to the internet to see your notebooks.' : loaded.error;
+  const error = open && !online ? t('Connect to the internet to see your notebooks.') : loaded.error;
   const load = loaded.reload;
   const page = `${location.origin}/u/${user?.username}`;
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>
       <Typography variant="body2" color="text.secondary">
-        To publish a label, open it from the menu and tap the globe button. Your public page lists every notebook:{' '}
-        <a href={page} target="_blank" rel="noopener" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>
-          {page.replace(/^https?:\/\//, '')}
-        </a>
+        {tx('To publish a label, open it from the menu and tap the globe button. Your public page lists every notebook: {link}', {
+          link: (
+            <a href={page} target="_blank" rel="noopener" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>
+              {page.replace(/^https?:\/\//, '')}
+            </a>
+          ),
+        })}
       </Typography>
       {error && <Typography color="text.secondary">{error}</Typography>}
-      {list && !list.length && <Typography color="text.secondary">You haven't published any notebooks yet.</Typography>}
+      {list && !list.length && <Typography color="text.secondary">{t("You haven't published any notebooks yet.")}</Typography>}
       {list && list.length > 0 && (
         <List sx={{ mx: -3 }}>
           {list.map((nb) => (
@@ -40,7 +44,7 @@ export default function PublicNotebooks({ open, user, online }) {
               key={nb.id}
               icon={<MenuBookOutlined />}
               primary={nb.title || nb.label}
-              secondary={`${nb.label.split('/').join(' › ')} · ${nb.note_count} note${nb.note_count === 1 ? '' : 's'}`}
+              secondary={`${nb.label.split('/').join(' › ')} · ${tn(nb.note_count, '{n} note', '{n} notes')}`}
               onClick={() => setEdit(nb)}
             />
           ))}

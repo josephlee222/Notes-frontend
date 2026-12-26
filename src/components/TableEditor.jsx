@@ -4,6 +4,7 @@ import Add from '@mui/icons-material/Add';
 import Remove from '@mui/icons-material/Remove';
 import { toMarkdown } from './markdownTables';
 import { useResetOn } from '../useReset';
+import { num, t } from '../i18n';
 
 /** Find the Markdown table around the caret. Returns { start, end, rows } or null. */
 
@@ -16,7 +17,7 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
         initial?.length
           ? initial.map((r) => [...r])
           : [
-              ['Column 1', 'Column 2', 'Column 3'],
+              [1, 2, 3].map((n) => t('Column {n}', { n })),
               ['', '', ''],
               ['', '', ''],
             ],
@@ -26,31 +27,31 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
   const set = (i, j, v) => setRows((rs) => rs.map((r, a) => (a === i ? r.map((c, b) => (b === j ? v : c)) : r)));
   const addRow = () => setRows((rs) => [...rs, Array(cols).fill('')]);
   const delRow = () => setRows((rs) => (rs.length > 2 ? rs.slice(0, -1) : rs));
-  const addCol = () => setRows((rs) => rs.map((r, i) => [...r, i ? '' : `Column ${cols + 1}`]));
+  const addCol = () => setRows((rs) => rs.map((r, i) => [...r, i ? '' : t('Column {n}', { n: cols + 1 })]));
   const delCol = () => setRows((rs) => (cols > 1 ? rs.map((r) => r.slice(0, -1)) : rs));
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen={full} fullWidth maxWidth="md">
-      <DialogTitle>{initial ? 'Edit table' : 'Insert table'}</DialogTitle>
+      <DialogTitle>{initial ? t('Edit table') : t('Insert table')}</DialogTitle>
       <DialogContent dividers>
         <Stack direction="row" sx={{ mb: 1.5, flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
           {[
-            ['Rows', rows.length - 1, addRow, delRow, rows.length <= 2],
-            ['Columns', cols, addCol, delCol, cols <= 1],
-          ].map(([label, n, add, del, minDisabled]) => (
-            <Stack key={label} direction="row" sx={{ alignItems: 'center', border: 1, borderColor: 'divider', borderRadius: '24px', pl: 1.5 }}>
+            [t('Rows: {n}', { n: num(rows.length - 1) }), t('Add row'), addRow, t('Remove row'), delRow, rows.length <= 2],
+            [t('Columns: {n}', { n: num(cols) }), t('Add column'), addCol, t('Remove column'), delCol, cols <= 1],
+          ].map(([label, addLabel, add, delLabel, del, minDisabled], i) => (
+            <Stack key={i} direction="row" sx={{ alignItems: 'center', border: 1, borderColor: 'divider', borderRadius: '24px', pl: 1.5 }}>
               <Box component="span" sx={{ typography: 'body2', mr: 0.25, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                {label}: {n}
+                {label}
               </Box>
-              <Tooltip title={`Remove ${label.toLowerCase().slice(0, -1)}`}>
+              <Tooltip title={delLabel}>
                 <span>
-                  <IconButton size="small" onClick={del} disabled={minDisabled} aria-label={`Remove ${label.toLowerCase().slice(0, -1)}`}>
+                  <IconButton size="small" onClick={del} disabled={minDisabled} aria-label={delLabel}>
                     <Remove fontSize="small" />
                   </IconButton>
                 </span>
               </Tooltip>
-              <Tooltip title={`Add ${label.toLowerCase().slice(0, -1)}`}>
-                <IconButton size="small" onClick={add} aria-label={`Add ${label.toLowerCase().slice(0, -1)}`}>
+              <Tooltip title={addLabel}>
+                <IconButton size="small" onClick={add} aria-label={addLabel}>
                   <Add fontSize="small" />
                 </IconButton>
               </Tooltip>
@@ -71,9 +72,9 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
                       <InputBase
                         value={c}
                         onChange={(e) => set(i, j, e.target.value)}
-                        placeholder={i === 0 ? 'Header' : ''}
+                        placeholder={i === 0 ? t('Header') : ''}
                         sx={{ px: 1, py: 0.5, width: '100%', fontWeight: i === 0 ? 600 : 400 }}
-                        inputProps={{ 'aria-label': `Row ${i + 1} column ${j + 1}` }}
+                        inputProps={{ 'aria-label': t('Row {row} column {column}', { row: i + 1, column: j + 1 }) }}
                       />
                     </Box>
                   ))}
@@ -85,10 +86,10 @@ export default function TableEditor({ open, initial, onClose, onSave }) {
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button variant="contained" onClick={() => onSave(toMarkdown(rows))}>
-          {initial ? 'Update table' : 'Insert'}
+          {initial ? t('Update table') : t('Insert')}
         </Button>
       </DialogActions>
     </Dialog>

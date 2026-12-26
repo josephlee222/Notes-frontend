@@ -22,6 +22,7 @@ import CheckBoxRounded from '@mui/icons-material/CheckBoxRounded';
 import CheckBoxOutlineBlankRounded from '@mui/icons-material/CheckBoxOutlineBlankRounded';
 import { Api } from '../api';
 import { formatBytes } from '../format';
+import { msg, num, t, tn } from '../i18n';
 import { useCardsAvailable } from './aiCardsState';
 
 // A miniature of the two cards, drawn with the app's own colours, so people see what they're turning on.
@@ -54,8 +55,8 @@ const bar = (w, o = 0.14) => ({ height: 6, borderRadius: 3, width: w, bgcolor: (
 export function CardsPreview() {
   return (
     <Stack direction="row" spacing={1.25} sx={{ py: 0.5 }}>
-      <Mini title="Packing list">
-        <Box sx={{ fontSize: 11, color: 'primary.main', fontWeight: 600 }}>Added by Claude</Box>
+      <Mini title={t('Packing list')}>
+        <Box sx={{ fontSize: 11, color: 'primary.main', fontWeight: 600 }}>{t('Added by Claude')}</Box>
         {[
           [true, '62%'],
           [false, '48%'],
@@ -71,7 +72,7 @@ export function CardsPreview() {
           <Box sx={bar('55%')} />
         </Box>
       </Mini>
-      <Mini title="Search: trip">
+      <Mini title={t('Search: trip')}>
         {['70%', '52%', '64%'].map((w, i) => (
           <Box key={i} sx={{ display: 'grid', gap: 0.4, pb: 0.5, borderBottom: i < 2 ? 1 : 0, borderColor: 'divider' }}>
             <Box sx={bar(w, 0.3)} />
@@ -103,17 +104,17 @@ export function CardsSetting({ s, setS, online, toast }) {
       <List disablePadding sx={{ mx: -3 }}>
         <ListItemButton onClick={toggle} disabled={busy || !online || !s.enabled} sx={{ px: 3, minHeight: 64 }}>
           <ListItemText
-            primary="Interactive cards"
-            secondary={s.views_enabled ? 'Apps that can show cards show your notes as cards' : 'Off: apps answer with text only'}
+            primary={t('Interactive cards')}
+            secondary={s.views_enabled ? t('Apps that can show cards show your notes as cards') : t('Off: apps answer with text only')}
           />
-          <Switch edge="end" checked={!!s.views_enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Interactive cards' } }} />
+          <Switch edge="end" checked={!!s.views_enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Interactive cards') } }} />
         </ListItemButton>
       </List>
       <Collapse in={!!s.views_enabled} timeout="auto">
         <Stack spacing={1} sx={{ pt: 0.5 }}>
           <CardsPreview />
           <Typography variant="body2" color="text.secondary">
-            Notes, search results, tasks and your agenda show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.
+            {t('Notes, search results, tasks and your agenda show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.')}
           </Typography>
         </Stack>
       </Collapse>
@@ -129,7 +130,7 @@ export function CardsBadge({ grant }) {
       size="small"
       variant="outlined"
       icon={<DashboardCustomizeOutlined />}
-      label="Cards"
+      label={t('Cards')}
       sx={{ ml: 1, height: 22, verticalAlign: 'text-bottom', '& .MuiChip-icon': { fontSize: 14, ml: 0.75 }, '& .MuiChip-label': { px: 0.75, fontSize: 12 } }}
     />
   );
@@ -154,7 +155,7 @@ export function GrantCards({ grant, online, toast, onChange }) {
       await Api.updateAiGrant(grant.id, { views_enabled: !on });
       setOn(!on);
       onChange?.({ ...grant, views_enabled: !on });
-      toast(on ? `${grant.name} answers with text only` : `${grant.name} shows cards again`);
+      toast(on ? t('{name} answers with text only', { name: grant.name }) : t('{name} shows cards again', { name: grant.name }));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -167,10 +168,10 @@ export function GrantCards({ grant, online, toast, onChange }) {
     <List disablePadding sx={{ mx: -3 }}>
       <ListItemButton onClick={toggle} disabled={busy || !online} sx={{ px: 3, minHeight: 64 }}>
         <ListItemText
-          primary="Show interactive cards"
-          secondary={grant.ui_capable == null ? "It hasn't said yet whether it can show cards" : on ? 'Notes, tasks and agenda show as cards' : 'Text only'}
+          primary={t('Show interactive cards')}
+          secondary={grant.ui_capable == null ? t("It hasn't said yet whether it can show cards") : on ? t('Notes, tasks and agenda show as cards') : t('Text only')}
         />
-        <Switch edge="end" checked={on} tabIndex={-1} slotProps={{ input: { 'aria-label': 'Show interactive cards' } }} />
+        <Switch edge="end" checked={on} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Show interactive cards') } }} />
       </ListItemButton>
     </List>
     </Box>
@@ -178,9 +179,9 @@ export function GrantCards({ grant, online, toast, onChange }) {
 }
 
 const MODE_TEXT = {
-  off: 'No one sees cards; apps answer with text.',
-  admins: 'Only admins see cards while they are being tried out.',
-  everyone: 'Everyone sees cards in apps that support them (each person can turn them off).',
+  off: msg('No one sees cards; apps answer with text.'),
+  admins: msg('Only admins see cards while they are being tried out.'),
+  everyone: msg('Everyone sees cards in apps that support them (each person can turn them off).'),
 };
 
 // Admin dashboard › AI apps: who gets cards, and how they're doing over the last week.
@@ -191,30 +192,34 @@ export function AdminCards({ cards, disabled, onMode }) {
   return (
     <Box sx={{ mt: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, flex: 1 }}>Interactive cards</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, flex: 1 }}>{t('Interactive cards')}</Typography>
         <ToggleButtonGroup
           size="small"
           exclusive
           value={cards.mode}
           disabled={disabled || off}
           onChange={(_, v) => v && v !== cards.mode && onMode(v)}
-          aria-label="Who sees interactive cards"
+          aria-label={t('Who sees interactive cards')}
         >
-          <ToggleButton value="off">Off</ToggleButton>
-          <ToggleButton value="admins">Admins</ToggleButton>
-          <ToggleButton value="everyone">Everyone</ToggleButton>
+          <ToggleButton value="off">{t('Off')}</ToggleButton>
+          <ToggleButton value="admins">{t('Admins')}</ToggleButton>
+          <ToggleButton value="everyone">{t('Everyone')}</ToggleButton>
         </ToggleButtonGroup>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        {!cards.env_enabled ? 'Turned off with MCP_APPS_ENABLED on the server.' : !cards.built ? 'The card app is not built on this server, so apps get text.' : MODE_TEXT[cards.mode]}
+        {!cards.env_enabled ? t('Turned off with MCP_APPS_ENABLED on the server.') : !cards.built ? t('The card app is not built on this server, so apps get text.') : t(MODE_TEXT[cards.mode])}
       </Typography>
       {!off && (
         <Typography variant="body2" color="text.secondary">
-          7 days: {stats.shown || 0} shown · {stats.actions || 0} action{stats.actions === 1 ? '' : 's'} from cards · {stats.errors || 0} error{stats.errors === 1 ? '' : 's'}
+          {[
+            t('7 days: {n} shown', { n: num(stats.shown || 0) }),
+            tn(stats.actions || 0, '{n} action from cards', '{n} actions from cards'),
+            tn(stats.errors || 0, '{n} error', '{n} errors'),
+          ].join(' · ')}
           {cards.bundle_hash && (
             <>
               {' · '}
-              <Box component="span" sx={{ fontFamily: 'monospace', fontSize: 13 }} title="Card app version">{cards.bundle_hash}</Box>
+              <Box component="span" sx={{ fontFamily: 'monospace', fontSize: 13 }} title={t('Card app version')}>{cards.bundle_hash}</Box>
               {cards.bundle_bytes ? ` (${formatBytes(cards.bundle_bytes)})` : ''}
             </>
           )}

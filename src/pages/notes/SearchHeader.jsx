@@ -11,6 +11,9 @@ import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import { useScrolled } from '../../components/useScrolled';
 import { usePane } from '../../components/pane';
+import { t } from '../../i18n';
+import { initial } from '../../people';
+import { isEscape } from '../../keys';
 
 export function ErrorDetails({ text }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +23,7 @@ export function ErrorDetails({ text }) {
     </Typography>
   ) : (
     <Button size="small" color="inherit" onClick={() => setOpen(true)} sx={{ textDecoration: 'underline', minHeight: 32 }}>
-      Details
+      {t('Details')}
     </Button>
   );
 }
@@ -28,7 +31,7 @@ export function ErrorDetails({ text }) {
 export function SkeletonGrid() {
   const heights = [120, 180, 90, 150, 110, 160];
   return (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label="Loading notes">
+    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
       {heights.map((h, i) => (
         <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
       ))}
@@ -75,7 +78,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
         {rail ? (
           <SearchIcon sx={{ mx: 1.5, color: 'text.secondary' }} />
         ) : (
-          <IconButton aria-label="Open menu" onClick={openDrawer}>
+          <IconButton aria-label={t('Open menu')} onClick={openDrawer}>
             <MenuIcon />
           </IconButton>
         )}
@@ -93,7 +96,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             onDelete={onClearTitle}
             size="small"
             sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, flexShrink: title.view ? 0 : 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
-            slotProps={{ deleteIcon: { 'aria-label': `Leave ${title.label}` } }}
+            slotProps={{ deleteIcon: { 'aria-label': t('Leave {name}', { name: title.label }) } }}
           />
         )}
         <InputBase
@@ -101,7 +104,8 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') {
+            // While an input method is composing, Escape cancels the word, not the search.
+            if (isEscape(e)) {
               setQ('');
               e.currentTarget.querySelector('input')?.blur();
             }
@@ -109,12 +113,12 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onFocus={() => onFocusChange?.(true)}
           // A short delay lets a tap on a filter chip land before the row hides.
           onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
-          placeholder={title ? 'Search' : 'Search your notes'}
+          placeholder={title ? t('Search') : t('Search your notes')}
           sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
-          inputProps={{ 'aria-label': title ? `Search ${title.label}` : 'Search your notes', type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
+          inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
-          <IconButton aria-label="Clear search" onClick={() => setQ('')}>
+          <IconButton aria-label={t('Clear search')} onClick={() => setQ('')}>
             <Close />
           </IconButton>
         ) : (
@@ -123,10 +127,10 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             {sortButton}
           </>
         )}
-        <Tooltip title="Account and settings">
-          <IconButton aria-label="Account and settings" onClick={(e) => setAccountEl(e.currentTarget)}>
+        <Tooltip title={t('Account and settings')}>
+          <IconButton aria-label={t('Account and settings')} onClick={(e) => setAccountEl(e.currentTarget)}>
             <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: 'accent.main', color: 'accent.contrastText' }}>
-              {(user?.display_name || user?.username || '?')[0].toUpperCase()}
+              {initial(user?.display_name || user?.username)}
             </Avatar>
           </IconButton>
         </Tooltip>
@@ -148,9 +152,9 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           </Box>
           <Divider />
           {[
-            ['Manage account', <ManageAccountsOutlined key="i" />, () => onAvatar('account')],
-            ['Settings', <SettingsOutlined key="i" />, () => onAvatar()],
-            ['Sign out', <LogoutOutlined key="i" />, () => logout()],
+            [t('Manage account'), <ManageAccountsOutlined key="i" />, () => onAvatar('account')],
+            [t('Settings'), <SettingsOutlined key="i" />, () => onAvatar()],
+            [t('Sign out'), <LogoutOutlined key="i" />, () => logout()],
           ].map(([label, icon, run]) => (
             <MenuItem
               key={label}

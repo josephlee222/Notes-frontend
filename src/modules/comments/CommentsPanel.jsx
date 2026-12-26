@@ -17,7 +17,9 @@ import { Api } from '../../api';
 import { useOnline } from '../../hooks';
 import { useShell } from '../../components/shell';
 import NotePanel from '../../components/NotePanel';
-import { dateTime, dateOnly } from '../../format';
+import { dateTime, dateOnly, formatDate } from '../../format';
+import { num, t } from '../../i18n';
+import { isEnter } from '../../keys';
 import { chevronTransition } from '../../motion';
 import { personColor } from '../../people';
 import { useResetOn } from '../../useReset';
@@ -35,14 +37,14 @@ const quoteOf = (anchor) => {
 
 function timeAgo(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 60) return t('just now');
+  if (s < 3600) return t('{n} min ago', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('{n} h ago', { n: Math.floor(s / 3600) });
   const d = new Date(iso);
   const y = new Date();
   y.setDate(y.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  if (s < 86400 * 7) return d.toLocaleDateString([], { weekday: 'long' });
+  if (d.toDateString() === y.toDateString()) return t('Yesterday');
+  if (s < 86400 * 7) return formatDate(d, { weekday: 'long' });
   return dateOnly(iso);
 }
 
@@ -62,12 +64,12 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: 'baseline', gap: 1, minWidth: 0 }}>
           <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
-            {c.mine ? 'You' : name}
+            {c.mine ? t('You') : name}
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
             {timeAgo(c.created_at)}
           </Typography>
-          {c.resolved && <Chip size="small" label="Resolved" icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
+          {c.resolved && <Chip size="small" label={t('Resolved')} icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
         </Stack>
         {quote && (
           <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, pl: 1, borderLeft: 3, borderColor: 'primary.main', color: 'text.secondary' }}>
@@ -86,14 +88,14 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 15 }}
-              inputProps={{ 'aria-label': 'Edit comment', maxLength: 5000 }}
+              inputProps={{ 'aria-label': t('Edit comment'), maxLength: 5000 }}
             />
             <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1, mt: 0.5 }}>
               <Button color="inherit" size="small" onClick={() => (setEditing(false), setText(c.body))}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button size="small" variant="contained" disabled={!text.trim()} onClick={async () => (await onEdit(c, text.trim())) && setEditing(false)}>
-                Save
+                {t('Save')}
               </Button>
             </Stack>
           </Box>
@@ -104,7 +106,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
         )}
       </Box>
       {hasMenu && !editing && (
-        <IconButton size="small" aria-label="Comment options" onClick={(e) => setMenuEl(e.currentTarget)} sx={{ alignSelf: 'flex-start', mt: -0.5 }}>
+        <IconButton size="small" aria-label={t('Comment options')} onClick={(e) => setMenuEl(e.currentTarget)} sx={{ alignSelf: 'flex-start', mt: -0.5 }}>
           <MoreVert fontSize="small" />
         </IconButton>
       )}
@@ -112,7 +114,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
         {c.can_resolve && (
           <MenuItem onClick={() => (setMenuEl(null), onResolve(c, !c.resolved))}>
             <ListItemIcon>{c.resolved ? <ReplayRounded /> : <CheckCircleOutline />}</ListItemIcon>
-            {c.resolved ? 'Reopen' : 'Resolve'}
+            {t(c.resolved ? 'Reopen' : 'Resolve')}
           </MenuItem>
         )}
         {c.can_edit && (
@@ -120,7 +122,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
             <ListItemIcon>
               <EditOutlined />
             </ListItemIcon>
-            Edit
+            {t('Edit')}
           </MenuItem>
         )}
         {c.can_delete && (
@@ -128,7 +130,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
             <ListItemIcon>
               <DeleteOutline />
             </ListItemIcon>
-            Delete
+            {t('Delete')}
           </MenuItem>
         )}
       </Menu>
@@ -178,13 +180,13 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           });
           setError('');
         })
-        .catch((e) => alive && setError(e.status === 409 ? 'Locked notes cannot have comments.' : e.status === 0 ? '' : e.message));
+        .catch((e) => alive && setError(e.status === 409 ? t('Locked notes cannot have comments.') : e.status === 0 ? '' : e.message));
     load();
-    const t = setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
+    const timer = setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
     window.addEventListener('online', load);
     return () => {
       alive = false;
-      clearInterval(t);
+      clearInterval(timer);
       window.removeEventListener('online', load);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,7 +208,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
     } catch (e) {
-      toast(e.message || 'Could not post the comment');
+      toast(e.message || t('Could not post the comment'));
     } finally {
       setSending(false);
     }
@@ -223,7 +225,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const resolve = async (c, resolved) => {
     try {
       replace(await Api.updateComment(noteId, c.id, { resolved }));
-      toast(resolved ? 'Comment resolved' : 'Comment reopened');
+      toast(t(resolved ? 'Comment resolved' : 'Comment reopened'));
     } catch (e) {
       toast(e.message);
     }
@@ -236,7 +238,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
         onCount?.(next.length);
         return next;
       });
-      toast('Comment deleted');
+      toast(t('Comment deleted'));
     } catch (e) {
       toast(e.message);
     }
@@ -247,14 +249,14 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={remove} />;
 
   return (
-    <NotePanel open={open} onClose={onClose} inline={inline} label="Comments" title={`Comments${comments?.length ? ` (${comments.length})` : ''}`}>
+    <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={comments?.length ? t('Comments ({n})', { n: num(comments.length) }) : t('Comments')}>
       <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: 2.5 }}>
         {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
-        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="text.secondary" sx={{ mt: 2 }}>Connect to the internet to see comments.</Typography>)}
+        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="text.secondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
         {comments && !comments.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', mt: 5, gap: 1 }}>
             <ChatBubbleOutlineRounded sx={{ fontSize: 48, color: 'primary.main' }} />
-            <Typography>No comments yet. Comments let people discuss this note without changing it.</Typography>
+            <Typography>{t('No comments yet. Comments let people discuss this note without changing it.')}</Typography>
           </Stack>
         )}
         <Box component="ul" sx={{ m: 0, p: 0 }}>
@@ -263,7 +265,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
         {resolved.length > 0 && (
           <>
             <Button color="inherit" onClick={() => setShowResolved(!showResolved)} startIcon={<ExpandMore sx={{ transform: showResolved ? 'none' : 'rotate(-90deg)', transition: chevronTransition }} />} sx={{ color: 'text.secondary', my: 1, ml: -1 }} aria-expanded={showResolved}>
-              {resolved.length} resolved
+              {t('{n} resolved', { n: num(resolved.length) })}
             </Button>
             <Collapse in={showResolved}>
               <Box component="ul" sx={{ m: 0, p: 0 }}>
@@ -280,7 +282,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
             <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
               {quote}
             </Typography>
-            <IconButton size="small" aria-label="Remove quote" onClick={() => setQuote(null)}>
+            <IconButton size="small" aria-label={t('Remove quote')} onClick={() => setQuote(null)}>
               <Close fontSize="small" />
             </IconButton>
           </Stack>
@@ -293,20 +295,20 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
             fullWidth
             value={text}
             disabled={!online || !!error}
-            placeholder={online ? 'Add a comment' : "You're offline"}
+            placeholder={online ? t('Add a comment') : t("You're offline")}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              if (isEnter(e) && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 send();
               }
             }}
-            inputProps={{ 'aria-label': 'Add a comment', maxLength: 5000, enterKeyHint: 'enter' }}
+            inputProps={{ 'aria-label': t('Add a comment'), maxLength: 5000, enterKeyHint: 'enter' }}
             sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 16 }}
           />
-          <Tooltip title="Send">
+          <Tooltip title={t('Send')}>
             <span>
-              <IconButton aria-label="Send comment" onClick={send} disabled={!text.trim() || sending || !online} sx={{ bgcolor: text.trim() ? 'accent.main' : 'transparent', color: text.trim() ? 'accent.contrastText' : undefined, '&:hover': { bgcolor: 'accent.main' } }}>
+              <IconButton aria-label={t('Send comment')} onClick={send} disabled={!text.trim() || sending || !online} sx={{ bgcolor: text.trim() ? 'accent.main' : 'transparent', color: text.trim() ? 'accent.contrastText' : undefined, '&:hover': { bgcolor: 'accent.main' } }}>
                 {sending ? <CircularProgress size={20} color="inherit" /> : <SendRounded />}
               </IconButton>
             </span>

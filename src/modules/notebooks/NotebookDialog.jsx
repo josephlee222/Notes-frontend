@@ -8,6 +8,7 @@ import { Api } from '../../api';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { useAuth } from '../../AuthContext';
+import { t } from '../../i18n';
 
 const slugify = (label) =>
   (label || '')
@@ -29,6 +30,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const [loading, setLoading] = useState(false);
   const lbl = nb?.label || label;
   const leaf = (lbl || '').split('/').pop();
+  const shownLabel = (lbl || '').split('/').join(' › ');
 
   // Find an existing notebook for this label.
   const fill = (n) => {
@@ -67,7 +69,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     try {
       await fn();
     } catch (e) {
-      setError(e.status === 409 ? 'That web address is taken. Try another.' : e.message);
+      setError(e.status === 409 ? t('That web address is taken. Try another.') : e.message);
     } finally {
       setBusy(false);
     }
@@ -78,26 +80,26 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
       const n = await Api.createNotebook({ label: lbl, ...body });
       setNb(n.notebook || n);
       onChanged?.();
-      toast('Notebook published');
+      toast(t('Notebook published'));
     });
   const save = () =>
     run(async () => {
       const n = await Api.updateNotebook(nb.id, body);
       setNb(n.notebook || n);
       onChanged?.();
-      toast('Notebook updated');
+      toast(t('Notebook updated'));
     });
   const unpublish = () =>
     run(async () => {
       await Api.deleteNotebook(nb.id);
       onChanged?.();
-      toast('Notebook unpublished');
+      toast(t('Notebook unpublished'));
       onClose();
     });
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(liveUrl);
-      toast('Link copied');
+      toast(t('Link copied'));
     } catch {
       toast(liveUrl);
     }
@@ -112,38 +114,38 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={full}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <PublicOutlined sx={{ color: 'primary.main' }} />
-        {nb ? 'Public notebook' : 'Publish as a notebook'}
+        {t(nb ? 'Public notebook' : 'Publish as a notebook')}
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           <Typography variant="body2" color="text.secondary">
             {nb
-              ? `Anyone with the link can read the notes labelled "${(lbl || '').split('/').join(' › ')}". Archived, locked and trashed notes stay private.`
-              : `Publish the notes labelled "${(lbl || '').split('/').join(' › ')}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.`}
+              ? t('Anyone with the link can read the notes labelled "{label}". Archived, locked and trashed notes stay private.', { label: shownLabel })
+              : t('Publish the notes labelled "{label}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.', { label: shownLabel })}
           </Typography>
-          {!online && <Alert severity="info">Connect to the internet to publish or change notebooks.</Alert>}
+          {!online && <Alert severity="info">{t('Connect to the internet to publish or change notebooks.')}</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
           {nb && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.5, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
               <Typography variant="body2" noWrap title={liveUrl} sx={{ flex: 1, minWidth: 0, fontWeight: 500 }}>
                 {liveUrl.replace(/^https?:\/\//, '')}
               </Typography>
-              <Tooltip title="Copy link">
-                <IconButton color="inherit" aria-label="Copy link" onClick={copy}>
+              <Tooltip title={t('Copy link')}>
+                <IconButton color="inherit" aria-label={t('Copy link')} onClick={copy}>
                   <ContentCopyRounded />
                 </IconButton>
               </Tooltip>
-              <Tooltip title="Open">
-                <IconButton color="inherit" aria-label="Open notebook" href={liveUrl} target="_blank" rel="noopener">
+              <Tooltip title={t('Open')}>
+                <IconButton color="inherit" aria-label={t('Open notebook')} href={liveUrl} target="_blank" rel="noopener">
                   <OpenInNewRounded />
                 </IconButton>
               </Tooltip>
             </Box>
           )}
-          <TextField label="Title" value={form.title} onChange={set('title')} disabled={loading} slotProps={{ htmlInput: { maxLength: 120 } }} />
-          <TextField label="Description (optional)" value={form.description} onChange={set('description')} multiline minRows={2} disabled={loading} slotProps={{ htmlInput: { maxLength: 500 } }} />
+          <TextField label={t('Title')} value={form.title} onChange={set('title')} disabled={loading} slotProps={{ htmlInput: { maxLength: 120 } }} />
+          <TextField label={t('Description (optional)')} value={form.description} onChange={set('description')} multiline minRows={2} disabled={loading} slotProps={{ htmlInput: { maxLength: 500 } }} />
           <TextField
-            label="Web address"
+            label={t('Web address')}
             value={form.slug}
             onChange={set('slug')}
             disabled={loading}
@@ -153,7 +155,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
                   {shownBase}
                   <b>{form.slug || '…'}</b>
                 </Box>
-                {nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes'}
+                {t(nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes')}
               </>
             }
             slotProps={{ htmlInput: { maxLength: 60, autoCapitalize: 'none', spellCheck: false } }}
@@ -163,22 +165,22 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
         {nb && (
           <Button color="error" onClick={unpublish} disabled={busy || !online} sx={{ mr: 'auto' }}>
-            Unpublish
+            {t('Unpublish')}
           </Button>
         )}
         <Button color="inherit" onClick={onClose}>
           {/* With unsaved edits the choice is Cancel or Save; once saved, it's Done. */}
-          {nb && !changed ? 'Done' : 'Cancel'}
+          {t(nb && !changed ? 'Done' : 'Cancel')}
         </Button>
         {nb ? (
           changed && (
             <Button variant="contained" onClick={save} disabled={busy || !online}>
-              Save
+              {t('Save')}
             </Button>
           )
         ) : (
           <Button variant="contained" onClick={publish} disabled={busy || !online || loading}>
-            Publish
+            {t('Publish')}
           </Button>
         )}
       </DialogActions>

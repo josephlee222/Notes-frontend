@@ -1,4 +1,28 @@
 /* Push and notification handlers, imported into the generated service worker. */
+
+/* The app's language and the few texts needed here, left in a cache by src/i18n/index.js: { lang, words }. */
+async function appLanguage() {
+  try {
+    const saved = await (await caches.open('settings')).match('/__language');
+    return (saved && (await saved.json())) || {};
+  } catch {
+    return {};
+  }
+}
+
+/* An app update brings a new language file. Fetch it before the update takes over, so the app still opens in
+   its language offline. Never stops the update: without the file the app fetches it when it opens. */
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const { lang } = await appLanguage();
+      if (!lang || lang === 'en') return;
+      const files = await (await fetch('/locales.json', { cache: 'no-store' })).json();
+      if (files[lang]) await (await caches.open('languages')).add(`/${files[lang]}`);
+    })().catch(() => {}),
+  );
+});
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -6,14 +30,18 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Reminder', body: event.data && event.data.text() };
   }
-  const title = data.title || 'Note reminder';
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: data.body || '',
-      tag: data.tag || (data.note_id ? `reminder-${data.note_id}` : undefined),
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      data: { url: data.url || (data.note_id ? `/note/${data.note_id}` : '/') },
+    appLanguage().then(({ lang, words = {} }) => {
+      /* The server names a note without a title "Note reminder", and one without text "Reminder". */
+      const say = (text) => words[text] || text;
+      return self.registration.showNotification(say(data.title || 'Note reminder'), {
+        body: say(data.body || ''),
+        lang,
+        tag: data.tag || (data.note_id ? `reminder-${data.note_id}` : undefined),
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        data: { url: data.url || (data.note_id ? `/note/${data.note_id}` : '/') },
+      });
     }),
   );
 });

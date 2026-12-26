@@ -35,6 +35,8 @@ import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
 import { formatBytes, dateOnly } from '../format';
+import { t } from '../i18n';
+import { initial } from '../people';
 import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
 import { useLoad } from '../useReset';
 
@@ -56,7 +58,7 @@ export default function Admin({ embedded = false }) {
   const [quotaMb, setQuotaMb] = useState('');
 
   const loaded = useLoad(!!user?.is_admin, () => Api.listUsers().then((r) => r.users || r), [user, online], {
-    onError: (e) => (e.status === 0 ? 'Managing users needs an internet connection.' : e.message),
+    onError: (e) => (e.status === 0 ? t('Managing users needs an internet connection.') : e.message),
   });
   const users = loaded.data || null;
   const { error, reload: load } = loaded;
@@ -81,7 +83,7 @@ export default function Admin({ embedded = false }) {
       await Api.createUser({ ...rest, display_name: form.display_name || undefined, storage_quota: toBytes(quota_mb) });
       setCreateOpen(false);
       setForm(emptyForm);
-      toast('User created');
+      toast(t('User created'));
       load();
     } catch (err) {
       setFormError(err.message);
@@ -93,8 +95,8 @@ export default function Admin({ embedded = false }) {
   return (
     <>
       {!embedded && (
-        <TopBar title="Manage users">
-          <IconButton color="inherit" onClick={load} aria-label="Refresh">
+        <TopBar title={t('Manage users')}>
+          <IconButton color="inherit" onClick={load} aria-label={t('Refresh')}>
             <Refresh />
           </IconButton>
         </TopBar>
@@ -126,30 +128,32 @@ export default function Admin({ embedded = false }) {
                   key={u.id}
                   divider={i < users.length - 1}
                   secondaryAction={
-                    <IconButton edge="end" aria-label={`Actions for ${u.username}`} onClick={(e) => setMenu({ el: e.currentTarget, user: u })}>
+                    <IconButton edge="end" aria-label={t('Actions for {name}', { name: u.username })} onClick={(e) => setMenu({ el: e.currentTarget, user: u })}>
                       <MoreVert />
                     </IconButton>
                   }
                 >
                   <ListItemAvatar>
                     <Avatar sx={{ bgcolor: u.is_admin ? 'accent.main' : 'grey.500', color: u.is_admin ? 'accent.contrastText' : '#fff' }}>
-                      {(u.display_name || u.username || '?')[0].toUpperCase()}
+                      {initial(u.display_name || u.username)}
                     </Avatar>
                   </ListItemAvatar>
                   <ListItemText
                     primary={
                       <Stack sx={{ alignItems: 'center', flexWrap: 'wrap' }} direction="row" spacing={1}>
                         <span>{u.display_name || u.username}</span>
-                        {u.is_admin && <Chip size="small" label="Admin" color="primary" />}
-                        {u.is_active === false && <Chip size="small" label="Disabled" />}
-                        {u.id === user.id && <Chip size="small" variant="outlined" label="You" />}
+                        {u.is_admin && <Chip size="small" label={t('Admin')} color="primary" />}
+                        {u.is_active === false && <Chip size="small" label={t('Disabled')} />}
+                        {u.id === user.id && <Chip size="small" variant="outlined" label={t('You')} />}
                       </Stack>
                     }
                     secondary={
                       <>
-                        {`@${u.username}${u.created_at ? ` · joined ${dateOnly(u.created_at)}` : ''}`}
+                        {`@${u.username}${u.created_at ? ` · ${t('joined {date}', { date: dateOnly(u.created_at) })}` : ''}`}
                         <br />
-                        {u.storage_quota != null ? `${formatBytes(u.storage_used || 0)} of ${formatBytes(u.storage_quota)}` : `${formatBytes(u.storage_used || 0)} used · No limit`}
+                        {u.storage_quota != null
+                          ? t('{used} of {quota}', { used: formatBytes(u.storage_used || 0), quota: formatBytes(u.storage_quota) })
+                          : t('{used} used · No limit', { used: formatBytes(u.storage_used || 0) })}
                         {u.storage_quota != null && (
                           <LinearProgress
                             component="span"
@@ -165,7 +169,7 @@ export default function Admin({ embedded = false }) {
               ))}
               {users.length === 0 && (
                 <Typography sx={{ p: 3 }} color="text.secondary">
-                  No users.
+                  {t('No users.')}
                 </Typography>
               )}
             </List>
@@ -180,10 +184,10 @@ export default function Admin({ embedded = false }) {
             disabled={m.id === user.id}
             onClick={() => {
               setMenu(null);
-              act(() => Api.updateUser(m.id, { is_admin: !m.is_admin }), m.is_admin ? 'Admin rights removed' : 'Made admin');
+              act(() => Api.updateUser(m.id, { is_admin: !m.is_admin }), t(m.is_admin ? 'Admin rights removed' : 'Made admin'));
             }}
           >
-            {m.is_admin ? 'Remove admin rights' : 'Make admin'}
+            {t(m.is_admin ? 'Remove admin rights' : 'Make admin')}
           </MenuItem>,
           <MenuItem
             key="active"
@@ -191,10 +195,10 @@ export default function Admin({ embedded = false }) {
             onClick={() => {
               setMenu(null);
               const active = m.is_active === false;
-              act(() => Api.updateUser(m.id, { is_active: active }), active ? 'User enabled' : 'User disabled');
+              act(() => Api.updateUser(m.id, { is_active: active }), t(active ? 'User enabled' : 'User disabled'));
             }}
           >
-            {m.is_active === false ? 'Enable account' : 'Disable account'}
+            {t(m.is_active === false ? 'Enable account' : 'Disable account')}
           </MenuItem>,
           <MenuItem
             key="quota"
@@ -204,7 +208,7 @@ export default function Admin({ embedded = false }) {
               setQuotaUser(m);
             }}
           >
-            Set storage quota
+            {t('Set storage quota')}
           </MenuItem>,
           <MenuItem
             key="pw"
@@ -214,7 +218,7 @@ export default function Admin({ embedded = false }) {
               setPwUser(m);
             }}
           >
-            Reset password
+            {t('Reset password')}
           </MenuItem>,
           <MenuItem
             key="del"
@@ -225,7 +229,7 @@ export default function Admin({ embedded = false }) {
               setDelUser(m);
             }}
           >
-            Delete user
+            {t('Delete user')}
           </MenuItem>,
         ]}
       </Menu>
@@ -242,20 +246,20 @@ export default function Admin({ embedded = false }) {
         }}
         sx={{ position: 'fixed', right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }}
       >
-        <PersonAddAlt1 sx={{ mr: 1 }} /> New user
+        <PersonAddAlt1 sx={{ mr: 1 }} /> {t('New user')}
       </Fab>
       </Portal>
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="xs">
         <Box component="form" onSubmit={create}>
-          <DialogTitle>Create user</DialogTitle>
+          <DialogTitle>{t('Create user')}</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {formError && <Alert severity="error">{formError}</Alert>}
-              <TextField label="Username" required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoFocus />
-              <TextField label="Display name" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+              <TextField label={t('Username')} required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoFocus />
+              <TextField label={t('Display name')} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
               <TextField
-                label="Password"
+                label={t('Password')}
                 type="password"
                 required
                 value={form.password}
@@ -263,37 +267,37 @@ export default function Admin({ embedded = false }) {
                 autoComplete="new-password"
               />
               <TextField
-                label="Storage quota"
+                label={t('Storage quota')}
                 type="number"
                 value={form.quota_mb}
                 onChange={(e) => setForm({ ...form, quota_mb: e.target.value })}
-                helperText="Leave empty for no limit"
+                helperText={t('Leave empty for no limit')}
                 slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
               />
               <FormControlLabel
                 control={<Switch checked={form.is_admin} onChange={(e) => setForm({ ...form, is_admin: e.target.checked })} />}
-                label="Administrator"
+                label={t('Administrator')}
               />
             </Stack>
           </DialogContent>
           <DialogActions>
             <Button color="inherit" onClick={() => setCreateOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" variant="contained">
-              Create
+              {t('Create')}
             </Button>
           </DialogActions>
         </Box>
       </Dialog>
 
       <Dialog open={!!pwUser} onClose={() => setPwUser(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Reset password for @{pwUser?.username}</DialogTitle>
+        <DialogTitle>{t('Reset password for @{name}', { name: pwUser?.username || '' })}</DialogTitle>
         <DialogContent>
           <TextField
             sx={{ mt: 1 }}
             fullWidth
-            label="New password"
+            label={t('New password')}
             type="password"
             value={newPw}
             onChange={(e) => setNewPw(e.target.value)}
@@ -303,7 +307,7 @@ export default function Admin({ embedded = false }) {
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setPwUser(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="contained"
@@ -311,54 +315,54 @@ export default function Admin({ embedded = false }) {
             onClick={() => {
               const u = pwUser;
               setPwUser(null);
-              act(() => Api.updateUser(u.id, { password: newPw }), 'Password updated');
+              act(() => Api.updateUser(u.id, { password: newPw }), t('Password updated'));
             }}
           >
-            Save
+            {t('Save')}
           </Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={!!quotaUser} onClose={() => setQuotaUser(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Storage quota for @{quotaUser?.username}</DialogTitle>
+        <DialogTitle>{t('Storage quota for @{name}', { name: quotaUser?.username || '' })}</DialogTitle>
         <DialogContent>
           <TextField
             sx={{ mt: 1 }}
             fullWidth
-            label="Quota"
+            label={t('Quota')}
             type="number"
             value={quotaMb}
             onChange={(e) => setQuotaMb(e.target.value)}
-            helperText={`Currently using ${formatBytes(quotaUser?.storage_used || 0)}. Leave empty for no limit.`}
+            helperText={t('Currently using {used}. Leave empty for no limit.', { used: formatBytes(quotaUser?.storage_used || 0) })}
             slotProps={{ input: { endAdornment: <InputAdornment position="end">MB</InputAdornment> } }}
             autoFocus
           />
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setQuotaUser(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="contained"
             onClick={() => {
               const u = quotaUser;
               setQuotaUser(null);
-              act(() => Api.updateUser(u.id, { storage_quota: toBytes(quotaMb) }), 'Quota updated');
+              act(() => Api.updateUser(u.id, { storage_quota: toBytes(quotaMb) }), t('Quota updated'));
             }}
           >
-            Save
+            {t('Save')}
           </Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={!!delUser} onClose={() => setDelUser(null)}>
-        <DialogTitle>Delete @{delUser?.username}?</DialogTitle>
+        <DialogTitle>{t('Delete @{name}?', { name: delUser?.username || '' })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">This permanently deletes the account and all of its notes.</Typography>
+          <Typography color="text.secondary">{t('This permanently deletes the account and all of its notes.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setDelUser(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="contained"
@@ -366,10 +370,10 @@ export default function Admin({ embedded = false }) {
             onClick={() => {
               const u = delUser;
               setDelUser(null);
-              act(() => Api.deleteUser(u.id), 'User deleted');
+              act(() => Api.deleteUser(u.id), t('User deleted'));
             }}
           >
-            Delete
+            {t('Delete')}
           </Button>
         </DialogActions>
       </Dialog>

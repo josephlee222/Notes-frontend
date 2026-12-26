@@ -4,6 +4,7 @@ import Close from '@mui/icons-material/Close';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
+import { t } from '../../i18n';
 import { DUR, EASE, transition, useMotionNav } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent, noteMenuItems } from './info';
@@ -56,7 +57,7 @@ export default function ModuleAction({ item: key, note, flush, refresh, onDone }
               <Typography id="module-action-title" variant="h6" component="h2" noWrap sx={{ flex: 1, minWidth: 0 }}>
                 {item.label}
               </Typography>
-              <IconButton aria-label="Close" onClick={finish}>
+              <IconButton aria-label={t('Close')} onClick={finish}>
                 <Close />
               </IconButton>
             </Box>
@@ -100,7 +101,7 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
   useEffect(() => onSlow(slow), [slow, onSlow]);
   useEffect(() => {
     if (phase !== 'failed') return;
-    toast(`${item.info.name} didn't answer. Try again.`);
+    toast(t("{name} didn't answer. Try again.", { name: item.info.name }));
     finish.current();
   }, [phase, toast, item.info.name, finish]);
   const shown = open && height != null;
@@ -112,7 +113,7 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
       <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: height ?? 160, bgcolor: 'transparent', opacity: shown ? 1 : 0, transition: transition('opacity', DUR.short4, EASE.standard) }} />
       {!shown && (
         <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
-          <CircularProgress size={28} aria-label={`Opening ${item.label}`} />
+          <CircularProgress size={28} aria-label={t('Opening {name}', { name: item.label })} />
         </Box>
       )}
     </Box>

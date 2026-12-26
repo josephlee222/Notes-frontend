@@ -1,5 +1,6 @@
 import { Api } from './api';
 import { onSignOut } from './session';
+import { t } from './i18n';
 
 function urlBase64ToUint8Array(base64) {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
@@ -110,14 +111,14 @@ export async function checkLocalReminders(notes) {
     if (at > nowMs || nowMs - at > 6 * 3600e3 || shown.has(key)) continue;
     shown.add(key);
     const opts = {
-      body: (n.content || '').slice(0, 120) || 'Reminder',
+      body: (n.content || '').slice(0, 120) || t('Reminder'),
       tag: `reminder-${n.id}`,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
       data: { url: `/note/${n.id}` },
     };
-    if (reg) reg.showNotification(n.title || 'Note reminder', opts);
-    else new Notification(n.title || 'Note reminder', opts);
+    if (reg) reg.showNotification(n.title || t('Note reminder'), opts);
+    else new Notification(n.title || t('Note reminder'), opts);
   }
   localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown].slice(-200)));
 }

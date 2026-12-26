@@ -18,6 +18,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
 import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
 import { getMeta } from '../db';
+import { locale, t, tn, txn } from '../i18n';
 import { sync } from '../sync';
 import Refresh from '@mui/icons-material/Refresh';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -79,7 +80,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const reminders = view === 'reminders' && moduleOn(user, 'reminders');
   const archiveView = view === 'archive';
   const sharedView = view === 'shared';
-  const heading = tag || (reminders ? 'Reminders' : archiveView ? 'Archive' : sharedView ? 'Shared with me' : 'Notes');
+  const heading = tag || (reminders ? t('Reminders') : archiveView ? t('Archive', { ctx: 'place' }) : sharedView ? t('Shared with me') : t('Notes'));
   const mainView = !tag && !view;
   const viewIcon = reminders ? <AlarmOutlined /> : archiveView ? <ArchiveOutlined /> : sharedView ? <PeopleOutline /> : null;
   const [sort, setSortState] = useState(() => localStorage.getItem('notes.sort') || 'updated');
@@ -126,7 +127,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     // Search looks everywhere, including the archive. Otherwise the archive has its own view.
     if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
     if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
-    if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', locale()));
     else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     if (tag) list = list.filter((n) => hasLabel(n, tag));
     if (reminders)
@@ -189,28 +190,29 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (action === 'archive') {
       const archived = !n.archived;
       await updateNote(n.id, { archived, pinned: archived ? false : n.pinned });
-      toast(archived ? 'Archived' : 'Moved back to notes', {
-        label: 'Undo',
+      toast(archived ? t('Archived') : t('Moved back to notes'), {
+        label: t('Undo'),
         onClick: () => updateNote(n.id, { archived: n.archived, pinned: n.pinned }),
       });
     } else if (action === 'trash') {
       await deleteNote(n.id);
-      toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(n.id) });
+      toast(t('Moved to trash'), { label: t('Undo'), onClick: () => restoreNote(n.id) });
     } else {
       if (archiveView) return;
       await updateNote(n.id, { pinned: !n.pinned });
-      toast(n.pinned ? 'Unpinned' : 'Pinned', { label: 'Undo', onClick: () => updateNote(n.id, { pinned: n.pinned }) });
+      toast(n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' }), { label: t('Undo'), onClick: () => updateNote(n.id, { pinned: n.pinned }) });
     }
   };
 
   // Pin, archive, colour and labels are each person's own, so shared notes take part too (trash skips them).
   const selNotes = () => filtered.filter((n) => selected.has(n.id));
-  const bulk = async (label, fn, undo) => {
+  // `say(count)` is what the toast says afterwards.
+  const bulk = async (say, fn, undo) => {
     const list = selNotes();
     const before = list.map((n) => ({ ...n }));
     for (const n of list) await fn(n);
     clearSel();
-    toast(`${label} ${list.length} note${list.length === 1 ? '' : 's'}`, undo && { label: 'Undo', onClick: () => before.forEach((b) => undo(b)) });
+    toast(say(list.length), undo && { label: t('Undo'), onClick: () => before.forEach((b) => undo(b)) });
   };
   const allPinned = selecting && selNotes().every((n) => n.pinned);
   // Labels can be published as a public notebook.
@@ -221,7 +223,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   const refreshNotebooks = notebooks.reload;
   // On phones and in the narrow list pane the globe moves into the sort menu so search keeps its room.
   const narrow = useMediaQuery('(max-width:599px)') || pane;
-  const publishLabel = published ? 'Public notebook' : 'Publish as notebook';
+  const publishLabel = published ? t('Public notebook') : t('Publish as notebook');
+  const sortLabel = tag && canPublish && narrow ? t('Sort and publish') : t('Sort');
   const sortButton = (
     <>
       {tag && canPublish && !narrow && (
@@ -232,16 +235,16 @@ export default function NotesList({ pane = false, activeId = null }) {
         </Tooltip>
       )}
       <NotebookDialog open={notebookOpen} onClose={() => setNotebookOpen(false)} label={tag} onChanged={refreshNotebooks} />
-      <Tooltip title={tag && canPublish && narrow ? 'Sort and publish' : 'Sort'}>
-        <IconButton color="inherit" aria-label={tag && canPublish && narrow ? 'Sort and publish' : 'Sort'} onClick={(e) => setSortEl(e.currentTarget)}>
+      <Tooltip title={sortLabel}>
+        <IconButton color="inherit" aria-label={sortLabel} onClick={(e) => setSortEl(e.currentTarget)}>
           <SortIcon />
         </IconButton>
       </Tooltip>
       <Menu anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
         {[
-          ['updated', 'Last edited'],
-          ['created', 'Date created'],
-          ['title', 'Title A to Z'],
+          ['updated', t('Last edited')],
+          ['created', t('Date created')],
+          ['title', t('Title A to Z')],
         ].map(([k, label]) => (
           <MenuItem
             key={k}
@@ -337,7 +340,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const selectionBar = selBar.used && (
     <Box
       role="toolbar"
-      aria-label="Selected notes"
+      aria-label={t('Selected notes')}
       inert={!selecting}
       className="anim-fade-in"
       sx={{
@@ -356,63 +359,80 @@ export default function NotesList({ pane = false, activeId = null }) {
       }}
     >
       <Toolbar sx={{ flex: 1, minWidth: 0 }}>
-        <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
+        <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={clearSel}>
           <Close />
         </IconButton>
         <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-          {selBar.count}
-          <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
-            {' '}selected
-          </Box>
+          {txn(selBar.count, '{n} <w>selected</w>', '{n} <w>selected</w>', {
+            w: (c) => (
+              <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
+                {c}
+              </Box>
+            ),
+          })}
         </Typography>
         {!archiveView && (
-          <Tooltip title={allPinned ? 'Unpin' : 'Pin'}>
+          <Tooltip title={allPinned ? t('Unpin') : t('Pin')}>
             <IconButton
               color="inherit"
-              aria-label={allPinned ? 'Unpin selected' : 'Pin selected'}
-              onClick={() => bulk(allPinned ? 'Unpinned' : 'Pinned', (n) => updateNote(n.id, { pinned: !allPinned }), (b) => updateNote(b.id, { pinned: b.pinned }))}
+              aria-label={allPinned ? t('Unpin selected') : t('Pin selected')}
+              onClick={() =>
+                bulk(
+                  (count) => (allPinned ? tn(count, 'Unpinned {n} note', 'Unpinned {n} notes') : tn(count, 'Pinned {n} note', 'Pinned {n} notes')),
+                  (n) => updateNote(n.id, { pinned: !allPinned }),
+                  (b) => updateNote(b.id, { pinned: b.pinned }),
+                )
+              }
             >
               {allPinned ? <PushPinOutlined /> : <PushPin />}
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title={archiveView ? 'Unarchive' : 'Archive'}>
+        <Tooltip title={archiveView ? t('Unarchive') : t('Archive')}>
           <IconButton
             color="inherit"
-            aria-label={archiveView ? 'Unarchive selected' : 'Archive selected'}
+            aria-label={archiveView ? t('Unarchive selected') : t('Archive selected')}
             onClick={() =>
-              bulk(archiveView ? 'Unarchived' : 'Archived', (n) => updateNote(n.id, { archived: !archiveView, pinned: archiveView ? n.pinned : false }), (b) =>
-                updateNote(b.id, { archived: b.archived, pinned: b.pinned }),
+              bulk(
+                (count) => (archiveView ? tn(count, 'Unarchived {n} note', 'Unarchived {n} notes') : tn(count, 'Archived {n} note', 'Archived {n} notes')),
+                (n) => updateNote(n.id, { archived: !archiveView, pinned: archiveView ? n.pinned : false }),
+                (b) => updateNote(b.id, { archived: b.archived, pinned: b.pinned }),
               )
             }
           >
             {archiveView ? <UnarchiveOutlined /> : <ArchiveOutlined />}
           </IconButton>
         </Tooltip>
-        <Tooltip title="Move to trash">
+        <Tooltip title={t('Move to trash')}>
           <IconButton
             color="inherit"
-            aria-label="Delete selected"
-            onClick={() => bulk('Moved to trash', (n) => (n.permission && n.permission !== 'owner' ? null : deleteNote(n.id)), (b) => restoreNote(b.id))}
+            aria-label={t('Delete selected')}
+            onClick={() =>
+              bulk(
+                (count) => tn(count, 'Moved to trash {n} note', 'Moved to trash {n} notes'),
+                (n) => (n.permission && n.permission !== 'owner' ? null : deleteNote(n.id)),
+                (b) => restoreNote(b.id),
+              )
+            }
           >
             <DeleteOutlined />
           </IconButton>
         </Tooltip>
-        <IconButton color="inherit" edge="end" aria-label="More actions" onClick={(e) => setMenuEl(e.currentTarget)}>
+        <IconButton color="inherit" edge="end" aria-label={t('More actions')} onClick={(e) => setMenuEl(e.currentTarget)}>
           <MoreVert />
         </IconButton>
         <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
           <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('color'); }}>
             <ListItemIcon><PaletteOutlined /></ListItemIcon>
-            Colour
+            {t('Colour')}
           </MenuItem>
           <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('label'); }}>
             <ListItemIcon><LabelOutlined /></ListItemIcon>
-            Add labels
+            {t('Add labels')}
           </MenuItem>
           <MenuItem onClick={() => { setMenuEl(null); setSelected(new Set(filtered.map((n) => n.id))); }}>
             <ListItemIcon><SelectAll /></ListItemIcon>
-            Select all
+            {t('Select all')}
           </MenuItem>
         </Menu>
       </Toolbar>
@@ -430,7 +450,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               sortButton={sortButton}
               user={user}
               onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-              title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? 'Shared' : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
+              title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? t('Shared', { ctx: 'place' }) : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
               onClearTitle={() => navTransition('fade', () => nav('/'))}
               onFocusChange={setSearchFocus}
               overlay={selectionBar}
@@ -446,7 +466,11 @@ export default function NotesList({ pane = false, activeId = null }) {
         onClose={() => setBulkDialog(null)}
         onSave={(color) => {
           setBulkDialog(null);
-          bulk('Coloured', (n) => updateNote(n.id, { color }), (b) => updateNote(b.id, { color: b.color }));
+          bulk(
+            (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'),
+            (n) => updateNote(n.id, { color }),
+            (b) => updateNote(b.id, { color: b.color }),
+          );
         }}
       />
       <LabelsDialog
@@ -457,7 +481,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           setBulkDialog(null);
           if (!tags.length) return;
           bulk(
-            'Labelled',
+            (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'),
             (n) => updateNote(n.id, { tags: tags.reduce((acc, t) => addLabel(acc, t), n.tags || []) }),
             (b) => updateNote(b.id, { tags: b.tags }),
           );
@@ -478,31 +502,31 @@ export default function NotesList({ pane = false, activeId = null }) {
             <TouchAppOutlined />
             <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
               {window.matchMedia('(pointer: coarse)').matches
-                ? 'Long-press a note to select it, then pin, archive or label several at once.'
-                : 'Right-click a note to select it, then pin, archive or label several at once.'}
+                ? t('Long-press a note to select it, then pin, archive or label several at once.')
+                : t('Right-click a note to select it, then pin, archive or label several at once.')}
             </Typography>
             <Button color="inherit" onClick={dismissTip} sx={{ flexShrink: 0, fontWeight: 600 }}>
-              Got it
+              {t('Got it')}
             </Button>
           </Card>
         )}
         {notes && total > 0 && filtered.length === 0 && !sq && hasFilters(filters) && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
-            No notes match these filters.{' '}
+            {t('No notes match these filters.')}{' '}
             <Button size="small" onClick={() => setFilters(NO_FILTERS)}>
-              Clear filters
+              {t('Clear filters')}
             </Button>
           </Typography>
         )}
         {notes && total > 0 && filtered.length === 0 && !sq && !hasFilters(filters) && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
             {reminders
-              ? 'No notes with reminders.'
+              ? t('No notes with reminders.')
               : archiveView
-                ? 'Nothing archived. Swipe a note left to archive it.'
+                ? t('Nothing archived. Swipe a note left to archive it.')
                 : sharedView
-                  ? 'Nobody has shared a note with you yet.'
-                  : 'No notes here yet.'}
+                  ? t('Nobody has shared a note with you yet.')
+                  : t('No notes here yet.')}
           </Typography>
         )}
         {(!notes || (total === 0 && firstSync === 'loading')) && <SkeletonGrid />}
@@ -510,43 +534,43 @@ export default function NotesList({ pane = false, activeId = null }) {
           <Stack spacing={1} role="alert" sx={{ alignItems: 'center', textAlign: 'center', mt: 12, px: 2, color: 'text.secondary' }}>
             <CloudOffOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
             <Typography variant="h6" color="text.primary">
-              Couldn't load your notes
+              {t("Couldn't load your notes")}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 360 }}>
               {!online
-                ? "You're offline. Your notes will appear here once you're back online."
+                ? t("You're offline. Your notes will appear here once you're back online.")
                 : syncSummary.kind === 'error'
-                  ? 'Something went wrong on the server. Your notes are safe there and will appear once it recovers.'
-                  : "Can't connect to the server right now. Your notes are safe there and will appear once it answers."}
+                  ? t('Something went wrong on the server. Your notes are safe there and will appear once it recovers.')
+                  : t("Can't connect to the server right now. Your notes are safe there and will appear once it answers.")}
             </Typography>
             {online && syncSummary.detail && <ErrorDetails text={syncSummary.detail} />}
             <Button variant="contained" startIcon={<Refresh />} onClick={() => sync()} sx={{ mt: 1 }}>
-              Retry
+              {t('Retry')}
             </Button>
           </Stack>
         )}
         {notes && total === 0 && firstSync === 'done' && (
           <Stack spacing={1} sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }}>
             <StickyNote2Outlined sx={{ fontSize: 72, color: 'primary.main' }} />
-            <Typography variant="h6">No notes yet</Typography>
-            <Typography variant="body2">Tap the + button to write your first note.</Typography>
+            <Typography variant="h6">{t('No notes yet')}</Typography>
+            <Typography variant="body2">{t('Tap the + button to write your first note.')}</Typography>
           </Stack>
         )}
         {notes && total > 0 && filtered.length === 0 && sq && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
-            No notes match “{sq}”
+            {t('No notes match “{query}”', { query: sq })}
           </Typography>
         )}
         <div ref={gridRef}>
         {pinned.length > 0 && (
           <>
             <Typography variant="overline" color="text.secondary" sx={{ px: 1 }}>
-              Pinned
+              {t('Pinned')}
             </Typography>
             {grid(pinned)}
             {others.length > 0 && (
               <Typography variant="overline" color="text.secondary" sx={{ px: 1 }}>
-                Others
+                {t('Others')}
               </Typography>
             )}
           </>
@@ -569,7 +593,7 @@ function NewNoteFab({ fabRef, pane, away, onClick }) {
       <Fab
         ref={fabRef}
         color="primary"
-        aria-label="New note"
+        aria-label={t('New note')}
         onClick={onClick}
         sx={{
           position: pane ? 'sticky' : 'fixed',

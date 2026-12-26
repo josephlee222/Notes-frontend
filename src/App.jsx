@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
+import { t, tn } from './i18n';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
@@ -297,7 +298,7 @@ function Shell({ themePref, setThemePref }) {
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason="Sign in to connect an AI app to your notes." />
+        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
       ) : publicPage ? (
         <Routes>
           <Route path="/s/:shareId" element={<Suspense fallback={null}><SharedNote /></Suspense>} />
@@ -327,10 +328,10 @@ function Shell({ themePref, setThemePref }) {
                           element={
                             <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
                               <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
-                              <Typography>{coarse ? 'Select a note, or tap + to write a new one' : 'Select a note, or press N to write a new one'}</Typography>
+                              <Typography>{coarse ? t('Select a note, or tap + to write a new one') : t('Select a note, or press N to write a new one')}</Typography>
                               {!coarse && (
                                 <Button color="inherit" size="small" onClick={() => setHelp(true)}>
-                                  Keyboard shortcuts
+                                  {t('Keyboard shortcuts')}
                                 </Button>
                               )}
                             </Box>
@@ -410,30 +411,33 @@ function Shell({ themePref, setThemePref }) {
       />
       <Snackbar
         open={needRefresh}
-        message="A new version is available"
+        message={t('A new version is available')}
         action={
           <Button color="primary" onClick={() => updateServiceWorker(true)}>
-            Reload
+            {t('Reload')}
           </Button>
         }
       />
       <Dialog open={!!confirmLogout} onClose={() => setConfirmLogout(0)}>
-        <DialogTitle>Sign out with unsynced notes?</DialogTitle>
+        <DialogTitle>{t('Sign out with unsynced notes?')}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {confirmLogout} note{confirmLogout > 1 ? 's have' : ' has'} not been synced to the cloud yet. Signing out now will
-            delete {confirmLogout > 1 ? 'them' : 'it'} from this device.
+            {tn(
+              confirmLogout,
+              '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
+              '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
+            )}
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setConfirmLogout(0)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             color="inherit"
-            onClick={() => exportNotes().catch(() => setMsg({ text: 'Export failed', key: Date.now() }))}
+            onClick={() => exportNotes().catch(() => setMsg({ text: t('Export failed'), key: Date.now() }))}
           >
-            Export first
+            {t('Export first')}
           </Button>
           <Button
             variant="contained"
@@ -443,13 +447,13 @@ function Shell({ themePref, setThemePref }) {
               logout();
             }}
           >
-            Sign out anyway
+            {t('Sign out anyway')}
           </Button>
         </DialogActions>
       </Dialog>
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
         <CircularProgress color="inherit" size={32} />
-        <Typography>Signing out…</Typography>
+        <Typography>{t('Signing out…')}</Typography>
       </Backdrop>
     </ShellContext.Provider>
   );

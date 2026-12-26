@@ -5,6 +5,7 @@ import { decryptNote, encryptNote, getDek, isUnlocked, onLockChange } from '../.
 import { migrateLockedNotes, purgeNote, updateNote } from '../../notes';
 import { onNotesChanged, sync, withBase } from '../../sync';
 import { useLatest } from '../../useLatest';
+import { t } from '../../i18n';
 
 // The open note's text and how it is kept: loading (from this device, a sync or the server),
 // unlocking and decrypting, and saving typed changes half a second after typing stops.
@@ -110,7 +111,7 @@ export function useNoteDoc(id, initial, { toast }) {
         try {
           plain = await decryptNote(note.encrypted);
         } catch {
-          toast("Couldn't decrypt this note");
+          toast(t("Couldn't decrypt this note"));
           return;
         }
       }

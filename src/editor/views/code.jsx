@@ -3,6 +3,7 @@ import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
+import { t } from '../../i18n';
 
 const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
 
@@ -36,7 +37,7 @@ function PlainBlockView({ node, editor }) {
         <Box contentEditable={false} className="code-lang" data-own-events="">
           {mermaid && editor.isEditable ? (
             <Button size="small" onClick={() => setEditing((e) => !e)} sx={{ minWidth: 0, py: 0, fontSize: 12 }}>
-              {editing ? 'Show diagram' : 'Edit diagram'}
+              {editing ? t('Show diagram') : t('Edit diagram')}
             </Button>
           ) : (
             lang
@@ -88,7 +89,7 @@ function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
     <NodeViewWrapper className="code-node">
       {createElement(
         Block,
-        { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? ['Edit', 'Done'] : undefined },
+        { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
         <pre>
           <NodeViewContent as="code" />
         </pre>,

@@ -83,7 +83,7 @@ Panels and actions aren't offered on locked notes.
 ```js
 import { connect, notes, labels, storage, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
-const { slot, context, granted } = await connect(); // the app shows the page from here on
+const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
 const note = await notes.get(list[0].id);
 await notes.update(note.id, { tags: ['Board/Done'] }, { updatedAt: note.updated_at });

@@ -4,6 +4,7 @@ import TopBar from '../components/TopBar';
 import Dashboard from './Dashboard';
 import Admin from './Admin';
 import { useAuth } from '../AuthContext';
+import { t } from '../i18n';
 import Page from '../components/Page';
 import ModulesAdmin from '../modules/ModulesAdmin';
 
@@ -18,12 +19,12 @@ export default function AdminHub() {
     <Page
       header={
         <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
-          <TopBar title="Admin" />
+          <TopBar title={t('Admin', { ctx: 'place' })} />
           <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
             <Tabs value={tab} onChange={(_, v) => setParams(v === 'dashboard' ? {} : { tab: v }, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
-              <Tab value="dashboard" label="Dashboard" />
-              <Tab value="users" label="Users" />
-              <Tab value="features" label="Features" />
+              <Tab value="dashboard" label={t('Dashboard')} />
+              <Tab value="users" label={t('Users')} />
+              <Tab value="features" label={t('Features')} />
             </Tabs>
           </AppBar>
         </Box>

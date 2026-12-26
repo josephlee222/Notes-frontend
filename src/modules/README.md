@@ -48,14 +48,15 @@ modules switchable and add editor features, settings pages and more slots; the m
 
    ```js
    import HubOutlined from '@mui/icons-material/HubOutlined';
+   import { msg } from '../../i18n/msg';
    import { defineModule } from '../defineModule';
 
    export default defineModule({
      id: 'graph',
-     name: 'Graph',
-     summary: 'A map of how your notes link to each other',
+     name: msg('Graph'),
+     summary: msg('A map of how your notes link to each other'),
      category: 'explore',
-     nav: [{ id: 'graph', to: '/graph', label: 'Graph', Icon: HubOutlined, group: 'more', order: 70 }],
+     nav: [{ id: 'graph', to: '/graph', label: msg('Graph'), Icon: HubOutlined, group: 'more', order: 70 }],
      routes: [{ path: '/graph', load: () => import('./GraphPage'), preload: 70 }],
    });
    ```
@@ -80,8 +81,12 @@ modules switchable and add editor features, settings pages and more slots; the m
 
 ## Rules
 
-- A manifest is part of the start-up code, so it imports only icons and `defineModule`. Anything
+- A manifest is part of the start-up code, so it imports only icons, `defineModule` and `msg`. Anything
   bigger goes behind a `load` function. The test refuses other imports.
+- A manifest is read before the app's language is known, so the texts people see (`name`, `summary`, `offText`,
+  and a nav item's `label` and `short`) are marked with `msg()`, and the place that shows them translates them:
+  `t(manifest.name)`, or `nameOf(id)` and `names(ids)` from `features.js` (see `src/i18n/README.md`). A custom
+  module's own name, summary and titles come from its author and are shown as they are.
 - Each module's own code is reported by `npm run size` (from `dist/module-chunks.json`, written by
   the build) and checked against its budget in `scripts/perf/budget.json` (`modules`).
 

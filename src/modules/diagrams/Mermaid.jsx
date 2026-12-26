@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import DOMPurify from 'dompurify';
+import { t } from '../../i18n';
 
 let mermaidPromise = null;
 const loadMermaid = () => (mermaidPromise ||= import('mermaid').then((m) => m.default));
@@ -24,7 +25,7 @@ export default function Mermaid({ code }) {
           setError(null);
         }
       })
-      .catch((e) => alive && setError(e?.message || 'Diagram error'));
+      .catch((e) => alive && setError(e?.message || t('Diagram error')));
     return () => {
       alive = false;
     };
@@ -32,7 +33,7 @@ export default function Mermaid({ code }) {
   if (error)
     return (
       <Box component="pre" sx={{ color: 'error.main', whiteSpace: 'pre-wrap' }}>
-        <Typography variant="caption">Diagram error: {String(error).split('\n')[0]}</Typography>
+        <Typography variant="caption">{t('Diagram error: {error}', { error: String(error).split('\n')[0] })}</Typography>
         {'\n'}
         {code}
       </Box>

@@ -55,10 +55,10 @@ describe('module manifests', () => {
         }
       });
 
-      it('imports nothing heavy (only icons and defineModule)', () => {
+      it('imports nothing heavy (only icons, defineModule and msg)', () => {
         const src = fs.readFileSync(path.join(DIR, m.id, 'manifest.js'), 'utf8');
         const statics = [...src.matchAll(/^import\s[^'"]*['"]([^'"]+)['"]/gm)].map((x) => x[1]);
-        for (const s of statics) expect(s === '../defineModule' || s.startsWith('@mui/icons-material/')).toBe(true);
+        for (const s of statics) expect(['../defineModule', '../../i18n/msg'].includes(s) || s.startsWith('@mui/icons-material/')).toBe(true);
       });
     });
   }

@@ -90,7 +90,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         if (sel) s.setCursor({ field: 'content', start: sel[0], end: sel[1] });
       } else if (a && a === textRef.current) s.setCursor({ field: 'content', start: a.selectionStart, end: a.selectionEnd });
       else if (a && a === titleRef.current) s.setCursor({ field: 'title', start: a.selectionStart, end: a.selectionEnd });
-      else if (!a?.closest?.('[aria-label="Checklist"]')) s.setCursor(null); // checklist rows report their own
+      else if (!a?.closest?.('[data-checklist]')) s.setCursor(null); // checklist rows report their own
     };
     document.addEventListener('selectionchange', onSel);
     document.addEventListener('focusout', onSel);

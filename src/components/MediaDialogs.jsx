@@ -20,13 +20,16 @@ import Close from '@mui/icons-material/Close';
 import Undo from '@mui/icons-material/Undo';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
 import AutoFixNormal from '@mui/icons-material/AutoFixNormal';
+import { formatDate } from '../format';
+import { COLOR_NAMES } from '../labels';
+import { t } from '../i18n';
 import { useResetOn } from '../useReset';
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function pickMime() {
   const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  return types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+  return types.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || '';
 }
 
 export function VoiceDialog({ open, onClose, onSave }) {
@@ -43,7 +46,7 @@ export function VoiceDialog({ open, onClose, onSave }) {
   const cleanup = () => {
     clearInterval(timer.current);
     cancelAnimationFrame(raf.current);
-    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
   };
   // Closing starts over: stop the microphone, free the recording.
@@ -101,18 +104,19 @@ export function VoiceDialog({ open, onClose, onSave }) {
 
   const save = () => {
     const ext = (blob.type.includes('mp4') && 'm4a') || (blob.type.includes('ogg') && 'ogg') || 'webm';
-    const name = `Voice note ${new Date().toLocaleString().replace(/[/:]/g, '-')}.${ext}`;
-    onSave(new File([blob], name, { type: blob.type.split(';')[0] }));
+    const date = formatDate(new Date(), { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    const name = t('Voice note {date}', { date }).replace(/[/:]/g, '-');
+    onSave(new File([blob], `${name}.${ext}`, { type: blob.type.split(';')[0] }));
   };
 
   return (
     <Dialog open={open} onClose={state === 'recording' ? undefined : onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Voice note</DialogTitle>
+      <DialogTitle>{t('Voice note')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ alignItems: 'center', py: 2 }}>
           {state === 'error' && (
             <Typography color="error" align="center">
-              Couldn't use the microphone. Check that the app is allowed to use it.
+              {t("Couldn't use the microphone. Check that the app is allowed to use it.")}
             </Typography>
           )}
           {state !== 'done' && (
@@ -129,7 +133,7 @@ export function VoiceDialog({ open, onClose, onSave }) {
                 }}
               />
               <IconButton
-                aria-label={state === 'recording' ? 'Stop recording' : 'Start recording'}
+                aria-label={state === 'recording' ? t('Stop recording') : t('Start recording')}
                 onClick={state === 'recording' ? stop : start}
                 sx={{ position: 'absolute', inset: 8, bgcolor: 'accent.main', color: 'accent.contrastText', '&:hover': { bgcolor: 'primary.dark', color: '#fff' } }}
               >
@@ -140,21 +144,21 @@ export function VoiceDialog({ open, onClose, onSave }) {
           <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>
             {fmtTime(secs)}
           </Typography>
-          {state === 'idle' && <Typography color="text.secondary">Tap the microphone to start</Typography>}
+          {state === 'idle' && <Typography color="text.secondary">{t('Tap the microphone to start')}</Typography>}
           {state === 'done' && url && <audio src={url} controls style={{ width: '100%' }} />}
         </Stack>
       </DialogContent>
       <DialogActions>
         {state === 'done' && (
           <Button color="inherit" onClick={() => setState('idle')} sx={{ mr: 'auto' }}>
-            Record again
+            {t('Record again')}
           </Button>
         )}
         <Button color="inherit" onClick={onClose} disabled={state === 'recording'}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button variant="contained" onClick={save} disabled={state !== 'done'}>
-          Add to note
+          {t('Add to note')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -240,21 +244,21 @@ export function DrawingDialog({ open, onClose, onSave }) {
     setCount(strokes.current.length);
   };
 
-  const save = () => canvas.current.toBlob((b) => onSave(new File([b], `Drawing ${Date.now()}.png`, { type: 'image/png' })), 'image/png');
+  const save = () => canvas.current.toBlob((b) => onSave(new File([b], `${t('Drawing {number}', { number: Date.now() })}.png`, { type: 'image/png' })), 'image/png');
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen>
       <AppBar position="static">
         <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={onClose} aria-label="Close drawing">
+          <IconButton edge="start" color="inherit" onClick={onClose} aria-label={t('Close drawing')}>
             <Close />
           </IconButton>
           <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
-            Drawing
+            {t('Drawing')}
           </Typography>
           <IconButton
             color="inherit"
-            aria-label="Undo stroke"
+            aria-label={t('Undo stroke')}
             disabled={!count}
             onClick={() => {
               strokes.current.pop();
@@ -266,7 +270,7 @@ export function DrawingDialog({ open, onClose, onSave }) {
           </IconButton>
           <IconButton
             color="inherit"
-            aria-label="Clear drawing"
+            aria-label={t('Clear drawing')}
             disabled={!count}
             onClick={() => {
               strokes.current = [];
@@ -277,7 +281,7 @@ export function DrawingDialog({ open, onClose, onSave }) {
             <DeleteSweepOutlined />
           </IconButton>
           <Button variant="contained" onClick={save} disabled={!count} sx={{ ml: 1 }}>
-            Add
+            {t('Add')}
           </Button>
         </Toolbar>
       </AppBar>
@@ -289,7 +293,7 @@ export function DrawingDialog({ open, onClose, onSave }) {
           <Box
             key={c}
             role="button"
-            aria-label={`Pen colour ${c}`}
+            aria-label={t('Pen colour {color}', { color: c })}
             onClick={() => {
               setColor(c);
               setEraser(false);
@@ -306,12 +310,12 @@ export function DrawingDialog({ open, onClose, onSave }) {
             }}
           />
         ))}
-        <Tooltip title="Eraser">
-          <IconButton aria-label="Eraser" onClick={() => setEraser(!eraser)} color={eraser ? 'primary' : 'default'}>
+        <Tooltip title={t('Eraser')}>
+          <IconButton aria-label={t('Eraser')} onClick={() => setEraser(!eraser)} color={eraser ? 'primary' : 'default'}>
             <AutoFixNormal />
           </IconButton>
         </Tooltip>
-        <Slider value={size} min={1} max={20} onChange={(_, v) => setSize(v)} aria-label="Pen size" sx={{ flex: 1, minWidth: 100, mx: 1 }} />
+        <Slider value={size} min={1} max={20} onChange={(_, v) => setSize(v)} aria-label={t('Pen size')} sx={{ flex: 1, minWidth: 100, mx: 1 }} />
       </Stack>
     </Dialog>
   );
@@ -320,14 +324,14 @@ export function DrawingDialog({ open, onClose, onSave }) {
 export function ColorDialog({ open, value, onClose, onSave, colors, mode }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Colour</DialogTitle>
+      <DialogTitle>{t('Colour')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, py: 1 }}>
           {[null, ...Object.keys(colors)].map((k) => (
             <Box key={k || 'none'} sx={{ textAlign: 'center' }}>
               <Box
                 role="button"
-                aria-label={k || 'No colour'}
+                aria-label={k ? t(COLOR_NAMES[k]) : t('No colour')}
                 onClick={() => onSave(k)}
                 sx={{
                   width: 48,
@@ -340,16 +344,14 @@ export function ColorDialog({ open, value, onClose, onSave, colors, mode }) {
                   borderColor: (value || null) === k ? 'primary.main' : 'divider',
                 }}
               />
-              <Typography variant="caption" sx={{ textTransform: 'capitalize' }}>
-                {k || 'None'}
-              </Typography>
+              <Typography variant="caption">{k ? t(COLOR_NAMES[k]) : t('None', { ctx: 'colour' })}</Typography>
             </Box>
           ))}
         </Box>
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
-          Close
+          {t('Close')}
         </Button>
       </DialogActions>
     </Dialog>

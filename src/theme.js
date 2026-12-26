@@ -1,11 +1,17 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
+import { language, LANGUAGES, t } from './i18n';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 
 // Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
 // focus rings and selected tabs use a dark amber that passes WCAG contrast on light surfaces.
 export const AMBER_FILL = amber[600]; // #FFB300
 const AMBER_TEXT_LIGHT = '#8A5A00'; // 5.9:1 on white
+
+// Roboto has no Japanese or Chinese characters: the language's own system fonts come next, so shared
+// characters take the shapes its readers expect (system-ui alone may pick another language's font).
+const own = () => LANGUAGES.find((l) => l.id === language());
+const fontFamily = () => ['Roboto', '"Noto Sans"', own().fonts, 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'].filter(Boolean).join(', ');
 
 export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
@@ -34,18 +40,21 @@ export function buildTheme(mode, reduced = false) {
       ...(reduced ? { create: () => 'none' } : {}),
     },
     typography: {
-      fontFamily: 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+      fontFamily: fontFamily(),
       button: { textTransform: 'none', fontWeight: 600, letterSpacing: 0.2 },
     },
     components: {
       MuiCssBaseline: {
         styleOverrides: {
           ':root': cssVars,
-          html: { backgroundColor: dark ? '#1c1c1c' : grey[100] },
+          html: { backgroundColor: dark ? '#1c1c1c' : grey[100], ...own().css },
+          ...(own().css && { '.ProseMirror, .markdown, .MuiCard-root, textarea': { textWrap: 'wrap', wordBreak: 'normal', textAutospace: 'no-autospace' } }),
           // Scrollbars: see overlayScrollbars.js (thin bars drawn over the content on computers).
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
         },
       },
+      // Without spaces a title's last character or two often end up on a line of their own.
+      MuiDialogTitle: { styleOverrides: { root: own().load ? { textWrap: 'balance' } : {} } },
       MuiAppBar: {
         defaultProps: { elevation: 0, color: 'default' },
         styleOverrides: {
@@ -98,6 +107,9 @@ export function buildTheme(mode, reduced = false) {
         },
       },
       MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
+      // MUI's own words. The theme is made again when the language changes.
+      MuiAutocomplete: { defaultProps: { openText: t('Open'), closeText: t('Close'), clearText: t('Clear'), noOptionsText: t('No options') } },
+      MuiAlert: { defaultProps: { closeText: t('Close') } },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
       MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },

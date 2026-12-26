@@ -2,13 +2,17 @@
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { CATEGORIES } from './defineModule';
 import { moduleManifest } from './state';
+import { listOf, msg, t, tn } from '../i18n';
 
 export const moduleIcon = (id) => {
   const m = moduleManifest(id);
   return m?.Icon || m?.nav[0]?.Icon || ExtensionOutlined;
 };
-export const nameOf = (id) => moduleManifest(id)?.name || id;
-export const names = (ids) => ids.map(nameOf).join(' and ');
+export const nameOf = (id) => {
+  const m = moduleManifest(id);
+  return m ? t(m.name) : id;
+};
+export const names = (ids) => listOf(ids.map(nameOf));
 
 /** Modules in the order Settings shows them: each one followed by the modules that need it. */
 export function featureRows(list) {
@@ -23,7 +27,7 @@ export function featureRows(list) {
   return out;
 }
 
-const GROUP_LABELS = { organise: 'Organise', explore: 'Explore and publish', together: 'Work together', content: 'In your notes', ai: 'AI apps' };
+const GROUP_LABELS = { organise: msg('Organise'), explore: msg('Explore and publish'), together: msg('Work together'), content: msg('In your notes'), ai: msg('AI apps') };
 
 /** featureRows() split under headings by category, in CATEGORIES order (a module stays under the module it needs). */
 export function featureGroups(list) {
@@ -36,7 +40,7 @@ export function featureGroups(list) {
       if (root) current = moduleManifest(r.id)?.category || 'organise';
       if (current !== cat) continue;
       let g = groups.at(-1);
-      if (g?.id !== cat) groups.push((g = { id: cat, label: GROUP_LABELS[cat] || cat, rows: [] }));
+      if (g?.id !== cat) groups.push((g = { id: cat, label: t(GROUP_LABELS[cat] || cat), rows: [] }));
       g.rows.push(r);
     }
   }
@@ -46,8 +50,11 @@ export function featureGroups(list) {
 /** One line for the Settings row: what is off. */
 export function featuresSummary(list) {
   const off = (list || []).filter((m) => !m.enabled).map((m) => m.custom?.name || nameOf(m.id));
-  if (!list?.length) return 'Choose which parts of the app you use';
-  if (!off.length) return 'Everything is on';
-  return `${off.slice(0, 2).join(', ')}${off.length > 2 ? ` and ${off.length - 2} more` : ''} turned off`;
+  if (!list?.length) return t('Choose which parts of the app you use');
+  if (!off.length) return t('Everything is on');
+  const [first, second] = off;
+  if (off.length === 1) return t('{name} turned off', { ctx: 'status', name: first });
+  if (off.length === 2) return t('{first}, {second} turned off', { first, second });
+  return tn(off.length - 2, '{first}, {second} and {n} more turned off', '{first}, {second} and {n} more turned off', { first, second });
 }
 

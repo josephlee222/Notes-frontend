@@ -1,5 +1,6 @@
 // Builds the link graph from local notes, so it works offline. Links resolve the same way as the
 // editor and the server: [[note id]] or [[Title]] (case-insensitive, the newest note wins).
+import { t } from './i18n';
 import { labelKey } from './notes';
 import { onSignOut } from './session';
 
@@ -43,7 +44,7 @@ export function buildGraph(notes, { includeArchived = false, label = null } = {}
     .filter(inLabel)
     .map((n) => ({
       id: n.id,
-      title: n.encrypted || n.locked ? 'Locked note' : n.title?.trim() || 'Untitled',
+      title: n.encrypted || n.locked ? t('Locked note') : n.title?.trim() || t('Untitled'),
       color: n.color || null,
       label: (n.tags || [])[0]?.split('/')[0]?.trim() || null,
       degree: deg.get(n.id) || 0,
@@ -60,10 +61,15 @@ const hash = (s) => {
   return (h >>> 0) / 4294967296;
 };
 
+// Chinese, Japanese and Korean characters, drawn twice as wide as Latin letters.
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]/g;
+/** How many Latin letters wide a title is, to make room for its label. */
+export const textWidth = (s) => s.length + (s.match(WIDE)?.length || 0);
+
 /** Dot radius in graph units: 6 to 12, so 12 to 24 px across at 100 %, larger for hubs. */
 export const nodeRadius = (deg) => 6 + Math.min(6, Math.sqrt(deg) * 2);
 // Room each node needs: its dot plus about half its label (labels sit under the dot).
-const room = (n) => Math.max(nodeRadius(n.degree) + 10, Math.min(64, Math.min(28, n.title.length) * 3.4 + 6));
+const room = (n) => Math.max(nodeRadius(n.degree) + 10, Math.min(64, Math.min(28, textWidth(n.title)) * 3.4 + 6));
 
 /** A small force simulation. Call step() once per frame until it returns false. */
 export function simulation(nodes, edges, { tall = false, labelScale = 1, compact = false } = {}) {

@@ -3,11 +3,11 @@
 // travels with the note, works offline and reads fine in any Markdown app.
 import { getNote } from './db';
 import { formatDate } from './format';
+import { LANGUAGES, language, t } from './i18n';
 import { createNote, updateNote } from './notes';
 
 const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
 const DUE = /\s*(?:📅\s*|\bdue:\s*)(\d{4}-\d{2}-\d{2})\b/;
-export const TASKS_NOTE_TITLE = 'Tasks';
 
 export function parseDue(text) {
   const m = DUE.exec(text);
@@ -98,14 +98,26 @@ export function renameTask(task, text) {
   });
 }
 
+// The note quick add writes to: yours titled "Tasks" in the app's language, or else in any other language it
+// speaks, so changing the language doesn't start a second one.
+function tasksNote(notes) {
+  const mine = (notes || []).filter((n) => !n.deleted && !n.archived && !n.encrypted && !n.is_template && (!n.permission || n.permission === 'owner'));
+  const own = LANGUAGES.find((l) => l.id === language()).tasksNote;
+  for (const title of [own, ...LANGUAGES.map((l) => l.tasksNote)]) {
+    const note = mine.find((n) => (n.title || '').trim().toLowerCase() === title.toLowerCase());
+    if (note) return { title, note };
+  }
+  return { title: own, note: null };
+}
+/** The title of the note quick add writes to, as the Tasks page names it. */
+export const tasksNoteTitle = (notes) => tasksNote(notes).title;
+
 // Quick add: goes at the end of your "Tasks" note, which is made if it doesn't exist yet.
 export async function addTask(text, due, notes) {
   const line = `- [ ] ${text.replace(/\n/g, ' ').trim()}${due ? ` 📅 ${due}` : ''}`;
-  const home = (notes || []).find(
-    (n) => !n.deleted && !n.archived && !n.encrypted && !n.is_template && (!n.permission || n.permission === 'owner') && (n.title || '').trim().toLowerCase() === TASKS_NOTE_TITLE.toLowerCase(),
-  );
-  if (!home) return createNote({ title: TASKS_NOTE_TITLE, content: `${line}\n` });
-  const n = await getNote(home.id);
+  const { title, note } = tasksNote(notes);
+  if (!note) return createNote({ title, content: `${line}\n` });
+  const n = await getNote(note.id);
   const content = (n.content || '').replace(/\s*$/, '');
   return updateNote(n.id, { content: `${content ? `${content}\n` : ''}${line}\n` });
 }
@@ -119,13 +131,13 @@ const WEEKDAY = { weekday: 'long' };
 const SHORT_DAY = { weekday: 'short', month: 'short', day: 'numeric' };
 const SHORT_DAY_YEAR = { ...SHORT_DAY, year: 'numeric' };
 export function dueLabel(due) {
-  const t = todayKey();
-  if (due === t) return 'Today';
-  if (due === dayOffset(1)) return 'Tomorrow';
-  if (due === dayOffset(-1)) return 'Yesterday';
+  const today = todayKey();
+  if (due === today) return t('Today');
+  if (due === dayOffset(1)) return t('Tomorrow');
+  if (due === dayOffset(-1)) return t('Yesterday');
   const d = parseDay(due);
   const sameYear = d.getFullYear() === new Date().getFullYear();
-  const days = Math.round((d - parseDay(t)) / 86400000);
+  const days = Math.round((d - parseDay(today)) / 86400000);
   if (days > 1 && days < 7) return formatDate(d, WEEKDAY);
   return formatDate(d, sameYear ? SHORT_DAY : SHORT_DAY_YEAR);
 }
@@ -136,4 +148,5 @@ export const plainText = (s) =>
     .replace(/!?\[([^\]]*)]\([^)]*\)/g, '$1')
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?]]/g, (_, a, b) => b || a)
     .replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2')
-    .replace(/(^|\W)[*_](\S.*?)[*_](?=\W|$)/g, '$1$2');
+    // _ inside a word is part of it (snake_case), also in scripts whose letters aren't \w.
+    .replace(/(?:(^|\W)\*|(^|[^\p{L}\w])_)(\S.*?)(?:\*|_(?!\p{L}))(?=\W|$)/gu, '$1$2$3');

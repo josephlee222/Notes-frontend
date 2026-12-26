@@ -12,6 +12,7 @@ import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transitio
 import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 import { usePresence } from './usePresence';
 import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
+import { t, tn } from '../i18n';
 
 export const RAIL_WIDTH = 80;
 export const PANEL_WIDTH = 300;
@@ -52,10 +53,10 @@ export default function NavRail({ onMenu, menuOpen }) {
     if (!hasLabels && isDocked()) setDocked(false);
   }, [hasLabels]);
   const panel = (
-    <Box role="navigation" aria-label="Labels" sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }}>
+    <Box role="navigation" aria-label={t('Labels')} sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 2, pr: 0.5, py: 0.5 }}>
         <Typography variant="h6" sx={{ flex: 1, fontWeight: 600 }}>
-          Labels
+          {t('Labels')}
         </Typography>
         <Button
           size="small"
@@ -65,9 +66,9 @@ export default function NavRail({ onMenu, menuOpen }) {
           }}
           sx={{ minHeight: 32, px: 1.5 }}
         >
-          Edit
+          {t('Edit')}
         </Button>
-        <IconButton aria-label="Close labels" onClick={() => setLabels(false)}>
+        <IconButton aria-label={t('Close labels')} onClick={() => setLabels(false)}>
           <Close />
         </IconButton>
       </Box>
@@ -92,6 +93,7 @@ export default function NavRail({ onMenu, menuOpen }) {
     const isLabels = d.id === 'labels';
     const on = isLabels ? labels || inLabel : !(labels && !dock) && isHere(loc, d);
     const count = d.count === 'trash' ? trashCount : 0;
+    const name = t(d.label);
     const button = (
       <ButtonBase
         key={d.id}
@@ -102,7 +104,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         }}
         aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}
-        aria-label={count ? `${d.label}, ${count} note${count > 1 ? 's' : ''}` : d.label}
+        aria-label={count ? tn(count, '{name}, {n} note', '{name}, {n} notes', { name }) : name}
         className="rail-dest"
         sx={{
           flexDirection: 'column',
@@ -150,14 +152,14 @@ export default function NavRail({ onMenu, menuOpen }) {
           )}
         </Box>
         {!compact && (
-          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 72 }} noWrap>
-            {d.short || d.label}
+          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
+            {d.short ? t(d.short) : name}
           </Typography>
         )}
       </ButtonBase>
     );
     return compact ? (
-      <Tooltip key={d.id} title={d.label} placement="right">
+      <Tooltip key={d.id} title={name} placement="right">
         {button}
       </Tooltip>
     ) : (
@@ -168,7 +170,7 @@ export default function NavRail({ onMenu, menuOpen }) {
     <>
     <Box
       component="nav"
-      aria-label="Main"
+      aria-label={t('Main')}
       sx={{
         position: 'fixed',
         left: 0,
@@ -202,11 +204,11 @@ export default function NavRail({ onMenu, menuOpen }) {
         '@media (max-height:560px)': { '& .MuiFab-root': { my: 0.5, width: 48, height: 48, borderRadius: '14px' } },
       }}
     >
-      <IconButton aria-label="Open menu" aria-expanded={!!menuOpen} aria-haspopup="true" onClick={onMenu}>
+      <IconButton aria-label={t('Open menu')} aria-expanded={!!menuOpen} aria-haspopup="true" onClick={onMenu}>
         <MenuIcon />
       </IconButton>
-      <Tooltip title="New note" placement="right">
-        <Fab color="primary" aria-label="New note" onClick={newNote} sx={{ my: 1.5, boxShadow: 'none' }}>
+      <Tooltip title={t('New note')} placement="right">
+        <Fab color="primary" aria-label={t('New note')} onClick={newNote} sx={{ my: 1.5, boxShadow: 'none' }}>
           <Add />
         </Fab>
       </Tooltip>

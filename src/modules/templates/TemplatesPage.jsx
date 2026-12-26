@@ -18,6 +18,8 @@ import { useNotes } from '../../hooks';
 import { createNote, noteColor } from '../../notes';
 import { noteVtProps, useMotionNav } from '../../motion';
 import Page from '../../components/Page';
+import { categoryName } from './categories';
+import { t } from '../../i18n';
 
 export default function Templates() {
   const templates = useNotes({ templates: true });
@@ -32,10 +34,10 @@ export default function Templates() {
   const publish = async () => {
     try {
       await Api.publish({ ...form, content: pub.content, tags: pub.tags || [], color: pub.color || null });
-      toast('Published to the marketplace');
+      toast(t('Published to the marketplace'));
       setPub(null);
     } catch (e) {
-      toast(e.status === 0 ? 'Publishing needs an internet connection' : e.message);
+      toast(e.status === 0 ? t('Publishing needs an internet connection') : e.message);
     }
   };
   const motionNav = useMotionNav();
@@ -44,11 +46,11 @@ export default function Templates() {
     <Page
       header={
         <Box sx={{ position: 'sticky', top: 0, zIndex: 1100 }}>
-          <TopBar title="Templates" />
+          <TopBar title={t('Templates')} />
           {market && <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
             <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
-              <Tab value="mine" label="Mine" />
-              <Tab value="browse" label="Browse" />
+              <Tab value="mine" label={t('Mine')} />
+              <Tab value="browse" label={t('Browse')} />
             </Tabs>
           </AppBar>}
         </Box>
@@ -60,34 +62,34 @@ export default function Templates() {
       <>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
-          Templates are starting points for new notes. Start a new note and pick one under the title.
+          {t('Templates are starting points for new notes. Start a new note and pick one under the title.')}
         </Typography>
         {templates?.length === 0 && (
           <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
             <DashboardCustomizeOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography>No templates of your own yet</Typography>
-            <Typography variant="body2">Create one here, or use "Save as template" in a note's menu.</Typography>
+            <Typography>{t('No templates of your own yet')}</Typography>
+            <Typography variant="body2">{t('Create one here, or use "Save as template" in a note\'s menu.')}</Typography>
           </Stack>
         )}
         <Stack spacing={1.5}>
           {(templates || [])
-            .filter((t) => t.title || t.content)
-            .map((t) => (
+            .filter((tpl) => tpl.title || tpl.content)
+            .map((tpl) => (
               <Card
-                key={t.id}
-                {...noteVtProps(t.id)}
-                sx={{ ...(t.color ? { bgcolor: noteColor(t.color, theme.palette.mode), borderColor: 'transparent' } : {}) }}
+                key={tpl.id}
+                {...noteVtProps(tpl.id)}
+                sx={{ ...(tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : {}) }}
               >
-                <CardActionArea onClick={() => open(t)}>
+                <CardActionArea onClick={() => open(tpl)}>
                   <CardContent>
                     <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                      {t.title || 'Untitled template'}
+                      {tpl.title || t('Untitled template')}
                     </Typography>
                     <Box
                       aria-hidden
                       sx={{ maxHeight: 110, overflow: 'hidden', fontSize: 13, color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
                     >
-                      <Markdown imageWidth={320} linkImages={false}>{t.content || ''}</Markdown>
+                      <Markdown imageWidth={320} linkImages={false}>{tpl.content || ''}</Markdown>
                     </Box>
                   </CardContent>
                 </CardActionArea>
@@ -97,11 +99,11 @@ export default function Templates() {
                     color="inherit"
                     startIcon={<StorefrontOutlined />}
                     onClick={() => {
-                      setForm({ title: t.title || '', description: '', category: 'other' });
-                      setPub(t);
+                      setForm({ title: tpl.title || '', description: '', category: 'other' });
+                      setPub(tpl);
                     }}
                   >
-                    Publish
+                    {t('Publish')}
                   </Button>
                 </CardActions>}
               </Card>
@@ -109,18 +111,18 @@ export default function Templates() {
         </Stack>
       </Box>
       <Dialog open={!!pub} onClose={() => setPub(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Publish to the marketplace</DialogTitle>
+        <DialogTitle>{t('Publish to the marketplace')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.
+              {t('Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.')}
             </Typography>
-            <TextField label="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-            <TextField label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
-            <TextField select label="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+            <TextField label={t('Title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+            <TextField label={t('Description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
+            <TextField select label={t('Category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               {CATEGORIES.map((c) => (
                 <MenuItem key={c} value={c} sx={{ textTransform: 'capitalize' }}>
-                  {c}
+                  {categoryName(c)}
                 </MenuItem>
               ))}
             </TextField>
@@ -128,17 +130,17 @@ export default function Templates() {
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setPub(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="contained" disabled={!form.title.trim()} onClick={publish}>
-            Publish
+            {t('Publish')}
           </Button>
         </DialogActions>
       </Dialog>
       <Portal>
       <Fab
         color="primary"
-        aria-label="New template"
+        aria-label={t('New template')}
         onClick={async (e) => {
           const from = e.currentTarget;
           const n = await createNote({ is_template: true });

@@ -36,10 +36,12 @@ import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
-import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, todayKey } from '../../tasks';
+import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle, todayKey } from '../../tasks';
 import InlineMarkdown from '../../components/InlineMarkdown';
 import { collectLabels, hasLabel } from '../../notes';
 import Page from '../../components/Page';
+import { msg, num, t } from '../../i18n';
+import { isEnter } from '../../keys';
 
 // The day keys group() compares against, worked out once per render rather than once per task.
 const groupDays = () => ({ today: todayKey(), tomorrow: dayOffset(1), week: dayOffset(7) });
@@ -53,12 +55,12 @@ function group(due, days) {
 }
 
 const GROUPS = [
-  ['overdue', 'Overdue'],
-  ['today', 'Today'],
-  ['tomorrow', 'Tomorrow'],
-  ['week', 'Next 7 days'],
-  ['later', 'Later'],
-  ['none', 'No date'],
+  ['overdue', msg('Overdue')],
+  ['today', msg('Today')],
+  ['tomorrow', msg('Tomorrow')],
+  ['week', msg('Next 7 days')],
+  ['later', msg('Later')],
+  ['none', msg('No date')],
 ];
 
 // A native date picker (Android shows its Material calendar) opened from a button.
@@ -111,7 +113,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         checked={done}
         disabled={readOnly}
         onChange={(e) => onToggle(task, e.target.checked)}
-        slotProps={{ input: { 'aria-label': `${done ? 'Mark not done' : 'Mark done'}: ${task.text}` } }}
+        slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: task.text }) } }}
         sx={{ mt: '1px', color: 'text.secondary', '&.Mui-checked': { color: 'accent.main' } }}
       />
       <ButtonBase onClick={(e) => onOpen(task, e.currentTarget.closest('[data-task-row]'))} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
@@ -124,7 +126,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
             textDecoration: done ? 'line-through' : 'none',
           }}
         >
-          {task.text ? <InlineMarkdown>{task.text}</InlineMarkdown> : 'Untitled task'}
+          {task.text ? <InlineMarkdown>{task.text}</InlineMarkdown> : t('Untitled task')}
         </Typography>
         <Stack direction="row" spacing={1} sx={{ mt: 0.5, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
           {task.parentText && !nested && (
@@ -147,14 +149,14 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', color: 'text.secondary', minWidth: 0, maxWidth: '100%' }}>
             {dot ? <Box component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: dot, border: 1, borderColor: 'divider', flexShrink: 0 }} /> : <NotesOutlined sx={{ fontSize: 15 }} />}
             <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {task.note.title || 'Untitled'}
-              {task.note.permission && task.note.permission !== 'owner' ? ` · ${task.note.owner_name || 'shared'}` : ''}
+              {task.note.title || t('Untitled')}
+              {task.note.permission && task.note.permission !== 'owner' ? ` · ${task.note.owner_name || t('shared')}` : ''}
             </Box>
           </Box>
         </Stack>
       </ButtonBase>
       {!readOnly && (
-        <IconButton aria-label={`More for ${task.text}`} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
+        <IconButton aria-label={t('More for {name}', { name: task.text })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
           <MoreVert />
         </IconButton>
       )}
@@ -168,7 +170,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           <ListItemIcon>
             <EventOutlined />
           </ListItemIcon>
-          {task.due ? 'Change date' : 'Add date'}
+          {t(task.due ? 'Change date' : 'Add date')}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -179,7 +181,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           <ListItemIcon>
             <DriveFileRenameOutlineRounded />
           </ListItemIcon>
-          Rename
+          {t('Rename')}
         </MenuItem>
         {task.due && (
           <MenuItem
@@ -191,7 +193,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
             <ListItemIcon>
               <EventBusyOutlined />
             </ListItemIcon>
-            Remove date
+            {t('Remove date')}
           </MenuItem>
         )}
         <MenuItem
@@ -203,7 +205,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           <ListItemIcon>
             <OpenInNewRounded />
           </ListItemIcon>
-          Open note
+          {t('Open note')}
         </MenuItem>
       </Menu>
     </Box>
@@ -235,6 +237,7 @@ export default function Tasks() {
     setHidden(next);
     localStorage.setItem('notes.tasks.hiddenLabels', JSON.stringify(next));
   };
+  const noteTitle = useMemo(() => tasksNoteTitle(notes), [notes]); // the note quick add writes to
   const labels = useMemo(() => collectLabels((notes || []).filter((n) => !n.archived)).tags, [notes]);
 
   const tasks = useMemo(() => collectTasks((notes || []).filter((n) => !n.archived && !hidden.some((h) => hasLabel(n, h)))), [notes, hidden]);
@@ -243,7 +246,7 @@ export default function Tasks() {
   const days = groupDays();
   const groups = GROUPS.map(([k, label]) => ({
     k,
-    label,
+    label: t(label),
     items: open.filter((t) => group(t.due, days) === k).sort((a, b) => (a.due || '').localeCompare(b.due || '')),
   })).filter((g) => g.items.length);
 
@@ -258,25 +261,25 @@ export default function Tasks() {
       }), 1200);
     }
     const res = await setDone(task, checked);
-    if (!res) toast("Couldn't update that note. It may have changed or be view only.");
+    if (!res) toast(t("Couldn't update that note. It may have changed or be view only."));
     else if (checked)
-      toast('Task done', {
-        label: 'Undo',
+      toast(t('Task done'), {
+        label: t('Undo'),
         onClick: () => setDone({ ...task, raw: task.raw.replace(/\[ \]/, '[x]') }, false),
       });
   };
   const changeDue = async (task, d) => {
     const res = await setDue(task, d);
-    if (!res) toast("Couldn't update that note");
+    if (!res) toast(t("Couldn't update that note"));
   };
   const motionNav = useMotionNav();
   // The task's row grows into its note, which opens at the task's line.
   const openNote = (task, from) => motionNav.openNote(task.note, { from, state: { focusLine: task.line } });
   const submit = async () => {
-    const t = text.trim();
-    if (!t) return;
-    const n = await addTask(t, due, notes);
-    toast(`Added to ${due ? dueLabel(due) : 'No date'} in your "Tasks" note`, n ? { label: 'Open note', onClick: () => nav(`/note/${n.id}`) } : undefined);
+    const task = text.trim();
+    if (!task) return;
+    const n = await addTask(task, due, notes);
+    toast(t('Added to {day} in your "{note}" note', { day: due ? dueLabel(due) : t('No date'), note: noteTitle }), n ? { label: t('Open note'), onClick: () => nav(`/note/${n.id}`) } : undefined);
     setText('');
     setDueNew(null);
     inputRef.current?.focus();
@@ -311,7 +314,7 @@ export default function Tasks() {
     <Typography variant="subtitle2" sx={{ px: 1.5, pt: 2.5, pb: 0.5, fontWeight: 600, color: color || 'text.secondary', display: 'flex', gap: 1 }}>
       {label}
       <Box component="span" sx={{ color: 'text.disabled', fontWeight: 500 }}>
-        {count}
+        {num(count)}
       </Box>
     </Typography>
   );
@@ -319,10 +322,10 @@ export default function Tasks() {
   return (
     <Page
       header={
-        <TopBar title="Tasks">
+        <TopBar title={t('Tasks')}>
           {labels.length > 0 && (
-            <Tooltip title="Hide labels">
-              <IconButton color="inherit" aria-label="Hide tasks from labels" onClick={(e) => setFilterEl(e.currentTarget)}>
+            <Tooltip title={t('Hide labels')}>
+              <IconButton color="inherit" aria-label={t('Hide tasks from labels')} onClick={(e) => setFilterEl(e.currentTarget)}>
                 <FilterListRounded sx={hidden.length ? { color: 'primary.main' } : undefined} />
               </IconButton>
             </Tooltip>
@@ -332,7 +335,7 @@ export default function Tasks() {
     >
       <Menu anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
-          Leave out notes with these labels, such as shopping or packing lists.
+          {t('Leave out notes with these labels, such as shopping or packing lists.')}
         </Typography>
         {labels.map((l) => {
           const off = hidden.some((h) => h.toLowerCase() === l.name.toLowerCase());
@@ -359,9 +362,9 @@ export default function Tasks() {
             inputRef={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Add a task"
+            placeholder={t('Add a task')}
             sx={{ flex: 1, fontSize: 16, py: 0.75 }}
-            inputProps={{ 'aria-label': 'New task', enterKeyHint: 'done' }}
+            inputProps={{ 'aria-label': t('New task'), enterKeyHint: 'done' }}
           />
           {due && (
             <Chip
@@ -375,25 +378,25 @@ export default function Tasks() {
             />
           )}
           {!due && (
-            <Tooltip title="Due date">
-              <IconButton aria-label="Due date" onClick={() => pickDate(null, setDueNew)}>
+            <Tooltip title={t('Due date')}>
+              <IconButton aria-label={t('Due date')} onClick={() => pickDate(null, setDueNew)}>
                 <EventOutlined />
               </IconButton>
             </Tooltip>
           )}
           {text.trim() && (
-            <IconButton type="submit" aria-label="Add task" sx={{ color: 'accent.contrastText', bgcolor: 'accent.main', '&:hover': { bgcolor: 'accent.dark' }, width: 40, height: 40 }}>
+            <IconButton type="submit" aria-label={t('Add task')} sx={{ color: 'accent.contrastText', bgcolor: 'accent.main', '&:hover': { bgcolor: 'accent.dark' }, width: 40, height: 40 }}>
               <AddRounded />
             </IconButton>
           )}
         </Paper>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 1 }}>
-          New tasks go to your &quot;Tasks&quot; note. Every checklist item in your notes shows up here.
+          {t('New tasks go to your "{note}" note. Every checklist item in your notes shows up here.', { note: noteTitle })}
         </Typography>
         {hidden.length > 0 && (
           <Box sx={{ px: 1.5, pt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             {hidden.map((h) => (
-              <Chip key={h} size="small" label={`Hiding ${h.split('/').join(' › ')}`} onDelete={() => toggleHidden(h)} />
+              <Chip key={h} size="small" label={t('Hiding {label}', { label: h.split('/').join(' › ') })} onDelete={() => toggleHidden(h)} />
             ))}
           </Box>
         )}
@@ -402,9 +405,9 @@ export default function Tasks() {
           <Stack sx={{ alignItems: 'center', textAlign: 'center', mt: 10, px: 4, color: 'text.secondary' }} spacing={1.5}>
             <TaskAltRounded sx={{ fontSize: 72, color: 'text.disabled' }} />
             <Typography variant="h6" color="text.primary">
-              No tasks yet
+              {t('No tasks yet')}
             </Typography>
-            <Typography variant="body2">Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.</Typography>
+            <Typography variant="body2">{t('Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.')}</Typography>
           </Stack>
         )}
 
@@ -422,9 +425,9 @@ export default function Tasks() {
         </Box>
 
         {done.length > 0 && shown >= open.length && (
-          <Box component="section" aria-label="Completed" sx={{ mt: 1 }}>
+          <Box component="section" aria-label={t('Completed')} sx={{ mt: 1 }}>
             <ButtonBase onClick={() => setShowDone(!showDone)} aria-expanded={showDone} sx={{ width: '100%', justifyContent: 'flex-start', borderRadius: '12px', pr: 1 }}>
-              {header('Completed', done.length)}
+              {header(t('Completed'), done.length)}
               <ExpandMoreRounded sx={{ ml: 'auto', mt: 2, color: 'text.secondary', transition: chevronTransition, transform: showDone ? 'rotate(180deg)' : 'none' }} />
             </ButtonBase>
             <Collapse in={showDone} unmountOnExit>
@@ -440,18 +443,18 @@ export default function Tasks() {
         )}
       </Box>
       <Dialog open={!!renaming} onClose={() => setRenaming(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Rename task</DialogTitle>
+        <DialogTitle>{t('Rename task')}</DialogTitle>
         <DialogContent>
           <TextField
             autoFocus
             fullWidth
             multiline
             variant="filled"
-            label="Task"
+            label={t('Task')}
             value={renaming?.value || ''}
             onChange={(e) => setRenaming((r) => ({ ...r, value: e.target.value.replace(/\n/g, ' ') }))}
             onKeyDown={async (e) => {
-              if (e.key === 'Enter' && renaming?.value.trim()) {
+              if (isEnter(e) && renaming?.value.trim()) {
                 e.preventDefault();
                 await renameTask(renaming.task, renaming.value);
                 setRenaming(null);
@@ -461,16 +464,16 @@ export default function Tasks() {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRenaming(null)}>Cancel</Button>
+          <Button onClick={() => setRenaming(null)}>{t('Cancel')}</Button>
           <Button
             disabled={!renaming?.value.trim()}
             onClick={async () => {
               const ok = await renameTask(renaming.task, renaming.value);
-              if (!ok) toast("Couldn't update that note");
+              if (!ok) toast(t("Couldn't update that note"));
               setRenaming(null);
             }}
           >
-            Rename
+            {t('Rename')}
           </Button>
         </DialogActions>
       </Dialog>

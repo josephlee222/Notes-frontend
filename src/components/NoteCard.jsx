@@ -6,6 +6,7 @@ import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
 import { formatDate, friendlyDate } from '../format';
+import { num, t, tn, tx } from '../i18n';
 import { noteColor } from '../notes';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
@@ -293,23 +294,23 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
         <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
           <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              <Highlight text={note.title || (lines.length || locked ? '' : 'Untitled')} q={q} />
+              <Highlight text={note.title || (lines.length || locked ? '' : t('Untitled'))} q={q} />
             </Typography>
             {files > 0 && (
-              <Box component="span" aria-label={`${files} file${files === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
+              <Box component="span" aria-label={tn(files, '{n} file', '{n} files')} sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
                 <AttachFileRounded sx={{ fontSize: 16, transform: 'rotate(45deg)' }} />
-                {files > 1 && files}
+                {files > 1 && num(files)}
               </Box>
             )}
             {comments && note.comment_count > 0 && (
-              <Box component="span" aria-label={`${note.comment_count} comment${note.comment_count === 1 ? '' : 's'}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
+              <Box component="span" aria-label={tn(note.comment_count, '{n} comment', '{n} comments')} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
                 <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />
-                {note.comment_count}
+                {num(note.comment_count)}
               </Box>
             )}
             {note.created_by_app && (
-              <Tooltip title={`Added by ${note.created_by_app}`}>
-                <SmartToyOutlined fontSize="small" role="img" aria-label={`Added by ${note.created_by_app}`} sx={{ color: 'text.secondary' }} />
+              <Tooltip title={t('Added by {name}', { name: note.created_by_app })}>
+                <SmartToyOutlined fontSize="small" role="img" aria-label={t('Added by {name}', { name: note.created_by_app })} sx={{ color: 'text.secondary' }} />
               </Tooltip>
             )}
             {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
@@ -326,7 +327,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                       component="span"
                       role="checkbox"
                       aria-checked={l.checked}
-                      aria-label={l.text || 'Checklist item'}
+                      aria-label={l.text || t('Checklist item')}
                       tabIndex={canTick ? 0 : -1}
                       onPointerDown={(e) => ticking() && e.stopPropagation()}
                       onClick={(e) => {
@@ -376,20 +377,20 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
             if (inText || i < 0) return null;
             return (
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                🖼 In image: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} />
+                🖼 {tx('In image: {text}', { text: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} /> })}
               </Typography>
             );
           })()}
           {locked && (
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, color: 'text.secondary' }}>
               <LockOutlined fontSize="small" />
-              <Typography variant="body2">Locked</Typography>
+              <Typography variant="body2">{t('Locked')}</Typography>
             </Stack>
           )}
           {note.permission && note.permission !== 'owner' && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              Shared by {note.owner_name}
-              {note.permission === 'view' ? ' · view only' : ''}
+              {note.owner_name ? t('Shared by {name}', { name: note.owner_name }) : t('Shared')}
+              {note.permission === 'view' ? ` · ${t('view only')}` : ''}
             </Typography>
           )}
           {(cardLabels.length > 0 || (reminders && note.reminder_at)) && (
@@ -412,7 +413,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
             {caption ?? (
               <>
                 {friendlyDate(note.updated_at)}
-                {note.dirty ? ' · not synced' : ''}
+                {note.dirty ? ` · ${t('not synced')}` : ''}
               </>
             )}
           </Typography>

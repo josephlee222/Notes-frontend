@@ -20,6 +20,7 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { formatBytes } from '../format';
+import { commas, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
@@ -51,14 +52,17 @@ export default function FeatureSettings({ online }) {
     try {
       await setModule(id, on);
     } catch (e) {
-      toast(e.message || "Couldn't change that. Try again.");
+      toast(e.message || t("Couldn't change that. Try again."));
       return;
     }
-    const msg = on
-      ? `${label(id)} turned on${bringing.length ? `, with ${names(bringing)}` : ''}`
-      : `${label(id)} turned off`;
+    const name = label(id);
+    const done = !on
+      ? t('{name} turned off', { name })
+      : bringing.length
+        ? t('{name} turned on, with {others}', { name, others: names(bringing) })
+        : t('{name} turned on', { name });
     // Undo puts back just this switch; modules it brought along or took with it follow the server's rules.
-    toast(msg, { label: 'Undo', onClick: () => setModule(id, !on).catch((e) => toast(e.message)) });
+    toast(done, { label: t('Undo'), onClick: () => setModule(id, !on).catch((e) => toast(e.message)) });
   };
 
   const flip = (m) => {
@@ -73,9 +77,9 @@ export default function FeatureSettings({ online }) {
     try {
       const next = await Api.moduleConsent(m.id, false);
       updateUser((u) => ({ ...u, modules: next }));
-      toast(`Access taken back. ${m.custom.name} will ask again when you open it.`);
+      toast(t('Access taken back. {name} will ask again when you open it.', { name: m.custom.name }));
     } catch (e) {
-      toast(e.message || "Couldn't change that. Try again.");
+      toast(e.message || t("Couldn't change that. Try again."));
     }
   };
 
@@ -84,28 +88,29 @@ export default function FeatureSettings({ online }) {
     try {
       const next = await Api.deleteModuleData(m.id);
       updateUser((u) => ({ ...u, modules: next }));
-      toast(`Deleted what ${m.custom.name} saved`);
+      toast(t('Deleted what {name} saved', { name: m.custom.name }));
     } catch (e) {
-      toast(e.message || "Couldn't delete that. Try again.");
+      toast(e.message || t("Couldn't delete that. Try again."));
     }
   };
 
   if (!all.length) {
     return (
       <Typography color="text.secondary" sx={{ pt: 1 }}>
-        {online ? 'This server has no features to switch.' : 'Connect to the internet to see your features.'}
+        {online ? t('This server has no features to switch.') : t('Connect to the internet to see your features.')}
       </Typography>
     );
   }
   return (
     <>
       <Typography variant="body2" color="text.secondary" sx={{ pt: 1, pb: 1 }}>
-        Turn off what you don&apos;t use. It disappears from the menu, the note menu and AI apps. Your notes stay as they
-        are, so turning a feature back on brings everything back.
+        {t(
+          "Turn off what you don't use. It disappears from the menu, the note menu and AI apps. Your notes stay as they are, so turning a feature back on brings everything back.",
+        )}
       </Typography>
       {!online && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>
-          Connect to the internet to change these.
+          {t('Connect to the internet to change these.')}
         </Typography>
       )}
       <List sx={{ mx: -3 }}>
@@ -147,7 +152,7 @@ export default function FeatureSettings({ online }) {
                   primary={nameOf(m.id)}
                   secondary={
                     <>
-                      {summary}
+                      {summary && t(summary)}
                       {why && (
                         <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
                           {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
@@ -172,7 +177,7 @@ export default function FeatureSettings({ online }) {
         ])}
         {custom.length > 0 && (
           <ListSubheader disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
-            Added by your admin
+            {t('Added by your admin')}
           </ListSubheader>
         )}
         {custom.map((m) => (
@@ -182,16 +187,20 @@ export default function FeatureSettings({ online }) {
       <Dialog open={!!confirm?.open} onClose={closeConfirm} maxWidth="xs">
         {confirm && (
           <>
-            <DialogTitle>Turn off {nameOf(confirm.id)}?</DialogTitle>
+            <DialogTitle>{t('Turn off {name}?', { name: nameOf(confirm.id) })}</DialogTitle>
             <DialogContent>
               <DialogContentText>
-                {names(confirm.deps)} {confirm.deps.length > 1 ? 'need' : 'needs'} {nameOf(confirm.id)}, so{' '}
-                {confirm.deps.length > 1 ? 'they turn' : 'it turns'} off too. Nothing is deleted.
+                {tn(
+                  confirm.deps.length,
+                  '{others} needs {name}, so it turns off too. Nothing is deleted.',
+                  '{others} need {name}, so they turn off too. Nothing is deleted.',
+                  { others: names(confirm.deps), name: nameOf(confirm.id) },
+                )}
               </DialogContentText>
             </DialogContent>
             <DialogActions>
               <Button color="inherit" onClick={closeConfirm}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button
                 onClick={() => {
@@ -199,7 +208,7 @@ export default function FeatureSettings({ online }) {
                   closeConfirm();
                 }}
               >
-                Turn off
+                {t('Turn off')}
               </Button>
             </DialogActions>
           </>
@@ -208,18 +217,20 @@ export default function FeatureSettings({ online }) {
       <Dialog open={!!clearing?.open} onClose={closeClearing} maxWidth="xs">
         {clearing && (
           <>
-            <DialogTitle>Delete what {clearing.m.custom.name} saved?</DialogTitle>
+            <DialogTitle>{t('Delete what {name} saved?', { name: clearing.m.custom.name })}</DialogTitle>
             <DialogContent>
               <DialogContentText>
-                Its settings and data for you ({formatBytes(clearing.m.custom.saved)}) are deleted for good, and it starts fresh the next time you open it. Your notes stay as they are.
+                {t('Its settings and data for you ({size}) are deleted for good, and it starts fresh the next time you open it. Your notes stay as they are.', {
+                  size: formatBytes(clearing.m.custom.saved),
+                })}
               </DialogContentText>
             </DialogContent>
             <DialogActions>
               <Button color="inherit" onClick={closeClearing}>
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button color="error" onClick={() => clearData(clearing.m)}>
-                Delete
+                {t('Delete')}
               </Button>
             </DialogActions>
           </>
@@ -274,17 +285,17 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
             {info.summary}
             {granted.length > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
-                Allowed: {granted.map(permissionShort).join(', ')}
+                {t('Allowed: {list}', { list: commas(granted.map(permissionShort)) })}
                 <RowAction disabled={!online} onClick={onTakeBack}>
-                  Take back
+                  {t('Take back')}
                 </RowAction>
               </Typography>
             )}
             {info.saved > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
-                Saved for you: {formatBytes(info.saved)}
+                {t('Saved for you: {size}', { size: formatBytes(info.saved) })}
                 <RowAction disabled={!online} onClick={onClear}>
-                  Delete
+                  {t('Delete')}
                 </RowAction>
               </Typography>
             )}

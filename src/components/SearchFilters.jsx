@@ -18,8 +18,20 @@ import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useModule } from '../modules/useModules';
 import { useResetOn } from '../useReset';
+import { msg, num, t, tn } from '../i18n';
 
-const COLOR_LABELS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', grey: 'Grey', pink: 'Pink' };
+const COLOR_LABELS = {
+  red: msg('Red'),
+  orange: msg('Orange'),
+  yellow: msg('Yellow'),
+  amber: msg('Amber'),
+  green: msg('Green'),
+  teal: msg('Teal'),
+  blue: msg('Blue'),
+  purple: msg('Purple'),
+  grey: msg('Grey'),
+  pink: msg('Pink'),
+};
 
 // Filter chips under the search bar, Material 3 style: toggles for checklist, image and reminder,
 // and menus for label and colour. The match count sits at the end.
@@ -56,11 +68,11 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
     >
       <Box sx={{ m: 1, px: 1.5, height: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a label" sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': 'Find a label' }} />
+        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} />
       </Box>
-      <Box role="listbox" aria-label="Labels" sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
+      <Box role="listbox" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
         <ListItemButton selected={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
-          <ListItemText primary="Any label" />
+          <ListItemText primary={t('Any label')} />
         </ListItemButton>
         {rows.map((n) => {
           const own = LABEL_COLORS[colors?.[n.key]];
@@ -78,13 +90,13 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
                 </Box>
                 <ListItemText primary={n.leaf} sx={{ my: 0, minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
                 <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                  {n.total || ''}
+                  {num(n.total || '')}
                 </Typography>
               </ListItemButton>
               {n.children.length > 0 && !keep && (
                 <IconButton
                   size="small"
-                  aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${n.leaf}`}
+                  aria-label={isOpen ? t('Collapse {name}', { name: n.leaf }) : t('Expand {name}', { name: n.leaf })}
                   aria-expanded={isOpen}
                   onClick={() => flip(n.key)}
                   sx={{ position: 'absolute', top: 4, left: 4 + n.depth * 14, color: 'text.secondary' }}
@@ -97,7 +109,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
         })}
         {!rows.length && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>
-            {query ? 'No labels match.' : 'No labels yet.'}
+            {query ? t('No labels match.') : t('No labels yet.')}
           </Typography>
         )}
       </Box>
@@ -141,7 +153,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
         ref={rowRef}
         onScroll={check}
         role="group"
-        aria-label="Search filters"
+        aria-label={t('Search filters')}
         sx={{
           display: 'flex',
           gap: 1,
@@ -161,7 +173,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
           <Chip
             variant="outlined"
             icon={value.label ? undefined : <LabelOutlined />}
-            label={value.label ? value.label.split('/').join(' › ') : 'Label'}
+            label={value.label ? value.label.split('/').join(' › ') : t('Label')}
             deleteIcon={<ArrowDropDown />}
             onDelete={open('label')}
             onClick={open('label')}
@@ -173,7 +185,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
         <Chip
           variant="outlined"
           icon={value.color ? <ColorDot color={noteColor(value.color, theme.palette.mode)} size={14} /> : <PaletteOutlined />}
-          label={value.color ? COLOR_LABELS[value.color] || value.color : 'Colour'}
+          label={value.color ? t(COLOR_LABELS[value.color] || value.color) : t('Colour')}
           deleteIcon={<ArrowDropDown />}
           onDelete={open('color')}
           onClick={open('color')}
@@ -182,11 +194,11 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
           sx={{ ...chip, ...on(!!value.color), '& .MuiChip-icon': { ml: '8px' } }}
         />
         {[
-          ['checklist', 'Checklist', <CheckBoxOutlined key="i" />],
-          ['todo', 'Open tasks', <TaskAltRounded key="i" />],
-          ['image', 'Image', <ImageOutlined key="i" />],
-          ['files', 'Files', <AttachFileRounded key="i" sx={{ transform: 'rotate(45deg)' }} />],
-          reminders && ['reminder', 'Reminder', <AlarmOutlined key="i" />],
+          ['checklist', t('Checklist'), <CheckBoxOutlined key="i" />],
+          ['todo', t('Open tasks'), <TaskAltRounded key="i" />],
+          ['image', t('Image'), <ImageOutlined key="i" />],
+          ['files', t('Files'), <AttachFileRounded key="i" sx={{ transform: 'rotate(45deg)' }} />],
+          reminders && ['reminder', t('Reminder'), <AlarmOutlined key="i" />],
         ].filter(Boolean).map(([k, label, icon]) => (
           <Chip
             key={k}
@@ -201,7 +213,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
         ))}
       </Box>
       <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
-        {count} {count === 1 ? 'note' : 'notes'}
+        {tn(count, '{n} note', '{n} notes')}
       </Typography>
       <LabelTreeMenu
         anchor={menu?.el}
@@ -224,7 +236,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
             close();
           }}
         >
-          Any colour
+          {t('Any colour')}
         </MenuItem>
         {Object.keys(NOTE_COLORS).map((c) => (
           <MenuItem
@@ -238,7 +250,7 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
             <ListItemIcon sx={{ minWidth: 32 }}>
               <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: noteColor(c, theme.palette.mode), border: 1, borderColor: 'divider' }} />
             </ListItemIcon>
-            <ListItemText primary={COLOR_LABELS[c] || c} />
+            <ListItemText primary={t(COLOR_LABELS[c] || c)} />
           </MenuItem>
         ))}
       </Menu>

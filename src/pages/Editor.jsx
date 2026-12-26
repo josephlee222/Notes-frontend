@@ -60,9 +60,11 @@ import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
+import { commas, listOf, num, sentences, t, tn } from '../i18n';
+import { isComposing, isEnter, isEscape } from '../keys';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
-import { encryptNote, getDek, hasPin, lockWord } from '../lock';
+import { encryptNote, getDek, hasPin, lockKind } from '../lock';
 import { useAuth } from '../AuthContext';
 import { moduleManifest, moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
@@ -101,6 +103,7 @@ import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
 import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
+import { italicMark } from '../editor/markdown/italic';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
@@ -151,6 +154,18 @@ function useRichActive(editor) {
     };
   }, [editor]);
   return v;
+}
+
+// What locking a shared note takes away: { names, count, link }, as toggleLock finds them.
+function lockEnds({ names, count, link }) {
+  if (names.length) {
+    const who = listOf(names);
+    return link ? t('Locking removes {names} and the public link.', { names: who }) : t('Locking removes {names}.', { names: who });
+  }
+  if (!count) return t('Locking removes the public link.');
+  return link
+    ? tn(count, "Locking removes the {n} person it's shared with and the public link.", "Locking removes the {n} people it's shared with and the public link.")
+    : tn(count, "Locking removes the {n} person it's shared with.", "Locking removes the {n} people it's shared with.");
 }
 
 export default function Editor() {
@@ -211,7 +226,7 @@ export default function Editor() {
   const [linkEdit, setLinkEdit] = useState(null);
   const openLink = () => {
     const rd = richEd();
-    if (!rd) return insert('[', '](https://)', 'link text');
+    if (!rd) return insert('[', '](https://)', t('link text'));
     const ed = rd.editor;
     setLinkEdit({ href: ed.getAttributes('link').href || '', hasText: !ed.state.selection.empty || ed.isActive('link') });
   };
@@ -313,6 +328,11 @@ export default function Editor() {
     });
   };
 
+  const insertItalic = () => {
+    const mark = italicMark(latest.current.content + t('italic'));
+    insert(mark, mark, t('italic'));
+  };
+
   // A fenced block on lines of its own.
   const insertBlock = (language, text) => insert(`\n\n\`\`\`${language}\n${text}\n\`\`\`\n`);
 
@@ -342,14 +362,19 @@ export default function Editor() {
     let list = [...files];
     if (!list.length) return;
     if (!navigator.onLine) {
-      toast('Adding files needs an internet connection');
+      toast(t('Adding files needs an internet connection'));
       return;
     }
     const { ok: allowed, off } = allowedUploads(list, contentOn);
-    if (off.length) toast(`${off.map((m) => moduleManifest(m)?.name || m).join(' and ')} ${off.length === 1 ? 'is' : 'are'} turned off in Settings › Features`);
+    if (off.length) {
+      const names = listOf(off.map((m) => t(moduleManifest(m)?.name || m)));
+      toast(tn(off.length, '{names} is turned off in Settings › Features', '{names} are turned off in Settings › Features', { names }));
+    }
     list = allowed;
     const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
-    if (big.length) toast(`${big.length === 1 ? big[0].name : `${big.length} files`} ${big.length === 1 ? 'is' : 'are'} too big. Files can be up to ${MAX_UPLOAD_MB} MB.`);
+    const max = num(MAX_UPLOAD_MB);
+    if (big.length === 1) toast(t('{name} is too big. Files can be up to {max} MB.', { name: big[0].name, max }));
+    else if (big.length) toast(tn(big.length, '{n} file is too big. Files can be up to {max} MB.', '{n} files are too big. Files can be up to {max} MB.', { max }));
     const ok = list.filter((f) => !big.includes(f));
     if (ok.length) addUploads(id, ok, { notify: toast });
   };
@@ -363,7 +388,7 @@ export default function Editor() {
     if (!fromAi.current || !note) return;
     fromAi.current = false;
     const canUndo = !readOnly && !note.locked;
-    toast('Opened from your AI app', canUndo ? { label: 'History', onClick: () => setDialog('history') } : undefined);
+    toast(t('Opened from your AI app'), canUndo ? { label: t('History'), onClick: () => setDialog('history') } : undefined);
     window.history.replaceState(window.history.state, '', loc.pathname); // the router needn't re-render for this
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note]);
@@ -380,7 +405,7 @@ export default function Editor() {
     await flush();
     const was = note.archived;
     await updateNote(id, { archived: !was, pinned: was ? note.pinned : false });
-    toast(was ? 'Moved back to notes' : 'Archived', { label: 'Undo', onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
+    toast(was ? t('Moved back to notes') : t('Archived'), { label: t('Undo'), onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
     closeNote();
   };
 
@@ -413,11 +438,11 @@ export default function Editor() {
       setDecrypted(true);
       Object.assign(latest.current, { loaded: true, saved: true });
       lockConfirmed.current = false;
-      toast('Note locked and encrypted');
+      toast(t('Note locked and encrypted'));
     } else {
       await flush();
       await saveMeta({ locked: false, encrypted: null, title: latest.current.title, content: latest.current.content });
-      toast('Lock removed');
+      toast(t('Lock removed'));
     }
   };
 
@@ -432,7 +457,7 @@ export default function Editor() {
   const saveAsTemplate = async () => {
     await flush();
     await createNote({ is_template: true, title: title, content: latest.current.content, tags: note.tags || [], color: note.color || null });
-    toast('Saved as template');
+    toast(t('Saved as template'));
   };
 
   const addMedia = async (file) => {
@@ -464,7 +489,7 @@ export default function Editor() {
     change({ title: v.title || '', content: v.content || '' });
     await flush();
     setDialog(null);
-    toast('Version restored');
+    toast(t('Version restored'));
   };
 
   const findByTitle = (t) => {
@@ -526,13 +551,15 @@ export default function Editor() {
         .filter((n) => n.id !== id && !n.encrypted && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
         .slice(0, 8)
     : [];
-  const onRichKey = (e) => {
-    if (suggest && suggestions.length && (e.key === 'Enter' || e.key === 'Tab')) {
+  // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
+  const onSuggestKey = (e) => {
+    if (!suggest || isComposing(e)) return false;
+    if (suggestions.length && (isEnter(e) || e.key === 'Tab')) {
       e.preventDefault();
       pickSuggestion(suggestions[0].title);
       return true;
     }
-    if (suggest && e.key === 'Escape') {
+    if (isEscape(e)) {
       setSuggest(null);
       return true;
     }
@@ -580,7 +607,7 @@ export default function Editor() {
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (e.key === 'Escape' && !dialog && !menuEl && !suggest) {
+    if (isEscape(e) && !dialog && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
@@ -592,15 +619,15 @@ export default function Editor() {
     } else if (mod && k === 's') {
       e.preventDefault();
       flush().then(() => sync());
-      toast('Saved');
+      toast(t('Saved'));
     } else if (mod && k === 'e' && !readOnly) {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
     } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
       e.preventDefault();
-      if (k === 'b') insert('**', '**', 'bold');
-      else insert('_', '_', 'italic');
+      if (k === 'b') insert('**', '**', t('bold'));
+      else insertItalic();
     } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
       e.preventDefault();
       richEd().insertText('[[');
@@ -661,7 +688,7 @@ export default function Editor() {
   const doDelete = async () => {
     doc.discard();
     await deleteNote(id);
-    toast('Moved to trash', { label: 'Undo', onClick: () => restoreNote(id) });
+    toast(t('Moved to trash'), { label: t('Undo'), onClick: () => restoreNote(id) });
     closeNote();
   };
 
@@ -670,13 +697,13 @@ export default function Editor() {
     return (
       <Page header={<TopBar title="" back onBack={closeNote} />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
-          <Typography variant="h6">{missing === 'offline' ? "This note isn't on this device yet" : "Can't find this note"}</Typography>
+          <Typography variant="h6">{missing === 'offline' ? t("This note isn't on this device yet") : t("Can't find this note")}</Typography>
           <Typography variant="body2">
             {missing === 'offline'
-              ? 'Connect to the internet and it will open once your notes sync.'
-              : 'It may have been deleted, or it was shared with you and then unshared.'}
+              ? t('Connect to the internet and it will open once your notes sync.')
+              : t('It may have been deleted, or it was shared with you and then unshared.')}
           </Typography>
-          <Button onClick={() => nav('/', { replace: true })}>Go to notes</Button>
+          <Button onClick={() => nav('/', { replace: true })}>{t('Go to notes')}</Button>
         </Stack>
       </Page>
     );
@@ -725,12 +752,13 @@ export default function Editor() {
   if (clFocus && !checklistMode) setClFocus(false);
 
   const tools = [
-    { label: 'Bold', icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', 'bold')), on: isOn('bold') },
-    { label: 'Italic', icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : insert('_', '_', 'italic')), on: isOn('italic') },
-    { label: 'Heading', icon: <Title />, run: () => linePrefix('## '), on: isOn('heading') },
-    { label: 'Bulleted list', icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList') },
+    { id: 'bold', label: t('Bold'), icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
+    { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : insertItalic()), on: isOn('italic') },
+    { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading') },
+    { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList') },
     {
-      label: 'Checklist',
+      id: 'checklist',
+      label: t('Checklist'),
       on: isOn('taskList'),
       icon: <CheckBoxOutlined />,
       run: () => {
@@ -744,37 +772,39 @@ export default function Editor() {
         } else linePrefix('- [ ] ');
       },
     },
-    { label: 'Link', icon: <LinkIcon />, run: openLink, on: isOn('link') },
+    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
     ...(wideBar
       ? [
-          { divider: true, label: 'wide' },
-          { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList') },
-          { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote') },
-          { label: 'Code', icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', 'code')), on: isOn('code') },
-          { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
-          { label: online ? 'Image' : 'Image (needs internet)', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
-          ...(contentOn.attachments ? [{ label: online ? 'Attach file' : 'Attach file (needs internet)', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
+          { id: 'wide', divider: true },
+          { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList') },
+          { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote') },
+          { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))), on: isOn('code') },
+          { id: 'table', label: t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
+          { id: 'image', label: online ? t('Image') : t('Image (needs internet)'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
+          ...(contentOn.attachments ? [{ id: 'file', label: online ? t('Attach file') : t('Attach file (needs internet)'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
         ]
       : []),
   ];
+  const hint = online ? null : t('Needs internet');
   const insertItems = [
-    { label: 'Image', icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' },
-    ...(contentOn.attachments ? [{ label: 'File', icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint: online ? null : 'Needs internet' }] : []),
+    { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint },
+    ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint }] : []),
     ...(contentOn.media
       ? [
-          { label: 'Drawing', icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint: online ? null : 'Needs internet' },
-          { label: 'Voice note', icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint: online ? null : 'Needs internet' },
+          { id: 'drawing', label: t('Drawing'), icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint },
+          { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint },
         ]
       : []),
-    { label: 'Table', icon: <TableChartOutlined />, run: openTableEditor },
-    { label: 'Link to note', icon: <Link />, run: () => insert('[[', '', '') },
-    { label: 'Numbered list', icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
-    { label: 'Quote', icon: <FormatQuote />, run: () => linePrefix('> ') },
-    { label: 'Code', icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', 'code')) },
-    ...(rich ? [{ label: 'Code block', icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock') }] : []),
+    { id: 'table', label: t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
+    { id: 'note-link', label: t('Link to note'), icon: <Link />, run: () => insert('[[', '', '') },
+    { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
+    { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> ') },
+    { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))) },
+    ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock') }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
-      label: slot.title || `${info.name} block`,
+      id: `module:${slot.language}`,
+      label: slot.title || t('{name} block', { name: info.name }),
       icon: <CustomIcon info={info} fallback={ExtensionOutlined} />,
       run: () => insertBlock(slot.language, slot.template || ''),
     })),
@@ -799,25 +829,32 @@ export default function Editor() {
         header={
           <TopBar title="" back onBack={closeNote} bg={tint || "background.paper"}>
             {!online && (
-              <Tooltip title="Offline. Changes are saved on this device and sync when you're back online.">
+              <Tooltip title={t("Offline. Changes are saved on this device and sync when you're back online.")}>
                 <Box
                   role="status"
                   tabIndex={0}
-                  onClick={() => toast("You're offline. Changes are saved on this device and will sync later.")}
+                  onClick={() => toast(t("You're offline. Changes are saved on this device and will sync later."))}
                   sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
                   <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
-                    Offline
+                    {t('Offline')}
                   </Box>
                   <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                    Saved on this device
+                    {t('Saved on this device')}
                   </Box>
                 </Box>
               </Tooltip>
             )}
             {editors.length > 0 && (
-              <Tooltip title={`${editors.map((e) => e.display_name).join(', ')} ${editors.length > 1 ? 'are' : 'is'} editing with you. You see each other's typing as it happens.`}>
+              <Tooltip
+                title={tn(
+                  editors.length,
+                  "{names} is editing with you. You see each other's typing as it happens.",
+                  "{names} are editing with you. You see each other's typing as it happens.",
+                  { names: commas(editors.map((e) => e.display_name)) },
+                )}
+              >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, minWidth: 0 }} role="status">
                 <Box
                   component="span"
@@ -826,14 +863,16 @@ export default function Editor() {
                     '@keyframes live-pulse': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } },
                     '@media (prefers-reduced-motion: reduce)': { '&::before': { animation: 'none' } } }}
                 >
-                  <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>Live</Box>
+                  <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>{t('Live')}</Box>
                   <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
-                    Editing with {editors.length === 1 ? editors[0].display_name : editors.length === 2 ? `${editors[0].display_name} and ${editors[1].display_name}` : `${editors[0].display_name} and ${editors.length - 1} others`}
+                    {editors.length < 3
+                      ? t('Editing with {names}', { names: listOf(editors.map((e) => e.display_name)) })
+                      : tn(editors.length - 1, 'Editing with {name} and {n} other', 'Editing with {name} and {n} others', { name: editors[0].display_name })}
                   </Box>
                 </Box>
                 <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
                   {editors.map((e) => (
-                    <Avatar key={e.user_id} aria-label={`${e.display_name} is here`} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
+                    <Avatar key={e.user_id} aria-label={t('{name} is here', { name: e.display_name })} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
                       {initials(e.display_name)}
                     </Avatar>
                   ))}
@@ -842,16 +881,16 @@ export default function Editor() {
               </Tooltip>
             )}
             {canComment && (
-              <Tooltip title="Comments">
-                <IconButton color="inherit" aria-label={`Comments${note.comment_count ? `, ${note.comment_count}` : ''}`} onClick={openComments}>
+              <Tooltip title={t('Comments')}>
+                <IconButton color="inherit" aria-label={note.comment_count ? t('Comments, {n}', { n: num(note.comment_count) }) : t('Comments')} onClick={openComments}>
                   <Badge badgeContent={note.comment_count || 0} max={99} sx={{ '& .MuiBadge-badge': { bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
                     <ChatBubbleOutlineRounded />
                   </Badge>
                 </IconButton>
               </Tooltip>
             )}
-            <Tooltip title={note.pinned ? 'Unpin' : 'Pin'}>
-              <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? 'Unpin' : 'Pin'}>
+            <Tooltip title={note.pinned ? t('Unpin') : t('Pin')}>
+              <IconButton color="inherit" onClick={togglePin} aria-label={note.pinned ? t('Unpin') : t('Pin')}>
                 {note.pinned ? <PushPin sx={{ color: 'primary.main' }} /> : <PushPinOutlined />}
               </IconButton>
             </Tooltip>
@@ -861,7 +900,7 @@ export default function Editor() {
                 setMenuModules(note.locked || note.encrypted ? [] : noteMenuItems(user));
                 setMenuEl(e.currentTarget);
               }}
-              aria-label="More options"
+              aria-label={t('More options')}
             >
               <MoreVert />
             </IconButton>
@@ -891,22 +930,22 @@ export default function Editor() {
           {[
             [
               // Pin, colour, labels and reminder are each person's own, also on notes shared with them.
-              ['color', 'Colour', <PaletteOutlined key="i" />],
-              ['labels', 'Labels', <LabelOutlined key="i" />],
-              remindersOn && ['reminder', note.reminder_at ? 'Edit reminder' : 'Remind me', <AlarmOutlined key="i" />],
-              graphOn && !note.locked && ['graph', 'Show in graph', <HubOutlined key="i" />],
-              templatesOn && !note.is_template && ['template', 'Save as template', <DashboardCustomizeOutlined key="i" />],
+              ['color', t('Colour'), <PaletteOutlined key="i" />],
+              ['labels', t('Labels'), <LabelOutlined key="i" />],
+              remindersOn && ['reminder', note.reminder_at ? t('Edit reminder') : t('Remind me'), <AlarmOutlined key="i" />],
+              graphOn && !note.locked && ['graph', t('Show in graph'), <HubOutlined key="i" />],
+              templatesOn && !note.is_template && ['template', t('Save as template'), <DashboardCustomizeOutlined key="i" />],
             ],
-            [!note.locked && ['people', 'Share', <ShareOutlined key="i" />]],
+            [!note.locked && ['people', t('Share'), <ShareOutlined key="i" />]],
             menuModules.map((m) => [m.key, m.label, <CustomIcon key="i" info={m.info} fallback={ExtensionOutlined} />, m]),
-            [!readOnly && !tooBig && !checklistMode && ['source', rich ? 'Edit Markdown source' : 'Rich text editing', rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
+            [!readOnly && !tooBig && !checklistMode && ['source', rich ? t('Edit Markdown source') : t('Rich text editing'), rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
             [
-              !readOnly && !note.locked && ['history', 'Version history', <HistoryOutlined key="i" />],
-              isOwner && (lockOn || note.locked) && ['lock', note.locked ? 'Remove lock' : 'Lock note', note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
+              !readOnly && !note.locked && ['history', t('Version history'), <HistoryOutlined key="i" />],
+              isOwner && (lockOn || note.locked) && ['lock', note.locked ? t('Remove lock') : t('Lock note'), note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
             ],
             [
-              !note.is_template && ['archive', note.archived ? 'Unarchive' : 'Archive', note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
-              isOwner && ['delete', 'Move to trash', <DeleteOutline key="i" />],
+              !note.is_template && ['archive', note.archived ? t('Unarchive') : t('Archive'), note.archived ? <UnarchiveOutlined key="i" /> : <ArchiveOutlined key="i" />],
+              isOwner && ['delete', t('Move to trash'), <DeleteOutline key="i" />],
             ],
           ]
             .map((g) => g.filter(Boolean))
@@ -941,7 +980,7 @@ export default function Editor() {
               {label}
               {module && !online && (
                 <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', pl: 2 }}>
-                  Needs internet
+                  {t('Needs internet')}
                 </Typography>
               )}
             </MenuItem>
@@ -951,11 +990,11 @@ export default function Editor() {
         <Box sx={{ flex: 1, width: '100%', maxWidth: 860, mx: 'auto', px: 2.5, pt: 2, pb: readOnly ? 4 : 10 }}>
           {(note.tags?.length > 0 || (remindersOn && note.reminder_at) || note.share_id || note.is_template || !isOwner || note.locked || note.created_by_app) && (
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
-              {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label="Template" />}
-              {note.locked && <Chip size="small" icon={<LockOutlined />} label="Locked" variant="outlined" />}
-              {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={`Added by ${note.created_by_app}`} />}
+              {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label={t('Template')} />}
+              {note.locked && <Chip size="small" icon={<LockOutlined />} label={t('Locked')} variant="outlined" />}
+              {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={t('Added by {name}', { name: note.created_by_app })} />}
               {!isOwner && (
-                <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || 'Shared'}${readOnly ? ' · view only' : ''}`} variant="outlined" onClick={() => setDialog('people')} />
+                <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || t('Shared')}${readOnly ? ` · ${t('view only')}` : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
                 <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
@@ -970,35 +1009,37 @@ export default function Editor() {
                   onDelete={() => saveMeta({ reminder_at: null })}
                 />
               )}
-              {note.share_id && <Chip size="small" icon={<ShareOutlined />} label="Shared" variant="outlined" onClick={() => setDialog('share')} />}
+              {note.share_id && <Chip size="small" icon={<ShareOutlined />} label={t('Shared')} variant="outlined" onClick={() => setDialog('share')} />}
             </Stack>
           )}
           {note.sync_error && (
             <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
-              Not saved to your account: {note.sync_error.replace(/\.$/, '')}. Your changes are kept on this device and saving is tried again on every sync.
+              {t('Not saved to your account: {reason}. Your changes are kept on this device and saving is tried again on every sync.', {
+                reason: note.sync_error.replace(/[.。]$/, ''),
+              })}
             </Alert>
           )}
             <Stack spacing={1} key={rich ? 'rich' : 'markdown'} className={enter('anim-fade-in')}>
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
-                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" text={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
+                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
               ))}
               <InputBase
                 inputRef={titleRef}
                 fullWidth
-                placeholder="Title"
+                placeholder={t('Title')}
                 value={title}
                 inputComponent={GrowTextarea}
                 onChange={(e) => change({ title: e.target.value.replace(/\n/g, ' ') })}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (isEnter(e)) {
                     e.preventDefault(); // titles are one line: Enter moves on to the note
-                    (richEd() || textRef.current || document.querySelector('[aria-label="Checklist"] textarea'))?.focus();
+                    (richEd() || textRef.current || document.querySelector('[data-checklist] textarea'))?.focus();
                   }
                 }}
                 sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
                 readOnly={readOnly}
-                inputProps={{ 'aria-label': 'Title', enterKeyHint: 'next', minRows: 1 }}
+                inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1 }}
               />
               </Box>
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
@@ -1015,14 +1056,14 @@ export default function Editor() {
                     ref={richRef}
                     value={content}
                     onChange={(md) => change({ content: md }, true)}
-                    placeholder={readOnly ? '' : 'Start writing…'}
+                    placeholder={readOnly ? '' : t('Start writing…')}
                     readOnly={readOnly}
                     autoFocus={!!loc.state?.isNew}
                     context={richContext}
                     cursors={contentCursors}
                     flash={flash}
                     onFiles={uploadFiles}
-                    onKeyDown={onRichKey}
+                    onKeyDown={onSuggestKey}
                     onCaret={updateSuggestRich}
                     onReady={setRichEditor}
                   />
@@ -1031,18 +1072,13 @@ export default function Editor() {
               <MarkdownField
                 ref={textRef}
                 styled={mdStyling}
-                placeholder="Write in Markdown…"
+                placeholder={t('Write in Markdown…')}
                 value={content}
                 onChange={(e) => {
                   change({ content: e.target.value });
                   updateSuggest(e.target.value, e.target.selectionStart);
                 }}
-                onKeyDown={(e) => {
-                  if (suggest && suggestions.length && (e.key === 'Enter' || e.key === 'Tab')) {
-                    e.preventDefault();
-                    pickSuggestion(suggestions[0].title);
-                  } else if (suggest && e.key === 'Escape') setSuggest(null);
-                }}
+                onKeyDown={onSuggestKey}
                 onSelect={(e) => {
                   keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
                 }}
@@ -1062,7 +1098,7 @@ export default function Editor() {
                 cursors={contentCursors}
                 flash={flash}
                 autoFocus={!!loc.state?.isNew}
-                inputProps={{ 'aria-label': 'Note content', spellCheck: true }}
+                inputProps={{ 'aria-label': t('Note content'), spellCheck: true }}
               />
               )}
             </Stack>
@@ -1071,7 +1107,7 @@ export default function Editor() {
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
               <Typography variant="overline" color="text.secondary">
-                Linked from
+                {t('Linked from')}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
                 {backlinks.map((b) => (
@@ -1079,7 +1115,7 @@ export default function Editor() {
                     key={b.id}
                     icon={<Link />}
                     variant="outlined"
-                    label={b.title || 'Untitled'}
+                    label={b.title || t('Untitled')}
                     onClick={async () => {
                       await flush();
                       motionNav.go(`/note/${b.id}${pane ? location.search : ''}`, pane ? 'pane-switch' : 'forward', { state: { note: b } });
@@ -1153,7 +1189,7 @@ export default function Editor() {
           doc.discard();
           const { deleteNoteLocal } = await import('../db');
           await deleteNoteLocal(id);
-          toast('You left the note');
+          toast(t('You left the note'));
           nav('/', { replace: true });
         }}
       />
@@ -1170,7 +1206,7 @@ export default function Editor() {
       </MountOnOpen>
       <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
         <LockGate
-          title={`Enter your ${lockWord(user)} to lock this note`}
+          title={lockKind(user) === 'passphrase' ? t('Enter your passphrase to lock this note') : t('Enter your PIN to lock this note')}
           onUnlock={() => {
             setDialog(null);
             setUnlocked(true);
@@ -1179,7 +1215,7 @@ export default function Editor() {
         />
         <DialogActions>
           <Button color="inherit" onClick={() => setDialog(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1218,20 +1254,15 @@ export default function Editor() {
       </MountOnOpen>
 
       <Dialog open={!!lockWarning} onClose={() => setLockWarning(null)} maxWidth="xs">
-        <DialogTitle>Lock this shared note?</DialogTitle>
+        <DialogTitle>{t('Lock this shared note?')}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {(() => {
-              const w = lockWarning || {};
-              const who = w.names?.length ? (w.names.length > 1 ? `${w.names.slice(0, -1).join(', ')} and ${w.names.at(-1)}` : w.names[0]) : w.count ? `the ${w.count} ${w.count > 1 ? 'people' : 'person'} it's shared with` : '';
-              const parts = [who, w.link && 'the public link'].filter(Boolean).join(' and ');
-              return `Locking removes ${parts}. Only you will be able to open it, and its version history is cleared.`;
-            })()}
+            {sentences(lockWarning && lockEnds(lockWarning), t('Only you will be able to open it, and its version history is cleared.'))}
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setLockWarning(null)} color="inherit">
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="contained"
@@ -1241,21 +1272,21 @@ export default function Editor() {
               toggleLock();
             }}
           >
-            Lock note
+            {t('Lock note')}
           </Button>
         </DialogActions>
       </Dialog>
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
-        <DialogTitle>Move this note to trash?</DialogTitle>
+        <DialogTitle>{t('Move this note to trash?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">You can restore it from Trash for 30 days.</Typography>
+          <Typography color="text.secondary">{t('You can restore it from Trash for 30 days.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)} color="inherit">
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button onClick={doDelete} variant="contained">
-            Move to trash
+            {t('Move to trash')}
           </Button>
         </DialogActions>
       </Dialog>

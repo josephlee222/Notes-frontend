@@ -1,11 +1,12 @@
 import { ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { msg, t } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 
 const POLICIES = [
-  { id: 'off', label: 'Off', help: 'Hidden for everyone. Nobody can turn it on.' },
-  { id: 'available', label: 'Available', help: 'Off until each person turns it on in Settings › Features.' },
-  { id: 'default_on', label: 'On', help: 'On for everyone. Each person can turn it off.' },
-  { id: 'always_on', label: 'Always on', help: 'On for everyone. Nobody can turn it off.' },
+  { id: 'off', label: msg('Off'), help: msg('Hidden for everyone. Nobody can turn it on.') },
+  { id: 'available', label: msg('Available'), help: msg('Off until each person turns it on in Settings › Features.') },
+  { id: 'default_on', label: msg('On'), help: msg('On for everyone. Each person can turn it off.') },
+  { id: 'always_on', label: msg('Always on'), help: msg('On for everyone. Nobody can turn it off.') },
 ];
 
 const groupSx = {
@@ -33,15 +34,15 @@ export default function PolicyPicker({ policy, name, disabled, onChange }) {
   const current = POLICIES.find((p) => p.id === policy) || POLICIES[2];
   return (
     <>
-      <ToggleButtonGroup exclusive size="small" fullWidth value={policy} disabled={disabled} onChange={(_, v) => onChange(v)} aria-label={`${name} for everyone`} sx={groupSx}>
+      <ToggleButtonGroup exclusive size="small" fullWidth value={policy} disabled={disabled} onChange={(_, v) => onChange(v)} aria-label={t('{name} for everyone', { name })} sx={groupSx}>
         {POLICIES.map((p) => (
           <ToggleButton key={p.id} value={p.id}>
-            {p.label}
+            {t(p.label)}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
-        {current.help}
+        {t(current.help)}
       </Typography>
     </>
   );

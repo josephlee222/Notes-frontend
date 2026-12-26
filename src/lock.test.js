@@ -10,7 +10,7 @@ vi.mock('./session', () => ({ onSignOut: () => {} }));
 let saved = null;
 vi.mock('./api', () => ({ Api: { updateMe: async ({ lock }) => ((saved = lock), { user: { lock } }) } }));
 
-const { checkSecret, lockKind, lockWord, setPin, unlockWithPin, relock, isUnlocked, PASSPHRASE_MIN } = await import('./lock');
+const { checkSecret, lockKind, setPin, unlockWithPin, relock, isUnlocked, PASSPHRASE_MIN } = await import('./lock');
 
 describe('checkSecret', () => {
   it('PINs are 4 to 8 digits', () => {
@@ -31,7 +31,6 @@ describe('passphrase lock', () => {
     const user = await setPin({}, 'correct horse battery', 'passphrase');
     expect(saved.kind).toBe('passphrase');
     expect(lockKind(user)).toBe('passphrase');
-    expect(lockWord(user)).toBe('passphrase');
     relock();
     expect(await unlockWithPin(user, 'wrong horse battery')).toBeNull();
     expect(isUnlocked()).toBe(false);

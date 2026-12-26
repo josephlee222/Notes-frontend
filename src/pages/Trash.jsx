@@ -9,6 +9,7 @@ import Close from '@mui/icons-material/Close';
 import SelectAll from '@mui/icons-material/SelectAll';
 import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
+import { t, tn, txn } from '../i18n';
 import { purgeNote, restoreNote } from '../notes';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
@@ -66,20 +67,20 @@ export default function Trash() {
     const ids = [...selected];
     clearSel();
     for (const id of ids) await restoreNote(id);
-    toast(ids.length > 1 ? `${ids.length} notes restored` : 'Note restored');
+    toast(tn(ids.length, 'Note restored', '{n} notes restored'));
   };
   const purge = async () => {
     const targets = confirm === 'all' ? (notes || []).map((n) => n.id) : [...selected];
     setConfirm(null);
     clearSel();
     for (const id of targets) await purgeNote(id);
-    toast(confirm === 'all' ? 'Trash emptied' : targets.length > 1 ? `${targets.length} notes deleted forever` : 'Deleted forever');
+    toast(confirm === 'all' ? t('Trash emptied') : tn(targets.length, 'Deleted forever', '{n} notes deleted forever'));
   };
 
   const menuButton = (
     <>
-      <Tooltip title="More">
-        <IconButton aria-label="Trash options" onClick={(e) => setMenuEl(e.currentTarget)} disabled={!notes?.length}>
+      <Tooltip title={t('More')}>
+        <IconButton aria-label={t('Trash options')} onClick={(e) => setMenuEl(e.currentTarget)} disabled={!notes?.length}>
           <MoreVert />
         </IconButton>
       </Tooltip>
@@ -93,7 +94,7 @@ export default function Trash() {
           <ListItemIcon>
             <SelectAll />
           </ListItemIcon>
-          Select all
+          {t('Select all')}
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -105,7 +106,7 @@ export default function Trash() {
           <ListItemIcon sx={{ color: 'inherit' }}>
             <DeleteSweepOutlined />
           </ListItemIcon>
-          Empty trash
+          {t('Empty trash')}
         </MenuItem>
       </Menu>
     </>
@@ -118,26 +119,29 @@ export default function Trash() {
           {selecting ? (
             <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
               <Toolbar>
-                <IconButton edge="start" color="inherit" aria-label="Clear selection" onClick={clearSel}>
+                <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={clearSel}>
                   <Close />
                 </IconButton>
                 <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-                  {selected.size}
-                  <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
-                    {' '}selected
-                  </Box>
+                  {txn(selected.size, '{n} <w>selected</w>', '{n} <w>selected</w>', {
+                    w: (c) => (
+                      <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
+                        {c}
+                      </Box>
+                    ),
+                  })}
                 </Typography>
-                <Tooltip title="Select all">
-                  <IconButton color="inherit" aria-label="Select all" onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
+                <Tooltip title={t('Select all')}>
+                  <IconButton color="inherit" aria-label={t('Select all')} onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
                     <SelectAll />
                   </IconButton>
                 </Tooltip>
                 {/* Words, not two similar bin icons. */}
                 <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={restore} sx={{ ml: 0.5, fontWeight: 600 }}>
-                  Restore
+                  {t('Restore')}
                 </Button>
                 <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm('selected')} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
-                  Delete forever
+                  {t('Delete forever')}
                 </Button>
               </Toolbar>
             </AppBar>
@@ -150,7 +154,7 @@ export default function Trash() {
               sortButton={menuButton}
               user={user}
               onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-              title={{ label: 'Trash', icon: <DeleteOutline />, view: true }}
+              title={{ label: t('Trash'), icon: <DeleteOutline />, view: true }}
               onClearTitle={() => navTransition('fade', () => nav('/'))}
             />
           )}
@@ -160,20 +164,20 @@ export default function Trash() {
       <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
         {notes?.length > 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1.5 }}>
-            Notes in trash are deleted forever after 30 days. Tap a note to select it.
+            {t('Notes in trash are deleted forever after 30 days. Tap a note to select it.')}
           </Typography>
         )}
         {!notes && <SkeletonGrid />}
         {notes?.length === 0 && (
           <Stack sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }} spacing={1}>
             <DeleteSweepOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6">Trash is empty</Typography>
-            <Typography variant="body2">Notes you delete stay here for 30 days.</Typography>
+            <Typography variant="h6">{t('Trash is empty')}</Typography>
+            <Typography variant="body2">{t('Notes you delete stay here for 30 days.')}</Typography>
           </Stack>
         )}
         {notes?.length > 0 && shown.length === 0 && (
           <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
-            No notes in trash match “{q}”
+            {t('No notes in trash match “{query}”', { query: q })}
           </Typography>
         )}
         <Box {...selectScope} sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
@@ -187,30 +191,27 @@ export default function Trash() {
                 selected={selected.has(n.id)}
                 onLongPress={() => setSelected((s) => (s.has(n.id) ? s : new Set(s).add(n.id)))}
                 onClick={() => toggle(n.id)}
-                caption={`${left} day${left === 1 ? '' : 's'} left`}
+                caption={tn(left, '{n} day left', '{n} days left')}
               />
             );
           })}
         </Box>
       </Box>
       <Dialog open={!!confirm} onClose={() => setConfirm(null)}>
-        <DialogTitle>{confirm === 'all' ? 'Empty trash?' : 'Delete forever?'}</DialogTitle>
+        <DialogTitle>{confirm === 'all' ? t('Empty trash?') : t('Delete forever?')}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             {confirm === 'all'
-              ? `All ${notes?.length} notes in trash`
-              : selected.size > 1
-                ? `These ${selected.size} notes`
-                : 'This note'}{' '}
-            will be permanently deleted. This can't be undone.
+              ? tn(notes?.length || 0, "The {n} note in trash will be permanently deleted. This can't be undone.", "All {n} notes in trash will be permanently deleted. This can't be undone.")
+              : tn(selected.size || 1, "This note will be permanently deleted. This can't be undone.", "These {n} notes will be permanently deleted. This can't be undone.")}
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setConfirm(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="contained" color="error" onClick={purge}>
-            Delete forever
+            {t('Delete forever')}
           </Button>
         </DialogActions>
       </Dialog>

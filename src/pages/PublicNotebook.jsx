@@ -15,8 +15,10 @@ import Markdown from '../components/Markdown';
 import PreviewLines from '../components/PreviewLines';
 import { getToken } from '../api';
 import { useLoad } from '../useReset';
+import { formatDate } from '../format';
+import { locale, num, t, tn, tx } from '../i18n';
 
-const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const fmtDate = (s) => (s ? formatDate(new Date(s), { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const leaf = (label) => (label || '').split('/').pop();
 
 // Chapters: a published label's nested labels (travel/Japan 2027, travel/Japan 2027/Tokyo) become
@@ -53,7 +55,7 @@ function buildChapters(notes, label) {
   }
   return root;
 }
-const kids = (node) => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+const kids = (node) => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: 'base' }));
 const countOf = (node) => node.notes.length + kids(node).reduce((a, c) => a + countOf(c), 0);
 const findChapter = (node, key) => {
   if (node.key === key) return node;
@@ -63,7 +65,7 @@ const findChapter = (node, key) => {
   }
   return null;
 };
-const anchor = (key) => 'c-' + key.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+const anchor = (key) => 'c-' + key.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase();
 const chapterLink = (username, slug, key) => `/u/${username}/${slug}${key ? `?chapter=${encodeURIComponent(key)}` : ''}`;
 
 // Keeps the page's description and Open Graph tags in step for browsers and apps that run scripts
@@ -88,7 +90,7 @@ function setMeta(title, description) {
 function usePublic(fn, deps) {
   const { data = null, error, cause } = useLoad(true, fn, deps, {
     keepData: false,
-    onError: (e) => (e.status === 404 ? "This page doesn't exist or isn't published any more." : e.status === 0 ? 'You are offline.' : e.message),
+    onError: (e) => (e.status === 404 ? t("This page doesn't exist or isn't published any more.") : e.status === 0 ? t('You are offline.') : e.message),
   });
   return { data: error ? null : data, error, missing: cause?.status === 404 };
 }
@@ -104,7 +106,7 @@ function Shell({ back, title, children, wide }) {
       <AppBar position={wide ? 'static' : 'sticky'} sx={{ pt: 'env(safe-area-inset-top)', flexShrink: 0 }}>
         <Toolbar>
           {back ? (
-            <IconButton edge="start" color="inherit" aria-label="Back" component={RouterLink} to={back} onClick={(e) => history.state?.idx > 0 && (e.preventDefault(), nav(-1))}>
+            <IconButton edge="start" color="inherit" aria-label={t('Back')} component={RouterLink} to={back} onClick={(e) => history.state?.idx > 0 && (e.preventDefault(), nav(-1))}>
               <ArrowBack />
             </IconButton>
           ) : (
@@ -115,7 +117,7 @@ function Shell({ back, title, children, wide }) {
           </Typography>
           {/* Visitors are offered sign-in; people already signed in go back to their notes. */}
           <Button variant={signedIn ? 'contained' : 'text'} color={signedIn ? 'primary' : 'inherit'} size="small" href="/" sx={{ flexShrink: 0 }}>
-            {signedIn ? 'Open my notes' : 'Sign in'}
+            {signedIn ? t('Open my notes') : t('Sign in')}
           </Button>
         </Toolbar>
       </AppBar>
@@ -124,10 +126,13 @@ function Shell({ back, title, children, wide }) {
         {children}
       </Box>
       <Box component="footer" sx={{ textAlign: 'center', pb: 'calc(24px + env(safe-area-inset-bottom))', typography: 'caption', color: 'text.secondary' }}>
-        Made with{' '}
-        <Box component="a" href="/" sx={{ color: 'inherit', fontWeight: 600 }}>
-          Cloud Notepad
-        </Box>
+        {tx('Made with {app}', {
+          app: (
+            <Box component="a" href="/" sx={{ color: 'inherit', fontWeight: 600 }}>
+              Cloud Notepad
+            </Box>
+          ),
+        })}
       </Box>
       </Box>
     </Box>
@@ -160,10 +165,10 @@ const byline = (user) => user?.display_name || `@${user?.username}`;
 function UserPage({ username }) {
   const { data, error } = usePublic(() => Api.publicUser(username), [username]);
   useEffect(() => {
-    if (data) setMeta(`${byline(data.user)} · Cloud Notepad`, `Public notebooks by ${byline(data.user)}`);
+    if (data) setMeta(`${byline(data.user)} · Cloud Notepad`, t('Public notebooks by {name}', { name: byline(data.user) }));
   }, [data]);
   return (
-    <Shell title={data ? byline(data.user) : 'Notebooks'}>
+    <Shell title={data ? byline(data.user) : t('Notebooks')}>
       {!data ? (
         <Status error={error} />
       ) : (
@@ -172,9 +177,9 @@ function UserPage({ username }) {
             {byline(data.user)}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>
-            Public notebooks
+            {t('Public notebooks')}
           </Typography>
-          {!data.notebooks?.length && <Typography color="text.secondary">No published notebooks yet.</Typography>}
+          {!data.notebooks?.length && <Typography color="text.secondary">{t('No published notebooks yet.')}</Typography>}
           <Stack spacing={1.5}>
             {(data.notebooks || []).map((nb) => (
               <Card key={nb.slug} variant="outlined">
@@ -196,7 +201,7 @@ function UserPage({ username }) {
                         </Typography>
                       )}
                       <Typography variant="caption" color="text.secondary">
-                        {nb.note_count} note{nb.note_count === 1 ? '' : 's'}
+                        {tn(nb.note_count, '{n} note', '{n} notes')}
                       </Typography>
                     </Box>
                   </CardContent>
@@ -218,7 +223,7 @@ function NoteCard({ n, to }) {
       <CardActionArea component={RouterLink} to={to} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
         <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.35 }}>
-            {n.title || 'Untitled'}
+            {n.title || t('Untitled')}
           </Typography>
           {n.preview != null ? (
             <Box sx={{ mt: 0.5 }}>
@@ -232,7 +237,7 @@ function NoteCard({ n, to }) {
             )
           )}
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 'auto', pt: 1 }}>
-            Updated {fmtDate(n.updated_at)}
+            {t('Updated {date}', { date: fmtDate(n.updated_at) })}
           </Typography>
         </CardContent>
       </CardActionArea>
@@ -265,7 +270,7 @@ function Section({ node, username, slug, top, base = 0 }) {
             {node.name}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
-            {countOf(node)} note{countOf(node) === 1 ? '' : 's'}
+            {tn(countOf(node), '{n} note', '{n} notes')}
           </Typography>
         </Box>
       )}
@@ -314,7 +319,7 @@ function Contents({ root, username, slug, active, colors, label }) {
             <Box component="span" aria-hidden sx={{ width: 8, height: 8, mt: '7px', borderRadius: '50%', flexShrink: 0, bgcolor: LABEL_COLORS[colors[`${label}/${node.path}`.toLowerCase()]] }} />
           )}
           <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{node.name}</Box>
-          <Box component="span" sx={{ opacity: 0.8 }}>{countOf(node)}</Box>
+          <Box component="span" sx={{ opacity: 0.8 }}>{num(countOf(node))}</Box>
         </Link>
         {node.children.size > 0 && (
           <Box component="ul" sx={{ m: 0, p: 0 }}>
@@ -325,12 +330,12 @@ function Contents({ root, username, slug, active, colors, label }) {
     );
   };
   return (
-    <Box component="nav" aria-label="Contents" sx={{ position: 'sticky', top: 24, maxHeight: 'calc(var(--app-h) - 112px - env(safe-area-inset-top))', overflowY: 'auto' }}>
+    <Box component="nav" aria-label={t('Contents')} sx={{ position: 'sticky', top: 24, maxHeight: 'calc(var(--app-h) - 112px - env(safe-area-inset-top))', overflowY: 'auto' }}>
       <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: 'block' }}>
-        Contents
+        {t('Contents')}
       </Typography>
       <Box component="ul" sx={{ m: 0, p: 0 }}>
-        {root.notes.length > 0 && item({ key: '__general', name: 'General', depth: 1, children: new Map(), notes: root.notes, path: '' })}
+        {root.notes.length > 0 && item({ key: '__general', name: t('General', { ctx: 'chapter' }), depth: 1, children: new Map(), notes: root.notes, path: '' })}
         {kids(root).map(item)}
       </Box>
     </Box>
@@ -394,7 +399,7 @@ function NotebookPage({ username, slug }) {
   const chaptered = !!root && root.children.size > 0;
   const [active, setActive] = useState('');
   useEffect(() => {
-    if (nb) setMeta(`${nb.title || leaf(nb.label)} · by ${byline(data.user)}`, nb.description || `${data.notes.length} notes`);
+    if (nb) setMeta(t('{title} · by {name}', { title: nb.title || leaf(nb.label), name: byline(data.user) }), nb.description || tn(data.notes.length, '{n} note', '{n} notes'));
   }, [nb, data]);
   // Wide screens show every chapter and jump to the one in the address; phones show just that chapter.
   useEffect(() => {
@@ -431,11 +436,11 @@ function NotebookPage({ username, slug }) {
   const top = chaptered && chapter ? chapter.split('/')[0] : '';
   const topNode = top ? root.children.get(top) : null;
   const pick = (key) => setParams(key ? { chapter: key } : {}, { replace: true });
-  const title = nb ? nb.title || leaf(nb.label) : 'Notebook';
+  const title = nb ? nb.title || leaf(nb.label) : t('Notebook');
   return (
     <Shell back={`/u/${username}`} title={title} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} missing={missing} links={[[`/u/${username}`, `See other notebooks by @${username}`]]} />
+        <Status error={error} missing={missing} links={[[`/u/${username}`, t('See other notebooks by @{name}', { name: username })]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
           {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} colors={data.label_colors} label={nb.label} />}
@@ -444,26 +449,28 @@ function NotebookPage({ username, slug }) {
               {title}
             </Typography>
             <Typography color="text.secondary" sx={{ mb: nb.description ? 1 : 3 }}>
-              By <RouterLink to={`/u/${username}`} style={{ color: 'inherit' }}>{byline(data.user)}</RouterLink> · {data.notes.length} note{data.notes.length === 1 ? '' : 's'}
-              {chaptered ? ` in ${root.children.size} chapter${root.children.size === 1 ? '' : 's'}` : ''}
+              {tx('By {name}', { name: <RouterLink to={`/u/${username}`} style={{ color: 'inherit' }}>{byline(data.user)}</RouterLink> })} ·{' '}
+              {chaptered
+                ? tn(data.notes.length, '{n} note in {chapters}', '{n} notes in {chapters}', { chapters: tn(root.children.size, '{n} chapter', '{n} chapters') })
+                : tn(data.notes.length, '{n} note', '{n} notes')}
             </Typography>
             {nb.description && <Typography sx={{ mb: 3, whiteSpace: 'pre-wrap' }}>{nb.description}</Typography>}
-            {!data.notes.length && <Typography color="text.secondary">This notebook has no notes yet.</Typography>}
+            {!data.notes.length && <Typography color="text.secondary">{t('This notebook has no notes yet.')}</Typography>}
 
             {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
             {chaptered && !wide && (
-              <Box role="group" aria-label="Chapters" sx={{ mx: { xs: -2, sm: -3 }, mb: 2 }}>
+              <Box role="group" aria-label={t('Chapters')} sx={{ mx: { xs: -2, sm: -3 }, mb: 2 }}>
                 <ChipRow>
-                  <ChapterChip label={`All · ${data.notes.length}`} on={!chapter} onClick={() => pick('')} />
-                  {root.notes.length > 0 && <ChapterChip label={`General · ${root.notes.length}`} on={chapter === '__general'} onClick={() => pick('__general')} />}
+                  <ChapterChip label={`${t('All')} · ${num(data.notes.length)}`} on={!chapter} onClick={() => pick('')} />
+                  {root.notes.length > 0 && <ChapterChip label={`${t('General', { ctx: 'chapter' })} · ${num(root.notes.length)}`} on={chapter === '__general'} onClick={() => pick('__general')} />}
                   {kids(root).map((c) => (
-                    <ChapterChip key={c.key} label={`${c.name} · ${countOf(c)}`} on={top === c.key} onClick={() => pick(c.key)} />
+                    <ChapterChip key={c.key} label={`${c.name} · ${num(countOf(c))}`} on={top === c.key} onClick={() => pick(c.key)} />
                   ))}
                 </ChipRow>
                 {topNode && topNode.children.size > 0 && (
-                  <ChipRow small label={`Inside ${topNode.name}`}>
+                  <ChipRow small label={t('Inside {name}', { name: topNode.name })}>
                     {flatChapters(topNode).slice(1).map((c) => (
-                      <ChapterChip key={c.key} small label={`${c.path.split('/').slice(1).join(' › ')} · ${countOf(c)}`} on={chapter === c.key} onClick={() => pick(chapter === c.key ? topNode.key : c.key)} />
+                      <ChapterChip key={c.key} small label={`${c.path.split('/').slice(1).join(' › ')} · ${num(countOf(c))}`} on={chapter === c.key} onClick={() => pick(chapter === c.key ? topNode.key : c.key)} />
                     ))}
                   </ChipRow>
                 )}
@@ -489,7 +496,7 @@ function NotebookPage({ username, slug }) {
                 {root.notes.length > 0 && (
                   <Box component="section" id="c-general" aria-labelledby="c-general-h" sx={{ scrollMarginTop: { xs: 80, md: 16 } }}>
                     <Typography id="c-general-h" variant="h5" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
-                      General
+                      {t('General', { ctx: 'chapter' })}
                     </Typography>
                     <Box sx={cardGrid}>
                       {root.notes.map((n) => (
@@ -519,7 +526,7 @@ function NotePage({ username, slug, noteId }) {
   const { data: list } = usePublic(() => Api.publicNotebook(username, slug), [username, slug]);
   const note = data?.note;
   useEffect(() => {
-    if (note) setMeta(note.title || 'Untitled', (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
+    if (note) setMeta(note.title || t('Untitled'), (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
     (document.getElementById('pub-scroll') || window).scrollTo(0, 0);
   }, [note, data]);
   const find = (t) => (list?.notes || []).find((n) => n.id === t || (n.title || '').trim().toLowerCase() === t.trim().toLowerCase());
@@ -541,7 +548,7 @@ function NotePage({ username, slug, noteId }) {
   const [prev, next] = useMemo(() => {
     if (!root || !note) return [null, null];
     const order = [
-      ...root.notes.map((n) => ({ n, ch: { key: '', name: 'General' } })),
+      ...root.notes.map((n) => ({ n, ch: { key: '', name: t('General', { ctx: 'chapter' }) } })),
       ...flatChapters(root)
         .slice(1)
         .flatMap((c) => c.notes.map((n) => ({ n, ch: c }))),
@@ -555,14 +562,14 @@ function NotePage({ username, slug, noteId }) {
   const nbTitle = data ? data.notebook.title || leaf(data.notebook.label) : '';
   const here = crumbs.length ? crumbs[crumbs.length - 1] : null;
   return (
-    <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : 'Note'} wide={chaptered && wide}>
+    <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : t('Note')} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} missing={missing} links={[[`/u/${username}/${slug}`, 'Open the notebook'], [`/u/${username}`, `Other notebooks by @${username}`]]} />
+        <Status error={error} missing={missing} links={[[`/u/${username}/${slug}`, t('Open the notebook')], [`/u/${username}`, t('Other notebooks by @{name}', { name: username })]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
         {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} colors={list?.label_colors || data?.label_colors} label={list?.notebook.label} />}
         <Box component="article" sx={{ minWidth: 0, maxWidth: 760 }}>
-          <Breadcrumbs aria-label="Breadcrumb" sx={{ mb: 1, typography: 'body2', '& .MuiBreadcrumbs-ol': { rowGap: 0.25 } }}>
+          <Breadcrumbs aria-label={t('Breadcrumb')} sx={{ mb: 1, typography: 'body2', '& .MuiBreadcrumbs-ol': { rowGap: 0.25 } }}>
             <Link component={RouterLink} to={`/u/${username}/${slug}`} color="inherit" underline="hover">
               {nbTitle}
             </Link>
@@ -573,10 +580,10 @@ function NotePage({ username, slug, noteId }) {
             ))}
           </Breadcrumbs>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-            {note.title || 'Untitled'}
+            {note.title || t('Untitled')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
-            By {byline(data.user)} · Updated {fmtDate(note.updated_at)}
+            {t('By {name}', { name: byline(data.user) })} · {t('Updated {date}', { date: fmtDate(note.updated_at) })}
           </Typography>
           {/* A note's own headings stay smaller than its title. */}
           <Box sx={{ '&& h1': { fontSize: '1.5rem' }, '&& h2': { fontSize: '1.3rem' }, '&& h3': { fontSize: '1.15rem' } }}>
@@ -592,14 +599,14 @@ function NotePage({ username, slug, noteId }) {
           </Markdown>
           </Box>
           {(prev || next) && (
-            <Box component="nav" aria-label={here ? `More in ${here.name}` : 'More notes'} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 5 }}>
+            <Box component="nav" aria-label={here ? t('More in {name}', { name: here.name }) : t('More notes')} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 5 }}>
               {prev ? (
                 <Card variant="outlined">
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${prev.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-start' }}>
                     <ChevronLeft color="action" />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">{prev.chapter ? `Previous chapter · ${prev.chapter}` : 'Previous'}</Typography>
-                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{prev.title || 'Untitled'}</Typography>
+                      <Typography variant="caption" color="text.secondary">{prev.chapter ? t('Previous chapter · {name}', { name: prev.chapter }) : t('Previous')}</Typography>
+                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{prev.title || t('Untitled')}</Typography>
                     </Box>
                   </CardActionArea>
                 </Card>
@@ -610,8 +617,8 @@ function NotePage({ username, slug, noteId }) {
                 <Card variant="outlined">
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${next.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-end', textAlign: 'right' }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">{next.chapter ? `Next chapter · ${next.chapter}` : 'Next'}</Typography>
-                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.title || 'Untitled'}</Typography>
+                      <Typography variant="caption" color="text.secondary">{next.chapter ? t('Next chapter · {name}', { name: next.chapter }) : t('Next')}</Typography>
+                      <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.title || t('Untitled')}</Typography>
                     </Box>
                     <ChevronRight color="action" />
                   </CardActionArea>
@@ -620,7 +627,7 @@ function NotePage({ username, slug, noteId }) {
             </Box>
           )}
           <Button component={RouterLink} to={chapterLink(username, slug, here?.key || '')} startIcon={<MenuBookOutlined />} color="inherit" sx={{ mt: 3, color: 'text.secondary' }}>
-            More in {here ? here.name : nbTitle}
+            {t('More in {name}', { name: here ? here.name : nbTitle })}
           </Button>
         </Box>
         </Box>

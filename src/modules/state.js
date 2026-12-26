@@ -3,6 +3,7 @@
 // [{ id, enabled, locked, reason }]. A module the server doesn't list is part of the app for everyone,
 // so an older server, or a module that can't be switched yet, keeps working as before.
 import { MODULES } from './index';
+import { t } from '../i18n';
 
 const BY_ID = Object.fromEntries(MODULES.map((m) => [m.id, m]));
 
@@ -66,11 +67,12 @@ export function applySwitch(list, id, on) {
 /** A short reason for showing a module as off or locked, or null. */
 export function reasonText(state) {
   if (!state?.reason) return null;
-  if (state.reason === 'admin_off') return 'Turned off by your admin';
-  if (state.reason === 'admin_on') return 'Always on, set by your admin';
+  if (state.reason === 'admin_off') return t('Turned off by your admin');
+  if (state.reason === 'admin_on') return t('Always on, set by your admin');
   if (state.reason.startsWith('requires:')) {
     const dep = state.reason.slice(9);
-    return `Needs ${moduleManifest(dep)?.name || dep}`;
+    const m = moduleManifest(dep);
+    return t('Needs {name}', { name: m ? t(m.name) : dep });
   }
   return null;
 }

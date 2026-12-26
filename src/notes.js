@@ -1,6 +1,7 @@
 import * as db from './db';
 import { encryptNote, getDek } from './lock';
 import { emitNotesChanged, scheduleSync } from './sync';
+import { locale } from './i18n';
 
 const now = () => new Date().toISOString();
 
@@ -74,10 +75,12 @@ const LISTS = {
     visible(all)
       .filter((n) => n.deleted)
       .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at)),
-  templates: (all) =>
-    visible(all)
+  templates: (all) => {
+    const lang = locale();
+    return visible(all)
       .filter((n) => !n.deleted && n.is_template)
-      .sort((a, b) => (a.title || '').localeCompare(b.title || '')),
+      .sort((a, b) => (a.title || '').localeCompare(b.title || '', lang));
+  },
 };
 
 export const listNotes = () => db.derived('notes', LISTS.notes);
@@ -88,6 +91,8 @@ export const listNow = (kind) => db.derivedNow(kind, LISTS[kind]);
 
 // Labels are case-insensitive and can nest with "/" (e.g. "Work/Projects").
 export const labelKey = (t) => (t || '').trim().toLowerCase();
+/** A label as typed: Japanese and Chinese keyboards write ／ for the / that nests one label in another. */
+export const typedLabel = (text) => text.replaceAll('／', '/');
 
 export function addLabel(tags, label) {
   const l = (label || '').trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
@@ -137,7 +142,8 @@ export function collectLabels(notes) {
   };
   for (const n of notes || []) for (const t of dedupeLabels(n.tags)) touch(t, 1);
   for (const t of getExtraLabels()) touch(t, 0);
-  const tags = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  const lang = locale();
+  const tags = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, lang, { sensitivity: 'base' }));
   return { tags };
 }
 
