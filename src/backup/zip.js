@@ -1,5 +1,5 @@
-// Zip files, written and read piece by piece. What goes into one stays a list of Blobs, which browsers can keep on disk,
-// and of one that is read only its table of contents and the file being used are in memory. So a phone can export or
+// Zip files, written and read piece by piece. Files that go into one stay Blobs, which browsers can keep on disk, and of
+// one that is read only its table of contents and the file being used are in memory. So a phone can export or
 // import notes with hundreds of pictures. Texts and pictures are stored as they are: pictures don't get smaller, and
 // the texts of all notes together are about as large as one photo.
 
@@ -46,13 +46,13 @@ export function newZip() {
   return {
     fits: (bytes) => size + listed + bytes + 2000 < ZIP_MAX && list.length < 65000,
     async add(name, content, date) {
-      const data = typeof content === 'string' ? new Blob([content]) : content;
+      const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : new Uint8Array(await content.arrayBuffer());
       const label = new TextEncoder().encode(name);
       // Version 2.0, flags, stored as it is, date, checksum, size in the zip and out of it, length of the name.
-      const about = [[2, 20], [2, UTF8], [2, 0], [2, dosTime(date)], [2, dosDate(date)], [4, crc32(new Uint8Array(await data.arrayBuffer()))], [4, data.size], [4, data.size], [2, label.length], [2, 0]];
-      parts.push(record([4, LOCAL], ...about), label, data);
+      const about = [[2, 20], [2, UTF8], [2, 0], [2, dosTime(date)], [2, dosDate(date)], [4, crc32(bytes)], [4, bytes.length], [4, bytes.length], [2, label.length], [2, 0]];
+      parts.push(record([4, LOCAL], ...about), label, typeof content === 'string' ? bytes : content);
       list.push(record([4, CENTRAL], [2, 20], ...about, [2, 0], [2, 0], [2, 0], [4, 0], [4, size]), label);
-      size += 30 + label.length + data.size;
+      size += 30 + label.length + bytes.length;
       listed += 46 + label.length;
     },
     blob() {
@@ -71,7 +71,8 @@ async function contents(file) {
   const tail = await bytesOf(file.slice(Math.max(0, file.size - 65557)));
   const from = file.size - tail.byteLength;
   let i = tail.byteLength - 22;
-  while (i >= 0 && tail.getUint32(i, true) !== END) i--;
+  // (The comment after it can hold anything, but it ends with the file.)
+  while (i >= 0 && (tail.getUint32(i, true) !== END || i + 22 + tail.getUint16(i + 20, true) > tail.byteLength)) i--;
   if (i < 0) throw new Error('Not a zip file');
   // A large one (zip64) has a second record with longer numbers, and before this one where that is.
   if (i >= 20 && tail.getUint32(i - 20, true) === 0x07064b50) {
@@ -93,22 +94,44 @@ function extras(view, at, length) {
   return out;
 }
 
+// Reads bytes of a file: read(from, to). A browser takes a millisecond or more to answer, however little it is asked for,
+// so small pieces come from a larger one that holds their neighbours too.
+const CHUNK = 1 << 20;
+function reader(file) {
+  let [start, chunk] = [0, null];
+  return async (from, to) => {
+    if (to - from > CHUNK / 4) return new Uint8Array(await file.slice(from, to).arrayBuffer());
+    if (!chunk || from < start || to > start + CHUNK) [start, chunk] = [from, file.slice(from, from + CHUNK).arrayBuffer()];
+    const at = from - start;
+    return new Uint8Array(await chunk).subarray(at, at + to - from);
+  };
+}
+
+async function unpack(data) {
+  const { readable, writable } = new DecompressionStream('deflate-raw');
+  const to = writable.getWriter();
+  Promise.all([to.write(data), to.close()]).catch(() => {}); // (told by the reading end)
+  return new Uint8Array(await new Response(readable).arrayBuffer());
+}
+
 const strict = new TextDecoder('utf-8', { fatal: true });
 
-/** The files in a zip file: [{ name, size, date, blob() }]. decodeNames(bytes): the text of names that aren't marked as
- *  UTF-8, all of them in one go, a line each. Reading one rejects when it is damaged, has a password or is packed in a
- *  way browsers can't unpack. */
+/** The files in a zip file: [{ name, size, date, bytes() }], with `damaged` when its table of contents breaks off and
+ *  there should be more. decodeNames(bytes): the text of names that aren't marked as UTF-8, all of them in one go, a line
+ *  each. Reading one rejects when it is damaged, has a password or is packed in a way browsers can't unpack. */
 export async function readZip(file, decodeNames) {
   const { at, size, count, start } = await contents(file);
   const view = await bytesOf(file.slice(start + at, start + at + size));
   const raw = new Uint8Array(view.buffer);
+  const read = reader(file);
   const entries = [];
   const unmarked = [];
-  for (let p = 0; entries.length < count && p + 46 <= view.byteLength && view.getUint32(p, true) === CENTRAL; ) {
+  for (let p = 0; p + 46 <= view.byteLength && view.getUint32(p, true) === CENTRAL; ) {
     const [flags, method, time, date] = [8, 10, 12, 14].map((o) => view.getUint16(p + o, true));
     const [nameLength, extraLength, commentLength] = [28, 30, 32].map((o) => view.getUint16(p + o, true));
     const nameAt = p + 46;
     const label = raw.subarray(nameAt, nameAt + nameLength);
+    const sum = view.getUint32(p + 16, true);
     const extra = extras(view, nameAt + nameLength, extraLength);
     // Numbers that didn't fit are in the zip64 field, in this order.
     const wide = extra.get(1);
@@ -124,13 +147,13 @@ export async function readZip(file, decodeNames) {
       name: '',
       size: unpacked,
       date: readDate(date, time),
-      async blob() {
+      async bytes() {
         if (flags & 1 || (method !== 0 && method !== 8)) throw new Error('Cannot be unpacked');
-        const head = await bytesOf(file.slice(start + offset, start + offset + 30));
-        const from = start + offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
-        const data = file.slice(from, from + packed);
-        const out = method ? await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : data;
-        if (out.size !== unpacked) throw new Error('Damaged');
+        const head = await read(start + offset, start + offset + 30);
+        const from = start + offset + 30 + head[26] + head[27] * 256 + head[28] + head[29] * 256; // (the name and extra fields)
+        const data = await read(from, from + packed);
+        const out = method ? await unpack(data) : data;
+        if (out.length !== unpacked || crc32(out) !== sum) throw new Error('Damaged');
         return out;
       },
     };
@@ -151,5 +174,8 @@ export async function readZip(file, decodeNames) {
     const names = decodeNames(lines).split('\n');
     unmarked.forEach(([entry], i) => (entry.name = names[i]));
   }
-  return entries.filter((e) => !/[\\/]$/.test(e.name)).map((e) => Object.assign(e, { name: e.name.replaceAll('\\', '/') }));
+  const files = entries.filter((e) => !/[\\/]$/.test(e.name));
+  // Paths from its own top: not C:\, / or ../
+  for (const e of files) e.name = e.name.split(/[\\/]/).filter((step) => !/^(\.{0,2}|[a-z]:)$/i.test(step)).join('/');
+  return Object.assign(files, { damaged: entries.length < count });
 }

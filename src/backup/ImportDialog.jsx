@@ -1,10 +1,10 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material';
 import { sentences, t, tn } from '../i18n';
 import { Morph } from '../motion';
 import { importNotes } from './importNotes';
 import { cancelJob, dropJob, isRunning, startJob, useJob, useWatchJob } from './job';
-import { LeftOut, LeftOutList, Progress } from './parts';
+import { LeftOut, LeftOutList, Progress, UnlockDialog } from './parts';
 import { failed, jobText, problems } from './summary';
 
 const FOLDERS = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
@@ -17,13 +17,19 @@ export default function ImportDialog({ open, onClose, said }) {
   const running = isRunning(job);
   const r = job?.result;
   useWatchJob(open);
+  const [asking, setAsking] = useState(null); // for the PIN: { done() }, with which the import goes on
+  const answer = () => {
+    asking?.done();
+    setAsking(null);
+  };
+  useEffect(() => () => asking?.done(), [asking]);
 
   const start = (e) => {
     const picked = [...e.target.files];
     e.target.value = '';
     if (!picked.length) return;
     dropJob();
-    startJob('import', (o) => importNotes(picked, o), said);
+    startJob('import', (o) => importNotes(picked, { ...o, unlock: () => new Promise((done) => setAsking({ done })) }), said);
   };
   const choose = (
     <>
@@ -60,7 +66,7 @@ export default function ImportDialog({ open, onClose, said }) {
       </>
     );
   } else if (r) {
-    const nothing = !r.notes && !r.files && !r.here && !r.closed && !r.error && !r.cancelled;
+    const nothing = !r.notes && !r.files && !r.here && !r.closed && !r.locked && !r.error && !r.cancelled;
     title = jobText(job);
     body = (
       <Stack spacing={2}>
@@ -79,6 +85,7 @@ export default function ImportDialog({ open, onClose, said }) {
           <LeftOutList>
             {r.here > 0 && <LeftOut>{tn(r.here, '{n} note was here already.', '{n} notes were here already.')}</LeftOut>}
             {r.closed > 0 && <LeftOut>{tn(r.closed, "{n} locked note is here already. It can't be compared until you unlock it, so it was left as it is.", "{n} locked notes are here already. They can't be compared until you unlock them, so they were left as they are.")}</LeftOut>}
+            {r.locked > 0 && <LeftOut>{sentences(tn(r.locked, '{n} locked note was left out.', '{n} locked notes were left out.'), t('Import the same files again later to add what is missing.'))}</LeftOut>}
             {r.opened > 0 && <LeftOut>{tn(r.opened, "{n} note was locked when it was exported. It isn't locked now.", "{n} notes were locked when they were exported. They aren't locked now.")}</LeftOut>}
             {r.noFile.length > 0 && (
               <LeftOut names={r.noFile}>
@@ -131,6 +138,7 @@ export default function ImportDialog({ open, onClose, said }) {
         )}
         {actions}
       </DialogActions>
+      <UnlockDialog open={!!asking} onClose={answer} onUnlock={answer} />
       <input ref={files} type="file" hidden multiple accept=".zip,.md,.markdown,.txt,.json,application/zip,text/markdown,text/plain,application/json" onChange={start} />
       <input ref={folder} type="file" hidden multiple webkitdirectory="" onChange={start} />
     </Dialog>

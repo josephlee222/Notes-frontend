@@ -6,13 +6,14 @@ import { Api, api } from '../api';
 import { MAX_UPLOAD_MB } from '../config';
 import { t } from '../i18n';
 import { getLabelPrefs, isPinned, LABEL_COLORS, setLabelPrefs } from '../labels';
-import { encryptNote, getDek } from '../lock';
+import { encryptNote, getDek, hasLock } from '../lock';
 import { readText } from '../lockedText';
 import { addLabel, allNotes, createNotes, labelKey, LABEL_MAX, LABELS_MAX, untouched, updateNote, writable } from '../notes';
 import { editedAt } from '../noteFields';
 import { accountChanged, sessionEpoch } from '../session';
 import { markdownFor } from '../uploads/queue';
-import { decodeText } from './decode';
+import { decodeNames, decodeText } from './decode';
+import { fetchFile } from './exportNotes';
 import { baseName, splitName } from './fileNames';
 import { besideKeep, fromKeep } from './keep';
 import { swapOthers, swapOwn, swapUploads } from './links';
@@ -22,12 +23,16 @@ import { readZip } from './zip';
 
 const NOTE_MAX = 2_000_000; // characters the server takes
 const NOTE_FILE = /\.(md|markdown|txt)$/i;
-const HIDDEN = /(^|\/)(\.[^/]*|__MACOSX|Thumbs\.db|desktop\.ini)(\/|$)/i;
+const ZIP = /\.zip$/i;
+// Folders and files that systems and apps keep for themselves. (A note can be called ".NET": its file is one.)
+const HIDDEN = /(^|\/)((\.[^/]*|__MACOSX)\/|\._|\.(?![^/]*\.(md|markdown|txt)$)|(Thumbs\.db|desktop\.ini)$)/i;
+const UPLOADED = /(^|\/)images\/[\da-f-]{36}\.\w+$/i;
 const BATCH = 50; // notes stored at a time
 const AT_ONCE = 3; // notes worked on at a time: most of the wait is for their pictures
 
 const PICTURE = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
 const SOUND = { webm: 'audio/webm', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' };
+const VIDEO = /V_(VP|AV1|MPEG|THEORA)/; // a video in a WebM file, which can also be a recording (Notes-backend app/uploads.py)
 
 const push = (map, key, value) => (map.get(key)?.push(value) ?? map.set(key, [value]));
 const folderOf = (path) => path.slice(0, path.lastIndexOf('/') + 1);
@@ -35,8 +40,9 @@ const lower = (s) => s.normalize('NFC').toLowerCase();
 
 // ---- What was picked ----
 
-/** One zip file, or all the other files together: its files, and what they are to each other. */
-function sourceOf(all, ownFiles = {}) {
+/** One zip file, or all the other files together: its files, and what they are to each other. info: what this app's
+ *  export says in the folder `root`. */
+function sourceOf(all, info, root) {
   const entries = all.filter((e) => !HIDDEN.test(e.name));
   const byPath = new Map(entries.map((e) => [lower(e.name), e]));
   const byBase = new Map([...entries].reverse().map((e) => [lower(baseName(e.name)), e]));
@@ -47,8 +53,10 @@ function sourceOf(all, ownFiles = {}) {
     vault: all.some((e) => /(^|\/)\.obsidian\//.test(e.name)),
     /** The files next to a note of an export of this app, by the paths its links have. */
     filesOf: (path) => own.get(folderOf(path)) || own.get(folderOf(path).replace(/[^/]+\/$/, '')) || new Map(),
+    /** Whether it is a file from a note, whatever its ending: in the web app's exports, and in the server's. */
+    isUpload: (path) => (info && folderOf(path) === `${root}files/`) || UPLOADED.test(path),
     /** Where an export says that a file was before. */
-    before: (entry) => ownFiles[entry.name.slice(entry.name.search(/files\/[^/]+$/))],
+    before: (entry) => info?.files?.[entry.name.slice(entry.name.search(/files\/[^/]+$/))],
     /** The file a link in the note at `path` leads to. nearest: Obsidian also finds it anywhere, by its name. */
     find(path, link, nearest) {
       const steps = [];
@@ -65,12 +73,28 @@ function sourceOf(all, ownFiles = {}) {
 
 const readInfo = async (entry) => {
   try {
-    const info = JSON.parse(await (await entry.blob()).text());
+    const info = JSON.parse(decodeText(await entry.bytes()));
     return info?.app === APP ? info : null;
   } catch {
     return null;
   }
 };
+
+// The files in a zip file. One that holds only other zip files stands for what is in those: Notion's exports are that way.
+async function unzip(file, report, inside = false) {
+  try {
+    const entries = await readZip(file, decodeNames);
+    if (entries.damaged) report.unreadable.push(file.name);
+    entries.forEach((e) => (e.name = e.name.normalize('NFC')));
+    if (inside || !entries.length || !entries.every((e) => ZIP.test(e.name))) return entries;
+    let all = [];
+    for (const e of entries) all = all.concat(await unzip(new File([await e.bytes()], e.name), report, true));
+    return all;
+  } catch {
+    report.unreadable.push(file.name);
+    return [];
+  }
+}
 
 async function open(files, report) {
   const sources = [];
@@ -78,24 +102,18 @@ async function open(files, report) {
   for (const f of files) {
     const name = (f.webkitRelativePath || f.name).normalize('NFC');
     // (A zip file in a folder belongs to one of the notes there.)
-    if (/\.zip$/i.test(name) && !f.webkitRelativePath) {
-      try {
-        const entries = await readZip(f, decodeText);
-        entries.forEach((e) => (e.name = e.name.normalize('NFC')));
-        sources.push(entries);
-      } catch {
-        report.unreadable.push(f.name);
-      }
-    } else loose.push({ name, size: f.size, date: new Date(f.lastModified), blob: async () => f });
+    if (ZIP.test(name) && !f.webkitRelativePath) sources.push(await unzip(f, report));
+    else loose.push({ name, size: f.size, date: new Date(f.lastModified), bytes: async () => new Uint8Array(await f.arrayBuffer()) });
   }
   if (loose.length) sources.push(loose);
   return Promise.all(
     sources.map(async (entries) => {
-      const at = entries.find((e) => baseName(e.name) === INFO);
+      // (The one at the top: a note can have a file of that name.)
+      const [at] = entries.filter((e) => baseName(e.name) === INFO).sort((a, b) => a.name.length - b.name.length);
       const info = at && (await readInfo(at));
       if (!info) return { ...sourceOf(entries), info };
       const root = folderOf(at.name);
-      return { ...sourceOf(entries.filter((e) => ![root + INFO, root + LEFT_OUT].includes(e.name)), info.files), info };
+      return { ...sourceOf(entries.filter((e) => ![root + INFO, root + LEFT_OUT].includes(e.name)), info, root), info };
     }),
   );
 }
@@ -104,16 +122,18 @@ async function open(files, report) {
 
 // The notes in a source: { path, id, note, text(swap) }. swap(entry) gives what an upload answered for a file, or null;
 // text() is the note's text with that in its links.
-async function notesIn(source, report) {
+async function notesIn(source, report, signal) {
   const read = [];
   for (const entry of source.entries) {
+    if (signal.aborted) break;
     const keep = /\.json$/i.test(entry.name);
-    if (!keep && !NOTE_FILE.test(entry.name)) continue;
-    if (besideKeep(entry.name) || (keep && entry.size > NOTE_MAX * 4)) continue;
+    const large = entry.size > NOTE_MAX * 4; // more than the longest note takes in any encoding
+    if (!(keep ? !large : NOTE_FILE.test(entry.name)) || source.isUpload(entry.name) || besideKeep(entry.name)) continue;
     entry.used = !keep;
     try {
-      const text = decodeText(new Uint8Array(await (await entry.blob()).arrayBuffer()));
-      if (keep) {
+      const text = large || decodeText(await entry.bytes());
+      if (large) report.tooLong.push(entry.name);
+      else if (keep) {
         const note = fromKeep(text);
         if (note) read.push({ entry, keep: note });
       } else if (text.includes('\0')) report.unreadable.push(entry.name);
@@ -148,7 +168,7 @@ async function notesIn(source, report) {
       out = swapUploads(out, (name) => (source.image(name) ? swap(source.image(name))?.url : null));
       return swapOthers(out, (link) => {
         const file = source.find(path, link, !ours);
-        return file && swap(file, !ours);
+        return file && swap(file);
       });
     };
     return [{ path, id, note, text }];
@@ -158,19 +178,20 @@ async function notesIn(source, report) {
 // ---- What is here already ----
 
 const textKey = (title, content) => `${(title || '').normalize('NFC')}\n${content || ''}`;
-async function notesHere() {
+// mask(text): with what its files are called instead of their addresses, as in the texts that take() gets.
+async function notesHere(mask) {
   const byId = new Map();
   const byText = new Map();
   for (const n of await allNotes()) {
     if (n.deleted || untouched(n)) continue;
     const text = await readText(n);
     byId.set(n.id, !!text);
-    if (text) push(byText, textKey(text.title, text.content), n);
+    if (text) push(byText, textKey(text.title, mask(text.content)), n);
   }
   return {
     /** A locked note that can't be compared now. */
     closed: (id) => byId.get(id) === false,
-    /** The note here with this title and one of these texts, preferably the one with this id. Each is found once: two
+    /** The note here with this title and one of these (masked) texts, preferably the one with this id. Each is found once: two
      *  notes that are the same are two notes. */
     take(id, title, contents) {
       for (const content of contents) {
@@ -187,17 +208,20 @@ async function notesHere() {
 async function uploader(report, signal) {
   const list = (navigator.onLine && (await api('/api/uploads').catch(() => null))?.images) || [];
   const mine = new Map(list.map((u) => [u.filename, u]));
-  const same = new Map(list.map((u) => [`${u.size} ${(u.original_name || '').normalize('NFC')}`, u]));
+  const like = (size, name) => `${size} ${(name || '').normalize('NFC')}`;
+  const alike = new Map(list.map((u) => [like(u.size, u.original_name), u]));
   const sent = new Map();
   let refused = null; // why no other file will get through either
-  const upload = async (entry, webm) => {
+  const upload = async (entry) => {
     const name = baseName(entry.name);
     const end = splitName(name)[1].slice(1).toLowerCase();
-    const media = PICTURE[end] || (end === 'webm' && !webm ? null : SOUND[end]);
     try {
       if (refused) throw refused;
       if (entry.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }));
-      const res = await Api.upload(new File([await entry.blob()], name, { type: media || '' }), media ? undefined : 'file', null, signal);
+      const data = await entry.bytes().catch(() => null);
+      if (!data) return void report.unreadable.push(entry.name);
+      const media = PICTURE[end] || (end === 'webm' && VIDEO.test(String.fromCharCode(...data.subarray(0, 4096))) ? null : SOUND[end]);
+      const res = await Api.upload(new File([data], name, { type: media || '' }), media ? undefined : 'file', null, signal);
       report.files++;
       return res;
     } catch (e) {
@@ -208,11 +232,26 @@ async function uploader(report, signal) {
       return null;
     }
   };
+  // Two files can have the same name and size: before a new note gets the one that is there, they are compared.
+  const there = async (entry) => {
+    const file = alike.get(like(entry.size, baseName(entry.name)));
+    if (!file) return null;
+    const a = new Uint8Array(await (await fetchFile(file.url, signal)).arrayBuffer());
+    const b = await entry.bytes();
+    return a.length === b.length && a.every((byte, i) => byte === b[i]) ? file : null;
+  };
+  const exported = (before) => mine.get(baseName(before || ''));
+  const masked = (file) => `<${like(file.size, file.original_name)}>`;
   return {
-    /** The file as it is on the server already: this account's, from where it was exported or an earlier import. */
-    known: (entry, before) => mine.get(baseName(before || '')) || same.get(`${entry.size} ${baseName(entry.name)}`) || null,
-    async get(entry, before, webm) {
-      if (!sent.has(entry)) sent.set(entry, this.known(entry, before) || upload(entry, webm));
+    mask: (text) => swapUploads(text || '', (name) => (mine.has(name) ? masked(mine.get(name)) : null)),
+    /** The file as it seems to be on the server already: this account's, from where it was exported or an earlier import.
+     *  Its address is masked: there can be several of the same name and size, copies in two folders for one. */
+    known(entry, before) {
+      const file = exported(before) || alike.get(like(entry.size, baseName(entry.name)));
+      return file ? { ...file, url: masked(file) } : null;
+    },
+    async get(entry, before) {
+      if (!sent.has(entry)) sent.set(entry, exported(before) || there(entry).catch(() => null).then((file) => file || upload(entry)));
       return sent.get(entry);
     },
   };
@@ -220,9 +259,11 @@ async function uploader(report, signal) {
 
 // ---- All of it ----
 
-/** Imports these files. Resolves to what became of them, also when it was cancelled (signal) or something went wrong. */
-export async function importNotes(files, { signal, onProgress = () => {} }) {
-  const report = { notes: 0, files: 0, here: 0, closed: 0, opened: 0, trashed: 0, unreadable: [], tooLong: [], labels: [], noFile: [], noFileWhy: '', other: [], left: 0, cancelled: false, error: '' };
+/** Imports these files. Resolves to what became of them, also when it was cancelled (signal) or something went wrong.
+ *  unlock(): asks for the PIN, when there are locked notes among them and this account has a lock. Without it those stay
+ *  out: they may be here already, which can't be seen, and a readable copy of one would go to the server. */
+export async function importNotes(files, { signal, onProgress = () => {}, unlock = () => {} }) {
+  const report = { notes: 0, files: 0, here: 0, closed: 0, locked: 0, opened: 0, trashed: 0, unreadable: [], tooLong: [], labels: [], noFile: [], noFileWhy: '', other: [], left: 0, cancelled: false, error: '' };
   const epoch = sessionEpoch();
   const sources = [];
   const items = [];
@@ -238,29 +279,34 @@ export async function importNotes(files, { signal, onProgress = () => {} }) {
     for (const source of await open(files, report)) {
       if (signal.aborted) break;
       sources.push(source);
-      for (const item of await notesIn(source, report)) items.push({ ...item, source });
+      for (const item of await notesIn(source, report, signal)) items.push({ ...item, source });
     }
-    const here = await notesHere();
+    const shut = () => hasLock() && !getDek();
+    if (shut() && !signal.aborted && items.some((i) => i.note.locked)) {
+      const stopped = new Promise((done) => signal.addEventListener('abort', done));
+      await Promise.race([unlock(), stopped]);
+    }
     const uploads = await uploader(report, signal);
+    const here = await notesHere(uploads.mask);
 
     let done = 0;
     onProgress({ done, total: items.length });
     const bring = async ({ id, note, text, source }) => {
       const before = (entry) => source.before(entry);
-      const wanted = new Map();
-      const plain = text((entry, foreign) => void wanted.set(entry, foreign));
-      for (const entry of wanted.keys()) entry.used = true;
+      const wanted = new Set();
+      const plain = text((entry) => void wanted.add(entry));
+      for (const entry of wanted) entry.used = true;
       const known = (entry) => uploads.known(entry, before(entry));
-      const found = here.take(id, note.title, [text((e) => (before(e) ? { url: before(e) } : known(e))), text(known), plain]);
-      if (!found && here.closed(id)) {
-        report.closed++;
+      const found = here.take(id, note.title, [text(known), text((e) => (before(e) ? { url: before(e) } : null)), plain]);
+      if (!found && (here.closed(id) || (note.locked && shut()))) {
+        report[here.closed(id) ? 'closed' : 'locked']++;
         return;
       }
       if (found) report.here++;
       // One that was imported without its files gets them now.
       if (found && (found.content !== plain || !wanted.size || found.note.encrypted || !writable(found.note))) return;
       const got = new Map();
-      for (const [entry, foreign] of wanted) got.set(entry, await uploads.get(entry, before(entry), !foreign));
+      for (const entry of wanted) got.set(entry, await uploads.get(entry, before(entry)));
       const content = text((entry) => got.get(entry));
       if (found) {
         await updateNote(found.note.id, (n) => (n.content === plain && content !== plain ? { content, edited_at: editedAt(n) } : null));
@@ -295,7 +341,7 @@ export async function importNotes(files, { signal, onProgress = () => {} }) {
     report.error = e?.name === 'QuotaExceededError' ? t("There's no room left on this device") : e?.message || String(e);
   }
   report.noFile.sort(new Intl.Collator(undefined, { numeric: true }).compare);
-  report.left = items.length - report.notes - report.here - report.closed;
+  report.left = items.length - report.notes - report.here - report.closed - report.locked;
   report.cancelled = signal.aborted;
   return report;
 }

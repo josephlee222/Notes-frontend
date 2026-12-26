@@ -102,10 +102,12 @@ export function fromMarkdown(raw, { path = '', date: changed = null, byName = fa
   const above = others.length ? `---\n${others.join('\n')}\n---\n${ours ? '' : '\n'}` : '';
   let content = head ? head.body : raw;
   if (!ours) content = content.replace(/\r\n?/g, '\n');
-  // Most apps put an empty line under the settings, as this app's server did until 2027 (it wrote the folder too).
-  if (head && (!ours || has('folder'))) content = content.replace(/^(?:[ \t]*\r?\n)+/, '');
+  // Most apps put empty lines under the settings, and this app's server one until 2027 (it wrote the folder too).
+  if (head && !ours) content = content.replace(/^(?:[ \t]*\n)+/, '');
+  else if (ours && has('folder')) content = content.replace(/^\r?\n/, '');
 
-  const parts = path.split('/').filter(Boolean);
+  // (Notion puts an id of 32 signs after every name.)
+  const parts = path.split('/').filter(Boolean).map((p) => p.replace(/(.) [\da-f]{32}(?=\.|$)/, '$1'));
   const name = splitName(parts.pop() || '')[0];
   let { title } = found;
   if (title == null) {

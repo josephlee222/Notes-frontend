@@ -1,16 +1,18 @@
 // Export: a zip file with every note as Markdown, and the pictures and files the notes use in files/. The links in the
 // notes lead there, so the folder also opens in Obsidian and other Markdown apps.
 import { api } from '../api';
+import { getMeta } from '../db';
 import { t } from '../i18n';
 import { getLabelPrefs } from '../labels';
 import { isUnlocked } from '../lock';
 import { isLocked, readText } from '../lockedText';
 import { editedAt } from '../noteFields';
 import { allNotes, owns, untouched } from '../notes';
+import { sync } from '../sync';
 import { saveNow } from '../unsaved';
 import { safeName, splitName, uniqueNames } from './fileNames';
 import { APP, INFO } from './info';
-import { relative, swapUploads, uploadsIn } from './links';
+import { pathsIn, relative, swapUploads, uploadsIn } from './links';
 import { toMarkdown } from './noteFile';
 import { newZip, ZIP_MAX } from './zip';
 
@@ -22,9 +24,13 @@ import { newZip, ZIP_MAX } from './zip';
  */
 export async function gather() {
   await saveNow();
+  // On a device that is new to this account, its notes are still on their way.
+  if (!(await getMeta('since'))) await sync();
+  const all = await allNotes();
+  if (!all.length && !(await getMeta('since'))) throw new Error(t("Couldn't load your notes"));
   const notes = [];
   const locked = [];
-  for (const n of await allNotes()) {
+  for (const n of all) {
     if (n.deleted || untouched(n)) continue;
     const text = isLocked(n) ? isUnlocked() && (await readText(n)) : n;
     if (text) notes.push({ ...n, title: text.title, content: text.content });
@@ -41,10 +47,10 @@ export async function gather() {
   return { notes, locked, unsent: locked.filter((n) => n.dirty).length, files, size: sizes.includes(undefined) ? null : sizes.reduce((a, b) => a + b, 0) };
 }
 
-// From what this device keeps of it (vite.config.js), or the server. (A copy that a page showed from another address
-// can't be read by the app: that one is fetched again, past the service worker and without one more copy in the
-// browser's cache.)
-async function fetchFile(url, signal) {
+/** An uploaded file, from what this device keeps of it (vite.config.js) or the server. (A copy that a page showed from
+ *  another address can't be read by the app: that one is fetched again, past the service worker and without one more
+ *  copy in the browser's cache.) */
+export async function fetchFile(url, signal) {
   const kept = await globalThis.caches?.match(url).catch(() => null);
   const res = kept?.ok ? kept : await fetch(`${url}?download=1`, { signal, cache: 'no-store' });
   if (!res.ok) throw new Error(String(res.status));
@@ -55,7 +61,7 @@ function fileName(name, { original_name, label }) {
   const [stored, end] = splitName(name);
   const [base, was] = splitName(safeName(original_name || label));
   // What the server took it for says more than its old ending, unless it couldn't tell.
-  return [base || stored, end === '.bin' && was ? was : end];
+  return [base || stored, end === '.bin' && base ? was : end];
 }
 
 /**
@@ -66,7 +72,8 @@ function fileName(name, { original_name, label }) {
 export async function exportNotes({ withFiles = true, signal, onProgress = () => {} } = {}) {
   const { notes, locked, unsent, files } = await gather();
   const zip = newZip();
-  const nameFor = uniqueNames();
+  const said = notes.map((n) => pathsIn(n.content || '')).join('').toLowerCase();
+  const nameFor = uniqueNames((path) => said.includes(path));
   const paths = new Map(); // name on the server -> path in the zip
   const [noFile, tooMuch] = [[], []];
   let done = 0;

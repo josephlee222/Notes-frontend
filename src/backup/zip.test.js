@@ -5,10 +5,11 @@ let languages = [];
 let appLanguage = 'en';
 vi.mock('../i18n', () => ({ locale: () => appLanguage }));
 vi.stubGlobal('navigator', { get languages() { return languages; } });
-const { decodeText } = await import('./decode');
+const { decodeNames, decodeText } = await import('./decode');
 
 const bytes = (base64) => new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]);
-const all = async (blob) => Promise.all((await readZip(blob, decodeText)).map(async (e) => [e.name, await (await e.blob()).text(), e]));
+const textOf = async (e) => new TextDecoder().decode(await e.bytes());
+const all = async (blob) => Promise.all((await readZip(blob, decodeText)).map(async (e) => [e.name, await textOf(e), e]));
 
 describe('zip files', () => {
   it('what is written is read back', async () => {
@@ -22,7 +23,7 @@ describe('zip files', () => {
     expect(read.map(([name]) => name)).toEqual(['買い物 😀.md', 'files/a.png', 'empty.md']);
     expect(read[0][1]).toBe('りんご\n');
     expect(read[0][2].date).toEqual(date);
-    expect(new Uint8Array(await (await read[1][2].blob()).arrayBuffer())).toEqual(picture);
+    expect(new Uint8Array(await read[1][2].bytes())).toEqual(picture);
     expect(read[2][2]).toMatchObject({ size: 0, date: null });
   });
 
@@ -38,7 +39,45 @@ describe('zip files', () => {
   it('what can’t be read says so', async () => {
     await expect(readZip(new Blob(['not a zip file at all'.repeat(9)]))).rejects.toThrow();
     const [bzip2] = await readZip(bytes('UEsDBC4AAAAMAI9SZVzHp4s7KAAAAAQAAAAEAAAAYi5tZEJaaDkxQVkmU1nLKNMtAAAAgYACAARAIAAhmBmDLC7kinChIZZRplpQSwECLgMuAAAADACPUmVcx6eLOygAAAAEAAAABAAAAAAAAAAAAAAAgAEAAAAAYi5tZFBLBQYAAAAAAQABADIAAABKAAAAAAA='), decodeText);
-    await expect(bzip2.blob()).rejects.toThrow();
+    await expect(bzip2.bytes()).rejects.toThrow();
+  });
+});
+
+describe('damaged and odd zip files', () => {
+  const two = async (names = ['one.md', 'two.md']) => {
+    const zip = newZip();
+    for (const name of names) await zip.add(name, `text of ${name}`, new Date());
+    return new Uint8Array(await zip.blob().arrayBuffer());
+  };
+  const at = (data, sign, from = 0) => data.findIndex((_, i) => i >= from && sign.every((c, k) => data[i + k] === c));
+
+  it('a file that isn’t what was stored can’t be read', async () => {
+    const data = await two();
+    data[at(data, [...'text of one'].map((c) => c.charCodeAt(0)))] ^= 1;
+    const [one, other] = await readZip(new Blob([data]), decodeText);
+    await expect(one.bytes()).rejects.toThrow('Damaged');
+    expect(await textOf(other)).toBe('text of two.md');
+  });
+
+  it('a table of contents that breaks off', async () => {
+    const data = await two();
+    expect((await readZip(new Blob([data]), decodeText)).damaged).toBe(false);
+    data[at(data, [0x50, 0x4b, 1, 2], at(data, [0x50, 0x4b, 1, 2]) + 1)] = 0;
+    const files = await readZip(new Blob([data]), decodeText);
+    expect(files.map((e) => e.name)).toEqual(['one.md']);
+    expect(files.damaged).toBe(true);
+  });
+
+  it('a comment with the signs of an end in it', async () => {
+    const data = await two();
+    const comment = new TextEncoder().encode('PK\x05\x06 and more of the comment');
+    data[data.length - 2] = comment.length;
+    expect(await readZip(new Blob([data, comment]), decodeText)).toHaveLength(2);
+  });
+
+  it('paths that lead out of it', async () => {
+    const files = await readZip(new Blob([await two(['../../up/x.md', '/top.md', 'a/./../b.md', 'C:\\me\\n.md', '.hidden.md'])]), decodeText);
+    expect(files.map((e) => e.name)).toEqual(['up/x.md', 'top.md', 'a/b.md', 'me/n.md', '.hidden.md']);
   });
 });
 
@@ -60,6 +99,11 @@ describe('text of old programs', () => {
   ])('%s %j', (lang, others, data, text) => {
     [appLanguage, languages] = [lang, others];
     expect(decodeText(new Uint8Array(data))).toBe(text);
+  });
+
+  it('names from Windows in Western languages', () => {
+    [appLanguage, languages] = ['en', []];
+    expect(decodeNames(new Uint8Array([0x43, 0x61, 0x66, 0x82, 0x2f, 0x9a, 0x62, 0x65, 0x72]))).toBe('Café/Über');
   });
 
   it('names in a zip file that aren’t marked as UTF-8', async () => {

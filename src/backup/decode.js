@@ -16,8 +16,13 @@ function marked(bytes) {
   return 'utf-8';
 }
 
+const latin = (bytes) => new TextDecoder('windows-1252').decode(bytes);
+// The letters from 128 on in DOS (code page 850), in which Windows still writes names in zip files.
+const DOS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\xad±‗¾¶§÷¸°¨·¹³²■\xa0';
+const dos = (bytes) => Array.from(bytes, (c) => (c < 128 ? String.fromCharCode(c) : DOS[c - 128])).join('');
+
 /** The text in bytes: UTF-8 or UTF-16 when it can be that, otherwise what is usual where this person is. */
-export function decodeText(bytes) {
+export function decodeText(bytes, western = latin) {
   for (const encoding of [marked(bytes), ...legacy()]) {
     try {
       return new TextDecoder(encoding, { fatal: true }).decode(bytes);
@@ -25,5 +30,7 @@ export function decodeText(bytes) {
       /* not this one */
     }
   }
-  return new TextDecoder('windows-1252').decode(bytes);
+  return western(bytes);
 }
+/** The same for names in a zip file. */
+export const decodeNames = (bytes) => decodeText(bytes, dos);

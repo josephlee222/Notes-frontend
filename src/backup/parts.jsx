@@ -14,13 +14,10 @@ export function LeftOut({ children, names = [], action }) {
     <Box component="li" sx={{ listStyle: 'none', borderLeft: 3, borderColor: 'divider', pl: 1.5 }}>
       <Typography variant="body2">{children}</Typography>
       {shown.length > 0 && (
-        <Box component="ul" sx={{ m: 0, mt: 0.5, p: 0, maxHeight: 160, overflowY: 'auto' }}>
-          {shown.map((name, i) => (
-            <Typography key={i} component="li" variant="caption" color="textSecondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
-              {name}
-            </Typography>
-          ))}
-        </Box>
+        // (One text: there can be thousands, and an element for each takes many seconds.)
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5, maxHeight: 160, overflowY: 'auto', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
+          {shown.join('\n')}
+        </Typography>
       )}
       {shown.length < names.length && (
         <Button size="small" onClick={() => setAll(true)} sx={{ ml: -1, px: 1, minHeight: 40 }}>

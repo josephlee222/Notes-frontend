@@ -26,6 +26,7 @@ const inLink = (path) => path.replace(/[^\w./~\-\u0080-\uffff]/g, (c) => `%${c.c
 export const relative = (path, folder) => `${folder ? '../' : ''}${inLink(path)}`;
 
 function decoded(path) {
+  if (!path.includes('%')) return path; // (quicker)
   try {
     return decodeURIComponent(path);
   } catch {
@@ -33,17 +34,29 @@ function decoded(path) {
   }
 }
 
+const PATH = /(?:\.\.\/)?(files\/[^\s()<>"'`]+)/g;
+/** What a text already has that reads like a path in an export, in links to elsewhere too (https://…/files/plan.pdf). No
+ *  file may get such a path, or the import would take these words for a link to it. */
+export const pathsIn = (text) => Array.from(text.matchAll(PATH), ([, path]) => `${path}\n${decoded(path)}\n`).join('');
+
 /** The files of an export of this app that a text links to. paths: all there are, as the links have them (see relative);
  *  swap(path) as in swapUploads. A path is one of ours only when it is there, so other words stay as they are. */
 export function swapOwn(text, paths, swap) {
-  return text.replace(/(?:\.\.\/)?(files\/[^\s()<>"'`]+)/g, (all, rest) => {
-    // (What follows a link without a space, as in Japanese, belongs to the text.)
-    for (let end = rest.length; end > 6; end--) {
-      const path = decoded(rest.slice(0, end));
-      if (paths.has(path)) return (swap(path) ?? all.slice(0, all.length - rest.length + end)) + rest.slice(end);
-    }
-    return all;
-  });
+  // (800: more than the longest name takes, all of it as %20.)
+  const link = /(?:\.\.\/)?(files\/[^\s()<>"'`/]{1,800})/g;
+  let [out, at] = ['', 0];
+  for (let m; (m = link.exec(text)); ) {
+    const [, rest] = m;
+    // What follows a link without a space, as in Japanese, belongs to the text, and there can be another link in it.
+    let end = rest.length;
+    while (end > 6 && !paths.has(decoded(rest.slice(0, end)))) end--;
+    link.lastIndex += end - rest.length;
+    if (end === 6) continue;
+    const stop = link.lastIndex;
+    out += text.slice(at, m.index) + (swap(decoded(rest.slice(0, end))) ?? text.slice(m.index, stop));
+    at = stop;
+  }
+  return out + text.slice(at);
 }
 
 const CODE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`)/;

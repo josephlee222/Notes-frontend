@@ -1,5 +1,5 @@
 // What an export or import came to, in a sentence, and what it is doing.
-import { t, tn } from '../i18n';
+import { num, t, tn } from '../i18n';
 import { isRunning } from './job';
 
 const notes = (n) => tn(n, '{n} note', '{n} notes');
@@ -12,12 +12,13 @@ const SUMMARY = {
     if (r.files) return tn(r.files, 'Added {n} file to notes you already have', 'Added {n} files to notes you already have');
     if (r.error) return t('Import failed');
     if (r.cancelled) return t('Import cancelled');
-    return r.here || r.closed ? t('Nothing new to import') : t('No notes found');
+    return r.here || r.closed || r.locked ? t('Nothing new to import') : t('No notes found');
   },
 };
+const counted = (p) => ({ done: num(p.done), total: num(p.total) });
 const PROGRESS = {
-  export: (p) => (p?.total ? t('Getting pictures and files: {done} of {total}', { done: p.done, total: p.total }) : t('Collecting your notes…')),
-  import: (p) => (p?.total ? t('{done} of {total} notes', { done: p.done, total: p.total }) : t('Reading the files…')),
+  export: (p) => (p?.total ? t('Getting pictures and files: {done} of {total}', counted(p)) : t('Collecting your notes…')),
+  import: (p) => (p?.total ? t('{done} of {total} notes', counted(p)) : t('Reading the files…')),
 };
 export const failed = (kind, error) => (kind === 'export' ? t('Export failed: {error}', { error }) : t('Import failed: {error}', { error }));
 
