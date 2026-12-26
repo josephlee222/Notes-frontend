@@ -212,6 +212,31 @@ describe('the caret stays out of what is folded away', () => {
   });
 });
 
+describe('a tap below the last block', () => {
+  // The last block is drawn from y 100 to 120.
+  const tap = (md, clientY) => {
+    const e = setup(md);
+    vi.stubGlobal('Element', class {});
+    const dom = Object.assign(new Element(), { getBoundingClientRect: () => ({ top: 100, bottom: 120 }) });
+    const { handleClick } = e.editor.extensionManager.plugins.find((p) => /closedBlocks/.test(p.key)).props;
+    const focus = vi.fn();
+    const view = { editable: true, state: e.state, nodeDOM: () => dom, dispatch: (tr) => e.run(tr), focus };
+    const taken = handleClick(view, 0, { clientY });
+    vi.unstubAllGlobals();
+    // (`focus` is what puts the browser's caret where the editor has it.)
+    return [taken, focus.mock.calls.length, e.at()];
+  };
+  test('opens a line and goes there', () => expect(tap(FILE, 160)).toEqual([true, 1, '| in block 2 of 2']));
+  test('goes to the line that coming into the note has just opened', () => {
+    expect(tap(`${FILE}\n\n‸`, 160)).toEqual([true, 1, '| in block 2 of 2']);
+    expect(tap(`${FILE}\n\n‸`, 110)).toEqual([true, 1, '| in block 2 of 2']);
+  });
+  test('a tap on the card, or below text, is the usual one', () => {
+    expect(tap(FILE, 110)[0]).toBe(false);
+    expect(tap(`${FILE}\n\nText‸`, 160)[0]).toBe(false);
+  });
+});
+
 describe('the start of the note', () => {
   test.each(CLOSED.filter(([name]) => name !== 'a table'))('%s first: a line above it', (_name, md) => {
     const e = setup(`${md}\n\nBelow`);

@@ -245,9 +245,15 @@ export const ClosedBlocks = Extension.create({
           // line there, since there is no text position after the card for the browser to put the caret on.
           handleClick(v, _pos, event) {
             if (!v.editable) return false;
-            const { doc } = v.state;
-            const dom = v.nodeDOM(doc.content.size - doc.lastChild.nodeSize);
-            if (!(dom instanceof Element) || event.clientY <= dom.getBoundingClientRect().bottom || !lineAtEnd(v)) return false;
+            const { doc, selection } = v.state;
+            const last = doc.lastChild;
+            const dom = v.nodeDOM(doc.content.size - last.nodeSize);
+            if (!(dom instanceof Element)) return false;
+            const { top, bottom } = dom.getBoundingClientRect();
+            // Coming into the note has opened the line already, but the browser's own caret isn't in it yet: the first
+            // letters typed would be lost.
+            const open = selection.empty && selection.$head.parent === last && !last.childCount && event.clientY > top;
+            if (!open && (event.clientY <= bottom || !lineAtEnd(v))) return false;
             v.focus();
             return true;
           },
