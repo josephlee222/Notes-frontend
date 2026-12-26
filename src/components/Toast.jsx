@@ -1,11 +1,13 @@
 import { Button, Snackbar } from '@mui/material';
 
-/** A short message at the bottom of the screen. msg: { text, action: { label, onClick, stays: ms }, key }, or null. */
+/** A short message at the bottom of the screen. msg: { text, action: { label, onClick, stays: ms }, shown, key }, or null.
+ *  shown: it goes on here after another Toast, so it doesn't come in again. */
 export default function Toast({ msg, onClose, anchorOrigin }) {
   return (
     <Snackbar
       key={msg?.key}
       open={!!msg}
+      transitionDuration={msg?.shown ? 0 : undefined}
       anchorOrigin={anchorOrigin}
       autoHideDuration={msg?.action?.stays || (msg?.action ? 5000 : 3500)}
       onClose={(_, reason) => reason !== 'clickaway' && onClose()}

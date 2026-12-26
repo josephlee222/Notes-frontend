@@ -99,7 +99,14 @@ export function buildTheme(mode, reduced = false) {
       MuiSnackbar: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.snackbar } },
       MuiCollapse: { defaultProps: { timeout: reduced ? 0 : TIMING.fold } },
       MuiSkeleton: { defaultProps: { animation: reduced ? 'pulse' : 'wave' } },
-      MuiSnackbarContent: { styleOverrides: { action: { '& .MuiButton-root': { color: amber[400] } } } },
+      // The bar is dark in light mode and nearly white in dark mode. A long word breaks: the button must stay on the screen.
+      MuiSnackbarContent: {
+        styleOverrides: {
+          root: { maxWidth: 560 },
+          message: { overflowWrap: 'anywhere' },
+          action: { '& .MuiButton-root': { color: dark ? AMBER_TEXT_LIGHT : amber[400] } },
+        },
+      },
       MuiCard: {
         defaultProps: { elevation: 0 },
         styleOverrides: {

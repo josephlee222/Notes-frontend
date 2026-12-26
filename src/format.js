@@ -12,6 +12,12 @@ export function formatBytes(n) {
   return `${num(v < 10 && i > 0 ? Number(v.toFixed(1)) : Math.round(v))} ${units[i]}`;
 }
 
+/** At most max letters of a text, with "…" where something was left out. */
+export function shorten(text, max) {
+  const letters = [...text];
+  return letters.length > max ? `${letters.slice(0, max).join('').trimEnd()}…` : text;
+}
+
 // toLocaleDateString and friends build a new formatter on every call, which adds up in lists (a few
 // hundred task rows or calendar entries cost tens of ms on a phone). One formatter per set of options.
 const formatters = new Map();

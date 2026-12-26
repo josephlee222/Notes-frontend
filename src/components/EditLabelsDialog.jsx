@@ -521,7 +521,7 @@ export default function EditLabelsDialog({ open, onClose }) {
   const showing = useLatest(open);
   const say = (text, action) => (showing.current ? setMessage({ text, action, key: Date.now() }) : toast(text, action));
   const close = () => {
-    if (message) toast(message.text, message.action);
+    if (message) toast(message.text, message.action, true);
     setMessage(null);
     onClose();
   };

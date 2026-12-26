@@ -15,6 +15,7 @@ import {
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
 import { t, tn } from './i18n';
+import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
@@ -259,7 +260,7 @@ function Shell({ themePref, setThemePref }) {
         text:
           list.length > 1
             ? t('You wrote in {n} notes that are in Trash', { n: list.length })
-            : t('You wrote in "{title}", but that note is in Trash', { title: encrypted ? t('Locked note') : title || t('Untitled') }),
+            : t('You wrote in "{title}", but that note is in Trash', { title: encrypted ? t('Locked note') : shorten(title, 40) || t('Untitled') }),
         action: { label: t('Restore'), onClick: () => updateNotes(list.map((n) => n.id), FROM_TRASH), stays: 10000 },
         key: Date.now(),
       });
@@ -358,7 +359,7 @@ function Shell({ themePref, setThemePref }) {
   const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
-    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail, logout: () => logoutRef.current() }),
+    () => ({ openDrawer: () => setDrawer(true), toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }), rail, logout: () => logoutRef.current() }),
     [rail, logoutRef],
   );
 
@@ -459,8 +460,9 @@ function Shell({ themePref, setThemePref }) {
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
-      {/* On wide screens with a note open, messages about the note show under the editor, not the list. */}
-      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
+      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
+          already stays where it is.) */}
+      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}
