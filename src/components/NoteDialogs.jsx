@@ -317,7 +317,7 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
 
 // One Share dialog for both ways of sharing: People (named accounts that can view or edit)
 // and Link or text (a public read-only link, or the text sent with another app).
-export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleChanged, onLeft }) {
+export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleCount, onLeft }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
@@ -326,7 +326,7 @@ export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeop
         <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
       <DialogContent sx={{ pt: '20px !important' }}>
-        {tab === 'people' ? <PeoplePanel open={open} note={note} onChanged={onPeopleChanged} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
+        {tab === 'people' ? <PeoplePanel open={open} note={note} onCount={onPeopleCount} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>

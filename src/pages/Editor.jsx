@@ -1335,7 +1335,7 @@ export default function Editor() {
         note={{ ...note, title, content }}
         onClose={() => setDialog(null)}
         onShareId={setShareId}
-        onPeopleChanged={(d) => setNote((n) => ({ ...n, collaborator_count: Math.max(0, (n.collaborator_count || 0) + d) }))}
+        onPeopleCount={(count) => setNote((n) => (n && n.collaborator_count !== count ? { ...n, collaborator_count: count } : n))}
         onLeft={async () => {
           setDialog(null);
           doc.discard();

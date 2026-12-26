@@ -191,7 +191,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
         ref.current?.setPointerCapture(e.pointerId);
       } else return;
     }
-    setDx(mx);
+    setDx(archiveView ? Math.min(0, mx) : mx); // notes in the Archive aren't pinned
   };
   const onPointerUp = () => {
     clearTimeout(pressTimer.current);
@@ -246,7 +246,6 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             justifyContent: pinSide ? 'flex-start' : 'flex-end',
             px: 2.5,
             bgcolor: pinSide ? 'primary.main' : 'grey.700',
-            ...(archiveView && pinSide ? { opacity: 0 } : {}),
             color: pinSide ? 'primary.contrastText' : '#fff',
             opacity: 'calc(0.35 + var(--swipe, 0) * 0.65)',
           }}
