@@ -13,6 +13,7 @@ import { Paste, markdownSlice } from './plugins/paste';
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
+import { shiftOffset } from '../merge';
 import { LinkClicks } from './plugins/links';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
@@ -288,20 +289,6 @@ function rebase(a, b, p) {
   const from = shiftOffset(a, p, s);
   const to = Math.max(from, shiftOffset(a, p, a.length - e));
   return p.slice(0, from) + b.slice(s, b.length - e) + p.slice(to);
-}
-
-// Where an offset in the old text is in the new one: unchanged around the edit, else as close as the
-// edit allows.
-function shiftOffset(a, b, o) {
-  if (a == null) return o;
-  let p = 0;
-  const n = Math.min(a.length, b.length);
-  while (p < n && a[p] === b[p]) p++;
-  if (o <= p) return o;
-  let s = 0;
-  while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
-  if (o >= a.length - s) return o + (b.length - a.length);
-  return Math.min(o, b.length - s);
 }
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };

@@ -11,7 +11,6 @@
 import { useSyncExternalStore } from 'react';
 import { Api } from '../api';
 import { attachmentMarkdown } from '../components/attachments';
-import { getNote } from '../db';
 import { t } from '../i18n';
 import { updateNote } from '../notes';
 import { shrinkPhoto } from './shrink';
@@ -128,13 +127,15 @@ async function deliver(noteId, markdown, notify) {
     return;
   }
   // The note was closed meanwhile: add the file at its end.
-  const n = await getNote(noteId);
-  if (!n || n.deleted || n.locked || n.encrypted) {
+  const n = await updateNote(noteId, (now) => {
+    if (now.deleted || now.locked || now.encrypted) return null;
+    const sep = !now.content ? '' : now.content.endsWith('\n') ? '\n' : '\n\n';
+    return { content: `${now.content || ''}${sep}${markdown}\n` };
+  });
+  if (!n) {
     notify?.(t("Couldn't add the file: the note was closed, locked or deleted"));
     return;
   }
-  const sep = !n.content ? '' : n.content.endsWith('\n') ? '\n' : '\n\n';
-  await updateNote(noteId, { content: `${n.content || ''}${sep}${markdown}\n` });
   const title = n.title || t('Untitled');
   notify?.(markdown.startsWith('[📎') ? t('Added a file to “{title}”', { title }) : t('Added a picture to “{title}”', { title }));
 }

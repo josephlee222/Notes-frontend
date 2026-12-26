@@ -36,10 +36,9 @@ import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import { Alert, Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
-import { putNote } from '../db';
+import { changeNote } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
-import { getNote } from '../db';
 import { deleteNote, restoreNote, updateNote } from '../notes';
 import { MountOnOpen, noteVtProps, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
@@ -99,6 +98,7 @@ import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
 import { useNoteDoc } from './note/useNoteDoc';
+import { useShowText } from './note/useShowText';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
 import { useLatest, useWindowListener } from '../useLatest';
@@ -194,9 +194,6 @@ export default function Editor() {
   const richOn = useLatest(rich);
   // The rich editor once it's loaded and showing this note, else null.
   const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
-  useEffect(() => {
-    showRef.current = (md) => richEd()?.setMarkdown(md);
-  }, [richEd]);
   const richActive = useRichActive(rich ? richEditor : null);
   const isOn = (name) => rich && richActive.split(' ').includes(name);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text.
@@ -257,6 +254,8 @@ export default function Editor() {
   const contentOn = useContentModules();
   const textRef = useRef(null);
   const titleRef = useRef(null);
+  const listRef = useRef(null);
+  useShowText(showRef, { titleRef, textRef, listRef, richEd });
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
@@ -483,10 +482,7 @@ export default function Editor() {
   };
 
   const setShareId = async (share_id) => {
-    const cur = await getNote(id);
-    const n = { ...cur, share_id };
-    await putNote(n);
-    setNote(n);
+    setNote(await changeNote(id, (n) => n && { ...n, share_id }));
   };
 
   const restoreVersion = async (v) => {
@@ -1048,7 +1044,7 @@ export default function Editor() {
               </Box>
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               {checklistMode ? (
-                <ChecklistEditor content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <ChecklistEditor ref={listRef} content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : rich ? (
                 <Suspense
                   fallback={

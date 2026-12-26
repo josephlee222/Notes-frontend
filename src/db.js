@@ -134,6 +134,37 @@ export async function putNote(note) {
   return note;
 }
 
+/**
+ * One change to one note, worked out from what the database holds right now: fn(note) returns the note to store,
+ * null to delete it, or undefined to leave it alone. It runs inside the transaction that writes the result, so a
+ * sync or another tab can't put something else there in between and have it overwritten. fn must not wait for
+ * anything. Resolves to the note as it is afterwards (undefined when there is none).
+ */
+export async function changeNote(id, fn) {
+  await loadMirror();
+  const db = await dbPromise;
+  const tx = db.transaction('notes', 'readwrite');
+  const now = await tx.store.get(id);
+  let next;
+  try {
+    next = fn(now);
+  } catch (e) {
+    tx.done.catch(() => {});
+    tx.abort();
+    throw e;
+  }
+  if (next === undefined) {
+    await tx.done;
+    return now;
+  }
+  await Promise.all([next ? tx.store.put(next) : tx.store.delete(id), tx.done]);
+  if (next) mirror?.set(id, next);
+  else mirror?.delete(id);
+  version++;
+  announce([id]);
+  return next || undefined;
+}
+
 export async function deleteNoteLocal(id) {
   await loadMirror();
   const db = await dbPromise;
@@ -145,16 +176,17 @@ export async function deleteNoteLocal(id) {
 
 /**
  * Stores notes from the server in one transaction: `notes` are written, entries with `purged` are
- * deleted. A note with unsent local edits (dirty) is left alone; the check runs right before the
- * write, so an edit made while the server was answering is never overwritten. Returns how many
- * notes changed.
+ * deleted. A note with unsent local edits (dirty) is left alone; the check is part of the
+ * transaction, so an edit made while the server was answering is never overwritten. Returns how
+ * many notes changed.
  */
 export async function storeRemoteNotes(notes, prepare = (n) => n) {
+  if (!notes.length) return 0;
   const m = await loadMirror();
   const db = await dbPromise;
-  const todo = notes.filter((n) => !m.get(n.id)?.dirty);
-  if (!todo.length) return 0;
   const tx = db.transaction('notes', 'readwrite');
+  const here = await Promise.all(notes.map((n) => tx.store.get(n.id)));
+  const todo = notes.filter((_, i) => !here[i]?.dirty);
   const written = todo.map((n) => (n.purged ? { id: n.id, purged: true } : prepare(n)));
   written.forEach((n) => (n.purged ? tx.store.delete(n.id) : tx.store.put(n)));
   await tx.done;

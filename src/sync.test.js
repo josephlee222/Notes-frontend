@@ -1,4 +1,5 @@
 // Sync keeps going when the server refuses one note, and the API retries gateway errors once.
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map();
@@ -9,6 +10,12 @@ vi.mock('./db', () => ({
   getNote: async (id) => store.get(id),
   putNote: async (n) => store.set(n.id, n),
   deleteNoteLocal: async (id) => store.delete(id),
+  changeNote: async (id, fn) => {
+    const next = fn(store.get(id));
+    if (next === null) store.delete(id);
+    else if (next) store.set(id, next);
+    return store.get(id);
+  },
   storeRemoteNotes: async (notes, prep) => notes.forEach((n) => !store.get(n.id)?.dirty && store.set(n.id, prep(n))),
   getMeta: async (k) => meta.get(k),
   setMeta: async (k, v) => meta.set(k, v),
@@ -104,6 +111,100 @@ describe('sync with a refused note', () => {
     expect(put).toHaveBeenCalledTimes(1);
     expect(store.get('a').sync_error).toBeUndefined();
     expect(status).toBe('error');
+  });
+});
+
+describe('the text an edit is sent with', () => {
+  const later = '2026-12-12T00:00:05Z';
+  const edit = (id, content) => store.set(id, { ...store.get(id), content, updated_at: new Date(Date.parse(store.get(id).updated_at) + 1000).toISOString(), dirty: true });
+
+  it('after an edit made while the last one was being saved: the text that was sent, not the old one or the answer', async () => {
+    store.set('a', note('a', { content: 'Dear diary', base_content: 'Dear' }));
+    put.mockImplementationOnce(async (p) => {
+      edit('a', 'Dear diary today');
+      return { ...p, content: 'Dear diary\nfrom the phone', updated_at: later };
+    });
+    await sync();
+    expect(store.get('a')).toMatchObject({ content: 'Dear diary today', base_content: 'Dear diary', base_title: 'a', dirty: true });
+    put.mockImplementationOnce(async (p) => ({ ...p, content: 'Dear diary today\nfrom the phone', updated_at: later }));
+    await sync();
+    expect(put.mock.calls[1][0]).toMatchObject({ content: 'Dear diary today', base_content: 'Dear diary' });
+    expect(put.mock.calls[1][0]).not.toHaveProperty('sent_hashes', expect.anything());
+    expect(store.get('a')).toMatchObject({ content: 'Dear diary today\nfrom the phone', base_content: 'Dear diary today\nfrom the phone', dirty: false });
+  });
+
+  it('after a new note was edited while it was first saved', async () => {
+    store.set('n', note('n', { content: 'one', base_title: undefined, base_content: undefined }));
+    put.mockImplementationOnce(async (p) => {
+      edit('n', 'one two');
+      return { ...p };
+    });
+    await sync();
+    expect(store.get('n')).toMatchObject({ content: 'one two', base_content: 'one', base_title: 'n', dirty: true });
+  });
+
+  it('after an answer that never came: names what was sent, so the server knows its own text', async () => {
+    store.set('a', note('a', { content: 'Dear diary', base_content: 'Dear' }));
+    put.mockRejectedValueOnce(new ApiError('No connection', 0));
+    await sync();
+    edit('a', 'Dear diary today');
+    put.mockImplementation(async (p) => ({ ...p, sent_hashes: undefined }));
+    await sync();
+    const sent = put.mock.calls[1][0];
+    expect(sent.base_content).toBe('Dear');
+    expect(sent.sent_hashes).toEqual([createHash('sha256').update('Dear diary').digest('hex')]);
+    expect(store.get('a').sent_hashes).toBeUndefined();
+  });
+
+  it('a late answer does not move the base back when another tab went on meanwhile', async () => {
+    store.set('a', note('a', { content: 'one two', base_content: 'one' }));
+    put.mockImplementationOnce(async (p) => {
+      // The other tab sent the same edit, got its answer, and sent the next one too.
+      store.set('a', note('a', { content: 'one two three', base_content: 'one two three', updated_at: later, dirty: false }));
+      return { ...p };
+    });
+    await sync();
+    expect(store.get('a')).toMatchObject({ content: 'one two three', base_content: 'one two three', dirty: false });
+  });
+
+  it('deleting a note for good while it is being saved is not undone by the answer', async () => {
+    store.set('a', note('a', { content: 'one two', base_content: 'one' }));
+    put.mockImplementationOnce(async (p) => {
+      store.set('a', { ...store.get('a'), purge: true });
+      return { ...p };
+    });
+    await sync();
+    expect(store.get('a')).toMatchObject({ purge: true, dirty: true });
+  });
+
+  it('syncs where the browser gives no crypto.subtle (a server without HTTPS)', async () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'x' });
+    store.set('a', note('a', { content: 'one two', base_content: 'one' }));
+    put.mockImplementationOnce(async (p) => ({ ...p }));
+    await sync();
+    vi.unstubAllGlobals();
+    expect(store.get('a')).toMatchObject({ content: 'one two', dirty: false });
+  });
+
+  it('keeps what was typed when the server refuses an edit', async () => {
+    store.set('a', note('a'));
+    put.mockImplementationOnce(async () => {
+      edit('a', 'newer words');
+      throw new ApiError('Note is too large', 413);
+    });
+    await sync();
+    expect(store.get('a')).toMatchObject({ content: 'newer words', dirty: true, sync_error: 'Note is too large' });
+  });
+
+  it('puts words typed during the last save into the copy of a note you lost', async () => {
+    store.set('s', note('s', { permission: 'edit' }));
+    put.mockImplementation(async (p) => {
+      if (p.id !== 's') return { ...p };
+      edit('s', 'newer words');
+      throw new ApiError('Note not found', 404);
+    });
+    await sync();
+    expect([...store.values()].map((n) => n.content)).toEqual(['newer words']);
   });
 });
 

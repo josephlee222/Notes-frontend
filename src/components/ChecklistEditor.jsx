@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Checkbox, Collapse, Divider, IconButton, InputBase } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import Add from '@mui/icons-material/Add';
@@ -31,7 +31,7 @@ function itemStarts(content) {
   return out;
 }
 
-export default function ChecklistEditor({ content, onChange, readOnly, autoFocus, cursors, onCursor, focusItem }) {
+export default function ChecklistEditor({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, focusItem }) {
   const [toBottom] = usePref('tickedToBottom');
   const [showTicked, setShowTicked] = useState(() => localStorage.getItem('notes.checklist.ticked') !== '0');
   const items = parseChecklist(content);
@@ -42,6 +42,21 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
     onCursor({ start: st.start + el.selectionStart, end: st.start + el.selectionEnd });
   };
   const refs = useRef([]);
+  // The caret as [start, end] in the note's Markdown, or null when it isn't in an item; and putting it there, for when
+  // a text from another device moves the items.
+  useImperativeHandle(ref, () => ({
+    selection: () => {
+      const i = refs.current.findIndex((el) => el && el === document.activeElement);
+      return i < 0 ? null : [refs.current[i].selectionStart, refs.current[i].selectionEnd].map((o) => starts[i].start + o);
+    },
+    select: (start, end) => {
+      const i = Math.max(0, starts.filter((s) => s.start <= start).length - 1);
+      const el = refs.current[i];
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(...[start, end].map((o) => Math.max(0, Math.min(o - starts[i].start, el.value.length))));
+    },
+  }));
   // Display order: item indexes, unticked first when grouping.
   const order = items.map((_, i) => i);
   if (toBottom) order.sort((a, b) => items[a].checked - items[b].checked);

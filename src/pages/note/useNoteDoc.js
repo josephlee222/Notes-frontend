@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Api } from '../../api';
 import { getNote, putNote } from '../../db';
 import { decryptNote, encryptNote, getDek, isUnlocked, onLockChange } from '../../lock';
+import { liveCovers } from '../../live';
+import { mergeNote } from '../../merge';
 import { migrateLockedNotes, purgeNote, updateNote } from '../../notes';
 import { onNotesChanged, sync, withBase } from '../../sync';
 import { useLatest } from '../../useLatest';
@@ -11,9 +14,18 @@ import { t } from '../../i18n';
 // unlocking and decrypting, and saving typed changes half a second after typing stops.
 //
 // `latest` holds the text as typed (ahead of React state while the rich editor runs lazily) plus
-// bookkeeping: loaded (text is the note's, safe to save), saved, deleted, base (updated_at the
-// edit started from). `liveRef.current`, when set by the live session, hears every local edit.
-// `showRef.current(text)`, set by the page, puts a text in the rich editor right away (see show()).
+// bookkeeping: loaded (text is the note's, safe to save), saved, deleted, writing (saves under way), and `seen`:
+// the text this editor and the stored note last had in common. The stored note can change under an open editor (a
+// sync brings another device's text, another tab saves); it differs from `seen` then, and that change is brought
+// into the editor (takeIn), or first merged with what was typed here in the meantime (flush).
+// `liveRef.current`, when set by the live session, hears every local edit. `showRef.current`, set by the page,
+// puts a text in the open editor (see useShowText).
+const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
+const sameText = (a, b) => a.title === b.title && a.content === b.content;
+// All there is to a note but its text and what sync keeps with it, to see if the page has to change.
+const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'sent_hashes', 'updated_at', 'dirty']);
+const aside = (n) => JSON.stringify(n, (k, v) => (TEXT.has(k) ? undefined : v));
+
 export function useNoteDoc(id, initial, { toast, showRef }) {
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
@@ -24,7 +36,7 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
   const [decrypted, setDecrypted] = useState(false);
   const latest = useRef(
     initial
-      ? { title: initial.title || '', content: initial.content || '', loaded: !initial.locked, deleted: false, saved: true }
+      ? { ...textOf(initial), seen: textOf(initial), loaded: !initial.locked, deleted: false, saved: true }
       : { title: '', content: '', loaded: false, deleted: false },
   );
   const saveTimer = useRef(null);
@@ -66,7 +78,7 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
       setNote(n);
       if (n.locked) {
         // Content shows only after unlocking (and decrypting, for encrypted notes).
-        latest.current = { ...latest.current, loaded: false, base: n.updated_at };
+        latest.current = { ...latest.current, loaded: false };
         if (!n.encrypted) {
           setTitle(n.title || '');
           setContent(n.content || '');
@@ -76,21 +88,12 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
       if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
       setTitle(n.title || '');
       setContent(n.content || '');
-      latest.current = { title: n.title || '', content: n.content || '', loaded: true, deleted: false, saved: true, base: n.updated_at };
+      latest.current = { ...textOf(n), seen: textOf(n), loaded: true, deleted: false, saved: true };
     });
     return () => {
       alive = false;
     };
   }, [id, reload]);
-
-  // Sync marks a note the server refused (too large, invalid) and clears the mark once it saves.
-  useEffect(() => {
-    if (!id) return;
-    return onNotesChanged(async () => {
-      const err = (await getNote(id))?.sync_error || null;
-      setNote((x) => (x && (x.sync_error || null) !== err ? { ...x, sync_error: err } : x));
-    });
-  }, [id]);
 
   useEffect(() => {
     if (missing !== 'offline') return;
@@ -119,7 +122,7 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
       if (!alive) return;
       setTitle(plain.title || '');
       setContent(plain.content || '');
-      latest.current = { title: plain.title || '', content: plain.content || '', loaded: true, deleted: false, saved: !!note.encrypted, base: note.updated_at };
+      latest.current = { ...textOf(plain), seen: textOf(plain), loaded: true, deleted: false, saved: !!note.encrypted };
       setDecrypted(true);
       if (!note.encrypted) migrateLockedNotes();
     })();
@@ -128,23 +131,89 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
     };
   }, [note, unlocked, decrypted, toast]);
 
+  // Shows a text that wasn't typed here: a restored version, a template, a table from its dialog, another
+  // device's changes. It doesn't save by itself; pass the same text to change() if it should.
+  const show = useCallback(
+    (next, sel) => {
+      const l = latest.current;
+      const restoreCaret = showRef.current?.(l, next, sel);
+      Object.assign(l, next);
+      clearTimeout(contentTimer.current);
+      // Drawn right away: a key pressed before React got to it would go into the old text, and undo this one.
+      flushSync(() => {
+        if (next.title !== undefined) setTitle(next.title);
+        if (next.content !== undefined) setContent(next.content);
+      });
+      restoreCaret?.();
+    },
+    [showRef],
+  );
+
+  // The stored note as it is now, brought into the open page: its settings, and its text unless something typed
+  // here isn't stored yet (saving it merges the two) or a live session brings the text.
+  const composing = useRef(null);
+  const takeIn = useCallback(async () => {
+    const n = await getNote(id);
+    const l = latest.current;
+    if (!n || n.deleted || l.deleted || !noteRef.current || !!n.locked !== !!noteRef.current.locked) return;
+    noteRef.current = n;
+    setNote((x) => (x && aside(x) === aside(n) ? x : n));
+    if (n.locked || !l.loaded || !l.saved || l.writing || liveCovers(id) || sameText(textOf(n), l.seen)) return;
+    if (composing.current && composing.current === document.activeElement) return;
+    l.seen = textOf(n);
+    show(l.seen);
+  }, [id, noteRef, show]);
+  useEffect(() => onNotesChanged(takeIn), [takeIn]);
+
+  // An input method (Japanese, Chinese...) in the middle of a word in a plain text field: a new text would break the
+  // word off and leave its first half behind, so it waits. (The rich editor does this by itself.)
+  useEffect(() => {
+    const on = (e) => {
+      composing.current = e.type === 'compositionstart' && e.target.tagName === 'TEXTAREA' ? e.target : null;
+      if (e.type === 'compositionend') setTimeout(takeIn);
+    };
+    document.addEventListener('compositionstart', on);
+    document.addEventListener('compositionend', on);
+    return () => {
+      document.removeEventListener('compositionstart', on);
+      document.removeEventListener('compositionend', on);
+    };
+  }, [takeIn]);
+
   const flush = useCallback(async () => {
     clearTimeout(saveTimer.current);
     const l = latest.current;
     if (!l.loaded || l.deleted || l.saved) return;
-    const cur = noteRef.current;
-    let patch = { title: l.title, content: l.content };
-    if (cur?.locked) {
+    let patch;
+    if (noteRef.current?.locked) {
       if (!getDek()) return; // relocked mid-edit: keep the change pending until unlocked
-      patch = { title: '', content: '', encrypted: await encryptNote(patch) };
+      const typed = textOf(l);
+      patch = { title: '', content: '', encrypted: await encryptNote(typed) };
+      l.saved = sameText(typed, l); // typed on while it was being encrypted: that is saved next
+    } else {
+      patch = (stored) => {
+        const typed = textOf(l);
+        const have = textOf(stored);
+        // What a merge brings in shows next (takeIn): it is all that sets the stored text apart from this one.
+        // A live session's text already has everyone's changes.
+        const text = sameText(have, l.seen) || liveCovers(id) ? typed : mergeNote(l.seen, have, typed);
+        Object.assign(l, { seen: typed, saved: true });
+        return text;
+      };
     }
-    l.saved = true;
-    const n = await updateNote(id, patch);
-    if (n) {
-      noteRef.current = n;
-      if (l.saved) l.base = n.updated_at;
+    const { seen } = l;
+    l.writing = (l.writing || 0) + 1;
+    try {
+      const n = await updateNote(id, patch);
+      if (n) noteRef.current = n;
+    } catch (e) {
+      Object.assign(l, { seen, saved: false }); // not stored: it goes with the next save
+      throw e;
+    } finally {
+      l.writing--;
     }
-  }, [id, noteRef]);
+    await takeIn();
+  }, [id, noteRef, takeIn]);
 
   // Save on leave; drop notes left completely empty.
   useEffect(
@@ -161,22 +230,11 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
   );
 
   // The open note was changed on the server from this page (a module's panel or menu action): bring the
-  // change in now. Text still being typed stays as it is, and sync merges the two.
+  // change in now.
   const refresh = useCallback(async () => {
     await sync().catch(() => {});
-    const n = await getNote(id);
-    const l = latest.current;
-    if (!n || n.deleted || l.deleted) return;
-    noteRef.current = n;
-    setNote(n);
-    // Live notes get the text from their live session.
-    if (n.locked || !l.loaded || !l.saved || liveRef.current) return;
-    if (n.title !== l.title || n.content !== l.content) {
-      Object.assign(l, { title: n.title || '', content: n.content || '', base: n.updated_at });
-      setTitle(l.title);
-      setContent(l.content);
-    }
-  }, [id, noteRef]);
+    await takeIn();
+  }, [takeIn]);
 
   // `lazy`: the rich editor already shows the text, so the page needn't re-render on every keystroke;
   // it catches up once typing pauses.
@@ -193,18 +251,6 @@ export function useNoteDoc(id, initial, { toast, showRef }) {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flush, 500);
   };
-
-  // Shows a text that wasn't typed here: a restored version, a template, a table from its dialog, another
-  // device's changes. It doesn't save by itself; pass the same text to change() if it should.
-  const show = useCallback((next) => {
-    clearTimeout(contentTimer.current);
-    if (next.title !== undefined) setTitle(next.title);
-    if (next.content !== undefined) {
-      setContent(next.content);
-      showRef.current?.(next.content);
-    }
-    Object.assign(latest.current, next);
-  }, [showRef]);
 
   // The rich editor may be ahead of `content` (lazy updates): show what was typed right away.
   const catchUp = () => {

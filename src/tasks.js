@@ -1,7 +1,6 @@
 // Tasks: every checklist item ("- [ ] ...") in every note, gathered into one list.
 // A due date is written in the item itself as "📅 2026-12-12" (also read: "due:2026-12-12"), so it
 // travels with the note, works offline and reads fine in any Markdown app.
-import { getNote } from './db';
 import { formatDate } from './format';
 import { LANGUAGES, language, t } from './i18n';
 import { createNote, updateNote } from './notes';
@@ -66,14 +65,15 @@ function locate(lines, task) {
   return best;
 }
 
-async function editLine(task, fn) {
-  const n = await getNote(task.note.id);
-  if (!n || n.permission === 'view' || n.encrypted) return null;
-  const lines = (n.content || '').split('\n');
-  const i = locate(lines, task);
-  if (i < 0) return null;
-  lines[i] = fn(lines[i]);
-  return updateNote(n.id, { content: lines.join('\n') });
+function editLine(task, fn) {
+  return updateNote(task.note.id, (n) => {
+    if (n.permission === 'view' || n.encrypted) return null;
+    const lines = (n.content || '').split('\n');
+    const i = locate(lines, task);
+    if (i < 0) return null;
+    lines[i] = fn(lines[i]);
+    return { content: lines.join('\n') };
+  });
 }
 
 export function setDone(task, done) {
@@ -117,9 +117,10 @@ export async function addTask(text, due, notes) {
   const line = `- [ ] ${text.replace(/\n/g, ' ').trim()}${due ? ` 📅 ${due}` : ''}`;
   const { title, note } = tasksNote(notes);
   if (!note) return createNote({ title, content: `${line}\n` });
-  const n = await getNote(note.id);
-  const content = (n.content || '').replace(/\s*$/, '');
-  return updateNote(n.id, { content: `${content ? `${content}\n` : ''}${line}\n` });
+  return updateNote(note.id, (n) => {
+    const content = (n.content || '').replace(/\s*$/, '');
+    return { content: `${content ? `${content}\n` : ''}${line}\n` };
+  });
 }
 
 const parseDay = (k) => {

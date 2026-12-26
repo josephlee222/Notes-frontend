@@ -284,7 +284,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       click: (n) => (selecting ? toggleSel(n.id) : open(n)),
       longPress: (n) => addSel(n.id),
       swipe: (action, n) => onSwipe(n, action),
-      toggleTask: (offset, n) => updateNote(n.id, { content: toggleTask(n.content, offset) }),
+      toggleTask: (offset, n) => updateNote(n.id, (now) => (now.content === n.content ? { content: toggleTask(n.content, offset) } : null)),
     };
   });
   const cardActions = useMemo(

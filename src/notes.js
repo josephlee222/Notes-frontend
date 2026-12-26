@@ -4,6 +4,9 @@ import { emitNotesChanged, scheduleSync } from './sync';
 import { locale } from './i18n';
 
 const now = () => new Date().toISOString();
+// The time of an edit: always later than the version it changes, also when this device's clock runs behind (the
+// server ignores the settings in an edit that looks older than what it has).
+const after = (n) => new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
 
 export async function createNote(init = {}) {
   const t = now();
@@ -30,11 +33,18 @@ export async function createNote(init = {}) {
   return note;
 }
 
+/** patch: the fields to change, or a function that works them out from the note as it is now (anything that adds to
+ *  or edits a text should: the note may have changed since it was read), or gives null to leave it alone.
+ *  Resolves to the new note, or null when nothing was changed. */
 export async function updateNote(id, patch) {
-  const existing = await db.getNote(id);
-  if (!existing) return null;
-  const note = { ...existing, ...patch, updated_at: now(), dirty: true };
-  await db.putNote(note);
+  let changed = false;
+  const note = await db.changeNote(id, (n) => {
+    const fields = n && (typeof patch === 'function' ? patch(n) : patch);
+    if (!fields) return undefined;
+    changed = true;
+    return { ...n, ...fields, updated_at: after(n), dirty: true };
+  });
+  if (!changed) return null;
   emitNotesChanged();
   scheduleSync();
   return note;
@@ -50,9 +60,7 @@ export async function restoreNote(id) {
 
 // Delete forever. Works offline: the note is hidden now and removed from the server on next sync.
 export async function purgeNote(id) {
-  const existing = await db.getNote(id);
-  if (!existing) return;
-  await db.putNote({ ...existing, purge: true, dirty: true });
+  if (!(await db.changeNote(id, (n) => n && { ...n, purge: true, dirty: true }))) return;
   emitNotesChanged();
   scheduleSync(200);
 }
@@ -179,11 +187,14 @@ export async function migrateFolders() {
     const dup = (note.tags || []).length !== dedupeLabels(note.tags).length;
     if (!note.folder && !dup) continue;
     if (note.permission === 'view') continue;
-    const tags = addLabel(dedupeLabels(note.tags), note.folder || '');
-    const existing = await db.getNote(note.id);
     // Nudge updated_at by 1 ms so the server accepts it without moving the note to the top of the list.
-    const updated_at = new Date(Date.parse(existing.updated_at || 0) + 1).toISOString();
-    await db.putNote({ ...existing, tags, folder: null, updated_at, dirty: true });
+    await db.changeNote(note.id, (now) => now && {
+      ...now,
+      tags: addLabel(dedupeLabels(now.tags), now.folder || ''),
+      folder: null,
+      updated_at: new Date((Date.parse(now.updated_at) || 0) + 1).toISOString(),
+      dirty: true,
+    });
     n++;
   }
   if (n) {

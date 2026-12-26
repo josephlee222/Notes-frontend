@@ -74,12 +74,32 @@ function toPayload(n) {
   };
 }
 
-// Remember the server's text as the base for the next edit (see base_content above).
+// Every note on this device carries the text its own text was made from and that the server has too (base_title,
+// base_content). It goes up with an edit, so the server can tell what was changed here from what others changed.
+// It only ever moves together with the text: when the server's text is stored here (withBase), and when the
+// server has answered an edit (storeAnswer).
 export const withBase = (n) => (n.encrypted ? n : { ...n, base_title: n.title || '', base_content: n.content || '' });
 
-async function storeRemote(remote) {
-  if (remote.purged) await db.deleteNoteLocal(remote.id);
-  else await db.putNote(withBase({ ...remote, dirty: false }));
+// Stores the server's answer to a note that was sent (n, as it was then; withText: its text went along). If it was
+// edited again meanwhile, those edits stay to be sent next, now made from the text that was sent. Not from the answer:
+// that may hold someone else's words too, and without them the next edit would look like it deletes them.
+function storeAnswer(n, stored, withText) {
+  return db.changeNote(n.id, (now) => {
+    if (!now) return undefined;
+    if (now.updated_at === n.updated_at && !now.purge) return stored.purged ? null : withBase({ ...stored, dirty: false });
+    // Another tab went on while this one waited: the note has newer answers by now, and a base to go with them.
+    if (!now.dirty || now.base_content !== n.base_content || now.base_title !== n.base_title) return undefined;
+    const rest = { ...now, sent_hashes: undefined, sync_error: undefined };
+    return withText && !now.encrypted ? { ...rest, base_title: n.title || '', base_content: n.content || '' } : rest;
+  });
+}
+
+// A text's name in sent_hashes: what was sent up without the answer coming back (the connection dropped). If the
+// server did get it, it knows from this that the text it holds is this device's own and not someone else's edit.
+async function textHash(text) {
+  if (!crypto.subtle) return null; // a server without HTTPS on a home network: browsers leave it out there
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Thrown when the account signed out while this sync was waiting on the server: its answers belong to
@@ -97,8 +117,7 @@ async function pushNote(n, guard) {
     const payload = toPayload(n);
     const stored = await Api.patchMine(n.id, Object.fromEntries(PERSONAL.map((k) => [k, payload[k]])));
     guard();
-    const local = await db.getNote(n.id);
-    if (!local || local.updated_at === n.updated_at) await storeRemote(stored);
+    await storeAnswer(n, stored, false);
     return;
   }
   if (n.purge) {
@@ -120,12 +139,14 @@ async function pushNote(n, guard) {
     // The text this edit started from, so the server can merge instead of overwriting newer edits.
     payload.base_content = n.base_content;
     payload.base_title = n.base_title ?? '';
+    if (n.sent_hashes) payload.sent_hashes = n.sent_hashes;
+    const hash = await textHash(n.content || '');
+    if (hash) await db.changeNote(n.id, (now) => now && { ...now, sent_hashes: [...(now.sent_hashes || []).filter((h) => h !== hash).slice(-4), hash] });
+    guard();
   }
   const stored = await Api.putNote(payload);
   guard();
-  const local = await db.getNote(n.id);
-  // Only overwrite if the note wasn't edited again while the request was in flight.
-  if (!local || local.updated_at === n.updated_at) await storeRemote(stored || n);
+  await storeAnswer(n, stored || n, 'content' in payload && !n.encrypted);
 }
 
 // The server answered and said no to this note (as opposed to being unreachable, overloaded or the
@@ -140,9 +161,11 @@ export const refusedNote = (e) => e?.status >= 400 && e.status < 500 && e.status
 export async function keepRefused(n, e) {
   const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
   if (!lost) {
-    await db.putNote({ ...n, sync_error: e.message || t('Not saved ({status})', { status: e.status }) });
+    const sync_error = e.message || t('Not saved ({status})', { status: e.status });
+    await db.changeNote(n.id, (now) => now && { ...now, sync_error });
     return;
   }
+  n = (await db.getNote(n.id)) || n; // with what was typed since it was sent
   const changed = !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
   if (changed) {
     const now = new Date().toISOString();
@@ -225,12 +248,35 @@ async function runSync() {
   }
 }
 
+// Tabs of the app take turns, so two of them don't send the same edit twice. A tab the browser put to sleep in the
+// middle of a sync can't hold the others up for long: they then go ahead, which is safe (see changeNote in db.js),
+// only wasteful.
+const TURN_WAIT = 8000;
+let turn = null;
+async function inTurn(fn) {
+  if (!globalThis.navigator?.locks) return fn();
+  turn = new AbortController();
+  const wait = setTimeout(() => turn.abort(), TURN_WAIT);
+  let started = false;
+  const run = () => {
+    started = true;
+    clearTimeout(wait);
+    return fn();
+  };
+  try {
+    return await navigator.locks.request('notes-sync', { signal: turn.signal }, run);
+  } catch (e) {
+    if (started) throw e;
+    return run();
+  }
+}
+
 export function sync() {
   if (running) {
     again = true;
     return running;
   }
-  running = runSync().finally(async () => {
+  running = inTurn(runSync).finally(async () => {
     running = null;
     if (again) {
       again = false;
@@ -251,6 +297,7 @@ export function scheduleSync(delay = 1500) {
 onSignOut('sync', async () => {
   clearTimeout(timer);
   again = false;
+  turn?.abort();
   await running?.catch(() => {});
   set({ status: 'idle', lastSync: null, error: null });
 });

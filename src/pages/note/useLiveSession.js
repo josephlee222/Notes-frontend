@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getNote, putNote } from '../../db';
+import { useEffect, useMemo, useState } from 'react';
+import { changeNote, getNote } from '../../db';
 import { LiveSession } from '../../live';
 import { sync, withBase } from '../../sync';
 
@@ -17,24 +17,23 @@ const sameOr = (next) => (prev) => (prev.length === next.length && liveKey(prev)
  * (`richEd()` returns it when it shows this note). Returns the other people here and their cursors.
  */
 export function useLiveSession({ id, enabled, doc, fields, userId }) {
-  const { latest, liveRef, flush, setTitle, setContent } = doc;
+  const { latest, liveRef, flush, show } = doc;
   const { titleRef, textRef, richEd } = fields;
   const [peers, setPeers] = useState([]);
   const [liveCursors, setLiveCursors] = useState([]);
   const titleCursors = useMemo(() => liveCursors.filter((c) => c.field === 'title'), [liveCursors]);
   const contentCursors = useMemo(() => liveCursors.filter((c) => c.field === 'content'), [liveCursors]);
-  const pendingSel = useRef(null);
 
   useEffect(() => {
     if (!enabled) return;
-    const applyRemote = ({ title: t, content: c, sel }) => {
-      setTitle(t);
-      setContent(c);
-      Object.assign(latest.current, { title: t, content: c });
-      const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-      if (sel && el && document.activeElement === el) pendingSel.current = sel;
+    const applyRemote = ({ title, content, sel }) => {
+      show({ title, content }, sel);
       // Keep this device's copy current for offline use, without queueing a save of someone else's text.
-      getNote(id).then((n) => n && !n.dirty && putNote(withBase({ ...n, title: t, content: c })));
+      changeNote(id, (n) => {
+        if (!n || n.dirty) return undefined;
+        latest.current.seen = { title, content };
+        return withBase({ ...n, title, content });
+      });
     };
     const s = new LiveSession(id, {
       getSelection: () => {
@@ -105,15 +104,6 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
     // The session lives as long as the note is open and shared; the helpers it calls read refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, id]);
-
-  // Put the caret back where it was after someone else's edit moved the text around it.
-  useLayoutEffect(() => {
-    const sel = pendingSel.current;
-    const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-    if (!sel || !el) return;
-    pendingSel.current = null;
-    if (document.activeElement === el) el.setSelectionRange(Math.min(sel.start, el.value.length), Math.min(sel.end, el.value.length));
-  }, [doc.content, doc.title, titleRef, textRef]);
 
   // One entry per other person, however many tabs they have open.
   const editors = Object.values(peers.filter((p) => p.user_id !== userId).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}));
