@@ -23,10 +23,13 @@ const TYPING = 1000; // a pause this long after a key means that no word is bein
  * add(files) takes what was picked, pasted or dropped. takeOut(name, remove) runs remove(), which takes a file out of the
  * text, and offers to undo it.
  */
-export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, selRef, contentOn, toast }) {
+export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, listRef, selRef, contentOn, toast }) {
   const { latest, change, put, flush } = doc;
 
-  // Long after it was added, a file goes in without a jump or the keyboard coming up, unless the text is being written in.
+  // The title, a comment or the search box: letters would go from there into the text.
+  const writingElsewhere = () => document.activeElement !== textRef.current && !!document.activeElement?.matches('textarea, input:not([type=checkbox], [type=file])');
+  // Without a jump or the keyboard coming up, unless the text is being written in: long after the file was added, or while
+  // something else is written.
   const quietly = (md) => {
     const r = richEd();
     if (r) return r.insertMarkdown(`\n${md}\n`, { focus: r.hasFocus() });
@@ -34,6 +37,12 @@ export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, selRef, 
     const { content } = latest.current;
     const at = Math.min(selRef.current?.[1] ?? content.length, content.length);
     return change({ content: `${content.slice(0, at)}\n${md}\n${content.slice(at)}` });
+  };
+  // With a file below it a checklist is a text like any other, shown in another editor. Whoever is writing in an item goes
+  // on there: put() keeps the caret (useShowText).
+  const belowList = (md) => {
+    const { content } = latest.current;
+    put({ content: `${content}${content.endsWith('\n') ? '' : '\n'}\n${md}\n` });
   };
   const placed = useRef(new Set());
   const placedAt = useRef(0);
@@ -44,7 +53,8 @@ export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, selRef, 
       if (placed.current.has(url)) return true; // taken out again before it was stored
       const typing = l.typedAt > placedAt.current && Date.now() - l.typedAt < TYPING;
       if (typing || composing()) return null; // it would break the word off
-      if (late) quietly(md);
+      if (listRef.current) belowList(md);
+      else if (late || writingElsewhere()) quietly(md);
       else insert(`\n${md}\n`);
       if (!l.content.includes(url)) return false; // the editor couldn't write it
       placed.current.add(url);

@@ -413,6 +413,7 @@ export default function Editor() {
     insert,
     richEd,
     textRef,
+    listRef,
     selRef,
     contentOn,
     toast,
