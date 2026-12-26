@@ -530,6 +530,7 @@
   "The note is in the trash": "ノートはゴミ箱にあります",
   "Outside the labels this app may use": "このアプリが使えるラベルの範囲外です",
   "Sees no notes until you choose its labels again": "ラベルを選び直すまで、ノートは見えません",
+  "Every label it can use is a public notebook": "使えるラベルがすべて公開ノートブックです",
   "It asked for something that isn't there": "存在しないものが指定されました",
   "The confirmation had run out": "確認の有効期限が切れていました",
   "The change was made already": "この変更はすでに行われています",

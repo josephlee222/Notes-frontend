@@ -530,6 +530,7 @@
   "The note is in the trash": "笔记在回收站中",
   "Outside the labels this app may use": "超出了此应用可用的标签范围",
   "Sees no notes until you choose its labels again": "重新选择标签之前，看不到任何笔记",
+  "Every label it can use is a public notebook": "它可用的标签全都是公开笔记本",
   "It asked for something that isn't there": "它指定的内容不存在",
   "The confirmation had run out": "确认已过期",
   "The change was made already": "此更改已经完成",

@@ -81,6 +81,7 @@ const REASONS = [
   [/^(That note|Note \S+) is in the trash/, () => t('The note is in the trash')],
   [/^This connection can only use/, () => t('Outside the labels this app may use')],
   [/^label limit unreadable$/, () => t('Sees no notes until you choose its labels again')],
+  [/^Every label it can use is/, () => t('Every label it can use is a public notebook')],
   [/^No such /, () => t("It asked for something that isn't there")],
   [/^confirm_token /, () => t('The confirmation had run out')],
   [/^That confirm_token was used/, () => t('The change was made already')],

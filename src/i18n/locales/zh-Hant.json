@@ -530,6 +530,7 @@
   "The note is in the trash": "筆記在垃圾桶中",
   "Outside the labels this app may use": "超出了此應用程式可用的標籤範圍",
   "Sees no notes until you choose its labels again": "重新選擇標籤之前，看不到任何筆記",
+  "Every label it can use is a public notebook": "它可用的標籤全都是公開筆記本",
   "It asked for something that isn't there": "它指定的內容不存在",
   "The confirmation had run out": "確認已過期",
   "The change was made already": "此變更已經完成",
