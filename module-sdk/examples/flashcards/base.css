@@ -1,0 +1,224 @@
+/* Colours, font, radius and timing come from the app (notes-sdk.js applyTheme); these are fallbacks. */
+:root {
+  --notes-background: #f5f5f5;
+  --notes-paper: #fff;
+  --notes-surface: #f5f5f5;
+  --notes-text: rgba(0, 0, 0, 0.87);
+  --notes-text-muted: rgba(0, 0, 0, 0.6);
+  --notes-divider: rgba(0, 0, 0, 0.12);
+  --notes-hover: rgba(0, 0, 0, 0.04);
+  --notes-primary: #8a5a00;
+  --notes-accent: #ffb300;
+  --notes-on-accent: #1f1a00;
+  --notes-primary-container: #ffe082;
+  --notes-on-primary-container: #261900;
+  --notes-error: #d32f2f;
+  --notes-font: system-ui, sans-serif;
+  --notes-radius: 16px;
+  --notes-ease: cubic-bezier(0.2, 0, 0, 1);
+  --notes-short: 200ms;
+  --notes-medium: 300ms;
+  --column: rgba(0, 0, 0, 0.035);
+}
+[data-theme='dark'] {
+  --column: rgba(255, 255, 255, 0.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --notes-short: 0ms;
+    --notes-medium: 0ms;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  color: var(--notes-text);
+  font: 14px/1.45 var(--notes-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---- Shared parts ---- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--notes-hover);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--notes-short) linear, box-shadow var(--notes-short) linear, opacity var(--notes-short) linear;
+}
+.button:hover {
+  box-shadow: inset 0 0 0 99px var(--notes-hover);
+}
+.button:active {
+  box-shadow: inset 0 0 0 99px var(--notes-divider);
+}
+.button.primary {
+  background: var(--notes-accent);
+  color: var(--notes-on-accent);
+}
+.button.tonal {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.button.text {
+  background: none;
+  color: var(--notes-primary);
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--notes-text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--notes-short) linear, opacity var(--notes-short) linear;
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--notes-hover);
+  color: var(--notes-text);
+}
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: 2px;
+}
+svg.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.button svg.icon {
+  width: 20px;
+  height: 20px;
+  margin-left: -4px;
+}
+
+.field {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--notes-paper);
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  outline: none;
+  /* (iPhones zoom in on smaller text.) */
+  font-size: 16px;
+  line-height: 1.4;
+  transition: box-shadow var(--notes-short) linear;
+}
+.field:focus {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.field::placeholder {
+  color: var(--notes-text-muted);
+  opacity: 1;
+}
+textarea.field {
+  resize: vertical;
+}
+
+.chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--notes-hover);
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.chip.due {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+
+.skeleton {
+  border-radius: var(--notes-radius);
+  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--column) 50%, var(--notes-hover) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Text on a card may have pictures and code. */
+.rich {
+  overflow-wrap: anywhere;
+}
+.rich img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 8px auto;
+  border-radius: 8px;
+}
+.rich code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--notes-hover);
+  font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

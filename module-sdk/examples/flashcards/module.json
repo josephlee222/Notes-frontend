@@ -1,0 +1,32 @@
+{
+  "id": "flashcards",
+  "name": "Flashcards",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "summary": "Study cards written in your notes, each one asked again just before you would forget it",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "permissions": [
+    "events",
+    "notes.read",
+    "notes.write",
+    "storage"
+  ],
+  "slots": [
+    {
+      "type": "page"
+    },
+    {
+      "type": "codeblock",
+      "language": "flashcards",
+      "title": "Flashcards",
+      "entry": "block.html",
+      "template": "Question :: Answer\nWord ::: Meaning"
+    },
+    {
+      "type": "panel",
+      "title": "Flashcards",
+      "entry": "panel.html"
+    }
+  ]
+}
