@@ -38,11 +38,11 @@ const relabelled = (n) => !n.sync_error && !n.purge && !!n.base_settings && chan
 // Another window can still take back what it did a moment ago, which only it knows how to.
 const free = ({ id, at }) => mine.has(id) || Date.now() - at > 60_000;
 
-async function send() {
+async function send(all) {
   for (;;) {
     const busy = (await getDirtyNotes()).some(relabelled);
     const [next] = waiting();
-    if (busy || !next || !free(next) || accountChanged()) return;
+    if (busy || !next || !(all || free(next)) || accountChanged()) return;
     let answer = null;
     try {
       answer = await Api.labelMoved(next.body);
@@ -56,8 +56,8 @@ async function send() {
   }
 }
 // Windows take turns.
-const inTurn = () => (globalThis.navigator?.locks ? navigator.locks.request('label-moves', { ifAvailable: true }, (lock) => lock && send()) : send());
+const inTurn = (all) => (globalThis.navigator?.locks ? navigator.locks.request('label-moves', { ifAvailable: true }, (lock) => lock && send(all)) : send(all));
 
 let running = Promise.resolve();
-/** Sends what waits, once the notes are synced. */
-export const sendMoves = () => (running = running.then(inTurn).catch(() => {}));
+/** Sends what waits, once the notes are synced. all: also what another window did a moment ago. */
+export const sendMoves = (all) => (running = running.then(() => inTurn(all)).catch(() => {}));

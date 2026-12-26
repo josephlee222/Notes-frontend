@@ -46,14 +46,15 @@ async function device(stored = {}, notes = []) {
   vi.doMock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: (_, fn) => signOut.push(fn) }));
   vi.doMock('./api', () => ({
     ApiError,
-    api: (_, { method = 'GET', body } = {}) => answer(method, body, () => (body ? keep(body) : server)),
+    // (Labels without a note are only told to an app that asks for them.)
+    api: (path, { method = 'GET', body } = {}) => answer(method, body, () => (body ? keep(body) : { ...server, ...(path.endsWith('?extra=1') ? {} : { extra: undefined }) })),
     Api: { labelMoved: (body) => answer('moved', body, () => ({ notebooks: 1, apps: 0, undo: body.undo ? null : { notebooks: [{ id: 1, label: body.from }], apps: [] } })) },
   }));
-  const [labels, changes, moves] = await Promise.all([import('./labels'), import('./labelChanges'), import('./labelMoves')]);
+  const [labels, changes, moves, now] = await Promise.all([import('./labels'), import('./labelChanges'), import('./labelMoves'), import('./labelNow')]);
   // What it does, it does with its own storage.
   const here = (fns) => Object.fromEntries(Object.entries(fns).map(([k, f]) => [k, typeof f === 'function' ? (...a) => ((disk = own), f(...a)) : f]));
   return {
-    ...here({ ...labels, ...changes, ...moves }),
+    ...here({ ...labels, ...changes, ...moves, ...now }),
     rows,
     tags: () => [...rows.values()].map((n) => n.tags),
     synced: () => rows.forEach((n, id) => rows.set(id, { ...n, dirty: false, base_settings: undefined })),
@@ -327,11 +328,67 @@ describe('telling the server what became of a label', () => {
     expect(told()).toEqual([rename]);
   });
 
-  it('is done before signing out', async () => {
-    const d = await device({}, [['Work']]);
+  it('is done before signing out, also when it was done in another window a moment ago', async () => {
+    const d = await device({ 'notes.labelMoves': [{ id: 'x', at: Date.now(), body: { ...rename, from: 'Old', to: 'Work' } }] }, [['Work']]);
     await d.renameLabel('Work', 'Job');
     d.synced();
     await d.signOut();
-    expect(told()).toEqual([rename]);
+    expect(told()).toEqual([{ ...rename, from: 'Old', to: 'Work' }, rename]);
+  });
+});
+
+describe('the address of a page about a label', () => {
+  // A page in the history: opened now, or from before a reload. show() is what useLabelAddress does.
+  const pages = (d) => {
+    let keys = 0;
+    return (label, fromBefore) => {
+      const page = { label, key: `p${keys++}` };
+      if (!fromBefore) d.upToDate(page.key);
+      page.show = () => {
+        const now = d.labelOn(page.key, page.label);
+        if (now !== page.label) Object.assign(page, { label: now, key: `p${keys++}` });
+        d.upToDate(page.key);
+        return page.label;
+      };
+      return page;
+    };
+  };
+
+  it('follows the label, also when Back brings the page up later, and when it is from before a reload', async () => {
+    const d = await device({}, [['Work/Clients'], ['Other']]);
+    const open = pages(d);
+    const [here, back, before] = [open('Work'), open('Work/Clients'), open('Work', true)];
+    await d.renameLabel('Work', 'Job');
+    expect(here.show()).toBe('Job');
+    const { undo } = await d.renameLabel('Job', 'Post');
+    expect([here.show(), back.show(), before.show()]).toEqual(['Post', 'Post/Clients', 'Post']);
+    await undo();
+    expect([here.show(), back.show()]).toEqual(['Job', 'Job/Clients']);
+  });
+
+  it('goes through a change once: a label that was put under itself, and loses its last note, is nothing', async () => {
+    const d = await device({}, [['Work'], ['Other']]);
+    const open = pages(d);
+    await d.renameLabel('Work', 'Work/Old');
+    const here = open('Work/Old');
+    d.rows.set('n0', { ...d.rows.get('n0'), tags: [] }); // taken off, on another device
+    expect(here.show()).toBe('Work/Old');
+    await d.renameLabel('Other', 'Other/Old');
+    const other = open('Other/Old');
+    await d.renameLabel('Other/Old', 'Archive/Old');
+    expect([other.show(), other.show()]).toEqual(['Archive/Old', 'Archive/Old']);
+    await d.deleteLabel('Archive/Old');
+    expect(other.show()).toBe(null);
+  });
+
+  it('of a name that was used again goes home when that is deleted, not to the label that had it before', async () => {
+    const d = await device({}, [['Trip']]);
+    const open = pages(d);
+    await d.renameLabel('Trip', 'Old');
+    d.setLabelPrefs({ extra: ['Trip'] });
+    const here = open('Trip');
+    expect(here.show()).toBe('Trip');
+    await d.deleteLabel('Trip');
+    expect(here.show()).toBe(null);
   });
 });

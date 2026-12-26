@@ -4,7 +4,6 @@ import { useId, useState } from 'react';
 import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import { commas, sentences, t, tn } from '../i18n';
-import { useResetOn } from '../useReset';
 import { shownLabel } from './useLabelChanges';
 
 const Text = (props) => <Typography color="textSecondary" sx={{ overflowWrap: 'anywhere' }} {...props} />;
@@ -51,14 +50,13 @@ function Choice({ title, no, yes, value, onChange }) {
   );
 }
 
-function MoveQuestion({ open, from, to, merging, count, plan, answer }) {
+function MoveQuestion({ from, to, merging, count, plan, unsure, answer }) {
   const [follow, setFollow] = useState({ notebooks: false, apps: false });
-  useResetOn([open], () => open && setFollow({ notebooks: false, apps: false }));
-  const { notebooks, shows, apps } = plan;
-  const limited = apps.filter((a) => a.limited);
+  const { shows, apps } = plan;
   const names = { from: shownLabel(from), to: shownLabel(to) };
-  // What comes along without showing anybody more isn't asked about.
-  const more = { notebooks: notebooks.length ? shows.along - shows.stay : 0, apps: Math.max(0, ...limited.map((a) => a.along - a.stay)) };
+  // Asked about also when nobody sees more notes by it yet: those that get the label later would show too.
+  const [notebooks, limited] = [plan.notebooks, apps].map((list) => list.filter((x) => x.joins));
+  const more = { notebooks: shows.along - shows.stay, apps: Math.max(0, ...limited.map((a) => a.along - a.stay)) };
   return (
     <>
       <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t(merging ? 'Merge with "{label}"?' : 'Move to "{label}"?', { label: names.to })}</DialogTitle>
@@ -73,25 +71,36 @@ function MoveQuestion({ open, from, to, merging, count, plan, answer }) {
             </Text>
           )}
           {shows.stay > 0 && <Warning>{tn(shows.stay, 'One of these notes becomes public, as {to} is in a public notebook.', '{n} of these notes become public, as {to} is in a public notebook.', names)}</Warning>}
+          {unsure && (
+            <Warning>
+              {sentences(
+                t("We couldn't check whether {to} is in a public notebook. If it is, these notes become public.", names),
+                merging && t('If {from} has a public notebook, it stays online without these notes.', names),
+              )}
+            </Warning>
+          )}
           {apps
             .filter((a) => a.stay > 0)
             .map((a) => (
               <Text key={a.name}>{tn(a.stay, '{app} gets to see one more note.', '{app} gets to see {n} more notes.', { app: a.name })}</Text>
             ))}
-          {more.notebooks > 0 && (
+          {notebooks.length > 0 && (
             <Choice
               title={tn(notebooks.length, '{labels} is a public notebook', '{labels} are public notebooks', { labels: commas(notebooks.map((n) => shownLabel(n.label))) })}
               no={[tn(notebooks.length, 'Take it offline', 'Take them offline')]}
-              yes={[tn(notebooks.length, 'Show the notes of {to} in it too', 'Show the notes of {to} in them too', names), tn(more.notebooks, 'One more note becomes public', '{n} more notes become public')]}
+              yes={[
+                tn(notebooks.length, 'Show the notes of {to} in it too', 'Show the notes of {to} in them too', names),
+                more.notebooks > 0 ? tn(more.notebooks, 'One more note becomes public', '{n} more notes become public') : t('Notes you add to {to} later are public too.', names),
+              ]}
               value={follow.notebooks}
               onChange={(yes) => setFollow((f) => ({ ...f, notebooks: yes }))}
             />
           )}
-          {more.apps > 0 && (
+          {limited.length > 0 && (
             <Choice
               title={t('AI apps that see only {from}: {apps}', { ...names, apps: commas(limited.map((a) => a.name)) })}
               no={[t('Show them none of these notes any more')]}
-              yes={[t('Show them the notes of {to} too', names), tn(more.apps, 'One more note', '{n} more notes')]}
+              yes={[t('Show them the notes of {to} too', names), more.apps > 0 && tn(more.apps, 'One more note', '{n} more notes')]}
               value={follow.apps}
               onChange={(yes) => setFollow((f) => ({ ...f, apps: yes }))}
             />
@@ -102,7 +111,7 @@ function MoveQuestion({ open, from, to, merging, count, plan, answer }) {
         <Button color="inherit" onClick={() => answer(null)}>
           {t('Cancel')}
         </Button>
-        <Button variant="contained" onClick={() => answer({ notebooks: !more.notebooks || follow.notebooks, apps: !more.apps || follow.apps })}>
+        <Button variant="contained" onClick={() => answer({ notebooks: follow.notebooks, apps: !limited.length || follow.apps })}>
           {t(merging ? 'Merge' : 'Move')}
         </Button>
       </DialogActions>
@@ -110,9 +119,8 @@ function MoveQuestion({ open, from, to, merging, count, plan, answer }) {
   );
 }
 
-function DeleteQuestion({ open, node, published, apps, answer }) {
+function DeleteQuestion({ node, published, apps, unsure, answer }) {
   const [unpublish, setUnpublish] = useState(true);
-  useResetOn([open], () => open && setUnpublish(true));
   return (
     <>
       <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Delete the label "{name}"?', { name: shownLabel(node.path) })}</DialogTitle>
@@ -128,7 +136,7 @@ function DeleteQuestion({ open, node, published, apps, answer }) {
               : tn(node.own, 'It is removed from one note. The notes themselves stay.', 'It is removed from {n} notes. The notes themselves stay.')}
           </Text>
           {apps.length > 0 && <Text>{t('{apps} can only see notes with this label, and will see none of them any more.', { apps: commas(apps) })}</Text>}
-          {published && (
+          {(published || unsure) && (
             <Box>
               <FormControlLabel
                 control={<Checkbox checked={unpublish} onChange={(e) => setUnpublish(e.target.checked)} />}
@@ -137,7 +145,7 @@ function DeleteQuestion({ open, node, published, apps, answer }) {
                   <>
                     {t('Unpublish its public notebook too')}
                     <Typography component="span" variant="body2" color="textSecondary" sx={{ display: 'block' }}>
-                      {t('Otherwise it stays online, without these notes.')}
+                      {unsure ? t("We couldn't check whether it has one.") : t('Otherwise it stays online, without these notes.')}
                     </Typography>
                   </>
                 }
@@ -163,7 +171,7 @@ export default function LabelQuestions({ question }) {
   const Question = question?.kind === 'delete' ? DeleteQuestion : MoveQuestion;
   return (
     <Dialog open={!!question?.open} onClose={() => question.answer(null)} fullWidth maxWidth="xs">
-      {question && <Question {...question} />}
+      {question && <Question {...question} key={question.key} />}
     </Dialog>
   );
 }
