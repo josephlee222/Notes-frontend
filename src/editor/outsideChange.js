@@ -1,3 +1,4 @@
+import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
 import { shiftOffset } from '../merge';
@@ -5,14 +6,16 @@ import { shiftOffset } from '../merge';
 /**
  * Markdown from outside (someone else typing in a live note, a restored version) as one change to the open editor,
  * which had `before`. Only what differs is replaced, so the caret, undo and the rest of the note stay put. `typing`:
- * the caret is in the note. null when the document already says the same. Call bridge.adopt() once it is applied.
+ * the caret is in the note. `own`: the person did it, so it is a step to take back. null when the document already says
+ * the same. Call bridge.adopt() once it is applied.
  */
-export function outsideChange(state, bridge, before, md, typing) {
+export function outsideChange(state, bridge, before, md, typing, own = false) {
   const sel = state.selection;
   const caret = typing ? [sel.anchor, sel.head].map((p) => bridge.posToOffset(state.doc, p)) : null;
   const changes = bridge.splice(state.doc, md, typing ? [sel.anchor, sel.head] : null);
   if (!changes) return null;
-  const tr = state.tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
+  const tr = state.tr.setMeta('fromMarkdown', true).setMeta('addToHistory', own);
+  if (own) closeHistory(tr);
   for (const c of changes) tr.step(new ReplaceStep(c.from, c.to, c.slice));
   // When the letter before the caret was replaced (its line was cut in two above it, say), the caret goes to the same
   // place in the Markdown. Else it stays with that letter: what someone else types right there comes after it, so two

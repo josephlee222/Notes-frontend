@@ -221,6 +221,20 @@ describe('in the page', () => {
     p.source.setText('plain');
     expect(p.key('Tab')).toBe(false);
   });
+  it("what the page changed for the person (Undo in a message, a restored version) is a step too", () => {
+    const p = page('one\nfile\ntwo');
+    const put = (next) => {
+      const was = p.latest.current.content;
+      p.latest.current.content = p.el.value = next;
+      p.source.changed(was, next);
+    };
+    p.source.setText('one\ntwo');
+    put('one\nfile\ntwo');
+    for (const [step, now] of [['undo', 'one\ntwo'], ['undo', 'one\nfile\ntwo'], ['redo', 'one\ntwo'], ['redo', 'one\nfile\ntwo']]) {
+      p.source[step]();
+      expect(p.el.value).toBe(now);
+    }
+  });
   it('while others type too, the live session takes back', () => {
     const p = page('a');
     p.source.insert('b');

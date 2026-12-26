@@ -280,7 +280,6 @@ export default function Editor() {
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const listRef = useRef(null);
-  useShowText(showRef, { titleRef, textRef, listRef, richEd });
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
@@ -336,6 +335,7 @@ export default function Editor() {
 
   // Editing in the Markdown field: inserts, line marks, its keys, undo.
   const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef, onHistory });
+  useShowText(showRef, { titleRef, textRef, listRef, richEd, source });
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
     if (r) {
