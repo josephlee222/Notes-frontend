@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { GFM } from '../markdown/gfm';
 
 const INLINE = ['p', 'strong', 'em', 'del', 'code', 'a'];
 
@@ -14,7 +14,7 @@ export default function InlineMarkdown({ children }) {
   if (!MARKUP.test(text)) return text;
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={GFM}
       allowedElements={INLINE}
       unwrapDisallowed
       skipHtml

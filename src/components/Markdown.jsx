@@ -4,7 +4,7 @@ import Picture from './Picture';
 import Attachment from './Attachment';
 import { isAttachment } from './attachments';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { GFM } from '../markdown/gfm';
 import remarkBreaks from 'remark-breaks';
 import { DueChip } from './DueChip';
 import { remarkDue } from '../markdown/remarkDue';
@@ -286,7 +286,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       <Sizes.Provider value={imageSizes}>
       <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
+        remarkPlugins={[...GFM, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
         rehypePlugins={[
           [rehypeSanitize, SCHEMA],
           ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),

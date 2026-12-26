@@ -1,6 +1,6 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
+import { GFM } from '../../markdown/gfm';
 import remarkMath from '../../markdown/remarkMath';
 import remarkBreaks from 'remark-breaks';
 import { remarkLazyLines } from '../../markdown/lazyLines';
@@ -8,7 +8,7 @@ import { UNSUPPORTED } from './errors';
 
 // Markdown -> editor document. Uses the same remark plugins as the note preview, so the editor reads a
 // note exactly the way the preview shows it.
-const processor = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkLazyLines).use(remarkBreaks);
+const processor = unified().use(remarkParse).use(GFM).use(remarkMath).use(remarkLazyLines).use(remarkBreaks);
 
 export function mdast(md) {
   return processor.runSync(processor.parse(md), md);
