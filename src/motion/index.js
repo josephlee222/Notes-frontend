@@ -7,4 +7,4 @@ export { useMotionNav, SPLIT_QUERY } from './navigation';
 export { default as Expand } from './Expand';
 export { default as Morph } from './Morph';
 export { expandSx } from './expandSx';
-export { foldProps, toggleFold } from './fold';
+export { foldProps, toggleFold, useRowMotion } from './fold';

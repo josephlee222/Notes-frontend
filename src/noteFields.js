@@ -21,8 +21,8 @@ const same = (k, a, b) => comparable(a, k) === comparable(b, k);
 /** The settings that differ between two notes (or a note and a base). */
 export const changedSettings = (from, to) => SETTINGS.filter((k) => !same(k, from, to));
 
-// The labels that went from one list to the other, put in and taken out of a third.
-function moveLabels(list, from, to) {
+/** The labels that went from one list to the other, put in and taken out of a third. */
+export function moveLabels(list, from, to) {
   const labels = new Map(list.map((l) => [labelKey(l), l]));
   const stay = new Set(to.map(labelKey));
   for (const l of from) if (!stay.has(labelKey(l))) labels.delete(labelKey(l));

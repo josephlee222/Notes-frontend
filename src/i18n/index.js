@@ -67,7 +67,7 @@ export const commas = (items) => (items.length ? items.reduce((a, b) => t('{a}, 
 export const aside = (text, more) => t('{text} ({more})', { text, more });
 
 /** Sentences one after another: with a space between them, or without one after a full-width full stop. */
-export const sentences = (...all) => all.filter(Boolean).reduce((text, next) => `${text}${/[。！？]$/.test(text) ? '' : ' '}${next}`);
+export const sentences = (...all) => all.filter(Boolean).reduce((text, next) => (text ? `${text}${/[。！？]$/.test(text) ? '' : ' '}${next}` : next), '');
 
 // Texts the server sends (errors mostly) are English; the ones people can meet are listed in serverTexts.js.
 // Those with values in them are found by pattern.

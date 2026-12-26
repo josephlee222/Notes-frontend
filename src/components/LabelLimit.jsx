@@ -3,15 +3,17 @@ import { Autocomplete, Box, Chip, Collapse, FormControlLabel, Radio, RadioGroup,
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { commas, num, t } from '../i18n';
 import { isComposing } from '../keys';
+import { LABEL_MAX } from '../notes';
 import { useResetOn } from '../useReset';
+import { labelNote } from './labelNote';
 import { LIMIT_MAX } from './useLabelLimit';
 
 const shown = (label) => label.split('/').join(' › ');
 
-function helpText({ problem, unused }) {
+function helpText({ problem, unused, text }) {
   if (problem === 'none') return t('Add a label, or choose All notes.');
   if (problem === 'many') return t('Choose at most {n} labels.', { n: num(LIMIT_MAX) });
-  return (
+  return labelNote(text) || (
     <>
       {t('It only sees notes with these labels, including labels nested under them.')}
       {unused.length > 0 && (
@@ -77,6 +79,7 @@ export default function LabelLimit({ limit, disabled }) {
           renderInput={(params) => (
             <TextField
               {...params}
+              slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, maxLength: LABEL_MAX } }}
               inputRef={limit.field}
               label={t('Labels')}
               placeholder={limit.labels.length ? '' : t('Type or pick a label')}

@@ -151,6 +151,9 @@ export const Api = {
   createNotebook: (body) => api('/api/notebooks', { method: 'POST', body }),
   updateNotebook: (id, body) => api(`/api/notebooks/${id}`, { method: 'PATCH', body }),
   deleteNotebook: (id) => api(`/api/notebooks/${id}`, { method: 'DELETE' }),
+  // What names a label besides notes (public notebooks, AI apps limited to it), and what became of a label.
+  labelUses: () => api('/api/labels/uses'),
+  labelMoved: (body) => api('/api/labels/moved', { method: 'POST', body }),
   publicUser: (u) => api(`/api/public/u/${encodeURIComponent(u)}`, { auth: false, cache: 'no-cache' }),
   publicNotebook: (u, slug) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}`, { auth: false, cache: 'no-cache' }),
   publicNote: (u, slug, id) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}/notes/${encodeURIComponent(id)}`, { auth: false, cache: 'no-cache' }),

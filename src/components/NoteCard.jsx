@@ -101,7 +101,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     })
     .filter(Boolean);
   const theme = useTheme();
-  const labelColors = useLabelPrefs().colors;
+  const labelColors = useLabelPrefs('colors');
   const locked = note.locked;
   // Previews keep the note's shape; while searching they start near the first matching line.
   const { img, lines, files } = cardParts(note, q, tickedToBottom);

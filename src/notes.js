@@ -67,13 +67,17 @@ export const updateNote = async (id, patch, stored) => (await change([id], patch
 
 /** The same for the settings of many notes at once, which is as quick as for one. Resolves to { count, undo }: how many
  *  notes it was for, and a function that puts back what this changed in them and nothing else. */
-export async function updateNotes(ids, patch) {
-  const done = await change(ids, patch);
-  const undo = () =>
-    updateNotes([...done.keys()], (n) => {
-      const [before, after] = done.get(n.id);
-      return carry(n, after, before);
-    });
+export async function updateNotes(ids, patch, stored) {
+  const done = await change(ids, patch, stored);
+  const undo = (putBack) =>
+    updateNotes(
+      [...done.keys()],
+      (n) => {
+        const [before, after] = done.get(n.id);
+        return carry(n, after, before);
+      },
+      putBack,
+    );
   return { count: done.size, undo };
 }
 
@@ -128,7 +132,7 @@ export const listNow = (kind) => db.derivedNow(kind, LISTS[kind]);
 export const typedLabel = (text) => text.replaceAll('／', '/');
 
 export function addLabel(tags, label) {
-  const l = (label || '').trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
+  const l = (label || '').trim().replace(/\s*\/[\s/]*/g, '/').replace(/^\/|\/$/g, '');
   if (!l) return tags || [];
   const list = tags || [];
   return list.some((t) => labelKey(t) === labelKey(l)) ? list : [...list, l];
@@ -138,47 +142,17 @@ export function dedupeLabels(tags) {
   return (tags || []).reduce((acc, t) => addLabel(acc, t), []);
 }
 
+/** Whether path is label, or nested under it. */
+export function isUnder(path, label) {
+  const [p, k] = [labelKey(path), labelKey(label)];
+  return p === k || p.startsWith(`${k}/`);
+}
 // True when a note has the label or one nested under it.
-export function hasLabel(note, label) {
-  const k = labelKey(label);
-  return (note.tags || []).some((t) => {
-    const tk = labelKey(t);
-    return tk === k || tk.startsWith(`${k}/`);
-  });
-}
+export const hasLabel = (note, label) => (note.tags || []).some((t) => isUnder(t, label));
 
-const extraKey = 'notes.extraLabels';
-export function getExtraLabels() {
-  try {
-    return JSON.parse(localStorage.getItem(extraKey) || '[]');
-  } catch {
-    return [];
-  }
-}
-export function setExtraLabels(list) {
-  localStorage.setItem(extraKey, JSON.stringify(dedupeLabels(list)));
-  emitNotesChanged();
-}
-
-// Returns labels as a flat, sorted list with depth, so the drawer can indent nested ones.
-export function collectLabels(notes) {
-  const map = new Map();
-  const touch = (name, add) => {
-    const parts = name.split('/').filter(Boolean);
-    for (let i = 1; i <= parts.length; i++) {
-      const path = parts.slice(0, i).join('/');
-      const k = labelKey(path);
-      const cur = map.get(k) || { name: path, count: 0, depth: i - 1, leaf: parts[i - 1] };
-      if (i === parts.length) cur.count += add;
-      map.set(k, cur);
-    }
-  };
-  for (const n of notes || []) for (const t of dedupeLabels(n.tags)) touch(t, 1);
-  for (const t of getExtraLabels()) touch(t, 0);
-  const lang = locale();
-  const tags = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, lang, { sensitivity: 'base' }));
-  return { tags };
-}
+/** Where path is once the label from is called to: "Work/Clients" is "Job/Clients" with Work and Job, and a label that
+ *  isn't under from stays what it is. (By its parts, not its length: a letter can be longer in lower case, like İ.) */
+export const movedLabel = (path, from, to) => (isUnder(path, from) ? [to, ...path.trim().split('/').slice(from.split('/').length)].join('/') : path);
 
 // Folders were merged into labels: move any folder onto the note's labels. Safe to run repeatedly.
 export async function migrateFolders() {

@@ -13,11 +13,10 @@ import Check from '@mui/icons-material/Check';
 import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import { NOTE_COLORS, noteColor } from '../notes';
-import { ancestorsOf, flatten, LABEL_COLORS } from '../labels';
+import { ancestorsOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useModule } from '../modules/useModules';
-import { useResetOn } from '../useReset';
 import { msg, num, t, tn } from '../i18n';
 
 const COLOR_LABELS = {
@@ -35,15 +34,18 @@ const COLOR_LABELS = {
 
 // Filter chips under the search bar, Material 3 style: toggles for checklist, image and reminder,
 // and menus for label and colour. The match count sits at the end.
-// The label filter's menu: the same tree as the drawer, with colours and a find box.
-function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPick }) {
+// The label filter's menu: the same tree as the drawer, with colours and a find box. Its numbers are of what the search
+// found (without the label filter itself), so they say what choosing the label will show.
+function LabelTree({ notes, found, value, onPick }) {
+  const colors = useLabelPrefs('colors');
+  const sort = useLabelPrefs('sort');
+  const counts = useMemo(() => {
+    const ids = new Set(found.map((n) => n.id));
+    return (n) => ids.has(n.id);
+  }, [found]);
+  const tree = useLabelTree(notes, undefined, counts);
   const [q, setQ] = useState('');
-  const [openKeys, setOpenKeys] = useState(() => new Set());
-  useResetOn([open, value], () => {
-    if (!open) return;
-    setQ('');
-    setOpenKeys(new Set(value ? ancestorsOf(value.toLowerCase()) : []));
-  });
+  const [openKeys, setOpenKeys] = useState(() => new Set(ancestorsOf(value?.toLowerCase())));
   const query = q.trim().toLowerCase();
   const keep = useMemo(() => {
     if (!query) return null;
@@ -59,13 +61,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
     toggleFold(key, n.has(key), () => setOpenKeys(n));
   };
   return (
-    <Popover
-      anchorEl={anchor}
-      open={open}
-      onClose={onClose}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      slotProps={{ paper: { sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
-    >
+    <>
       <Box sx={{ m: 1, px: 1.5, height: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
         <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} />
@@ -75,7 +71,7 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
           <ListItemText primary={t('Any label')} />
         </ListItemButton>
         {rows.map((n) => {
-          const own = LABEL_COLORS[colors?.[n.key]];
+          const own = LABEL_COLORS[colors[n.key]];
           const isOpen = keep ? true : openKeys.has(n.key);
           return (
             <Box key={n.key} {...foldProps(n.key)} sx={{ position: 'relative' }}>
@@ -113,11 +109,12 @@ function LabelTreeMenu({ anchor, open, onClose, tree, colors, sort, value, onPic
           </Typography>
         )}
       </Box>
-    </Popover>
+    </>
   );
 }
 
-export default function SearchFilters({ value, onChange, tree, labelColors, labelSort = 'az', count, onMenu, hideLabel }) {
+/** notes: all of them; found: the ones the search finds, without the label filter. */
+export default function SearchFilters({ value, onChange, notes, found, count, onMenu, hideLabel }) {
   const theme = useTheme();
   const reminders = useModule('reminders');
   const [menu, setMenu] = useState(null);
@@ -215,19 +212,23 @@ export default function SearchFilters({ value, onChange, tree, labelColors, labe
       <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
         {tn(count, '{n} note', '{n} notes')}
       </Typography>
-      <LabelTreeMenu
-        anchor={menu?.el}
+      <Popover
+        anchorEl={menu?.el}
         open={menu?.kind === 'label'}
         onClose={close}
-        tree={tree}
-        colors={labelColors}
-        sort={labelSort}
-        value={value.label}
-        onPick={(label) => {
-          set({ label });
-          close();
-        }}
-      />
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        slotProps={{ paper: { sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
+      >
+        <LabelTree
+          notes={notes}
+          found={found}
+          value={value.label}
+          onPick={(label) => {
+            set({ label });
+            close();
+          }}
+        />
+      </Popover>
       <Menu anchorEl={menu?.el} open={menu?.kind === 'color'} onClose={close} slotProps={{ paper: { sx: { minWidth: 180, borderRadius: '12px' } } }}>
         <MenuItem
           selected={!value.color}

@@ -178,7 +178,7 @@ export default function Editor() {
   const loc = useLocation();
   const nav = useNavigate();
   const { toast } = useShell();
-  const labelPrefs = useLabelPrefs();
+  const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
   const pane = usePane();
@@ -1114,7 +1114,7 @@ export default function Editor() {
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || t('Shared')}${readOnly ? ` · ${t('view only')}` : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {remindersOn && note.reminder_at && (
                 <Chip
