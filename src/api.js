@@ -127,7 +127,8 @@ export const Api = {
     api('/api/auth/register', { method: 'POST', body: { username, password, display_name }, auth: false }),
   me: () => api('/api/auth/me'),
   updateMe: (body) => api('/api/auth/me', { method: 'PUT', body }),
-  logoutAll: () => api('/api/auth/logout-all', { method: 'POST', body: { keep_current: true } }),
+  // push_endpoint: this device's push subscription, which the server keeps while it drops the other devices'.
+  logoutAll: (push_endpoint) => api('/api/auth/logout-all', { method: 'POST', body: { keep_current: true, push_endpoint } }),
   // A full listing (no `since`) includes trashed notes so Trash is complete on a new device.
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : '?include_deleted=true'}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),

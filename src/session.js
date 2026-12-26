@@ -45,8 +45,8 @@ const ACCOUNT_KEYS = [
   'notes.pushEndpoint',
   'notes.bioCredential',
 ];
-// Service worker caches holding files an account opened (see vite.config.js).
-const ACCOUNT_CACHES = ['note-images'];
+// Caches holding files an account opened (see vite.config.js) and the reminders it was shown (push.js).
+const ACCOUNT_CACHES = ['note-images', 'reminders'];
 
 async function wipeStoredData() {
   await db.clearAll();

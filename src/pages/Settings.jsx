@@ -46,7 +46,7 @@ import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActive
 import { Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Switch, FormControlLabel } from '@mui/material';
 import { useRef } from 'react';
 import { exportNotes, importFiles } from '../backup';
-import { disablePush, ensurePush, pushState } from '../push';
+import { disablePush, ensurePush, pushEndpoint, pushState } from '../push';
 import { formatBytes } from '../format';
 import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
@@ -231,7 +231,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
       return false;
     }
     try {
-      await Api.updateMe({ current_password: pw.current, new_password: pw.next });
+      await Api.updateMe({ current_password: pw.current, new_password: pw.next, push_endpoint: pushEndpoint() });
       setPw({ current: '', next: '', confirm: '' });
       toast(t('Password changed. Other devices were signed out.'));
       return true;
@@ -497,7 +497,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               disabled={!online}
               onClick={async () => {
                 try {
-                  await Api.logoutAll();
+                  await Api.logoutAll(pushEndpoint());
                   toast(t('Other devices were signed out'));
                 } catch (e) {
                   toast(e.message || t('Could not sign out other devices'));

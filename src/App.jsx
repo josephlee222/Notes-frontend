@@ -56,7 +56,7 @@ const SharedNote = lazy(() => import('./pages/SharedNote'));
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); plain lazy, so it isn't preloaded or kept offline.
 const EditorLab = lazy(() => import('./pages/EditorLab'));
-import { checkLocalReminders, refreshPush } from './push';
+import { checkLocalReminders, keepPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
@@ -227,7 +227,7 @@ function Shell({ themePref, setThemePref }) {
 
   // Sync when the app opens, comes back online, regains focus, and every minute.
   // Keyed on the account, not the user object: refreshing the profile (Settings does) must not
-  // restart syncing or send the push subscription again.
+  // restart syncing.
   const uid = user?.id;
   useEffect(() => {
     if (!uid) return;
@@ -243,19 +243,35 @@ function Shell({ themePref, setThemePref }) {
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
-    refreshPush(uid).catch(() => {});
     pullLabelPrefs();
-    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
-    remind();
-    const iv2 = setInterval(remind, 30000);
     return () => {
       unsubSync();
-      clearInterval(iv2);
       window.removeEventListener('online', sync);
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
     };
   }, [uid]);
+
+  // Reminders, while the module is on: this device's push subscription, and the app's own check while it is open.
+  const remindersOn = moduleOn(user, 'reminders');
+  const navigateRef = useLatest(navigate);
+  useEffect(() => {
+    if (!uid || !remindersOn) return;
+    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
+    remind();
+    const iv = setInterval(remind, 30000);
+    const stop = keepPush(uid, () =>
+      setMsg({
+        text: t('Reminder notifications stopped working on this device. Turn them on again in Settings.'),
+        action: { label: t('Settings'), onClick: () => navigateRef.current('/settings') },
+        key: Date.now(),
+      }),
+    );
+    return () => {
+      clearInterval(iv);
+      stop();
+    };
+  }, [uid, remindersOn, navigateRef]);
 
   // Global keyboard shortcuts (ignored while typing in a field).
   useEffect(() => {

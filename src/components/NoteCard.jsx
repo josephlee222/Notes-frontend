@@ -251,7 +251,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
         >
           {pinSide ? (
             note.pinned ? <PushPinOutlined sx={iconSx} /> : <PushPin sx={iconSx} />
-          ) : archiveView ? (
+          ) : note.archived ? (
             <UnarchiveOutlined sx={iconSx} />
           ) : (
             <ArchiveOutlined sx={iconSx} />
@@ -314,6 +314,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
               </Tooltip>
             )}
             {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
+            {note.archived && !archiveView && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
             {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
           </Stack>
           {lines.length > 0 && (

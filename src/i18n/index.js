@@ -150,7 +150,7 @@ function setLanguage(id, found) {
 // (public/push-sw.js), and can't read localStorage: it finds the language and its few texts in a cache.
 function tellServiceWorker() {
   if (typeof caches === 'undefined') return;
-  const words = Object.fromEntries([msg('Reminder'), msg('Note reminder')].map((k) => [k, lookUp(k)]));
+  const words = Object.fromEntries([msg('Reminder'), msg('Note reminder'), msg('Locked note')].map((k) => [k, lookUp(k)]));
   caches
     .open('settings')
     .then((c) => c.put('/__language', new Response(JSON.stringify({ lang, words }), { headers: { 'Content-Type': 'application/json' } })))

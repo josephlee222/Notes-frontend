@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
+import { registerAgain } from './push';
 import { claimDevice, endSession } from './session';
 import { sync } from './sync';
 
@@ -88,6 +89,7 @@ export function AuthProvider({ children }) {
     async (res) => {
       // Data left by any other account is wiped before this one's first sync.
       await claimDevice(res.user.id, { signIn: true, previousUserId: loadUser()?.id });
+      registerAgain();
       sessionStorage.removeItem('notes.sessionExpired');
       setToken(res.token);
       saveUser(res.user);

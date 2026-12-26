@@ -6,6 +6,10 @@ export const hasFilters = (f) => !!(f.label || f.color || f.checklist || f.todo 
 
 const IMG = /!\[[^\]]*]\(([^)\s]+)/g;
 
+/** Whether a note belongs with the reminders. An archived one does only while its reminder is still to come, because it
+    will ring; archiving a note after that is how people put a reminder away. */
+export const inReminders = (n) => !!n.reminder_at && (!n.archived || Date.parse(n.reminder_at) > Date.now());
+
 export function matchesFilters(n, f, hasLabel) {
   if (f.label && !hasLabel(n, f.label)) return false;
   if (f.color && n.color !== f.color) return false;

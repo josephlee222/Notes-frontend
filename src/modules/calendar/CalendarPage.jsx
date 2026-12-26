@@ -5,8 +5,10 @@ import { alpha } from '@mui/material/styles';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import Today from '@mui/icons-material/Today';
 import TopBar from '../../components/TopBar';
+import { inReminders } from '../../components/noteFilters';
 import { useNotes } from '../../hooks';
 import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
 import { collectTasks, plainText, setDone } from '../../tasks';
@@ -64,9 +66,9 @@ export default function Calendar() {
       map.get(k)[kind].push(n);
     };
     for (const n of notes || []) {
-      if ((!n.title && !n.content && !n.encrypted) || n.archived) continue;
-      if (n[by]) add(dayKey(new Date(n[by])), 'notes', n);
-      if (withReminders && n.reminder_at) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
+      if (!n.title && !n.content && !n.encrypted) continue;
+      if (n[by] && !n.archived) add(dayKey(new Date(n[by])), 'notes', n);
+      if (withReminders && inReminders(n)) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
     }
     // Tasks with a due date ("📅 2026-12-12") sit on that day.
     for (const t of withTasks ? collectTasks((notes || []).filter((n) => !n.archived)) : []) {
@@ -104,7 +106,7 @@ export default function Calendar() {
   };
   const weekdays = cells.slice(0, 7).map((d) => formatDate(d, { weekday: 'short' }));
   const upcoming = (notes || [])
-    .filter((n) => withReminders && n.reminder_at && !n.archived && new Date(n.reminder_at) >= today)
+    .filter((n) => withReminders && inReminders(n) && new Date(n.reminder_at) >= today)
     .sort((a, b) => a.reminder_at.localeCompare(b.reminder_at))
     .slice(0, 5);
 
@@ -117,6 +119,7 @@ export default function Calendar() {
             <Typography sx={{ fontWeight: 600, flex: 1 }} noWrap>
               {n.encrypted ? t('Locked note') : n.title || t('Untitled')}
             </Typography>
+            {n.archived && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
             <Typography variant="caption" color="text.secondary">
               {timeOf(new Date(reminder ? n.reminder_at : n[by]))}
             </Typography>

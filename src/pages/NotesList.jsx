@@ -34,7 +34,7 @@ import { useProgressiveCount } from '../components/masonryLayout';
 import { buildLabelTree, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
-import { hasFilters, matchesFilters, NO_FILTERS } from '../components/noteFilters';
+import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { useAuth } from '../AuthContext';
 import { moduleOn } from '../modules/state';
 import { toggleTask } from '../markdown/text';
@@ -125,7 +125,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     let list = notes.filter((n) => n.title || n.content || n.encrypted);
     const s = sq.trim().toLowerCase();
     // Search looks everywhere, including the archive. Otherwise the archive has its own view.
-    if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
+    if (!s) list = list.filter((n) => (reminders ? inReminders(n) : archiveView ? n.archived : !n.archived));
     if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
     if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', locale()));
     else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));

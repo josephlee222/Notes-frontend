@@ -111,6 +111,8 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
     ),
     pinned: meta.pinned === true,
     reminder_at: typeof meta.reminder_at === 'string' ? meta.reminder_at : null,
+    // One from before the import has had its turn: it doesn't ring here, nor from the server (app/notes.py).
+    reminder_sent: Date.parse(meta.reminder_at) <= Date.now(),
     created_at: typeof meta.created_at === 'string' ? meta.created_at : now,
   };
 }
