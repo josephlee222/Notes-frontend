@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, Morph, transition } from '../../motion';
@@ -167,9 +168,12 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const editable = !!onChange && !!renderer.info.granted?.includes('notes.write');
   const context = useMemo(() => ({ code, language, editable }), [code, language, editable]);
   const change = useLatest(onChange);
+  const draft = useRef('');
+  useGivenBack(draft);
   const ui = useMemo(
     () => ({
       ...(editable ? { update: (next, was) => change.current(next, was) } : {}),
+      draft: (text) => (draft.current = text),
       resize: (asked) => {
         const height = Math.min(Math.max(asked, MIN_HEIGHT), MAX_HEIGHT);
         onHeight(height);
@@ -181,6 +185,26 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, needsHello: true });
   useEffect(() => onPhase(phase), [phase, onPhase]);
   return <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />;
+}
+
+/** The frame goes with everything in it when someone else deletes the block: what was being typed there (`draft`, a ref)
+ *  can still be copied then. */
+function useGivenBack(draft) {
+  const toast = useLatest(useShell().toast);
+  useEffect(
+    () => () => {
+      const text = draft.current.trim();
+      if (!text) return;
+      const copy = () =>
+        navigator.clipboard.writeText(text).then(
+          () => toast.current(t('Copied')),
+          () => toast.current(t("Couldn't copy")),
+        );
+      const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text;
+      toast.current(t('The block you were typing in is gone. You typed: {text}', { text: shown }), { label: t('Copy'), onClick: copy, stays: 20000 });
+    },
+    [draft, toast],
+  );
 }
 
 /** A line under the code: what is in the way of the drawing, and what to do about it. */

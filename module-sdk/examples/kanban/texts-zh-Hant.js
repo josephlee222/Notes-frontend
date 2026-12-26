@@ -38,6 +38,8 @@ export default {
   'No cards': '沒有卡片',
   'Add a card': '新增卡片',
   "Couldn't change the board. Try again.": '無法變更看板。請再試一次。',
+  "Couldn't change the board. What you typed is still here.": '無法變更看板。你輸入的內容還在。',
+  'The column “{column}” is gone. What you typed is still here.': '「{column}」欄已經不在了。你輸入的內容還在。',
   Card: '卡片',
   'Empty cards are removed': '空白卡片會被刪除',
   'New card in {column}': '「{column}」中的新卡片',

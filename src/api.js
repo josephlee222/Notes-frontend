@@ -195,8 +195,9 @@ export const Api = {
   renewWebhookSecret: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/secret`, { method: 'POST' }),
   testWebhook: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/test`, { method: 'POST' }),
   // Custom modules for the signed-in person: agree to (or take back) what a module asks for, and the calls
-  // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list.
-  moduleConsent: (id, allow) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow } }),
+  // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list. permissions: what
+  // was on the screen; when the module asks for more by now, that is refused (409 consent_changed, with the new list).
+  moduleConsent: (id, allow, permissions) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow, permissions } }),
   deleteModuleData: (id) => api(`/api/modules/${encodeURIComponent(id)}/data`, { method: 'DELETE' }),
   moduleCall: (id, method, params) =>
     api(`/api/ext/${encodeURIComponent(id)}/rpc`, { method: 'POST', body: { method, params }, retry: false }),
