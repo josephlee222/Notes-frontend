@@ -9,14 +9,8 @@ import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { useAuth } from '../../AuthContext';
 import { t } from '../../i18n';
-
-const slugify = (label) =>
-  (label || '')
-    .toLowerCase()
-    .replace(/\//g, '-')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+import { isComposing } from '../../keys';
+import { ADDRESS_MAX, addressFor, typedAddress } from './address';
 
 export default function NotebookDialog({ open, onClose, label, notebook, onChanged }) {
   const { toast } = useShell();
@@ -25,6 +19,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const full = useMediaQuery('(max-width:599px)');
   const [nb, setNb] = useState(notebook || null);
   const [form, setForm] = useState({ title: '', description: '', slug: '' });
+  const [taken, setTaken] = useState([]); // the addresses of this person's notebooks
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -36,7 +31,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const fill = (n) => {
     const l = n?.label || label || '';
     setNb(n || null);
-    setForm({ title: n?.title || l.split('/').pop(), description: n?.description || '', slug: n?.slug || slugify(l) });
+    setForm({ title: n?.title || l.split('/').pop(), description: n?.description || '', slug: n?.slug || '' });
   };
   // Opening the dialog (or opening it for another label) starts from that label's notebook, if known.
   const [seen, setSeen] = useState({ open: false });
@@ -53,7 +48,11 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     if (!open || notebook || !navigator.onLine) return;
     let alive = true;
     Api.notebooks()
-      .then((r) => alive && fill((r.notebooks || []).find((n) => n.label.toLowerCase() === (label || '').toLowerCase())))
+      .then(({ notebooks }) => {
+        if (!alive) return;
+        setTaken(notebooks.map((n) => n.slug));
+        fill(notebooks.find((n) => n.label.toLowerCase() === (label || '').toLowerCase()));
+      })
       .catch(() => {})
       .finally(() => alive && setLoading(false));
     return () => {
@@ -62,30 +61,34 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fill only uses label, which is a dependency
   }, [open, label, notebook]);
 
-  const set = (k) => (e) => setForm({ ...form, [k]: k === 'slug' ? e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') : e.target.value });
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  // (A word still being typed with an input method stays as it is, or it would be taken apart.)
+  const setAddress = (text, composing) => setForm({ ...form, slug: composing ? text : typedAddress(text) });
+  // Left empty, it stays what it is, or the server picks one.
+  const address = form.slug || nb?.slug || addressFor(lbl, taken);
   const run = async (fn) => {
     setBusy(true);
     setError('');
     try {
       await fn();
     } catch (e) {
-      setError(e.status === 409 ? t('That web address is taken. Try another.') : e.message);
+      setError(e.message);
     } finally {
       setBusy(false);
     }
   };
-  const body = { title: form.title.trim() || leaf, description: form.description.trim(), slug: form.slug.replace(/^-+|-+$/g, '') || undefined };
+  const body = { title: form.title.trim() || leaf, description: form.description.trim(), slug: typedAddress(form.slug).replace(/-+$/, '') || undefined };
   const publish = () =>
     run(async () => {
       const n = await Api.createNotebook({ label: lbl, ...body });
-      setNb(n.notebook || n);
+      fill(n.notebook || n);
       onChanged?.();
       toast(t('Notebook published'));
     });
   const save = () =>
     run(async () => {
       const n = await Api.updateNotebook(nb.id, body);
-      setNb(n.notebook || n);
+      fill(n.notebook || n);
       onChanged?.();
       toast(t('Notebook updated'));
     });
@@ -147,18 +150,20 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
           <TextField
             label={t('Web address')}
             value={form.slug}
-            onChange={set('slug')}
+            onChange={(e) => setAddress(e.target.value, isComposing(e))}
+            onCompositionEnd={(e) => setAddress(e.target.value)}
+            placeholder={address}
             disabled={loading}
             helperText={
               <>
-                <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }} title={shownBase + (form.slug || '')}>
+                <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'text.primary' }} title={shownBase + address}>
                   {shownBase}
-                  <b>{form.slug || '…'}</b>
+                  <b>{address}</b>
                 </Box>
                 {t(nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes')}
               </>
             }
-            slotProps={{ htmlInput: { maxLength: 60, autoCapitalize: 'none', spellCheck: false } }}
+            slotProps={{ htmlInput: { maxLength: ADDRESS_MAX, autoCapitalize: 'none', spellCheck: false } }}
           />
         </Stack>
       </DialogContent>
