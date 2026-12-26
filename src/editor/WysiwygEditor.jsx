@@ -1,10 +1,10 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
-import { ReplaceStep } from '@tiptap/pm/transform';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
+import { outsideChange } from './outsideChange';
 import { editorSx } from './editorStyles';
 import { withViews } from './views';
 import { NoteViewContext } from './views/context';
@@ -14,7 +14,7 @@ import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tabl
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
-import { rebase, shiftOffset } from '../merge';
+import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
@@ -171,13 +171,18 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       if (!editor || editor.isDestroyed) return;
       if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
       const bridge = bridgeRef.current;
-      const { state, view } = editor;
+      const { view } = editor;
       const fresh = loadedInto.current !== editor || last.current == null;
-      if (!fresh && view.composing) {
+      if (!fresh) {
         pending.current = md;
-        flushPending();
-        return;
+        if (view.composing) {
+          flushPending();
+          return;
+        }
+        readKeys(view);
+        md = pending.current; // with the key just pressed, if there was one (see onUpdate)
       }
+      const { state } = editor;
       pending.current = null;
       sent.current = [];
       const before = last.current;
@@ -191,33 +196,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         cb.current.onReady?.(editor);
         return;
       }
-      // Where the caret is, as a Markdown offset, before the change.
-      const focused = view.hasFocus();
-      const sel = state.selection;
-      const caret = focused ? [bridge.posToOffset(state.doc, sel.anchor), bridge.posToOffset(state.doc, sel.head)] : null;
-      const changes = bridge.splice(state.doc, md, focused);
-      if (!changes) return;
-      const tr = state.tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
-      for (const c of changes) tr.step(new ReplaceStep(c.from, c.to, c.slice));
-      // A caret inside text that was replaced is put back at the same place in the Markdown. Anywhere else it stays with
-      // the letter before it: what someone else types right there comes after it, so two people can write side by side.
-      const inside = (p) => changes.some((c) => p > c.from && p <= c.to);
-      if (caret && (inside(sel.anchor) || inside(sel.head))) {
-        const [a, h] = caret.map((o) => shiftOffset(before, md, o));
-        bridge.adopt(tr.doc);
-        const size = tr.doc.content.size;
-        const pa = Math.min(bridge.offsetToPos(tr.doc, a), size);
-        const ph = Math.min(bridge.offsetToPos(tr.doc, h), size);
-        try {
-          tr.setSelection(TextSelection.between(tr.doc.resolve(pa), tr.doc.resolve(ph)));
-        } catch {
-          /* keep the mapped selection */
-        }
-      } else if (sel instanceof TextSelection) {
-        const [a, h] = [sel.anchor, sel.head].map((p) => tr.doc.resolve(tr.mapping.map(p, -1)));
-        tr.setSelection(TextSelection.between(a, h));
-      }
-      if (state.storedMarks) tr.setStoredMarks(state.storedMarks); // bold was just switched on for the next letter
+      const tr = outsideChange(state, bridge, before, md, view.hasFocus());
+      if (!tr) return;
       view.dispatch(tr);
       bridge.adopt(editor.state.doc);
     },
@@ -255,6 +235,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
     if (!cursors?.length && !drawn.current) return;
     drawn.current = !!cursors?.length;
+    readKeys(editor.view);
     const bridge = bridgeRef.current;
     const doc = editor.state.doc;
     const list = (cursors || []).map((c) => {
@@ -266,6 +247,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   }, [editor, cursors]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
+    readKeys(editor.view);
     const bridge = bridgeRef.current;
     const doc = editor.state.doc;
     const f = flash ? { from: bridge.offsetToPos(doc, flash.start), to: bridge.offsetToPos(doc, flash.end), key: flash.key } : null;
@@ -299,6 +281,13 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 });
 
 export default WysiwygEditor;
+
+// A key can change the page a moment before ProseMirror hears of it (in Firefox, and when deleting on Android). Drawing
+// the document again right then would lose that letter, or stop the whole page with an error. So it is taken in first.
+function readKeys(view) {
+  view.domObserver.forceFlush();
+  view.domObserver.flush();
+}
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
 const BLOCKS = {

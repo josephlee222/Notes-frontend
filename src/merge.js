@@ -271,8 +271,8 @@ export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
   return gone(best) && list.some(([start, end, { length }]) => end - start !== length) ? less(best, cut(list, true)) : best;
 }
 
-/** Where an offset is after `edits`: unchanged around them, else as close as they allow. */
-export function shift(list, o) {
+// Where an offset is after those edits: unchanged around them, else as close as they allow.
+function shift(list, o) {
   let out = o;
   for (const [start, end, text] of list) {
     if (o <= start) continue;
@@ -280,18 +280,21 @@ export function shift(list, o) {
   }
   return out;
 }
+
+/** Where an offset in the old text is in the new one. */
 export const shiftOffset = (a, b, o) => (a == null ? o : shift(edits(a, b), o));
 
-/** The edit that made `next` from `was`, made on `now`: `was` with what someone else changed in it. */
+/** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. */
 export function rebase(was, next, now) {
   if (now === was) return next;
+  const moved = edits(was, now);
   const whole = (text, at) => (LOW.test(text[at] || '') ? Math.max(at - 1, 0) : at);
   let out = now;
   for (const [start, end, put] of edits(was, next)) {
-    const to = whole(now, shiftOffset(was, now, end));
-    let from = shiftOffset(was, now, start);
-    // What they put in right before the replaced text stays: the place after its first letter moved past it.
-    if (end > start) from = Math.max(from, Math.min(shiftOffset(was, now, start + 1) - 1, to));
+    const to = whole(now, shift(moved, end));
+    let from = shift(moved, start);
+    // What was put in right before the replaced text stays: the place after its first letter moved past it.
+    if (end > start) from = Math.max(from, Math.min(shift(moved, start + 1) - 1, to));
     from = whole(now, from);
     out = out.slice(0, from) + put + out.slice(Math.max(from, to));
   }

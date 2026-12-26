@@ -72,6 +72,8 @@ describe('edits', () => {
     ['typing in the middle of a line', 'one two', 'one big two', [[4, 4, 'big ']]],
     ['a ticked item that moves to the bottom leaves the ones it passes alone', '- [ ] a\n- [ ] b\n- [ ] c\n', '- [ ] b\n- [ ] c\n- [x] a\n', [[24, 24, '- [x] a\n'], [0, 8, '']]],
     ['a new item in a numbered list changes only the numbers below it', '1. aa\n2. bb\n3. cc', '1. aa\n2. new\n3. bb\n4. cc', [[12, 13, '4'], [6, 7, '3'], [6, 6, '2. new\n']]],
+    ['Enter in the middle of an item leaves the second half alone', '1. aa bb\n2. cc', '1. aa\n2. bb\n3. cc', [[9, 10, '3'], [5, 5, '\n2.']]],
+    ['and so does joining the two again', 'aa\n\nbb cc\n\ndd', 'aa bb cc\n\ndd', [[2, 4, ' ']]],
     ['two places in one line', 'Bring **the** map', 'Bring ~~the~~ maps', [[17, 17, 's'], [11, 13, '~~'], [6, 8, '~~']]],
     // The bell and the thinking face have the same second half.
     ['one emoji for another', 'a \u{1F514} b', 'a \u{1F914} b', [[2, 4, '\u{1F914}']]],
@@ -141,6 +143,9 @@ describe('rebase', () => {
   it('makes an edit again on a text that someone else changed meanwhile', () => {
     expect(rebase('one two', 'one two!', 'zero one two')).toBe('zero one two!');
     expect(rebase('a', 'ab', 'a')).toBe('ab');
+    expect(rebase('one two', 'one big two', 'one two three')).toBe('one big two three');
+    // The space someone else has just typed, and their own way to write a list.
+    expect(rebase('- a\n- b', '- ax\n- b', '* a\n* b ')).toBe('* ax\n* b ');
     // A word being composed while they put a paragraph right above it, or a letter right before it.
     expect(rebase('First\n\nかLast', 'First\n\n仮名Last', 'First\n\nHello\n\nかLast')).toBe('First\n\nHello\n\n仮名Last');
     expect(rebase('ab', 'xb', 'QQab')).toBe('QQxb');

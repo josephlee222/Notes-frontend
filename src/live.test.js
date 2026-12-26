@@ -1,7 +1,12 @@
 // Two people in one note, without a browser or a server: two live sessions talk to a stand-in for the server's live
 // exchange (Notes-backend app/live.py) over a slow line, and pretend editors type into them.
+import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { chainCommands, splitBlock } from '@tiptap/pm/commands';
+import { splitListItem } from '@tiptap/pm/schema-list';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { MarkdownBridge } from './editor/markdown/bridge';
+import { outsideChange } from './editor/outsideChange';
 
 vi.useFakeTimers();
 const events = () => ({ addEventListener: () => {}, removeEventListener: () => {} });
@@ -147,6 +152,57 @@ class Person {
   }
 }
 
+// The same with the rich editor: its document, and how WysiwygEditor turns that into Markdown and back.
+class RichPerson extends Person {
+  constructor(id, text) {
+    super(id, text, 0);
+    this.bridge = new MarkdownBridge();
+    this.state = EditorState.create({ doc: this.bridge.load(text.content) });
+    this.s.opts.getSelection = () => null;
+    this.s.opts.onRemote = ({ title, content }) => {
+      const tr = outsideChange(this.state, this.bridge, this.text.content, content, true);
+      this.text = { title, content };
+      if (!tr) return;
+      this.state = this.state.apply(tr);
+      this.bridge.adopt(this.state.doc);
+    };
+  }
+  press(key) {
+    const { state } = this;
+    const { from } = state.selection;
+    const done = (tr) => (this.state = state.apply(tr));
+    if (key === 'Enter') chainCommands(splitListItem(this.bridge.schema.nodes.listItem), splitBlock)(state, done);
+    else done(key === 'Backspace' ? state.tr.delete(from - 1, from) : state.tr.insertText(key));
+    const content = this.bridge.toMarkdown(this.state.doc);
+    if (content === this.text.content) return;
+    this.text = { ...this.text, content };
+    this.s.setText({ content });
+    if (this.s.joined && !this.s.stopped) expect(this.s.text.content).toBe(content);
+  }
+  // The ends of the paragraphs and items, and what is in them.
+  ends() {
+    const out = [];
+    this.state.doc.descendants((n, pos) => void (n.isTextblock && out.push([n.textContent, pos + 1 + n.content.size])));
+    return out;
+  }
+  goTo(at) {
+    this.state = this.state.apply(this.state.tr.setSelection(TextSelection.create(this.state.doc, at)));
+  }
+}
+Object.assign(Person.prototype, {
+  press(key) {
+    if (key === 'Backspace') this.edit(this.at - 1, this.at, '');
+    else this.edit(this.at, this.at, key === 'Enter' ? '\n' : key);
+  },
+  ends() {
+    let at = -1;
+    return this.text.content.split('\n').map((line) => [line, (at += line.length + 1)]);
+  },
+  goTo(at) {
+    this.at = at;
+  },
+});
+
 const A = 'we leave on Friday evening and take the night train';
 const B = 'about three hundred for each of us, \u{1F514}\u{1F914} included';
 const settle = (ms = 40000) => vi.advanceTimersByTimeAsync(ms);
@@ -214,6 +270,67 @@ describe.each([['polling', false], ['over the socket', true]])('two people typin
     await settle();
     await typing;
     same(a, b);
+  });
+
+  // Everyone goes on from words of their own, all over the note: in the same lists, right under each other's lines.
+  it.each(['rich and rich', 'rich and Markdown'].flatMap((who) => runs.slice(0, 6).map((n) => [who, n])))('%s: every word arrives whole, with its line breaks (%i)', async (who, seed) => {
+    rnd = random(seed);
+    net.open(sockets, 20 + pick(300));
+    const content = '# Plan\n\nstart\n\n- one\n- two\n\nmiddle **bold** text\n\n1. first\n2. second\n\nend';
+    net.server = new Server('Trip', content);
+    people = [RichPerson, who === 'rich and rich' ? RichPerson : Person].map((Kind) => new Kind('n1', { title: 'Trip', content }, 0));
+    await settle(3000);
+    const typed = [];
+    const write = async (p, name, first) => {
+      const mine = new RegExp(`(?:^|[ ;])(?:${first}|${name}\\d+q)$`);
+      for (let n = 0; n < 25; ) {
+        const spots = p.ends().filter(([text]) => mine.test(text));
+        p.goTo(spots[pick(spots.length)][1]);
+        for (let more = 1 + pick(4); more--; n++) {
+          if (rnd() < 0.3) p.press('Enter');
+          const word = `${name}${n}q`;
+          typed.push(word);
+          for (const key of [' ', ...word, ...(rnd() < 0.2 ? ['Backspace', 'q'] : [])]) {
+            await wait(30 + pick(150));
+            p.press(key);
+          }
+        }
+        await wait(pick(500));
+      }
+    };
+    const typing = Promise.all([write(people[0], 'a', 'one|first|text'), write(people[1], 'b', 'start|two|second')]);
+    await settle();
+    await typing;
+    same(...people);
+    const text = net.server.text.content;
+    expect(typed.filter((w) => text.split(w).length !== 2)).toEqual([]);
+    expect(text.replace(/&#x20;|\\n/g, ' ').match(/[a-z0-9]+/gi)).toHaveLength(typed.length + 'Plan start one two middle bold text first second end'.split(' ').length + (text.match(/^\d+\./gm) || []).length);
+  });
+
+  it.each([
+    ['a paragraph', 'aaa bbb', 'aaa\n\n&#x20;bbb ccc ddd eee'],
+    ['a numbered list', '1. aaa bbb\n2. zzz', '1. aaa\n2. &#x20;bbb ccc ddd eee\n3. zzz'],
+  ])('Enter in the middle of %s, while someone types at its end: their letters stay together', async (_what, content, want) => {
+    net.open(sockets, 200);
+    net.server = new Server('Trip', content);
+    people = [RichPerson, RichPerson].map((Kind) => new Kind('n1', { title: 'Trip', content }, 0));
+    await settle(3000);
+    const [a, b] = people;
+    const [[text, end]] = b.ends();
+    b.goTo(end);
+    a.goTo(end - text.length + 'aaa'.length);
+    const typing = (async () => {
+      for (const key of ' ccc ddd eee') {
+        await wait(120);
+        b.press(key);
+      }
+    })();
+    await settle(500);
+    a.press('Enter');
+    await settle(5000);
+    await typing;
+    same(a, b);
+    expect(net.server.text.content).toBe(want);
   });
 
   it('when the server starts its document over in the middle: nothing typed meanwhile is lost or doubled', async () => {

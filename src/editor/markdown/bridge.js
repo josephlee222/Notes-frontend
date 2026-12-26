@@ -1,7 +1,7 @@
 import { getSchema } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { FEATURES, schemaExtensions } from '../extensions';
-import { edits, pieces, shift } from '../../merge';
+import { pieces, rebase } from '../../merge';
 import { makeParser, mdast } from './parse';
 import { makeSerializer } from './serialize';
 import { plainText } from './plainText';
@@ -165,9 +165,7 @@ export class MarkdownBridge {
     if (!was?.src || was.src.length > KEEP_MAX) return own;
     was.own ??= this.write(was.node).own;
     if (was.own === was.src) return own;
-    const moved = edits(was.own, was.src);
-    let { src } = was;
-    for (const [start, end, text] of edits(was.own, own)) src = src.slice(0, shift(moved, start)) + text + src.slice(shift(moved, end));
+    const src = rebase(was.own, own, was.src);
     const { blocks, lead, trail } = this.parseBlocks(src);
     return blocks.length === 1 && !lead && !trail && blocks[0].node.eq(node) ? src : own;
   }

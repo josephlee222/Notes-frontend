@@ -173,14 +173,16 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   const show = useCallback(
     (next, sel) => {
       const l = latest.current;
-      const restoreCaret = showRef.current?.(l, next, sel);
+      const was = textOf(l);
       Object.assign(l, next);
       remember(l);
+      const restoreCaret = showRef.current?.(was, next, sel);
       clearTimeout(contentTimer.current);
       // Drawn right away: a key pressed before React got to it would go into the old text, and undo this one.
+      // (From l: the rich editor may just have added such a key to the text.)
       flushSync(() => {
-        if (next.title !== undefined) setTitle(next.title);
-        if (next.content !== undefined) setContent(next.content);
+        if (next.title !== undefined) setTitle(l.title);
+        if (next.content !== undefined) setContent(l.content);
       });
       restoreCaret?.();
     },

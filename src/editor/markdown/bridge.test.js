@@ -169,6 +169,34 @@ describe('editor positions map to Markdown offsets', () => {
   });
 });
 
+describe('the caret is found again', () => {
+  const texts = (doc) => {
+    const out = [];
+    doc.descendants((n, p) => void (n.isTextblock && out.push([p + 1, n.textContent])));
+    return out;
+  };
+  // A space at the start or end of a paragraph is written as &#x20;.
+  test('next to a space at the start or end of a paragraph', () => {
+    const md = '&#x20;one x two&#x20;\n\nend';
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    const [[at, text]] = texts(doc);
+    expect(text).toBe(' one x two ');
+    for (let i = 0; i <= text.length; i++) expect(b.offsetToPos(doc, b.posToOffset(doc, at + i))).toBe(at + i);
+    expect(b.posToOffset(doc, at + 1)).toBe(md.indexOf('one'));
+    expect(b.posToOffset(doc, at + text.length)).toBe(md.indexOf('\n'));
+  });
+  test('in an empty list item', () => {
+    const md = '- one\n-\n- two';
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    const [, [empty, text]] = texts(doc);
+    expect(text).toBe('');
+    expect(b.posToOffset(doc, empty)).toBe('- one\n-'.length);
+    expect(b.offsetToPos(doc, '- one\n-'.length)).toBe(empty);
+  });
+});
+
 describe('position map goes there and back', () => {
   test.each(corpus)('%s', (_name, md) => {
     const b = new MarkdownBridge();
@@ -186,6 +214,24 @@ describe('position map goes there and back', () => {
     });
     // Escapes and entities can shift a character or two; nearly all must be exact.
     expect(wrong / Math.max(total, 1)).toBeLessThan(0.01);
+  });
+});
+
+describe('an edit in a block leaves the rest of it as it was written', () => {
+  // Someone else may be typing there right now, in the Markdown field: the space they are at stays.
+  test.each([
+    ['a space at the end of an item', '- a\n- b ', '- ax\n- b '],
+    ['another kind of list', '* a\n* b', '* ax\n* b'],
+    ['a line that goes on without an indent', '- a\n- b\nc \n- d', '- ax\n- b\nc \n- d'],
+    ['a space at the end of a line', 'a\nb ', 'ax\nb '],
+  ])('%s', (_name, md, want) => {
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    let at = 0;
+    doc.descendants((n, p) => void (n.isText && !at && (at = p + 1)));
+    const { doc: next } = new Transform(doc).insert(at, b.schema.text('x'));
+    expect(b.toMarkdown(next)).toBe(want);
+    expect(new MarkdownBridge().load(want).eq(next)).toBe(true);
   });
 });
 
