@@ -496,7 +496,6 @@ function Shell({ themePref, setThemePref }) {
           setConfirmLogout(0);
           logout();
         }}
-        onError={(text) => setMsg({ text, key: Date.now() })}
       />
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
         <CircularProgress color="inherit" size={32} />

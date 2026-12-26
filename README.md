@@ -13,7 +13,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Version history with restore.
 - A part that can't be drawn or downloaded shows a message in its place and can be tried again; the rest of the app keeps working (`src/components/ErrorBoundary.jsx`, `src/lazyPart.jsx`).
 - Share a note by public read-only link (`/s/<id>`) or through the device share sheet.
-- Export all notes as a zip of Markdown files with front matter, and import .md or .zip files.
+- Export all notes as a zip of Markdown files with front matter, with their pictures and files in `files/` (the folder opens in Obsidian), and label colours and pins in `notes.json`. Import takes such an export back, skipping notes that are here already, and also Markdown and text files, zip files and folders of them, Obsidian vaults and Google Keep exports. Works offline, except for pictures and files that weren't opened on the device before. Locked notes are in it only while they are unlocked; comments, versions and the trash never are (`src/backup/`).
 - Reminders with Web Push notifications (plus an on-device fallback while the app is open).
 - Storage quota display in settings; admins can set quotas per user. Settings › Storage lists every uploaded file with its size and the notes it is in, and deletes those that aren't needed (`src/pages/storage/`). What is used is worked out from the server's answer and the notes on the device, because the server can't read locked notes and doesn't have unsynced changes.
 - Archive (swipe left), note colours, templates, and sort plus highlighted search.

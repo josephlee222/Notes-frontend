@@ -36,6 +36,12 @@ export async function createNote(init = {}) {
   if (init.title || init.content) scheduleSync();
   return note;
 }
+/** Many new notes, stored in one go. */
+export async function createNotes(inits) {
+  await db.storeRemoteNotes(inits.map(newNote)); // (they have new ids, so none is here already)
+  emitNotesChanged();
+  scheduleSync();
+}
 
 const alike = (a, b) => a === b || (typeof a !== 'string' && JSON.stringify(a ?? null) === JSON.stringify(b ?? null));
 
