@@ -1,4 +1,4 @@
-// The app's side of the custom module protocol (host API 1). A module's page runs in a frame with no
+// The app's side of the custom module protocol (host API 2; modules made for 1 work the same). A module's page runs in a frame with no
 // origin (sandbox="allow-scripts allow-forms", no allow-same-origin), so it can't read the app's storage
 // or token. It talks to the app with JSON-RPC 2.0 messages over postMessage; module-sdk/notes-sdk.js is
 // the module's side.
@@ -10,16 +10,17 @@
 //                   { jsonrpc: '2.0', method: 'notes.changed', params: { changes: [{ id, type, updated_at }] } }
 //                                                   with the events permission, when the person's notes change
 //
-// Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions), ui.toast,
-// ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit their content), ui.close (panels
-// and menu actions), and the server methods (notes.*, labels.list and storage.*, listed below), which need the
-// permission the person agreed to and are checked again by the server.
+// Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, the app's
+// features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
+// their content), ui.close (panels and menu actions), block.update (a code block's new text), and the server methods
+// (notes.*, labels.* and storage.*, listed below), which need the permission the person agreed to and are checked
+// again by the server.
 //
-// The context depends on the slot: a code block gets { code, language }, a side panel and a note menu action
+// The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 import { language } from '../../i18n';
 
-export const HOST_API = 1;
+export const HOST_API = 2;
 
 /** Server methods and the permission each needs (mirrors app/modules/custom/rpc.py). */
 export const SERVER_METHODS = {
@@ -27,7 +28,9 @@ export const SERVER_METHODS = {
   'notes.get': 'notes.read',
   'notes.create': 'notes.write',
   'notes.update': 'notes.write',
+  'notes.updateMany': 'notes.write',
   'labels.list': 'labels.read',
+  'labels.rename': 'notes.write',
   'storage.get': 'storage',
   'storage.list': 'storage',
   'storage.set': 'storage',
@@ -49,15 +52,19 @@ export const isWrite = (method) => SERVER_METHODS[method] === 'notes.write';
 
 // Taller than anything a frame should ask for; each slot has its own, lower limit.
 const MAX_HEIGHT = 20000;
+// The longest text a module may give its code block.
+const MAX_CODE = 100_000;
 
 /**
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate, resize?, close? }; resize(height) returns the height given. Returns { theme(next), granted(next),
- * context(next), changed(changes), dispose() }; onHello runs when the module says hello (the page then shows the frame).
+ * navigate, resize?, close?, update? }; resize(height) returns the height given, update(code, was) changes the code
+ * block, or throws an error with a `code`. features: ids of the app's own features this person has on. Returns
+ * { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the module says hello
+ * (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, call, ui, onHello, target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   const place = slot ? { type: slot.type, title: slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
@@ -65,7 +72,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
   const handlers = {
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -91,6 +98,17 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
       ui.close?.();
       return null;
     },
+    // was: the text the module worked from, so a change made meanwhile (typing, someone else) isn't lost.
+    'block.update': ({ code, was } = {}) => {
+      if (typeof code !== 'string' || code.length > MAX_CODE || typeof was !== 'string') throw rpcError(INVALID, 'block.update needs the new code and the code it was');
+      need('notes.write');
+      if (!ui.update) throw rpcError(APP_ERROR, "This note can't be changed here", { code: 'read_only' });
+      ui.update(code.replace(/\r\n?/g, '\n'), was);
+      return null;
+    },
+  };
+  const need = (permission) => {
+    if (!state.granted.includes(permission)) throw rpcError(APP_ERROR, `Not allowed: ${permission}`, { code: 'consent_needed', permission });
   };
 
   const answer = async (id, method, params) => {
@@ -98,10 +116,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
       let result;
       if (handlers[method]) result = await handlers[method](params);
       else if (SERVER_METHODS[method]) {
-        const perm = SERVER_METHODS[method];
-        if (!state.granted.includes(perm)) {
-          throw rpcError(APP_ERROR, `Not allowed: ${perm}`, { code: 'consent_needed', permission: perm });
-        }
+        need(SERVER_METHODS[method]);
         try {
           result = (await call(method, params || {}))?.result ?? null;
         } catch (e) {
@@ -112,7 +127,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
       if (id !== undefined) post({ id, result: result ?? null });
     } catch (e) {
       if (id === undefined) return;
-      post({ id, error: typeof e?.code === 'number' ? e : rpcError(APP_ERROR, String(e?.message || e)) });
+      post({ id, error: typeof e?.code === 'number' ? e : rpcError(APP_ERROR, String(e?.message || e), e?.code ? { code: e.code } : undefined) });
     }
   };
 

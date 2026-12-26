@@ -1,7 +1,7 @@
-// Notes module SDK, host API 1. Copy this file into your module (scripts/pack.mjs does it for you) and
+// Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your module (scripts/pack.mjs does it for you) and
 // import it from your page:
 //
-//   import { connect, notes, labels, storage, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, block, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -17,6 +17,7 @@ let nextId = 1;
 let current = null;
 let shown = {};
 let fitting = null;
+let given = []; // texts this code block was given that the app hasn't shown back yet, oldest first
 
 const post = (msg) => host.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
@@ -58,7 +59,13 @@ window.addEventListener('message', (e) => {
   }
   if (m.method === 'host.theme' && m.params) applyTheme(m.params);
   if (m.method === 'host.context' && m.params) {
-    shown = m.params;
+    let next = m.params;
+    const at = given.lastIndexOf(next.code);
+    // Our own change coming back, with newer ones still on their way: those are what the block says now.
+    const late = at >= 0 && at < given.length - 1;
+    given = at >= 0 ? given.slice(at + 1) : [];
+    if (late) next = { ...next, code: shown.code };
+    shown = next;
     contextListeners.forEach((fn) => fn(shown));
   }
   if (m.method === 'notes.changed' && m.params) changeListeners.forEach((fn) => fn(m.params.changes || []));
@@ -96,7 +103,7 @@ export function onTheme(fn) {
 export const theme = () => current;
 
 /**
- * What this frame shows. A code block: { code, language }. A side panel or a note menu action:
+ * What this frame shows. A code block: { code, language, editable }. A side panel or a note menu action:
  * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}.
  */
 export const context = () => shown;
@@ -143,8 +150,9 @@ export function fitHeight() {
 
 /**
  * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
- * language? }, context, theme, language, granted }: language is the app's ('en', 'ja', 'zh-Hans', ...), granted
- * lists the permissions the person agreed to. The app shows your page once this is called, so call it as soon
+ * language? }, context, theme, language, granted, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
+ * granted lists the permissions the person agreed to, and features the app's own features they have on
+ * ('reminders', 'tasks', ...). The app shows your page once this is called, so call it as soon
  * as your page can draw something.
  *
  * In a code block the frame then follows your page's height; draw first (onContext runs at once), or the
@@ -166,15 +174,19 @@ export async function connect() {
 }
 
 export const notes = {
-  /** { query?, label?, archived? (false; null for all), limit? (20, up to 50), offset? } -> { notes, total }.
-   *  Notes come with an excerpt, not their whole text. Locked notes have no title. */
+  /** { query?, label?, nested?, archived? (false; null for all), limit? (20, up to 200), offset? } -> { notes, total }.
+   *  nested: also notes with a label under this one ("Board" finds "Board/Done"). Notes come with an excerpt, not
+   *  their whole text, and with what a list shows of them: tasks ({ done, total } checklist items, or null), due (the
+   *  earliest date of an open item, "2026-12-30"), reminder_at (null while Reminders is off) and image (the address of
+   *  the first picture). Locked notes have no title. */
   list: (params = {}) => request('notes.list', params),
   /** id -> the note with its content. */
   get: (id) => request('notes.get', { id }).then((r) => r.note),
-  /** { title?, content?, tags?, color?, pinned? } -> the new note. */
+  /** { title?, content?, tags?, color?, pinned?, reminder_at? } -> the new note. */
   create: (fields = {}) => request('notes.create', fields).then((r) => r.note),
-  /** (id, { title?, content?, tags?, color?, pinned?, archived? }, { updatedAt? }) -> the note. With
-   *  updatedAt, a note changed since rejects with code "conflict" (err.data.note is the note now). */
+  /** (id, { title?, content?, tags?, color?, pinned?, archived?, reminder_at? }, { updatedAt? }) -> the note. With
+   *  updatedAt, a note changed since rejects with code "conflict" (err.data.note is the note now). Notes shared to
+   *  view only take everything but title and content: how a note is organised is each person's own. */
   update: (id, fields, { updatedAt } = {}) =>
     request('notes.update', { id, ...fields, ...(updatedAt ? { updated_at: updatedAt } : {}) }).then((r) => r.note),
   /** (note, (note) => fields) -> the note. Like update, for changes worked out from the note itself (its labels
@@ -193,6 +205,10 @@ export const notes = {
       }
     }
   },
+  /** (ids, { add_labels?, remove_labels?, color?, pinned?, archived?, reminder_at? }) -> { notes, failed: [{ id, code }] }.
+   *  Organise up to 200 notes in one go, which counts as one change. Labels are added and removed rather than
+   *  replaced, so this never undoes what was changed elsewhere; also good for a single note. */
+  updateMany: (ids, fields) => request('notes.updateMany', { ids, ...fields }),
   /** Run fn([{ id, type: 'created' | 'updated' | 'deleted', updated_at }]) while this page is open, whenever
    *  notes the person can see changed: here, on another device, by someone they share with or by an AI app. Your
    *  own changes come back too; compare updated_at to skip them. "deleted" means moved to the trash or no longer
@@ -223,6 +239,30 @@ export const storage = {
 export const labels = {
   /** -> [{ name, count }] */
   list: () => request('labels.list').then((r) => r.labels),
+  /** Rename a label on all the person's notes, with the labels under it. -> how many notes changed. Needs notes.write. */
+  rename: (from, to) => request('labels.rename', { from, to }).then((r) => r.changed),
+};
+
+/** The code block this frame draws ("codeblock" slot). */
+export const block = {
+  /**
+   * Give the block a new text, as if the person had typed it: it is saved with the note, and Undo in the editor takes
+   * it back. Works while context().editable is true (a note open for editing, and notes.write). onContext then runs
+   * with the new code. Rejects with code "conflict" when the text changed meanwhile; draw context().code again then.
+   */
+  update: async (code) => {
+    const was = shown.code;
+    if (code === was) return;
+    shown = { ...shown, code };
+    given.push(code);
+    try {
+      await request('block.update', { code, was });
+    } catch (e) {
+      given = given.filter((c) => c !== code);
+      if (shown.code === code) shown = { ...shown, code: was };
+      throw e;
+    }
+  },
 };
 
 export const ui = {

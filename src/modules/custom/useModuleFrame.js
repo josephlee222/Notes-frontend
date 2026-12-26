@@ -3,6 +3,7 @@ import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import { Api } from '../../api';
+import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useMotionNav } from '../../motion';
 import { watchNotes } from '../../noteEvents';
@@ -24,7 +25,7 @@ export const GIVE_UP = 15000;
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), close(), openNote(id), navigate(path) }
+ *   ui         the slot's own answers: { resize(height), close(), openNote(id), navigate(path), update(code, was) }
  *   before     async (method, params), run before a server call (save the open note, say)
  *   after      (method, params, result), run after a server call that changed something
  *   needsHello true for slots that only make sense with the SDK (a page without it is shown anyway)
@@ -36,6 +37,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const nav = useNavigate();
   const motionNav = useMotionNav();
   const { toast } = useShell();
+  const { user } = useAuth();
   const frame = useRef(null);
   const bridge = useRef(null);
   // 'loading' -> 'ready' (hello, or loaded without the SDK) | 'failed'
@@ -44,7 +46,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const tokens = useMemo(() => themeTokens(theme, reduced), [theme, reduced]);
-  const latest = useLatest({ slot, tokens, granted: info.granted, context, ui, before, after, toast, nav, motionNav });
+  const latest = useLatest({ user, slot, tokens, granted: info.granted, context, ui, before, after, toast, nav, motionNav });
 
   useEffect(() => {
     const now = latest.current;
@@ -55,6 +57,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       context: now.context,
       theme: now.tokens,
       granted: now.granted,
+      features: (now.user?.modules || []).filter((m) => m.enabled && !m.custom).map((m) => m.id),
       call: async (method, params) => {
         await latest.current.before?.(method, params);
         const answer = await Api.moduleCall(id, method, params);
@@ -71,6 +74,10 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
+        // (Whether the block can be changed may change while the frame runs.)
+        get update() {
+          return latest.current.ui?.update;
+        },
       },
       onHello: () => setPhase('ready'),
     });

@@ -26,7 +26,7 @@ describe('module bridge', () => {
     const t = setup();
     await t.send(req(1, 'host.hello'));
     expect(t.onHello).toHaveBeenCalled();
-    expect(t.sent[0].msg).toMatchObject({ jsonrpc: '2.0', id: 1, result: { hostApi: 1, theme: { mode: 'light' }, granted: ['notes.read'] } });
+    expect(t.sent[0].msg).toMatchObject({ jsonrpc: '2.0', id: 1, result: { hostApi: 2, theme: { mode: 'light' }, granted: ['notes.read'] } });
     expect(t.sent[0].origin).toBe('*');
   });
 
@@ -65,7 +65,7 @@ describe('module bridge', () => {
   });
 
   it('knows which calls change notes', () => {
-    expect(Object.keys(SERVER_METHODS).filter(isWrite)).toEqual(['notes.create', 'notes.update']);
+    expect(Object.keys(SERVER_METHODS).filter(isWrite)).toEqual(['notes.create', 'notes.update', 'notes.updateMany', 'labels.rename']);
   });
 
   it('puts webhook permissions in words', () => {
@@ -163,6 +163,35 @@ describe('module slots inside notes', () => {
     const page = setup();
     await page.send(req(1, 'ui.resize', { height: 100 }));
     expect(page.sent[0].msg.result).toEqual({ height: null });
+  });
+
+  it('lets a code block change its own text, with permission and where the note can be edited', async () => {
+    const update = vi.fn((_code, was) => {
+      if (was !== 'To do') throw Object.assign(new Error('changed'), { code: 'conflict' });
+    });
+    const ui = { toast: vi.fn(), update };
+    const t = setup({ slot, ui, granted: ['notes.write'] });
+    await t.send(req(1, 'block.update', { code: 'To do\r\n- a', was: 'To do' }));
+    expect(update).toHaveBeenCalledWith('To do\n- a', 'To do');
+    expect(t.sent[0].msg).toEqual({ jsonrpc: '2.0', id: 1, result: null });
+    await t.send(req(2, 'block.update', { code: 'x', was: 'Old' }));
+    expect(t.sent[1].msg.error.data).toEqual({ code: 'conflict' });
+    for (const [i, params] of [[3, { code: 5, was: '' }], [4, { code: 'x' }], [5, { code: 'x'.repeat(100_001), was: '' }]]) await t.send(req(i, 'block.update', params));
+    expect(t.sent.slice(2).map((m) => m.msg.error.code)).toEqual([-32600, -32600, -32600]);
+    delete ui.update; // the note is only shown now
+    await t.send(req(6, 'block.update', { code: 'x', was: 'To do' }));
+    expect(t.sent[5].msg.error.data).toEqual({ code: 'read_only' });
+    ui.update = update;
+    t.b.granted(['notes.read']);
+    await t.send(req(7, 'block.update', { code: 'x', was: 'To do' }));
+    expect(t.sent[6].msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('says which features of the app are on', async () => {
+    const t = setup({ features: ['reminders'] });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result.features).toEqual(['reminders']);
   });
 
   it('closes slots that can close', async () => {

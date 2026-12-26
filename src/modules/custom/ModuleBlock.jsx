@@ -4,6 +4,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, Morph, transition } from '../../motion';
+import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent } from './info';
 import { inertSx, joinPool } from './framePool';
 import { Consent } from './ModuleView';
@@ -36,8 +37,10 @@ function remember(key, height) {
  *   open        true to show the code with the drawing under it (editing)
  *   onOpen      called with true or false by the button in the block's corner
  *   labels      [open, close] words for that button
+ *   onChange    (code, was) => void where the block can be edited: the module gives it a new text. Throws an error
+ *               with code "conflict" when the text isn't `was` any more
  */
-export default function ModuleBlock({ renderer, code, open = false, onOpen, labels = [t('Show code'), t('Hide code')], children, className }) {
+export default function ModuleBlock({ renderer, code, open = false, onOpen, labels = [t('Show code'), t('Hide code')], onChange, children, className }) {
   const { id, info, slot } = renderer;
   const online = useOnline();
   const text = useTyped(code, open);
@@ -143,7 +146,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
               ...(drawn ? { position: 'relative', ...(open ? { boxSizing: 'content-box', borderTop: 1, borderColor: 'divider' } : {}) } : { position: 'absolute', insetInline: 0, top: 0, pointerEvents: 'none' }),
             }}
           >
-            <BlockFrame key={`${info.version}:${round}`} renderer={renderer} code={text} onHeight={onHeight} onPhase={onPhase} />
+            <BlockFrame key={`${info.version}:${round}`} renderer={renderer} code={text} onHeight={onHeight} onPhase={onPhase} onChange={onChange} />
           </Box>
         )}
       </Morph>
@@ -159,18 +162,21 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
 }
 
 /** The block's frame, as tall as the module says it needs to be (within limits). */
-function BlockFrame({ renderer, code, onHeight, onPhase }) {
+function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const { language } = renderer.slot;
-  const context = useMemo(() => ({ code, language }), [code, language]);
+  const editable = !!onChange && !!renderer.info.granted?.includes('notes.write');
+  const context = useMemo(() => ({ code, language, editable }), [code, language, editable]);
+  const change = useLatest(onChange);
   const ui = useMemo(
     () => ({
+      ...(editable ? { update: (next, was) => change.current(next, was) } : {}),
       resize: (asked) => {
         const height = Math.min(Math.max(asked, MIN_HEIGHT), MAX_HEIGHT);
         onHeight(height);
         return height;
       },
     }),
-    [onHeight],
+    [onHeight, editable, change],
   );
   const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, needsHello: true });
   useEffect(() => onPhase(phase), [phase, onPhase]);
