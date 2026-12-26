@@ -259,8 +259,6 @@ A: A poem of three lines:
 5, 7 and 5 syllables
 ```
 
-A card may have a picture that was uploaded to Notes; one from another website shows as its words or its address.
-
 A note with such a block is a deck. The page (`index.html`) shows what is due and studies it, the code block
 (`block.html`) lists the cards, and the side panel (`panel.html`) studies the open note, adds cards and offers to make
 cards of tables and "word - meaning" lines it finds there.

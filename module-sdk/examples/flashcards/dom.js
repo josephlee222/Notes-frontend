@@ -55,11 +55,7 @@ export function rich(text) {
     if (m.index) out.push(rest.slice(0, m.index));
     const [, , code, alt, src, link, , bold, struck, star, under] = m;
     if (code) out.push(el('code', null, code));
-    else if (src) {
-      // Notes lets a module show only the pictures uploaded to it: one from another website leaves its words, or its address.
-      const instead = (e) => e.target.replaceWith(alt || src);
-      out.push(el('img', { alt, referrerpolicy: 'no-referrer', decoding: 'async', draggable: 'false', onerror: instead, src }));
-    }
+    else if (src) out.push(el('img', { alt, referrerpolicy: 'no-referrer', decoding: 'async', draggable: 'false', src }));
     else if (link) out.push(...rich(link));
     else if (bold) out.push(el('strong', null, rich(bold)));
     else if (struck) out.push(el('s', null, rich(struck)));
