@@ -1,5 +1,6 @@
 import { Extension } from '@tiptap/core';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
+import { helperLines } from '../markdown/bridge';
 import { isCardLine, isMediaLine } from './cardLines';
 
 // The caret and the keys around closed blocks: file cards, voice notes and pictures on a line of their own, tables,
@@ -23,7 +24,9 @@ const caretAt = (tr, pos) => tr.setSelection(TextSelection.create(tr.doc, pos));
 
 // An empty line at `pos` (between top-level blocks) with the caret in it. It writes no Markdown until typed into.
 function newLine(tr, pos) {
-  tr.insert(pos, tr.doc.type.schema.nodes.paragraph.create());
+  const line = tr.doc.type.schema.nodes.paragraph.create();
+  helperLines.add(line);
+  tr.insert(pos, line);
   return caretAt(tr, pos + 1);
 }
 
@@ -58,6 +61,14 @@ function besideBlock(tr, pos, node, view, dir = 1) {
   if (next && !isShut(next.$head.parent, next.$head.before(), view)) return tr.setSelection(next);
   const at = !$edge.depth ? $edge.pos : dir < 0 ? $edge.before(1) : $edge.after(1);
   return newLine(tr, at).setMeta('addToHistory', false);
+}
+
+/** Takes the caret off a selected piece, to go on after it: the next letter typed would take its place. */
+export function leaveSelected(tr, view) {
+  const { node, from, to } = tr.selection;
+  if (node?.isInline) caretAt(tr, to);
+  else if (node) besideBlock(tr, from, node, view);
+  return tr;
 }
 
 // Selects a block: a card or a picture in its line, anything else as a whole (for a table that is all its cells).
@@ -153,6 +164,19 @@ function stepOver(view, dir) {
   return true;
 }
 
+// Arrow down at the end of code: to what is below, or to a line of its own at the end of the note. (The library's own key
+// makes an empty line in the quote or the list item that the code is the last thing in.)
+function belowCode(view) {
+  const { doc, selection, tr } = view.state;
+  const { $cursor } = selection;
+  if (!$cursor?.parent.type.spec.code || $cursor.parentOffset < $cursor.parent.content.size) return false;
+  const next = Selection.findFrom(doc.resolve($cursor.after()), 1);
+  if (next) tr.setSelection(next);
+  else newLine(tr, doc.content.size).setMeta('addToHistory', false);
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
 function lineAtEnd(view) {
   const { doc, tr } = view.state;
   if (!lineAfter(tr, doc.content.size - doc.lastChild.nodeSize, view)) return false;
@@ -182,7 +206,7 @@ export const ClosedBlocks = Extension.create({
       ...Object.fromEntries(['Delete', 'Mod-Delete', 'Alt-Delete'].map((k) => [k, del])),
       Enter: enter,
       ArrowUp: () => stepOver(editor.view, -1),
-      ArrowDown: () => stepOver(editor.view, 1),
+      ArrowDown: () => belowCode(editor.view) || stepOver(editor.view, 1),
       'Ctrl-End': () => lineAtEnd(editor.view),
       'Meta-ArrowDown': () => lineAtEnd(editor.view),
     };
@@ -219,6 +243,12 @@ export const ClosedBlocks = Extension.create({
             focus(v) {
               const tr = v.editable && wayOut(v.state, v);
               if (tr) v.dispatch(tr);
+              return false;
+            },
+            // In a note that starts with a closed block, Chromium has nothing selected right after the first click in it,
+            // and the library waits a moment before it says what is. A letter typed before that would be lost.
+            keydown(v) {
+              if (v.hasFocus() && !v.root.getSelection().rangeCount) v.focus();
               return false;
             },
             // A phone's keyboard may tell of Backspace only here, not as a key. The browser would take the block away by

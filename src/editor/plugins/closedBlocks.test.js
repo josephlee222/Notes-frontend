@@ -1,6 +1,7 @@
 import { describe, test, expect, vi } from 'vitest';
 import { Editor } from '@tiptap/core';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { openNote } from '../editor.fake';
 import { editorExtensions } from '../extensions';
 import { MarkdownBridge } from '../markdown/bridge';
 import { isCardLine } from './cardLines';
@@ -234,6 +235,60 @@ describe('a tap below the last block', () => {
   test('a tap on the card, or below text, is the usual one', () => {
     expect(tap(FILE, 110)[0]).toBe(false);
     expect(tap(`${FILE}\n\nText‸`, 160)[0]).toBe(false);
+  });
+});
+
+describe('a line the editor opens between two closed blocks', () => {
+  const NOTE = `Intro\n\n${FILE}\n\n${DIAGRAM}\n\n\n\nBelow`;
+  const opened = () => {
+    const e = setup(NOTE);
+    e.run(e.state.tr.setSelection(TextSelection.create(e.state.doc, e.state.doc.child(0).nodeSize + 1)));
+    expect(e.at()).toBe('| in block 3 of 7');
+    return e;
+  };
+  test('is no part of the note, also when something else is edited', () => {
+    const e = opened();
+    expect(e.md()).toBe(NOTE);
+    e.run(e.state.tr.insertText('X', 1));
+    expect(e.md()).toBe(`X${NOTE}`);
+  });
+  test('until something is in it', () => {
+    const e = opened();
+    expect(e.md()).toBe(NOTE); // (the page asks after every change)
+    e.run(e.state.tr.insertText('x'));
+    expect(e.md()).toBe(NOTE.replace('```mermaid', 'x\n\n```mermaid'));
+    e.run(e.state.tr.delete(e.state.selection.head - 1, e.state.selection.head));
+    expect(e.md()).toBe(NOTE);
+    e.run(e.state.tr.insertText('x'));
+    e.run(e.state.tr.split(e.state.selection.head));
+    expect(e.md()).toBe(NOTE.replace('```mermaid', 'x\n\n\n```mermaid'));
+  });
+  test('in a live note it stays while the caret is here, and is not in the text of the others', () => {
+    const b = new MarkdownBridge();
+    const state = EditorState.create({ doc: b.load(`${FILE}\n\n${PICTURE}`) });
+    const { tr } = state;
+    lineAfter(tr, 1);
+    expect(b.toMarkdown(tr.doc)).toBe(`${FILE}\n\n${PICTURE}`);
+    const at = tr.selection.head;
+    const theirs = `${FILE}\n\n${PICTURE}\n\nmore`;
+    for (const c of b.splice(tr.doc, theirs, [at, at])) tr.replace(c.from, c.to, c.slice);
+    b.adopt(tr.doc);
+    expect(tr.doc.childCount).toBe(4);
+    tr.insertText('!', tr.doc.content.size - 1);
+    expect(b.toMarkdown(tr.doc)).toBe(`${theirs}!`);
+  });
+});
+
+describe('arrow down at the end of code changes nothing', () => {
+  test.each([
+    ['in a quote', '> ```\n> x|\n> ```\n\nBelow', '|Below'],
+    ['in a list item', '- a\n  ```\n  x|\n  ```\n- b', '|b'],
+    ['on its own', '```\nx|\n```\n\nBelow', '|Below'],
+    ['at the end of the note, in a quote', 'a\n\n> ```\n> x|\n> ```', '|'],
+  ])('%s', (_name, note, caret) => {
+    const e = openNote(note, [ClosedBlocks]).press('ArrowDown');
+    expect(e.caret).toBe(caret);
+    expect(e.md).toBe(note.replace('|', ''));
   });
 });
 

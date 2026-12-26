@@ -21,7 +21,8 @@ export default {
   name: 'blocks',
   extensions: [Blockquote, CodeBlock.configure({ defaultLanguage: null }), CodeMeta, Rule],
   block: {
-    blockquote: (node, ctx) => ({ type: 'blockquote', content: ctx.blocks(node.children, true) }),
+    // (A quote with nothing in it yet is a > alone.)
+    blockquote: (node, ctx) => ({ type: 'blockquote', content: node.children.length ? ctx.blocks(node.children, true) : [{ type: 'paragraph' }] }),
     code: (node) => ({
       type: 'codeBlock',
       attrs: { language: node.lang || null, meta: node.meta || null },

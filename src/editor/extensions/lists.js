@@ -1,5 +1,6 @@
 import { BulletList, OrderedList, ListItem, TaskList, TaskItem, ListKeymap } from '@tiptap/extension-list';
 import { commands, Extension, InputRule } from '@tiptap/core';
+import { isHistoryTransaction } from '@tiptap/pm/history';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { findWrapping } from '@tiptap/pm/transform';
 import { defaultHandlers } from 'mdast-util-to-markdown';
@@ -73,7 +74,8 @@ const ListEditing = ListKeymap.extend({
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey('tidyLists'),
-      appendTransaction: (trs, old, state) => (trs.some((tr) => tr.docChanged && !tr.getMeta('fromMarkdown')) ? tidyLists(old.doc, state) : null),
+      // (Undo gives back what was there, as it was.)
+      appendTransaction: (trs, old, state) => (trs.some((tr) => tr.docChanged && !tr.getMeta('fromMarkdown')) && !trs.some(isHistoryTransaction) ? tidyLists(old.doc, state) : null),
     }),
   ],
 });
@@ -92,8 +94,8 @@ function itemContent(item, ctx) {
   if (!content.length) return [{ type: 'paragraph' }];
   // The editor's list items start with a paragraph; Markdown items that start with a code block or a
   // nested list stay as typed (raw block).
-  // (Not under a marker alone on its line: that is an item whose own line is still empty, over its sub-list.)
-  if (/List$/.test(content[0].type) && item.children[0].position?.start.line > item.position?.start.line) return [{ type: 'paragraph' }, ...content];
+  // (Not under a marker alone on its line: that is an item whose own line is empty, over what else is in it.)
+  if (content[0].type !== 'paragraph' && item.children[0].position?.start.line > item.position?.start.line) return [{ type: 'paragraph' }, ...content];
   if (content[0].type !== 'paragraph') throw UNSUPPORTED;
   return content;
 }

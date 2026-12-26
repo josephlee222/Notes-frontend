@@ -16,7 +16,7 @@ function open(md) {
   return Object.assign(note, {
     save(draft) {
       const tr = saveRaw(note.editor.state, note.bridge, draft);
-      note.view.dispatch(closeRaw(tr || note.editor.state.tr));
+      note.view.dispatch(closeRaw(tr || note.editor.state.tr, note.view));
       note.doc.check();
       expect(openedRaw(note.editor.state)).toBe(null);
       return note;
@@ -65,6 +65,15 @@ describe('a raw block that was changed to ordinary Markdown', () => {
   test('closed without a change, nothing happens', () => {
     const note = open(`above\n\n${HTML}`);
     expect(saveRaw(note.editor.state, note.bridge, HTML)).toBe(null);
+  });
+  test.each([
+    ['settings of a note', '---\ntitle: a\n---', '\n\nbelow', '\n\n!below'],
+    ['with nothing below it', HTML, '', '\n\n!'],
+    ['in a line', 'x <kbd>', 'K', '!K'],
+  ])('and a letter typed next goes after it: %s', (_name, raw, rest, typed) => {
+    const note = open(raw + rest).save(raw.replace('x ', ''));
+    expect(note.md).toBe(raw + rest);
+    expect(note.type('!').md).toBe(raw + typed);
   });
   test('is read as a part of the note', () => {
     const rest = '[1]: https://example.com\n[^1]: a word';

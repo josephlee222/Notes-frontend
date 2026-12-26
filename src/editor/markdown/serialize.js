@@ -44,7 +44,7 @@ const HANDLERS = {
   text(node, parent, state, { before, after }) {
     const { stack } = state;
     if (stack.includes('autolink')) return node.value;
-    return escapeText(node.value, parent.box ? '' : before, after, {
+    return escapeText(node.value, parent.box && parent.children[0] === node ? '' : before, after, {
       ...node,
       label: stack.includes('label'),
       cell: stack.includes('tableCell'),
@@ -65,6 +65,12 @@ function shown(nodes, marks = [], out = []) {
   return JSON.stringify(out);
 }
 
+// Whether a list starts with a sign that has nothing after it on its line. (An empty box is something.)
+const startsEmpty = (list) => {
+  const [item] = list.children;
+  return item.checked === null && !item.children[0]?.children?.length;
+};
+
 // The characters something that isn't text starts and ends with in Markdown.
 const EDGES = { inlineCode: ['`', '`'], inlineMath: ['$', '$'], image: ['!', ')'], link: ['[', ')'] };
 const edges = (node) => EDGES[node.type] || [firstChar(node.value || ' '), lastChar(node.value || ' ')];
@@ -78,7 +84,16 @@ export function makeSerializer(features) {
     for (const [k, fn] of Object.entries(f.markToMdast || {})) markMap[k] ||= fn;
     Object.assign(handlers, f.handlers || {});
   }
-  const options = { ...STYLE, handlers, extensions: [GFM, mathToMarkdown()] };
+  // How many blank lines go between two parts of an item or a quote.
+  const join = [
+    (above, below) => {
+      if (above.type !== 'paragraph') return undefined;
+      if (!above.children.length && !above.box) return 0; // what an item with an empty line of its own holds is right under its sign
+      // A sign alone under a line of text is no list item: "a" over "-" is a heading.
+      return below.type === 'list' && startsEmpty(below) ? 1 : undefined;
+    },
+  ];
+  const options = { ...STYLE, handlers, join, extensions: [GFM, mathToMarkdown()] };
   let refs = false; // whether [something] in a text could be a link to an address written elsewhere in the note
 
   const toMd = (node) => {

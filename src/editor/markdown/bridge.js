@@ -8,6 +8,12 @@ import { plainText } from './plainText';
 
 const KEEP_MAX = 10000; // letters in a block whose own way of writing is kept (see keep): checking takes time with every key
 
+/**
+ * The empty paragraphs that the editor itself opened, for a caret with nowhere to go (see plugins/closedBlocks.js). One
+ * is no part of the note until something is in it: moving the caret never changes what is saved.
+ */
+export const helperLines = new WeakSet();
+
 // Keeps a note's Markdown and its editor document in step.
 //
 // The note is a list of top-level blocks. Each remembers the exact Markdown it came from and the text
@@ -18,7 +24,7 @@ const KEEP_MAX = 10000; // letters in a block whose own way of writing is kept (
 //
 // Blank lines: blocks are one blank line apart, and every one more is an empty paragraph in the document, in both
 // directions. Empty paragraphs before the first block and after the last one (the new line someone has just made, and
-// is about to type in) aren't written.
+// is about to type in) aren't written, nor are the editor's own (`helper`).
 export class MarkdownBridge {
   constructor({ features = FEATURES, schema } = {}) {
     this.features = features;
@@ -173,29 +179,41 @@ export class MarkdownBridge {
     let suf = 0;
     while (suf < kids.length - pre && suf < old.length - pre && kids[kids.length - 1 - suf] === old[old.length - 1 - suf].node) suf++;
     const mid = kids.slice(pre, kids.length - suf).map((node, k) => {
-      const was = pre + k < old.length - suf ? old[pre + k] : null;
+      const was = pre + k < old.length - suf ? old[pre + k].kept || old[pre + k] : null;
+      const helper = !!was?.helper || helperLines.has(node);
       // A block that is back to how it was when the note opened (undo, or typed back) gets its original text.
       const orig = this.original(node);
-      if (orig) return { ...orig, node };
+      if (orig) return { ...orig, node, helper };
       const { own, plain } = this.write(node);
-      return { node, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null };
+      return { node, helper, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null };
     });
-    const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)].map((e) => (e.unsaid ? { ...e, unsaid: false } : e));
+    const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)].map((e) => (!e.unsaid === !e.helper ? e : { ...e, unsaid: !!e.helper }));
     this.entries = this.apart(entries);
     this.md = this.join(this.entries);
     return this.md;
   }
 
   // Two lists with only blank lines between them would be read as one, unless their signs differ (- and *, 1. and 1)).
+  // And a block that starts with spaces would be a part of a list that comes to stand above it, and all that comes to
+  // stand under code without an end a part of the code. Such a block is written in another way, but only for as long as
+  // it has to: `kept` is the block as it was.
   apart(entries) {
+    const next = entries.map(() => null); // the block below each one
+    entries.reduceRight((below, e, i) => ((next[i] = below), e.src === '' ? below : e), null);
     let last = null;
-    return entries.map((e) => {
-      if (e.src === '') return e;
-      if (last && LISTS.has(last.node.type.name) && LISTS.has(e.node.type.name) && signOf(last.src) === signOf(e.src)) {
-        const { own } = this.write(e.node.type.create({ ...e.node.attrs, bullet: { '-': '*', '.': ')' }[signOf(e.src)] || (signOf(e.src) === ')' ? '.' : '-') }, e.node.content));
-        e = { ...e, src: own, own, fresh: true };
-      }
-      return (last = e);
+    return entries.map((now, i) => {
+      if (now.src === '') return now;
+      const e = now.kept || now;
+      const [above, sign] = [listSign(last), listSign(e)];
+      const isList = LISTS.has(e.node.type.name);
+      const taken = [above, next[i]?.node.type.name === 'rawBlock' && listSign(next[i])]; // (a raw one can't have another sign)
+      let node = null;
+      if (isList && taken.includes(sign)) node = e.node.type.create({ ...e.node.attrs, bullet: SIGNS.find((s) => s.includes(sign)).find((s) => !taken.includes(s)) }, e.node.content);
+      else if (above && (last.fresh || last.pair !== pairName(last, e)) && isUnder(last.src, e.src)) node = e.node;
+      else if (next[i] && isOpen(e)) node = e.node;
+      if (!node) return (last = e);
+      const { own } = this.write(node);
+      return (last = now.src === own ? now : { ...e, src: own, own, fresh: true, kept: e });
     });
   }
 
@@ -349,7 +367,7 @@ const moreLines = (sep) => Math.min(Math.max(sep.split('\n').length - 3, 0), 100
 function gapBetween(a, b, lines) {
   // A gap without a blank line only stays if the same kinds of block still meet there (a heading straight over a
   // paragraph, say). Anything else gets a blank line, so blocks can't run together.
-  const same = a.pair === `${a.node.type.name}>${b.node.type.name}` && (!(a.fresh || b.fresh) || tightOk(a.node, b.node));
+  const same = a.pair === pairName(a, b) && (!(a.fresh || b.fresh) || (tightOk(a.node, b.node) && !(a.node.type.name === 'paragraph' && NO_ITEM.test(b.src))));
   const { sep } = a;
   if (lines === moreLines(sep) && (/\n[ \t\r]*\n/.test(sep) || (sep && same))) return sep;
   return '\n'.repeat(lines + 2);
@@ -360,7 +378,7 @@ function gapBetween(a, b, lines) {
 function emptyLines(list, open, incoming, typing, blank) {
   const isBlock = (e) => e.src !== '';
   const [first, last] = [open.findIndex(isBlock), open.findLastIndex(isBlock)];
-  const unwritten = new Set(open.filter((_, i) => i < first || i > last || first < 0));
+  const unwritten = new Set(open.filter((e, i) => i < first || i > last || first < 0 || e.helper));
   const wanted = []; // before the first block, between the first two...
   let n = 0;
   for (const e of incoming) {
@@ -443,7 +461,19 @@ function schemaFor(features) {
 // Whether a block that was just written can sit right under the one before it (no blank line) and
 // still read back as two separate blocks.
 const LISTS = new Set(['bulletList', 'taskList', 'orderedList']);
-const signOf = (src) => /^\s*(?:\d+([.)])|([-*+]))/.exec(src)?.slice(1).find(Boolean);
+const NO_ITEM = /^\s*(?:[-*+]|\d+[.)])\s*(?:\n|$)/; // a sign alone on its line: "a" over "-" is a heading
+// The sign of the list a block is, also of one that stays as typed.
+const SIGNS = [['-', '*', '+'], ['.', ')']];
+const listSign = (e) => (LISTS.has(e?.node.type.name) || e?.node.type.name === 'rawBlock' ? /^\s*(?:\d+([.)])|([-*+]))(?=\s|$)/.exec(e.src)?.slice(1).find(Boolean) : null);
+// Whether `src`, under a list, starts so far to the right that it is a part of its last item.
+const isUnder = (list, src) => widthOf(/^[ \t]*/.exec(src)[0]) >= widthOf(/^\s*\S+/.exec(list)[0]) + 1;
+// Code or maths without an end, which goes on to the end of the note.
+function isOpen({ node, src }) {
+  const sign = /^(?:code|math)Block$/.test(node.type.name) && /^ {0,3}(`{3,}|~{3,}|\${2,})/.exec(src)?.[1];
+  const end = src.slice(src.lastIndexOf('\n')).trim();
+  return !!sign && !(src.includes('\n') && end.startsWith(sign) && !end.replaceAll(sign[0], ''));
+}
+const widthOf = (s) => s.replace(/\t/g, '    ').length;
 function tightOk(a, b) {
   const x = a.type.name;
   const y = b.type.name;
@@ -535,8 +565,9 @@ function alignBlock(block, at, src) {
   return out;
 }
 
+const pairName = (a, b) => `${a.node.type.name}>${b.node.type.name}`;
 function pairOf(blocks, i) {
-  return i + 1 < blocks.length ? `${blocks[i].node.type.name}>${blocks[i + 1].node.type.name}` : null;
+  return i + 1 < blocks.length ? pairName(blocks[i], blocks[i + 1]) : null;
 }
 
 export { mdast };

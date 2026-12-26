@@ -3,7 +3,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import { isEnter } from '../../keys';
 import { rebase } from '../../merge';
-import { lineAfter } from './closedBlocks';
+import { leaveSelected, lineAfter } from './closedBlocks';
 
 // Raw Markdown in the text (extensions/raw.js), changed as text in a window (views/raw.jsx). A tap opens it, or Enter
 // when it is selected. What it says when it is done becomes ordinary parts of the note, as far as the editor has them.
@@ -13,7 +13,8 @@ const isRaw = (node) => /^raw(?:Block|Inline)$/.test(node?.type.name);
 
 /** The raw piece in the window: { pos, src }, with the text it had when it was opened. null when none is. */
 export const openedRaw = (state) => key.getState(state);
-export const closeRaw = (tr) => tr.setMeta(key, 'close');
+/** Closes the window. The caret goes on after the piece, not in its place. */
+export const closeRaw = (tr, view) => leaveSelected(tr, view).setMeta(key, 'close');
 const openRaw = ({ state, dispatch }, node, pos) => dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)).setMeta(key, { pos, src: node.attrs.src }));
 
 export const RawEdit = Extension.create({
