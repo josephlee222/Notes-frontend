@@ -184,6 +184,21 @@ describe('anything typed is read back the same', () => {
   });
 });
 
+test('in a list item: a table below a list or a quote, and one in an empty item, are read back as tables', () => {
+  const n = s.nodes;
+  const table = n.table.create(null, n.tableRow.create(null, n.tableHeader.create(null, paragraph('c'))));
+  const list = (...blocks) => n.bulletList.create(null, [n.listItem.create(null, blocks), n.listItem.create(null, paragraph('e'))]);
+  for (const [block, md] of [
+    [list(paragraph('a'), n.bulletList.create(null, n.listItem.create(null, paragraph('b'))), table), '- a\n  - b\n\n  | c |\n  | - |\n- e'],
+    [list(paragraph('a'), n.blockquote.create(null, paragraph('b')), table), '- a\n  > b\n\n  | c |\n  | - |\n- e'],
+    [list(paragraph(), table), '-\n  | c |\n  | - |\n- e'],
+    [list(paragraph(), n.codeBlock.create(null, s.text('c'))), '-\n  ```\n  c\n  ```\n- e'],
+  ]) {
+    expect(write(block)).toBe(md);
+    expect(read(md).firstChild.toString()).toBe(block.toString());
+  }
+});
+
 test('the examples of the Markdown specification are written without codes', () => {
   const codes = spec.tests.filter((t) => {
     const b = new MarkdownBridge();

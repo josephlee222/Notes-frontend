@@ -43,6 +43,14 @@ describe('checklists keep their ticks', () => {
   });
 });
 
+describe('lists', () => {
+  it('copied from a sub-item on: no empty item above it', () => {
+    expect(md('<b style="font-weight:normal" id="docs-internal-guid-1"><ul><ul><li><p>deep</p></li></ul><li><p>top</p></li></ul></b>')).toBe('- deep\n- top');
+    expect(md('<ul><li><ul><li><input type="checkbox" checked> deep</li></ul></li><li><input type="checkbox"> top</li></ul>')).toBe('- [x] deep\n- [ ] top');
+    expect(md('<ul><li></li><li>b</li></ul>')).toBe('-\n- b');
+  });
+});
+
 describe('tables', () => {
   it('merged cells: every column stays in its place', () => {
     expect(md('<table><tr><td colspan="2">Top</td></tr><tr><td rowspan="2">L</td><td>1</td></tr><tr><td>2</td></tr></table>')).toBe('| Top | |\n| - | - |\n| L | 1 |\n| | 2 |');
@@ -54,6 +62,10 @@ describe('tables', () => {
   it('from Google Sheets; one cell is its text', () => {
     expect(md(from.sheets)).toBe('| Name | Qty |\n| - | - |\n| Rope | **3** |');
     expect(md('<table><tr><td>only this</td></tr></table>')).toBe('only this');
+  });
+  it('in a paragraph, as old pages and mails have it, and one without cells', () => {
+    expect(md('<p>Text<table><tr><td>a</td><td>b</td></tr></table>after</p>')).toBe('Text\n\n| a | b |\n| - | - |\n\nafter');
+    expect(md('<p>x</p><table><tr></tr></table>')).toBe('x');
   });
   it('a cell can’t be wide enough to stop the page', () => {
     const wide = md(`<table>${'<tr><td colspan="1000">x</td></tr>'.repeat(3)}</table>`);
@@ -103,6 +115,22 @@ describe('code editors', () => {
   it('a page’s own code stays what it is', () => {
     expect(editorCopy('<pre style="font-family: monospace"># a\nb</pre>')).toBe(null);
     expect(editorCopy('<p style="font-family: monospace">a</p>')).toBe(null);
+  });
+});
+
+describe('code and formulas on a page', () => {
+  it('no empty line at the end, a line for each box, the language', () => {
+    expect(md('<pre><code class="hljs language-js">a\n\nb\n</code></pre>')).toBe('```js\na\n\nb\n```');
+    expect(md('<pre><div>a</div><div>  b<br></div><div><br></div><div>c</div></pre>')).toBe('```\na\n  b\n\nc\n```');
+    expect(md('<div class="highlight highlight-source-shell"><pre>npm start</pre></div>')).toBe('```shell\nnpm start\n```');
+    expect(md('<div><pre>say <code>x</code> twice</pre></div>')).toBe('```\nsay x twice\n```');
+  });
+  it('from a chat with an AI: without the name and the button around it', () => {
+    expect(md('<pre><div class="box"><div>python</div><div><button>Copy code</button></div><div dir="ltr"><code class="whitespace-pre! language-python"><span>def</span> go():\n    return 1\n</code></div></div></pre>')).toBe('```python\ndef go():\n    return 1\n```');
+  });
+  it('a formula is there once', () => {
+    const katex = '<span class="katex"><span class="katex-mathml"><math><semantics><mrow><mi>x</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">x^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">x2</span></span>';
+    expect(md(`<p>So ${katex} it is</p>`)).toBe('So $x^2$ it is');
   });
 });
 

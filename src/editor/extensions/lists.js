@@ -90,12 +90,12 @@ function marker(src, item) {
 function itemContent(item, ctx) {
   const content = ctx.blocks(item.children, true);
   if (!content.length) return [{ type: 'paragraph' }];
+  if (content[0].type === 'paragraph') return content;
   // The editor's list items start with a paragraph; Markdown items that start with a code block or a
   // nested list stay as typed (raw block).
-  // (Not under a marker alone on its line: that is an item whose own line is still empty, over its sub-list.)
-  if (/List$/.test(content[0].type) && item.children[0].position?.start.line > item.position?.start.line) return [{ type: 'paragraph' }, ...content];
-  if (content[0].type !== 'paragraph') throw UNSUPPORTED;
-  return content;
+  // (Not under a marker alone on its line: that is an item whose own line is still empty, over its sub-list, table, code.)
+  if (item.children[0].position?.start.line > item.position?.start.line) return [{ type: 'paragraph' }, ...content];
+  throw UNSUPPORTED;
 }
 
 export default {

@@ -18,7 +18,8 @@ const Attachment = Node.create({
   atom: true,
   selectable: true,
   addAttributes: () => ({ href: { default: '' }, name: { default: '' }, title: { default: null } }),
-  parseHTML: () => [{ tag: 'a[data-attachment]', getAttrs: (el) => SAFE_URL.test(el.getAttribute('href') || '') && ({ href: el.getAttribute('href'), name: el.textContent.replace(/^📎\s*/, ''), title: el.getAttribute('title') }) }],
+  // (`priority`: before the rule for links, or a card that is cut and pasted comes back as one.)
+  parseHTML: () => [{ tag: 'a[data-attachment]', priority: 60, getAttrs: (el) => SAFE_URL.test(el.getAttribute('href') || '') && ({ href: el.getAttribute('href'), name: el.textContent.replace(/^📎\s*/, ''), title: el.getAttribute('title') }) }],
   renderHTML: ({ node, HTMLAttributes }) => [
     'a',
     mergeAttributes(HTMLAttributes, { 'data-attachment': '', class: 'md-attachment', href: node.attrs.href, title: node.attrs.title, target: '_blank', rel: 'noopener' }),
@@ -44,7 +45,7 @@ export default {
     },
   },
   toMdast: {
-    image: (node) => ({ type: 'image', url: node.attrs.src || '', alt: node.attrs.alt || '', title: node.attrs.title || null }),
+    image: (node) => ({ type: 'image', url: node.attrs.src || '', alt: (node.attrs.alt || '').replace(/\s*\n\s*/g, ' '), title: node.attrs.title || null }),
     attachment: (node) => ({
       type: 'link',
       url: node.attrs.href,

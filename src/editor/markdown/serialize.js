@@ -69,6 +69,10 @@ function shown(nodes, marks = [], out = []) {
 const EDGES = { inlineCode: ['`', '`'], inlineMath: ['$', '$'], image: ['!', ')'], link: ['[', ')'] };
 const edges = (node) => EDGES[node.type] || [firstChar(node.value || ' '), lastChar(node.value || ' ')];
 
+// In a list item, a table right below a list or a quote would be read as more text of the last line there. (1: an empty
+// line between them; without an answer the library's own rules say.)
+const beforeTable = (above, below) => (below.type === 'table' && /^(?:list|blockquote)$/.test(above.type) ? 1 : undefined);
+
 export function makeSerializer(features) {
   const nodeMap = {};
   const markMap = {};
@@ -78,7 +82,7 @@ export function makeSerializer(features) {
     for (const [k, fn] of Object.entries(f.markToMdast || {})) markMap[k] ||= fn;
     Object.assign(handlers, f.handlers || {});
   }
-  const options = { ...STYLE, handlers, extensions: [GFM, mathToMarkdown()] };
+  const options = { ...STYLE, handlers, join: [beforeTable], extensions: [GFM, mathToMarkdown()] };
   let refs = false; // whether [something] in a text could be a link to an address written elsewhere in the note
 
   const toMd = (node) => {

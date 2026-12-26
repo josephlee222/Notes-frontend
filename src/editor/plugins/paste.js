@@ -47,7 +47,16 @@ function vscodeLanguage(cd) {
 // A list of several items that comes in where there is text: all of them stay items, rather than the first one running
 // into that text (and losing its tick).
 const isWholeList = (slice) => /List$/.test(slice.content.firstChild?.type.name) && slice.content.firstChild.childCount > 1;
-const wholeList = (slice, $at) => (isWholeList(slice) && $at.parent.isTextblock && $at.parent.content.size ? new Slice(slice.content, 0, 0) : slice);
+const wholeList = (slice, $at) => (isWholeList(slice) && $at.parent.isTextblock && $at.parent.content.size ? new Slice(closed(slice.content), 0, 0) : slice);
+// (The first and the last item of a slice may lack what every item has: "<li></li>", or a sub-list alone.)
+const closed = (fragment) =>
+  Fragment.from(
+    fragment.content.map((node) => {
+      if (node.isLeaf || node.isTextblock) return node;
+      const inside = closed(node.content);
+      return node.copy((node.type.contentMatch.fillBefore(inside, true) || Fragment.empty).append(inside));
+    }),
+  );
 
 // … and in a list of the same kind they are further items of it: after the one with the caret, before it or in its place.
 function itemsInList(tr, slice) {
@@ -66,9 +75,12 @@ function itemsInList(tr, slice) {
     tr.split($at.pos, 2);
     from = to = tr.doc.resolve($at.pos).after(depth);
   }
-  tr.replaceWith(from, to, list.content);
-  return tr.setSelection(Selection.near(tr.doc.resolve(from + list.content.size), -1));
+  const items = closed(list.content);
+  tr.replaceWith(from, to, items);
+  return tr.setSelection(Selection.near(tr.doc.resolve(from + items.size), -1));
 }
+
+const isWords = ({ content }) => content.childCount === 1 && (content.firstChild.isText || (content.firstChild.isTextblock && content.firstChild.content.content.every((n) => n.isText)));
 
 // Puts a slice in at the caret, as one step to undo. `rules`: web addresses in it become links and the like.
 function put(view, e, slice, rules = true) {
@@ -114,7 +126,14 @@ export const Paste = Extension.create({
           clipboardTextParser: (text, $at) => textSlice(text, $at),
           transformPastedHTML(h) {
             own = h.includes('data-pm-slice');
-            return html ? html.cleanHtml(h) : h;
+            // (The reader passes over a line break at the end of a paragraph, and a line that was cut with its end would run
+            // into the next one.)
+            if (own) return h.replaceAll('<br></p>', '<br><span></span></p>');
+            try {
+              return html ? html.cleanHtml(h) : h;
+            } catch {
+              return h; // rather as it comes than not at all
+            }
           },
           transformPasted(slice, { state }, plain) {
             asText = !!plain;
@@ -136,7 +155,8 @@ export const Paste = Extension.create({
             // Inside code, text stays text.
             if ($from.parent.type.spec.code) return false;
             if (asText) return put(view, e, slice, false);
-            if (plain && $from.marks().some((m) => m.type.spec.code)) return put(view, e, textSlice(plain, $from), false);
+            // (Words, that is: a list, lines or a picture have no place in the code of a line, and it goes on right behind it, too.)
+            if (plain && isWords(slice) && $from.marks().some((m) => m.type.spec.code)) return put(view, e, textSlice(plain, $from), false);
             const text = readText(plain);
             if (!markup) return readMarkdown(view, e, text);
             if (!html) {
