@@ -1,12 +1,36 @@
 import { openDB } from 'idb';
 
-const dbPromise = openDB('cloud-notepad', 1, {
-  upgrade(db) {
-    const notes = db.createObjectStore('notes', { keyPath: 'id' });
-    notes.createIndex('dirty', 'dirty');
-    db.createObjectStore('meta');
-  },
-});
+let opened = null; // the connection, or the wait for it
+const reopen = () => (opened = null);
+function open() {
+  opened ||= openDB('cloud-notepad', 1, {
+    upgrade(db) {
+      const notes = db.createObjectStore('notes', { keyPath: 'id' });
+      notes.createIndex('dirty', 'dirty');
+      db.createObjectStore('meta');
+    },
+    // The browser closed it (its storage process went away, or the site's data was cleared): open it again.
+    terminated: reopen,
+  });
+  opened.catch(reopen);
+  return opened;
+}
+
+/** Runs fn(connection). When the connection turns out to be closed (browsers don't always say so), nothing has been
+ *  read or written yet, so it runs once more on a new one. */
+async function withDb(fn) {
+  const db = await open();
+  try {
+    return await fn(db);
+  } catch (e) {
+    if (e?.name !== 'InvalidStateError' && !/connection/i.test(e?.message || '')) throw e;
+    reopen();
+    return fn(await open());
+  }
+}
+
+/** Rejects when this browser can't keep anything on the device. */
+export const storageReady = () => withDb((db) => db.get('meta', 'owner'));
 
 // ---- In-memory copy of the notes store -------------------------------------------------------
 // The notes store is read once and then kept in memory: every write below goes to IndexedDB and
@@ -25,8 +49,7 @@ function loadMirror() {
   if (mirror) return Promise.resolve(mirror);
   if (!loading) {
     const g = gen;
-    loading = dbPromise
-      .then((db) => db.getAll('notes'))
+    loading = withDb((db) => db.getAll('notes'))
       .then((all) => {
         if (g !== gen) return loadMirror();
         mirror = new Map(all.map((n) => [n.id, n]));
@@ -82,10 +105,11 @@ if (channel) {
     all = false;
     if (wipe) forget();
     else if (mirror) {
-      const db = await dbPromise;
       const m = mirror;
-      const tx = db.transaction('notes');
-      const got = await Promise.all(list.map((id) => tx.store.get(id)));
+      const got = await withDb((db) => {
+        const tx = db.transaction('notes');
+        return Promise.all(list.map((id) => tx.store.get(id)));
+      });
       if (mirror !== m) return; // thrown away meanwhile; the next read loads it fresh
       list.forEach((id, i) => (got[i] ? m.set(id, got[i]) : m.delete(id)));
       version++;
@@ -126,8 +150,7 @@ export async function getNote(id) {
 
 export async function putNote(note) {
   await loadMirror();
-  const db = await dbPromise;
-  await db.put('notes', note);
+  await withDb((db) => db.put('notes', note));
   mirror?.set(note.id, note);
   version++;
   announce([note.id]);
@@ -138,26 +161,26 @@ export async function putNote(note) {
  * One change to one note, worked out from what the database holds right now: fn(note) returns the note to store,
  * null to delete it, or undefined to leave it alone. It runs inside the transaction that writes the result, so a
  * sync or another tab can't put something else there in between and have it overwritten. fn must not wait for
- * anything. Resolves to the note as it is afterwards (undefined when there is none).
+ * anything, or do anything but work out the note (it runs again if the first try doesn't get through). Resolves to
+ * the note as it is afterwards (undefined when there is none); rejects when it couldn't be stored.
  */
 export async function changeNote(id, fn) {
   await loadMirror();
-  const db = await dbPromise;
-  const tx = db.transaction('notes', 'readwrite');
-  const now = await tx.store.get(id);
+  let now;
   let next;
-  try {
-    next = fn(now);
-  } catch (e) {
-    tx.done.catch(() => {});
-    tx.abort();
-    throw e;
-  }
-  if (next === undefined) {
-    await tx.done;
-    return now;
-  }
-  await Promise.all([next ? tx.store.put(next) : tx.store.delete(id), tx.done]);
+  await withDb(async (db) => {
+    const tx = db.transaction('notes', 'readwrite');
+    now = await tx.store.get(id);
+    try {
+      next = fn(now);
+    } catch (e) {
+      tx.done.catch(() => {});
+      tx.abort();
+      throw e;
+    }
+    await Promise.all([next === undefined ? null : next ? tx.store.put(next) : tx.store.delete(id), tx.done]);
+  });
+  if (next === undefined) return now;
   if (next) mirror?.set(id, next);
   else mirror?.delete(id);
   version++;
@@ -167,8 +190,7 @@ export async function changeNote(id, fn) {
 
 export async function deleteNoteLocal(id) {
   await loadMirror();
-  const db = await dbPromise;
-  await db.delete('notes', id);
+  await withDb((db) => db.delete('notes', id));
   mirror?.delete(id);
   version++;
   announce([id]);
@@ -183,13 +205,13 @@ export async function deleteNoteLocal(id) {
 export async function storeRemoteNotes(notes, prepare = (n) => n) {
   if (!notes.length) return 0;
   const m = await loadMirror();
-  const db = await dbPromise;
-  const tx = db.transaction('notes', 'readwrite');
-  const here = await Promise.all(notes.map((n) => tx.store.get(n.id)));
-  const todo = notes.filter((_, i) => !here[i]?.dirty);
-  const written = todo.map((n) => (n.purged ? { id: n.id, purged: true } : prepare(n)));
-  written.forEach((n) => (n.purged ? tx.store.delete(n.id) : tx.store.put(n)));
-  await tx.done;
+  const written = await withDb(async (db) => {
+    const tx = db.transaction('notes', 'readwrite');
+    const here = await Promise.all(notes.map((n) => tx.store.get(n.id)));
+    const todo = notes.filter((_, i) => !here[i]?.dirty).map((n) => (n.purged ? { id: n.id, purged: true } : prepare(n)));
+    await Promise.all([...todo.map((n) => (n.purged ? tx.store.delete(n.id) : tx.store.put(n))), tx.done]);
+    return todo;
+  });
   if (mirror === m) written.forEach((n) => (n.purged ? m.delete(n.id) : m.set(n.id, n)));
   version++;
   announce(written.map((n) => n.id));
@@ -201,20 +223,12 @@ export async function getDirtyNotes() {
   return (await getAllNotes()).filter((n) => n.dirty);
 }
 
-export async function getMeta(key) {
-  const db = await dbPromise;
-  return db.get('meta', key);
-}
+export const getMeta = (key) => withDb((db) => db.get('meta', key));
 
-export async function setMeta(key, value) {
-  const db = await dbPromise;
-  await db.put('meta', value, key);
-}
+export const setMeta = (key, value) => withDb((db) => db.put('meta', value, key));
 
 export async function clearAll() {
-  const db = await dbPromise;
-  await db.clear('notes');
-  await db.clear('meta');
+  await withDb((db) => Promise.all([db.clear('notes'), db.clear('meta')]));
   forget();
   mirror = new Map();
   announce('*');
@@ -223,13 +237,14 @@ export async function clearAll() {
 // Drop everything except unsynced edits and forget the sync bookmark, so the next sync downloads the
 // account's notes again from scratch.
 export async function rebuildKeepingUnsynced() {
-  const db = await dbPromise;
-  const tx = db.transaction(['notes', 'meta'], 'readwrite');
-  const notes = tx.objectStore('notes');
-  for (const n of await notes.getAll()) if (!n.dirty) await notes.delete(n.id);
-  await tx.objectStore('meta').delete('since');
-  await tx.objectStore('meta').delete('trashBackfilled');
-  await tx.done;
+  await withDb(async (db) => {
+    const tx = db.transaction(['notes', 'meta'], 'readwrite');
+    const notes = tx.objectStore('notes');
+    for (const n of await notes.getAll()) if (!n.dirty) await notes.delete(n.id);
+    await tx.objectStore('meta').delete('since');
+    await tx.objectStore('meta').delete('trashBackfilled');
+    await tx.done;
+  });
   forget();
   announce('*');
 }

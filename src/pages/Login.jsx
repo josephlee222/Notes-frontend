@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
-import { useAuth } from '../AuthContext';
+import { NOT_NOW, useAuth } from '../AuthContext';
 import { Api } from '../api';
 import { LanguageButton } from '../components/LanguagePicker';
+import { NAME_MAX } from '../config';
 import { t } from '../i18n';
 
 export default function Login({ reason }) {
@@ -35,7 +36,7 @@ export default function Login({ reason }) {
       if (mode === 'login') await login(form.username.trim(), form.password);
       else await register(form.username.trim(), form.password, form.display_name.trim() || undefined);
     } catch (err) {
-      setError(err.status === 0 ? t('You are offline. Connect to the internet to sign in.') : err.message);
+      if (err !== NOT_NOW) setError(err.status === 0 ? t('You are offline. Connect to the internet to sign in.') : err.message);
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,7 @@ export default function Login({ reason }) {
             )}
             <TextField label={t('Username')} value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
             {mode === 'register' && (
-              <TextField label={t('Display name (optional)')} value={form.display_name} onChange={set('display_name')} />
+              <TextField label={t('Display name (optional)')} value={form.display_name} onChange={set('display_name')} slotProps={{ htmlInput: { maxLength: NAME_MAX } }} />
             )}
             <TextField
               label={t('Password')}

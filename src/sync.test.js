@@ -21,18 +21,20 @@ vi.mock('./db', () => ({
   setMeta: async (k, v) => meta.set(k, v),
 }));
 vi.mock('./live', () => ({ liveCovers: () => false }));
-vi.mock('./session', () => ({ onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
+let otherAccount = false;
+vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
 
 const put = vi.fn();
 const mine = vi.fn();
+const get = vi.fn();
 let remote = [];
 vi.mock('./api', async (orig) => ({
   ...(await orig()),
   getToken: () => 't',
-  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
+  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), getNote: (id) => get(id), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
-const { sync, subscribeSync, onServerChanges } = await import('./sync');
+const { copyOf, keepCopy, sync, subscribeSync, onServerChanges } = await import('./sync');
 const { ApiError } = await import('./api');
 
 const note = (id, extra = {}) => ({ id, title: id, content: 'text', base_title: id, base_content: 'text', updated_at: '2026-12-12T00:00:00Z', dirty: true, ...extra });
@@ -43,6 +45,8 @@ beforeEach(() => {
   store.clear();
   meta.clear();
   put.mockReset();
+  get.mockReset().mockRejectedValue(new Error('404'));
+  otherAccount = false;
   remote = [];
   globalThis.navigator ??= {};
   Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
@@ -103,14 +107,61 @@ describe('sync with a refused note', () => {
     expect(store.get('v')).toMatchObject({ archived: true, dirty: false });
   });
 
-  it('stops on a server error and tries again later', async () => {
+  it('shows a note that was made view-only as it is now, and keeps what was typed in a copy', async () => {
+    store.set('s', note('s', { permission: 'edit', content: 'my new words' }));
+    put.mockImplementation(async (p) => {
+      if (p.id === 's') throw new ApiError('You only have view access', 403);
+      return { ...p };
+    });
+    get.mockResolvedValue(note('s', { permission: 'view', content: 'theirs', dirty: undefined }));
+    await sync();
+    expect(store.get('s')).toMatchObject({ permission: 'view', content: 'theirs', base_content: 'theirs', dirty: false });
+    expect(store.get(copyOf('s'))).toMatchObject({ title: 's (unsaved copy)', content: 'my new words' });
+    // The open editor had more: it goes in the same copy.
+    await keepCopy({ id: 's' }, { title: 's', content: 'my new words and more' });
+    expect(store.size).toBe(2);
+    expect(store.get(copyOf('s'))).toMatchObject({ content: 'my new words and more', dirty: true });
+  });
+
+  it('keeps what was typed in a note that was deleted forever meanwhile', async () => {
+    store.set('a', note('a', { permission: 'owner', content: 'more words' }));
+    store.set('b', note('b', { permission: 'owner', pinned: true }));
+    put.mockImplementation(async (p) => ({ ...p, title: '', content: '', deleted: true, purged: !p.title.includes('copy') }));
+    await sync();
+    expect(store.has('a') || store.has('b')).toBe(false);
+    expect([...store.values()].map((n) => n.content)).toEqual(['more words']);
+  });
+
+  it('goes on after a note the server stumbles over', async () => {
     store.set('a', note('a'));
     store.set('b', note('b'));
-    put.mockRejectedValue(new ApiError('Request failed (500)', 500));
+    put.mockImplementation(async (p) => {
+      if (p.id === 'a') throw new ApiError('Request failed (500)', 500);
+      return { ...p };
+    });
+    await sync();
+    expect(store.get('b').dirty).toBe(false);
+    expect(store.get('a')).toMatchObject({ dirty: true, content: 'text' });
+    expect(store.get('a').sync_error).toBeTruthy();
+    expect(meta.get('since')).toBe('2026-12-12T00:00:00Z');
+  });
+
+  it('stops while the server is down and tries again later', async () => {
+    store.set('a', note('a'));
+    store.set('b', note('b'));
+    put.mockRejectedValue(new ApiError('Request failed (503)', 503));
     await sync();
     expect(put).toHaveBeenCalledTimes(1);
     expect(store.get('a').sync_error).toBeUndefined();
     expect(status).toBe('error');
+  });
+
+  it('sends nothing once another window signed in as someone else', async () => {
+    store.set('a', note('a'));
+    otherAccount = true;
+    await sync();
+    expect(put).not.toHaveBeenCalled();
+    expect(store.get('a').dirty).toBe(true);
   });
 });
 

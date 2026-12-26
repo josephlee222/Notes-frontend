@@ -7,10 +7,6 @@ import {
   Button,
   CircularProgress,
   CssBaseline,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Snackbar,
   ThemeProvider,
   Typography,
@@ -72,7 +68,9 @@ import { subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
-import { exportNotes } from './backup';
+import UnsentNotesDialog from './components/UnsentNotesDialog';
+import { appUpdate, reloadAsked } from './appUpdate';
+import { restoreDrafts, saveNow } from './unsaved';
 import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
@@ -227,7 +225,7 @@ function Shell({ themePref, setThemePref }) {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW(appUpdate);
 
   // Sync when the app opens, comes back online, regains focus, and every minute.
   // Keyed on the account, not the user object: refreshing the profile (Settings does) must not
@@ -236,21 +234,33 @@ function Shell({ themePref, setThemePref }) {
   useEffect(() => {
     if (!uid) return;
     // Make sure the notes on this device are this account's before showing or syncing them.
-    claimDevice(uid).then(() => sync(), () => sync());
+    claimDevice(uid).then(restoreDrafts).then(() => sync(), () => sync());
+    // Ask the browser not to clear the notes when the device runs low on space. (Firefox asks the person: not there.)
+    if (navigator.storage?.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
       if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
       lastStatus = st.status;
     });
     migrateFolders().catch(() => {});
-    const onFocus = () => document.visibilityState === 'visible' && sync();
+    // Coming back syncs. Leaving stores and sends what was just typed: the page may not get another chance.
+    const onFocus = async () => {
+      if (document.visibilityState === 'visible') {
+        sync();
+        return;
+      }
+      await saveNow();
+      if ((await getDirtyNotes()).length) sync();
+    };
     window.addEventListener('online', sync);
+    window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
     pullLabelPrefs();
     return () => {
       unsubSync();
       window.removeEventListener('online', sync);
+      window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
     };
@@ -276,6 +286,18 @@ function Shell({ themePref, setThemePref }) {
       stop();
     };
   }, [uid, remindersOn, navigateRef]);
+  // A tapped notification opens its note here (public/push-sw.js), without loading the app anew.
+  useEffect(() => {
+    if (!uid || !navigator.serviceWorker) return undefined;
+    const onMessage = (e) => {
+      if (e.data?.type !== 'open') return;
+      e.ports[0]?.postMessage('ok');
+      const to = new URL(e.data.url, window.location.href);
+      if (to.pathname + to.search !== window.location.pathname + window.location.search) navigate(to.pathname + to.search);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [uid, navigate]);
 
   // Global keyboard shortcuts (ignored while typing in a field).
   useEffect(() => {
@@ -303,6 +325,7 @@ function Shell({ themePref, setThemePref }) {
 
   const requestLogout = async (force) => {
     if (force === true) return logout();
+    await saveNow();
     await sync();
     const dirty = await getDirtyNotes();
     if (dirty.length) setConfirmLogout(dirty.length);
@@ -439,44 +462,33 @@ function Shell({ themePref, setThemePref }) {
         open={needRefresh}
         message={t('A new version is available')}
         action={
-          <Button color="primary" onClick={() => updateServiceWorker(true)}>
+          <Button
+            color="primary"
+            onClick={() => {
+              reloadAsked();
+              updateServiceWorker(true);
+            }}
+          >
             {t('Reload')}
           </Button>
         }
       />
-      <Dialog open={!!confirmLogout} onClose={() => setConfirmLogout(0)}>
-        <DialogTitle>{t('Sign out with unsynced notes?')}</DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary">
-            {tn(
-              confirmLogout,
-              '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
-              '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
-            )}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setConfirmLogout(0)}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            color="inherit"
-            onClick={() => exportNotes().catch(() => setMsg({ text: t('Export failed'), key: Date.now() }))}
-          >
-            {t('Export first')}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => {
-              setConfirmLogout(0);
-              logout();
-            }}
-          >
-            {t('Sign out anyway')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <UnsentNotesDialog
+        open={!!confirmLogout}
+        title={t('Sign out with unsynced notes?')}
+        text={tn(
+          confirmLogout,
+          '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
+          '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
+        )}
+        action={t('Sign out anyway')}
+        onCancel={() => setConfirmLogout(0)}
+        onContinue={() => {
+          setConfirmLogout(0);
+          logout();
+        }}
+        onError={(text) => setMsg({ text, key: Date.now() })}
+      />
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
         <CircularProgress color="inherit" size={32} />
         <Typography>{t('Signing out…')}</Typography>

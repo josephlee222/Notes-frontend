@@ -31,7 +31,7 @@ import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
-import { addLabel, dedupeLabels, labelKey, typedLabel } from '../notes';
+import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
 import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -66,7 +66,9 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   });
   const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
   const has = (name) => tags.some((tag) => labelKey(tag) === labelKey(name));
-  const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : addLabel(tags, name));
+  const noRoom = tags.length >= LABELS_MAX;
+  const add = (name) => (noRoom ? tags : addLabel(tags, name));
+  const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : add(name));
   const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
@@ -86,7 +88,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const typed = known ? known.path : wanted;
   const canCreate = wanted && !known;
   const create = () => {
-    setTags(addLabel(tags, typed));
+    setTags(add(typed));
     setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(typed))]));
     setQ('');
   };
@@ -115,8 +117,8 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             }
           }}
           placeholder={t('Search or create a label')}
-          helperText={t('Use "/" to nest, for example Work/Projects')}
-          slotProps={{ input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
+          helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : t('Use "/" to nest, for example Work/Projects')}
+          slotProps={{ htmlInput: { maxLength: LABEL_MAX }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
@@ -203,7 +205,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         <Button color="inherit" onClick={onClose}>
           {t('Cancel')}
         </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: typed ? addLabel(tags, typed) : tags, folder: null })}>
+        <Button variant="contained" onClick={() => onSave({ tags: typed ? add(typed) : tags, folder: null })}>
           {t('Save')}
         </Button>
       </DialogActions>

@@ -58,7 +58,7 @@ import { useAuth } from '../AuthContext';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
-import { API_ORIGIN } from '../config';
+import { API_ORIGIN, NAME_MAX } from '../config';
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import { AccessTokens, AiSetup, AppDetail, ConnectedApps } from '../components/AiSettings';
 import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
@@ -476,6 +476,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               onChange={(e) => setDisplayName(e.target.value)}
               onKeyDown={(e) => isEnter(e) && displayName !== (user?.display_name || '') && saveProfile()}
               slotProps={{
+                htmlInput: { maxLength: NAME_MAX },
                 input: {
                   endAdornment: displayName !== (user?.display_name || '') && (
                     <Button size="small" onClick={saveProfile} disabled={!online}>

@@ -31,6 +31,7 @@ import Refresh from '@mui/icons-material/Refresh';
 import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
+import { NAME_MAX } from '../config';
 import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
 import { useShell } from '../components/shell';
@@ -257,7 +258,7 @@ export default function Admin({ embedded = false }) {
             <Stack spacing={2} sx={{ pt: 1 }}>
               {formError && <Alert severity="error">{formError}</Alert>}
               <TextField label={t('Username')} required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoFocus />
-              <TextField label={t('Display name')} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+              <TextField label={t('Display name')} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} slotProps={{ htmlInput: { maxLength: NAME_MAX } }} />
               <TextField
                 label={t('Password')}
                 type="password"

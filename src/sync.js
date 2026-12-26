@@ -1,7 +1,7 @@
 import { Api, getToken } from './api';
 import * as db from './db';
 import { liveCovers } from './live';
-import { onSignOut, sessionEpoch, signingOut } from './session';
+import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
 
 const listeners = new Set();
@@ -121,7 +121,7 @@ async function pushNote(n, guard) {
     return;
   }
   if (n.purge) {
-    await Api.purgeNote(n.id).catch((e) => {
+    await Api.purgeNote(n.id, !!n.deleted).catch((e) => {
       if (e.status !== 404 && e.status !== 403) throw e;
     });
     guard();
@@ -146,52 +146,87 @@ async function pushNote(n, guard) {
   }
   const stored = await Api.putNote(payload);
   guard();
+  // Deleted forever on another device while it was edited here: what was written since is kept.
+  if (stored?.purged && textEdited(n) && (n.title || n.content)) await keepNewCopy(n);
   await storeAnswer(n, stored || n, 'content' in payload && !n.encrypted);
 }
 
-// The server answered and said no to this note (as opposed to being unreachable, overloaded or the
-// session having ended, which stop the whole sync and are retried later).
-export const refusedNote = (e) => e?.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 408 && e.status !== 429;
+// The server answered and said no to this note, or stumbled over it (500), as opposed to being unreachable, overloaded
+// or the session having ended, which stop the whole sync and are retried later.
+export const refusedNote = (e) => e?.status >= 400 && e.status <= 500 && e.status !== 401 && e.status !== 408 && e.status !== 429;
+
+// ---- Text that can't go where it was written ----
+
+/** A new note of this account, as it is stored on this device. */
+export const newNote = (init) => {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    title: '',
+    content: '',
+    pinned: false,
+    deleted: false,
+    tags: [],
+    reminder_at: null,
+    archived: false,
+    color: null,
+    is_template: false,
+    locked: false,
+    created_at: now,
+    updated_at: now,
+    ...init,
+    dirty: true,
+  };
+};
+
+// Someone else's note this person can no longer write in -> the note of their own that has the unsent text.
+const copies = new Map();
+export const copyOf = (id) => copies.get(id);
+export const forgetCopy = (id) => copies.delete(id);
+
+/** Keeps the text of a note that can't be saved there any more as a note of this account's own: in the copy made for
+ *  it before (copyOf), or a new one. Resolves to the copy's id, or null when nobody is signed in. */
+export async function keepCopy(note, { title, content }) {
+  if (!getToken()) return null;
+  const text = { title: t('{title} (unsaved copy)', { title: (title || t('Untitled')).slice(0, 200) }), content };
+  const had = copies.get(note.id);
+  if (!had || !(await db.changeNote(had, (n) => n && { ...n, ...text, updated_at: new Date().toISOString(), dirty: true }))) {
+    const copy = newNote(text);
+    await db.putNote(copy);
+    copies.set(note.id, copy.id);
+  }
+  emitNotesChanged();
+  scheduleSync(500);
+  return copies.get(note.id);
+}
+
+// The same, in a new copy: the note's earlier one, if there is one, has other words.
+const keepNewCopy = (n) => (forgetCopy(n.id), keepCopy(n, n));
+
+const textEdited = (n) => !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
 
 // What happens to a note the server refused:
 // - lost access to someone else's note (403, 404, 409): unsent text is kept as a new note of this
-//   account's own, then the shared copy is removed from this device;
+//   account's own, and the shared one shows as it is now, or goes from this device when it can't be read either;
 // - anything else (too large, invalid): the note stays unsent, marked with the reason, so the editor
 //   can say so. It is tried again on the next sync, and the mark goes once it saves.
-export async function keepRefused(n, e) {
+export async function keepRefused(n, e, guard = () => {}) {
   const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
   if (!lost) {
-    const sync_error = e.message || t('Not saved ({status})', { status: e.status });
+    const sync_error = e.status === 500 ? t('the server had a problem with this note') : e.message || t('Not saved ({status})', { status: e.status });
     await db.changeNote(n.id, (now) => now && { ...now, sync_error });
     return;
   }
   n = (await db.getNote(n.id)) || n; // with what was typed since it was sent
-  const changed = !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
-  if (changed) {
-    const now = new Date().toISOString();
-    await db.putNote({
-      id: crypto.randomUUID(),
-      title: t('{title} (unsaved copy)', { title: n.title || t('Untitled') }),
-      content: n.content || '',
-      pinned: false,
-      deleted: false,
-      tags: [],
-      reminder_at: null,
-      archived: false,
-      color: null,
-      is_template: false,
-      locked: false,
-      created_at: now,
-      updated_at: now,
-      dirty: true,
-    });
-    scheduleSync(500);
-  }
-  await db.deleteNoteLocal(n.id);
+  if (textEdited(n)) await keepNewCopy(n);
+  const now = e.status === 403 && (await Api.getNote(n.id).catch(() => null));
+  guard();
+  if (now?.id) await db.putNote(withBase({ ...now, dirty: false }));
+  else await db.deleteNoteLocal(n.id);
 }
 
 async function runSync() {
-  if (!getToken() || signingOut()) return;
+  if (!getToken() || signingOut() || accountChanged()) return;
   const epoch = sessionEpoch();
   const guard = () => {
     if (epoch !== sessionEpoch()) throw SIGNED_OUT;
@@ -214,7 +249,7 @@ async function runSync() {
       } catch (e) {
         if (e === SIGNED_OUT || !refusedNote(e)) throw e;
         guard();
-        await keepRefused(n, e);
+        await keepRefused(n, e, guard);
       }
     }
     // Devices that did their first full sync before trashed notes were included run one more

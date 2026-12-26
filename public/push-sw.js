@@ -73,20 +73,30 @@ self.addEventListener('pushsubscriptionchange', (event) => {
     self.clients.matchAll({ type: 'window' }).then((list) => list.forEach((c) => c.postMessage({ type: 'push-changed' }))),
   );
 });
+/* Asks an open window to go to url itself, so it keeps what is being typed there (src/App.jsx). False when it
+   doesn't answer: an older version of the app, or the sign-in page. */
+function askToOpen(client, url) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => resolve(true);
+    client.postMessage({ type: 'open', url }, [port2]);
+    setTimeout(() => resolve(false), 1500);
+  });
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        if ('focus' in c) {
-          c.navigate(url);
-          return c.focus();
-        }
-      }
-      return self.clients.openWindow(url);
-    }),
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((c) => c.focused) || windows.find((c) => c.visibilityState === 'visible') || windows[0];
+      if (!open) return self.clients.openWindow(url);
+      const answer = askToOpen(open, url);
+      await open.focus().catch(() => {});
+      if (await answer) return undefined;
+      return open.navigate(url).catch(() => self.clients.openWindow(url));
+    })(),
   );
 });
 

@@ -56,6 +56,8 @@ export function useUploads(noteId) {
 }
 
 export const activeUploads = () => jobs.length;
+/** Whether files are still on their way into this note. */
+export const uploadsInto = (noteId) => jobs.some((j) => j.noteId === noteId);
 
 // The open editor for noteId inserts finished files at its caret. Returns an unregister function.
 export function registerInserter(noteId, insert) {

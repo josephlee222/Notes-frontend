@@ -1,6 +1,6 @@
 import * as db from './db';
 import { encryptNote, getDek } from './lock';
-import { emitNotesChanged, scheduleSync } from './sync';
+import { emitNotesChanged, newNote, scheduleSync } from './sync';
 import { locale } from './i18n';
 
 const now = () => new Date().toISOString();
@@ -8,25 +8,24 @@ const now = () => new Date().toISOString();
 // server ignores the settings in an edit that looks older than what it has).
 const after = (n) => new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
 
+/** What the server keeps of a note's title, and the most labels and characters of one label. */
+export const TITLE_MAX = 255;
+export const LABEL_MAX = 255;
+export const LABELS_MAX = 50;
+
+/** A title that is too long, as [title, what goes at the top of the text]. Cut between words when it can be. */
+export function fitTitle(title) {
+  if (title.length <= TITLE_MAX) return [title, ''];
+  const space = title.lastIndexOf(' ', TITLE_MAX);
+  let at = space > TITLE_MAX - 60 ? space : TITLE_MAX;
+  if (/[\uD800-\uDBFF]/.test(title[at - 1])) at--; // not through the middle of a character
+  return [title.slice(0, at).trimEnd(), title.slice(at).trimStart()];
+}
+export const aboveText = (rest, content) => (rest && content ? `${rest}\n\n${content}` : rest || content);
+
 export async function createNote(init = {}) {
-  const t = now();
-  const note = {
-    id: crypto.randomUUID(),
-    title: '',
-    content: '',
-    pinned: false,
-    deleted: false,
-    tags: [],
-    reminder_at: null,
-    archived: false,
-    color: null,
-    is_template: false,
-    locked: false,
-    created_at: t,
-    updated_at: t,
-    ...init,
-    dirty: true,
-  };
+  const [title, rest] = fitTitle(init.title || '');
+  const note = newNote({ ...init, title, content: aboveText(rest, init.content || '') });
   await db.putNote(note);
   emitNotesChanged();
   if (init.title || init.content) scheduleSync();
@@ -35,8 +34,9 @@ export async function createNote(init = {}) {
 
 /** patch: the fields to change, or a function that works them out from the note as it is now (anything that adds to
  *  or edits a text should: the note may have changed since it was read), or gives null to leave it alone.
- *  Resolves to the new note, or null when nothing was changed. */
-export async function updateNote(id, patch) {
+ *  Resolves to the new note, or null when nothing was changed. stored() runs as soon as it is stored, before the
+ *  rest of the app hears of it. */
+export async function updateNote(id, patch, stored) {
   let changed = false;
   const note = await db.changeNote(id, (n) => {
     const fields = n && (typeof patch === 'function' ? patch(n) : patch);
@@ -45,6 +45,7 @@ export async function updateNote(id, patch) {
     return { ...n, ...fields, updated_at: after(n), dirty: true };
   });
   if (!changed) return null;
+  stored?.();
   emitNotesChanged();
   scheduleSync();
   return note;
@@ -155,18 +156,17 @@ export function collectLabels(notes) {
   return { tags };
 }
 
-// Rename a label (and anything nested under it) across all notes.
+/** Rename a label (and anything nested under it) across all notes. False, and nothing changes, when that would make a
+ *  label longer than the server keeps: cut short, two of them could become one. */
 export async function renameLabel(from, to) {
   const fk = labelKey(from);
-  const all = await allNotes();
-  for (const n of all) {
-    if (n.permission === 'view' || !(n.tags || []).some((t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`))) continue;
-    const tags = dedupeLabels(
-      (n.tags || []).map((t) => (labelKey(t) === fk ? to : labelKey(t).startsWith(`${fk}/`) ? to + t.slice(from.length) : t)).filter(Boolean),
-    );
-    await updateNote(n.id, { tags });
-  }
-  setExtraLabels(getExtraLabels().map((t) => (labelKey(t) === fk ? to : t)).filter(Boolean));
+  const under = (t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`);
+  const renamed = (t) => (labelKey(t) === fk ? to : under(t) ? to + t.slice(from.length) : t);
+  const notes = (await allNotes()).filter((n) => n.permission !== 'view' && (n.tags || []).some(under));
+  if ([from, ...notes.flatMap((n) => n.tags)].some((t) => under(t) && renamed(t).length > LABEL_MAX)) return false;
+  for (const n of notes) await updateNote(n.id, (now) => ({ tags: dedupeLabels((now.tags || []).map(renamed).filter(Boolean)) }));
+  setExtraLabels(getExtraLabels().map(renamed).filter(Boolean));
+  return true;
 }
 
 export async function deleteLabel(label) {

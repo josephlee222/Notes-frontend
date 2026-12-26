@@ -71,7 +71,11 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         setPeers(sameOr(p));
         setLiveCursors(sameOr(s.peerCursors()));
       },
-      onEnd: () => setPeers([]),
+      // Turned off, or this person's access changed: a sync finds out which.
+      onEnd: () => {
+        setPeers([]);
+        sync();
+      },
     });
     liveRef.current = {
       localEdit: (patch) => {

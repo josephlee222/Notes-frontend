@@ -36,7 +36,7 @@ import PushPin from '@mui/icons-material/PushPin';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import DriveFileMoveOutlined from '@mui/icons-material/DriveFileMoveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
-import { addLabel, deleteLabel, getExtraLabels, labelKey, renameLabel, setExtraLabels, typedLabel } from '../notes';
+import { addLabel, deleteLabel, getExtraLabels, labelKey, LABEL_MAX, renameLabel, setExtraLabels, typedLabel } from '../notes';
 import { useNotes } from '../hooks';
 import { buildLabelTree, flatten, LABEL_COLORS, isPinned, moveLabelPrefs, removeLabelPrefs, setLabelPrefs, togglePin, useLabelPrefs } from '../labels';
 import { ColorDot, LabelMenu } from './LabelsSection';
@@ -52,10 +52,14 @@ const SORTS = [
   ['recent', msg('Recently used')],
 ];
 
-// Rename a label to a new place, carrying its pins and colours along.
-async function moveLabel(from, to) {
-  await renameLabel(from, to);
+// Rename a label to a new place, carrying its pins and colours along. done: said when it's done.
+async function moveLabel(from, to, toast, done) {
+  if (!(await renameLabel(from, to))) {
+    toast(t('That name is too long: labels can have up to {n} characters, with everything they are nested under', { n: num(LABEL_MAX) }));
+    return;
+  }
   moveLabelPrefs(from, to);
+  toast(done);
 }
 
 function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onToggle }) {
@@ -77,8 +81,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
       return;
     }
     const merging = all.some((o) => o.key === labelKey(v) && o.key !== node.key);
-    await moveLabel(node.path, v);
-    toast(merging ? t('Merged into {label}', { label: v.split('/').join(' › ') }) : t('Label renamed'));
+    await moveLabel(node.path, v, toast, merging ? t('Merged into {label}', { label: v.split('/').join(' › ') }) : t('Label renamed'));
   };
   const startEdit = () => {
     setValue(node.path);
@@ -106,8 +109,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
         const from = dragRef.current;
         dragRef.current = null;
         setDragging(null);
-        await moveLabel(from.path, `${node.path}/${from.leaf}`);
-        toast(t('Moved into {label}', { label: node.path.split('/').join(' › ') }));
+        await moveLabel(from.path, `${node.path}/${from.leaf}`, toast, t('Moved into {label}', { label: node.path.split('/').join(' › ') }));
       }}
       sx={{
         position: 'relative',
@@ -171,7 +173,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
           }}
           onBlur={(e) => !e.relatedTarget?.closest?.('[data-label-action]') && save()}
           sx={{ flex: 1, minWidth: 0, ml: 1, borderBottom: 2, borderColor: 'primary.main' }}
-          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }) }}
+          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), maxLength: LABEL_MAX }}
         />
       ) : (
         <ButtonBase
@@ -308,8 +310,8 @@ function MoveDialog({ node, rows, onClose }) {
   const shown = targets.filter((r) => r.path.toLowerCase().includes(q.trim().toLowerCase()));
   const go = async (parent) => {
     onClose();
-    await moveLabel(node.path, parent ? `${parent.path}/${node.leaf}` : node.leaf);
-    toast(parent ? t('Moved into {label}', { label: parent.path.split('/').join(' › ') }) : t('Moved to the top level'));
+    const done = parent ? t('Moved into {label}', { label: parent.path.split('/').join(' › ') }) : t('Moved to the top level');
+    await moveLabel(node.path, parent ? `${parent.path}/${node.leaf}` : node.leaf, toast, done);
   };
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
@@ -457,8 +459,7 @@ export default function EditLabelsDialog({ open, onClose }) {
               const from = dragRef.current || dragging;
               dragRef.current = null;
               setDragging(null);
-              await moveLabel(from.path, from.leaf);
-              toast(t('Moved to the top level'));
+              await moveLabel(from.path, from.leaf, toast, t('Moved to the top level'));
             }}
             sx={{ listStyle: 'none', minHeight: 44, my: 0.5, borderRadius: '22px', border: '2px dashed', borderColor: overTop ? 'primary.main' : 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', typography: 'body2' }}
           >

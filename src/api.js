@@ -134,7 +134,9 @@ export const Api = {
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
   // Change only your own pin, archive, colour, labels or reminder (works on notes shared view-only).
   patchMine: (id, body) => api(`/api/notes/${encodeURIComponent(id)}/mine`, { method: 'PATCH', body }),
-  purgeNote: (id) => api(`/api/notes/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }),
+  // Erases the note. One that isn't in Trash there and holds something only goes to Trash, unless trashed says the
+  // person deleted it from Trash here (which the server may not know yet).
+  purgeNote: (id, trashed) => api(`/api/notes/${encodeURIComponent(id)}/permanent${trashed ? '?trashed=1' : ''}`, { method: 'DELETE' }),
   emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
   versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions`),
   share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),

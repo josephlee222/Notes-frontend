@@ -40,7 +40,7 @@ import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../com
 import { changeNote } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
-import { deleteNote, restoreNote, updateNote } from '../notes';
+import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote } from '../notes';
 import { MountOnOpen, noteVtProps, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -179,8 +179,15 @@ export default function Editor() {
   const labelPrefs = useLabelPrefs();
   const initial = loc.state?.note?.id === id ? loc.state.note : null;
   const showRef = useRef(null);
-  const doc = useNoteDoc(id, initial, { toast, showRef });
-  const { note, setNote, missing, title, content, unlocked, setUnlocked, decrypted, setDecrypted, latest, liveRef, flush, change } = doc;
+  const pane = usePane();
+  // The note can't be written in any more: go on in the copy that has what was typed.
+  const onCopy = (copy, from) => {
+    const title = from.title || t('Untitled');
+    toast(t("You can't edit “{title}” any more. What you wrote is in this copy of your own.", { title }));
+    nav(`/note/${copy}${pane ? location.search : ''}`, { replace: true });
+  };
+  const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
+  const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, setDecrypted, latest, liveRef, flush, change, put } = doc;
   const [mdStyling] = usePref('mdStyling');
   // Rich text (the default) or Markdown (Settings › Editor); the note menu switches one note to the other.
   const [editorPref] = usePref('editor');
@@ -192,6 +199,13 @@ export default function Editor() {
   const [tooBig, setTooBig] = useState(false);
   if (!tooBig && content.length > RICH_MAX) setTooBig(true);
   const readOnly = note?.permission === 'view';
+  const loaded = !!note;
+  const wasReadOnly = useRef(null);
+  useEffect(() => {
+    if (!loaded) return;
+    if (wasReadOnly.current === false && readOnly) toast(t('This note is view only now'));
+    wasReadOnly.current = readOnly;
+  }, [loaded, readOnly, toast]);
   // View-only notes always show in the rich editor, read-only (there is no typing to keep quick).
   const rich = readOnly || ((editorPref === 'rich') !== flipped && !tooBig);
   const richOn = useLatest(rich);
@@ -294,7 +308,6 @@ export default function Editor() {
     document.addEventListener('selectionchange', onSel);
     return () => document.removeEventListener('selectionchange', onSel);
   }, [sideComments, dialog, richEd]);
-  const pane = usePane();
   const contained = useContained();
   const motionNav = useMotionNav();
   // Back to the list: the editor shrinks into the note's card (phones) or the pane slides away.
@@ -458,9 +471,7 @@ export default function Editor() {
   };
 
   const applyTemplate = async (t) => {
-    const text = { title: t.title || '', content: t.content || '' };
-    doc.show(text);
-    change(text);
+    put({ title: t.title || '', content: t.content || '' });
     await flush();
     const n = await updateNote(id, { tags: t.tags || note.tags || [], color: t.color || note.color || null });
     if (n) setNote(n);
@@ -478,27 +489,38 @@ export default function Editor() {
     await uploadFiles([file]);
   };
 
-  const togglePin = async () => {
-    await flush();
-    const n = await updateNote(id, { pinned: !note.pinned });
-    setNote(n);
-  };
-
   const saveMeta = async (patch) => {
     await flush();
     const n = await updateNote(id, patch);
-    setNote(n);
+    if (n) setNote(n);
     setDialog(null);
   };
+  const togglePin = () => saveMeta({ pinned: !note.pinned });
+
+  // A paste that makes the title too long: the rest goes to the top of the text.
+  const pasteTitle = (e) => {
+    const el = e.target;
+    const text = (e.clipboardData?.getData('text/plain') || '').replace(/\s*\n\s*/g, ' ');
+    const next = el.value.slice(0, el.selectionStart) + text + el.value.slice(el.selectionEnd);
+    if (next.length <= TITLE_MAX) return;
+    e.preventDefault();
+    const [short, rest] = fitTitle(next);
+    put({ title: short, content: aboveText(rest, latest.current.content) });
+    toast(t('Titles can have up to {n} characters. The rest is at the top of the note.', { n: num(TITLE_MAX) }));
+  };
+
+  const copyAll = () =>
+    navigator.clipboard.writeText([latest.current.title, latest.current.content].filter(Boolean).join('\n\n')).then(
+      () => toast(t('Copied')),
+      () => toast(t("Couldn't copy")),
+    );
 
   const setShareId = async (share_id) => {
     setNote(await changeNote(id, (n) => n && { ...n, share_id }));
   };
 
   const restoreVersion = async (v) => {
-    const text = { title: v.title || '', content: v.content || '' };
-    doc.show(text);
-    change(text);
+    put({ title: v.title || '', content: v.content || '' });
     await flush();
     setDialog(null);
     toast(t('Version restored'));
@@ -626,8 +648,8 @@ export default function Editor() {
     const c = latest.current.content;
     if (rd) rd.saveTable(md);
     else if (!table) {
-      const put = insertTable(c, Math.min(caret, c.length), md);
-      placeInField({ content: put.content, at: put.at + 2 }); // in the first cell, past its "| "
+      const added = insertTable(c, Math.min(caret, c.length), md);
+      placeInField({ content: added.content, at: added.at + 2 }); // in the first cell, past its "| "
     } else placeInField(replaceTable(c, table, md));
   };
   const deleteTable = () => {
@@ -740,16 +762,26 @@ export default function Editor() {
 
   useTransitionHold(!note && !missing);
   if (missing) {
+    const [head, body] = {
+      offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
+      trash: () => [t('This note is in Trash'), t('Restore it to read or edit it.')],
+      gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
+    }[missing]();
     return (
       <Page header={<TopBar title="" back onBack={closeNote} />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
-          <Typography variant="h6">{missing === 'offline' ? t("This note isn't on this device yet") : t("Can't find this note")}</Typography>
-          <Typography variant="body2">
-            {missing === 'offline'
-              ? t('Connect to the internet and it will open once your notes sync.')
-              : t('It may have been deleted, or it was shared with you and then unshared.')}
-          </Typography>
-          <Button onClick={() => nav('/', { replace: true })}>{t('Go to notes')}</Button>
+          <Typography variant="h6">{head}</Typography>
+          <Typography variant="body2">{body}</Typography>
+          <Stack direction="row" spacing={1}>
+            <Button color={missing === 'trash' ? 'inherit' : 'primary'} onClick={() => nav('/', { replace: true })}>
+              {t('Go to notes')}
+            </Button>
+            {missing === 'trash' && (
+              <Button variant="contained" onClick={() => restoreNote(id)}>
+                {t('Restore')}
+              </Button>
+            )}
+          </Stack>
         </Stack>
       </Page>
     );
@@ -1081,6 +1113,20 @@ export default function Editor() {
               {note.share_id && <Chip size="small" icon={<ShareOutlined />} label={t('Shared')} variant="outlined" onClick={() => setDialog('share')} />}
             </Stack>
           )}
+          {unsaved && (
+            <Alert
+              severity="error"
+              variant="outlined"
+              sx={{ mb: 1.5 }}
+              action={
+                <Button color="inherit" size="small" onClick={copyAll}>
+                  {t('Copy text')}
+                </Button>
+              }
+            >
+              {t("Not saved: this device's storage is full or isn't working. Saving is tried again while this page is open; copy your text to be safe.")}
+            </Alert>
+          )}
           {note.sync_error && (
             <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
               {t('Not saved to your account: {reason}. Your changes are kept on this device and saving is tried again on every sync.', {
@@ -1114,8 +1160,9 @@ export default function Editor() {
                   }
                 }}
                 sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
+                onPaste={pasteTitle}
                 readOnly={readOnly}
-                inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1 }}
+                inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1, maxLength: TITLE_MAX }}
               />
               </Box>
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}

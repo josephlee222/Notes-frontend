@@ -1,11 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
+import UnsentNotesDialog from './components/UnsentNotesDialog';
+import { t, tn } from './i18n';
 import { registerAgain } from './push';
-import { claimDevice, endSession } from './session';
+import { claimDevice, endSession, leaveSession, setAccount, signedInAccount, unsentByOthers } from './session';
 import { sync } from './sync';
+import { useLatest } from './useLatest';
 
 const AuthContext = createContext(null);
 const USER_KEY = 'notes.user';
+
+/** What login() and register() reject with when the person decided not to go on. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const NOT_NOW = new Error('Not now');
 
 function loadUser() {
   try {
@@ -17,6 +24,8 @@ function loadUser() {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => (getToken() ? loadUser() : null));
+  const uid = user?.id ?? null;
+  useEffect(() => void setAccount(uid), [uid]);
 
   const saveUser = useCallback((u) => {
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
@@ -85,12 +94,45 @@ export function AuthProvider({ children }) {
     };
   }, [saveUser, expire]);
 
+  // Another window signed out, or in as someone else (all windows share the sign-in): this one follows, before
+  // anything in it is saved to the wrong account. A window that was asleep finds out when it is shown again.
+  const uidRef = useLatest(uid);
+  useEffect(() => {
+    const check = () => {
+      const now = signedInAccount();
+      if (String(now ?? '') === String(uidRef.current ?? '')) return;
+      leaveSession();
+      if (now == null) setUser(null);
+      else window.location.reload();
+    };
+    const onStorage = (e) => (e.key === null || e.key === 'notes.token' || e.key === USER_KEY) && check();
+    const onShow = () => document.visibilityState === 'visible' && check();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', check);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [uidRef]);
+
+  // Signing in while this device still has someone else's unsent notes: { count, name, answer(go on?) }.
+  const [unsent, setUnsent] = useState(null);
   const finishAuth = useCallback(
     async (res) => {
+      const before = loadUser();
+      const notes = await unsentByOthers(res.user.id, before?.id);
+      if (notes.length) {
+        const goOn = await new Promise((answer) => setUnsent({ count: notes.length, name: before?.username, answer }));
+        setUnsent(null);
+        if (!goOn) throw NOT_NOW;
+      }
       // Data left by any other account is wiped before this one's first sync.
-      await claimDevice(res.user.id, { signIn: true, previousUserId: loadUser()?.id });
+      await claimDevice(res.user.id, { signIn: true, previousUserId: before?.id });
       registerAgain();
       sessionStorage.removeItem('notes.sessionExpired');
+      setAccount(res.user.id);
       setToken(res.token);
       saveUser(res.user);
       sync();
@@ -111,7 +153,33 @@ export function AuthProvider({ children }) {
     [user, saveUser, updateUser, finishAuth, logout, signingOut],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <UnsentNotesDialog
+        open={!!unsent}
+        title={t("Delete someone else's unsynced notes?")}
+        text={
+          unsent &&
+          (unsent.name
+            ? tn(
+                unsent.count,
+                '{n} note of @{name} on this device has not been synced to the cloud yet. Signing in with another account deletes it.',
+                '{n} notes of @{name} on this device have not been synced to the cloud yet. Signing in with another account deletes them.',
+                { name: unsent.name },
+              )
+            : tn(
+                unsent.count,
+                '{n} note of another account on this device has not been synced to the cloud yet. Signing in deletes it.',
+                '{n} notes of another account on this device have not been synced to the cloud yet. Signing in deletes them.',
+              ))
+        }
+        action={t('Sign in anyway')}
+        onCancel={() => unsent?.answer(false)}
+        onContinue={() => unsent?.answer(true)}
+      />
+    </AuthContext.Provider>
+  );
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

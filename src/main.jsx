@@ -10,6 +10,7 @@ import '@fontsource/roboto/700.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { storageReady } from './db';
 import { startLanguage, useLanguage } from './i18n';
 
 installOverlayScrollbars();
@@ -21,10 +22,22 @@ function Root() {
   return <App key={useLanguage()} />;
 }
 
-startLanguage().then(() =>
-  createRoot(document.getElementById('root')).render(
+const root = createRoot(document.getElementById('root'));
+// The app is its notes on this device. Without them it would only show an empty page, so say what to do instead.
+// (Public pages need no storage.)
+const noStorage = async (e) => {
+  console.warn('no storage', e);
+  if (/^\/[su]\//.test(location.pathname)) return;
+  const { default: NoStorage } = await import('./pages/NoStorage');
+  root.render(<NoStorage />);
+};
+
+(async () => {
+  await startLanguage();
+  root.render(
     <StrictMode>
       <Root />
     </StrictMode>,
-  ),
-);
+  );
+  await storageReady();
+})().catch(noStorage);
