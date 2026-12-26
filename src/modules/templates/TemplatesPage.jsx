@@ -33,7 +33,8 @@ export default function Templates() {
   const [form, setForm] = useState({ title: '', description: '', category: 'other' });
   const publish = async () => {
     try {
-      await Api.publish({ ...form, content: pub.content, tags: pub.tags || [], color: pub.color || null });
+      // Without its labels: the dialog doesn't show them, and how people sort their notes is private.
+      await Api.publish({ ...form, content: pub.content, color: pub.color || null });
       toast(t('Published to the marketplace'));
       setPub(null);
     } catch (e) {
