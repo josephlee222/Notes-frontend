@@ -8,7 +8,7 @@
 // choose or answer; Z takes the last answer back; R reads aloud; E opens the card; the arrows scroll a long card; Escape
 // leaves.
 // On touch screens the answered card can also be swiped: left for "Again", right for "Good".
-import { check, choices, plainText, RIGHT, WRONG } from './answers.js';
+import { check, choices, isReading, plainText, RIGHT, WRONG } from './answers.js';
 import { openCard } from './cardform.js';
 import { OPTIONS } from './decks.js';
 import { el, gapped, icon, isComposing, reduced, rich } from './dom.js';
@@ -68,6 +68,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   let done = false;
   let way = 'show'; // how this card is asked
   let given = null; // what was typed or chosen: { result, text }; without text when they said they don't know
+  let read = false; // they typed how the word is read, and are asked for the answer again
   let slow = false; // said again at once: slower
   let busy = false; // a dialog about the card is open
   let heard = false; // something of this card was read aloud
@@ -149,11 +150,11 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     question.hidden = shown && want != null;
     entry.hidden = shown || way !== 'type';
     card.classList.toggle('typing', !entry.hidden);
-    said.hidden = !shown || given?.text == null;
+    said.hidden = shown ? given?.text == null : !read;
     if (said.hidden) return said.replaceChildren();
-    const { result, text } = given;
+    const { result, text } = shown ? given : { result: RIGHT };
     said.className = `said ${result}`;
-    said.replaceChildren(...(result === RIGHT ? [icon('check'), t('Right')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
+    said.replaceChildren(...(result === RIGHT ? [icon('check'), shown ? t('Right') : t('That’s how it’s read. What does it mean?')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
     return undefined;
   }
 
@@ -177,10 +178,9 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     if (shown) return drawGrades();
     const show = (label, more) => el('button', { class: 'button primary show', type: 'button', onclick: (e) => settled(e) && reveal() }, label, more);
     if (way === 'choose') {
-      const { ask } = session.current;
       actions.className = 'actions choices';
       actions.replaceChildren(
-        ...options.map((o, i) => el('button', { class: `button choice rich${o.text.length > 22 ? ' long' : ''}`, type: 'button', lang: deckOf(session.current)?.script || null, onclick: (e) => settled(e) && pick(i) }, hint(String(i + 1)), el('span', null, ask.want == null ? rich(o.text) : o.text))),
+        ...options.map((o, i) => el('button', { class: `button choice rich${o.text.length > 22 ? ' long' : ''}`, type: 'button', lang: deckOf(session.current)?.script || null, onclick: (e) => settled(e) && pick(i) }, hint(String(i + 1)), el('span', null, rich(o.text)))),
         el('button', { class: 'button text dunno', type: 'button', onclick: (e) => settled(e) && reveal({ result: WRONG }) }, t('I don’t know')),
       );
     } else {
@@ -226,7 +226,16 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     if (way === 'type' && !answered) {
       const text = entry.value.trim();
       const { ask } = session.current;
-      answered = text ? { result: check(text, ask.want ?? ask.answer), text } : { result: WRONG };
+      const result = text ? check(text, ask.want ?? ask.answer) : WRONG;
+      // (Right, but not what the card asks: say so instead of counting it as wrong.)
+      if (result !== RIGHT && isReading(text, ask)) {
+        read = true;
+        entry.value = '';
+        drawAnswer();
+        drawCheck();
+        return toEntry();
+      }
+      answered = text ? { result, text } : { result };
     }
     shown = true;
     given = answered || null;
@@ -285,6 +294,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     turn++;
     shown = false;
     given = null;
+    read = false;
     verdict.className = 'verdict';
     hush();
     slow = false;
@@ -340,6 +350,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     turn++;
     shown = true;
     given = null;
+    read = false;
     slow = false;
     began = performance.now();
     hush();

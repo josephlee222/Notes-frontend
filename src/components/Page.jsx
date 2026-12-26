@@ -3,12 +3,12 @@ import { Box } from '@mui/material';
 import { ScrollerContext, ScrollHostContext } from './pane';
 
 // Wraps an area of the shell whose pages scroll in their own body. Everything inside, the page
-// component's own hooks included, can read that body with useScroller().
-export function ScrollHost({ children }) {
+// component's own hooks included, can read that body with useScroller(). With `on` false it is as if it weren't there.
+export function ScrollHost({ on = true, children }) {
   const [scroller, setScroller] = useState(null);
   return (
-    <ScrollHostContext.Provider value={setScroller}>
-      <ScrollerContext.Provider value={scroller}>{children}</ScrollerContext.Provider>
+    <ScrollHostContext.Provider value={on ? setScroller : null}>
+      <ScrollerContext.Provider value={on ? scroller : null}>{children}</ScrollerContext.Provider>
     </ScrollHostContext.Provider>
   );
 }

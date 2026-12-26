@@ -148,15 +148,21 @@
   text-wrap: wrap;
 }
 /* A gap in a sentence, and the words that belong there. */
+/* (Not blocks: a full stop after one could then start the next line.) */
 .gap {
-  display: inline-block;
-  min-width: 2.4em;
   padding: 0 0.4em;
   border-radius: 0.3em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   background: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
   font-size: 0.9em;
-  line-height: 1.35;
+}
+.gap.short {
+  white-space: nowrap;
+}
+.gap.empty {
+  padding: 0 0.7em;
 }
 .answer mark {
   padding: 0 0.15em;
@@ -348,6 +354,9 @@ rt {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+.choice rt {
+  font-size: 0.65em; /* (these words are small already) */
 }
 .choice img {
   max-height: 72px;

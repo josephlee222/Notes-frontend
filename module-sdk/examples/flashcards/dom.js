@@ -107,7 +107,7 @@ export function gapped(text) {
   for (const m of text.length > MOST ? [] : text.matchAll(GAPS)) {
     if (m.index > at) out.push(...rich(text.slice(at, m.index)));
     const hint = /^\{\{\|(.*)\}\}$/.exec(m[0])?.[1].trim();
-    out.push(m[2] ? el('mark', null, rich(m[2].trim())) : el('span', { class: 'gap' }, hint || '…'));
+    out.push(m[2] ? el('mark', null, rich(m[2].trim())) : el('span', { class: `gap${!hint ? ' empty' : hint.length < 15 ? ' short' : ''}` }, hint || '…'));
     at = m.index + m[0].length;
   }
   if (at < text.length) out.push(...rich(text.slice(at)));

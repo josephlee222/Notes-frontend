@@ -271,6 +271,7 @@ mark {
   border-radius: 0.2em;
   background: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
+  word-break: keep-all; /* (a word that fills a gap stays in one piece) */
 }
 
 /* Contrast themes take shadows and grounds away: draw the edges instead. */

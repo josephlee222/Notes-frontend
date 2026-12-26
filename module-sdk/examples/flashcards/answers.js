@@ -136,6 +136,9 @@ function grade(typed, answer, all) {
   const letters = !/\d/.test(near);
   return all.some((a) => ((b) => b === near || (letters && slips && apart(near, b, slips) <= slips))(bare(loose(a)))) ? CLOSE : WRONG;
 }
+/** Whether what was typed is only how the words asked about are read: がっこう, when 学校[がっこう] asks for "school". */
+export const isReading = (typed, { question, want }) =>
+  want == null && withoutReadings(question) !== question && pronunciations(question).some((way) => check(typed, way) === RIGHT);
 
 // ---- Choosing from four ----------------------------------------------------------------------------------------------
 

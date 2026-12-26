@@ -154,6 +154,7 @@ export const TEXTS = {
     Right: '正解',
     'Almost. You wrote': '惜しい。入力した答え:',
     'You wrote': '入力した答え:',
+    'That’s how it’s read. What does it mean?': '読み方は合っています。意味は？',
     'You chose': '選んだ答え:',
     'Read aloud': '読み上げる',
     // Settings
@@ -365,6 +366,7 @@ export const TEXTS = {
     Right: '答对了',
     'Almost. You wrote': '差一点。你写的是',
     'You wrote': '你写的是',
+    'That’s how it’s read. What does it mean?': '读音没错。是什么意思？',
     'You chose': '你选的是',
     'Read aloud': '朗读',
     // Settings
@@ -576,6 +578,7 @@ export const TEXTS = {
     Right: '答對了',
     'Almost. You wrote': '差一點。你寫的是',
     'You wrote': '你寫的是',
+    'That’s how it’s read. What does it mean?': '讀音沒錯。是什麼意思？',
     'You chose': '你選的是',
     'Read aloud': '朗讀',
     // Settings

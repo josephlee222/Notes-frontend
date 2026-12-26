@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accepted, check, choices, plainText } from './answers.js';
+import { accepted, check, choices, isReading, plainText } from './answers.js';
 import { asks } from './cards.js';
 import { onlyReadings, readings, romaji, sameSound, withoutReadings } from './kana.js';
 
@@ -69,6 +69,15 @@ describe('typed answers', () => {
     expect(check('neko', '猫')).toBe('wrong');
     expect(all(['konnichiwa', 'konnichiha'], 'こんにちは')).toEqual(['right', 'right']);
     expect([check('webu', 'ウェブ'), check('harowin', 'ハロウィン'), check('hawa', 'はは')]).toEqual(['right', 'right', 'wrong']);
+  });
+  it('know when only the reading was typed', () => {
+    const read = (question, ...typed) => typed.map((text) => isReading(text, { question, answer: 'x' }));
+    expect(read('学校[がっこう]', 'がっこう', 'gakkou', 'school', '学校')).toEqual([true, true, false, false]);
+    expect(read('四[よん・し]', 'よん', 'shi', 'ご')).toEqual([true, true, false]);
+    expect(read('買[か]い物[もの]する', 'かいものする', 'kaimono suru', 'かいもの')).toEqual([true, true, false]);
+    expect(read('一日[ついたち] (date)', 'ついたち')).toEqual([true]);
+    expect(read('これ', 'これ', 'kore')).toEqual([false, false]);
+    expect(isReading('に', { question: '東京[とうきょう]{{}}行[い]く', answer: '{{に}}', want: 'に' })).toBe(false);
   });
   it('read card text without its marks', () => {
     expect(plainText('**bold** and `code`, a [link](https://x.y) and 漢字[かんじ] {{gap|hint}}')).toBe('bold and code, a link and 漢字 gap');
