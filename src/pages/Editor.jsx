@@ -188,7 +188,10 @@ export default function Editor() {
     const title = from.title || t('Untitled');
     const go = (opts) => nav(`/note/${copy}${pane ? location.search : ''}`, opts);
     toast(t("You can't edit “{title}” any more. What you wrote is in a copy of your own.", { title }), open ? undefined : { label: t('Open'), onClick: () => go() });
-    if (open) go({ replace: true });
+    if (!open) return;
+    const el = textRef.current;
+    const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
+    go({ replace: true, state: { caret } });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
   const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, latest, liveRef, flush, change, put } = doc;
@@ -221,8 +224,9 @@ export default function Editor() {
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
   const [trouble, setTrouble] = useState(null);
-  // Switching between rich text and the Markdown source keeps the caret at the same place in the text.
-  const carry = useRef(null);
+  // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
+  // in a copy (onCopy).
+  const carry = useRef(loc.state?.caret || null);
   const switchSource = () => {
     const rd = richEd();
     const el = textRef.current;
