@@ -121,6 +121,8 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         if (s.peers.length) setLiveCursors(sameOr(s.peerCursors()));
       },
       setCursor: (sel) => s.setCursor(sel),
+      // What the undo below can take back and bring back: { undo, redo }, or null while there is no session.
+      history: () => (s.joined && !s.stopped && !s.readOnly ? { undo: s.history.canUndo(), redo: s.history.canRedo() } : null),
       // For the plain fields. True when it was dealt with here.
       undo: (redo) => {
         if (!s.joined || s.stopped || s.readOnly) return false;

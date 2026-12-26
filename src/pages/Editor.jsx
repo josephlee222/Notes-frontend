@@ -104,9 +104,10 @@ import { useNoteDoc } from './note/useNoteDoc';
 import { useShowText } from './note/useShowText';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
+import { useSourceEdit } from './note/sourceEdit';
+import { takesFiles } from '../editor/clipboard/takesFiles';
 import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
-import { italicMark } from '../editor/markdown/italic';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
@@ -336,6 +337,8 @@ export default function Editor() {
   // Focus the checklist when it appears because of the Checklist button (not when a note opens).
   const [clFocus, setClFocus] = useState(false);
 
+  // Editing in the Markdown field: inserts, line marks, its keys, undo.
+  const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef });
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
     if (r) {
@@ -344,26 +347,7 @@ export default function Editor() {
       else r.insertMarkdown(before + placeholder + after);
       return;
     }
-    const content = latest.current.content;
-    const el = textRef.current;
-    // Use the caret if the editor has focus, else the last caret position, else the end.
-    const sel = el && document.activeElement === el ? [el.selectionStart, el.selectionEnd] : selRef.current || [content.length, content.length];
-    const start = Math.min(sel[0], content.length);
-    const end = Math.min(sel[1], content.length);
-    const picked = content.slice(start, end) || placeholder;
-    const next = content.slice(0, start) + before + picked + after + content.slice(end);
-    keep(selRef, [start + before.length + picked.length + after.length, start + before.length + picked.length + after.length]);
-    change({ content: next });
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + picked.length);
-    });
-  };
-
-  const insertItalic = () => {
-    const mark = italicMark(latest.current.content + t('italic'));
-    insert(mark, mark, t('italic'));
+    source.insert(before, after, placeholder);
   };
 
   // A fenced block on lines of its own.
@@ -376,17 +360,7 @@ export default function Editor() {
       if (cmd) r.command(cmd, arg);
       return;
     }
-    const content = latest.current.content;
-    const el = textRef.current;
-    const start = el ? el.selectionStart : content.length;
-    const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-    const next = content.slice(0, lineStart) + prefix + content.slice(lineStart);
-    change({ content: next });
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start + prefix.length, start + prefix.length);
-    });
+    source.lines(prefix);
   };
 
   // Files go to the upload manager, which shrinks big photos, uploads two at a time and keeps going if
@@ -579,17 +553,11 @@ export default function Editor() {
       setSuggest(null);
       return;
     }
-    const el = textRef.current;
     const c = latest.current.content;
-    const caret = el ? el.selectionStart : c.length;
-    const next = c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, '');
-    change({ content: next });
-    setSuggest(null);
+    const caret = textRef.current?.selectionStart ?? c.length;
     const pos = suggest.start + t.length + 2;
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(pos, pos);
-    });
+    source.setText(c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, ''), [pos, pos]);
+    setSuggest(null);
   };
   const suggestions = suggest
     ? (others || [])
@@ -646,15 +614,7 @@ export default function Editor() {
     flushSync(() => setTableEdit(null));
     return richEd();
   };
-  const placeInField = ({ content, at }) => {
-    change({ content });
-    requestAnimationFrame(() => {
-      const el = textRef.current;
-      el?.focus();
-      el?.setSelectionRange(at, at);
-      keep(selRef, [at, at]);
-    });
-  };
+  const placeInField = ({ content, at }) => source.setText(content, [at, at]);
   const saveTable = (md) => {
     const { table, caret } = tableEdit;
     const rd = closeTableEditor();
@@ -678,7 +638,7 @@ export default function Editor() {
         const ed = richEd();
         if (latest.current.content !== after) insert(`\n\n${table.source}\n`); // typed on since: only the table comes back
         else if (ed) ed.command('undo');
-        else change({ content: before });
+        else source.setText(before);
       },
     });
   };
@@ -707,12 +667,12 @@ export default function Editor() {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
-    } else if (mod && (k === 'z' || k === 'y') && [titleRef.current, textRef.current].includes(e.target) && liveRef.current?.undo(e.shiftKey || k === 'y')) {
+    } else if (mod && (k === 'z' || k === 'y') && e.target === titleRef.current && liveRef.current?.undo(e.shiftKey || k === 'y')) {
       e.preventDefault(); // while others type too: only what was typed here
     } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
       e.preventDefault();
       if (k === 'b') insert('**', '**', t('bold'));
-      else insertItalic();
+      else source.italic();
     } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
       e.preventDefault();
       richEd().insertText('[[');
@@ -853,7 +813,7 @@ export default function Editor() {
 
   const tools = [
     { id: 'bold', label: t('Bold'), icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
-    { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : insertItalic()), on: isOn('italic') },
+    { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : source.italic()), on: isOn('italic') },
     { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading'), disabled: inTable },
     { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList'), disabled: inTable },
     {
@@ -1225,21 +1185,22 @@ export default function Editor() {
                 placeholder={t('Write in Markdown…')}
                 value={content}
                 onChange={(e) => {
+                  source.typed(e);
                   change({ content: e.target.value });
                   updateSuggest(e.target.value, e.target.selectionStart);
                 }}
-                onKeyDown={onSuggestKey}
+                onKeyDown={(e) => onSuggestKey(e) || source.onKeyDown(e)}
                 onSelect={(e) => {
                   keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
                 }}
                 onPaste={(e) => {
-                  if (e.clipboardData?.files?.length) {
+                  if (takesFiles(e.clipboardData)) {
                     e.preventDefault();
                     uploadFiles(e.clipboardData.files);
                   }
                 }}
                 onDrop={(e) => {
-                  if (e.dataTransfer?.files?.length) {
+                  if (takesFiles(e.dataTransfer)) {
                     e.preventDefault();
                     uploadFiles(e.dataTransfer.files);
                   }
@@ -1253,7 +1214,7 @@ export default function Editor() {
               )}
               </ErrorBoundary>
             </Stack>
-          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => source.setText(c)} />}
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
