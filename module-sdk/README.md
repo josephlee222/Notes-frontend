@@ -213,8 +213,8 @@ board, column, date and labels (`panel.html`) and an "Add to board" menu action 
 dialog when there is something to choose.
 
 A block's text is a list: other lines name columns, lines starting with `- ` are cards, `- [x]` is a ticked one and
-`📅 2026-12-30` at the end is its date, as everywhere in Notes. In a note that can be edited, cards can be dragged, ticked, typed in and added
-right there.
+`📅 2026-12-30` at the end is its date, as everywhere in Notes. In a note that can be edited, cards can be dragged,
+ticked, typed in and added right there.
 
 On the board page the arrow keys go from card to card, and with Shift they move one. Enter opens the note, M the card's
 menu, F2 types a new title, Delete archives, N adds a card and / searches.
@@ -232,3 +232,33 @@ Where to look, for a module of your own:
 
 What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
 `view` (the open board, folded columns).
+
+## Example: Flashcards
+
+`examples/flashcards` turns lines in notes into cards and asks each one again shortly before it would be forgotten.
+Cards live in the notes, in ` ```flashcards ` blocks:
+
+```
+bonjour :: hello          a card: the front, then the back
+le chat ::: the cat       asked both ways, so it counts as two cards
+Q: What is a haiku?       a card over several lines, up to the next empty line
+A: A poem of three lines:
+5, 7 and 5 syllables
+```
+
+A note with such a block is a deck. The page (`index.html`) shows what is due and studies it, the code block
+(`block.html`) lists the cards, and the side panel (`panel.html`) studies the open note, adds cards and offers to make
+cards of tables and "word - meaning" lines it finds there.
+
+What a person has learnt is kept with `storage`, one value for each deck, never in the note, so people who share a note
+each have their own progress. The parts that decide things are plain functions with tests beside them (`*.test.js`,
+which aren't packed; `npm test` runs them):
+
+| File | What it does |
+| --- | --- |
+| `cards.js` | Reads cards out of a note's text and writes them into it |
+| `fsrs.js` | When a card comes back, with the default weights of FSRS version 6, the same times as [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) |
+| `session.js` | One sitting: the order of the cards, what an answer does, undo |
+| `decks.js` | Finds the decks, keeps the progress, saves it and tries again when that fails |
+| `study.js` | Draws a sitting; the page and the panel both use it |
+| `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |
