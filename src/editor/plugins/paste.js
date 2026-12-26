@@ -2,15 +2,18 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { findTable, handlePaste as fillCells } from '@tiptap/pm/tables';
-import { isInTable, sliceForCell } from '../tables';
+import { headerCells, isInTable, sliceForCell } from '../tables';
+import { copyText, looksLikeMarkdown, readText, textSlice } from '../clipboard/plainText';
+import { takesFiles } from '../clipboard/takesFiles';
 
-// Pasting and dropping:
+// Copying, pasting and dropping (the work itself is in ../clipboard):
 //  - files (pictures, voice notes, documents) go to options.onFiles, which uploads them;
-//  - plain text that looks like Markdown is read as Markdown, so a note copied from somewhere else
-//    (or from Source mode) arrives formatted. Text copied from web pages comes as HTML and is left to
-//    the editor;
+//  - HTML from other programs is tidied first (clipboard/html.js), then read by the schema's own rules;
+//  - plain text that looks like Markdown is read as Markdown, so a note copied from somewhere else (or from Source
+//    mode) arrives formatted; so is what comes from a code editor, whose HTML is only colours. Program text becomes a
+//    code block. Other plain text keeps its lines and paragraphs;
+//  - Ctrl+Shift+V always takes the plain text as it is, and in code everything is text;
 //  - into a table cell, text goes in as lines, and a table fills the cells from there.
-const MD_HINT = /^(#{1,6} |\s*[-*+] |\s*\d+[.)] |> |```|\|.+\|\s*$)|\*\*[^*\n]+\*\*|\[\[[^\]\n]+\]\]|!?\[[^\]\n]*\]\([^)\n]+\)|📅\s*\d{4}-\d{2}-\d{2}|\$\$/m;
 
 export function markdownSlice(bridge, text, { block = false } = {}) {
   const nodes = bridge.fragment(text);
@@ -21,52 +24,140 @@ export function markdownSlice(bridge, text, { block = false } = {}) {
   return new Slice(frag, inline ? 1 : 0, inline ? 1 : 0);
 }
 
+// clipboard/html.js, fetched once someone is writing.
+let html = null;
+const loadHtml = () =>
+  import('../clipboard/html').then(
+    (m) => (html = m),
+    () => (html = { cleanHtml: (h) => h, editorCopy: () => null }), // offline and not stored: as it comes
+  );
+
+// The language VS Code says it copied, in the browsers that pass that on.
+const NAMES = { javascriptreact: 'jsx', typescriptreact: 'tsx', shellscript: 'bash', jsonc: 'json' };
+const PROSE = /^(markdown|mdx|plaintext)$/;
+function vscodeLanguage(cd) {
+  try {
+    const { mode } = JSON.parse(cd.getData('vscode-editor-data'));
+    return NAMES[mode] || mode || null;
+  } catch {
+    return null;
+  }
+}
+
+// A list of several items that comes in where there is text: all of them stay items, rather than the first one running
+// into that text (and losing its tick).
+const isWholeList = (slice) => /List$/.test(slice.content.firstChild?.type.name) && slice.content.firstChild.childCount > 1;
+const wholeList = (slice, $at) => (isWholeList(slice) && $at.parent.isTextblock && $at.parent.content.size ? new Slice(slice.content, 0, 0) : slice);
+
+// … and in a list of the same kind they are further items of it: after the one with the caret, before it or in its place.
+function itemsInList(tr, slice) {
+  const { $from, $to } = tr.selection;
+  const list = slice.content.firstChild;
+  const item = $from.node(-1)?.type;
+  if (!isWholeList(slice) || slice.content.childCount > 1 || list.firstChild.type !== item || !$from.sameParent($to) || $from.index(-1)) return null;
+  tr.deleteSelection();
+  let { $from: $at } = tr.selection;
+  const depth = $at.depth - 1;
+  let from = $at.before(depth);
+  let to = from;
+  if (!$at.parent.content.size && $at.node(depth).childCount === 1) to = $at.after(depth);
+  else if ($at.parentOffset === $at.parent.content.size) from = to = $at.after(depth);
+  else if ($at.parentOffset) {
+    tr.split($at.pos, 2);
+    from = to = tr.doc.resolve($at.pos).after(depth);
+  }
+  tr.replaceWith(from, to, list.content);
+  return tr.setSelection(Selection.near(tr.doc.resolve(from + list.content.size), -1));
+}
+
+// Puts a slice in at the caret, as one step to undo. `rules`: web addresses in it become links and the like.
+function put(view, e, slice, rules = true) {
+  const { state } = view;
+  if (isInTable(state)) {
+    slice = sliceForCell(slice, state.schema);
+    if (fillCells(view, e, slice)) return true;
+  }
+  const tr = (itemsInList(state.tr, slice) || state.tr.replaceSelection(wholeList(slice, state.selection.$from))).scrollIntoView().setMeta('paste', true);
+  view.dispatch(rules ? tr.setMeta('uiEvent', 'paste') : tr);
+  return true;
+}
+
 export const Paste = Extension.create({
   name: 'notePaste',
   addOptions: () => ({ getBridge: () => null, onFiles: null }),
   addProseMirrorPlugins() {
     const opts = this.options;
     let dropAt = null; // under the pointer, while a drop is handled: the caret can be somewhere else
+    let asText = false; // the paste being handled is Ctrl+Shift+V
+    let own = false; // … comes from this editor
+    const readMarkdown = (view, e, text) => {
+      const bridge = opts.getBridge();
+      const slice = bridge && looksLikeMarkdown(text) && markdownSlice(bridge, text);
+      return !!slice && put(view, e, slice);
+    };
     return [
       new Plugin({
         key: new PluginKey('notePaste'),
         props: {
           handleDOMEvents: {
+            focus() {
+              if (!html) loadHtml();
+              return false;
+            },
             drop(view, e) {
               dropAt = view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? null;
               setTimeout(() => (dropAt = null));
               return false;
             },
           },
-          transformPasted(slice, { state }) {
-            const $at = dropAt == null ? state.selection.$head : state.doc.resolve(dropAt);
-            return findTable($at) ? sliceForCell(slice, state.schema) : slice;
+          clipboardTextSerializer: (slice, view) => copyText(slice, view.state.selection.$from),
+          clipboardTextParser: (text, $at) => textSlice(text, $at),
+          transformPastedHTML(h) {
+            own = h.includes('data-pm-slice');
+            return html ? html.cleanHtml(h) : h;
           },
-          handlePaste(view, e) {
+          transformPasted(slice, { state }, plain) {
+            asText = !!plain;
+            const $at = dropAt == null ? state.selection.$head : state.doc.resolve(dropAt);
+            const table = findTable($at);
+            if (table) return headerCells(sliceForCell(slice, state.schema), $at.index(table.depth));
+            return own || plain ? slice : wholeList(slice, $at);
+          },
+          handlePaste(view, e, slice) {
             const cd = e.clipboardData;
             if (!cd) return false;
-            if (cd.files?.length && opts.onFiles) {
+            if (opts.onFiles && takesFiles(cd)) {
               opts.onFiles(cd.files);
               return true;
             }
-            const html = cd.getData('text/html');
-            const text = cd.getData('text/plain');
-            const bridge = opts.getBridge();
-            if (html || !text || !bridge || !MD_HINT.test(text)) return false;
+            const { $from } = view.state.selection;
+            const markup = cd.getData('text/html');
+            const plain = cd.getData('text/plain');
             // Inside code, text stays text.
-            if (view.state.selection.$from.parent.type.spec.code) return false;
-            let slice = markdownSlice(bridge, text.replace(/\r\n?/g, '\n'));
-            if (!slice) return false;
-            if (isInTable(view.state)) {
-              slice = sliceForCell(slice, view.state.schema);
-              if (fillCells(view, e, slice)) return true;
+            if ($from.parent.type.spec.code) return false;
+            if (asText) return put(view, e, slice, false);
+            if (plain && $from.marks().some((m) => m.type.spec.code)) return put(view, e, textSlice(plain, $from), false);
+            const text = readText(plain);
+            if (!markup) return readMarkdown(view, e, text);
+            if (!html) {
+              // A moment too early. (The event forgets what it holds once it is over.)
+              const kept = new Map([...cd.types].map((type) => [type, cd.getData(type)]));
+              const again = { ...e, clipboardData: { files: [], types: [...kept.keys()], getData: (type) => kept.get(type) || '' } };
+              loadHtml().then(() => !view.isDestroyed && view.pasteHTML(markup, again));
+              return true;
             }
-            view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
-            return true;
+            const copy = text && html.editorCopy(markup);
+            if (!copy) return !own && isWholeList(slice) && put(view, e, slice);
+            const language = vscodeLanguage(cd);
+            const { schema } = view.state;
+            // (Always a slice of our own: the code block's own plugin would make one of a single word, too.)
+            if (copy.text.includes('\n') && (language ? !PROSE.test(language) : copy.code) && !isInTable(view.state))
+              return put(view, e, new Slice(Fragment.from(schema.nodes.codeBlock.create({ language }, schema.text(copy.text))), 0, 0), false);
+            return readMarkdown(view, e, text) || put(view, e, textSlice(plain, $from));
           },
           handleDrop(view, e) {
-            const files = e.dataTransfer?.files;
-            if (!files?.length || !opts.onFiles) return false;
+            if (!opts.onFiles || !takesFiles(e.dataTransfer)) return false;
+            const { files } = e.dataTransfer;
             e.preventDefault();
             // Put the caret where the files were dropped, so they go there.
             const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
