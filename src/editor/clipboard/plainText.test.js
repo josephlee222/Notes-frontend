@@ -166,6 +166,23 @@ describe('plain text comes in as it is written', () => {
     e.paste(own('<p>line<br></p>'));
     expect(e.md()).toBe('line\nx\ny');
   });
+  test.each([
+    [bullets, 'x\n\n- a\n  - c\n- b!\n\nlast'],
+    ['# a\n\n**b** c', 'x\n\n# a\n\n**b** c!\n\nlast'],
+    ['| a | b |\n| - | - |\n| c | d |', 'x\n\n| a | b |\n| - | - |\n| c | d |\n\n!\n\nlast'],
+    ['# a\n\n```mermaid\ngraph\n```', 'x\n\n# a\n\n```mermaid\ngraph\n```\n\n!\n\nlast'],
+    ['one\n\ntwo', 'xone\n\ntwo!\n\nlast'],
+  ])('what is typed after a paste follows it, and does not run into the text below: %j', (data, out) => {
+    const e = open('x\n\nlast');
+    e.select('x');
+    e.paste(data);
+    e.editor.commands.undo();
+    expect([e.md(), e.editor.state.doc.childCount]).toEqual(['x\n\nlast', 2]);
+    e.paste(data);
+    expect(e.md()).toBe(out.replace('\n\n!', '').replace('!', ''));
+    e.editor.view.dispatch(e.editor.state.tr.insertText('!'));
+    expect(e.md()).toBe(out);
+  });
   it('a table from Excel into a table fills its cells, and only the first row is a header', () => {
     const e = open('| a | b |\n| - | - |\n| x | 2 |\n| 3 | 4 |');
     e.select('x');

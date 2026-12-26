@@ -65,10 +65,10 @@ function shown(nodes, marks = [], out = []) {
   return JSON.stringify(out);
 }
 
-// Whether a list starts with a sign that has nothing after it on its line. (An empty box is something.)
-const startsEmpty = (list) => {
-  const [item] = list.children;
-  return item.checked === null && !item.children[0]?.children?.length;
+// Whether a list starts with a sign that has nothing after it on its line, also one in a quote. (An empty box is something.)
+const startsEmpty = ({ type, children: [first] = [] }) => {
+  if (type === 'blockquote') return !!first && startsEmpty(first);
+  return type === 'list' && first.checked === null && !first.children[0]?.children?.length;
 };
 
 // The characters something that isn't text starts and ends with in Markdown.
@@ -95,7 +95,7 @@ export function makeSerializer(features) {
       if (above.type !== 'paragraph') return undefined;
       if (!above.children.length && !above.box) return 0; // what an item with an empty line of its own holds is right under its sign
       // A sign alone under a line of text is no list item: "a" over "-" is a heading.
-      return below.type === 'list' && startsEmpty(below) ? 1 : undefined;
+      return startsEmpty(below) ? 1 : undefined;
     },
   ];
   const options = { ...STYLE, handlers, join, extensions: [GFM, mathToMarkdown()] };

@@ -39,8 +39,12 @@ export function remarkLazyLines() {
           if (!c.position || c.position.end.line < lazy) keep.push(c);
           else if (c.position.start.line >= lazy) move.push(c);
           else if (c.type === 'text') {
-            const end = [...c.value.matchAll(LINE_END)][lazy - c.position.start.line - 1];
-            if (!end) keep.push(c);
+            // (The reader takes the character after a box off its text. For a [ ] alone on its line that is the line end.)
+            const boxed = item.checked != null && c === para.children[0] && /^(?:\n|\r(?!\n))/.test(src.slice(c.position.start.offset - 1));
+            const at = lazy - c.position.start.line - (boxed ? 2 : 1);
+            const end = [...c.value.matchAll(LINE_END)][at];
+            if (at < 0) move.push(c);
+            else if (!end) keep.push(c);
             else {
               keep.push({ ...c, value: c.value.slice(0, end.index) });
               move.push({ ...c, value: c.value.slice(end.index + end[0].length) });
