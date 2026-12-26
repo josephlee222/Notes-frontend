@@ -47,7 +47,8 @@ is a paragraph, written with `<br>` between them. `tables.js` turns anything tha
   `closedBlocks.js` (the caret, Backspace and the arrow keys around cards, pictures, tables, rules and drawings: Backspace
   selects one before it deletes it, and the caret stays out of a drawing's folded source), `chips.js` (the arrow keys past
   a note link, a date or a formula), `tabKey.js` (Tab stays in the text; Escape, then Tab, leaves it), `typedLinks.js`
-  (`[name](address)` becomes a link), `rawEdit.js` (raw Markdown changed in a window, `views/raw.jsx`).
+  (`[name](address)` becomes a link), `typedMarks.js` (bold and the like typed right after Japanese, Chinese or Korean),
+  `rawEdit.js` (raw Markdown changed in a window, `views/raw.jsx`).
 - `clipboard/`: the work behind `paste.js`. `html.js` tidies the HTML other programs put on the clipboard (Word's lists
   are paragraphs, checklists come in six ways, merged cells) before the features' own rules read it, and is loaded once
   someone writes; `plainText.js` is the plain text in both directions; `takesFiles.js` says when a paste is a file

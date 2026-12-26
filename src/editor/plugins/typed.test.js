@@ -84,3 +84,22 @@ describe('a link typed as Markdown', () => {
     expect(note.doc.textContent).toBe('a [b](https://example.com)');
   });
 });
+
+describe('marks typed without a space before them', () => {
+  test.each([
+    ['明日の**会議**です', '明日の**会議**です'],
+    ['「**重要：**」次へ', '「**重要：**」次へ'],
+    ['これは。**重要：**次', 'これは。**重要：**次'],
+    ['税*別*です', '税*別*です'],
+    ['旧~~価格~~新', '旧~~価格~~新'],
+    ['오늘**회의**입니다', '오늘**회의**입니다'],
+    ['see (**now**) and "*then*"', 'see (**now**) and "_then_"'],
+  ])('%s', (text, md) => {
+    const note = typed('', text);
+    expect(note.md).toBe(md);
+    expect(note.doc.textContent).toBe(text.replace(/[*~]/g, ''));
+  });
+  test.each(['2**3**4', '日本_語_です', '日本** a **', 'a*b*c', '価格は3*4*5'])('%s stays as it is', (text) => expect(typed('', text).doc.textContent).toBe(text));
+  test('Undo right after gives the signs back', () => expect(typed('', '明日の**会議**').press('Mod-z').doc.textContent).toBe('明日の**会議**'));
+  test('not in code', () => expect(typed('```\n|\n```', '日**本**').doc.textContent).toBe('日**本**'));
+});
