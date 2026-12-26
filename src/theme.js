@@ -48,7 +48,7 @@ export function buildTheme(mode, reduced = false) {
         styleOverrides: {
           ':root': cssVars,
           html: { backgroundColor: dark ? '#1c1c1c' : grey[100], ...own().css },
-          ...(own().css && { '.ProseMirror, .markdown, .MuiCard-root, textarea': { wordBreak: 'normal', textAutospace: 'no-autospace' } }),
+          ...(own().css && { '.ProseMirror, .markdown, .MuiCard-root, textarea': { textWrap: 'wrap', wordBreak: 'normal', textAutospace: 'no-autospace' } }),
           // Scrollbars: see overlayScrollbars.js (thin bars drawn over the content on computers).
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
         },
