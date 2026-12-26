@@ -19,7 +19,7 @@ export function loadYjs() {
 }
 import { api } from './api';
 import { b64, unb64 } from './base64';
-import { changeEnd, edits, mergeNote, sameText } from './merge';
+import { changeEnd, lineEdits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
@@ -38,24 +38,6 @@ const sessions = new Map(); // note id -> open LiveSession
 export const liveCovers = (id) => !!sessions.get(id)?.joined;
 /** True while such a session has edits the server hasn't answered yet. */
 export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
-
-// The same change can often be read in two ways: a new item right above another one is "\n- " after the line above, and
-// just as well after the "\n- " of the next. Whoever types into it would then write between the parts of someone else's
-// line, and undo leaves the wrong halves. So new lines are put in right after the line above them, and lines that go do so
-// from there: a new item made under one that someone removes would run into the next one.
-function asLines(old, list) {
-  return list.map(([start, end, added], i) => {
-    const change = [start, end, added];
-    let lines = added || old.slice(start, end);
-    if ((added && end > start) || !lines.includes('\n')) return change;
-    const least = Math.max(list[i + 1]?.[1] ?? 0, start - lines.length); // (last ones first, see edits)
-    for (let at = start; at > least && old[at - 1] === lines.at(-1); ) {
-      lines = old[--at] + lines.slice(0, -1);
-      if (lines[0] === '\n') change.splice(0, 3, at, at + end - start, added && lines);
-    }
-    return change;
-  });
-}
 
 const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
 
@@ -187,7 +169,7 @@ export class LiveSession {
       [this.content, content],
     ]) {
       if (text === undefined) continue;
-      for (const [start, end, added] of asLines(type.toString(), edits(type.toString(), text))) {
+      for (const [start, end, added] of lineEdits(type.toString(), text)) {
         if (end > start) this.doc.transact(() => type.delete(start, end - start), origin);
         for (let at = 0, to; at < added.length; at = to) {
           to = at + LONG;

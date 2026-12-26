@@ -34,7 +34,7 @@ export function useShowText(showRef, { titleRef, textRef, listRef, richEd, sourc
       }
       if (next.content !== undefined && own && textRef.current) source.changed(was.content, next.content);
       const now = plainCaret({ titleRef, textRef, listRef });
-      if (next.content !== undefined) listRef.current?.setMarkdown(next.content);
+      if (next.content !== undefined) listRef.current?.setMarkdown(next.content, { own });
       const text = now && next[now.field];
       if (!now || text === undefined || text === was[now.field] || (sel && sel.field !== now.field)) return undefined;
       const [start, end] = sel ? [sel.start, sel.end] : [now.start, now.end].map((o) => shiftOffset(was[now.field], text, o));

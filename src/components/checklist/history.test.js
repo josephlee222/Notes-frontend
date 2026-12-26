@@ -52,4 +52,12 @@ describe('history of a checklist', () => {
     const undone = read('- [ ] milk\n- [x] eggs and bread\n- [ ] new', now.items);
     expect(write(h.go(undone, true).list)).toBe('- [ ] milk x2\n- [x] eggs and bread\n- [ ] new');
   });
+
+  it('an item that is gone since takes no part of the others along', () => {
+    const h = new History();
+    const was = read('- [ ] milk fresh\n- [ ] eggs');
+    const list = read('- [ ] milk fresh\n- [ ] butter\n- [ ] eggs', was.items);
+    h.add(was, list, undefined);
+    expect(write(h.go(read('- [ ] milk\n- [ ] eggs', list.items)).list)).toBe('- [ ] milk\n- [ ] eggs');
+  });
 });

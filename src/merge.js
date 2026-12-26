@@ -309,6 +309,27 @@ export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
   return gone(best) && list.some(([start, end, { length }]) => end - start !== length) ? less(best, cut(list, true)) : best;
 }
 
+/**
+ * The same, with whole lines where it can be read so: a new item right above another one is "\n- " after the line above, and
+ * just as well after the "\n- " of the next. Whoever types into it would then write between the parts of someone else's
+ * line, and undo leaves the wrong halves. So new lines are put in right after the line above them, and lines that go do so
+ * from there: a new item made under one that someone removes would run into the next one.
+ */
+export function lineEdits(a, b) {
+  const list = edits(a, b);
+  return list.map(([start, end, added], i) => {
+    const change = [start, end, added];
+    let lines = added || a.slice(start, end);
+    if ((added && end > start) || !lines.includes('\n')) return change;
+    const least = Math.max(list[i + 1]?.[1] ?? 0, start - lines.length);
+    for (let at = start; at > least && a[at - 1] === lines.at(-1); ) {
+      lines = a[--at] + lines.slice(0, -1);
+      if (lines[0] === '\n') change.splice(0, 3, at, at + end - start, added && lines);
+    }
+    return change;
+  });
+}
+
 // Where an offset is after those edits: unchanged around them, else as close as they allow.
 function shift(list, o) {
   let out = o;
@@ -328,13 +349,13 @@ export function changeEnd(a, b) {
   return b.length - a.length + (last ? last[1] : a.length);
 }
 
-/** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. */
-export function rebase(was, next, now) {
+/** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. `by`: edits, or lineEdits. */
+export function rebase(was, next, now, by = edits) {
   if (now === was) return next;
-  const moved = edits(was, now);
+  const moved = by(was, now);
   const whole = (text, at) => (LOW.test(text[at] || '') ? Math.max(at - 1, 0) : at);
   let out = now;
-  for (const [start, end, put] of edits(was, next)) {
+  for (const [start, end, put] of by(was, next)) {
     const to = whole(now, shift(moved, end));
     let from = shift(moved, start);
     // What was put in right before the replaced text stays: the place after its first letter moved past it.
