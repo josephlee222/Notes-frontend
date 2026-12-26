@@ -27,7 +27,7 @@ const SKIP = new Set(['.DS_Store', 'node_modules', '.git']);
 const files = new Map();
 (function walk(d) {
   for (const name of readdirSync(d).sort()) {
-    if (SKIP.has(name) || name.endsWith('.zip')) continue;
+    if (SKIP.has(name) || name.endsWith('.zip') || name.endsWith('.test.js')) continue;
     const p = join(d, name);
     if (statSync(p).isDirectory()) walk(p);
     else files.set(relative(root, p).split(sep).join('/'), readFileSync(p));
