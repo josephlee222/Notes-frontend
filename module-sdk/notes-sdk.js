@@ -269,10 +269,11 @@ export const block = {
     }
   },
   /**
-   * Tell the app what the person is typing in the block that isn't in its text yet ('' once it is). If the whole block goes
-   * away meanwhile (someone else deletes it, say), the app gives them these words back. An older app does nothing with it.
+   * Tell the app what the person is typing in the block that isn't in its text yet ('' once it is), and the text the block
+   * would have with that in it. Your page can go away while they type: the app then gives the block that text when they left
+   * the note, or gives them their words back when the block is gone. An older app does nothing with it.
    */
-  draft: (text) => request('block.draft', { text }).catch(() => {}),
+  draft: (text, code) => request('block.draft', { text, ...(code == null ? {} : { code, was: shown.code }) }).catch(() => {}),
 };
 
 export const ui = {

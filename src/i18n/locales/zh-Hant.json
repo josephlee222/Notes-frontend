@@ -853,7 +853,7 @@
   "Allow": "允許",
   "{name} couldn't draw this block.": "「{name}」無法繪製這個區塊。",
   "Couldn't copy": "無法複製",
-  "The block you were typing in is gone. You typed: {text}": "你正在輸入的程式碼區塊已經不在了。你輸入的是：{text}",
+  "What you typed in the block couldn't be saved: {text}": "你在程式碼區塊中輸入的內容無法儲存：{text}",
   "Connect to the internet to use {name}": "連上網路後即可使用「{name}」",
   "Modules made outside the app open only while you're online. Your notes are still here.": "由外部製作的模組只能在連線時開啟。你的筆記仍在這裡。",
   "{name} can't be opened right now": "目前無法開啟「{name}」",

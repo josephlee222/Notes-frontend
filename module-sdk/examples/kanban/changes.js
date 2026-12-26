@@ -2,10 +2,12 @@
 
 /**
  * A change is { edit, ... }: edit(code) gives the text it should be, from whatever the text is by then (the same text when
- * there is nothing to do any more). One is sent at a time; the others wait, but show already.
+ * there is nothing to do any more, null when it can't be made any more). One is sent at a time; the others wait, but show
+ * already.
  *   read()              the text the app last told us, or the one on its way to it
  *   write(code)         give the app a new text, for the one read() gave. Rejects with code "conflict" when that changed
  *   saved(change, was, now), lost(change, error)   how it went; a lost change doesn't show any more
+ *                       (code "gone" when it can't be made any more)
  *   patience            ms to wait for the newer text after a conflict
  */
 export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
@@ -31,8 +33,8 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
       const [change] = waiting;
       const was = read();
       const now = change.edit(was);
-      let error = null;
-      if (now !== was) {
+      let error = now == null ? { code: 'gone' } : null;
+      if (!error && now !== was) {
         sent = now;
         error = await write(now).then(
           () => null,
@@ -52,7 +54,7 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
   return {
     waiting,
     /** The text with every change in it. */
-    text: () => waiting.slice(read() === sent ? 1 : 0).reduce((code, { edit }) => edit(code), read()),
+    text: () => waiting.slice(read() === sent ? 1 : 0).reduce((code, { edit }) => edit(code) ?? code, read()),
     make(change) {
       waiting.push(change);
       if (!busy) save();

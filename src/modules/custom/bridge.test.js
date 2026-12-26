@@ -197,8 +197,11 @@ describe('module slots inside notes', () => {
     await t.send(req(1, 'block.draft', { text: 'Buy milk' }));
     await t.send(req(2, 'block.draft', { text: '' }));
     await t.send(req(3, 'block.draft', {}));
-    expect(draft.mock.calls).toEqual([['Buy milk'], ['']]);
-    expect(t.sent.map((m) => m.msg.error?.code)).toEqual([undefined, undefined, -32600]);
+    // With what the block's text would be, so the app can put it in when the page goes.
+    await t.send(req(4, 'block.draft', { text: 'Buy milk', code: 'To do\r\n- Buy milk', was: 'To do' }));
+    await t.send(req(5, 'block.draft', { text: 'Buy milk', code: 'To do\n- Buy milk' }));
+    expect(draft.mock.calls).toEqual([['Buy milk', null], ['', null], ['Buy milk', { code: 'To do\n- Buy milk', was: 'To do' }], ['Buy milk', null]]);
+    expect(t.sent.map((m) => m.msg.error?.code)).toEqual([undefined, undefined, -32600, undefined, undefined]);
   });
 
   it('says which features of the app are on', async () => {

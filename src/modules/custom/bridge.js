@@ -62,9 +62,10 @@ const MAX_CODE = 100_000;
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
  * navigate, resize?, close?, update?, draft? }; resize(height) returns the height given, update(code, was) changes the
- * code block, or throws an error with a `code`; draft(text) hears what is typed there and not in it yet. features: ids of
- * the app's own features this person has on. Returns { theme(next), granted(next), context(next), changed(changes),
- * dispose() }; onHello runs when the module says hello (the page then shows the frame).
+ * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
+ * the { code, was } to change the block with that in it (or null). features: ids of the app's own features this person
+ * has on. Returns { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the
+ * module says hello (the page then shows the frame).
  */
 export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
@@ -109,9 +110,11 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       ui.update(code.replace(/\r\n?/g, '\n'), was);
       return null;
     },
-    'block.draft': ({ text } = {}) => {
+    // code, was: what the block's text would be with it, as for block.update.
+    'block.draft': ({ text, code, was } = {}) => {
       if (typeof text !== 'string' || text.length > MAX_CODE) throw rpcError(INVALID, 'block.draft needs the text');
-      ui.draft?.(text);
+      const whole = typeof code === 'string' && code.length <= MAX_CODE && typeof was === 'string';
+      ui.draft?.(text, whole ? { code: code.replace(/\r\n?/g, '\n'), was } : null);
       return null;
     },
   };

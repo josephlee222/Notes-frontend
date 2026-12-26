@@ -853,7 +853,7 @@
   "Allow": "允许",
   "{name} couldn't draw this block.": "“{name}”无法把这个代码块画成图。",
   "Couldn't copy": "无法复制",
-  "The block you were typing in is gone. You typed: {text}": "你正在输入的代码块已不在了。你输入的是：{text}",
+  "What you typed in the block couldn't be saved: {text}": "你在代码块中输入的内容无法保存：{text}",
   "Connect to the internet to use {name}": "联网后才能使用“{name}”",
   "Modules made outside the app open only while you're online. Your notes are still here.": "应用之外开发的模块只能在联网时打开。你的笔记都还在。",
   "{name} can't be opened right now": "暂时无法打开{name}",
