@@ -33,7 +33,7 @@ import { useNavigate } from 'react-router-dom';
 import { Api } from '../api';
 import { useNotes } from '../hooks';
 import { useLoad, useResetOn } from '../useReset';
-import { collectLabels } from '../notes';
+import { addLabel, collectLabels, typedLabel } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
 import { aside, msg, num, t, tn, tx } from '../i18n';
@@ -107,7 +107,7 @@ export function LabelLimitPicker({ value, onChange, disabled }) {
       options={options}
       value={value}
       disabled={disabled}
-      onChange={(_, v) => onChange([...new Map(v.map((x) => [x.trim().toLowerCase(), x.trim()])).values()].filter(Boolean).slice(0, 20))}
+      onChange={(_, v) => onChange(v.reduce((all, x) => addLabel(all, options.includes(x) ? x : typedLabel(x)), []).slice(0, 20))}
       getOptionLabel={(o) => o.split('/').join(' › ')}
       renderValue={(vals, getItemProps) =>
         vals.map((o, i) => {

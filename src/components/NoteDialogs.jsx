@@ -68,12 +68,11 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const has = (name) => tags.some((tag) => labelKey(tag) === labelKey(name));
   const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : addLabel(tags, name));
   const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
-  const typed = typedLabel(q);
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
     if (!query) return null;
     const keep = new Set();
-    for (const n of tree.byKey.values()) if (n.key.includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
+    for (const n of tree.byKey.values()) if (typedLabel(n.key).includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
     return keep;
   }, [tree, query]);
   const rows = flatten(
@@ -81,7 +80,11 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
     prefs.sort,
     (n) => (matchKeys ? true : openKeys.has(n.key)),
   ).filter((n) => !matchKeys || matchKeys.has(n.key));
-  const canCreate = q.trim() && !tree.byKey.has(labelKey(typed.split('/').map((p) => p.trim()).filter(Boolean).join('/')));
+  // The label typed: the one there is by that name (which may be written with a ／ itself), or a new one.
+  const wanted = addLabel([], typedLabel(q))[0] || '';
+  const known = wanted && [...tree.byKey.values()].find((n) => typedLabel(n.key) === labelKey(wanted));
+  const typed = known ? known.path : wanted;
+  const canCreate = wanted && !known;
   const create = () => {
     setTags(addLabel(tags, typed));
     setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(typed))]));
@@ -200,7 +203,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         <Button color="inherit" onClick={onClose}>
           {t('Cancel')}
         </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: typed.trim() ? addLabel(tags, typed) : tags, folder: null })}>
+        <Button variant="contained" onClick={() => onSave({ tags: typed ? addLabel(tags, typed) : tags, folder: null })}>
           {t('Save')}
         </Button>
       </DialogActions>

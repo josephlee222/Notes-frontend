@@ -11,7 +11,7 @@ const Own = ({ of }) => <span lang={of.id}>{of.name}</span>;
 /** Switches the app over with a short fade. Throws when the language's texts can't be fetched (offline, first use). */
 async function switchTo(pref) {
   const apply = await chooseLanguage(pref);
-  layoutTransition('language', apply);
+  if (apply) layoutTransition('language', apply);
 }
 
 /** Settings › Language: the browser's language, or one of the app's. */

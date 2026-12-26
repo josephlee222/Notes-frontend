@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Alert,
   AppBar,
@@ -133,6 +134,8 @@ function SubPage({ open, title, onClose, children, actions, small }) {
 }
 
 let deferredPrompt = null;
+// The visit whose ?page= link was followed, so that the app drawn anew in another language doesn't open it again.
+let followed = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
@@ -250,7 +253,11 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   // the avatar menu's "Manage account" opens Account directly, and a module's "turned off" page opens Features (?page=features).
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
-  const [linked] = useState(() => new URLSearchParams(location.search).get('page'));
+  const { key: visit } = useLocation();
+  const [linked] = useState(() => (visit === followed ? null : new URLSearchParams(location.search).get('page')));
+  useEffect(() => {
+    followed = visit;
+  }, [visit]);
   const [page, setPage] = useState(() => (['account', 'features'].includes(linked) ? linked : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
   useEffect(() => {
     if (linked !== 'apps' && linked !== 'tokens') return;

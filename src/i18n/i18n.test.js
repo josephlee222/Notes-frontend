@@ -70,6 +70,19 @@ describe('t() and friends', () => {
     expect(ja.sentences('はい。', 'いいえ。')).toBe('はい。いいえ。');
   });
 
+  it('writes dates and numbers for the app\'s language, the way the person\'s own locale does where it can', async () => {
+    const own = new Intl.DateTimeFormat().resolvedOptions().locale; // of the machine running the tests: en-*
+    const at = async (texts, languages) => {
+      const i18n = await load(texts);
+      vi.stubGlobal('navigator', { languages, language: languages[0] });
+      return i18n.locale();
+    };
+    expect(await at(null, ['ja'])).toBe(own);
+    // A browser in English that asks for Japanese pages: Japanese dates in the Japanese app.
+    expect(await at({}, ['ja-JP', 'en'])).toBe('ja-JP');
+    expect(await at({}, ['en-US'])).toBe('ja');
+  });
+
   it('translates, by context, count and server message, and falls back to English', async () => {
     const { t, tn, serverText, language } = await load({
       Open: '開く', 'Open||status': '未完了', '{n} notes': '{n} 件のノート', '{n} days': { one: '1日', other: '{n}日間' },

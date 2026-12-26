@@ -72,7 +72,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
   const save = async () => {
     const v = typedLabel(value).trim().replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '');
     setEditing(false);
-    if (!v || v === node.path) {
+    if (!v || v === node.path || value === node.path) {
       setValue(node.path);
       return;
     }

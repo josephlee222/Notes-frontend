@@ -59,7 +59,7 @@ export const txn = (n, one, other, vars) => nodes(lookUpCount(n, one, other, var
 
 /** "A, B and C" the way the language joins a list. (British English for English: American adds a comma before "and".) */
 export const listOf = (items) =>
-  items.length < 2 ? items[0] || '' : new Intl.ListFormat(lang === 'en' ? 'en-GB' : locale() || lang, { style: 'long', type: 'conjunction' }).format(items);
+  items.length < 2 ? items[0] || '' : new Intl.ListFormat(lang === 'en' ? 'en-GB' : locale(), { style: 'long', type: 'conjunction' }).format(items);
 
 /** "A, B, C" with the language's own list comma: for lists that aren't part of a sentence. */
 export const commas = (items) => (items.length ? items.reduce((a, b) => t('{a}, {b}', { a, b })) : '');
@@ -107,12 +107,16 @@ const resolve = (pref) => (pref === 'system' ? pickLanguage(navigator.languages?
 export const languageName = () => languageOf(lang).name;
 export const systemLanguageName = () => languageOf(resolve('system')).name;
 
+let formats = null; // what locale() found for this language
+let numbers = null;
 /**
  * The locale for dates, numbers and sorting: the browser's own where it speaks the app's language (so en-GB or
- * zh-SG keep their formats), else the app's language. Undefined means the browser's default.
+ * zh-SG keep their formats), else the first of the person's languages that does, else the app's language.
+ * The browser's own isn't always navigator.language: that is the language asked of web pages, and a browser with
+ * English menus can ask for Japanese pages.
  */
-export const locale = () => (typeof navigator === 'undefined' || matchLanguage(navigator.language) === lang ? undefined : lang);
-let numbers = null;
+export const locale = () =>
+  (formats ||= [new Intl.DateTimeFormat().resolvedOptions().locale, ...(globalThis.navigator?.languages || [])].find((tag) => matchLanguage(tag) === lang) || lang);
 /** A number written the way the language does: 12,345. */
 export const num = (n) => (typeof n === 'number' ? (numbers ||= new Intl.NumberFormat(locale())).format(n) : n);
 
@@ -125,6 +129,7 @@ function setLanguage(id, found) {
   lang = id;
   texts = found;
   plural = null;
+  formats = null;
   numbers = null;
   patterns = null;
   document.documentElement.lang = id;
@@ -156,13 +161,18 @@ export async function startLanguage() {
 /**
  * Choose a language ('system' or an id). Fetches its texts first, which fails offline if this device never had
  * them, and returns a function that switches to it: the whole app is drawn again (see useLanguage in main.jsx).
+ * Returns null when the app is in that language already (it was the system's, say): the choice is saved then.
  */
 export async function chooseLanguage(pref) {
   const id = resolve(pref);
   const found = await textsOf(id);
+  const save = () => (pref === 'system' ? localStorage.removeItem(PREF_KEY) : localStorage.setItem(PREF_KEY, pref));
+  if (id === lang) {
+    save();
+    return null;
+  }
   return () => {
-    if (pref === 'system') localStorage.removeItem(PREF_KEY);
-    else localStorage.setItem(PREF_KEY, pref);
+    save();
     setLanguage(id, found);
   };
 }
