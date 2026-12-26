@@ -210,7 +210,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   useEffect(() => {
     // TipTap can replace the editor instance (options changing); a new instance needs the text again.
     if (!editor || (value === last.current && loadedInto.current === editor && pending.current == null)) return;
-    if (loadedInto.current === editor && pending.current == null) {
+    if (loadedInto.current === editor) {
       const i = sent.current.lastIndexOf(value);
       if (i >= 0) {
         // An older value of ours, rendered late: the editor is already past it.

@@ -191,9 +191,12 @@ function onePlace(base, mine, theirs) {
   const t1 = base.length - ts;
   const put = theirs.slice(tp, theirs.length - ts);
   const delta = mine.length - base.length;
+  if (t1 >= mp && tp <= m1) return null;
+  const from = Math.min(m1, t1);
+  const gap = (from ? base[from - 1] : '\n') + base.slice(from, Math.max(mp, tp));
+  if ([base.slice(mp, m1), mine.slice(mp, mine.length - ms), base.slice(tp, t1), put].some((x) => x.includes('\n')) && gap.split('\n').length < 3) return null;
   if (t1 < mp) return mine.slice(0, tp) + put + mine.slice(t1);
-  if (tp > m1) return mine.slice(0, tp + delta) + put + mine.slice(t1 + delta);
-  return null;
+  return mine.slice(0, tp + delta) + put + mine.slice(t1 + delta);
 }
 
 /** `mine` and `theirs` both started from `base`: a text with the changes of both. Where they clash, mine comes first. */

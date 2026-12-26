@@ -218,6 +218,10 @@ async function send(n, guard) {
   if (stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner')) {
     n = (await db.getNote(n.id)) || n;
     await keepEdit(n);
+    guard();
+    // All of it is in the copy: nothing is left to send here, whoever carried the text (a live session, maybe).
+    await db.changeNote(n.id, (now) => (now?.updated_at !== n.updated_at ? undefined : stored.purged ? null : withBase({ ...stored, dirty: false })));
+    return;
   }
   await storeAnswer(n, stored || n, withText);
 }

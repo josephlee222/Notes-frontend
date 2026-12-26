@@ -101,17 +101,38 @@ export class MarkdownBridge {
       const { node } = e;
       if (e.src === '' && (typing || (!next.length && !this.entries.length))) this.entries.push(e);
       else if (now && ((now.src === e.src && now.node.type === node.type) || now.node.eq(node))) this.entries.push({ ...now, node });
-      else {
-        if (now) changes.push(difference(pos, node, now.node));
-        else swap(pos, pos + node.nodeSize, []);
-        if (now) this.entries.push(now);
-      }
+      else if (now) {
+        const list = this.theirs(pos, e, now.node);
+        changes.push(...list);
+        this.entries.push(list.length ? now : { ...now, node }); // (with no change, nobody calls adopt())
+      } else swap(pos, pos + node.nodeSize, []);
       pos += node.nodeSize;
       add(pos, after.get(e));
     }
     if (!this.entries.length) add(pos, [blank]);
     this.reindex();
     return changes.length ? changes.reverse() : null;
+  }
+
+  // What someone else changed in the open block `e`, as changes to it. An open block can hold what its Markdown doesn't
+  // say (a space at the end of a table cell, a new empty line in a quote, a web address that isn't a link yet): that
+  // stays, unless they changed that very place.
+  theirs(pos, e, next) {
+    const all = [difference(pos, e.node, next)];
+    if (e.src.length > KEEP_MAX) return all;
+    const { blocks } = this.parseBlocks(e.src);
+    if (blocks.length !== 1 || blocks[0].node.eq(e.node)) return all;
+    const list = onto(0, blocks[0].node, e.node, next);
+    if (!list) return all;
+    try {
+      let node = Fragment.from(e.node);
+      for (const c of [...list].reverse()) node = node.replaceChild(0, node.firstChild.replace(c.from - 1, c.to - 1, c.slice));
+      const back = this.parseBlocks(this.write(node.firstChild).own).blocks;
+      if (back.length !== 1 || !back[0].node.eq(next)) return all;
+    } catch {
+      return all;
+    }
+    return list.map((c) => ({ ...c, from: pos + c.from, to: pos + c.to }));
   }
 
   // Markdown -> block nodes, without touching what the bridge remembers (for inserting a snippet:
@@ -168,7 +189,9 @@ export class MarkdownBridge {
     if (was.own === was.src) return own;
     const src = rebase(was.own, own, was.src).replace(/([^\s;])&#x20;(?=[^\s&])/g, '$1 ');
     const { blocks, lead, trail } = this.parseBlocks(src);
-    return blocks.length === 1 && !lead && !trail && blocks[0].node.eq(node) ? src : own;
+    if (blocks.length !== 1 || lead || trail) return own;
+    const [{ node: read }] = blocks;
+    return read.eq(node) || this.parseBlocks(own).blocks[0]?.node.eq(read) ? src : own;
   }
 
   join(entries) {
@@ -279,6 +302,28 @@ function difference(pos, open, next) {
     }
   }
   return { from: pos, to: pos + open.nodeSize, slice: new Slice(Fragment.from(next), 0, 0) };
+}
+
+// The change from `said` to `next`, made to `open` instead (at `pos`), which is another change of `said`. null when
+// both changed the same place.
+function onto(pos, said, open, next) {
+  if (said.eq(next)) return [];
+  if (said.eq(open)) return [difference(pos, open, next)];
+  if (!said.sameMarkup(open) || !said.sameMarkup(next)) return null;
+  const mine = difference(0, said, open);
+  const their = difference(0, said, next);
+  const by = their.to <= mine.from ? 0 : their.from >= mine.to ? open.nodeSize - said.nodeSize : null;
+  if (by !== null) return [{ from: pos + their.from + by, to: pos + their.to + by, slice: their.slice }];
+  if (said.isTextblock || said.childCount !== open.childCount || said.childCount !== next.childCount) return null;
+  const out = [];
+  let at = pos + 1;
+  for (let i = 0; i < said.childCount; i++) {
+    const list = onto(at, said.child(i), open.child(i), next.child(i));
+    if (!list) return null;
+    out.push(...list);
+    at += open.child(i).nodeSize;
+  }
+  return out;
 }
 
 // One schema per feature list, so documents from different bridges can be compared and mixed.

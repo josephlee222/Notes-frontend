@@ -154,6 +154,18 @@ describe('sync with a refused note', () => {
     expect(store.get('t')).toMatchObject({ deleted: true, dirty: false });
   });
 
+  it('and makes one copy when live editing carried the text and ends at the same moment', async () => {
+    store.set('s', note('s', { permission: 'edit', content: 'text, typed live' }));
+    live.covers = true;
+    put.mockImplementation(async (p) => {
+      live.covers = false;
+      return p.id === 's' ? note('s', { permission: 'edit', deleted: true, updated_at: '2026-12-12T00:00:08Z', dirty: undefined }) : { ...p, permission: 'owner' };
+    });
+    for (let i = 0; i < 3; i++) await sync();
+    expect([...store.values()].filter((n) => n.id !== 's').map((n) => n.content)).toEqual(['text, typed live']);
+    expect(store.get('s')).toMatchObject({ deleted: true, dirty: false });
+  });
+
   it('makes no copy of a note that was only emptied', async () => {
     store.set('s', note('s', { permission: 'edit', title: '', content: '' }));
     put.mockRejectedValue(new ApiError('Note not found', 404));
