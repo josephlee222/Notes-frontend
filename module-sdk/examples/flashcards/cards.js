@@ -57,10 +57,13 @@ const fromAnki = (line) =>
         .replace(AROUND, (_, text) => (text.lastIndexOf('::') > text.lastIndexOf('}}') ? text.slice(0, text.lastIndexOf('::')) : text))
     : line;
 
+/** Only what comes after the colons: half a card (halfText()). */
+const HALF = /^(?::::?|：：：?)\s/;
 const SPACED = /^(.*?\S)\s+(:::?|：：：?)\s+(\S.*)$/;
 /** [front, back, both] of a "front :: back" line, or null. A separator with spaces around it wins, so code like
  *  std::vector can be on a card. `strict`: no other will do, for text outside a block. */
 function split(line, strict = false) {
+  if (HALF.test(line)) return null;
   const m = SPACED.exec(line) || (strict ? /^(.*?[^\s:：])\s*(：：：?)\s*([^\s:：].*)$/ : /^(.*?[^\s:：])\s*(:::?|：：：?)\s*([^\s:：].*)$/).exec(line);
   return m ? [m[1].trim(), m[3].trim(), m[2].length === 3] : null;
 }
@@ -72,10 +75,10 @@ const inLong = (open, line) => !!line.trim() && (open || QUESTION.test(line.trim
  *  with gaps is a card with `gaps: true`: its text is in `front`, and `back` is what shows with the answer, or ''. */
 export function parse(code, strict = false) {
   const { cards, odd } = scan(code, strict);
-  return { cards: cards.map(({ from: _from, to: _to, ...card }) => card), odd };
+  return { cards: cards.map(({ from: _from, to: _to, ...card }) => card), odd: odd.map(({ text }) => text) };
 }
 
-/** The same, each card with its lines in the block: from, and to (the line after it). */
+/** The same, each card with its lines in the block: from, and to (the line after it), and each other line as { text, at }. */
 function scan(code, strict = false) {
   const cards = [];
   const odd = [];
@@ -85,7 +88,7 @@ function scan(code, strict = false) {
     const front = open.q.join('\n').trim();
     const back = (open.a || []).join('\n').trim();
     if (front && back) cards.push({ front, back, both: false, from: open.from, to });
-    else for (const line of open.raw) odd.push(line);
+    else open.raw.forEach((text, i) => odd.push({ text, at: open.from + i }));
     open = null;
   };
   const lines = code.split(/\r?\n/);
@@ -107,12 +110,12 @@ function scan(code, strict = false) {
       return undefined;
     }
     const at = { from: i, to: i + 1 };
-    const sentence = strict ? '' : fromAnki(text);
+    const sentence = strict || HALF.test(text) ? '' : fromAnki(text);
     const [front, back] = SPACED.test(sentence) ? split(sentence) : [sentence, ''];
     if (hasGaps(front, back)) return void cards.push({ front, back, both: false, gaps: true, ...at });
     const pair = split(text, strict) || (text !== line && split(line, strict)); // ("- :: minus")
     if (pair) cards.push({ front: pair[0], back: pair[1], both: pair[2], ...at });
-    else odd.push(line);
+    else odd.push({ text: line, at: i });
     return undefined;
   });
   close(lines.length);
@@ -307,12 +310,14 @@ export function toText({ front, back = '', both, gaps }) {
 }
 
 /** A block's text with cards added at its end. */
-export function addIn(code, cards) {
+export const addIn = (code, cards) => addText(code, cards.map(toText).join('\n').trimEnd());
+/** The same with any text. */
+export function addText(code, text) {
   const own = code.split(/\r?\n/);
   while (own.length && !own.at(-1).trim()) own.pop();
   // After a Q:/A: card comes an empty line, or what follows would be part of its answer.
   if (own.reduce(inLong, false)) own.push('');
-  return [...own, cards.map(toText).join('\n').trimEnd()].join('\n');
+  return [...own, text].join('\n');
 }
 
 /** The note's text with cards added: at the end of its last flashcards block (of a `topic`, as cardsIn() names it, if that
@@ -342,20 +347,64 @@ export function editIn(code, card, next) {
   const lines = code.split(/\r?\n/);
   const found = scan(code).cards.filter((c) => sameCard(c, card));
   // (From the last one up, so the line numbers of the others stay right.)
-  found.reverse().forEach(({ from, to }, i) => {
-    const add = [];
-    if (next && i === found.length - 1) {
-      const text = toText(next).trimEnd().split('\n');
-      // Its bullet and its place in the line stay, if it is still one line that says the same with them.
-      const lead = /^\s*(?:[-*+•]\s+)?/.exec(lines[from])[0];
-      const [kept] = text.length === 1 ? parse(lead + text[0]).cards : [];
-      add.push(...(kept && sameCard(kept, parse(text[0]).cards[0] || {}) ? [lead + text[0]] : text));
-      // An empty line where a longer card would go on into it, or it into the next.
-      if (lines.slice(0, from).reduce(inLong, false) && !QUESTION.test(add[0].trim().replace(BULLET, ''))) add.unshift('');
-      if (add.reduce(inLong, false) && lines[to]?.trim() && !QUESTION.test(lines[to].trim().replace(BULLET, ''))) add.push('');
-    }
-    lines.splice(from, to - from, ...add);
-  });
+  found.reverse().forEach(({ from, to }, i) => putCard(lines, from, to, i === found.length - 1 ? next : null));
+  return lines.join('\n');
+}
+/** Puts a card in the place of the lines from `from` to the one before `to`, or just takes them out. */
+function putCard(lines, from, to, card) {
+  const add = [];
+  // (What follows isn't part of the answer before it.)
+  if (!card && lines[to]?.trim() && !QUESTION.test(lines[to].trim().replace(BULLET, '')) && lines.slice(0, from).reduce(inLong, false)) add.push('');
+  if (card) {
+    const text = toText(card).trimEnd().split('\n');
+    // Its bullet and its place in the line stay, if it is still one line that says the same with them.
+    const lead = /^\s*(?:[-*+•]\s+)?/.exec(lines[from])[0];
+    const [kept] = text.length === 1 ? parse(lead + text[0]).cards : [];
+    add.push(...(kept && sameCard(kept, parse(text[0]).cards[0] || {}) ? [lead + text[0]] : text));
+    // An empty line where a longer card would go on into it, or it into the next.
+    if (lines.slice(0, from).reduce(inLong, false) && !QUESTION.test(add[0].trim().replace(BULLET, ''))) add.unshift('');
+    if (add.reduce(inLong, false) && lines[to]?.trim() && !QUESTION.test(lines[to].trim().replace(BULLET, ''))) add.push('');
+  }
+  lines.splice(from, to - from, ...add);
+}
+
+// ---- Lines that aren't cards yet -------------------------------------------------------------------------------------
+
+const oneLine = (text) => text.trim().replace(/\s*\n\s*/g, '<br>');
+/** What is typed of a card so far, as a line that isn't one yet: "bonjour ::", or ":: hello". */
+export function halfText({ front, back }) {
+  const [f, b] = [front, back].map(oneLine);
+  const line = `${f && `${BULLET.test(f) ? '- ' : ''}${f} `}::${b && ` ${b}`}`;
+  // (With colons of its own it would read as a card: std::vector. A question without an answer doesn't.)
+  return !b && parse(line).cards.length ? `Q: ${f}` : line;
+}
+
+/** The front and the back in such a line. */
+export function startOf(line) {
+  const text = line.replace(BULLET, '');
+  if (/\S\s+::$/.test(text)) return { front: text.replace(/\s+::$/, ''), back: '' };
+  if (/^::\s/.test(text)) return { front: '', back: text.slice(2).trim() };
+  const [question, answer] = [QUESTION, ANSWER].map((mark) => mark.exec(text)?.[1]);
+  if (question != null) return { front: question, back: '' };
+  if (answer != null) return { front: '', back: answer };
+  const at = text.search(/::|：：/);
+  return at < 0 ? { front: text, back: '' } : { front: text.slice(0, at).trim(), back: text.slice(at).replace(/^[:：]+/, '').trim() };
+}
+
+/** A block's text with half a card at its end, or in the place of the `line` it was. Null when it would change a card. */
+export function addHalf(code, half, line = null) {
+  const rest = line == null ? code : finish(code, line, null);
+  const next = addText(rest, half);
+  return JSON.stringify(parse(next).cards) === JSON.stringify(parse(rest).cards) ? next : null;
+}
+
+/** A block's text with the card that a line became in its place, or without the line when that is null. (Someone took the
+ *  line out meanwhile: the card comes last.) */
+export function finish(code, line, card) {
+  const at = scan(code).odd.find(({ text }) => text === line)?.at;
+  if (at == null) return card ? addIn(code, [card]) : code;
+  const lines = code.split(/\r?\n/);
+  putCard(lines, at, at + 1, card);
   return lines.join('\n');
 }
 

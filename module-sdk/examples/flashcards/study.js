@@ -8,7 +8,7 @@
 // choose or answer; Z takes the last answer back; R reads aloud; E opens the card; the arrows scroll a long card; Escape
 // leaves.
 // On touch screens the answered card can also be swiped: left for "Again", right for "Good".
-import { check, choices, isReading, plainText, RIGHT, WRONG } from './answers.js';
+import { checkAsk, choices, isReading, plainText, RIGHT, WRONG } from './answers.js';
 import { openCard } from './cardform.js';
 import { OPTIONS } from './decks.js';
 import { el, gapped, icon, isComposing, reduced, rich } from './dom.js';
@@ -226,7 +226,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     if (way === 'type' && !answered) {
       const text = entry.value.trim();
       const { ask } = session.current;
-      const result = text ? check(text, ask.want ?? ask.answer) : WRONG;
+      const result = text ? checkAsk(text, ask) : WRONG;
       // (Right, but not what the card asks: say so instead of counting it as wrong.)
       if (result !== RIGHT && isReading(text, ask)) {
         read = true;
