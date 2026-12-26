@@ -448,9 +448,15 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       if (tr) editor.view.dispatch(tr);
       editor.view.focus();
     },
-    // history: false: not a step for undo.
-    insertText(text, { history = true } = {}) {
-      editor?.chain().focus().setMeta('addToHistory', history).insertContent({ type: 'text', text }).run();
+    insertText(text) {
+      editor?.chain().focus().insertContent({ type: 'text', text }).run();
+    },
+    // Spaces at the caret that are in the Markdown already, but were left out as it was read: no step for undo, and not in
+    // the bold before them.
+    putSpaces(text) {
+      if (!ready()) return;
+      const { tr, schema, selection } = editor.state;
+      editor.view.dispatch(tr.insert(selection.from, schema.text(text)).setMeta('addToHistory', false));
     },
     // Replaces the `count` characters before the caret with a note link (the [[ picker).
     insertWikiLink(target, count) {

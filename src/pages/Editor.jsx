@@ -108,6 +108,7 @@ import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
 import { keepKeys } from './note/keepKeys';
+import { endSpacesLeftOut, withEndSpaces } from './note/endSpaces';
 import { useSourceEdit } from './note/sourceEdit';
 import { takesFiles } from '../editor/clipboard/takesFiles';
 import { useLatest, useWindowListener } from '../useLatest';
@@ -235,13 +236,19 @@ export default function Editor() {
     },
     [latest, richOn, setTextMode],
   );
-  const switchSource = () => {
+  // The caret in the rich editor as another one takes over, along with the space typed just before it (see endSpaces.js).
+  const leaveRich = () => {
     const rd = richEd();
+    const sel = rd.selection();
+    const [text, at] = (sel && withEndSpaces(latest.current.content, sel[0], rd.textBefore())) || [];
+    if (!at) return sel;
+    change({ content: text });
+    return [at, at];
+  };
+  const switchSource = () => {
     const el = textRef.current;
-    carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    carry.current = richEd() ? leaveRich() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
     doc.catchUp();
-    // (The rich editor doesn't write a space at the end of a line: it goes along, for the next word.)
-    if (rd?.textBefore().endsWith(' ') && latest.current.content[carry.current[0] - 1] !== ' ') typedAhead.current = () => ' ';
     setSuggest(null);
     setTrouble(null);
     setFlipped((f) => !f);
@@ -347,8 +354,8 @@ export default function Editor() {
       carry.current = null;
       const r = richRef.current;
       r?.select(sel[0], sel[1]);
-      // (Nor does it read one: it is put in again. That changes nothing in the note.)
-      if (!typedAhead.current && sel[0] === sel[1] && latest.current.content[sel[0] - 1] === ' ' && r?.selection()?.[0] === sel[0] - 1) r.insertText(' ', { history: false });
+      const space = !typedAhead.current && sel[0] === sel[1] && r && endSpacesLeftOut(latest.current.content, sel[0], r.textBefore());
+      if (space) r.putSpaces(space);
       goOn((typed) => r?.insertText(typed));
       return;
     }
@@ -890,7 +897,7 @@ export default function Editor() {
         if (!latest.current.content.trim()) change({ content: '- [ ] ' });
         else if (!textMode || !isChecklist(latest.current.content)) linePrefix('- [ ] ');
         const now = latest.current.content;
-        if (isChecklist(now)) openChecklist(richEd()?.selection() || (el && [now.length - left, now.length - left]));
+        if (isChecklist(now)) openChecklist(richEd() ? leaveRich() : (el && [now.length - left, now.length - left]));
       },
     },
     ...(rich
