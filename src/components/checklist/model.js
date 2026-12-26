@@ -6,12 +6,14 @@
 //     before  blank lines above it
 //     head    what the line has before its words, "  - [x] " (indent and checked are read from it)
 //     text    its words, as Markdown
-//     due     a date at the very end of the line, as written: " 📅 2026-12-26"
+//     due     a date at the very end of the line, as written: " 📅 2026-12-26". (Of two dates the first one counts, as on
+//             the Tasks page: then both stay in the words.)
 //     took    the sub-items that were ticked along with it, so that unticking it frees just those
 //
 // An item that wasn't touched is written back letter by letter as it was read. Ticking an item only changes its box: with
 // "ticked items to the bottom" on, it moves on screen (see shown), not in the text. So unticking puts it back where it
 // was, and nobody typing in the same list finds a line gone from under their caret.
+import { parseDue, putDue } from '../../due';
 import { pieces } from '../../merge';
 import { TASK } from '../checklist';
 
@@ -36,12 +38,14 @@ const apart = (text, due) => (text && /^\S/.test(due) ? ` ${due}` : due);
 
 function split(words) {
   const m = DUE.exec(words);
-  const text = m ? words.slice(0, m.index).trimEnd() : words;
+  const text = m && !parseDue(words.slice(0, m.index)).due ? words.slice(0, m.index).trimEnd() : words;
   return [text, words.slice(text.length)];
 }
 
-/** The date of an item (2026-12-26), or null. */
-export const dateOf = (item) => /\d{4}-\d{2}-\d{2}/.exec(item.due)?.[0] || null;
+/** The date of an item (2026-12-26), at its end or in its words, or null. */
+export const dateOf = (item) => parseDue(wordsOf(item)).due;
+/** The one that stands beside its words. */
+export const dateBeside = (item) => parseDue(item.due).due;
 
 /** Reads a checklist. was: the items there were until now; the ones that are still there keep their keys (and with them
  *  their row on screen, the caret in it, and how they slide). typing: the key of the item the caret is in. */
@@ -187,6 +191,7 @@ export function setDate(list, key, date) {
   const i = at(list.items, key);
   const item = list.items[i];
   if (!item || dateOf(item) === date) return list;
+  if (parseDue(item.text).due) return swap(list, i, { ...item, text: putDue(item.text, date) });
   const head = date && item.head.endsWith(']') ? `${item.head} ` : item.head;
   return swap(list, i, { ...item, head, due: date ? apart(item.text, `📅 ${date}`) : '' });
 }
@@ -195,9 +200,9 @@ export function setDate(list, key, date) {
 export function settle(list, key) {
   const i = at(list.items, key);
   const item = list.items[i];
-  if (!item || item.due) return list;
-  const [text, due] = split(item.text);
-  return due ? swap(list, i, { ...item, text, due }) : list;
+  if (!item) return list;
+  const [text, due] = split(wordsOf(item));
+  return text === item.text ? list : swap(list, i, { ...item, text, due });
 }
 
 /**

@@ -6,11 +6,22 @@ import { t } from './i18n';
 
 const DUE = /(?:📅\s*|\bdue:\s*)(\d{4}-\d{2}-\d{2})\b/;
 
-/** { due: "2026-12-12" or null, text: without the date } */
+/** { due: "2026-12-12" or null, text: without the date }. The first date in the text is the one that counts. */
 export function parseDue(text) {
   const m = DUE.exec(text);
+  if (!m) return { due: null, text: text.trim() };
+  let [before, after] = [text.slice(0, m.index), text.slice(m.index + m[0].length)];
+  const marks = /[*_~`]{1,3}$/.exec(before)?.[0]; // (of a date in bold no marks stay behind)
+  if (marks && after.startsWith(marks)) [before, after] = [before.slice(0, -marks.length), after.slice(marks.length)];
   // (the spaces before the date aren't in the pattern: looking for them in a long run of spaces takes minutes)
-  return m ? { due: m[1], text: (text.slice(0, m.index).trimEnd() + text.slice(m.index + m[0].length)).trim() } : { due: null, text: text.trim() };
+  return { due: m[1], text: (before.trimEnd() + after).trim() };
+}
+
+/** The text of a task with another due date, where its date stands or else at the end; null takes the date out. */
+export function putDue(text, due) {
+  const was = parseDue(text);
+  if (was.due && due) return text.replace(DUE, `📅 ${due}`);
+  return due ? `${was.text} 📅 ${due}`.trim() : was.text;
 }
 
 const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

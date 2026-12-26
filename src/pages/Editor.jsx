@@ -648,6 +648,7 @@ export default function Editor() {
   const leaveChecklist = () => {
     const sel = listRef.current?.selection();
     if (sel) carry.current = [sel.start, sel.end];
+    else if (document.activeElement !== document.body) carry.current = [0, 0]; // pressed with the keyboard, which goes on in the text
     doc.catchUp();
     setTextMode(true);
   };
@@ -852,11 +853,11 @@ export default function Editor() {
       icon: <CheckBoxOutlined />,
       run: () => {
         const el = textRef.current;
-        const left = el && [el.selectionStart, el.selectionEnd].map((at) => latest.current.content.length - at); // to the end
+        const left = el && latest.current.content.length - el.selectionEnd; // from the caret to the end, which stays as it is
         if (!latest.current.content.trim()) change({ content: '- [ ] ' });
         else if (!textMode || !isChecklist(latest.current.content)) linePrefix('- [ ] ');
         const now = latest.current.content;
-        if (isChecklist(now)) openChecklist(richEd()?.selection() || left?.map((n) => now.length - n));
+        if (isChecklist(now)) openChecklist(richEd()?.selection() || (el && [now.length - left, now.length - left]));
       },
     },
     ...(rich

@@ -122,7 +122,10 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
   // Opens the field of an item and puts the caret there. still: without scrolling to it.
   const put = (key, start, end = start, still = false) => {
     caret.current = { key, start, end, still };
-    flushSync(() => setField((f) => (f?.key === key ? f : { key, also: f?.key })));
+    flushSync(() => {
+      if (!rowOf(key)) setShowTicked(true); // it is folded away
+      setField((f) => (f?.key === key ? f : { key, also: f?.key }));
+    });
     placeCaret();
   };
 
@@ -146,7 +149,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
    *  (or true, when words were put in some other way). */
   const commit = (next, to, typing) => {
     const was = now.current;
-    if (next !== was) (past.current ||= new History()).add(was, next, typing, typing ? undefined : caretNow());
+    if (next !== was) (past.current ||= new History()).add(was, next, typing, typing ? undefined : caretNow(), to && { key: to.key, start: to.at, end: to.at });
     // A field that goes away with the caret in it would close a phone's keyboard: the caret leaves it first.
     if (to && was.items.some((i) => i.key === to.key) && keyOf(document.activeElement) !== to.key) put(to.key, to.at);
     now.current = next;
@@ -216,12 +219,14 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     flushSync(() => setList(next));
     send();
     if (mine && step.caret && itemOf(step.caret.key)) return void put(step.caret.key, step.caret.start, step.caret.end);
-    // To what changed. When that is where an item stands or its box, a caret in it has its place already.
+    // To what changed. When that is where an item stands or its box, a caret in it has its place already (and is put there
+    // again when its row went elsewhere on the page).
     const at = changeEnd(write(was), write(next));
     const i = itemAt(next, at);
     const { key, text } = next.items[i];
     if (!mine) rowOf(key)?.scrollIntoView({ block: 'nearest' });
     else if (key !== mine.key || text !== was.items.find((item) => item.key === key).text) put(key, at < starts(next)[i] ? text.length : at - starts(next)[i]);
+    else if (!typingIn()) put(key, mine.start, mine.end);
   };
 
   const select = (start, end = start) => {
@@ -282,16 +287,21 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
 
   // ---- What happens in the rows ----
 
-  // on: with the keyboard ('box': the focus is on the box, 'field': in the words), it goes on to the next item when this one
-  // moves to the other part of the list.
-  const ticks = (key, checked, on) => {
+  // onBox: with the keyboard, the focus being on the box. When the item moves to the other part of the list, the focus or
+  // the caret in it (and with that a phone's keyboard) goes on to the next one.
+  const ticks = (key, checked, onBox) => {
+    const mine = caretNow();
     const part = rowOf(key).parentElement;
     const n = [...part.children].indexOf(rowOf(key));
     commit(tick(now.current, key, checked));
-    if (!on || rowOf(key)?.parentElement === part) return;
-    const next = (part.isConnected && part.children[Math.min(n, part.children.length - 1)]) || rowOf(key);
-    if (on === 'field' && next) put(next.dataset.item);
-    else next?.querySelector('input').focus();
+    if (onBox ? rowOf(key)?.contains(document.activeElement) : !mine || typingIn()) return;
+    const same = rowOf(mine ? mine.key : key);
+    const stays = same?.parentElement === part;
+    const to = stays ? same : (part.isConnected && part.children[Math.min(n, part.children.length - 1)]) || same;
+    if (!to) box.current.querySelector('.cl-add').focus(); // (all done, and folded away)
+    else if (!mine) to.querySelector('input').focus();
+    else if (stays) put(mine.key, mine.start, mine.end, true);
+    else put(to.dataset.item, undefined, undefined, true);
   };
 
   const typed = (key, el, kind) => {
@@ -329,7 +339,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     let done = true;
     if (e.key === 'Tab' && passing.current) return;
     if (isEnter(e) && !modified) commitTo(enter(now.current, key, start, end));
-    else if (isEnter(e) && !e.altKey) ticks(key, !item.checked, 'field');
+    else if (isEnter(e) && !e.altKey) ticks(key, !item.checked);
     else if (e.key === 'Tab' && !modified) moveMine(e.shiftKey ? 'out' : 'in');
     else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) moveMine(e.key === 'ArrowUp' ? 'up' : 'down');
     else if (e.key === 'Backspace' && first && above && (blank(item) || above.checked === item.checked)) commitTo(join(now.current, key, above.key));
@@ -356,7 +366,16 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     undo(e.shiftKey || k === 'y');
   });
 
-  const pickDue = (key, near) => pickDate(dateOf(itemOf(key)), (d) => itemOf(key) && commit(setDate(now.current, key, d)), near);
+  const pickDue = (key, near) => {
+    const back = caretNow();
+    const picked = (d) => {
+      if (!itemOf(key)) return;
+      commit(setDate(now.current, key, d));
+      if (back && itemOf(back.key)) put(back.key, back.start, back.end, true);
+      else if (!near.isConnected) rowOf(key)?.querySelector('button').focus(); // (the chip of a date that was cleared)
+    };
+    pickDate(dateOf(itemOf(key)), picked, near);
+  };
   const openMenu = (key, el) => {
     const back = caretNow();
     const can = Object.fromEntries(Object.entries(moves).map(([name, change]) => [name, change(key) !== now.current]));
@@ -456,7 +475,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
       onKeyDown={onKeyDown}
       onChange={(e) => {
         const key = keyOf(e.target);
-        if (e.target.type === 'checkbox') ticks(key, e.target.checked, e.target.matches(':focus-visible') && 'box');
+        if (e.target.type === 'checkbox') ticks(key, e.target.checked, e.target.matches(':focus-visible'));
         else if (e.target.tagName === 'TEXTAREA') typed(key, e.target, e.nativeEvent.inputType);
       }}
       onPaste={(e) => {

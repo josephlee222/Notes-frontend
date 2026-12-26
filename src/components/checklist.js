@@ -1,8 +1,8 @@
 // Notes that are only a checklist ("- [ ] item" lines), and mapping between source lines and items. What the checklist
 // editor does with them is in checklist/model.js.
 
-/** A line of a checklist: what stands before the words, its indent, its box, and the words. */
-export const TASK = /^((\s*)[-*+]\s+\[( |x|X)\]\s?)(.*)$/;
+/** A line of a checklist: what stands before the words, its indent, its box, and the words. ("- [x](address)" is a link.) */
+export const TASK = /^((\s*)[-*+]\s+\[( |x|X)\](?![([])\s?)(.*)$/;
 
 // A note is edited as a checklist when every non-empty line is a checklist item.
 export function isChecklist(content) {

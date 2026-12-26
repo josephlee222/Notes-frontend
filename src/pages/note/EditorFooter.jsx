@@ -158,9 +158,11 @@ function Tool({ label, keys, icon, run, on, disabled, pressed, expanded, classNa
           aria-label={label}
           aria-pressed={pressed}
           aria-expanded={expanded}
-          disabled={disabled}
-          onClick={run}
-          sx={on ? { color: 'primary.main', bgcolor: alpha(palette.primary.main, 0.12), '&:hover': { bgcolor: alpha(palette.primary.main, 0.18) } } : undefined}
+          // (Not `disabled`: a greyed button would lose the focus, as Undo does when it has taken back everything.)
+          aria-disabled={disabled || undefined}
+          disableRipple={disabled}
+          onClick={disabled ? undefined : run}
+          sx={disabled ? { color: 'action.disabled', cursor: 'default', '&:hover': { bgcolor: 'transparent' } } : on ? { color: 'primary.main', bgcolor: alpha(palette.primary.main, 0.12), '&:hover': { bgcolor: alpha(palette.primary.main, 0.18) } } : undefined}
         >
           {icon}
         </IconButton>

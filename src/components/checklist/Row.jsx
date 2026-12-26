@@ -5,7 +5,7 @@ import { DueChip } from '../DueChip';
 import GrowTextarea from '../GrowTextarea';
 import InlineMarkdown from '../InlineMarkdown';
 import { CursorLayer } from '../MarkdownField';
-import { DEEPEST, dateOf } from './model';
+import { DEEPEST, dateBeside } from './model';
 
 const icon = (d) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -27,7 +27,7 @@ const heard = () => {};
  */
 export default memo(function Row({ item, level, field, flash, cursors, start, readOnly, onNote }) {
   const { text, checked } = item;
-  const date = dateOf(item);
+  const date = dateBeside(item);
   const name = plainText(text) || t('Empty item');
   return (
     <div
