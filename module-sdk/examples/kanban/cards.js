@@ -25,7 +25,7 @@ function dateChip(card, done) {
 function fill(node, key, make) {
   if (node.key === key) return;
   node.key = key;
-  const kids = [make()].flat().filter(Boolean);
+  const kids = [make()].flat(2).filter(Boolean);
   node.replaceChildren(...kids);
   node.hidden = !kids.length;
 }
@@ -49,6 +49,8 @@ export function updateCard(node, card, column) {
   node.dataset.color = card.color || '';
   node.classList.toggle('saving', !!card.saving);
   node.classList.toggle('fixed', !canEdit(card));
+  node.classList.toggle('failed', !!card.failed);
+  node.lastChild.hidden = !!card.temp; // the menu: nothing to do with it yet
   node.setAttribute('aria-label', title);
 
   fill(parts.cover, card.image || '', () => card.image && h('img', { src: card.image, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer', onerror: (e) => (e.target.parentNode.hidden = true) }));
@@ -67,7 +69,8 @@ export function updateCard(node, card, column) {
 
   const date = dateChip(card, column?.done);
   const { tasks } = card;
-  fill(parts.meta, JSON.stringify([date, tasks, open, card.shared, card.permission]), () => [
+  fill(parts.meta, JSON.stringify([date, tasks, open, card.shared, card.permission, card.failed]), () => [
+    card.failed && [h('span', { class: 'chip late' }, t('Not saved')), h('button', { type: 'button', class: 'chip', 'data-do': 'retry' }, t('Try again')), h('button', { type: 'button', class: 'chip', 'data-do': 'discard' }, t('Remove'))],
     date &&
       (state.reminders && canEdit(card)
         ? h('button', { type: 'button', class: `chip date${date.late ? ' late' : ''}`, 'data-do': 'date', title: date.title, 'aria-label': `${date.title}${date.late ? `, ${t('Overdue')}` : ''}` }, icon(date.icon), date.text)
@@ -109,7 +112,8 @@ function titleBox(card) {
     node?.focus();
   };
   onKeys(area, { enter: () => leave(true), escape: () => leave(false) });
-  area.addEventListener('blur', () => finish(true));
+  // (Chromium blurs a field whose card moves on the board, too; app.js gives it the focus back.)
+  area.addEventListener('blur', () => setTimeout(() => document.activeElement !== area && finish(true)));
   requestAnimationFrame(() => (area.focus(), area.select()));
   return area;
 }
@@ -153,7 +157,7 @@ function updateList(node, card, open) {
     rows[i].style.setProperty('--depth', item.depth);
     check.checked = item.done;
     check.disabled = !canWrite(card);
-    const words = plain(item.text);
+    const words = plain(item.text.slice(0, 1000));
     if (text.textContent !== words) text.textContent = words;
     due.hidden = !item.due;
     due.textContent = item.due ? dayText(item.due) : '';

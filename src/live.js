@@ -20,6 +20,7 @@ export function loadYjs() {
 import { api } from './api';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
+import { applyDiff } from './editor/difference';
 
 const REMOTE = 'remote';
 const sessions = new Map(); // note id -> open LiveSession
@@ -38,22 +39,6 @@ const b64 = (u8) => {
   return btoa(s);
 };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
-// Change ytext from `from` to `to` with one delete and one insert.
-export function applyDiff(ytext, from, to) {
-  if (from === to) return;
-  const n = Math.min(from.length, to.length);
-  let p = 0;
-  while (p < n && from.charCodeAt(p) === to.charCodeAt(p)) p++;
-  let s = 0;
-  while (s < n - p && from.charCodeAt(from.length - 1 - s) === to.charCodeAt(to.length - 1 - s)) s++;
-  // Don't split a surrogate pair.
-  if (p > 0 && /[\uD800-\uDBFF]/.test(from[p - 1])) p--;
-  const del = from.length - s - p;
-  if (del > 0) ytext.delete(p, del);
-  const ins = to.slice(p, to.length - s);
-  if (ins) ytext.insert(p, ins);
-}
 
 export class LiveSession {
   /**

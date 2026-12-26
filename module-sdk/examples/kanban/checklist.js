@@ -1,5 +1,5 @@
 // The checklist items in a note's text ("- [ ] Book a room 📅 2026-12-30"), read and changed the way the app does.
-const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)\[( |x|X)\](\s+|$)(.*)$/;
+const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)\[( |x|X)\](\s+|$)(.*?)\r?$/;
 const FENCE = /^\s*(?:>\s*)*(```|~~~)/;
 const DUE = /\s*(?:📅\s*|\bdue:\s*)(\d{4}-\d{2}-\d{2})\b/;
 
@@ -34,6 +34,24 @@ export function tick(content, item, done) {
   return lines.join('\n');
 }
 
+const QUOTE = /^(?:\s*>)*/;
+const indent = (line) => /^\s*/.exec(line.replace(QUOTE, '').replace(/\t/g, '    '))[0].length;
+const blank = (line) => !line.replace(QUOTE, '').trim();
+const starts = /^\s*(?:>|#{1,6}\s|(?:[-*+]|\d+[.)])\s|```|~~~|(?:[-*_]\s*){3,}$)/; // what isn't the end of a paragraph
+
+/** The line after a list item with all that belongs to it: wrapped text, and what is indented under it. */
+function endOf(lines, line) {
+  const depth = indent(lines[line]);
+  let end = line + 1;
+  while (end < lines.length && !blank(lines[end]) && (indent(lines[end]) > depth || !starts.test(lines[end]))) end++;
+  for (let i = end; i < lines.length; i++) {
+    if (blank(lines[i])) continue;
+    if (indent(lines[i]) <= depth) break;
+    end = i + 1;
+  }
+  return end;
+}
+
 /** The text with a new item after the last one, or at the end when there is none yet. */
 export function append(content, text) {
   const item = `[ ] ${text.replace(/\s+/g, ' ').trim()}`;
@@ -42,7 +60,7 @@ export function append(content, text) {
     const lines = content.split('\n');
     const m = ITEM.exec(last.raw);
     const n = parseInt(m[2], 10);
-    lines.splice(last.line + 1, 0, `${m[1]}${Number.isNaN(n) ? m[2] : n + 1 + m[2].slice(-1)} ${item}`);
+    lines.splice(endOf(lines, last.line), 0, `${m[1]}${Number.isNaN(n) ? m[2] : n + 1 + m[2].slice(-1)} ${item}`);
     return lines.join('\n');
   }
   const body = (content || '').trimEnd();

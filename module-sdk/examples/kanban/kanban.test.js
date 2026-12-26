@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { arrange, boardOf, checkBoards, cleanName, columnOf, dateOf, insertAt, isLate, makeBoard, matches, moveLabels, otherLabels, sorted, strayColumns, withLabels } from './board.js';
+import { arrange, boardOf, checkBoards, cleanName, columnOf, dateOf, insertAt, isLate, makeBoard, matches, moveLabels, otherLabels, restoreLabels, sorted, splitCard, strayColumns, withLabels } from './board.js';
 import { append, itemsIn, tick } from './checklist.js';
-import { addCard, moveCard, parse, setDone, setText } from './lanes.js';
+import { dayText } from './i18n.js';
+import { addCard, lineNow, moveCard, parse, setDone, setText, setTextOf } from './lanes.js';
 
 const board = { id: 'b', name: 'Work', columns: [{ id: 't', name: 'To do' }, { id: 'd', name: 'Doing' }, { id: 'x', name: 'Done', done: true }] };
 const note = (id, tags, more) => ({ id, tags, title: id, excerpt: '', ...more });
@@ -23,13 +24,41 @@ describe('boards', () => {
   it('moves notes by their column labels only', () => {
     const tags = ['Work/To do', 'work/doing/now', 'Work', 'Work/Clients', 'Home'];
     const move = moveLabels(board, [{ tags }], board.columns[2]);
-    expect(move).toEqual({ add_labels: ['Work/Done'], remove_labels: ['Work/To do', 'work/doing/now'] });
+    expect(move).toEqual({ add_labels: ['Work/Done'], remove_labels: ['Work/To do', 'work/doing/now', 'Work/Doing'] });
     expect(withLabels(tags, move)).toEqual(['Work', 'Work/Clients', 'Home', 'Work/Done']);
-    expect(moveLabels(board, [{ tags }], null)).toEqual({ add_labels: [], remove_labels: ['Work/To do', 'work/doing/now'] });
+    expect(moveLabels(board, [{ tags }], null)).toEqual({ add_labels: [], remove_labels: ['Work/To do', 'work/doing/now', 'Work/Doing', 'Work/Done'] });
     // Already there, in another case: nothing is doubled.
     const there = moveLabels(board, [{ tags: ['WORK/done'] }], board.columns[2]);
     expect(withLabels(['WORK/done'], there)).toEqual(['WORK/done']);
     expect(otherLabels(board, tags)).toEqual(['Home']);
+  });
+
+  it('takes a move back, whatever happened since', () => {
+    const now = (tags, move) => withLabels(tags, move);
+    // Moved on to Done meanwhile.
+    expect(now(['Home', 'Work/Done'], restoreLabels([board], [{ tags: ['Home', 'Work/To do'] }], [{ tags: ['Home', 'Work/Done'] }]))).toEqual(['Home', 'Work/To do']);
+    // It was on the other board already: it stays there.
+    const later = { ...board, id: 'l', name: 'Later' };
+    expect(now(['Later/Doing'], restoreLabels([board, later], [{ tags: ['Work/To do', 'Later/Done'] }], [{ tags: ['Later/Doing'] }]))).toEqual(['Work/To do', 'Later/Done']);
+    // Labels deeper down come back when all of them had the same, else the column's own.
+    expect(restoreLabels([board], [{ tags: ['Work/Doing/Now'] }], [{ tags: [] }]).add_labels).toEqual(['Work/Doing/Now']);
+    expect(restoreLabels([board], [{ tags: ['Work/Doing/Now'] }, { tags: ['Work/Doing'] }], [{ tags: [] }]).add_labels).toEqual(['Work/Doing']);
+  });
+
+  it('keeps every word typed for a card', () => {
+    expect(splitCard(' Buy milk \n\n2 litres\n')).toEqual({ title: 'Buy milk', content: '2 litres' });
+    const long = 'word '.repeat(60).trim();
+    const { title, content } = splitCard(`${long}\nmore`);
+    expect(content).toBe(`${long}\nmore`);
+    expect(title.length).toBeLessThanOrEqual(121);
+    expect(title.endsWith('word…')).toBe(true);
+    expect(splitCard('😀'.repeat(150)).title.isWellFormed()).toBe(true);
+  });
+
+  it('writes days, and leaves ones that don’t exist', () => {
+    const now = new Date(2026, 5, 10, 12);
+    expect(dayText('2026-06-10', now)).toBe('Today');
+    for (const odd of ['2026-13-01', '2026-06-31', '0000-00-00']) expect(dayText(odd, now)).toBe(odd);
   });
 
   it('notices labels under the board without a column', () => {
@@ -115,8 +144,24 @@ describe('checklists', () => {
   it('adds items like the ones there', () => {
     expect(append('', 'a')).toBe('- [ ] a\n');
     expect(append('Text\n', ' a \n b ')).toBe('Text\n\n- [ ] a b\n');
-    expect(append('* [x] a\nEnd', 'b')).toBe('* [x] a\n* [ ] b\nEnd');
+    expect(append('* [x] a\n\nEnd', 'b')).toBe('* [x] a\n* [ ] b\n\nEnd');
     expect(append('1. [ ] a', 'b')).toBe('1. [ ] a\n2. [ ] b');
+  });
+  it('adds items after all that belongs to the last one', () => {
+    const under = (more, after = '') => expect(append(`- [ ] cake\n${more}${after}`, 'candles')).toBe(`- [ ] cake\n${more}\n- [ ] candles${after}`);
+    under('  - chocolate, for 12\n  - pick up at 10');
+    under('  - chocolate', '\n\nThe end');
+    under('wrapped text', '\n\nThe end');
+    under('  wrapped text', '\n# Next');
+    under('\n  A second paragraph\n\n      code\n\n      more', '\n\nThe end');
+    expect(append('> - [ ] a\n>   - b\n\nc', 'x')).toBe('> - [ ] a\n>   - b\n> - [ ] x\n\nc');
+    expect(append('- [ ] a\n- b\n  - c', 'x')).toBe('- [ ] a\n- [ ] x\n- b\n  - c');
+  });
+  it('reads Windows line ends', () => {
+    const windows = '- [ ] one\r\n- [x] two 📅 2026-12-30\r\n';
+    const items = itemsIn(windows);
+    expect(items.map((i) => [i.text, i.done, i.due])).toEqual([['one', false, null], ['two', true, '2026-12-30']]);
+    expect(tick(windows, items[0], true)).toBe('- [x] one\r\n- [x] two 📅 2026-12-30\r\n');
   });
 });
 
@@ -147,6 +192,21 @@ describe('boards in a code block', () => {
     expect(setText(code, 6, ' ')).toBe('To do\n- Plan 📅 2026-12-30\n- [ ] Book\n\n# Doing:\nDone');
     expect(addCard(code, 1, 'New')).toBe('To do\n- Plan 📅 2026-12-30\n- [ ] Book\n\n# Doing:\n- [ ] New\nDone\n- [x] Send');
     expect(addCard('A\nB', 0, 'x')).toBe('A\n- x\nB');
+    expect(addCard('A\nB', 5, 'x')).toBe('A\nB\n- x');
+    expect(addCard('', 0, 'x')).toBe('- x');
+  });
+  it('finds a card again after someone else changed the block', () => {
+    const was = { raw: '- [ ] Book', line: 2, body: 'Book' };
+    expect(lineNow('x\n- a\n- b\n- a', '- a', 3)).toBe(3);
+    expect(lineNow('x', '- a', 0)).toBe(-1);
+    expect(setTextOf(`- New\n${code}`, was, 0, 'Book a room').split('\n')[3]).toBe('- [ ] Book a room');
+    expect(setTextOf(code.replace('- [ ] Book', '- [x] Book'), was, 0, 'Book a room').split('\n')[2]).toBe('- [x] Book a room'); // ticked meanwhile
+    expect(setTextOf('To do\nDone', was, 1, 'Book a room')).toBe('To do\nDone\n- Book a room'); // removed meanwhile
+    expect(setTextOf('To do\nDone', was, 1, '')).toBe('To do\nDone');
+  });
+  it('reads Windows line ends', () => {
+    expect(parse('To do\r\n- a\r\n- [ ] b\r\nDone').map((l) => [l.name, ...l.cards.map((c) => c.text)])).toEqual([['To do', 'a', 'b'], ['Done']]);
+    expect(setText('A\r\n- a\r\n- b', 1, 'c')).toBe('A\r\n- c\n- b');
   });
 });
 

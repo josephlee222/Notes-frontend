@@ -5,7 +5,7 @@ import { useContentModules } from '../../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
 import { t } from '../../i18n';
 import { closeHistory } from '@tiptap/pm/history';
-import { difference } from '../difference';
+import { differences } from '../difference';
 
 const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
 
@@ -58,9 +58,11 @@ function PlainBlockView({ node, editor }) {
 function setCode(editor, pos, next, was) {
   const node = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
   if (!editor.isEditable || !node || node.textContent !== was) throw Object.assign(new Error('The block changed meanwhile'), { code: editor.isEditable ? 'conflict' : 'read_only' });
-  const [from, to, text] = difference(was, next);
-  if (from === to && !text) return;
-  editor.view.dispatch(closeHistory(editor.state.tr.insertText(text, pos + 1 + from, pos + 1 + to)));
+  const steps = differences(was, next);
+  if (!steps.length) return;
+  const { tr } = editor.state;
+  for (const [from, to, text] of steps.reverse()) tr.insertText(text, pos + 1 + from, pos + 1 + to);
+  editor.view.dispatch(closeHistory(tr));
 }
 
 // The code shows, with the drawing under it, while the caret is in it: the Edit button puts it there, and

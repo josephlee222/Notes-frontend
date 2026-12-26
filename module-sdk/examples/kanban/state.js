@@ -13,6 +13,7 @@ export const state = {
   view: { board: null, folded: {} },
   cards: new Map(), // note id -> the note as notes.list gives it, with `saving` while a change is on its way
   lists: {}, // column id -> [note ids], in order
+  drafts: new Map(), // new cards the server doesn't have yet, by the id they have here till then (actions.js)
   hidden: 0, // cards past what is fetched
   loaded: false,
   reminders: true, // the app's Reminders feature is on
@@ -29,43 +30,83 @@ export const drawWith = (fn) => (draw = fn);
 export const render = (options) => draw(options);
 
 export const isFiltering = () => !!(state.filter.text.trim() || state.filter.labels.size || state.filter.date);
-export const isShown = (id) => !isFiltering() || id === state.adding?.last || matches(state.cards.get(id), state.board, state.filter);
+export const isShown = (id) => !isFiltering() || id === state.adding?.last || state.drafts.has(id) || matches(state.cards.get(id), state.board, state.filter);
 export const isFolded = (column) => (state.view.folded[state.board.id] || []).includes(column.id);
 export const canEdit = (card) => !card.locked && !card.temp;
 
 // ---- Saving ----------------------------------------------------------------------------------------------------------
 
 let busy = 0; // changes on their way: loading waits for them
-let last = Promise.resolve();
 let changes = 0; // goes up with every change here, so a load that started before one is thrown away
-const orders = new Map(); // board id -> { board, lists }: an order that has yet to be saved
+const tails = new Map(); // note id -> when the last change to it is over
+let everything = Promise.resolve(); // when the last change to boards and labels is over
+const orders = new Map(); // board id -> { board, lists }: an order that has yet to be sent
 
 /** Something changed here. */
 export const touched = () => changes++;
 
-/** Run a change after the ones before it, so they reach the server in the order they were made. */
-export function enqueue(job) {
+/**
+ * Run a change after the ones before it that are about the same notes, so those reach the server in the order they were
+ * made; others don't wait for each other, as leaving the page drops what isn't sent yet. Without `ids` it is about
+ * everything (boards and labels): it waits for all before it, and all after it wait.
+ */
+export function enqueue(job, ids) {
   busy++;
-  const run = last.then(job).finally(() => {
-    busy--;
-    if (!busy) settle();
-  });
-  last = run.catch(() => {});
+  const run = Promise.all([everything, ...(ids ? ids.map((id) => tails.get(id)) : tails.values())])
+    .then(job)
+    .finally(() => {
+      busy--;
+      if (!busy && stale) refresh();
+    });
+  const over = run.catch(() => {});
+  if (ids) {
+    ids.forEach((id) => tails.set(id, over));
+    over.then(() => ids.forEach((id) => tails.get(id) === over && tails.delete(id)));
+  } else {
+    everything = over;
+    tails.clear();
+  }
   return run;
 }
-function settle() {
-  if (orders.size) {
-    const all = [...orders.values()];
-    orders.clear();
-    enqueue(() => Promise.all(all.map((o) => saveOrder(o.board, o.lists)))).catch(() => snack(t("Couldn't keep the order of the cards."), { quiet: true }));
-  } else if (stale) refresh();
+
+/** When nothing is on its way any more, or after a while. */
+export async function saved(most = 8000) {
+  const end = Date.now() + most;
+  while (busy && Date.now() < end) {
+    await Promise.race([Promise.all([everything, ...tails.values()]), new Promise((r) => setTimeout(r, end - Date.now()))]);
+    await new Promise((r) => setTimeout(r)); // (what follows from a change starts now)
+  }
 }
-/** Keep the order of the cards, once the changes on their way are saved. */
-export function keepOrder() {
+
+function sendOrder(board, lists) {
   touched();
-  const lists = Object.entries(state.lists).map(([c, ids]) => [c, ids.filter((id) => !state.cards.get(id)?.temp)]);
-  orders.set(state.board.id, { board: state.board, lists: Object.fromEntries(lists) });
-  if (!busy) settle();
+  const known = Object.entries(lists).map(([c, ids]) => [c, ids.filter((id) => !state.drafts.has(id))]);
+  const waiting = orders.has(board.id);
+  orders.set(board.id, { board, lists: Object.fromEntries(known) });
+  if (waiting) return; // goes along with the one that hasn't left yet
+  enqueue(() => {
+    const now = orders.get(board.id);
+    orders.delete(board.id);
+    return saveOrder(now.board, now.lists);
+  }, [`order/${board.id}`]).catch(() => snack(t("Couldn't keep the order of the cards."), { quiet: true }));
+}
+/** Keep the order of the cards. */
+export function keepOrder() {
+  // (Before the board is there, its order isn't known: saving what shows would wipe it.)
+  if (state.loaded) sendOrder(state.board, state.lists);
+  else touched();
+}
+/** Change the order of cards on a board that may not be the one shown any more. edit(lists) changes them in place. */
+export function reorder(board, edit) {
+  if (board.id === state.board.id) {
+    edit(state.lists);
+    keepOrder();
+    return;
+  }
+  const was = seen.get(board.id);
+  if (!was) return;
+  edit(was.order);
+  sendOrder(board, was.order);
 }
 let viewSaved = Promise.resolve();
 /** Keep how the page looks for next time. (On its own: loading needn't wait for it, and it may fail quietly.) */
@@ -88,6 +129,11 @@ function show(board, cards, lists, hidden) {
   // it changed.)
   const text = (c) => state.open.has(c.id) && pickText(state.cards.get(c.id));
   Object.assign(state, { board, cards: new Map(cards.map((c) => [c.id, { ...c, ...text(c) }])), lists, hidden, loaded: true });
+  for (const d of state.drafts.values()) {
+    if (d.board !== board.id || !lists[d.column]) continue;
+    state.cards.set(d.card.id, d.card);
+    lists[d.column].push(d.card.id);
+  }
   for (const id of state.open) if (!state.cards.has(id)) state.open.delete(id);
 }
 const pickText = (card) => card?.base && { content: card.content, base: card.base };
@@ -105,7 +151,7 @@ export async function load() {
     if (first) state.view = view;
     const board = boards.find((b) => b.id === (state.board?.id || view.board)) || boards[0];
     if (first) {
-      Object.assign(state, { boards, board });
+      Object.assign(state, { boards, board, lists: arrange(board, [], null) });
       render(); // the columns, while the cards are on their way
     }
     const [order, { cards, total }] = await Promise.all([readOrder(board), readCards(board)]);
@@ -116,7 +162,10 @@ export async function load() {
       return;
     }
     state.boards = boards;
-    show(board, cards, arrange(board, cards, order), Math.max(0, total - MAX_CARDS));
+    // (Cards added while it was loading stay at the end, where they showed.)
+    const added = state.loaded ? [] : Object.values(state.lists).flat().filter((id) => !Object.values(order || {}).flat().includes(id));
+    show(board, cards, arrange(board, cards, { ...order, added }), Math.max(0, total - MAX_CARDS));
+    if (added.some((id) => !state.drafts.has(id))) keepOrder();
     hideSnack(true);
     render();
   } catch (e) {
@@ -145,8 +194,9 @@ function follow() {
 }
 
 export function start() {
-  // Nothing to do for a change the board already shows: its own.
-  notes.onChange((list) => list.some((n) => state.cards.get(n.id)?.updated_at !== n.updated_at) && follow());
+  // Nothing to do for a change the board already shows: its own. (How the person organised someone else's note is no
+  // change of the note, so its updated_at doesn't tell.)
+  notes.onChange((list) => list.some((n) => state.cards.get(n.id)?.updated_at !== n.updated_at || state.cards.get(n.id).shared) && follow());
   addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
   return load();
@@ -156,9 +206,9 @@ export function start() {
 export function openBoard(board) {
   if (board.id === state.board.id) return;
   touched();
-  if (state.loaded) seen.set(state.board.id, { cards: [...state.cards.values()].filter((c) => !c.temp), hidden: state.hidden, order: state.lists });
+  if (state.loaded) seen.set(state.board.id, { cards: [...state.cards.values()].filter((c) => !state.drafts.has(c.id)), hidden: state.hidden, order: state.lists });
   const was = seen.get(board.id);
-  Object.assign(state, { board, cards: new Map(), lists: {}, hidden: 0, loaded: false, open: new Set(), adding: null, renaming: null, filter: { text: '', hits: null, labels: new Set(), date: '' } });
+  Object.assign(state, { board, cards: new Map(), lists: arrange(board, [], null), hidden: 0, loaded: false, open: new Set(), adding: null, renaming: null, filter: { text: '', hits: null, labels: new Set(), date: '' } });
   if (was) show(board, was.cards, arrange(board, was.cards, was.order), was.hidden);
   render({ fresh: true });
   keepView({ board: board.id });

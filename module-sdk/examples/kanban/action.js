@@ -38,7 +38,8 @@ function choose(note, boards, { board, column }) {
 
 connect()
   .then(async ({ context, language }) => {
-    const [note, boards, view] = await Promise.all([notes.get(context.note.id), readBoards(), readView(), speak(language)]);
+    await speak(language); // (a first board gets its names in this language)
+    const [note, boards, view] = await Promise.all([notes.get(context.note.id), readBoards(), readView()]);
     const place = placeOf(boards, note.tags, boards.find((b) => b.id === view.board));
     if (boards.length === 1 && !place.column && place.board.columns.length) await put(note, place.board, place.board.columns[0], true);
     else choose(note, boards, place);

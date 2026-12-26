@@ -114,6 +114,7 @@ function unfold(node, column, folded) {
   }
   head.setAttribute('role', 'button');
   head.tabIndex = 0;
+  if (document.activeElement === node.parts.more) head.focus(); // (it is hidden now)
   head.onclick = () => fold(column, false);
   head.onkeydown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -167,6 +168,9 @@ function newCard({ id }) {
     root.scrollIntoView({ block: 'nearest' });
   };
   onKeys(area, { enter: add, escape: () => end(true) });
+  // A press beside the field leaves the focus in it: Safari on a Mac doesn't give it to a button, so the box would close
+  // before the click.
+  root.addEventListener('mousedown', (e) => e.target !== area && e.preventDefault());
 
   // Notes with this title already? They can be cards, too.
   let timer = 0;

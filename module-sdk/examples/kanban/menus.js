@@ -1,13 +1,12 @@
 // What can be done with a card, a column and a board: the menus and the dialogs they open.
 import * as act from './actions.js';
-import { cleanName, COLORS } from './board.js';
+import { cleanName, COLORS, labelOf } from './board.js';
 import { canWrite, toggleList } from './cards.js';
 import { startAdding } from './columns.js';
 import { h } from './dom.js';
 import { t, timeText, titleOf, tn } from './i18n.js';
-import { ui } from './notes-sdk.js';
-import { canEdit, isFolded, openBoard, render, state } from './state.js';
-import { askName, choices, confirm, dialog, field, openMenu } from './ui.js';
+import { canEdit, isFolded, openBoard, problem, render, state } from './state.js';
+import { askName, choices, confirm, dialog, field, openMenu, snack } from './ui.js';
 
 const COLOR_NAMES = () => ({ red: t('Red'), orange: t('Orange'), amber: t('Amber'), green: t('Green'), teal: t('Teal'), blue: t('Blue'), purple: t('Purple'), pink: t('Pink'), grey: t('Grey') });
 const NOTE_COLORS = ['red', 'amber', 'green', 'teal', 'blue', 'purple', 'grey']; // the ones the app has for notes
@@ -23,7 +22,7 @@ export function cardMenu(id, anchor, point) {
   if (!card || card.temp) return;
   const { board, boards } = state;
   const at = board.columns.find((c) => state.lists[c.id].includes(id));
-  const open = { label: t('Open note'), icon: 'open', onPick: () => ui.openNote(id) };
+  const open = { label: t('Open note'), icon: 'open', onPick: () => act.openNote(id) };
   if (!canEdit(card)) {
     openMenu(anchor, [open, { heading: t('Unlock the note in the app to move or change it.') }], { label: titleOf(card), point });
     return;
@@ -117,9 +116,20 @@ export function columnMenu(id, anchor, point) {
 
 const taken = (column) => state.board.columns.filter((c) => c !== column).map((c) => c.name);
 
+/** Renaming to a label that some notes have already puts the two together; that is asked first. */
+async function mayRename(from, to) {
+  if (from.toLowerCase() === to.toLowerCase()) return from !== to;
+  try {
+    const n = await act.countLabel(to);
+    return !n || (await confirm({ title: t('Use the label “{name}”?', { name: to }), text: tn(n, '{n} note has this label already. It joins the cards here, and that can’t be undone.', '{n} notes have this label already. They join the cards here, and that can’t be undone.'), ok: t('Rename') }));
+  } catch (e) {
+    snack(problem(e, t("Couldn't save that. Try again.")));
+    return false;
+  }
+}
 async function renameColumn(column) {
   const name = await askName({ title: t('Rename the column'), value: column.name, ok: t('Rename'), taken: taken(column), clean: cleanName, hint: t('Its label changes on the notes, too.') });
-  if (name) act.renameColumn(column, name);
+  if (name && (await mayRename(labelOf(state.board, column), labelOf(state.board, { name })))) act.renameColumn(column, name);
 }
 export async function newColumn() {
   const name = await askName({ title: t('New column'), ok: t('Add'), taken: taken(), clean: cleanName });
@@ -201,7 +211,7 @@ async function newBoard() {
 }
 async function renameBoard() {
   const name = await askName({ title: t('Rename the board'), value: state.board.name, ok: t('Rename'), taken: names(state.board), clean: cleanName, hint: t('Its label changes on the notes, too.') });
-  if (name) act.renameBoard(name);
+  if (name && (await mayRename(state.board.name, name))) act.renameBoard(name);
 }
 async function deleteBoard() {
   const { name } = state.board;

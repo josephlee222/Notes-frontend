@@ -5,14 +5,15 @@ import { plain } from './checklist.js';
 import { grow, h, icon, isEnter, isEscape, reduced } from './dom.js';
 import { dragging, sortable } from './drag.js';
 import { dayText, speak, speaksEnglish, t } from './i18n.js';
-import { addCard, moveCard, parse, setDone, setText } from './lanes.js';
+import { addCard, lineNow, moveCard, parse, setDone, setText, setTextOf } from './lanes.js';
 import { measure, slide } from './motion.js';
 import { block, connect, context, onContext, ui } from './notes-sdk.js';
 
 const root = document.getElementById('board');
 let lanes = []; // the nodes of the columns
 let cards = new Map(); // what a card says -> its node, so the ones that stay are known in the next text
-let typing = null; // the card whose text is being typed: { node, raw, line }
+let typing = null; // the card whose text is being typed: { node }
+let drawn = ''; // the text on screen: a card's `line` counts in it
 let first = true;
 
 const editable = () => !!context().editable;
@@ -23,6 +24,7 @@ function draw({ landed } = {}) {
   const still = first || reduced();
   const before = !still && measure(cards.values(), root.querySelectorAll('ul'), landed);
   const parsed = parse(code);
+  drawn = code;
   const next = new Map();
   while (lanes.length > parsed.length) lanes.pop().node.remove();
   parsed.forEach((lane, i) => {
@@ -79,7 +81,7 @@ function update(node, card) {
   check.hidden = card.done == null;
   check.checked = !!card.done;
   check.disabled = !editable();
-  const words = plain(card.text) || card.text;
+  const words = plain(card.text.slice(0, 1000)) || card.text;
   check.setAttribute('aria-label', words);
   text.textContent = words;
   due.hidden = !card.due;
@@ -114,21 +116,15 @@ function edit(node) {
   const area = grow(h('textarea', { rows: 1, 'aria-label': t('Card'), placeholder: t('Empty cards are removed') }));
   area.value = card.body;
   typing = { node };
-  const raw = context().code.split('\n')[card.line];
+  const was = { ...card, raw: context().code.split('\n')[card.line] };
+  const lane = laneOf(node);
   const finish = (save, focus) => {
     if (typing?.node !== node) return;
     typing = null;
     area.remove();
     node.classList.remove('typing');
     if (!save || area.value.trim() === card.body) draw();
-    else {
-      change((code) => {
-        // The text may have changed around it meanwhile: the line is looked for where it is now.
-        const lines = code.split('\n');
-        const at = lines.flatMap((l, i) => (l === raw ? [i] : [])).sort((a, b) => Math.abs(a - card.line) - Math.abs(b - card.line))[0];
-        return at == null ? code : setText(code, at, area.value);
-      });
-    }
+    else change((code) => setTextOf(code, was, lane, area.value)); // (others may have changed the block meanwhile)
     if (focus) (node.isConnected ? node : [...cards.values()].find((n) => n.card.line === card.line))?.focus();
   };
   area.addEventListener('keydown', (e) => {
@@ -153,7 +149,7 @@ function startAdding(i) {
     const text = area.value.trim();
     area.value = '';
     area.dispatchEvent(new Event('input'));
-    if (text) change((code) => (parse(code)[i] ? addCard(code, i, text) : code));
+    if (text) change((code) => addCard(code, i, text));
     return !!text;
   };
   const end = (focus) => {
@@ -171,7 +167,8 @@ function startAdding(i) {
     e.preventDefault();
     e.stopPropagation();
   });
-  area.addEventListener('blur', () => (add(), end()));
+  // (Chromium says so, too, when Escape takes the field away: then what is typed goes.)
+  area.addEventListener('blur', () => lane.adding && (add(), end()));
   lane.add.before(area);
   lane.add.hidden = true;
   area.focus();
@@ -190,8 +187,15 @@ sortable({
   onTap: (node) => edit(node),
   onDrop: (node, { list, at, ...where }) => {
     const landed = { node, ...where };
-    if (list) change((code) => moveCard(code, node.card.line, laneOf(list), at), landed);
-    else draw({ landed });
+    if (!list) return draw({ landed });
+    const to = laneOf(list);
+    const { line } = node.card;
+    change((code) => {
+      if (code === drawn) return moveCard(code, line, to, at);
+      // Someone else changed the block during the drag: the same card and the same column, or nothing.
+      const now = lineNow(code, drawn.split('\n')[line], line);
+      return now >= 0 && parse(code)[to]?.name === parse(drawn)[to].name ? moveCard(code, now, to, at) : code;
+    }, landed);
   },
 });
 // (The editor's own undo knows these changes, too, but it doesn't get keys pressed in here.)
@@ -229,8 +233,9 @@ root.addEventListener('keydown', (e) => {
 });
 
 connect().then(async ({ language }) => {
-  // (Drawn before the language's words are there, so the block opens at its own height.)
+  // (Drawn before the language's words are there, so the block opens at its own height. How it writes dates is known.)
+  const spoken = speak(language);
   onContext(() => draw());
-  await speak(language);
+  await spoken;
   if (!speaksEnglish()) draw();
 });

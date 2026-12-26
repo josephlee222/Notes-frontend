@@ -443,6 +443,9 @@ button.chip::before {
   background: var(--notes-error);
   color: var(--notes-paper);
 }
+.card.failed {
+  box-shadow: 0 0 0 1px var(--notes-error);
+}
 .chip .turn {
   margin: 0 -4px 0 -2px;
   transition: transform var(--notes-short) var(--notes-ease);

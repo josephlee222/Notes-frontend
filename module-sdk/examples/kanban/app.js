@@ -1,5 +1,5 @@
 // The board page: draws `state`, animates what moved, and turns clicks, drags and keys into actions.
-import { addColumn, archive, moveCards, moveColumn, roomForColumn, fold } from './actions.js';
+import { addColumn, archive, discard, fold, moveCards, moveColumn, openNote, roomForColumn, sendAgain } from './actions.js';
 import { canWrite, toggleList } from './cards.js';
 import { cardNodes, startAdding, strays, updateColumns } from './columns.js';
 import { dayOf } from './board.js';
@@ -8,7 +8,7 @@ import { dragging, sortable } from './drag.js';
 import { speak, t, titleOf } from './i18n.js';
 import { cardMenu, columnMenu, dateDialog, newColumn } from './menus.js';
 import { measure, slide } from './motion.js';
-import { connect, onTheme, ui } from './notes-sdk.js';
+import { connect, onTheme } from './notes-sdk.js';
 import { canEdit, drawWith, isFolded, render, settled, start, state } from './state.js';
 import { focusSearch, makeToolbar, updateToolbar } from './toolbar.js';
 import { menuOpen, snack } from './ui.js';
@@ -27,6 +27,9 @@ function draw({ landed, fresh = false } = {}) {
   const focus = document.activeElement?.closest?.('.card, .column');
   const focused = document.activeElement;
 
+  // Where the focus goes when its card leaves the board: the next one, or the button below.
+  const near = focus?.matches('.card') ? [neighbour(focus, 'ArrowDown'), neighbour(focus, 'ArrowUp'), focus.closest('.column')?.parts.add] : [];
+
   root.setAttribute('aria-busy', String(!state.loaded));
   const { shown, after } = updateColumns(root);
   updateToolbar();
@@ -43,6 +46,11 @@ function draw({ landed, fresh = false } = {}) {
   const current = shown.includes(focus) ? focus : shown.find((n) => n.tabIndex === 0) || shown[0];
   for (const n of shown) n.tabIndex = n === current ? 0 : -1;
   if (focused !== document.activeElement && focused?.isConnected && focus) focused.focus({ preventScroll: true });
+  else if (focus && document.activeElement === document.body) {
+    const next = near.find((n) => n?.isConnected && n.offsetParent);
+    if (next?.matches('.card')) focusCard(next);
+    else next?.focus();
+  }
   if (first && state.loaded) first = false;
   if (fresh) animate(root, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
   if (still) return;
@@ -63,6 +71,8 @@ root.addEventListener('click', (e) => {
     if (button.classList.contains('more')) cardMenu(card.id, button);
     else if (button.dataset.do === 'checklist') toggleList(card.id);
     else if (button.dataset.do === 'date') dateDialog(card.id);
+    else if (button.dataset.do === 'retry') sendAgain();
+    else if (button.dataset.do === 'discard') discard(card.id);
     return;
   }
   const what = button.dataset.do;
@@ -100,7 +110,7 @@ sortable({
   },
   onTap: (node) => {
     const card = cardOf(node);
-    if (card && !card.temp && state.renaming !== card.id) ui.openNote(card.id);
+    if (card && !card.temp && state.renaming !== card.id) openNote(card.id);
   },
   onHold: (node, point) => cardMenu(node.dataset.id, node, point),
   onDrop: (node, { list, at, ...where }) => {
@@ -189,15 +199,15 @@ document.addEventListener('keydown', (e) => {
     if (!e.shiftKey) focusCard(neighbour(node, e.key));
     else if (canEdit(card)) moveByKey(card, node, e.key);
   } else if (card && (isEnter(e) || e.key === ' ')) {
-    if (!card.temp) ui.openNote(card.id);
+    if (!card.temp) openNote(card.id);
   } else if (card && e.key === 'F2' && canWrite(card)) {
     state.renaming = card.id;
     render();
-  } else if (card && e.key === 'Delete' && canEdit(card)) {
-    const next = neighbour(node, 'ArrowDown') || neighbour(node, 'ArrowUp');
-    archive([card.id]);
-    focusCard(next);
-  } else if (e.key === 'n' && state.board.columns.length) startAdding(columnOf(e.target) || state.board.columns.find((c) => !isFolded(c)) || state.board.columns[0]);
+  } else if (card && e.key === 'Delete' && (canEdit(card) || card.failed)) {
+    if (card.failed) discard(card.id);
+    else archive([card.id]);
+  } else if (card && e.key === 'm') cardMenu(card.id, node.querySelector('.more')); // (a Mac has no key for menus)
+  else if (e.key === 'n' && state.board.columns.length) startAdding(columnOf(e.target) || state.board.columns.find((c) => !isFolded(c)) || state.board.columns[0]);
   else if (e.key === '/') focusSearch();
   else return;
   e.preventDefault();

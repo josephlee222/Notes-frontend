@@ -143,6 +143,8 @@ missing.
 With the `events` permission, `notes.onChange` runs while the page is open, about a second after a note changes
 anywhere: in the app, on another device, by someone it is shared with, or by an AI app. It says which notes, not
 what is in them. Your module's own changes come back too, with the `updated_at` your call returned.
+A person's own labels, colour and reminder on a note shared with them don't change its `updated_at`, so look again at
+`shared` notes whatever it says.
 
 While someone types, changes come every second or so. Don't call the server for each of them: wait a few seconds
 between refreshes, as the sample's `follow()` does.
@@ -214,13 +216,16 @@ A block's text is a list: other lines name columns, lines starting with `- ` are
 `📅 2026-12-30` at the end is its date, as everywhere in Notes. In a note that can be edited, cards can be dragged, ticked, typed in and added
 right there.
 
+On the board page the arrow keys go from card to card, and with Shift they move one. Enter opens the note, M the card's
+menu, F2 types a new title, Delete archives, N adds a card and / searches.
+
 Where to look, for a module of your own:
 
 | File | What it shows |
 | --- | --- |
 | `board.js`, `lanes.js`, `checklist.js`, `store.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
-| `state.js` | Drawing first and saving after: one queue, answers that don't undo newer changes, following changes made elsewhere |
-| `actions.js` | Every change to a board, each with its undo |
+| `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere |
+| `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
 | `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
 | `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
 | `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |

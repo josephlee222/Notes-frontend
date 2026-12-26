@@ -14,6 +14,7 @@ import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
 import { LinkClicks } from './plugins/links';
+import { differences, shift } from './difference';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
 
@@ -185,7 +186,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       // editor's own mapping keeps it.
       const inside = (p) => p >= change.from && p <= change.to;
       if (caret && (inside(sel.anchor) || inside(sel.head))) {
-        const [a, h] = caret.map((o) => shiftOffset(before, md, o));
+        const steps = differences(before, md);
+        const [a, h] = caret.map((o) => shift(steps, o));
         bridge.adopt(tr.doc);
         const size = tr.doc.content.size;
         const pa = Math.min(bridge.offsetToPos(tr.doc, a), size);
@@ -273,28 +275,11 @@ export default WysiwygEditor;
 
 // An edit that turned `a` into `b`, made again on `p` (a version of `a` with someone else's changes).
 function rebase(a, b, p) {
-  let s = 0;
-  const n = Math.min(a.length, b.length);
-  while (s < n && a[s] === b[s]) s++;
-  let e = 0;
-  while (e < n - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  const from = shiftOffset(a, p, s);
-  const to = Math.max(from, shiftOffset(a, p, a.length - e));
-  return p.slice(0, from) + b.slice(s, b.length - e) + p.slice(to);
-}
-
-// Where an offset in the old text is in the new one: unchanged around the edit, else as close as the
-// edit allows.
-function shiftOffset(a, b, o) {
-  if (a == null) return o;
-  let p = 0;
-  const n = Math.min(a.length, b.length);
-  while (p < n && a[p] === b[p]) p++;
-  if (o <= p) return o;
-  let s = 0;
-  while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
-  if (o >= a.length - s) return o + (b.length - a.length);
-  return Math.min(o, b.length - s);
+  const theirs = differences(a, p);
+  return differences(a, b).reduceRight((text, [from, to, put]) => {
+    const at = shift(theirs, from);
+    return text.slice(0, at) + put + text.slice(Math.max(at, shift(theirs, to)));
+  }, p);
 }
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };

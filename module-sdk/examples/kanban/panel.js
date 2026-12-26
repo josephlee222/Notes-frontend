@@ -13,6 +13,7 @@ let board = null; // the one shown; the note may be on another, or on none
 let note = null; // the note as last read
 let id = null;
 let saving = false;
+let kept = null; // the button that had the focus before a move: buttons are off while it is saved
 let others = ''; // what is drawn below, so a refresh with the same cards doesn't blink
 
 const skeletons = (n) => Array.from({ length: n }, () => h('div', { class: 'skeleton' }));
@@ -20,7 +21,8 @@ const skeletons = (n) => Array.from({ length: n }, () => h('div', { class: 'skel
 function draw() {
   const at = board.columns[columnOf(board, note.tags)];
   const focus = document.activeElement?.dataset;
-  const key = focus?.column ? `[data-column="${focus.column}"]` : focus?.board ? `[data-board="${focus.board}"]` : null;
+  const key = focus?.column ? `[data-column="${focus.column}"]` : focus?.board ? `[data-board="${focus.board}"]` : document.activeElement === document.body && document.hasFocus() ? kept : null;
+  kept = saving ? key : null;
   where.replaceChildren(
     ...[
       boardPills(boards, board, (b) => ((board = b), (others = ''), draw(), drawOthers())),
@@ -29,7 +31,7 @@ function draw() {
       !board.columns.length && h('p', {}, t('This board has no columns yet.')),
     ].filter(Boolean),
   );
-  if (key) where.querySelector(key)?.focus();
+  if (key) (where.querySelector(key) || where.querySelector('[data-column]'))?.focus();
 }
 
 async function drawOthers() {

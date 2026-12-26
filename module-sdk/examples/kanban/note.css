@@ -132,3 +132,8 @@ main > .off {
   background-size: 200% 100%;
   animation: saving 1.4s linear infinite;
 }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectModule, isWrite, safeAppPath, SERVER_METHODS } from './bridge';
+import { connectModule, isWrite, safeAppPath, SERVER_METHODS, isAbout } from './bridge';
 import { codeRenderers, customNav, missingConsent, noteMenuItems, permissionLong, permissionShort } from './info';
 
 function setup(over = {}) {
@@ -221,4 +221,13 @@ describe('module slots inside notes', () => {
     expect(new Set(items.map((i) => i.key)).size).toBe(3);
     expect(noteMenuItems(null)).toEqual([]);
   });
+});
+
+it('knows which of a module’s calls are about the open note', () => {
+  expect(isAbout('a', 'notes.update', { id: 'a' })).toBe(true);
+  expect(isAbout('a', 'notes.update', { id: 'b' })).toBe(false);
+  expect(isAbout('a', 'notes.updateMany', { ids: ['b', 'a'] })).toBe(true);
+  expect(isAbout('a', 'notes.updateMany', { ids: ['b'] })).toBe(false);
+  expect(isAbout('a', 'labels.rename', { from: 'x', to: 'y' })).toBe(true);
+  expect(isAbout('a', 'notes.create', { title: 'x' })).toBe(false);
 });

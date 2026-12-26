@@ -100,8 +100,13 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       stop();
       onDrop(node, { list: null, at: 0, ...d.end });
     };
-    // Nor may the press open the browser's own menu.
-    const noMenu = (e) => touch && (e.preventDefault(), e.stopImmediatePropagation());
+    // Nor may the press open the browser's own menu. With a mouse a menu ends the press (Ctrl+click on a Mac).
+    const noMenu = (e) => {
+      if (touch) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else if (!drag) stop();
+    };
     function stop() {
       clearTimeout(timer);
       removeEventListener('pointermove', onMove);
@@ -134,7 +139,13 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
     addEventListener('pointercancel', onUp);
     addEventListener('keydown', onKey, true);
     addEventListener('contextmenu', noMenu, true);
-    if (touch) timer = setTimeout(() => begin(start.x, start.y) || onHold?.(node, start), HOLD);
+    if (touch) {
+      timer = setTimeout(() => {
+        if (begin(start.x, start.y)) return;
+        moved = over = true; // letting go isn't a tap any more
+        onHold?.(node, start);
+      }, HOLD);
+    }
   }
 
   const itemsOf = (l) => [...l.querySelectorAll(item)].filter((n) => !n.hidden && n.offsetParent);

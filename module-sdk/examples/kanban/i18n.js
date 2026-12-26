@@ -38,9 +38,11 @@ const format = (d, options) => new Intl.DateTimeFormat(locale, options).format(d
 export const timeText = (d) => format(d, { hour: 'numeric', minute: '2-digit' });
 export const longDate = (d) => format(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-/** "2026-12-30" in few words: Today, Tomorrow, Wed, 30 Dec. */
+/** "2026-12-30" in few words: Today, Tomorrow, Wed, 30 Dec. A day that doesn't exist (a slip of the pen) stays as it is. */
 export function dayText(day, now = new Date()) {
-  const d = new Date(`${day}T00:00:00`);
+  const [y, m, date] = day.split('-').map(Number);
+  const d = new Date(y, m - 1, date);
+  if (dayOf(d) !== day) return day;
   const days = Math.round((d - new Date(`${dayOf(now)}T00:00:00`)) / 86400000);
   if (days === 0) return t('Today');
   if (days === 1) return t('Tomorrow');

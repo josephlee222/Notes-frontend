@@ -173,4 +173,10 @@ export default {
   'Clear all': 'すべて解除',
   '{shown} of {n} cards': '{n}枚中{shown}枚',
   '{n} more cards aren’t shown. Archive finished ones to see them.': 'ほか{n}枚は表示されていません。完了したカードをアーカイブすると表示されます。',
+  '“{title}” isn’t saved yet.': '「{title}」はまだ保存されていません。',
+  'Open the note anyway': 'このままノートを開く',
+  'Saving…': '保存中…',
+  'Not saved': '未保存',
+  'Use the label “{name}”?': 'ラベル「{name}」を使いますか?',
+  '{n} notes have this label already. They join the cards here, and that can’t be undone.': 'このラベルが付いたノートがすでに{n}件あります。ここのカードと一緒になり、元に戻せません。',
 };

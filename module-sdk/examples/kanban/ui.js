@@ -106,7 +106,7 @@ export function openMenu(anchor, items, { label, point } = {}) {
   function close({ focus = true } = {}) {
     if (!menu) return;
     menu = null;
-    removeEventListener('resize', close);
+    removeEventListener('resize', place);
     anchor?.setAttribute?.('aria-expanded', 'false');
     scrim.style.pointerEvents = 'none';
     root.inert = true;
@@ -131,7 +131,7 @@ export function openMenu(anchor, items, { label, point } = {}) {
   scrim.addEventListener('pointerdown', (e) => e.preventDefault());
   scrim.addEventListener('click', () => close());
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
-  addEventListener('resize', close);
+  addEventListener('resize', place); // (the keyboard of a phone goes when a menu opens)
   menu = { close };
   anchor?.setAttribute?.('aria-expanded', 'true');
   document.body.append(scrim, root);
@@ -232,7 +232,7 @@ export function choices(name, options, value) {
 let bar = null;
 let timer = 0;
 /** Say something for a moment (or until it is said otherwise, with `keep`), with one thing to do about it. quiet: not
- *  over something that was just said. */
+ *  over something that was just said. Gives a function that takes it away if it is still there. */
 export function snack(text, { action, onAction, keep = false, quiet = false } = {}) {
   if (quiet && bar) return;
   hideSnack();
@@ -251,6 +251,7 @@ export function snack(text, { action, onAction, keep = false, quiet = false } = 
   mine.addEventListener('pointerleave', wait);
   mine.addEventListener('focusout', wait);
   wait();
+  return () => bar === mine && hideSnack();
 }
 /** Take the message away; only one that stays with `kept`. */
 export function hideSnack(kept) {

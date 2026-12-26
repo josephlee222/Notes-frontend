@@ -173,4 +173,10 @@ export default {
   'Clear all': '全部清除',
   '{shown} of {n} cards': '{n} 张卡片中的 {shown} 张',
   '{n} more cards aren’t shown. Archive finished ones to see them.': '还有 {n} 张卡片未显示。归档已完成的卡片即可看到。',
+  '“{title}” isn’t saved yet.': '“{title}”尚未保存。',
+  'Open the note anyway': '仍然打开笔记',
+  'Saving…': '正在保存…',
+  'Not saved': '未保存',
+  'Use the label “{name}”?': '使用标签“{name}”？',
+  '{n} notes have this label already. They join the cards here, and that can’t be undone.': '已有 {n} 条笔记使用这个标签。它们会与这里的卡片合并，且无法撤销。',
 };

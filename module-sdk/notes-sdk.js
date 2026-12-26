@@ -166,9 +166,10 @@ export async function connect() {
   const type = hello.slot?.type;
   // After the caller's own first drawing, which runs when this promise resolves.
   if (type === 'codeblock') setTimeout(fitHeight);
-  // Escape closes panels and dialogs like the app's own, unless the page used the key.
+  // Escape closes panels and dialogs like the app's own, unless the page used the key, or it dropped a word being typed
+  // with an input method (Japanese, Chinese; Safari marks that only by the key code).
   if (type === 'panel' || type === 'note_action') {
-    window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && ui.close());
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !e.repeat && ui.close());
   }
   return hello;
 }
@@ -211,7 +212,8 @@ export const notes = {
   updateMany: (ids, fields) => request('notes.updateMany', { ids, ...fields }),
   /** Run fn([{ id, type: 'created' | 'updated' | 'deleted', updated_at }]) while this page is open, whenever
    *  notes the person can see changed: here, on another device, by someone they share with or by an AI app. Your
-   *  own changes come back too; compare updated_at to skip them. "deleted" means moved to the trash or no longer
+   *  own changes come back too; compare updated_at to skip them (not for `shared` notes: the person's own labels,
+   *  colour and reminder on someone else's note change without it). "deleted" means moved to the trash or no longer
    *  shared, "created" also taken out of the trash or newly shared. It says which notes, not what is in them
    *  (that takes notes.read). Needs the "events" permission. Returns a function that stops it. */
   onChange: (fn) => {

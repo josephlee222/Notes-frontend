@@ -22,6 +22,15 @@ export const makeBoard = (name, columns, id = newId()) => ({
   columns: columns.map((c, i) => ({ id: newId(), name: c, ...(i && i === columns.length - 1 ? { done: true } : {}) })),
 });
 
+/** A title and a text from what was typed for a card: the first line is the title. A whole paragraph would be cut off as
+ *  one (a title holds 255 characters), so then it only starts like it, and all of it is the text. */
+export function splitCard(typed) {
+  const [first, ...rest] = typed.trim().split('\n');
+  if (first.length <= 200) return { title: first.trim(), content: rest.join('\n').trim() };
+  const start = [...first].slice(0, 120).join('');
+  return { title: `${start.replace(/\s+\S{0,30}$/, '')}…`, content: typed.trim() };
+}
+
 /** A name as it goes in a label: one line, no slashes (they would start another level). */
 export const cleanName = (text) => String(text ?? '').replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '-').trim().slice(0, MAX_NAME).trim();
 
@@ -58,13 +67,28 @@ export function columnOf(board, tags) {
 /** The board a note is on: `first` if it is on that one, else the first it is on, else null. */
 export const boardOf = (boards, tags, first) => [first, ...boards].find((b) => b && columnOf(b, tags) >= 0) || null;
 
+const has = (labels, label) => labels.some((x) => lower(x) === lower(label));
+const once = (labels) => labels.filter((t, i) => labels.findIndex((x) => lower(x) === lower(t)) === i);
+/** The labels of notes that are about these boards' columns, and those of all the columns. (A note may be in another
+ *  column by now than this page knows; without that label going too, it would end up in two.) */
+const columnLabels = (boards, notes) =>
+  once([...notes.flatMap((n) => (n.tags || []).filter((t) => boards.some((b) => columnOf(b, [t]) >= 0))), ...boards.flatMap((b) => b.columns.map((c) => labelOf(b, c)))]);
+
 /** The labels to add and remove (as notes.updateMany takes them) to put notes in a column, or off the board when
  *  `column` is null. Labels that have nothing to do with the board's columns stay. */
 export function moveLabels(board, notes, column) {
-  const to = column && labelOf(board, column);
-  const all = notes.flatMap((n) => n.tags || []);
-  const remove = all.filter((t) => (!to || lower(t) !== lower(to)) && board.columns.some((c) => isUnder(t, labelOf(board, c))));
-  return { add_labels: to ? [to] : [], remove_labels: [...new Set(remove)] };
+  const add = column ? [labelOf(board, column)] : [];
+  return { add_labels: add, remove_labels: columnLabels([board], notes).filter((t) => !has(add, t)) };
+}
+/** The labels that put notes back in the columns of these boards they were in: `before` is how they were (all in one
+ *  column), `now` how they are. */
+export function restoreLabels(boards, before, now) {
+  const add = boards.flatMap((b) => {
+    const at = columnOf(b, before[0].tags);
+    const all = before[0].tags.filter((t) => columnOf(b, [t]) >= 0 && before.every((n) => has(n.tags, t)));
+    return all.length || at < 0 ? all : [labelOf(b, b.columns[at])];
+  });
+  return { add_labels: add, remove_labels: columnLabels(boards, now).filter((t) => !has(add, t)) };
 }
 /** A note's labels after such a change. */
 export const withLabels = (tags, { add_labels = [], remove_labels = [] }) => {

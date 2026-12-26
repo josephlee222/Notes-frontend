@@ -188,3 +188,6 @@ export function themeTokens(theme, reducedMotion) {
     motion: { reduced: !!reducedMotion, ease: 'cubic-bezier(0.2, 0, 0, 1)', short: 200, medium: 300 },
   };
 }
+
+/** Whether a module's call is about this note: notes.updateMany sends `ids`, and a renamed label may be on any note. */
+export const isAbout = (id, method, params) => (params?.id ? params.id === id : params?.ids ? params.ids.includes(id) : method === 'labels.rename');

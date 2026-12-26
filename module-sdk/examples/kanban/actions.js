@@ -1,12 +1,12 @@
 // Everything that changes boards, columns and cards: shown at once, saved after, undone when saving fails, and offered to
 // be undone where a slip would be a nuisance.
-import { arrange, cleanName, columnOf, insertAt, labelOf, makeBoard, MAX_BOARDS, MAX_COLUMNS, moveLabels, newId, sorted, withLabels } from './board.js';
+import { arrange, cleanName, columnOf, insertAt, labelOf, makeBoard, MAX_BOARDS, MAX_COLUMNS, moveLabels, newId, restoreLabels, sorted, splitCard, withLabels } from './board.js';
 import { append, tick } from './checklist.js';
 import { compareText, momentText, t, titleOf, tn } from './i18n.js';
-import { labels, notes } from './notes-sdk.js';
-import { canEdit, enqueue, isShown, keepOrder, keepView, openBoard, problem, refresh, render, state, touched } from './state.js';
+import { labels, notes, ui } from './notes-sdk.js';
+import { canEdit, enqueue, isShown, keepOrder, keepView, openBoard, problem, refresh, render, reorder, saved, state, touched } from './state.js';
 import { changeBoards, tidy } from './store.js';
-import { snack } from './ui.js';
+import { hideSnack, snack } from './ui.js';
 
 // ---- Cards -----------------------------------------------------------------------------------------------------------
 
@@ -29,16 +29,19 @@ function putBack(was) {
 }
 const patch = (id, fields) => state.cards.has(id) && state.cards.set(id, { ...state.cards.get(id), ...fields });
 const wait = (ids) => ids.forEach((id) => patch(id, { saving: (state.cards.get(id)?.saving || 0) + 1 }));
+/** What is known of a card's text: `content` is what it says here, `base` what the server had last. */
+const known = (n) => ({ content: n.content, base: { content: n.content, updated_at: n.updated_at } });
 /** A change to a card is saved (or not). What the server says of it counts once nothing newer is on its way. */
 function done(ids, notes = []) {
   const byId = new Map(notes.map((n) => [n.id, n]));
   for (const id of ids) {
     const saving = Math.max(0, (state.cards.get(id)?.saving || 0) - 1);
     const n = byId.get(id);
-    patch(id, { ...(n && (saving ? { updated_at: n.updated_at } : n)), saving });
+    patch(id, { ...(n && (saving ? { updated_at: n.updated_at } : n)), ...(n?.content != null && { base: known(n).base }), saving });
   }
 }
 
+let failures = 0; // changes that couldn't be saved
 const PAGE = 200; // as many as one call takes
 /**
  * Change how cards are organised (notes.updateMany). local() shows it at once and revert() takes it back; text and undo
@@ -59,7 +62,7 @@ async function organise(ids, fields, { local, revert, text, undo, landed, failed
         saved.push(...r.notes);
         lost += r.failed.length;
       }
-    });
+    }, ids);
     done(ids, saved);
     render();
     if (lost) {
@@ -68,6 +71,7 @@ async function organise(ids, fields, { local, revert, text, undo, landed, failed
     }
     return !lost;
   } catch (e) {
+    failures++;
     done(ids);
     revert?.();
     render();
@@ -79,6 +83,7 @@ async function organise(ids, fields, { local, revert, text, undo, landed, failed
 
 /** Put cards in a column, the first at place `at` among the cards that show (at the end without it). */
 export function moveCards(ids, column, at, { undoable = false, landed } = {}) {
+  const { board } = state;
   const was = places(ids);
   const added = ids.filter((id) => !was.some((p) => p.id === id)); // from off the board
   const cards = ids.map((id) => state.cards.get(id));
@@ -87,59 +92,77 @@ export function moveCards(ids, column, at, { undoable = false, landed } = {}) {
     ids.forEach((id, i) => (state.lists[column.id] = insertAt(state.lists[column.id], id, at == null ? Infinity : at + i, isShown)));
   };
   // Only its place in the column?
-  if (!added.length && cards.every((c) => state.board.columns[columnOf(state.board, c.tags)]?.id === column.id)) {
+  if (!added.length && cards.every((c) => board.columns[columnOf(board, c.tags)]?.id === column.id)) {
     place();
     render({ landed });
     keepOrder();
     return Promise.resolve(true);
   }
-  const fields = moveLabels(state.board, cards, column);
-  const back = () => {
-    organise(ids, reverse(cards, fields), { local: () => putBack(was) });
-    keepOrder();
-  };
+  const fields = moveLabels(board, cards, column);
   const moved = organise(ids, fields, {
     local: () => {
       place();
       for (const c of cards) patch(c.id, { tags: withLabels(c.tags, fields) });
     },
-    revert: () => (putBack(was), remove(added)),
+    revert: () => takeBack(board, was, added),
     landed,
     text: undoable && (ids.length === 1 ? t('Moved to {column}', { column: column.name }) : tn(ids.length, 'Moved {n} card to {column}', 'Moved {n} cards to {column}', { column: column.name })),
-    undo: undoable && back,
+    undo: undoable && (() => undo(board, was, (now) => restoreLabels([board], was.map((p) => p.card), now))),
     failed: t("Couldn't move the card. Try again."),
   });
   keepOrder();
   return moved;
 }
-/** The label change that takes one back. (All of the cards come from one column.) */
-const reverse = (cards, { add_labels, remove_labels }) => ({ add_labels: [...new Set(cards.flatMap((c) => c.tags.filter((x) => remove_labels.includes(x))))], remove_labels: add_labels });
 
-/** Take cards off this board: into the archive, out of their column, or to another board. */
-function leave(ids, fields, undoFields, text) {
+/** A move that wasn't saved: the cards go back, on whatever board shows by now. */
+function takeBack(board, was, added = []) {
+  if (state.board.id === board.id) remove(added);
+  reorder(board, (lists) => (lists === state.lists ? putBack(was) : was.forEach((p) => lists[p.column]?.splice(p.at, 0, p.id))));
+}
+/** Undo: the cards of a board go back to where they were, whatever happened to them since. back(cards): the change to
+ *  their notes, from how they are now. */
+function undo(board, was, back) {
+  const ids = was.map((p) => p.id);
+  const now = places(ids);
+  const fields = back(ids.map((id, i) => state.cards.get(id) || was[i].card));
+  const here = state.board;
+  organise(ids, fields, {
+    local: () => {
+      if (here.id !== board.id) remove(now.filter((p) => columnOf(here, withLabels(p.card.tags, fields)) < 0).map((p) => p.id));
+      takeBack(board, was);
+    },
+    revert: () => {
+      if (state.board.id !== here.id) return;
+      remove(ids);
+      putBack(now);
+      keepOrder();
+    },
+  });
+}
+
+/** Take cards off this board: into the archive, out of their column, or to another board. back: see undo(). */
+function leave(ids, fields, back, text) {
+  const { board } = state;
   const was = places(ids);
-  const back = () => {
-    organise(ids, undoFields, { local: () => putBack(was), revert: () => remove(ids) });
-    keepOrder();
-  };
-  const left = organise(ids, fields, { local: () => remove(ids), revert: () => putBack(was), text, undo: text && back });
+  const left = organise(ids, fields, { local: () => remove(ids), revert: () => takeBack(board, was), text, undo: text && (() => undo(board, was, back)) });
   keepOrder();
   return left;
 }
 const oneOrMany = (ids, one, some) => (ids.length === 1 ? one(titleOf(state.cards.get(ids[0]))) : some(ids.length));
 export const archive = (ids) =>
-  leave(ids, { archived: true }, { archived: false }, oneOrMany(ids, (title) => t('Archived “{title}”', { title }), (n) => tn(n, 'Archived {n} card', 'Archived {n} cards')));
+  leave(ids, { archived: true }, () => ({ archived: false }), oneOrMany(ids, (title) => t('Archived “{title}”', { title }), (n) => tn(n, 'Archived {n} card', 'Archived {n} cards')));
 export function takeOff(ids) {
+  const { board } = state;
   const cards = ids.map((id) => state.cards.get(id));
-  const fields = moveLabels(state.board, cards, null);
-  return leave(ids, fields, reverse(cards, fields), oneOrMany(ids, (title) => t('Took “{title}” off the board', { title }), (n) => tn(n, 'Took {n} card off the board', 'Took {n} cards off the board')));
+  return leave(ids, moveLabels(board, cards, null), (now) => restoreLabels([board], cards, now), oneOrMany(ids, (title) => t('Took “{title}” off the board', { title }), (n) => tn(n, 'Took {n} card off the board', 'Took {n} cards off the board')));
 }
 export function toBoard(id, board, column) {
   const card = state.cards.get(id);
-  const off = moveLabels(state.board, [card], null);
+  const from = state.board;
+  const off = moveLabels(from, [card], null);
   const on = moveLabels(board, [card], column);
   const fields = { add_labels: on.add_labels, remove_labels: [...off.remove_labels, ...on.remove_labels] };
-  return leave([id], fields, reverse([card], fields), t('Moved to {column} on {board}', { column: column.name, board: board.name }));
+  return leave([id], fields, (now) => restoreLabels([from, board], [card], now), t('Moved to {column} on {board}', { column: column.name, board: board.name }));
 }
 
 export function setColor(id, color) {
@@ -159,11 +182,12 @@ async function write(id, local, revert, save, failed) {
   wait([id]);
   render();
   try {
-    const n = await enqueue(save);
+    const n = await enqueue(save, [id]);
     done([id], [n]);
     render();
     return n;
   } catch (e) {
+    failures++;
     done([id]);
     revert();
     render();
@@ -178,7 +202,6 @@ export function rename(id, title) {
   return write(id, () => patch(id, { title }), () => patch(id, { title: was }), () => notes.update(id, { title }), t("Couldn't rename the card. Try again."));
 }
 
-const known = (n) => ({ content: n.content, base: { content: n.content, updated_at: n.updated_at } });
 /** Fetch the text of a card whose checklist is open. */
 export async function readText(id) {
   const n = await notes.get(id);
@@ -186,27 +209,39 @@ export async function readText(id) {
   patch(id, known(n));
   render();
 }
-/** Change the text of a card. `content` is what it says here, `base` what the server had last: the change is made on
- *  that, so it never takes back what someone else wrote meanwhile. */
+const edits = new Map(); // note id -> { list, saved }: changes to its text that haven't left yet
+/** Change the text of a card. The change is made on what the server had last, so it never takes back what someone else
+ *  wrote meanwhile. Ones made while another is on its way go together. */
 function changeText(id, edit, tasks) {
   const next = edit(state.cards.get(id).content);
   if (next == null) return readText(id);
-  return write(
+  const waiting = edits.get(id);
+  if (waiting) {
+    waiting.list.push(edit);
+    touched();
+    patch(id, { content: next, tasks });
+    render();
+    return waiting.saved;
+  }
+  const mine = { list: [edit] };
+  edits.set(id, mine);
+  mine.saved = write(
     id,
     () => patch(id, { content: next, tasks }),
-    () => patch(id, { content: state.cards.get(id)?.base.content }),
+    () => patch(id, { content: state.cards.get(id)?.base?.content }),
     async () => {
-      const { base } = state.cards.get(id) || {};
-      if (!base) throw new Error('gone');
+      const base = state.cards.get(id)?.base || known(await notes.get(id)).base;
+      edits.delete(id);
       const n = await notes.change({ id, ...base }, (now) => {
-        const content = edit(now.content);
-        return content == null || content === now.content ? null : { content };
+        const content = mine.list.reduce((text, change) => change(text) ?? text, now.content);
+        return content === now.content ? null : { content };
       });
       patch(id, { base: known(n).base });
       return n;
     },
     t("Couldn't change the checklist. Try again."),
   );
+  return mine.saved;
 }
 export function tickItem(id, item, on) {
   const { tasks } = state.cards.get(id);
@@ -217,32 +252,75 @@ export function addItem(id, text) {
   return changeText(id, (content) => append(content, text), { done: tasks?.done || 0, total: (tasks?.total || 0) + 1 });
 }
 
-/** A new note as a card at the end of a column: the first line is its title. */
-export async function addCard(column, text) {
-  const [title, ...rest] = text.trim().split('\n');
-  const content = rest.join('\n').trim();
+/** A new note as a card at the end of a column. Until the server has it, it is one of the `drafts`. */
+export function addCard(column, text) {
+  const { board } = state;
+  const { title, content } = splitCard(text);
   const id = `new-${newId()}`;
-  const tags = [labelOf(state.board, column)];
-  touched();
-  state.cards.set(id, { id, title: title.trim(), excerpt: content.replace(/\s+/g, ' ').slice(0, 200), tags, temp: true, saving: 1, permission: 'owner' });
-  state.lists[column.id] = [...state.lists[column.id], id];
+  const card = { id, title, excerpt: content.replace(/\s+/g, ' ').slice(0, 200), tags: [labelOf(board, column)], temp: true, permission: 'owner' };
+  state.drafts.set(id, { board: board.id, column: column.id, card, content });
+  state.cards.set(id, card);
+  state.lists[column.id].push(id);
   if (state.adding) state.adding.last = id;
+  return send(id);
+}
+const patchDraft = (id, fields) => {
+  const d = state.drafts.get(id);
+  d.card = { ...d.card, ...fields };
+  if (state.cards.has(id)) state.cards.set(id, d.card);
   render();
+};
+async function send(id) {
+  const { card, content, ...at } = state.drafts.get(id);
+  touched();
+  patchDraft(id, { saving: 1, failed: false });
   try {
-    const n = await enqueue(() => notes.create({ title: title.trim(), content, tags }));
-    // The same place on screen, under its real name.
-    state.cards.set(n.id, { excerpt: state.cards.get(id)?.excerpt || '', ...n, was: id });
-    state.cards.delete(id);
-    for (const c of Object.keys(state.lists)) state.lists[c] = state.lists[c].map((x) => (x === id ? n.id : x));
+    const n = await enqueue(() => {
+      // (Its column may have another name by now.)
+      const board = state.boards.find((b) => b.id === at.board);
+      const column = board?.columns.find((c) => c.id === at.column);
+      return notes.create({ title: card.title, content, tags: column ? [labelOf(board, column)] : card.tags });
+    }, [id]);
+    state.drafts.delete(id);
+    if (state.cards.delete(id)) state.cards.set(n.id, { excerpt: card.excerpt, ...n, ...known(n), was: id }); // the same card on screen
     if (state.adding?.last === id) state.adding.last = n.id;
+    reorder({ id: at.board }, (lists) => {
+      const list = lists[at.column];
+      if (list?.includes(id)) list[list.indexOf(id)] = n.id;
+      else list?.push(n.id);
+    });
     render();
-    keepOrder();
   } catch (e) {
-    state.cards.delete(id);
-    takeOut([id]);
-    render();
-    snack(problem(e, t("Couldn't add the card. Try again.")), { action: t('Try again'), onAction: () => addCard(column, text) });
+    // It stays on the board, to try again.
+    patchDraft(id, { saving: 0, failed: true });
+    said = snack(problem(e, t("Couldn't add the card. Try again.")), { action: t('Try again'), onAction: () => sendAgain() });
   }
+  if (!unsent().length) said?.();
+}
+let said = null; // takes the message about cards that aren't saved away
+const unsent = () => [...state.drafts].filter(([, d]) => d.card.failed).map(([id]) => id);
+/** Send the cards the server doesn't have once more: all of them, as what kept one from it kept the others. */
+export const sendAgain = () => Promise.all(unsent().map(send));
+export function discard(id) {
+  state.drafts.delete(id);
+  remove([id]);
+  render();
+  if (!unsent().length) said?.();
+}
+
+let asked = null; // the note that was to be opened when something couldn't be saved
+/** Open a note, once all that was changed here is saved: leaving the page would drop what is still on its way. */
+export async function openNote(id) {
+  const before = failures;
+  if (asked !== id) sendAgain();
+  const slow = setTimeout(() => snack(t('Saving…'), { keep: true }), 300);
+  await saved();
+  clearTimeout(slow);
+  hideSnack(true);
+  if (unsent().length && asked !== id) {
+    asked = id; // (Asked twice, it opens.)
+    said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(state.drafts.get(unsent()[0]).card) }), { action: t('Open the note anyway'), onAction: () => ui.openNote(id) });
+  } else if (failures === before) ui.openNote(id); // (else something was just taken back, and the message says so)
 }
 
 /** Notes to offer while a new card is typed: ones that match and aren't on the board. */
@@ -258,29 +336,43 @@ export function addNote(column, note) {
 
 // ---- Columns ---------------------------------------------------------------------------------------------------------
 
-/** Change the board shown: shown at once, then saved in the boards as they are on the server now. */
-async function changeBoard(edit, { before, landed } = {}) {
-  const id = state.board.id;
-  const was = { boards: state.boards, board: state.board, lists: state.lists };
-  const swap = (boards) => boards.map((b) => (b.id === id ? edit(b) : b));
+/**
+ * Change the board shown: shown at once, then saved in the boards as they are on the server now. then: what else to do on
+ * the server, with back(board) to take the board's change back when that fails; revert: what else to take back here.
+ */
+async function changeBoard(edit, { then, back, revert, landed } = {}) {
+  const { id } = state.board;
+  const was = state.boards;
+  const swap = (fn) => (boards) => boards.map((b) => (b.id === id ? fn(b) : b));
+  const show = (boards) => {
+    state.boards = boards;
+    if (state.board.id !== id) return;
+    state.board = boards.find((b) => b.id === id) || state.board;
+    state.lists = arrange(state.board, [...state.cards.values()], state.lists);
+  };
   touched();
-  state.boards = swap(state.boards);
-  state.board = state.boards.find((b) => b.id === id);
-  state.lists = arrange(state.board, [...state.cards.values()], state.lists);
+  show(swap(edit)(state.boards));
   render({ landed });
   try {
     await enqueue(async () => {
-      await before?.();
-      const boards = await changeBoards(swap);
-      state.boards = boards;
-      if (state.board.id === id) state.board = boards.find((b) => b.id === id) || state.board;
+      const boards = await changeBoards(swap(edit));
+      try {
+        await then?.();
+      } catch (e) {
+        await changeBoards(swap(back)).catch(() => {});
+        throw e;
+      }
+      show(boards);
     });
     render();
     return true;
   } catch (e) {
-    if (state.board.id === id) Object.assign(state, was);
+    failures++;
+    revert?.();
+    show(was);
     render();
     snack(problem(e, t("Couldn't save that. Try again.")));
+    refresh();
     return false;
   }
 }
@@ -288,27 +380,19 @@ const editColumn = (column, fields) => (b) => ({ ...b, columns: b.columns.map((c
 
 export const setColumn = (column, fields) => changeBoard(editColumn(column, fields));
 
+/** How many notes have a label already (or one under it), archived ones too: a rename to it mixes them for good. */
+export const countLabel = (label) => notes.list({ label, nested: true, archived: null, limit: 1 }).then((r) => r.total);
+
 /** Renaming a column renames its label on every note, archived ones too. */
 export function renameColumn(column, name) {
-  const from = labelOf(state.board, column);
-  const to = labelOf(state.board, { name });
-  if (from === to) return Promise.resolve(true);
-  return renameLabel(from, to, editColumn(column, { name }));
+  return renameLabel(labelOf(state.board, column), labelOf(state.board, { name }), editColumn(column, { name }), editColumn(column, { name: column.name }));
 }
-async function renameLabel(from, to, edit) {
+async function renameLabel(from, to, edit, back) {
+  if (from === to) return true;
+  hideSnack(); // (An Undo from before would bring the old label back.)
   relabel(from, to);
-  let renamed = false;
-  const ok = await changeBoard(edit, {
-    before: async () => {
-      await labels.rename(from, to);
-      renamed = true;
-    },
-  });
-  if (!ok) {
-    relabel(to, from);
-    if (renamed) await enqueue(() => labels.rename(to, from)).catch(() => {});
-  }
-  refresh(); // (notes that had the new label already are cards now, too)
+  const ok = await changeBoard(edit, { then: () => labels.rename(from, to), back, revert: () => relabel(to, from) });
+  if (ok) refresh(); // notes that had the new label already are cards now, too
   return ok;
 }
 function relabel(from, to) {
@@ -318,6 +402,7 @@ function relabel(from, to) {
       patch(c.id, { tags: c.tags.map((x) => (x.toLowerCase() === lo ? to : x.toLowerCase().startsWith(`${lo}/`) ? to + x.slice(from.length) : x)) });
     }
   }
+  for (const d of state.drafts.values()) d.card = state.cards.get(d.card.id) || d.card;
 }
 
 export const roomForColumn = () => state.board.columns.length < MAX_COLUMNS;
@@ -371,8 +456,7 @@ async function bring(board) {
 }
 export function renameBoard(name) {
   const from = state.board.name;
-  if (from === name) return Promise.resolve(true);
-  return renameLabel(from, name, (b) => ({ ...b, name }));
+  return renameLabel(from, name, (b) => ({ ...b, name }), (b) => ({ ...b, name: from }));
 }
 /** The board goes; its notes stay as they are, with their labels. */
 export async function deleteBoard() {
