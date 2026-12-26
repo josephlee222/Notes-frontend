@@ -9,7 +9,7 @@ import { flashSx } from './flashSx';
 import { chevronTransition } from '../motion';
 import { parseChecklist } from './checklist';
 import { t, tn } from '../i18n';
-import { isEnter } from '../keys';
+import { isComposing, isEnter } from '../keys';
 
 const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' : ' '}] ${i.text}`).join('\n') + '\n';
 
@@ -102,7 +102,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   const update = (i, patch) => set(items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
 
   const onKeyDown = (i, e) => {
-    if (e.nativeEvent.isComposing) return; // Enter and the arrow keys are the input method's
+    if (isComposing(e)) return; // Enter and the arrow keys are the input method's
     const el = e.target;
     if (isEnter(e) && !e.shiftKey) {
       e.preventDefault();

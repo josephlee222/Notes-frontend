@@ -42,7 +42,7 @@ import { buildLabelTree, flatten, LABEL_COLORS, isPinned, moveLabelPrefs, remove
 import { ColorDot, LabelMenu } from './LabelsSection';
 import { useShell } from './shell';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
-import { isEnter } from '../keys';
+import { isEnter, isEscape } from '../keys';
 import { msg, num, t, tn } from '../i18n';
 
 const INDENT = 14; // px per level, as in the sidebar
@@ -163,7 +163,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             if (isEnter(e)) save();
-            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+            if (isEscape(e)) {
               e.stopPropagation();
               setValue(node.path);
               setEditing(false);

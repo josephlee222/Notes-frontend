@@ -61,7 +61,7 @@ import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
-import { isEnter } from '../keys';
+import { isComposing, isEnter, isEscape } from '../keys';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { encryptNote, getDek, hasPin, lockKind } from '../lock';
@@ -553,13 +553,13 @@ export default function Editor() {
     : [];
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
   const onSuggestKey = (e) => {
-    if (!suggest || (e.nativeEvent || e).isComposing) return false;
+    if (!suggest || isComposing(e)) return false;
     if (suggestions.length && (isEnter(e) || e.key === 'Tab')) {
       e.preventDefault();
       pickSuggestion(suggestions[0].title);
       return true;
     }
-    if (e.key === 'Escape') {
+    if (isEscape(e)) {
       setSuggest(null);
       return true;
     }
@@ -607,7 +607,7 @@ export default function Editor() {
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    if (e.key === 'Escape' && !e.isComposing && !dialog && !menuEl && !suggest) {
+    if (isEscape(e) && !dialog && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {

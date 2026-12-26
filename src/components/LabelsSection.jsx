@@ -31,6 +31,7 @@ import {
 } from '../labels';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { num, t, tn } from '../i18n';
+import { isEscape } from '../keys';
 
 const ROW = 44;
 const INDENT = 14;
@@ -324,7 +325,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
       {tree.size > FIND_FROM && (
         <Box sx={{ mx: 1, mb: 0.5, px: 1.5, height: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
           <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => e.key === 'Escape' && !e.nativeEvent.isComposing && setQ('')} />
+          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => isEscape(e) && setQ('')} />
           {q && (
             <IconButton size="small" aria-label={t('Clear')} onClick={() => setQ('')} sx={{ minWidth: 32, minHeight: 32 }}>
               <Close sx={{ fontSize: 18 }} />

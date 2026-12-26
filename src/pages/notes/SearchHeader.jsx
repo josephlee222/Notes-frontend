@@ -13,6 +13,7 @@ import { useScrolled } from '../../components/useScrolled';
 import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
 import { initial } from '../../people';
+import { isEscape } from '../../keys';
 
 export function ErrorDetails({ text }) {
   const [open, setOpen] = useState(false);
@@ -104,7 +105,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
             // While an input method is composing, Escape cancels the word, not the search.
-            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+            if (isEscape(e)) {
               setQ('');
               e.currentTarget.querySelector('input')?.blur();
             }

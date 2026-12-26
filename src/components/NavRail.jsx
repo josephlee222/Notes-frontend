@@ -152,7 +152,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           )}
         </Box>
         {!compact && (
-          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 72 }} noWrap>
+          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
             {d.short ? t(d.short) : name}
           </Typography>
         )}
