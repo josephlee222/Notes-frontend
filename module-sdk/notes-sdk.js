@@ -6,8 +6,10 @@
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
 // Your page runs in a sandboxed frame without an origin of its own: no cookies, localStorage or
-// IndexedDB (use `storage` below), and only the hosts your module.json lists under "network". Everything that
-// touches the person's notes goes through the app, which checks the permissions they agreed to.
+// IndexedDB (use `storage` below), only the hosts your module.json lists under "network" (people are asked about
+// each), and only pictures from there or uploaded to Notes. Everything that touches the person's notes goes through
+// the app, which checks the permissions they agreed to. None of this stops a module that means harm from passing on
+// what it can read, so people are told to use only modules they trust.
 const host = window.parent;
 const pending = new Map();
 const themeListeners = new Set();
@@ -250,7 +252,8 @@ export const block = {
   /**
    * Give the block a new text, as if the person had typed it: it is saved with the note, and Undo in the editor takes
    * it back. Works while context().editable is true (a note open for editing, and notes.write). onContext then runs
-   * with the new code. Rejects with code "conflict" when the text changed meanwhile; draw context().code again then.
+   * with the new code. Rejects with code "conflict" when the text changed meanwhile, and onContext has the newer text (now
+   * or in a moment): make the change again on that, or what the person typed is lost.
    */
   update: async (code) => {
     const was = shown.code;
@@ -265,6 +268,11 @@ export const block = {
       throw e;
     }
   },
+  /**
+   * Tell the app what the person is typing in the block that isn't in its text yet ('' once it is). If the whole block goes
+   * away meanwhile (someone else deletes it, say), the app gives them these words back. An older app does nothing with it.
+   */
+  draft: (text) => request('block.draft', { text }).catch(() => {}),
 };
 
 export const ui = {

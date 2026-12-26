@@ -12,9 +12,9 @@
 //
 // Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, the app's
 // features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
-// their content), ui.close (panels and menu actions), block.update (a code block's new text), and the server methods
-// (notes.*, labels.* and storage.*, listed below), which need the permission the person agreed to and are checked
-// again by the server.
+// their content), ui.close (panels and menu actions), block.update (a code block's new text), block.draft (what is being
+// typed in the block and isn't in that text yet), and the server methods (notes.*, labels.* and storage.*, listed
+// below), which need the permission the person agreed to and are checked again by the server.
 //
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
@@ -61,10 +61,10 @@ const MAX_CODE = 100_000;
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate, resize?, close?, update? }; resize(height) returns the height given, update(code, was) changes the code
- * block, or throws an error with a `code`. features: ids of the app's own features this person has on. Returns
- * { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the module says hello
- * (the page then shows the frame).
+ * navigate, resize?, close?, update?, draft? }; resize(height) returns the height given, update(code, was) changes the
+ * code block, or throws an error with a `code`; draft(text) hears what is typed there and not in it yet. features: ids of
+ * the app's own features this person has on. Returns { theme(next), granted(next), context(next), changed(changes),
+ * dispose() }; onHello runs when the module says hello (the page then shows the frame).
  */
 export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
@@ -107,6 +107,11 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       need('notes.write');
       if (!ui.update) throw rpcError(APP_ERROR, "This note can't be changed here", { code: 'read_only' });
       ui.update(code.replace(/\r\n?/g, '\n'), was);
+      return null;
+    },
+    'block.draft': ({ text } = {}) => {
+      if (typeof text !== 'string' || text.length > MAX_CODE) throw rpcError(INVALID, 'block.draft needs the text');
+      ui.draft?.(text);
       return null;
     },
   };

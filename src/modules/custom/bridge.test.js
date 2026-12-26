@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, safeAppPath, SERVER_METHODS } from './bridge';
-import { codeRenderers, customNav, missingConsent, noteMenuItems, permissionLong, permissionShort, slotText } from './info';
+import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
+import { permissionLong, permissionShort, slotText } from './words';
 
 function setup(over = {}) {
   const sent = [];
@@ -68,11 +69,13 @@ describe('module bridge', () => {
     expect(Object.keys(SERVER_METHODS).filter(isWrite)).toEqual(['notes.create', 'notes.update', 'notes.updateMany', 'labels.rename']);
   });
 
-  it('puts webhook permissions in words', () => {
+  it('puts webhooks and other sites in words', () => {
     expect(permissionLong('webhooks:note:hooks.example.com:8443')).toMatch(/^Send your notes .* to hooks\.example\.com:8443 /);
     expect(permissionLong('webhooks:ids:hooks.example.com')).toMatch(/Not what they say$/);
     expect(permissionShort('webhooks:other')).toBe('webhooks:other');
     expect(permissionShort('storage')).toBe('Keep its own data');
+    expect(permissionShort('network:api.example.com:8443')).toBe('Connect to api.example.com:8443');
+    expect(permissionLong('network:api.example.com')).toMatch(/^Exchange data with api\.example\.com\. /);
   });
 
   it('passes on the server error code', async () => {
@@ -186,6 +189,16 @@ describe('module slots inside notes', () => {
     await t.send(req(7, 'block.update', { code: 'x', was: 'To do' }));
     expect(t.sent[6].msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
     expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it('hears what is typed in a code block and not in its text yet', async () => {
+    const draft = vi.fn();
+    const t = setup({ ui: { draft } });
+    await t.send(req(1, 'block.draft', { text: 'Buy milk' }));
+    await t.send(req(2, 'block.draft', { text: '' }));
+    await t.send(req(3, 'block.draft', {}));
+    expect(draft.mock.calls).toEqual([['Buy milk'], ['']]);
+    expect(t.sent.map((m) => m.msg.error?.code)).toEqual([undefined, undefined, -32600]);
   });
 
   it('says which features of the app are on', async () => {

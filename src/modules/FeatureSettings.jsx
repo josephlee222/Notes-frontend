@@ -25,7 +25,8 @@ import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
 import { useModuleSwitch } from './useModules';
-import { CustomIcon, permissionShort } from './custom/info';
+import { CustomIcon } from './custom/info';
+import { permissionShort } from './custom/words';
 
 /**
  * Settings › Features: switch feature modules on or off for this account. Off hides the feature in

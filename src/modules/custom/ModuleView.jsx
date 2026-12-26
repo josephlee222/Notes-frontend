@@ -7,6 +7,7 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
+import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import { Api } from '../../api';
@@ -16,7 +17,8 @@ import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, transition, useEnterClass } from '../../motion';
 import { useLatest } from '../../useLatest';
-import { iconFor, missingConsent, permissionLong, permissionShort } from './info';
+import { iconFor, missingConsent } from './info';
+import { permissionLong, permissionShort } from './words';
 import { useModuleFrame } from './useModuleFrame';
 
 // The parts every place a custom module shows is made of: a message in the middle, the question what it may
@@ -30,6 +32,7 @@ const PERMISSION_ICONS = {
   storage: StorageOutlined,
   events: NotificationsActiveOutlined,
   webhooks: SendOutlined,
+  network: PublicOutlined,
 };
 
 /** A module slot that fills its container: offline, asking for permission, or the module's frame. */
@@ -81,17 +84,22 @@ export function Consent({ id, info, onCancel, onDone }) {
   const { updateUser } = useAuth();
   const { toast } = useShell();
   const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false); // updated while the question was on screen
   const missing = missingConsent(info);
   const again = (info.granted || []).length > 0;
   const Icon = iconFor(info, ExtensionOutlined);
   const allow = async () => {
     setBusy(true);
     try {
-      const list = await Api.moduleConsent(id, true);
+      const list = await Api.moduleConsent(id, true, missing);
       updateUser((u) => ({ ...u, modules: list }));
       onDone?.();
     } catch (e) {
-      toast(e.message || t("Couldn't save that. Try again."));
+      if (e.code === 'consent_changed') {
+        // Nothing was allowed: ask again, with what the module wants now.
+        updateUser((u) => ({ ...u, modules: e.data.modules }));
+        setChanged(true);
+      } else toast(e.message || t("Couldn't save that. Try again."));
       setBusy(false);
     }
   };
@@ -99,7 +107,7 @@ export function Consent({ id, info, onCancel, onDone }) {
     <Box sx={{ height: '100%', overflowY: 'auto' }}>
       <StateView
         Icon={Icon}
-        title={again ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
+        title={again || changed ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
         actions={
           <>
             <Button color="inherit" onClick={onCancel} sx={{ borderRadius: 99, px: 2 }}>
@@ -119,7 +127,13 @@ export function Consent({ id, info, onCancel, onDone }) {
           </>
         }
       >
-        {again ? t('The new version would also like to:') : t('{name} was added by your admin. It would like to:', { name: info.name })}
+        <span role="status">
+          {changed
+            ? t('This happened while you were reading. The new version would like to:')
+            : again
+              ? t('The new version would also like to:')
+              : t('{name} was added by your admin. It would like to:', { name: info.name })}
+        </span>
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, textAlign: 'left', display: 'grid', gap: 1 }}>
           {missing.map((p, i) => {
             const PIcon = PERMISSION_ICONS[p.split(':')[0]] || ExtensionOutlined;
@@ -153,7 +167,10 @@ export function Consent({ id, info, onCancel, onDone }) {
             );
           })}
         </Box>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+        <Typography variant="body2" sx={{ mt: 2, color: 'text.primary' }}>
+          {t('Allow only modules you trust: one that can read notes could also pass them on.')}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
           {t('It runs apart from the app and never sees your password. You can take this back in Settings › Features.')}
         </Typography>
       </StateView>
