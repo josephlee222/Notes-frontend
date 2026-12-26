@@ -45,6 +45,14 @@ export function onServerChanges(fn) {
   return () => serverListeners.delete(fn);
 }
 
+const trashListeners = new Set();
+/** fn(notes) runs after a sync in which words written here went into notes that are in Trash, because they were put
+ *  there on another device. */
+export function onWrittenInTrash(fn) {
+  trashListeners.add(fn);
+  return () => trashListeners.delete(fn);
+}
+
 const goneNote = (n) => !!(n.purged || n.deleted);
 const mineOf = (n) => JSON.stringify([!!n.pinned, !!n.archived, n.color || null, n.tags || [], !!n.locked, !!n.is_template, n.reminder_at || null]);
 /** What a note from the server means next to this device's copy of it from before (sent: how it was sent up in
@@ -179,6 +187,7 @@ async function pushNote(n, guard) {
   }
 }
 
+// Resolves to the note when what was written in it here turns out to be in Trash with it, see onWrittenInTrash.
 async function send(n, guard) {
   if (n.permission === 'view') {
     // View access: only this person's own settings can change.
@@ -230,6 +239,7 @@ async function send(n, guard) {
     return;
   }
   await storeAnswer(n, stored || n, withText);
+  return stored?.deleted && !n.deleted && withText && textEdited(n) ? stored : undefined;
 }
 
 // ---- Many notes at once ----
@@ -362,6 +372,7 @@ async function runSync() {
     return;
   }
   set({ status: 'syncing', error: null });
+  const inTrash = [];
   try {
     const dirty = await db.getDirtyNotes();
     const sent = new Map(); // note id -> what sending it up amounted to (see changeType)
@@ -375,7 +386,8 @@ async function runSync() {
       guard();
       // One note the server refuses must not hold back the others (or the download below).
       try {
-        if (!done.some((ids) => ids.has(n.id))) await pushNote(n, guard);
+        const binned = done.some((ids) => ids.has(n.id)) ? null : await pushNote(n, guard);
+        if (binned) inTrash.push(binned);
         // (What this person may do with a note comes from the server, the first time it answers.)
         sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission ? 'updated' : 'created');
       } catch (e) {
@@ -416,7 +428,10 @@ async function runSync() {
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
     set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error: e.message });
   } finally {
-    if (epoch === sessionEpoch()) emitNotesChanged();
+    if (epoch === sessionEpoch()) {
+      emitNotesChanged();
+      if (inTrash.length) trashListeners.forEach((fn) => fn(inTrash));
+    }
   }
 }
 

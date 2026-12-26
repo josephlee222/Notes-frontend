@@ -58,14 +58,14 @@ const EditorLab = lazyPart(() => import('./pages/EditorLab'));
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 import { checkLocalReminders, keepPush } from './push';
 import { pullLabelPrefs } from './labels';
-import { listNotes } from './notes';
+import { FROM_TRASH, listNotes, updateNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { createNote } from './notes';
-import { subscribeSync, sync } from './sync';
+import { onWrittenInTrash, subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
@@ -243,6 +243,19 @@ function Shell({ themePref, setThemePref }) {
       if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
       lastStatus = st.status;
     });
+    const unsubTrash = onWrittenInTrash((notes) => {
+      const list = notes.filter((n) => window.location.pathname !== `/note/${n.id}`); // (an open one says so itself)
+      if (!list.length) return;
+      const [{ title, encrypted }] = list;
+      setMsg({
+        text:
+          list.length > 1
+            ? t('You wrote in {n} notes that are in Trash', { n: list.length })
+            : t('You wrote in "{title}", but that note is in Trash', { title: encrypted ? t('Locked note') : title || t('Untitled') }),
+        action: { label: t('Restore'), onClick: () => updateNotes(list.map((n) => n.id), FROM_TRASH), stays: 10000 },
+        key: Date.now(),
+      });
+    });
     migrateFolders().catch(() => {});
     // Coming back syncs. Leaving stores and sends what was just typed: the page may not get another chance.
     const onFocus = async () => {
@@ -260,6 +273,7 @@ function Shell({ themePref, setThemePref }) {
     pullLabelPrefs();
     return () => {
       unsubSync();
+      unsubTrash();
       window.removeEventListener('online', sync);
       window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', onFocus);
