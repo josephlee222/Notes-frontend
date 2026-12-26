@@ -23,7 +23,8 @@ function useSettled(n, ms = 4000) {
 }
 
 // Takes an app bar slot only when there is something to say: offline, waiting changes, or an error.
-export default function SyncIndicator() {
+// `short`: an icon without its word where the bar is narrow.
+export default function SyncIndicator({ short }) {
   const online = useOnline();
   const s = useSyncState();
   const pending = useSettled(usePendingCount());
@@ -64,7 +65,7 @@ export default function SyncIndicator() {
         >
           {icon}
           {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. */}
-          <Box component="span" sx={s.status === 'unreachable' && online ? { display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } } : undefined}>
+          <Box component="span" sx={short || (s.status === 'unreachable' && online) ? { display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } } : undefined}>
             {word}
           </Box>
         </ButtonBase>
