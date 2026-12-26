@@ -7,6 +7,8 @@ import { allNotes, updateNote } from './notes';
 import { sync, withBase } from './sync';
 
 const NOTHING = { title: '', content: '' };
+// (Other people's typing in a live session changes the text without moving the note's time.)
+const same = (a, b) => ['updated_at', 'title', 'content', 'encrypted'].every((k) => a[k] === b[k]);
 
 // work(note) gives the fields to store, or null to leave the note alone. Resolves to the note as it is then.
 async function rework(id, work) {
@@ -14,7 +16,7 @@ async function rework(id, work) {
     const n = await getNote(id);
     const fields = n && (await work(n));
     if (!fields) return n;
-    const now = await updateNote(id, (s) => (s.updated_at === n.updated_at ? fields : null));
+    const now = await updateNote(id, (s) => (same(s, n) ? fields : null));
     if (now) return now;
   }
 }
@@ -51,18 +53,21 @@ export async function openNote(id) {
     const { title, content, old } = await decryptNote(n.encrypted);
     if (n.unsent && getDek()) return settled(n);
     if (!old) return null;
-    return getDek() ? { encrypted: await encryptNote({ title, content }) } : { title, content, locked: false, encrypted: null };
+    if (getDek()) return { encrypted: await encryptNote({ title, content }) };
+    if (hasLock()) throw new Error('Locked'); // the key went while the note was being opened
+    return { title, content, locked: false, encrypted: null };
   });
   return note && { note, text: await readNow(note) };
 }
 
-/** After unlocking: everything that waited for the key. */
+/** After unlocking: everything that waited for the key. Notes that an earlier PIN's key opens go under the current one
+ *  as well (without one they stay as they are, until they are opened). */
 export async function openWaiting() {
   for (const n of await allNotes()) {
     if (n.permission === 'view' || !isLocked(n)) continue;
     // Locked notes that earlier versions of the app stored still have their text from before beside them.
     if (n.encrypted && !n.dirty && n.base_encrypted !== n.encrypted) await changeNote(n.id, (s) => (s?.encrypted && !s.dirty ? withBase(s) : undefined));
-    if (getDek() && (!n.encrypted || n.unsent)) await openNote(n.id).catch(() => {});
+    if (getDek()) await openNote(n.id).catch(() => {});
   }
   sync().catch(() => {});
 }

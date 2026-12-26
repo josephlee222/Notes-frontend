@@ -274,6 +274,7 @@
   "This note was locked with an earlier PIN or passphrase": "這則筆記是用先前的 PIN 碼或密碼片語鎖定的",
   "This note is locked": "這則筆記已鎖定",
   "Enter the one it was locked with. You only have to do this once.": "請輸入鎖定時使用的那一個。只需輸入一次。",
+  "What you typed is kept on this device and goes into the note when you unlock it.": "你輸入的內容已儲存在這部裝置上，解鎖筆記後就會自動加入。",
   "Wrong passphrase": "密碼片語錯誤",
   "Wrong PIN": "PIN 碼錯誤",
   "Enter your PIN or passphrase once to use your fingerprint or face again": "請先輸入一次 PIN 碼或密碼片語，之後即可再次使用指紋或臉部辨識",

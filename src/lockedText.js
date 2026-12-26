@@ -43,8 +43,8 @@ export async function reconcile(n, theirs) {
   const edited = mineLocked !== wasLocked || (mineLocked ? n.encrypted !== n.base_encrypted : !sameText(textOf(n), base));
   const settings = n.updated_at >= theirs.updated_at ? Object.fromEntries(SETTINGS.map((k) => [k, n[k]])) : {};
   if (!edited) return settings;
-  if (theirs.encrypted && !mineLocked && !wasLocked && !getDek()) return { ...settings, unsent: { base, text: textOf(n) } };
   const [from, mine, others] = await Promise.all([base || readText({ encrypted: n.base_encrypted }), readText(n), readText(theirs)]);
+  if (theirs.encrypted && !mineLocked && !wasLocked && !(others && getDek())) return { ...settings, unsent: { base, text: textOf(n) } };
   if (!from || !mine || !others || (lock && !getDek())) return null;
   const both = mergeNote(from, others, mine);
   return { ...settings, ...(lock ? await sealed(both) : readable(both)) };

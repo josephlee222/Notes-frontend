@@ -313,7 +313,7 @@ function Shell({ themePref, setThemePref }) {
       } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
         e.preventDefault();
         const n = await createNote();
-        navigate(`/note/${n.id}`, { state: { isNew: true, note: n } });
+        navigate(`/note/${n.id}`, { state: { isNew: true } });
       } else if (!typing && e.key === '?') {
         e.preventDefault();
         setHelp(true);

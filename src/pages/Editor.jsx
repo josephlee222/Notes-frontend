@@ -37,7 +37,7 @@ import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import { Alert, Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
-import { changeNote } from '../db';
+import { changeNote, noteNow } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote } from '../notes';
@@ -62,7 +62,7 @@ import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDial
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
-import LockGate from '../components/LockGate';
+import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
 import { lockNote, unlockNote } from '../lockedNotes';
@@ -178,7 +178,7 @@ export default function Editor() {
   const nav = useNavigate();
   const { toast } = useShell();
   const labelPrefs = useLabelPrefs();
-  const initial = loc.state?.note?.id === id ? loc.state.note : null;
+  const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
   const pane = usePane();
   // The note can't be written in any more: go on in the copy that has what was typed. Someone who already left the
@@ -542,7 +542,7 @@ export default function Editor() {
     const isNew = !target;
     if (!target) target = await createNote({ title: t.trim() });
     const to = `/note/${target.id}${pane ? location.search : ''}`;
-    motionNav.go(to, pane ? 'pane-switch' : 'forward', { state: { note: target, isNew } });
+    motionNav.go(to, pane ? 'pane-switch' : 'forward', { state: { isNew } });
   };
   // Worked out again only when the title or the other notes change, not on every keystroke in the text.
   const encrypted = !!note?.encrypted;
@@ -814,11 +814,12 @@ export default function Editor() {
     return (
       <Page header={<TopBar title="" back onBack={closeNote} />}>
         {unlocked && !old ? (
-          <Box sx={{ p: 4, textAlign: 'center' }}>
+          // (Opening it takes a moment: a spinner would only flash.)
+          <Box sx={{ p: 4, textAlign: 'center', '@keyframes lockWait': { from: { opacity: 0 } }, animation: 'lockWait 200ms linear 400ms backwards' }}>
             <CircularProgress />
           </Box>
         ) : (
-          <LockGate key={old ? 'old' : 'now'} old={old} onUnlock={old ? doc.open : () => setUnlocked(true)} />
+          <LockGate key={old ? 'old' : 'now'} old={old} waiting={!!note.unsent} onUnlock={old ? doc.open : () => setUnlocked(true)} />
         )}
       </Page>
     );
@@ -1260,7 +1261,7 @@ export default function Editor() {
                     label={b.title || t('Untitled')}
                     onClick={async () => {
                       await flush();
-                      motionNav.go(`/note/${b.id}${pane ? location.search : ''}`, pane ? 'pane-switch' : 'forward', { state: { note: b } });
+                      motionNav.go(`/note/${b.id}${pane ? location.search : ''}`, pane ? 'pane-switch' : 'forward');
                     }}
                   />
                 ))}
@@ -1347,7 +1348,7 @@ export default function Editor() {
         onSave={(color) => saveMeta({ color })}
       />
       </MountOnOpen>
-      <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} fullScreen={false}>
+      <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} aria-labelledby={GATE_TITLE}>
         <LockGate
           title={lockKind(user) === 'passphrase' ? t('Enter your passphrase to lock this note') : t('Enter your PIN to lock this note')}
           onUnlock={() => {

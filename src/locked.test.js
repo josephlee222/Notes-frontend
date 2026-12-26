@@ -18,37 +18,41 @@ let server; // { notes, user }
 const refuse = (code, data) => {
   throw new ApiError(code, 409, { code, ...data });
 };
+const TEXT = ['title', 'content', 'locked', 'encrypted'];
+const BASE = ['base_title', 'base_content', 'base_encrypted', 'sent_hashes'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 function putNote(p) {
   const s = server.notes.get(p.id);
-  const now = !s || p.updated_at > s.updated_at ? p.updated_at : new Date().toISOString();
+  const now = new Date().toISOString();
   const store = (fields) => {
-    const rest = { ...s, ...fields };
-    for (const k of ['base_title', 'base_content', 'base_encrypted', 'sent_hashes']) delete rest[k];
-    const n = rest.encrypted ? { ...rest, title: '', content: '', locked: true } : { ...rest, encrypted: null, locked: false };
-    server.notes.set(p.id, { ...n, updated_at: now });
+    const n = omit({ ...s, updated_at: now, ...fields }, BASE);
+    server.notes.set(p.id, n.encrypted ? { ...n, title: '', content: '', locked: true } : { ...n, encrypted: null, locked: false });
     return { ...server.notes.get(p.id) };
   };
   if (!s) return store(p);
   const was = { title: p.base_title, content: p.base_content };
   const same = (a, b) => a.title === b.title && a.content === b.content;
-  const conflict = () => refuse('note_conflict', { note: { ...s } });
   const known = (text) => (p.sent_hashes || []).includes(hash(text));
-  if (s.encrypted) {
-    if (p.encrypted === s.encrypted || p.base_encrypted === hash(s.encrypted) || known(s.encrypted)) return store(p);
-    if (p.base_encrypted) conflict();
-    if (p.encrypted) return store(p);
-    if (p.base_content !== undefined && same(p, was)) return store({ ...p, encrypted: s.encrypted });
-    return conflict();
+  const older = p.updated_at < s.updated_at;
+  if (s.encrypted || p.encrypted || p.base_encrypted) {
+    // check_edit
+    const fromThis = s.encrypted
+      ? p.encrypted === s.encrypted || p.base_encrypted === hash(s.encrypted) || known(s.encrypted)
+      : known(s.content) || same(s, p.base_encrypted && !p.encrypted ? p : was);
+    if (fromThis) return store(older ? pick(p, TEXT) : p);
+    if (s.encrypted && !p.encrypted && !p.base_encrypted && p.base_content !== undefined && same(p, was)) return older ? { ...s } : store(omit(p, TEXT));
+    if (p.base_encrypted || p.base_content !== undefined) refuse('note_conflict', { note: { ...s } });
   }
-  if (p.encrypted || p.base_encrypted) {
-    if (known(s.content) || same(s, p.base_encrypted && !p.encrypted ? p : was)) return store(p);
-    return conflict();
-  }
-  return store({ ...p, ...(p.base_content === undefined ? {} : mergeNote(was, s, p)) });
+  const text = p.base_content === undefined ? {} : mergeNote(was, s, p);
+  if (older) return p.base_content === undefined || same(p, was) ? { ...s } : store(text);
+  return store({ ...p, ...text });
 }
+const lockOf = (l) => JSON.stringify(l && omit(l, ['kid']));
 function updateMe({ lock, replaces, same_key }) {
   const { user } = server;
-  if (JSON.stringify(replaces) !== JSON.stringify(user.lock)) refuse('lock_changed', { lock: user.lock, old_locks: user.old_locks });
+  if (JSON.stringify(lock) === JSON.stringify(user.lock)) return { user };
+  if (lockOf(replaces) !== lockOf(user.lock)) refuse('lock_changed', { lock: user.lock, old_locks: user.old_locks });
   if (!lock && [...server.notes.values()].some((n) => n.encrypted)) refuse('locked_notes', {});
   server.user = { ...user, lock, old_locks: user.lock && !(lock && same_key) ? [user.lock, ...user.old_locks] : user.old_locks };
   return { user: server.user };
@@ -77,14 +81,15 @@ async function device() {
   }));
   vi.doMock('./live', () => ({ liveCovers: () => false }));
   vi.doMock('./session', () => ({ accountChanged: () => false, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false }));
-  let online = true;
   vi.doMock('./api', () => ({
     ApiError,
     MODULES_STALE: 'stale',
     getToken: () => 't',
     Api: {
-      putNote: async (p) => (online ? putNote(JSON.parse(JSON.stringify(p))) : Promise.reject(new ApiError('offline', 0))),
-      listNotes: async () => (online ? { notes: [...server.notes.values()].map((n) => ({ ...n })), server_time: at(0) } : Promise.reject(new ApiError('offline', 0))),
+      putNote: async (p) => putNote(JSON.parse(JSON.stringify(p))),
+      listNotes: async () => ({ notes: [...server.notes.values()].map((n) => ({ ...n })), server_time: at(0) }),
+      getNote: async (id) => ({ ...server.notes.get(id) }),
+      purgeNote: async (id) => server.notes.delete(id),
       updateMe: async (d) => updateMe(d),
     },
   }));
@@ -100,10 +105,8 @@ async function device() {
     sync,
     lock,
     ...locked,
+    purgeNote: notes.purgeNote,
     row: () => rows.get('n'),
-    set online(on) {
-      online = on;
-    },
     read: async () => (await readText(self.row()))?.content,
     // What the open editor does with a typed text (useNoteDoc's storeText).
     edit: async (fn) => {
@@ -130,6 +133,7 @@ const both = 'top A\n\nmiddle\n\nbottom B';
 const START = 'top\n\nmiddle\n\nbottom';
 const editA = (s) => s.replace('top', 'top A');
 const editB = (s) => s.replace('bottom', 'bottom B');
+const later = () => new Promise((r) => setTimeout(r, 5));
 const onServer = () => server.notes.get('n');
 const sealed = () => {
   expect(onServer()).toMatchObject({ locked: true, title: '', content: '' });
@@ -143,7 +147,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   for (const d of [a, b]) {
     d.rows.clear();
-    d.online = true;
     await d.lock.relock();
   }
   server = { notes: new Map([['n', { id: 'n', title: 'T', content: START, encrypted: null, locked: false, permission: 'owner', tags: [], updated_at: at(1) }]]), user: { id: 1, lock: null, old_locks: [] } };
@@ -173,12 +176,25 @@ describe('a note locked on one device', () => {
     expect(await a.read()).toBe(both);
   });
 
-  it('takes a changed colour from a device that had not heard of it, and stays locked', async () => {
-    b.online = false;
-    await b.change({ color: 'red' });
+  it('gets those words without the PIN when it was unlocked again', async () => {
+    await b.edit(editB);
     await a.lockNote('n');
     await a.sync();
-    b.online = true;
+    await b.sync();
+    expect(b.row().unsent).toBeTruthy();
+    await a.unlockNote('n');
+    await a.edit(editA);
+    await a.sync();
+    await b.sync();
+    expect(onServer()).toMatchObject({ locked: false, content: both });
+    expect(b.row()).toMatchObject({ locked: false, content: both, dirty: false });
+  });
+
+  it('takes a changed colour from a device that had not heard of it, and stays locked', async () => {
+    await a.lockNote('n');
+    await a.sync();
+    await later();
+    await b.change({ color: 'red' });
     await b.sync();
     sealed();
     expect(onServer().color).toBe('red');
@@ -196,12 +212,60 @@ describe('a note locked on one device', () => {
     expect(await a.read()).toBe(both);
   });
 
+  it('is locked with what others typed in it while it was being encrypted', async () => {
+    const { subtle } = crypto;
+    const encrypt = subtle.encrypt.bind(subtle);
+    vi.spyOn(subtle, 'encrypt').mockImplementationOnce((...args) => {
+      a.rows.set('n', { ...a.row(), content: both, base_content: both }); // as a live session stores it
+      return encrypt(...args);
+    });
+    await a.lockNote('n');
+    expect(await a.read()).toBe(both);
+  });
+
   it('leaves no readable text on the device once it is sent', async () => {
     await a.lockNote('n');
     await a.sync();
     expect(JSON.stringify([...a.rows.values()])).not.toContain('middle');
     await b.sync();
     expect(JSON.stringify([...b.rows.values()])).not.toContain('middle');
+  });
+});
+
+describe('a note locked on both devices', () => {
+  it('has what each of them wrote in it', async () => {
+    await b.unlock();
+    await a.edit(editA);
+    await a.lockNote('n');
+    await b.edit(editB);
+    await b.lockNote('n');
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    sealed();
+    expect([await a.read(), await b.read()]).toEqual([both, both]);
+  });
+});
+
+describe('a note locked under a key this device has not heard of', () => {
+  // b still has the first PIN's key; the PIN was removed and set anew elsewhere.
+  beforeEach(async () => {
+    await b.unlock();
+    await a.lock.setPin(await a.lock.clearPin(server.user), '2222');
+  });
+
+  it('keeps the words typed on this one, until it is unlocked with the new PIN', async () => {
+    await b.edit(editB);
+    await a.lockNote('n');
+    await a.sync();
+    await b.sync();
+    sealed();
+    expect(b.row()).toMatchObject({ locked: true, content: '', unsent: { base: { content: START } } });
+    b.lock.lockChanged(server.user);
+    await b.lock.relock();
+    await b.unlock('2222');
+    expect(await b.read()).toBe(START.replace('bottom', 'bottom B'));
+    expect([b.row().dirty, b.row().unsent]).toEqual([false, undefined]);
   });
 });
 
@@ -265,6 +329,30 @@ describe('a locked note edited on two devices', () => {
     expect(onServer().color).toBe('red');
     expect(await a.read()).toBe(START.replace('bottom', 'bottom B'));
   });
+
+  it('an older edit of its text leaves a newer colour alone', async () => {
+    await b.edit(editB);
+    await later();
+    await a.change({ color: 'red' });
+    await a.sync();
+    await b.sync();
+    expect(onServer().color).toBe('red');
+    expect(b.row()).toMatchObject({ color: 'red', dirty: false });
+    await a.sync();
+    expect(await a.read()).toBe(START.replace('bottom', 'bottom B'));
+  });
+});
+
+it('a note with words that wait for the key can be deleted forever', async () => {
+  await b.edit(editB);
+  await a.lockNote('n');
+  await a.sync();
+  await b.sync();
+  expect(b.row().unsent).toBeTruthy();
+  await b.purgeNote('n');
+  await b.sync();
+  expect(onServer()).toBeUndefined();
+  expect(b.row()).toBeUndefined();
 });
 
 describe('removing the PIN', () => {
@@ -302,8 +390,9 @@ describe('removing the PIN', () => {
     await c.sync();
     await c.unlock('2222');
     await expect(c.openNote('n')).rejects.toThrow('Locked');
+    // Entering it once is enough for all its notes.
     expect(await c.lock.unlockOld(server.user, '1111')).toBe(true);
-    expect((await c.openNote('n')).text.content).toBe(START);
+    await c.openWaiting();
     await c.sync();
     const d = await device();
     await d.sync();
@@ -315,6 +404,9 @@ describe('removing the PIN', () => {
 it('does not open a note under an earlier PIN without the current one', async () => {
   await a.lockNote('n');
   a.lock.lockChanged({ lock: { ...server.user.lock, kid: 'another' } });
+  await a.openNote('n'); // the key goes while this opens it
+  expect(a.row().encrypted).toBeTruthy();
+  await a.lock.relock();
   await expect(a.openNote('n')).rejects.toThrow('Locked');
   expect(a.row().encrypted).toBeTruthy();
 });

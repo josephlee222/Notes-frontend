@@ -148,6 +148,13 @@ export async function getNote(id) {
   return (await loadMirror()).get(id);
 }
 
+/** A note to show in a page's first frame: only when the notes are already in memory. (It isn't handed over with the
+ *  address: the browser would keep its text there, also after the note is locked.) */
+export function noteNow(id) {
+  const n = mirror?.get(id);
+  return n && !n.deleted && !n.purge ? n : null;
+}
+
 export async function putNote(note) {
   await loadMirror();
   await withDb((db) => db.put('notes', note));

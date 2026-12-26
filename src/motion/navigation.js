@@ -20,13 +20,13 @@ export function useMotionNav() {
   return useMemo(() => {
     const back = (fallback = '/') => (history.state?.idx > 0 ? nav(-1) : nav(fallback, { replace: true }));
     return {
-      // `note` is the note itself (shown at once, before it is read from the device) or just its id.
+      // `note` is the note or just its id.
       openNote(note, { from, state, search = '' } = {}) {
-        if (typeof note !== 'object') note = { id: note, stub: true };
-        const go = () => nav(`/note/${note.id}${wide ? search : ''}`, { state: { ...(note.stub ? {} : { note }), ...state } });
+        const id = note.id || note;
+        const go = () => nav(`/note/${id}${wide ? search : ''}`, { state });
         if (pane || (wide && location.pathname.startsWith('/note/'))) navTransition('pane-switch', go);
         else if (wide) navTransition('pane-open', go);
-        else navTransition('open', go, { note: note.id, from });
+        else navTransition('open', go, { note: id, from });
       },
       closeNote(id, search = '') {
         if (pane) navTransition('pane-close', () => nav(`/${search}`));

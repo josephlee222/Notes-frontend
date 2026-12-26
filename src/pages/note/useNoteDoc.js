@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Api } from '../../api';
+import { Api, MODULES_STALE } from '../../api';
 import { composing } from '../../composition';
 import { getNote, putNote } from '../../db';
 import { encryptNote, getDek, isUnlocked, onLockChange, onLocking } from '../../lock';
@@ -252,8 +252,10 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
         // Without the key there is nothing to show any more.
         l.loaded = false;
         show({ title: '', content: '' });
-      }
+      } else if (!l.loaded) Object.assign(l, { seen: textOf(l), loaded: true, saved: true }); // was on the lock screen
     }
+    // Another PIN was set on another device, with another key: hear of that now, which brings up the lock screen.
+    if (!text && l.loaded && getDek()) window.dispatchEvent(new Event(MODULES_STALE));
     noteRef.current = n;
     setNote((x) => (x && aside(x) === aside(n) ? x : n));
     if (!text || !l.loaded || !l.saved || l.writing || liveCovers(id)) return;
@@ -297,13 +299,12 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
         );
         return n || MOVED;
       }
-      if (!getDek()) {
+      const have = getDek() && (now.encrypted === l.sealed ? l.seen : await readText(now));
+      if (!have) {
         if (noteRef.current?.locked) return NO_KEY;
         // It was locked on another device, and the PIN wasn't entered on this one: it goes in when that happens.
         return (await updateNote(id, (s) => (isLocked(s) ? { unsent: keepUnsent(s.unsent, l.seen, typed) } : null), () => (l.seen = typed))) || MOVED;
       }
-      const have = now.encrypted === l.sealed ? l.seen : await readText(now);
-      if (!have) return NO_KEY;
       const alone = sameText(have, l.seen);
       const encrypted = await encryptNote(alone ? typed : mergeNote(l.seen, have, typed));
       const n = await updateNote(

@@ -128,8 +128,14 @@ describe('the lock', () => {
     lockChanged({ ...user, lock: { ...user.lock, salt: 'other PIN, same key' } });
     expect(isUnlocked()).toBe(true);
     const note = await encryptNote(text);
+    // What was just typed is still stored, with the key there was.
+    let stored;
+    const off = onLocking(async () => (stored = await encryptNote(text)));
     lockChanged({ ...user, lock: { ...user.lock, kid: 'another key' } });
+    await relock();
+    off();
     expect(isUnlocked()).toBe(false);
+    expect(await decryptNote(stored)).toEqual({ ...text, old: true });
     expect(getDek()).toBeNull();
     expect(await decryptNote(note)).toEqual({ ...text, old: true });
   });
@@ -212,6 +218,18 @@ describe('fingerprint', () => {
     expect(await lock.unlockWithBiometric(second)).toBe(true);
     expect(await open(note)).toEqual(text);
     expect(await open(await encryptNote(text))).toEqual(text);
+  });
+
+  it('still opens notes whose key an earlier version of the app replaced', async () => {
+    // Unlocked by fingerprint, that version made a new key when the PIN was changed. The fingerprint has the first one.
+    const first = await setPin({ id: 1, username: 'a' }, '1111');
+    const note = await encryptNote(text);
+    await lock.enableBiometric({ id: 1, username: 'a' });
+    meta.delete('bioKid'); // which it didn't keep
+    account = {};
+    const { kid: _, ...second } = (await relock(), await setPin({ id: 1 }, '2222')).lock;
+    expect(second.salt).not.toBe(first.lock.salt);
+    expect(await decryptNote(note)).toEqual({ ...text, old: true }); // for openWaiting, which locks it with the new one
   });
 
   it('is refused once the lock has another key', async () => {

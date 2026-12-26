@@ -143,9 +143,15 @@ async function replace(n, fields) {
 }
 
 async function pushNote(n, guard) {
-  if (n.unsent) {
-    const fields = await settled(n);
-    if (!fields) throw needsKey();
+  if (n.unsent && !n.purge) {
+    let fields = await settled(n);
+    if (!fields) {
+      // The lock may have been removed there again: then it doesn't take the key.
+      const theirs = withBase(await Api.getNote(n.id));
+      guard();
+      if (theirs.encrypted || theirs.purged) throw needsKey();
+      fields = { ...theirs, ...(await settled({ ...theirs, unsent: n.unsent })) };
+    }
     n = await replace(n, fields);
     if (!n) return;
   }
@@ -187,8 +193,8 @@ async function send(n, guard) {
   const payload = toPayload(n);
   if (n.permission && n.permission !== 'owner') OWNER_ONLY.forEach((k) => delete payload[k]);
   // A note open in live editing gets its text saved by the live session; sending it here too
-  // could overwrite someone else's newer typing.
-  const withText = !liveCovers(n.id);
+  // could overwrite someone else's newer typing. (When it was locked just now, that session is about to end.)
+  const withText = !liveCovers(n.id) || !!n.encrypted;
   if (!withText) {
     delete payload.title;
     delete payload.content;

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { t, tn } from './i18n';
@@ -29,7 +29,9 @@ export function AuthProvider({ children }) {
   useEffect(() => void setAccount(uid), [uid]);
   useEffect(() => lockChanged(user), [user]);
 
+  const changes = useRef(0); // how often the user was changed here
   const saveUser = useCallback((u) => {
+    changes.current++;
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
     else localStorage.removeItem(USER_KEY);
     setUser(u);
@@ -37,6 +39,7 @@ export function AuthProvider({ children }) {
 
   // Change the saved user from its latest value (several quick module switches in a row).
   const updateUser = useCallback((fn) => {
+    changes.current++;
     setUser((prev) => {
       const next = prev && fn(prev);
       if (next) localStorage.setItem(USER_KEY, JSON.stringify(next));
@@ -79,8 +82,10 @@ export function AuthProvider({ children }) {
     const refresh = (force) => {
       if (!getToken() || !navigator.onLine || Date.now() - last < (force ? 3000 : 60_000)) return;
       last = Date.now();
+      const asked = changes.current;
       Api.me()
-        .then((res) => getToken() && saveUser(res.user || res))
+        // (An answer from before a change made here, such as a new PIN, would undo that.)
+        .then((res) => getToken() && asked === changes.current && saveUser(res.user || res))
         .catch((e) => {
           if (e.status === 401) expire();
         });
@@ -100,14 +105,20 @@ export function AuthProvider({ children }) {
   // anything in it is saved to the wrong account. A window that was asleep finds out when it is shown again.
   const uidRef = useLatest(uid);
   useEffect(() => {
-    const check = () => {
+    const check = (e) => {
       const now = signedInAccount();
-      if (String(now ?? '') === String(uidRef.current ?? '')) return;
+      if (String(now ?? '') === String(uidRef.current ?? '')) {
+        // The same account, changed there: another PIN, for one.
+        if (now == null || e?.key !== USER_KEY) return;
+        changes.current++;
+        setUser(loadUser());
+        return;
+      }
       leaveSession();
       if (now == null) setUser(null);
       else window.location.reload();
     };
-    const onStorage = (e) => (e.key === null || e.key === 'notes.token' || e.key === USER_KEY) && check();
+    const onStorage = (e) => (e.key === null || e.key === 'notes.token' || e.key === USER_KEY) && check(e);
     const onShow = () => document.visibilityState === 'visible' && check();
     window.addEventListener('storage', onStorage);
     window.addEventListener('pageshow', check);

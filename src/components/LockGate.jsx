@@ -8,17 +8,25 @@ import { openWaiting } from '../lockedNotes';
 import { MODULES_STALE } from '../api';
 import { isEnter } from '../keys';
 import { useAuth } from '../AuthContext';
-import { useLatest } from '../useLatest';
+import { useWindowListener } from '../useLatest';
 import { t, tn } from '../i18n';
 
+// So the whole number pad shows on a small phone too.
+const SHORT = '@media (max-height: 700px)';
+const KEY = { width: 'var(--key)', height: 'var(--key)' };
+
+/** The heading's id, for a dialog around it. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const GATE_TITLE = 'lock-gate-title';
+
 /** Asks for the PIN or passphrase (or a fingerprint, unless bio is false) and unlocks.
- *  old: for a note that was locked with an earlier one than the account has now.
+ *  old: for a note that was locked with an earlier one than the account has now. waiting: text typed here goes in then.
  *  onUnlock(secret): unlocked; secret is undefined after a fingerprint. It may resolve to false: that didn't open it. */
-export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed = true }) {
+export default function LockGate({ onUnlock, title, old = false, waiting = false, bio: bioAllowed = true }) {
   const { user, setUser } = useAuth();
   const kind = old ? oldLockKind(user) : lockKind(user);
   const heading = title || (old ? t('This note was locked with an earlier PIN or passphrase') : t('This note is locked'));
-  const note = old ? t('Enter the one it was locked with. You only have to do this once.') : '';
+  const note = old ? t('Enter the one it was locked with. You only have to do this once.') : waiting ? t('What you typed is kept on this device and goes into the note when you unlock it.') : '';
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
@@ -50,7 +58,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
       opened.current = false;
       return false;
     }
-    if (!old) openWaiting();
+    openWaiting();
     return true;
   };
 
@@ -87,8 +95,9 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
   const erase = () => type(typed.current.slice(0, -1));
 
   // The number pad works from a keyboard too.
-  const onKey = useLatest((e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+  const pad = kind === 'pin' && (old || hasPin(user));
+  useWindowListener('keydown', (e) => {
+    if (!pad || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
     else if (e.key === 'Backspace') erase();
     else if (isEnter(e) && typed.current.length >= 4 && !e.target.closest?.('button')) submit();
@@ -96,18 +105,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
     e.preventDefault();
     setDown(e.key);
   });
-  const pad = kind === 'pin' && (old || hasPin(user));
-  useEffect(() => {
-    if (!pad) return undefined;
-    const keydown = (e) => onKey.current(e);
-    const keyup = () => setDown(null);
-    window.addEventListener('keydown', keydown);
-    window.addEventListener('keyup', keyup);
-    return () => {
-      window.removeEventListener('keydown', keydown);
-      window.removeEventListener('keyup', keyup);
-    };
-  }, [pad, onKey]);
+  useWindowListener('keyup', () => setDown(null));
 
   if (!hasPin(user) && !(old && hasOldPin(user)))
     return (
@@ -123,7 +121,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
   const head = (
     <>
       <LockOutlined sx={{ fontSize: 48, color: 'primary.main' }} />
-      <Typography variant="h6" sx={{ textAlign: 'center' }}>
+      <Typography id={GATE_TITLE} variant="h6" sx={{ textAlign: 'center' }}>
         {heading}
       </Typography>
       {note && (
@@ -178,7 +176,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
 
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'];
   return (
-    <Stack sx={{ alignItems: 'center', mt: 5, px: 3 }} spacing={2.5}>
+    <Stack sx={{ alignItems: 'center', mt: 5, px: 3, gap: 2.5, '--key': '72px', [SHORT]: { mt: 1, gap: 1.25, '--key': '56px' } }}>
       {head}
       <Box
         sx={{
@@ -189,6 +187,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
           '@keyframes pin-shake': { '25%': { transform: 'translateX(-8px)' }, '75%': { transform: 'translateX(8px)' } },
           '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         }}
+        role="img"
         aria-label={tn(pin.length, '{n} digit entered', '{n} digits entered')}
       >
         {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => (
@@ -199,14 +198,14 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
         {error}
       </Typography>
       {/* A click doesn't take the focus along, so Enter afterwards unlocks instead of pressing that digit again. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 72px)', gap: 1.5 }} onMouseDown={(e) => e.preventDefault()}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, var(--key))', gap: 1.5, [SHORT]: { gap: 1 } }} onMouseDown={(e) => e.preventDefault()}>
         {keys.map((k) =>
           k === 'bio' ? (
-            <IconButton key={k} aria-label={t('Unlock with fingerprint')} onClick={tryBio} disabled={!bio} sx={{ width: 72, height: 72 }}>
+            <IconButton key={k} aria-label={t('Unlock with fingerprint')} onClick={tryBio} disabled={!bio} sx={KEY}>
               {bio && <Fingerprint fontSize="large" />}
             </IconButton>
           ) : k === 'del' ? (
-            <IconButton key={k} aria-label={t('Delete digit')} onClick={erase} sx={{ width: 72, height: 72, bgcolor: down === 'Backspace' ? 'action.selected' : undefined }}>
+            <IconButton key={k} aria-label={t('Delete digit')} onClick={erase} sx={{ ...KEY, bgcolor: down === 'Backspace' ? 'action.selected' : undefined }}>
               <BackspaceOutlined />
             </IconButton>
           ) : (
@@ -215,7 +214,7 @@ export default function LockGate({ onUnlock, title, old = false, bio: bioAllowed
               onClick={() => press(k)}
               variant="outlined"
               color="inherit"
-              sx={{ width: 72, height: 72, borderRadius: '50%', fontSize: 24, p: 0, minWidth: 0, bgcolor: down === k ? 'action.selected' : undefined }}
+              sx={{ ...KEY, borderRadius: '50%', fontSize: 24, p: 0, minWidth: 0, bgcolor: down === k ? 'action.selected' : undefined }}
             >
               {k}
             </Button>

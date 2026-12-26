@@ -274,6 +274,7 @@
   "This note was locked with an earlier PIN or passphrase": "このノートは以前のPINまたはパスフレーズでロックされています",
   "This note is locked": "このノートはロックされています",
   "Enter the one it was locked with. You only have to do this once.": "ロックしたときのものを入力してください。入力は一度だけで済みます。",
+  "What you typed is kept on this device and goes into the note when you unlock it.": "入力した内容はこのデバイスに保存されています。ロックを解除すると、ノートに追加されます。",
   "Wrong passphrase": "パスフレーズが違います",
   "Wrong PIN": "PINが違います",
   "Enter your PIN or passphrase once to use your fingerprint or face again": "指紋または顔でのロック解除をまた使うには、PINまたはパスフレーズを一度入力してください",

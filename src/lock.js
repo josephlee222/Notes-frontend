@@ -17,7 +17,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const BIO_KEY = 'notes.bioCredential';
 const ITER = 210000;
-// Notes lock again after this long without writing in or opening a locked note, or this long with the app put away.
+// Notes lock again after this long without writing in one, or this long with the app put away.
 const IDLE = 30 * 60 * 1000;
 const AWAY = 5 * 60 * 1000;
 const CHECK = 10 * 1000;
@@ -66,9 +66,10 @@ function forgetKey() {
 let relocking = null;
 /** Locks the notes again, once open ones have stored what was typed. */
 export function relock() {
+  const was = key;
   relocking ||= Promise.all([...closers].map(async (fn) => fn()))
     .catch(() => {})
-    .then(forgetKey)
+    .then(() => key === was && forgetKey()) // (else the PIN was entered again meanwhile)
     .finally(() => (relocking = null));
   return relocking;
 }
@@ -79,7 +80,7 @@ export function lockChanged(user) {
   locked = hasPin(user);
   if (!key || !user || (user.lock?.wrapped && (!user.lock.kid || user.lock.kid === key.id))) return;
   oldKeys.set(key.id, key.dek);
-  forgetKey();
+  relock();
 }
 
 async function kek(pin, salt, iterations) {
@@ -203,11 +204,12 @@ export async function encryptNote({ title, content }) {
 export async function decryptNote(str) {
   const { iv, ct } = JSON.parse(str);
   const data = [unb64(iv), unb64(ct)];
-  for (const dek of [key?.dek, ...oldKeys.values()]) {
+  const now = getDek();
+  for (const dek of [now, ...oldKeys.values()]) {
     if (!dek) continue;
     try {
       const { title, content } = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data[0] }, dek, data[1])));
-      return { title: title || '', content: content || '', old: dek !== key?.dek };
+      return { title: title || '', content: content || '', old: dek !== now };
     } catch {
       /* not this one */
     }
@@ -225,6 +227,10 @@ export const hasBiometric = () => !!localStorage.getItem(BIO_KEY);
 // (The key can't be read back out of IndexedDB either.)
 async function rememberForBiometric() {
   if (!hasBiometric() || !key) return;
+  // Another key than the PIN's: an earlier version of the app could lose that one when the PIN was changed after a
+  // fingerprint, and this copy is then all that still opens the notes from before (openWaiting locks them with the new one).
+  const [dek, kid] = await Promise.all([getMeta('bioDek'), getMeta('bioKid')]);
+  if (dek && kid !== key.id) oldKeys.set(kid || BIO_KEY, dek);
   await setMeta('bioDek', key.dek);
   await setMeta('bioKid', key.id);
 }

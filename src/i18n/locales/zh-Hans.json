@@ -274,6 +274,7 @@
   "This note was locked with an earlier PIN or passphrase": "这条笔记是用以前的 PIN 或密码短语锁定的",
   "This note is locked": "这条笔记已锁定",
   "Enter the one it was locked with. You only have to do this once.": "请输入锁定时使用的那个。只需输入一次。",
+  "What you typed is kept on this device and goes into the note when you unlock it.": "你输入的内容已保存在此设备上，解锁笔记后会自动添加进去。",
   "Wrong passphrase": "密码短语错误",
   "Wrong PIN": "PIN 错误",
   "Enter your PIN or passphrase once to use your fingerprint or face again": "请先输入一次 PIN 或密码短语，之后即可再次使用指纹或面容",

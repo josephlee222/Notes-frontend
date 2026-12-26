@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { Box, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useAuth } from '../AuthContext';
 import { biometricAvailable, checkSecret, clearPin, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, lockKind, newerLock, relock, setPin } from '../lock';
-import { isLocked } from '../lockedText';
+import { isLocked, readText } from '../lockedText';
 import { unlockNote } from '../lockedNotes';
 import LockSecretFields from './LockSecretFields';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
-import LockGate from './LockGate';
+import LockGate, { GATE_TITLE } from './LockGate';
 import { allNotes } from '../notes';
 import { getSyncState, sync } from '../sync';
+import { useLatest } from '../useLatest';
 import { useShell } from './shell';
 import { sentences, t, tn } from '../i18n';
 
 export default function LockSettings({ online }) {
   const { user, setUser } = useAuth();
+  const userRef = useLatest(user); // entering the PIN can change it: a lock from an earlier version is renewed then
   const { toast } = useShell();
   const [editing, setEditing] = useState(null); // while setting or changing it: { current }, the PIN until now
   const [kind, setKind] = useState(lockKind(user));
@@ -25,36 +27,47 @@ export default function LockSettings({ online }) {
   const passphrase = lockKind(user) === 'passphrase';
   const [gate, setGate] = useState(null); // what waits for the PIN: { open, action(secret), bio }
   const ask = (action, bio = true) => setGate({ open: true, action, bio });
+  const stopEditing = () => {
+    setEditing(null);
+    setPinVal('');
+    setConfirm('');
+    setError('');
+  };
   const closeGate = () => setGate((g) => ({ ...g, open: false }));
   const needUnlock = (action) => (isUnlocked() ? action() : ask(action));
   const [removing, setRemoving] = useState(false);
 
   // Another device set, changed or removed it since this one last heard: go on from there. Returns whether that was it.
   const changedElsewhere = (e) => {
-    const now = newerLock(user, e);
+    const now = newerLock(userRef.current, e);
     if (!now) return false;
     setUser(now);
-    setEditing(null);
+    stopEditing();
     toast(t('Your PIN or passphrase was changed on another device'));
     return true;
   };
 
-  // Unlocks every note, then removes the PIN. The notes go to the server first, and it says if it has any that are
-  // still locked: without the PIN they could never be opened again.
+  const synced = async () => {
+    await sync();
+    if (getSyncState().status !== 'synced') throw new Error(t("Your notes couldn't be synced. Try again when you're online."));
+  };
+  // Unlocks every note (none, if one of them can't be), then removes the PIN. The notes go to the server first, and it
+  // says if it has any that are still locked: without the PIN they could never be opened again.
   const removePin = async () => {
     setRemoving(true);
     const unlocked = new Set();
     try {
       for (let tries = 0; ; tries++) {
-        await sync();
-        for (const n of (await allNotes()).filter(isLocked)) {
+        await synced();
+        const notes = (await allNotes()).filter(isLocked);
+        if ((await Promise.all(notes.map(readText))).includes(null)) throw new Error('Locked');
+        for (const n of notes) {
           await unlockNote(n.id);
           unlocked.add(n.id);
         }
-        if (unlocked.size) await sync();
-        if (getSyncState().status !== 'synced') throw new Error(t("Your notes couldn't be synced. Try again when you're online."));
+        if (notes.length) await synced();
         try {
-          setUser(await clearPin(user));
+          setUser(await clearPin(userRef.current));
           break;
         } catch (e) {
           if (e.code !== 'locked_notes' || tries > 1) throw e;
@@ -79,9 +92,7 @@ export default function LockSettings({ online }) {
     if (problem) return;
     try {
       setUser(await setPin(user, pin, kind, editing.current));
-      setEditing(null);
-      setPinVal('');
-      setConfirm('');
+      stopEditing();
       toast(kind === 'passphrase' ? t('Passphrase saved') : t('PIN saved'));
     } catch (e) {
       if (!changedElsewhere(e)) setError(e.message);
@@ -107,7 +118,7 @@ export default function LockSettings({ online }) {
             <Button variant="contained" onClick={save}>
               {kind === 'passphrase' ? t('Save passphrase') : t('Save PIN')}
             </Button>
-            <Button color="inherit" onClick={() => setEditing(null)}>
+            <Button color="inherit" onClick={stopEditing}>
               {t('Cancel')}
             </Button>
           </Stack>
@@ -174,7 +185,7 @@ export default function LockSettings({ online }) {
           label={t('Unlock with fingerprint or face on this device')}
         />
       )}
-      <Dialog open={!!gate?.open} onClose={closeGate}>
+      <Dialog open={!!gate?.open} onClose={closeGate} aria-labelledby={GATE_TITLE}>
         <LockGate
           title={passphrase ? t('Enter your passphrase') : t('Enter your PIN')}
           bio={gate?.bio}
