@@ -26,6 +26,8 @@ describe('labels typed for an AI app', () => {
     const [labels, next] = finish({ ...choiceOf(null), only: true, text: ' , ' }, known);
     expect(labels).toBe(undefined);
     expect(next).toMatchObject({ only: true, labels: [], text: '', asked: true });
+    // The server's answer for a limit it can't read any more: not a "yes" to all notes.
+    expect(finish(choiceOf([]), known)[0]).toBe(undefined);
     const many = Array.from({ length: LIMIT_MAX }, (_, i) => `l${i}`);
     expect(finish(choiceOf(many), known)[0]).toHaveLength(LIMIT_MAX);
     expect(finish({ ...choiceOf(many), text: 'one more' }, known)[0]).toBe(undefined);

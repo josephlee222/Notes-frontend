@@ -28,8 +28,8 @@ export function atComma(labels, text, known) {
   return [withTyped(labels, m[1], known), m[2].trimStart()];
 }
 
-/** The choice as it starts: null is all notes. */
-export const choiceOf = (labels) => ({ only: !!labels?.length, labels: labels || [], text: '', asked: false });
+/** The choice as it starts: null is all notes, [] is labels that are still to be chosen. */
+export const choiceOf = (labels) => ({ only: !!labels, labels: labels || [], text: '', asked: false });
 const taken = (choice, known) => ({ ...choice, labels: withTyped(choice.labels, choice.text, known), text: '' });
 
 /**
