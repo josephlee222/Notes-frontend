@@ -493,7 +493,7 @@
   "Username is required||server": "ユーザー名を入力してください",
   "Username must be 3-64 characters||server": "ユーザー名は3～64文字にしてください",
   "Username may only contain letters, numbers, '.', '_' and '-'||server": "ユーザー名に使えるのは、英字、数字、「.」「_」「-」だけです",
-  "Password must be at least 6 characters||server": "パスワードは6文字以上にしてください",
+  "Password must be at least {n} characters||server": "パスワードは{n}文字以上にしてください",
   "Password is too long||server": "パスワードが長すぎます",
   "Too many attempts. Please wait a few minutes and try again.||server": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
   "Too many requests, please slow down.||server": "リクエストが多すぎます。少し時間をおいてから、もう一度お試しください。",

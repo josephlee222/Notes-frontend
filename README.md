@@ -37,3 +37,5 @@ VITE_API_BASE_URL=http://localhost:5000 npm run dev
 ## Deploy
 
 The `Dockerfile` builds the app and serves it with nginx on port 80. Pass `VITE_API_BASE_URL` as a build argument to point at another API. It is deployed on Coolify at https://notes.cat2.link.
+
+nginx also passes `/api/` on to the API. It takes in each request completely before the API sees it, so a visitor with a slow connection never keeps the API waiting.

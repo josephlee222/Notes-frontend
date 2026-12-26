@@ -16,7 +16,7 @@ export const SERVER_TEXTS = [
   msg('Username is required', 'server'),
   msg('Username must be 3-64 characters', 'server'),
   msg("Username may only contain letters, numbers, '.', '_' and '-'", 'server'),
-  msg('Password must be at least 6 characters', 'server'),
+  msg('Password must be at least {n} characters', 'server'),
   msg('Password is too long', 'server'),
   msg('Too many attempts. Please wait a few minutes and try again.', 'server'),
   msg('Too many requests, please slow down.', 'server'),

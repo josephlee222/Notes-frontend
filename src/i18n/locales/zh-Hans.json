@@ -493,7 +493,7 @@
   "Username is required||server": "请填写用户名",
   "Username must be 3-64 characters||server": "用户名须为 3 到 64 个字符",
   "Username may only contain letters, numbers, '.', '_' and '-'||server": "用户名只能包含英文字母、数字、“.”、“_”和“-”",
-  "Password must be at least 6 characters||server": "密码至少需要 6 个字符",
+  "Password must be at least {n} characters||server": "密码至少需要 {n} 个字符",
   "Password is too long||server": "密码太长",
   "Too many attempts. Please wait a few minutes and try again.||server": "尝试次数过多，请过几分钟再试。",
   "Too many requests, please slow down.||server": "请求过于频繁，请稍后再试。",
