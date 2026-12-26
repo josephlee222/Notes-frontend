@@ -1,5 +1,6 @@
-import { Api } from './api';
+import { Api, ApiError } from './api';
 import { onSignOut } from './session';
+import { previewLines } from './preview';
 import { t } from './i18n';
 
 function urlBase64ToUint8Array(base64) {
@@ -33,20 +34,30 @@ export async function ensurePush() {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
   try {
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      const r = await Api.vapidKey();
-      const key = r.key || r.public_key;
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
-    }
-    await Api.pushSubscribe(sub.toJSON());
-    remember(sub.endpoint);
+    await subscribe(await navigator.serviceWorker.ready);
     return 'subscribed';
   } catch (e) {
     console.warn('push subscribe failed', e);
     return 'error';
   }
+}
+
+const sameKey = (key, bytes) => !key || String(new Uint8Array(key)) === String(bytes);
+
+// Subscribe with the server's key and register the subscription with the API. One made with an older key of the
+// server's gets nothing any more, so it is replaced.
+async function subscribe(reg) {
+  const { key } = await Api.vapidKey();
+  if (!key) throw new ApiError('', 503); // push isn't set up on the server
+  const bytes = urlBase64ToUint8Array(key);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub.options?.applicationServerKey, bytes)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+  await Api.pushSubscribe(sub.toJSON());
+  remember(sub.endpoint);
 }
 
 export async function disablePush() {
@@ -61,7 +72,8 @@ export async function disablePush() {
   localStorage.removeItem(REG_KEY);
 }
 
-// The subscription last sent to the server, for which account and when.
+// The subscription last sent to the server, for which account and when. Kept until notifications are turned off
+// here or the account signs out, so it also says that this device should have a subscription.
 const REG_KEY = 'notes.pushRegistered';
 const DAY = 24 * 3600e3;
 let currentUser = null;
@@ -69,58 +81,137 @@ function remember(endpoint) {
   localStorage.setItem('notes.pushEndpoint', endpoint);
   localStorage.setItem(REG_KEY, JSON.stringify({ endpoint, user: currentUser, at: Date.now() }));
 }
+function registered() {
+  try {
+    return JSON.parse(localStorage.getItem(REG_KEY));
+  } catch {
+    return null;
+  }
+}
+const change = (patch) => localStorage.setItem(REG_KEY, JSON.stringify({ ...registered(), ...patch }));
 
-// Re-register an existing subscription with the server only when it's needed: a new or changed
-// subscription, a different account on this device, or once a day so the server's copy stays
-// fresh. Opening pages or refreshing the profile doesn't send it again.
+/** This device's subscription (null: none), for the server to keep when it signs the other devices out. */
+export const pushEndpoint = () => localStorage.getItem('notes.pushEndpoint') || null;
+
+/** After signing in: the server forgets a device that was signed out from elsewhere, so register it again. */
+export function registerAgain() {
+  if (registered()) change({ at: 0 });
+}
+
+// Make sure the server has this device's subscription. Sends it only when that's needed: a new or changed
+// subscription, a different account on this device, or once a day so the server's copy stays fresh. A browser may
+// also drop a subscription by itself: then a new one is made, without asking. Resolves to 'lost', once, when that
+// isn't possible.
 let inFlight = null;
 export function refreshPush(userId) {
   currentUser = userId ?? currentUser;
-  if (inFlight) return inFlight;
-  inFlight = (async () => {
-    if ((await pushState()) !== 'subscribed') return;
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (!sub) return;
-    let last = null;
-    try {
-      last = JSON.parse(localStorage.getItem(REG_KEY));
-    } catch {
-      last = null;
-    }
-    if (last && last.endpoint === sub.endpoint && last.user === currentUser && Date.now() - last.at < DAY) return;
-    await Api.pushSubscribe(sub.toJSON());
-    remember(sub.endpoint);
-  })().finally(() => {
+  inFlight ||= renew().finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-// Local fallback while the app is open (also covers offline): show due reminders on this device.
-const SHOWN_KEY = 'notes.shownReminders';
+async function renew() {
+  if (!pushSupported() || Notification.permission === 'denied') return null;
+  const last = registered();
+  const had = last?.user === currentUser;
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return null;
+  const sub = await reg.pushManager.getSubscription().catch(() => null);
+  if (!sub && !had) return null; // never turned on here
+  if (sub && had && last.endpoint === sub.endpoint && Date.now() - last.at < DAY) return null;
+  try {
+    // Browsers take the permission back from sites that weren't opened for a while. Only a click may ask again.
+    if (Notification.permission !== 'granted') throw new Error('permission was reset');
+    await subscribe(reg);
+    return null;
+  } catch (e) {
+    // The server or the network: tried again the next time the app opens or comes to the front.
+    if (e instanceof ApiError || !navigator.onLine || !had || last.told) return null;
+    if (document.visibilityState !== 'visible') return null; // nobody would see the message
+    console.warn('push subscribe failed', e);
+    change({ told: true });
+    return 'lost';
+  }
+}
+
+/** Keeps the subscription alive while the app runs: now, when the app comes to the front, and when the browser says
+    it changed (public/push-sw.js). onLost() is called when reminders can't arrive any more. Returns a stop function. */
+export function keepPush(userId, onLost) {
+  const check = () => refreshPush(userId).then((r) => r === 'lost' && onLost()).catch(() => {});
+  const onVisible = () => document.visibilityState === 'visible' && check();
+  const onWorker = (e) => e.data?.type === 'push-changed' && check();
+  check();
+  document.addEventListener('visibilitychange', onVisible);
+  navigator.serviceWorker?.addEventListener('message', onWorker);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisible);
+    navigator.serviceWorker?.removeEventListener('message', onWorker);
+  };
+}
+
+// Which reminders this device has shown, one empty entry per note and time, in a cache because the service worker
+// (public/push-sw.js) can't read localStorage: a reminder alerts once, whether the server's push or the app comes first.
+const seen = new Set(); // where a private window refuses the cache
+async function firstTime(note, at) {
+  const key = `/__shown/${note.id}@${at}`;
+  if (seen.has(key)) return false;
+  seen.add(key);
+  try {
+    const cache = await caches.open('reminders');
+    if (await cache.match(key)) return false;
+    await cache.put(key, new Response(''));
+    const old = (await cache.keys()).slice(0, -200);
+    await Promise.all(old.map((k) => cache.delete(k)));
+  } catch {
+    /* then only this window knows */
+  }
+  return true;
+}
+
+// The first line that says something the title doesn't, without Markdown signs (like first_words in the API's app/push.py).
+function firstWords(note) {
+  const line = previewLines(note.content, 5).find((l) => l.text && l.text !== note.title);
+  if (!line) return t('Reminder');
+  const text = /\d/.test(line.marker || '') ? `${line.marker} ${line.text}` : line.text;
+  return text.length > 140 ? `${text.slice(0, 140)}…` : text;
+}
+
+// While the app is open (also offline), it shows due reminders itself. One the server has sent gets here as a push,
+// so it is only shown when it fell due just now: this device may have no push, or the push may be stuck.
+const MINUTE = 60e3;
 export async function checkLocalReminders(notes) {
   if (!pushSupported() || Notification.permission !== 'granted') return;
-  const shown = new Set(JSON.parse(localStorage.getItem(SHOWN_KEY) || '[]'));
   const nowMs = Date.now();
+  const due = notes.filter((n) => {
+    const late = n.reminder_at && !n.deleted ? nowMs - Date.parse(n.reminder_at) : -1;
+    return late >= 0 && late < (n.reminder_sent ? 3 : 360) * MINUTE;
+  });
+  if (!due.length) return;
+  // Browsers wake background tabs at the same moment: one tab shows what is due, the others look again next time.
+  if (navigator.locks) await navigator.locks.request('reminders', { ifAvailable: true }, (mine) => mine && show(due));
+  else await show(due);
+}
+
+async function show(due) {
   const reg = await navigator.serviceWorker.getRegistration();
-  for (const n of notes) {
-    if (!n.reminder_at || n.deleted || n.reminder_sent) continue;
-    const at = new Date(n.reminder_at).getTime();
-    const key = `${n.id}@${n.reminder_at}`;
-    if (at > nowMs || nowMs - at > 6 * 3600e3 || shown.has(key)) continue;
-    shown.add(key);
+  for (const n of due) {
+    const at = Date.parse(n.reminder_at);
+    if (!(await firstTime(n, at))) continue;
+    const secret = n.locked || n.encrypted;
+    const title = secret ? t('Locked note') : n.title || t('Note reminder');
     const opts = {
-      body: (n.content || '').slice(0, 120) || t('Reminder'),
+      body: secret ? t('Reminder') : firstWords(n),
       tag: `reminder-${n.id}`,
+      renotify: true, // an earlier reminder of this note may still be on screen
+      timestamp: at,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
       data: { url: `/note/${n.id}` },
     };
-    if (reg) reg.showNotification(n.title || t('Note reminder'), opts);
-    else new Notification(n.title || t('Note reminder'), opts);
+    if (reg) reg.showNotification(title, opts);
+    else new Notification(title, opts);
   }
-  localStorage.setItem(SHOWN_KEY, JSON.stringify([...shown].slice(-200)));
 }
 
 // Sign-out: this device stops getting the account's reminders. The next account turns them on itself.

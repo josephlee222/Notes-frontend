@@ -33,6 +33,8 @@ function itemContent(item, ctx) {
   if (!content.length) return [{ type: 'paragraph' }];
   // The editor's list items start with a paragraph; Markdown items that start with a code block or a
   // nested list stay as typed (raw block).
+  // (Not under a marker alone on its line: that is an item whose own line is still empty, over its sub-list.)
+  if (/List$/.test(content[0].type) && item.children[0].position?.start.line > item.position?.start.line) return [{ type: 'paragraph' }, ...content];
   if (content[0].type !== 'paragraph') throw UNSUPPORTED;
   return content;
 }

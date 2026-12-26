@@ -78,7 +78,7 @@ export default function NewNote() {
         }
       }
       const n = await createNote(init);
-      nav(`/note/${n.id}`, { replace: true, state: { isNew: true, note: n, openDialog } });
+      nav(`/note/${n.id}`, { replace: true, state: { isNew: true, openDialog } });
     })();
   }, [params, nav, toast]);
 

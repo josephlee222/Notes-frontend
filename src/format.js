@@ -15,8 +15,9 @@ export function formatBytes(n) {
 // toLocaleDateString and friends build a new formatter on every call, which adds up in lists (a few
 // hundred task rows or calendar entries cost tens of ms on a phone). One formatter per set of options.
 const formatters = new Map();
-/** Same as date.toLocaleString(), in the app's language and with the formatter kept for next time. */
+/** Same as date.toLocaleString(), in the app's language and with the formatter kept for next time. '' for a date that isn't one. */
 export function formatDate(date, opts) {
+  if (isNaN(date)) return ''; // format() would throw, and take the page with it
   const key = language() + JSON.stringify(opts);
   let f = formatters.get(key);
   if (!f) formatters.set(key, (f = new Intl.DateTimeFormat(locale(), opts)));

@@ -127,15 +127,19 @@ export const Api = {
     api('/api/auth/register', { method: 'POST', body: { username, password, display_name }, auth: false }),
   me: () => api('/api/auth/me'),
   updateMe: (body) => api('/api/auth/me', { method: 'PUT', body }),
-  logoutAll: () => api('/api/auth/logout-all', { method: 'POST', body: { keep_current: true } }),
+  // push_endpoint: this device's push subscription, which the server keeps while it drops the other devices'.
+  logoutAll: (push_endpoint) => api('/api/auth/logout-all', { method: 'POST', body: { keep_current: true, push_endpoint } }),
   // A full listing (no `since`) includes trashed notes so Trash is complete on a new device.
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : '?include_deleted=true'}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
   // Change only your own pin, archive, colour, labels or reminder (works on notes shared view-only).
   patchMine: (id, body) => api(`/api/notes/${encodeURIComponent(id)}/mine`, { method: 'PATCH', body }),
-  purgeNote: (id) => api(`/api/notes/${encodeURIComponent(id)}/permanent`, { method: 'DELETE' }),
+  // Erases the note. One that isn't in Trash there and holds something only goes to Trash, unless trashed says the
+  // person deleted it from Trash here (which the server may not know yet).
+  purgeNote: (id, trashed) => api(`/api/notes/${encodeURIComponent(id)}/permanent${trashed ? '?trashed=1' : ''}`, { method: 'DELETE' }),
   emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
-  versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions`),
+  versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions?brief=1`),
+  version: (id, vid) => api(`/api/notes/${encodeURIComponent(id)}/versions/${vid}`),
   share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),
   unshare: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'DELETE' }),
   shared: (shareId) => api(`/api/shared/${encodeURIComponent(shareId)}`, { auth: false }),

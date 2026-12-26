@@ -56,6 +56,7 @@ describe('module activity', () => {
     expect(FILTERS.problems(call({ outcome: 'error' }))).toBe(true);
     expect(methodWord('notes.update')).toBe('Changed a note');
     expect(methodWord('files.get')).toBe('files.get'); // a newer server's method
+    expect(methodWord('constructor')).toBe('constructor'); // not something every object has
     expect(outcomeWord('error', 'webhook')).toMatch(/given up/);
     expect(outcomeWord('ok')).toBe('');
     expect(outcomeWord('denied')).toMatch(/permission/);

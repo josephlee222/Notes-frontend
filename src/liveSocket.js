@@ -11,7 +11,7 @@ import { getToken } from './api';
 
 const OFF = import.meta.env.VITE_LIVE_WS === 'off';
 const REQUEST_TIMEOUT = 10000;
-const GIVE_UP_AFTER = 6; // failed connects in a row that never got "ready": polling only for this note
+const RETRY_MAX = 60000; // how long to wait between tries at most; polling carries on meanwhile
 
 export function liveSocketSupported() {
   return !OFF && API_BASE === '' && typeof WebSocket !== 'undefined' && typeof location !== 'undefined';
@@ -58,9 +58,9 @@ export class LiveSocket {
     this.ws = null;
   }
 
-  // The page came back into view: reconnect now if the socket dropped meanwhile.
+  // The page came back into view, or the server answers again: reconnect now if the socket dropped meanwhile.
   wake() {
-    if (!this.closed && !this.ws && this.fails < GIVE_UP_AFTER) this._connectSoon(0);
+    this._connectSoon(0);
   }
 
   // One exchange; resolves with the same answer as the HTTP endpoint. Rejects with an error whose
@@ -161,8 +161,7 @@ export class LiveSocket {
   _failed() {
     this.ws = null;
     this.fails++;
-    if (this.fails >= GIVE_UP_AFTER) return; // no WebSocket route here: stay on polling
-    this._connectSoon(Math.min(60000, 1000 * 2 ** this.fails) * (0.75 + Math.random() / 2));
+    this._connectSoon(Math.min(RETRY_MAX, 1000 * 2 ** this.fails) * (0.75 + Math.random() / 2));
   }
 
   _connectSoon(delay) {

@@ -13,7 +13,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, navTransition, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
-import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, updateNote } from '../notes';
+import { addLabel, createNote, deleteNote, hasLabel, labelKey, NOTE_COLORS, restoreNote, untouched, updateNote } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
 import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
@@ -34,7 +34,7 @@ import { useProgressiveCount } from '../components/masonryLayout';
 import { buildLabelTree, useLabelPrefs } from '../labels';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
-import { hasFilters, matchesFilters, NO_FILTERS } from '../components/noteFilters';
+import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { useAuth } from '../AuthContext';
 import { moduleOn } from '../modules/state';
 import { toggleTask } from '../markdown/text';
@@ -121,11 +121,10 @@ export default function NotesList({ pane = false, activeId = null }) {
 
   const filtered = useMemo(() => {
     if (!notes) return [];
-    // Blank notes only exist while being written; they're dropped when the editor closes.
-    let list = notes.filter((n) => n.title || n.content || n.encrypted);
+    let list = notes.filter((n) => !untouched(n));
     const s = sq.trim().toLowerCase();
     // Search looks everywhere, including the archive. Otherwise the archive has its own view.
-    if (!s) list = list.filter((n) => (archiveView ? n.archived : !n.archived));
+    if (!s) list = list.filter((n) => (reminders ? inReminders(n) : archiveView ? n.archived : !n.archived));
     if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
     if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', locale()));
     else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -145,7 +144,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const showFilters = !selecting && (filtering || searchFocus || filterMenu);
   const filterTree = useMemo(() => (showFilters ? buildLabelTree(notes || []) : { roots: [], byKey: new Map() }), [showFilters, notes]);
 
-  const total = notes ? notes.filter((n) => n.title || n.content || n.encrypted).length : 0;
+  const total = notes ? notes.filter((n) => !untouched(n)).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
   // on this device it shows placeholders, and if that sync fails it says so with Retry.
   const syncState = useSyncState();
@@ -284,7 +283,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       click: (n) => (selecting ? toggleSel(n.id) : open(n)),
       longPress: (n) => addSel(n.id),
       swipe: (action, n) => onSwipe(n, action),
-      toggleTask: (offset, n) => updateNote(n.id, { content: toggleTask(n.content, offset) }),
+      toggleTask: (offset, n) => updateNote(n.id, (now) => (now.content === n.content ? { content: toggleTask(n.content, offset) } : null)),
     };
   });
   const cardActions = useMemo(

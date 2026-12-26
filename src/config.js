@@ -11,3 +11,6 @@ export const API_ORIGIN = API_BASE || (typeof location !== 'undefined' ? locatio
 
 // Largest file the server accepts (MAX_UPLOAD_MB on the API).
 export const MAX_UPLOAD_MB = 25;
+
+// The longest display name the server accepts.
+export const NAME_MAX = 60;

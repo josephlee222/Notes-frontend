@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useOnline, useSyncState } from '../hooks';
 import { onNotesChanged } from '../sync';
 import { getDirtyNotes } from '../db';
+import { untouched } from '../notes';
 import { timeOf } from '../format';
 import { t, tn } from '../i18n';
 
@@ -10,7 +11,7 @@ export function usePendingCount() {
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
-    const load = () => getDirtyNotes().then((d) => alive && setN(d.filter((x) => x.title || x.content || x.encrypted || x.purge).length));
+    const load = () => getDirtyNotes().then((d) => alive && setN(d.filter((x) => x.purge || !untouched(x)).length));
     load();
     const off = onNotesChanged(load);
     return () => {

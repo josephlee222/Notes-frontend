@@ -18,36 +18,48 @@ export function loadYjs() {
   return yLoad;
 }
 import { api } from './api';
+import { b64, unb64 } from './base64';
+import { edits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
-import { applyDiff, rebase } from './editor/difference';
 
-const REMOTE = 'remote';
+const REMOTE = 'remote'; // changes that came from the server
+const MERGED = 'merged'; // the changes of both sides, put together here when the session joins
+const LONG = 50000; // letters in one update; a longer paste goes in several, as the server takes only so much at once
+const SEND_MAX = 200000; // bytes of updates in one exchange; the rest goes in the next one
+const WORD_WAIT = 50; // how soon to look again if the keyboard has finished its word
+const GIVE_UP_AFTER = 5; // errors in a row on the server or here, as opposed to no connection
+const REFUSED = [400, 403, 404, 409, 413];
 const sessions = new Map(); // note id -> open LiveSession
 
 // True while a live session that has joined holds this note's text: its edits reach the server as live
 // updates (queued while offline), so normal sync leaves title/content out of its PUT. Before the session
 // joins, or after it ends, sync sends the text with its base so the server merges it.
-export function liveCovers(id) {
-  const s = sessions.get(id);
-  return !!s && s.joined && !s.stopped;
-}
+export const liveCovers = (id) => !!sessions.get(id)?.joined;
+/** True while such a session has edits the server hasn't answered yet. */
+export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
 
-const b64 = (u8) => {
-  let s = '';
-  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
-  return btoa(s);
-};
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
 
+/**
+ * One open note's live session. It keeps the shared document twice:
+ *   doc    exactly what the editor shows, so a local edit is simply how the editor's new text differs from it
+ *   known  the part of it the server has too: the text to save an edit against if the session ends (`base`)
+ * What others typed waits in `inbox` until the editor can take it (see composing), and what was typed here in
+ * `pending` until the server has answered it. Yjs works out how the two go together.
+ */
 export class LiveSession {
   /**
-   * opts.onRemote({ title, content, sel }): text changed by someone else; sel is the local selection
-   *   moved past their edits (or null).
-   * opts.getSelection(): { start, end } of the local caret in the content, or null.
-   * opts.onPeers(peers), opts.onStatus('connecting' | 'live' | 'offline' | 'error', error?)
-   * opts.onJoin({ title, content }): first answer; returns the text the editor has now, which is
-   *   merged in as a local edit when it differs (offline edits, typing while joining).
+   * opts.onRemote({ title, content, sel }): the text with someone else's changes. The editor must show it before
+   *   this returns, or the next key would be taken for a change of the text before it. sel is the local selection
+   *   moved along with them (null: not known).
+   * opts.composing(): true while the keyboard is in the middle of a word in this note. Text from outside waits then.
+   * opts.getSelection(): { field, start, end } of the local caret, or null.
+   * opts.onPeers(peers), opts.onStatus('live' | 'offline' | 'error', error?)
+   * opts.save(): before joining: saves edits the server doesn't have (made offline, or typed just now) the ordinary
+   *   way. True when it did, and the document has to be read again.
+   * opts.mine(): { text, base }: the editor's text now, and the server's text it was made from.
+   * opts.onEnd(error): the server refused; the session is over and the text is ordinary sync's to save.
    */
   constructor(noteId, opts) {
     this.id = noteId;
@@ -55,6 +67,7 @@ export class LiveSession {
     this.client = crypto.randomUUID().replace(/-/g, '');
     this.since = null;
     this.session = null;
+    this.inbox = [];
     this.pending = [];
     this.peers = [];
     this.joined = false;
@@ -63,20 +76,10 @@ export class LiveSession {
     this.again = false;
     this.cursor = null;
     this.failures = 0;
-    this.doc = null; // made once Yjs has loaded (see poll)
-  }
-
-  _newDoc() {
-    this.doc?.destroy();
-    this.doc = new Y.Doc();
-    this.title = this.doc.getText('title');
-    this.content = this.doc.getText('content');
-    this.doc.on('update', (u, origin) => {
-      if (origin !== REMOTE) {
-        this.pending.push(u);
-        this.kick(this.sock?.ready ? 16 : 120);
-      }
-    });
+    this.broken = 0;
+    this.restUntil = 0;
+    this.doc = null; // made on joining (see _meet)
+    this.known = null;
   }
 
   start() {
@@ -102,51 +105,104 @@ export class LiveSession {
     window.addEventListener('online', this.onOnline);
   }
 
+  // The note was closed. The session still covers it until what's unsent has gone up, so that a sync doesn't
+  // send the same words a second way; if that fails, the next sync sends them (see `base`).
   stop() {
+    if (this.stopped) return;
+    this._close();
+    this._finish()
+      .catch(() => {})
+      .finally(() => this._leave());
+  }
+
+  // The server said no: from here on ordinary sync carries the text.
+  _end(e) {
+    this._close();
+    this._leave();
+    this.opts.onEnd?.(e);
+  }
+
+  _close() {
     this.stopped = true;
     clearTimeout(this.timer);
+    clearTimeout(this.wait);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('online', this.onOnline);
-    if (sessions.get(this.id) === this) sessions.delete(this.id);
     this.sock?.close();
-    // Send anything still unsent, then leave.
-    const send = this.pending.length ? this._send(true).catch(() => {}) : Promise.resolve();
-    send.finally(() => api(`/api/notes/${encodeURIComponent(this.id)}/live?client=${this.client}`, { method: 'DELETE' }).catch(() => {}));
-    setTimeout(() => this.doc?.destroy(), 3000);
+  }
+
+  _leave() {
+    if (sessions.get(this.id) === this) sessions.delete(this.id);
+    api(`/api/notes/${encodeURIComponent(this.id)}/live?client=${this.client}`, { method: 'DELETE' }).catch(() => {});
+  }
+
+  async _finish() {
+    for (let left = Infinity; this.joined && this.pending.length && this.pending.length < left; ) {
+      left = this.pending.length;
+      await this._send(true);
+    }
   }
 
   get text() {
-    return { title: this.title.toString(), content: this.content.toString() };
+    return readText(this.doc);
   }
 
-  // Local edit: the new text of the title, the content or both. `base` is what the field showed before it: when
-  // someone else's change came since and isn't on screen yet, the edit is made on the text with that change, or it
-  // would undo it. Returns the text the fields should show now.
-  setText(edit, base) {
-    if (!this.joined || this.readOnly) return edit;
-    const now = { ...edit };
-    this.doc.transact(() => {
-      for (const field of ['title', 'content']) {
-        if (edit[field] === undefined) continue;
-        const text = this[field].toString();
-        if (base?.[field] !== undefined) now[field] = rebase(base[field], edit[field], text);
-        applyDiff(this[field], text, now[field]);
+  /** The text here that the server has too, which an edit saved outside this session was made from. */
+  get base() {
+    return readText(this.known);
+  }
+
+  // Local edit: the editor's new text.
+  setText(text) {
+    if (!this.joined || this.stopped) return;
+    // A word put together by an input method is taken back as one, however long it took.
+    const word = !!this.opts.composing?.();
+    if (word && this.word) this.history.lastChange = Date.now();
+    this.word = word;
+    if (!this.readOnly) this._edit(text);
+    else if (!sameText(this.text, { ...this.text, ...text })) this._end(); // may only read this note since a moment ago
+  }
+
+  _edit({ title, content }, origin = null) {
+    for (const [type, text] of [
+      [this.title, title],
+      [this.content, content],
+    ]) {
+      if (text === undefined) continue;
+      for (const [start, end, added] of edits(type.toString(), text)) {
+        if (end > start) this.doc.transact(() => type.delete(start, end - start), origin);
+        for (let at = 0, to; at < added.length; at = to) {
+          to = at + LONG;
+          if (/[\ud800-\udbff]/.test(added[to - 1] || '')) to--; // not between the halves of an emoji
+          this.doc.transact(() => type.insert(start + at, added.slice(at, to)), origin);
+        }
       }
-    });
-    return now;
+    }
+  }
+
+  /**
+   * Takes back (redo: brings back) what was typed here, never what others typed. Returns the text and where the caret
+   * goes, or null when there is nothing left. For plain text fields, whose own undo forgets everything as soon as
+   * someone else's text comes in.
+   */
+  undo(redo) {
+    const was = this.text;
+    if (!(redo ? this.history.redo() : this.history.undo())) return null;
+    const now = this.text;
+    const field = now.content === was.content ? 'title' : 'content';
+    const [last] = edits(was[field], now[field]);
+    const at = now[field].length - was[field].length + (last ? last[1] : was[field].length);
+    return { ...now, sel: { field, start: at, end: at } };
   }
 
   // sel: { field: 'content' | 'title', start, end } or null.
   setCursor(sel) {
-    if (!this.joined) return;
-    const field = sel?.field === 'title' ? 'title' : 'content';
-    const type = field === 'title' ? this.title : this.content;
-    const enc = (i) => b64(Y.encodeRelativePosition(Y.createRelativePositionFromTypeIndex(type, i)));
-    const next = sel ? { field, anchor: enc(sel.start), head: enc(sel.end) } : null;
-    const key = JSON.stringify(next && [field, sel.start, sel.end]);
+    if (!this.joined || this.stopped) return;
+    const next = this._selRel(sel);
+    const key = JSON.stringify(sel && [next.field, sel.start, sel.end]);
     if (key === this.cursorKey) return;
     this.cursorKey = key;
-    this.cursor = next;
+    this.cursor = next && { field: next.field, anchor: b64(Y.encodeRelativePosition(next.start)), head: b64(Y.encodeRelativePosition(next.end)) };
     this.kick(this.sock?.ready ? 60 : 250);
   }
 
@@ -173,17 +229,22 @@ export class LiveSession {
     return out;
   }
 
+  // Exchange again within `delay` (an earlier plan stands).
   kick(delay) {
-    if (this.stopped) return;
+    const at = Date.now() + delay;
+    if (this.stopped || (this.timer && this.timerAt <= at)) return;
     clearTimeout(this.timer);
+    this.timerAt = at;
     this.timer = setTimeout(() => {
-      this.timer = null;
+      this.timer = 0;
       this.poll();
     }, delay);
   }
 
   _interval() {
-    if (this.failures) return Math.min(30000, 2000 * 2 ** (this.failures - 1));
+    if (this.failures) return Math.min(this.pending.length ? 5000 : 30000, 2000 * 2 ** (this.failures - 1));
+    // More than fits in one exchange was typed (a very long paste).
+    if (this.pending.length) return 0;
     // Over the socket the server pushes changes; an exchange now and then only checks the line is alive.
     if (this.sock?.ready) return 25000;
     if (document.visibilityState !== 'visible') return 15000;
@@ -196,102 +257,132 @@ export class LiveSession {
       this.again = true;
       return;
     }
-    if (!this.doc) {
-      try {
-        await loadYjs();
-      } catch {
-        this.opts.onStatus?.('offline');
-        this.kick(5000);
-        return;
-      }
-      if (this.stopped) return;
-      if (!this.doc) this._newDoc();
-    }
-    if (!navigator.onLine) {
-      this.opts.onStatus?.('offline');
-      this.kick(this._interval() || 5000);
-      return;
-    }
     this.busy = true;
     try {
+      await loadYjs().catch((e) => {
+        throw Object.assign(e, { status: 0 });
+      });
+      if (!navigator.onLine) throw Object.assign(new Error('Offline'), { status: 0 });
       await this._send(false);
-      this.failures = 0;
+      // Back after a while without an answer: the socket needn't wait for its next try either.
+      if (this.failures) this.sock?.wake();
+      this.failures = this.broken = 0;
     } catch (e) {
+      if (this.stopped) return;
       this.failures++;
-      this.opts.onStatus?.(e.status === 0 ? 'offline' : 'error', e);
-      if (e.status === 403 || e.status === 404 || e.status === 409) {
-        this.stopped = true;
-        if (sessions.get(this.id) === this) sessions.delete(this.id);
-        this.opts.onEnd?.(e);
+      this.broken = e.status === 500 || e.status === undefined ? this.broken + 1 : 0;
+      if (REFUSED.includes(e.status) || this.broken >= GIVE_UP_AFTER) {
+        this._end(e);
         return;
       }
+      this.opts.onStatus?.(e.status === 0 ? 'offline' : 'error', e);
     } finally {
       this.busy = false;
     }
-    if (this.again) {
-      this.again = false;
-      this.kick(0);
-    } else if (!this.timer) this.kick(this._interval()); // (else something typed meanwhile goes sooner)
+    this.kick(this.again ? 0 : this._interval());
+    this.again = false;
   }
 
+  // One exchange: what was typed here goes up, what others typed comes down.
   async _send(final) {
-    const sent = this.pending;
-    this.pending = [];
-    let res;
-    try {
-      res = await this._exchange(
-        {
-          client: this.client,
-          session: this.session,
-          since: this.since,
-          updates: sent.length ? [b64(Y.mergeUpdates(sent))] : [],
-          cursor: this.cursor,
-        },
-        final,
-      );
-    } catch (e) {
-      this.pending = sent.concat(this.pending);
-      throw e;
+    const sent = [];
+    let size = 0;
+    for (const u of this.pending) {
+      size += u.length;
+      if (sent.length && size > SEND_MAX) break;
+      sent.push(u);
+    }
+    const update = sent.length ? Y.mergeUpdates(sent) : null;
+    const res = await this._exchange({ client: this.client, session: this.session, since: this.since, updates: update ? [b64(update)] : [], cursor: this.cursor }, final);
+    const same = res.session === this.session;
+    if (same && update) {
+      this.pending = this.pending.filter((u) => !sent.includes(u));
+      Y.applyUpdate(this.known, update);
     }
     if (final || this.stopped) return;
     this.readOnly = res.permission === 'view';
-    const before = this.text;
-    const selRel = this._selRel();
-    const lostLocal = res.reset && sent.length ? before : null;
-    if (res.state && (res.reset || (this.session && this.session !== res.session))) {
-      // The server started a new session: rebuild from its document.
-      this.pending = [];
-      this._newDoc();
-    }
-    if (res.state) Y.applyUpdate(this.doc, unb64(res.state), REMOTE);
-    for (const u of res.updates || []) Y.applyUpdate(this.doc, unb64(u), REMOTE);
-    // A push may already have moved `since` past this answer (same session): never go back.
-    this.since = this.session === res.session && this.since != null ? Math.max(this.since, res.since) : res.since;
-    this.session = res.session;
     // Over the socket, presence comes as its own pushes after the first answer.
     if (res.peers) this.peers = res.peers;
-    if (!this.joined) {
-      // The editor may first save edits made offline (sent with their base, so the server merges them);
-      // their merged text then arrives with the next exchange.
-      const mine = await this.opts.onJoin?.(this.text);
-      if (this.stopped) return;
-      // Saved and merged on the server: fetch the merged text before joining.
-      if (mine === 'resync' && !this.resynced) {
-        this.resynced = true;
-        return this._send(false);
-      }
-      this.joined = true;
-      if (mine && typeof mine === 'object' && !this.readOnly) this.setText(mine);
-    } else if (lostLocal && !this.readOnly) {
-      // Our unsent edits were for the old session: apply them again as plain text changes.
-      this.setText(lostLocal);
+    const news = [...(res.state ? [res.state] : []), ...(res.updates || [])].map(unb64);
+    let base = null;
+    if (same) {
+      this.inbox.push(...news);
+      // A push may already have moved `since` past this answer: never go back.
+      this.since = Math.max(this.since ?? 0, res.since);
+    } else {
+      // The first answer, or the server started a new document from the note: join it, with what the editor has.
+      if (this.joined) base = this.base;
+      this.joined = false;
+      this.session = res.session;
+      this.since = res.since;
+      this.inbox = news;
     }
-    const after = this.text;
-    if (after.title !== before.title || after.content !== before.content) {
-      this.opts.onRemote?.({ ...after, sel: this._selAbs(selRel) });
-    }
+    if (this.joined) this._takeIn();
+    else if (!(await this._join(base))) return;
     this.opts.onPeers?.(this.peers);
     this.opts.onStatus?.('live');
+  }
+
+  // True once joined. base: the text the editor's was made from, when this session knows it.
+  async _join(base) {
+    if (!base && !this.saved) {
+      this.saved = true;
+      // The server has merged those edits: read the document again before joining.
+      if (await this.opts.save?.()) return this._send(false).then(() => false);
+    }
+    while (this.opts.composing?.() && !this.stopped) await new Promise((r) => setTimeout(r, WORD_WAIT));
+    const mine = await this.opts.mine();
+    if (this.stopped) return false;
+    this._meet(base || mine.base, mine.text);
+    return true;
+  }
+
+  // The editor has `mine`, made from `base`; the server's document may say something else by now. Both get both
+  // changes: the document ours, as a local edit, and the editor theirs.
+  _meet(base, mine) {
+    this.known = new Y.Doc();
+    this.doc = new Y.Doc();
+    this.title = this.doc.getText('title');
+    this.content = this.doc.getText('content');
+    this._apply();
+    this.pending = [];
+    this.history = new Y.UndoManager([this.title, this.content]);
+    this.doc.on('update', (u, origin) => {
+      if (origin === REMOTE) return;
+      this.pending.push(u);
+      // While there's no connection the next try is already planned.
+      if (!this.failures) this.kick(this.sock?.ready ? 16 : 120);
+    });
+    this.joined = true;
+    const both = this.readOnly ? this.text : mergeNote(base, mine, this.text);
+    this._edit(both, MERGED);
+    if (!sameText(both, mine)) this.opts.onRemote?.({ ...both, sel: null });
+  }
+
+  _apply() {
+    for (const doc of [this.known, this.doc]) doc.transact(() => this.inbox.forEach((u) => Y.applyUpdate(doc, u, REMOTE)), REMOTE);
+    this.inbox = [];
+  }
+
+  // What others typed, into the editor.
+  _takeIn() {
+    clearTimeout(this.wait);
+    if (!this.joined || this.stopped || !this.inbox.length) return;
+    const rest = this.restUntil - Date.now();
+    if (rest > 0 || this.opts.composing?.()) {
+      this.wait = setTimeout(() => this._takeIn(), Math.max(rest, WORD_WAIT));
+      return;
+    }
+    const start = Date.now();
+    const before = this.text;
+    const sel = this._selRel(this.opts.getSelection?.());
+    this._apply();
+    const after = this.text;
+    if (!sameText(before, after)) this.opts.onRemote?.({ ...after, sel: this._selAbs(sel) });
+    // Cursors are stored relative to the text, so their positions moved with it.
+    this.opts.onPeers?.(this.peers);
+    // Showing it takes a while in a very long note. The keys pressed here come first, however fast others type.
+    this.restUntil = Date.now() + 2 * (Date.now() - start);
   }
 
   // Over the socket when it's up, else (or if it drops mid-request) over HTTP. Updates are idempotent,
@@ -309,42 +400,31 @@ export class LiveSession {
 
   // Someone else's updates, pushed by the server.
   _onPush(m) {
-    if (!this.joined || this.stopped || !this.doc || m.session !== this.session) return;
-    const before = this.text;
-    const selRel = this._selRel();
-    if (m.state) Y.applyUpdate(this.doc, unb64(m.state), REMOTE);
-    for (const u of m.updates || []) Y.applyUpdate(this.doc, unb64(u), REMOTE);
+    if (this.stopped || m.session !== this.session) return;
+    this.inbox.push(...[...(m.state ? [m.state] : []), ...(m.updates || [])].map(unb64));
     this.since = Math.max(this.since ?? 0, m.since);
-    const after = this.text;
-    if (after.title !== before.title || after.content !== before.content) {
-      this.opts.onRemote?.({ ...after, sel: this._selAbs(selRel) });
-      // Cursors are stored relative to the text, so their positions moved with it.
-      this.opts.onPeers?.(this.peers);
-    }
+    this._takeIn();
   }
 
   _onPeers(peers) {
-    if (!this.joined || this.stopped) return;
+    if (this.stopped) return;
     this.peers = peers;
-    this.opts.onPeers?.(this.peers);
+    if (this.joined) this.opts.onPeers?.(this.peers);
   }
 
-  _selRel() {
-    const s = this.opts.getSelection?.();
-    if (!s) return null;
-    const type = s.field === 'title' ? this.title : this.content;
-    return {
-      field: s.field || 'content',
-      start: Y.createRelativePositionFromTypeIndex(type, s.start),
-      end: Y.createRelativePositionFromTypeIndex(type, s.end),
-    };
+  // A caret belongs to the letter before it: what someone else types at the same place then comes after it, and two
+  // people can write side by side without mixing their letters.
+  _selRel(sel) {
+    if (!sel) return null;
+    const field = sel.field === 'title' ? 'title' : 'content';
+    const at = (i) => Y.createRelativePositionFromTypeIndex(this[field], i, -1);
+    return { field, start: at(sel.start), end: at(sel.end) };
   }
 
   _selAbs(rel) {
     if (!rel) return null;
-    const a = Y.createAbsolutePositionFromRelativePosition(rel.start, this.doc);
-    const b = Y.createAbsolutePositionFromRelativePosition(rel.end, this.doc);
-    return a && b ? { field: rel.field, start: a.index, end: b.index } : null;
+    const [start, end] = [rel.start, rel.end].map((p) => Y.createAbsolutePositionFromRelativePosition(p, this.doc)?.index);
+    return start == null || end == null ? null : { field: rel.field, start, end };
   }
 }
 

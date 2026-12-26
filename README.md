@@ -11,13 +11,14 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Tappable Markdown checklists in preview.
 - Trash with restore and delete forever (works offline, syncs later).
 - Version history with restore.
+- A part that can't be drawn or downloaded shows a message in its place and can be tried again; the rest of the app keeps working (`src/components/ErrorBoundary.jsx`, `src/lazyPart.jsx`).
 - Share a note by public read-only link (`/s/<id>`) or through the device share sheet.
 - Export all notes as a zip of Markdown files with front matter, and import .md or .zip files.
 - Reminders with Web Push notifications (plus an on-device fallback while the app is open).
 - Storage quota display in settings; admins can set quotas per user.
 - Archive (swipe left), note colours, templates, and sort plus highlighted search.
 - Real-time collaboration: share a note with other users (edit or view), with live updates and presence.
-- Lock notes behind a PIN or fingerprint/face unlock (a privacy lock; content is not encrypted).
+- Lock notes behind a PIN, passphrase or fingerprint/face unlock. Their text is encrypted on the device: the server never sees it (pictures and files are not encrypted).
 - Voice notes and finger drawings.
 - Home screen shortcuts and a share target, so other apps can share text, links, images and audio into a new note.
 - Admin dashboard with usage stats and recent activity.
@@ -37,3 +38,5 @@ VITE_API_BASE_URL=http://localhost:5000 npm run dev
 ## Deploy
 
 The `Dockerfile` builds the app and serves it with nginx on port 80. Pass `VITE_API_BASE_URL` as a build argument to point at another API. It is deployed on Coolify at https://notes.cat2.link.
+
+nginx also passes `/api/` on to the API. It takes in each request completely before the API sees it, so a visitor with a slow connection never keeps the API waiting.

@@ -4,22 +4,22 @@ import { TextSelection } from '@tiptap/pm/state';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
+import { outsideChange } from './outsideChange';
 import { editorSx } from './editorStyles';
 import { withViews } from './views';
 import { NoteViewContext } from './views/context';
 import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
+import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tables';
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
+import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
-import { differences, rebase, shift } from './difference';
-import { replaceBlocks } from './replaceBlocks';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
 
 const NO_CONTEXT = {};
-const SENT = 64; // how many of the last texts to know again
 
 // The WYSIWYG note editor. Takes and gives Markdown: `value` is the note's text and `onChange` gets
 // the new text after each edit. Only blocks that were edited are written out again (see
@@ -41,20 +41,26 @@ const SENT = 64; // how many of the last texts to know again
 //   onKeyDown return true to stop the editor handling a key (the [[ picker uses Enter and Tab)
 //   onCaret   called after the caret moves or the text changes
 //   onReady   called with the editor once the note's text is in it (and with null when it goes)
+//   onTrouble called with 'plain' when part of the note could only be written without its formatting, with
+//             'unsaved' when an edit couldn't be written at all, and with null once all is well again
 const WysiwygEditor = forwardRef(function WysiwygEditor(
-  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady },
+  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady, onTrouble },
   ref,
 ) {
   const last = useRef(null);
   const loadedInto = useRef(null); // the editor instance the Markdown was last loaded into
   const bridgeRef = useRef(null);
   const pending = useRef(null); // outside text waiting for the keyboard to finish composing
-  // Text this editor handed out or was shown that the page may still pass back: React can render with an
-  // older value while typing runs ahead of it, and that isn't a change from outside.
+  // Text this editor handed out that the page may still pass back: React can render with an older
+  // value while typing runs ahead of it, and that isn't a change from outside.
   const sent = useRef([]);
   const cb = useRef({});
+  const trouble = useRef(null);
+  const tellTrouble = (kind) => {
+    if (kind !== trouble.current) cb.current.onTrouble?.((trouble.current = kind));
+  };
   useLayoutEffect(() => {
-    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady };
+    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady, onTrouble };
   });
   // oxlint-disable-next-line react/preserve-manual-memoization -- see the Paste line below
   const extensions = useMemo(
@@ -105,17 +111,25 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       },
       onUpdate: ({ editor: e, transaction }) => {
         if (transaction.getMeta('fromMarkdown') || loadedInto.current !== e) return;
-        const md = bridgeRef.current.toMarkdown(e.state.doc);
+        let md;
+        try {
+          md = bridgeRef.current.toMarkdown(e.state.doc);
+        } catch (err) {
+          // Never quietly: the text on screen is ahead of what is saved until an edit works again.
+          console.error(err);
+          tellTrouble('unsaved');
+          return;
+        }
+        tellTrouble(bridgeRef.current.plain ? 'plain' : null);
         if (md !== last.current) {
+          let out = md;
           // Someone else's change is waiting for this word to finish: hand out this edit made on their
           // text, so it doesn't undo theirs.
-          const was = pending.current ?? last.current;
-          const out = rebase(last.current, md, was);
+          if (pending.current != null) out = pending.current = rebase(last.current, md, pending.current);
           last.current = md;
-          // (The page may know of a change that isn't here yet, and gives the text with both.)
-          const now = cb.current.onChange?.(out, was) ?? out;
-          if (now !== md || pending.current != null) pending.current = now;
-          sent.current = [...sent.current, now].slice(-SENT);
+          sent.current.push(out);
+          if (sent.current.length > 64) sent.current.shift();
+          cb.current.onChange?.(out);
         }
         cb.current.onCaret?.();
         if (pending.current != null) flushPending();
@@ -148,26 +162,29 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       }
       const md = pending.current;
       pending.current = null;
-      applyRef.current?.(md, sent.current);
+      applyRef.current?.(md);
     };
     flushTimer.current = setTimeout(run, 0);
   };
-  // `known`: what of `sent` still counts afterwards.
   const apply = useCallback(
-    (md, known = []) => {
+    (md) => {
       if (!editor || editor.isDestroyed) return;
       if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
       const bridge = bridgeRef.current;
-      const { state, view } = editor;
+      const { view } = editor;
       const fresh = loadedInto.current !== editor || last.current == null;
-      if (!fresh && view.composing) {
+      if (!fresh) {
         pending.current = md;
-        sent.current = [...sent.current, md].slice(-SENT);
-        flushPending();
-        return;
+        if (view.composing) {
+          flushPending();
+          return;
+        }
+        readKeys(view);
+        md = pending.current; // with the key just pressed, if there was one (see onUpdate)
       }
+      const { state } = editor;
       pending.current = null;
-      sent.current = [...known, md].slice(-SENT);
+      sent.current = [];
       const before = last.current;
       last.current = md;
       loadedInto.current = editor;
@@ -179,34 +196,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         cb.current.onReady?.(editor);
         return;
       }
-      // Where the caret is, as a Markdown offset, before the change.
-      const focused = view.hasFocus();
-      const sel = state.selection;
-      const caret = focused ? [bridge.posToOffset(state.doc, sel.anchor), bridge.posToOffset(state.doc, sel.head)] : null;
-      const change = bridge.splice(state.doc, md);
-      if (!change) return;
-      const { tr, from, to, by } = replaceBlocks(state, change);
-      tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
-      // A caret inside what changed is put back at the same place in the text. Anywhere else it stays, also right
-      // where someone else puts something in.
-      const inside = (p) => p > from && p < to;
-      const place = (p) => tr.doc.resolve(p <= from ? p : p + by);
-      if (!inside(sel.anchor) && !inside(sel.head)) {
-        if (sel instanceof TextSelection) tr.setSelection(TextSelection.between(place(sel.anchor), place(sel.head)));
-      } else if (caret) {
-        const steps = differences(before, md);
-        const [a, h] = caret.map((o) => shift(steps, o));
-        bridge.adopt(tr.doc);
-        const size = tr.doc.content.size;
-        const pa = Math.min(bridge.offsetToPos(tr.doc, a), size);
-        const ph = Math.min(bridge.offsetToPos(tr.doc, h), size);
-        try {
-          tr.setSelection(TextSelection.between(tr.doc.resolve(pa), tr.doc.resolve(ph)));
-        } catch {
-          /* keep the mapped selection */
-        }
-      }
-      if (state.storedMarks) tr.setStoredMarks(state.storedMarks); // (bold was just switched on)
+      const tr = outsideChange(state, bridge, before, md, view.hasFocus());
+      if (!tr) return;
       view.dispatch(tr);
       bridge.adopt(editor.state.doc);
     },
@@ -218,15 +209,11 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
   useEffect(() => {
     // TipTap can replace the editor instance (options changing); a new instance needs the text again.
-    if (!editor) return;
-    if (value === last.current && loadedInto.current === editor && pending.current == null) {
-      sent.current = []; // the page has caught up
-      return;
-    }
+    if (!editor || (value === last.current && loadedInto.current === editor && pending.current == null)) return;
     if (loadedInto.current === editor) {
       const i = sent.current.lastIndexOf(value);
       if (i >= 0) {
-        // An older value, rendered late: the editor is already past it.
+        // An older value of ours, rendered late: the editor is already past it.
         sent.current = sent.current.slice(i);
         return;
       }
@@ -248,6 +235,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
     if (!cursors?.length && !drawn.current) return;
     drawn.current = !!cursors?.length;
+    readKeys(editor.view);
     const bridge = bridgeRef.current;
     const doc = editor.state.doc;
     const list = (cursors || []).map((c) => {
@@ -259,24 +247,21 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   }, [editor, cursors]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedInto.current !== editor) return;
+    readKeys(editor.view);
     const bridge = bridgeRef.current;
     const doc = editor.state.doc;
     const f = flash ? { from: bridge.offsetToPos(doc, flash.start), to: bridge.offsetToPos(doc, flash.end), key: flash.key } : null;
     editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { flash: f }).setMeta('addToHistory', false));
   }, [editor, flash]);
 
-  useImperativeHandle(
-    ref,
-    () =>
-      Object.assign(editorApi(editor, bridgeRef), {
-        // Text from outside, shown now: as `value` it comes when React gets to it, and a key pressed before that
-        // would go into the old text.
-        show(md) {
-          if (loadedInto.current === editor && (md !== last.current || pending.current != null)) applyRef.current?.(md, sent.current);
-        },
-      }),
-    [editor],
-  );
+  // Text from outside (a sync, someone else, a restored version) goes in through this call, not through `value`:
+  // that prop also brings back our own typing, rendered late, and can't tell the two apart when they are equal.
+  const setMarkdown = useCallback((md) => {
+    const late = sent.current.filter((s) => s !== md);
+    applyRef.current?.(md);
+    sent.current = late;
+  }, []);
+  useImperativeHandle(ref, () => editorApi(editor, bridgeRef, setMarkdown), [editor, setMarkdown]);
 
   // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
   // large style sheet, only when something it shows changes.
@@ -297,6 +282,13 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
 export default WysiwygEditor;
 
+// A key can change the page a moment before ProseMirror hears of it (in Firefox, and when deleting on Android). Drawing
+// the document again right then would lose that letter, or stop the whole page with an error. So it is taken in first.
+function readKeys(view) {
+  view.domObserver.forceFlush();
+  view.domObserver.flush();
+}
+
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
 const BLOCKS = {
   bulletList: 'toggleBulletList',
@@ -308,7 +300,7 @@ const BLOCKS = {
 };
 
 // EDITOR_API: what the note page uses (the same shape as its Markdown field adapter).
-function editorApi(editor, bridgeRef) {
+function editorApi(editor, bridgeRef, setMarkdown) {
   const ready = () => editor && !editor.isDestroyed && bridgeRef.current;
   const leaf = (n) => n.type.spec.renderText?.({ node: n }) ?? (n.attrs?.alt || n.attrs?.name || n.attrs?.target || n.attrs?.latex || '');
   return {
@@ -320,6 +312,8 @@ function editorApi(editor, bridgeRef) {
       return editor?.view?.dom || null;
     },
     rich: true,
+    // Shows this Markdown now, whatever was typed before it; the caret stays with the text around it.
+    setMarkdown,
     hasFocus: () => !!editor && !editor.isDestroyed && editor.view.hasFocus(),
     focus: (opts) => editor?.commands.focus(undefined, opts),
     // [start, end] of the selection in the Markdown.
@@ -356,6 +350,8 @@ function editorApi(editor, bridgeRef) {
     isActive: (name, attrs) => !!editor?.isActive(name, attrs),
     command(name, arg) {
       if (!editor) return false;
+      // A table cell holds lines of text: no lists, headings or code blocks in it.
+      if ((BLOCKS[name] || name === 'heading') && isInTable(editor.state)) return false;
       const chain = editor.chain().focus();
       if (MARKS[name]) return chain[MARKS[name]]().run();
       if (BLOCKS[name]) return chain[BLOCKS[name]]().run();
@@ -371,16 +367,35 @@ function editorApi(editor, bridgeRef) {
       return false;
     },
     // Markdown in at the caret (an upload, a table). Text that starts with a line break goes in as
-    // blocks of its own (a picture on its own line); one paragraph otherwise joins the line.
+    // blocks of its own (a picture on its own line); one paragraph otherwise joins the line. In a table cell only
+    // text, pictures and files go in the cell; other blocks go after the table.
     insertMarkdown(md) {
       if (!ready()) return;
       const block = md.startsWith('\n');
       const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
       if (!slice) return;
-      const tr = editor.state.tr.replaceSelection(slice);
+      const inCell = !slice.openStart && tableAt(editor.state);
+      const tr = inCell ? insertAtTable(editor.state, slice.content.content) : editor.state.tr.replaceSelection(slice);
       // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
-      if (block) lineAfter(tr, tr.selection.head);
+      if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head);
       editor.view.dispatch(tr.scrollIntoView());
+      editor.view.focus();
+    },
+    // The table the caret is in as Markdown, or null.
+    table() {
+      const t = ready() && tableAt(editor.state);
+      return t ? bridgeRef.current.serializeBlock(t.node) : null;
+    },
+    // Puts a table (Markdown) over the one the caret is in, else in at the caret, with the caret in its cell.
+    saveTable(md) {
+      if (!ready()) return;
+      const tr = putTable(editor.state, bridgeRef.current.fragment(md)[0]);
+      if (tr) editor.view.dispatch(tr);
+      editor.view.focus();
+    },
+    deleteTable() {
+      const tr = ready() && removeTable(editor.state);
+      if (tr) editor.view.dispatch(tr);
       editor.view.focus();
     },
     insertText(text) {

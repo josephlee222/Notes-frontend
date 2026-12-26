@@ -1,95 +1,134 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getNote, putNote } from '../../db';
-import { differences, shift } from '../../editor/difference';
+import { useEffect, useMemo, useState } from 'react';
+import { composing } from '../../composition';
+import { changeNote, getNote } from '../../db';
 import { LiveSession } from '../../live';
+import { mergeNote, sameText } from '../../merge';
 import { sync, withBase } from '../../sync';
+import { plainCaret } from './useShowText';
 
 // Live-editing state updater that keeps the previous value when nothing visible changed (the server's
 // last-seen times move on every exchange), so an unchanged session doesn't re-render the editor.
 const liveKey = (v) => JSON.stringify(v, (k, x) => (k === 'seen_at' ? undefined : x));
 const sameOr = (next) => (prev) => (prev.length === next.length && liveKey(prev) === liveKey(next) ? prev : next);
 
+const NOBODY = [];
+const DOWN_AFTER = 3000; // ms without an answer before the page says so: most hiccups are over by then
+const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
+
 /**
  * Live editing: everyone with the note open types into one shared document and sees each other's
  * cursors. Runs while `enabled` (shared, unlocked notes). The session stays open while offline: edits
  * queue in the shared document and merge when back online.
  *
- * `doc` is useNoteDoc's result; `fields` gives the title and Markdown fields and the rich editor
- * (`richEd()` returns it when it shows this note). Returns the other people here and their cursors.
+ * `doc` is useNoteDoc's result; `fields` gives the title and Markdown fields, the checklist (see plainCaret) and the
+ * rich editor (`richEd()` returns it when it shows this note). Returns the other people here, their cursors, and
+ * `down`: true while the server doesn't answer.
+ *
+ * While the session runs, and until its last text is stored, flush() saves the text with the session's base (what the
+ * server has of it, `liveRef.current.base()`), so that ordinary sync can take over whenever the session ends.
  */
 export function useLiveSession({ id, enabled, doc, fields, userId }) {
-  const { latest, liveRef, flush, setTitle, setContent } = doc;
+  const { latest, liveRef, flush, show, change } = doc;
   const { titleRef, textRef, richEd } = fields;
   const [peers, setPeers] = useState([]);
   const [liveCursors, setLiveCursors] = useState([]);
+  const [down, setDown] = useState(false);
   const titleCursors = useMemo(() => liveCursors.filter((c) => c.field === 'title'), [liveCursors]);
   const contentCursors = useMemo(() => liveCursors.filter((c) => c.field === 'content'), [liveCursors]);
-  const pendingSel = useRef(null);
 
   useEffect(() => {
-    if (!enabled) return;
-    const applyRemote = ({ title: t, content: c, sel }) => {
-      richEd()?.show(c); // (Now, not when React gets to it: the next key goes on from this text.)
-      setTitle(t);
-      setContent(c);
-      Object.assign(latest.current, { title: t, content: c });
-      const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-      if (sel && el && document.activeElement === el) pendingSel.current = sel;
-      // Keep this device's copy current for offline use, without queueing a save of someone else's text.
-      getNote(id).then((n) => n && !n.dirty && putNote(withBase({ ...n, title: t, content: c })));
+    // Ordinary saves again, once what the session left is stored with its base.
+    const release = () => {
+      const was = liveRef.current;
+      return flush().finally(() => liveRef.current === was && (liveRef.current = null));
+    };
+    if (!enabled) {
+      if (liveRef.current) release();
+      return;
+    }
+    let downTimer = 0;
+    let isDown = false;
+    const applyRemote = ({ title, content, sel }) => {
+      show({ title, content }, sel);
+      // Keep this device's copy current for offline use, without queueing a save of someone else's text. (Text typed
+      // here that isn't stored or sent yet takes theirs along when it is.)
+      changeNote(id, (n) => {
+        const l = latest.current;
+        if (!n || n.dirty || !l.saved || s.pending.length) return undefined;
+        l.seen = textOf(l);
+        return withBase({ ...n, ...l.seen });
+      });
     };
     const s = new LiveSession(id, {
-      getSelection: () => {
-        const el = textRef.current;
-        const t = titleRef.current;
-        const rd = richEd();
-        if (rd?.hasFocus()) {
-          const sel = rd.selection();
-          return sel && { field: 'content', start: sel[0], end: sel[1] };
-        }
-        if (el && document.activeElement === el) return { field: 'content', start: el.selectionStart, end: el.selectionEnd };
-        if (t && document.activeElement === t) return { field: 'title', start: t.selectionStart, end: t.selectionEnd };
-        return null;
-      },
-      onJoin: async (remote) => {
-        const l = latest.current;
-        if (!l.loaded) return null;
-        // Edits this device hasn't sent yet (typed just now, or made offline earlier) are saved first,
-        // with the text they started from, so the server merges them with everyone else's.
-        if (!l.saved) await flush();
-        const local = await getNote(id);
-        if (local?.dirty) {
-          await sync().catch(() => {});
-          const after = await getNote(id);
-          if (after?.dirty) return { title: l.title, content: l.content }; // couldn't send: merge as typing
-          return 'resync';
-        }
-        if (remote.title !== l.title || remote.content !== l.content) applyRemote(remote);
-        return null;
-      },
+      composing,
+      getSelection: () => plainCaret(fields),
       onRemote: applyRemote,
+      save: async () => {
+        await flush();
+        if (!(await getNote(id))?.dirty) return false;
+        await sync().catch(() => {});
+        return true;
+      },
+      mine: async () => {
+        await flush();
+        const n = await getNote(id);
+        const l = latest.current;
+        const have = n && !n.locked ? textOf(n) : l.seen;
+        if (!sameText(have, l.seen)) {
+          // A sync has just stored someone else's text, and it isn't on screen yet.
+          const text = mergeNote(l.seen, have, textOf(l));
+          l.seen = have;
+          show(text);
+        }
+        return { text: textOf(l), base: typeof n?.base_content === 'string' ? { title: n.base_title || '', content: n.base_content } : l.seen };
+      },
       // Called after every exchange with the server (about once a second): only re-render when
       // someone joined, left or moved their cursor.
       onPeers: (p) => {
         setPeers(sameOr(p));
         setLiveCursors(sameOr(s.peerCursors()));
       },
-      onEnd: () => setPeers([]),
+      onStatus: (status) => {
+        if (status !== 'live') {
+          downTimer ||= setTimeout(() => setDown((isDown = true)), DOWN_AFTER);
+          return;
+        }
+        clearTimeout(downTimer);
+        downTimer = 0;
+        if (!isDown) return;
+        setDown((isDown = false));
+        sync(); // the rest has been waiting too
+      },
+      // Live editing was turned off, or this person's access changed: the sync finds out which.
+      onEnd: () => {
+        const l = latest.current;
+        clearTimeout(downTimer);
+        setDown(false);
+        setPeers([]);
+        setLiveCursors([]);
+        // Stored again even when it was: the note's base has moved on since.
+        if (s.joined && !(s.readOnly && l.saved)) l.saved = false;
+        release().then(() => sync());
+      },
     });
     liveRef.current = {
-      localEdit: (edit, base) => {
-        const now = s.setText(edit, base);
-        // Someone else's change goes in with this edit: the caret stays where it was typed.
-        for (const [field, ref] of [['title', titleRef], ['content', textRef]]) {
-          const el = ref.current;
-          if (now[field] === edit[field] || !el || document.activeElement !== el) continue;
-          const steps = differences(edit[field], now[field]);
-          pendingSel.current = { field, start: shift(steps, el.selectionStart), end: shift(steps, el.selectionEnd) };
-        }
+      base: () => (s.joined ? s.base : null),
+      localEdit: (patch) => {
+        s.setText(patch);
         if (s.peers.length) setLiveCursors(sameOr(s.peerCursors()));
-        return now;
       },
       setCursor: (sel) => s.setCursor(sel),
+      // For the plain fields. True when it was dealt with here.
+      undo: (redo) => {
+        if (!s.joined || s.stopped || s.readOnly) return false;
+        const done = s.undo(redo);
+        if (done) {
+          const { sel, ...text } = done;
+          show(text, sel);
+          change(text);
+        }
+        return true;
+      },
     };
     s.start();
     const onSel = () => {
@@ -107,8 +146,9 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
     return () => {
       document.removeEventListener('selectionchange', onSel);
       document.removeEventListener('focusout', onSel);
-      liveRef.current = null;
+      clearTimeout(downTimer);
       s.stop();
+      setDown(false);
       setPeers([]);
       setLiveCursors([]);
     };
@@ -116,16 +156,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, id]);
 
-  // Put the caret back where it was after someone else's edit moved the text around it.
-  useLayoutEffect(() => {
-    const sel = pendingSel.current;
-    const el = sel?.field === 'title' ? titleRef.current : textRef.current;
-    if (!sel || !el) return;
-    pendingSel.current = null;
-    if (document.activeElement === el) el.setSelectionRange(Math.min(sel.start, el.value.length), Math.min(sel.end, el.value.length));
-  }, [doc.content, doc.title, titleRef, textRef]);
-
   // One entry per other person, however many tabs they have open.
   const editors = Object.values(peers.filter((p) => p.user_id !== userId).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}));
-  return { editors, titleCursors, contentCursors };
+  return down ? { editors: NOBODY, titleCursors: NOBODY, contentCursors: NOBODY, down } : { editors, titleCursors, contentCursors, down };
 }

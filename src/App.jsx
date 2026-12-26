@@ -1,4 +1,4 @@
-import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { afterTransition, browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -7,10 +7,6 @@ import {
   Button,
   CircularProgress,
   CssBaseline,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Snackbar,
   ThemeProvider,
   Typography,
@@ -29,6 +25,8 @@ import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
+import { lazyPart } from './lazyPart';
+import ErrorBoundary, { PageBoundary, Trouble } from './components/ErrorBoundary';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
 import { moduleOn } from './modules/state';
@@ -51,12 +49,12 @@ const LAZY_PAGES = [
   { Page: Trash, preload: 50 },
   ...MODULE_ROUTES.filter((r) => r.Page),
 ].sort((a, b) => a.preload - b.preload);
-const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
-const SharedNote = lazy(() => import('./pages/SharedNote'));
-const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
-// WYSIWYG editor test page (phase 1); plain lazy, so it isn't preloaded or kept offline.
-const EditorLab = lazy(() => import('./pages/EditorLab'));
-import { checkLocalReminders, refreshPush } from './push';
+const PublicNotebook = lazyPart(() => import('./pages/PublicNotebook'));
+const SharedNote = lazyPart(() => import('./pages/SharedNote'));
+const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
+// WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
+const EditorLab = lazyPart(() => import('./pages/EditorLab'));
+import { checkLocalReminders, keepPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
@@ -70,7 +68,9 @@ import { subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
-import { exportNotes } from './backup';
+import UnsentNotesDialog from './components/UnsentNotesDialog';
+import { appUpdate, reloadAsked } from './appUpdate';
+import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { useLatest } from './useLatest';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls.
@@ -94,9 +94,11 @@ const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' 
 const ListBody = memo(function ListBody({ rail, location, split, activeId }) {
   return (
     <MaybeScrollHost on={rail}>
-      <Routes location={location}>
-        <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
-      </Routes>
+      <PageBoundary resetKey={location.search} home={false}>
+        <Routes location={location}>
+          <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
+        </Routes>
+      </PageBoundary>
     </MaybeScrollHost>
   );
 });
@@ -223,39 +225,79 @@ function Shell({ themePref, setThemePref }) {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW(appUpdate);
 
   // Sync when the app opens, comes back online, regains focus, and every minute.
   // Keyed on the account, not the user object: refreshing the profile (Settings does) must not
-  // restart syncing or send the push subscription again.
+  // restart syncing.
   const uid = user?.id;
   useEffect(() => {
     if (!uid) return;
     // Make sure the notes on this device are this account's before showing or syncing them.
-    claimDevice(uid).then(() => sync(), () => sync());
+    claimDevice(uid).then(restoreDrafts).then(() => sync(), () => sync());
+    // Ask the browser not to clear the notes when the device runs low on space. (Firefox asks the person: not there.)
+    if (navigator.storage?.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
       if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
       lastStatus = st.status;
     });
     migrateFolders().catch(() => {});
-    const onFocus = () => document.visibilityState === 'visible' && sync();
+    // Coming back syncs. Leaving stores and sends what was just typed: the page may not get another chance.
+    const onFocus = async () => {
+      if (document.visibilityState === 'visible') {
+        sync();
+        return;
+      }
+      await saveNow();
+      if ((await getDirtyNotes()).length) sync();
+    };
     window.addEventListener('online', sync);
+    window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
-    refreshPush(uid).catch(() => {});
     pullLabelPrefs();
-    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
-    remind();
-    const iv2 = setInterval(remind, 30000);
     return () => {
       unsubSync();
-      clearInterval(iv2);
       window.removeEventListener('online', sync);
+      window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', onFocus);
       clearInterval(iv);
     };
   }, [uid]);
+
+  // Reminders, while the module is on: this device's push subscription, and the app's own check while it is open.
+  const remindersOn = moduleOn(user, 'reminders');
+  const navigateRef = useLatest(navigate);
+  useEffect(() => {
+    if (!uid || !remindersOn) return;
+    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
+    remind();
+    const iv = setInterval(remind, 30000);
+    const stop = keepPush(uid, () =>
+      setMsg({
+        text: t('Reminder notifications stopped working on this device. Turn them on again in Settings.'),
+        action: { label: t('Settings'), onClick: () => navigateRef.current('/settings') },
+        key: Date.now(),
+      }),
+    );
+    return () => {
+      clearInterval(iv);
+      stop();
+    };
+  }, [uid, remindersOn, navigateRef]);
+  // A tapped notification opens its note here (public/push-sw.js), without loading the app anew.
+  useEffect(() => {
+    if (!uid || !navigator.serviceWorker) return undefined;
+    const onMessage = (e) => {
+      if (e.data?.type !== 'open') return;
+      e.ports[0]?.postMessage('ok');
+      const to = new URL(e.data.url, window.location.href);
+      if (to.pathname + to.search !== window.location.pathname + window.location.search) navigate(to.pathname + to.search);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [uid, navigate]);
 
   // Global keyboard shortcuts (ignored while typing in a field).
   useEffect(() => {
@@ -271,7 +313,7 @@ function Shell({ themePref, setThemePref }) {
       } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
         e.preventDefault();
         const n = await createNote();
-        navigate(`/note/${n.id}`, { state: { isNew: true, note: n } });
+        navigate(`/note/${n.id}`, { state: { isNew: true } });
       } else if (!typing && e.key === '?') {
         e.preventDefault();
         setHelp(true);
@@ -283,9 +325,11 @@ function Shell({ themePref, setThemePref }) {
 
   const requestLogout = async (force) => {
     if (force === true) return logout();
+    await saveNow();
     await sync();
-    const dirty = await getDirtyNotes();
-    if (dirty.length) setConfirmLogout(dirty.length);
+    // Not on the server, or not even stored on this device because that failed.
+    const unsent = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]);
+    if (unsent.size) setConfirmLogout(unsent.size);
     else logout();
   };
   const logoutRef = useLatest(requestLogout);
@@ -298,12 +342,14 @@ function Shell({ themePref, setThemePref }) {
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
+        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
       ) : publicPage ? (
+        <PageBoundary resetKey={loc.pathname} home={false}>
         <Routes>
           <Route path="/s/:shareId" element={<Suspense fallback={null}><SharedNote /></Suspense>} />
           <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />
         </Routes>
+        </PageBoundary>
       ) : !user ? (
         <Login />
       ) : (
@@ -321,6 +367,7 @@ function Shell({ themePref, setThemePref }) {
                 {split ? (
                   <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
                     <ScrollHost>
+                      <PageBoundary resetKey={loc.pathname}>
                       <Routes>
                         <Route path="/note/:id" element={<EditorKeyed />} />
                         <Route
@@ -338,6 +385,7 @@ function Shell({ themePref, setThemePref }) {
                           }
                         />
                       </Routes>
+                      </PageBoundary>
                     </ScrollHost>
                   </Box>
                 ) : (
@@ -349,6 +397,7 @@ function Shell({ themePref, setThemePref }) {
                       sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
                     >
                       <MaybeScrollHost on={rail}>
+                        <PageBoundary>
                         <Routes>
                           <Route path="/note/:id" element={<Editor />} />
                           <Route path="/admin" element={<AdminHub />} />
@@ -375,6 +424,7 @@ function Shell({ themePref, setThemePref }) {
                           <Route path="/signup" element={<Navigate to="/" replace />} />
                           <Route path="*" element={<NotFound />} />
                         </Routes>
+                        </PageBoundary>
                       </MaybeScrollHost>
                     </Box>
                   )
@@ -413,44 +463,33 @@ function Shell({ themePref, setThemePref }) {
         open={needRefresh}
         message={t('A new version is available')}
         action={
-          <Button color="primary" onClick={() => updateServiceWorker(true)}>
+          <Button
+            color="primary"
+            onClick={() => {
+              reloadAsked();
+              updateServiceWorker(true);
+            }}
+          >
             {t('Reload')}
           </Button>
         }
       />
-      <Dialog open={!!confirmLogout} onClose={() => setConfirmLogout(0)}>
-        <DialogTitle>{t('Sign out with unsynced notes?')}</DialogTitle>
-        <DialogContent>
-          <Typography color="text.secondary">
-            {tn(
-              confirmLogout,
-              '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
-              '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
-            )}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setConfirmLogout(0)}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            color="inherit"
-            onClick={() => exportNotes().catch(() => setMsg({ text: t('Export failed'), key: Date.now() }))}
-          >
-            {t('Export first')}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => {
-              setConfirmLogout(0);
-              logout();
-            }}
-          >
-            {t('Sign out anyway')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <UnsentNotesDialog
+        open={!!confirmLogout}
+        title={t('Sign out with unsynced notes?')}
+        text={tn(
+          confirmLogout,
+          '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
+          '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
+        )}
+        action={t('Sign out anyway')}
+        onCancel={() => setConfirmLogout(0)}
+        onContinue={() => {
+          setConfirmLogout(0);
+          logout();
+        }}
+        onError={(text) => setMsg({ text, key: Date.now() })}
+      />
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
         <CircularProgress color="inherit" size={32} />
         <Typography>{t('Signing out…')}</Typography>
@@ -479,11 +518,13 @@ export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <AuthProvider>
-        <BrowserRouter>
-          <Shell themePref={themePref} setThemePref={setThemePref} />
-        </BrowserRouter>
-      </AuthProvider>
+      <ErrorBoundary fallback={(trouble) => <Trouble {...trouble} />}>
+        <AuthProvider>
+          <BrowserRouter>
+            <Shell themePref={themePref} setThemePref={setThemePref} />
+          </BrowserRouter>
+        </AuthProvider>
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }

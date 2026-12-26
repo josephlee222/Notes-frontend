@@ -83,6 +83,14 @@ export function useSyncState() {
   return s;
 }
 
+/** True while the server can't be reached, or only answers with errors, though the device is online. */
+export function useUnreachable() {
+  const [bad, setBad] = useState(false);
+  // (A sync that is still trying doesn't change it.)
+  useEffect(() => subscribeSync((s) => s.status !== 'syncing' && setBad(s.status === 'unreachable' || s.status === 'error')), []);
+  return bad;
+}
+
 export function useOnline() {
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {

@@ -16,7 +16,7 @@ export const SERVER_TEXTS = [
   msg('Username is required', 'server'),
   msg('Username must be 3-64 characters', 'server'),
   msg("Username may only contain letters, numbers, '.', '_' and '-'", 'server'),
-  msg('Password must be at least 6 characters', 'server'),
+  msg('Password must be at least {n} characters', 'server'),
   msg('Password is too long', 'server'),
   msg('Too many attempts. Please wait a few minutes and try again.', 'server'),
   msg('Too many requests, please slow down.', 'server'),
@@ -52,6 +52,8 @@ export const SERVER_TEXTS = [
   msg('Comments are limited to {n} characters', 'server'),
   msg('This note has too many comments', 'server'),
   msg('Note is too long', 'server'),
+  msg('This note was locked or changed on another device', 'server'),
+  msg('Some notes are still locked. Sync this device and try again', 'server'),
   msg('Live editing is off for locked or deleted notes', 'server'),
   msg('Live editing is turned off for this note', 'server'),
   // Public notebooks and templates (app/social.py, app/marketplace.py)
@@ -75,6 +77,9 @@ export const SERVER_TEXTS = [
   // Reminders and backups (app/push.py, app/backups.py)
   msg('Push notifications are not configured on the server', 'server'),
   msg('A backup is already queued or running', 'server'),
+  msg('The server restarted during this backup', 'server'),
+  msg('Not enough disk space for a backup: it needs {need} MB and {free} MB is free', 'server'),
+  msg('The database is damaged: {problem}', 'server'),
   // Features and custom modules (app/modules/)
   msg('{name} is turned off for this account', 'server'),
   msg('Your admin manages this module', 'server'),
@@ -85,6 +90,7 @@ export const SERVER_TEXTS = [
   msg('The package needs a module.json at its root', 'server'),
   msg('The package is over {n} MB', 'server'),
   msg('There is no earlier version to go back to', 'server'),
+  msg('The files of version {version} are missing; install its zip file again', 'server'),
   msg('This module needs a newer version of Notes (host API {n}; this server supports {max})', 'server'),
   msg('Version {version} of {name} is already installed; raise "version" in module.json to update it', 'server'),
   msg('This module was built for host API {n}, which is no longer supported', 'server'),

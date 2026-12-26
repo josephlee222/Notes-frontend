@@ -31,7 +31,8 @@ import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
-import { addLabel, dedupeLabels, labelKey, typedLabel } from '../notes';
+import { readText, textOf } from '../lockedText';
+import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
 import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -66,7 +67,9 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   });
   const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
   const has = (name) => tags.some((tag) => labelKey(tag) === labelKey(name));
-  const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : addLabel(tags, name));
+  const noRoom = tags.length >= LABELS_MAX;
+  const add = (name) => (noRoom ? tags : addLabel(tags, name));
+  const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : add(name));
   const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
@@ -86,7 +89,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const typed = known ? known.path : wanted;
   const canCreate = wanted && !known;
   const create = () => {
-    setTags(addLabel(tags, typed));
+    setTags(add(typed));
     setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(typed))]));
     setQ('');
   };
@@ -115,8 +118,8 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             }
           }}
           placeholder={t('Search or create a label')}
-          helperText={t('Use "/" to nest, for example Work/Projects')}
-          slotProps={{ input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
+          helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : t('Use "/" to nest, for example Work/Projects')}
+          slotProps={{ htmlInput: { maxLength: LABEL_MAX }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
@@ -203,7 +206,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         <Button color="inherit" onClick={onClose}>
           {t('Cancel')}
         </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: typed ? addLabel(tags, typed) : tags, folder: null })}>
+        <Button variant="contained" onClick={() => onSave({ tags: typed ? add(typed) : tags, folder: null })}>
           {t('Save')}
         </Button>
       </DialogActions>
@@ -212,7 +215,8 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
 }
 
 function toLocalInput(iso) {
-  const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
+  let d = new Date(iso || NaN);
+  if (isNaN(d)) d = new Date(Date.now() + 60 * 60 * 1000);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -412,25 +416,34 @@ function LinkPanel({ note, onShareId }) {
   );
 }
 
+// Versions of a locked note are encrypted like the note. (One locked with an earlier PIN may not open here.)
+async function readable(versions) {
+  const texts = await Promise.all(versions.map(readText));
+  return versions.flatMap((v, i) => (texts[i] ? [{ ...v, ...textOf(texts[i]) }] : []));
+}
+
 export function HistoryDialog({ open, note, onClose, onRestore }) {
   const fullScreen = useMediaQuery('(max-width:600px)');
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
+  const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
+  // The list only has how each version begins (preview): the whole text comes when one is opened.
+  const { data: whole, error: noText } = useLoad(open && !!sel, () => (sel.preview ? Api.version(note.id, sel.id) : sel), [sel?.id], opts);
   const { data: versions = null, error } = useLoad(
     open,
     () =>
       sync()
         .then(() => Api.versions(note.id))
-        .then((r) => r.versions || []),
+        .then((r) => readable(r.versions || [])),
     [note?.id],
-    { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) },
+    opts,
   );
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <DialogTitle>{sel ? dateTime(sel.created_at) : t('Version history')}</DialogTitle>
       <DialogContent dividers>
-        {error && <Alert severity="warning">{error}</Alert>}
+        {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
         {!error && !versions && (
           <Box aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
@@ -473,7 +486,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                       )}
                     </>
                   }
-                  secondary={(v.title || '') + (v.content ? ` · ${v.content.slice(0, 80)}` : '')}
+                  secondary={(v.title || '') + (v.preview || v.content ? ` · ${(v.preview || v.content).slice(0, 80)}` : '')}
                   slotProps={{ secondary: { noWrap: true } }}
                 />
               </ListItemButton>
@@ -485,7 +498,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
               {sel.title || t('Untitled')}
             </Typography>
-            <Markdown>{sel.content}</Markdown>
+            {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
           </>
         )}
       </DialogContent>
@@ -495,7 +508,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
             <Button color="inherit" onClick={() => setSel(null)}>
               {t('Back')}
             </Button>
-            <Button variant="contained" onClick={() => onRestore(sel)}>
+            <Button variant="contained" disabled={!whole} onClick={() => onRestore(whole)}>
               {t('Restore this version')}
             </Button>
           </>

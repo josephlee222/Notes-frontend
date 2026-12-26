@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectModule, isWrite, safeAppPath, SERVER_METHODS, isAbout } from './bridge';
-import { codeRenderers, customNav, missingConsent, noteMenuItems, permissionLong, permissionShort } from './info';
+import { connectModule, isAbout, isWrite, safeAppPath, SERVER_METHODS } from './bridge';
+import { codeRenderers, customNav, missingConsent, noteMenuItems, permissionLong, permissionShort, slotText } from './info';
 
 function setup(over = {}) {
   const sent = [];
@@ -213,6 +213,25 @@ describe('module slots inside notes', () => {
     const got = codeRenderers(u);
     expect(Object.fromEntries(Object.entries(got).map(([l, r]) => [l, r.id]))).toEqual({ kanban: 'a', lanes: 'b' });
     expect(codeRenderers(null)).toBe(codeRenderers({ modules: [] }));
+  });
+
+  // Words every plain object answers to: a code block with one as its language took the whole app down.
+  const BUILT_IN = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'];
+  it('nobody draws a language named after something objects have, unless a module does', () => {
+    for (const got of [codeRenderers(null), codeRenderers(user(['a', [slot]]))]) for (const w of BUILT_IN) expect(got[w]).toBe(undefined);
+    const got = codeRenderers(user(['a', BUILT_IN.map((language) => ({ ...slot, language }))]));
+    expect(BUILT_IN.map((w) => got[w].id)).toEqual(BUILT_IN.map(() => 'a'));
+  });
+
+  it('such a word is no method, permission or slot either', async () => {
+    const t = setup();
+    for (const [i, w] of BUILT_IN.entries()) await t.send(req(i, w));
+    expect(t.sent.map((m) => m.msg.error?.code)).toEqual(BUILT_IN.map(() => -32601));
+    expect(t.call).not.toHaveBeenCalled();
+    for (const w of BUILT_IN) {
+      expect(isWrite(w)).toBe(false);
+      expect([permissionShort(w), permissionLong(w), slotText({ type: w })]).toEqual([w, w, w]);
+    }
   });
 
   it('lists panels and actions for the note menu, naming the module when titles clash', () => {

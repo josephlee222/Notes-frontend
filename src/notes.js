@@ -1,40 +1,60 @@
 import * as db from './db';
-import { encryptNote, getDek } from './lock';
-import { emitNotesChanged, scheduleSync } from './sync';
+import { emitNotesChanged, newNote, scheduleSync } from './sync';
 import { locale } from './i18n';
 
 const now = () => new Date().toISOString();
+// The time of an edit: always later than the version it changes, also when this device's clock runs behind (the
+// server ignores the settings in an edit that looks older than what it has).
+const after = (n) => new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
+
+export const owns = (n) => !n.permission || n.permission === 'owner';
+/** Whether this person can still write in the stored note. In Trash, its owner can; anyone else has lost it. */
+export const writable = (n) => !!n && !n.purge && n.permission !== 'view' && (!n.deleted || owns(n));
+
+/** A note made just now that nothing was ever put in: lists leave it out. (One that was emptied shows: its History has
+ *  the text.) */
+export const untouched = (n) => !n.title && !n.content && !n.encrypted && n.updated_at === n.created_at;
+
+/** What the server keeps of a note's title, and the most labels and characters of one label. */
+export const TITLE_MAX = 255;
+export const LABEL_MAX = 255;
+export const LABELS_MAX = 50;
+
+/** A title that is too long, as [title, what goes at the top of the text]. Cut between words when it can be. */
+export function fitTitle(title) {
+  if (title.length <= TITLE_MAX) return [title, ''];
+  const space = title.lastIndexOf(' ', TITLE_MAX);
+  let at = space > TITLE_MAX - 60 ? space : TITLE_MAX;
+  if (/[\uD800-\uDBFF]/.test(title[at - 1])) at--; // not through the middle of a character
+  return [title.slice(0, at).trimEnd(), title.slice(at).trimStart()];
+}
+export const aboveText = (rest, content) => (rest && content ? `${rest}\n\n${content}` : rest || content);
 
 export async function createNote(init = {}) {
-  const t = now();
-  const note = {
-    id: crypto.randomUUID(),
-    title: '',
-    content: '',
-    pinned: false,
-    deleted: false,
-    tags: [],
-    reminder_at: null,
-    archived: false,
-    color: null,
-    is_template: false,
-    locked: false,
-    created_at: t,
-    updated_at: t,
-    ...init,
-    dirty: true,
-  };
+  const [title, rest] = fitTitle(init.title || '');
+  const note = newNote({ ...init, title, content: aboveText(rest, init.content || '') });
   await db.putNote(note);
   emitNotesChanged();
   if (init.title || init.content) scheduleSync();
   return note;
 }
 
-export async function updateNote(id, patch) {
-  const existing = await db.getNote(id);
-  if (!existing) return null;
-  const note = { ...existing, ...patch, updated_at: now(), dirty: true };
-  await db.putNote(note);
+/** patch: the fields to change, or a function that works them out from the note as it is now (anything that adds to
+ *  or edits a text should: the note may have changed since it was read), or gives null to leave it alone.
+ *  Resolves to the new note, or null when nothing was changed. stored() runs as soon as it is stored, before the
+ *  rest of the app hears of it. */
+export async function updateNote(id, patch, stored) {
+  let changed = false;
+  const note = await db.changeNote(id, (n) => {
+    const fields = n && (typeof patch === 'function' ? patch(n) : patch);
+    if (!fields) return undefined;
+    changed = true;
+    // (Stored by a version of the app that didn't keep it: what the server has of a locked note without edits.)
+    const base = n.encrypted && !n.dirty && !n.base_encrypted ? { base_encrypted: n.encrypted } : null;
+    return { ...n, ...base, ...fields, updated_at: after(n), dirty: true };
+  });
+  if (!changed) return null;
+  stored?.();
   emitNotesChanged();
   scheduleSync();
   return note;
@@ -50,9 +70,7 @@ export async function restoreNote(id) {
 
 // Delete forever. Works offline: the note is hidden now and removed from the server on next sync.
 export async function purgeNote(id) {
-  const existing = await db.getNote(id);
-  if (!existing) return;
-  await db.putNote({ ...existing, purge: true, dirty: true });
+  if (!(await db.changeNote(id, (n) => n && { ...n, purge: true, dirty: true }))) return;
   emitNotesChanged();
   scheduleSync(200);
 }
@@ -147,18 +165,17 @@ export function collectLabels(notes) {
   return { tags };
 }
 
-// Rename a label (and anything nested under it) across all notes.
+/** Rename a label (and anything nested under it) across all notes. False, and nothing changes, when that would make a
+ *  label longer than the server keeps: cut short, two of them could become one. */
 export async function renameLabel(from, to) {
   const fk = labelKey(from);
-  const all = await allNotes();
-  for (const n of all) {
-    if (n.permission === 'view' || !(n.tags || []).some((t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`))) continue;
-    const tags = dedupeLabels(
-      (n.tags || []).map((t) => (labelKey(t) === fk ? to : labelKey(t).startsWith(`${fk}/`) ? to + t.slice(from.length) : t)).filter(Boolean),
-    );
-    await updateNote(n.id, { tags });
-  }
-  setExtraLabels(getExtraLabels().map((t) => (labelKey(t) === fk ? to : t)).filter(Boolean));
+  const under = (t) => labelKey(t) === fk || labelKey(t).startsWith(`${fk}/`);
+  const renamed = (t) => (labelKey(t) === fk ? to : under(t) ? to + t.slice(from.length) : t);
+  const notes = (await allNotes()).filter((n) => n.permission !== 'view' && (n.tags || []).some(under));
+  if ([from, ...notes.flatMap((n) => n.tags)].some((t) => under(t) && renamed(t).length > LABEL_MAX)) return false;
+  for (const n of notes) await updateNote(n.id, (now) => ({ tags: dedupeLabels((now.tags || []).map(renamed).filter(Boolean)) }));
+  setExtraLabels(getExtraLabels().map(renamed).filter(Boolean));
+  return true;
 }
 
 export async function deleteLabel(label) {
@@ -179,11 +196,14 @@ export async function migrateFolders() {
     const dup = (note.tags || []).length !== dedupeLabels(note.tags).length;
     if (!note.folder && !dup) continue;
     if (note.permission === 'view') continue;
-    const tags = addLabel(dedupeLabels(note.tags), note.folder || '');
-    const existing = await db.getNote(note.id);
     // Nudge updated_at by 1 ms so the server accepts it without moving the note to the top of the list.
-    const updated_at = new Date(Date.parse(existing.updated_at || 0) + 1).toISOString();
-    await db.putNote({ ...existing, tags, folder: null, updated_at, dirty: true });
+    await db.changeNote(note.id, (now) => now && {
+      ...now,
+      tags: addLabel(dedupeLabels(now.tags), now.folder || ''),
+      folder: null,
+      updated_at: new Date((Date.parse(now.updated_at) || 0) + 1).toISOString(),
+      dirty: true,
+    });
     n++;
   }
   if (n) {
@@ -205,17 +225,3 @@ export const NOTE_COLORS = {
   grey: { light: '#e8e8e8', dark: '#3a3a3a' },
 };
 export const noteColor = (c, mode) => (c && NOTE_COLORS[c] ? NOTE_COLORS[c][mode === 'dark' ? 'dark' : 'light'] : null);
-
-// Encrypt notes that were locked before encryption existed. Runs after each unlock.
-export async function migrateLockedNotes() {
-  if (!getDek()) return 0;
-  const all = await allNotes();
-  let n = 0;
-  for (const note of all) {
-    if (!note.locked || note.encrypted || note.permission === 'view') continue;
-    const encrypted = await encryptNote({ title: note.title || '', content: note.content || '' });
-    await updateNote(note.id, { title: '', content: '', encrypted });
-    n++;
-  }
-  return n;
-}

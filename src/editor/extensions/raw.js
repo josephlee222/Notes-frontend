@@ -1,4 +1,5 @@
 import { Node, mergeAttributes } from '@tiptap/core';
+import { escapePipes } from '../../components/markdownTables';
 
 // Markdown the editor has no form for (raw HTML, footnotes, link definitions, a list that mixes
 // checklist and plain items, ...) is kept exactly as typed and shown as its source.
@@ -32,6 +33,6 @@ export default {
     rawBlock: (node) => ({ type: 'rawText', value: node.attrs.src }),
     rawInline: (node) => ({ type: 'rawText', value: node.attrs.src }),
   },
-  // Written out exactly as stored.
-  handlers: { rawText: (node) => node.value },
+  // Written out exactly as stored. In a table cell a bare | would end the cell, so there it is escaped.
+  handlers: { rawText: (node, _parent, state) => (state.stack.includes('tableCell') ? escapePipes(node.value) : node.value) },
 };

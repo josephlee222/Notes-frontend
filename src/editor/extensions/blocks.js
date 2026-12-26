@@ -1,7 +1,8 @@
 import Blockquote from '@tiptap/extension-blockquote';
 import CodeBlock from '@tiptap/extension-code-block';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
-import { Extension } from '@tiptap/core';
+import { Extension, InputRule } from '@tiptap/core';
+import { isInTable } from '@tiptap/pm/tables';
 
 // Quotes, fenced code (including mermaid diagrams) and horizontal rules.
 const CodeMeta = Extension.create({
@@ -9,9 +10,16 @@ const CodeMeta = Extension.create({
   addGlobalAttributes: () => [{ types: ['codeBlock'], attributes: { meta: { default: null, rendered: false } } }],
 });
 
+// "---" typed on a line of its own makes a rule, but not in a table cell, where it would cut the table in two.
+const Rule = HorizontalRule.extend({
+  addInputRules() {
+    return this.parent().map((rule) => new InputRule({ ...rule, handler: (typed) => (isInTable(typed.state) ? null : rule.handler(typed)) }));
+  },
+});
+
 export default {
   name: 'blocks',
-  extensions: [Blockquote, CodeBlock.configure({ defaultLanguage: null }), CodeMeta, HorizontalRule],
+  extensions: [Blockquote, CodeBlock.configure({ defaultLanguage: null }), CodeMeta, Rule],
   block: {
     blockquote: (node, ctx) => ({ type: 'blockquote', content: ctx.blocks(node.children, true) }),
     code: (node) => ({

@@ -1,13 +1,15 @@
-import { createElement, lazy, Suspense, useEffect, useState } from 'react';
+import { createElement, Suspense, useEffect, useState } from 'react';
+import { closeHistory } from '@tiptap/pm/history';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
+import { BlockBoundary } from '../../components/ErrorBoundary';
+import { lazyPart } from '../../lazyPart';
+import { edits } from '../../merge';
 import { t } from '../../i18n';
-import { closeHistory } from '@tiptap/pm/history';
-import { differences } from '../difference';
 
-const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
+const Mermaid = lazyPart(() => import('../../modules/diagrams/Mermaid'));
 
 // Fenced code: the text stays editable in place, with the language shown in the corner. Mermaid
 // blocks show the diagram, with a button to edit its source (just the code while Diagrams is off).
@@ -30,9 +32,11 @@ function PlainBlockView({ node, editor }) {
     <NodeViewWrapper className={`code-node${mermaid ? ' code-node--diagram' : ''}`}>
       {mermaid && !editing && (
         <Box contentEditable={false} sx={{ position: 'relative' }}>
-          <Suspense fallback={null}>
-            <Mermaid code={node.textContent.trim()} />
-          </Suspense>
+          <BlockBoundary resetKey={node} plain={<pre>{node.textContent}</pre>}>
+            <Suspense fallback={null}>
+              <Mermaid code={node.textContent.trim()} />
+            </Suspense>
+          </BlockBoundary>
         </Box>
       )}
       {(lang || mermaid) && (
@@ -58,10 +62,10 @@ function PlainBlockView({ node, editor }) {
 function setCode(editor, pos, next, was) {
   const node = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
   if (!editor.isEditable || !node || node.textContent !== was) throw Object.assign(new Error('The block changed meanwhile'), { code: editor.isEditable ? 'conflict' : 'read_only' });
-  const steps = differences(was, next);
+  const steps = edits(was, next);
   if (!steps.length) return;
   const { tr } = editor.state;
-  for (const [from, to, text] of steps.reverse()) tr.insertText(text, pos + 1 + from, pos + 1 + to);
+  for (const [from, to, text] of steps) tr.insertText(text, pos + 1 + from, pos + 1 + to);
   editor.view.dispatch(closeHistory(tr));
 }
 
@@ -100,15 +104,20 @@ function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
     return undefined;
   };
   const onChange = editor.isEditable ? (next, was) => setCode(editor, getPos(), next, was) : undefined;
+  const plain = (
+    <pre>
+      <NodeViewContent as="code" />
+    </pre>
+  );
   return (
     <NodeViewWrapper className="code-node">
-      {createElement(
-        Block,
-        { renderer, code, onChange, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
-        <pre>
-          <NodeViewContent as="code" />
-        </pre>,
-      )}
+      <BlockBoundary resetKey={renderer} plain={plain}>
+        {createElement(
+          Block,
+          { renderer, code, onChange, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
+          plain,
+        )}
+      </BlockBoundary>
     </NodeViewWrapper>
   );
 }

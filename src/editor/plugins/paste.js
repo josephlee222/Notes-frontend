@@ -1,12 +1,15 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import { Fragment, Slice } from '@tiptap/pm/model';
+import { findTable, handlePaste as fillCells } from '@tiptap/pm/tables';
+import { isInTable, sliceForCell } from '../tables';
 
 // Pasting and dropping:
 //  - files (pictures, voice notes, documents) go to options.onFiles, which uploads them;
 //  - plain text that looks like Markdown is read as Markdown, so a note copied from somewhere else
 //    (or from Source mode) arrives formatted. Text copied from web pages comes as HTML and is left to
-//    the editor.
+//    the editor;
+//  - into a table cell, text goes in as lines, and a table fills the cells from there.
 const MD_HINT = /^(#{1,6} |\s*[-*+] |\s*\d+[.)] |> |```|\|.+\|\s*$)|\*\*[^*\n]+\*\*|\[\[[^\]\n]+\]\]|!?\[[^\]\n]*\]\([^)\n]+\)|📅\s*\d{4}-\d{2}-\d{2}|\$\$/m;
 
 export function markdownSlice(bridge, text, { block = false } = {}) {
@@ -23,10 +26,22 @@ export const Paste = Extension.create({
   addOptions: () => ({ getBridge: () => null, onFiles: null }),
   addProseMirrorPlugins() {
     const opts = this.options;
+    let dropAt = null; // under the pointer, while a drop is handled: the caret can be somewhere else
     return [
       new Plugin({
         key: new PluginKey('notePaste'),
         props: {
+          handleDOMEvents: {
+            drop(view, e) {
+              dropAt = view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? null;
+              setTimeout(() => (dropAt = null));
+              return false;
+            },
+          },
+          transformPasted(slice, { state }) {
+            const $at = dropAt == null ? state.selection.$head : state.doc.resolve(dropAt);
+            return findTable($at) ? sliceForCell(slice, state.schema) : slice;
+          },
           handlePaste(view, e) {
             const cd = e.clipboardData;
             if (!cd) return false;
@@ -40,8 +55,12 @@ export const Paste = Extension.create({
             if (html || !text || !bridge || !MD_HINT.test(text)) return false;
             // Inside code, text stays text.
             if (view.state.selection.$from.parent.type.spec.code) return false;
-            const slice = markdownSlice(bridge, text.replace(/\r\n?/g, '\n'));
+            let slice = markdownSlice(bridge, text.replace(/\r\n?/g, '\n'));
             if (!slice) return false;
+            if (isInTable(view.state)) {
+              slice = sliceForCell(slice, view.state.schema);
+              if (fillCells(view, e, slice)) return true;
+            }
             view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
             return true;
           },

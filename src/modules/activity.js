@@ -5,6 +5,7 @@ import { dateTime, formatDate, timeOf } from '../format';
 import { msg, serverText, t, tn } from '../i18n';
 
 const METHOD_WORDS = {
+  __proto__: null, // a module can call anything, "constructor" too
   'notes.list': msg('Listed notes'),
   'notes.get': msg('Opened a note'),
   'notes.create': msg('Created a note'),

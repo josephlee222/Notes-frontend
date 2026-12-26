@@ -159,6 +159,11 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   )}
                 </Box>
               </Box>
+              {info.files_missing && (
+                <Alert severity="warning" sx={{ mt: 1.5, borderRadius: '12px' }}>
+                  {t("Its files are missing on the server, so it can't be opened. Install its zip file again: its settings and saved data are still there.")}
+                </Alert>
+              )}
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label={t('What it can do')}>
                 {info.permissions.length === 0 && <Chip size="small" variant="outlined" label={t("Doesn't use your notes")} />}
                 {info.permissions.map((p) => (
@@ -180,7 +185,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   </Button>
                 )}
                 <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
-                  {t('Update')}
+                  {t(info.files_missing ? 'Install again' : 'Update')}
                 </Button>
                 {info.can_undo && (
                   <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), t('{name} is back to the previous version', { name: m.name }))} sx={{ textTransform: 'none' }}>

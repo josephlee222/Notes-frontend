@@ -22,8 +22,10 @@ import { language } from '../../i18n';
 
 export const HOST_API = 2;
 
+// These tables have no prototype: the method is the module's own word, and `constructor` is not one of ours.
 /** Server methods and the permission each needs (mirrors app/modules/custom/rpc.py). */
 export const SERVER_METHODS = {
+  __proto__: null,
   'notes.list': 'notes.read',
   'notes.get': 'notes.read',
   'notes.create': 'notes.write',
@@ -70,6 +72,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
+    __proto__: null,
     'host.hello': () => {
       onHello?.();
       return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features };

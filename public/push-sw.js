@@ -31,13 +31,18 @@ self.addEventListener('push', (event) => {
     data = { title: 'Reminder', body: event.data && event.data.text() };
   }
   event.waitUntil(
-    appLanguage().then(({ lang, words = {} }) => {
-      /* The server names a note without a title "Note reminder", and one without text "Reminder". */
+    Promise.all([appLanguage(), shownBefore(data)]).then(([{ lang, words = {} }, shown]) => {
+      /* The server names a note without a title "Note reminder", a locked one "Locked note", and one without text "Reminder". */
       const say = (text) => words[text] || text;
+      const tag = data.tag || (data.note_id ? `reminder-${data.note_id}` : undefined);
       return self.registration.showNotification(say(data.title || 'Note reminder'), {
         body: say(data.body || ''),
         lang,
-        tag: data.tag || (data.note_id ? `reminder-${data.note_id}` : undefined),
+        tag,
+        /* A new reminder alerts even while an older one of the same note is on screen. One the app has shown already
+           doesn't alert again, but browsers insist that every push shows something. */
+        ...(shown ? { silent: true } : { renotify: !!tag }),
+        timestamp: Date.parse(data.at) || Date.now(),
         icon: '/pwa-192x192.png',
         badge: '/pwa-192x192.png',
         data: { url: data.url || (data.note_id ? `/note/${data.note_id}` : '/') },
@@ -46,19 +51,52 @@ self.addEventListener('push', (event) => {
   );
 });
 
+/* Whether this device has shown this reminder before; from now on it has. The app keeps the same list (firstTime in
+   src/push.js), so a reminder alerts once whichever of the two comes first, or when the server had to send it again. */
+async function shownBefore({ note_id, at }) {
+  if (!note_id || !Date.parse(at)) return false;
+  try {
+    const cache = await caches.open('reminders');
+    const key = `/__shown/${note_id}@${Date.parse(at)}`;
+    if (await cache.match(key)) return true;
+    await cache.put(key, new Response(''));
+  } catch {
+    /* no cache: show it */
+  }
+  return false;
+}
+
+/* The browser dropped or replaced this device's push subscription. Only the app can register the new one, so tell it
+   when it is open; otherwise it notices by itself when it is opened next (refreshPush in src/push.js). */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then((list) => list.forEach((c) => c.postMessage({ type: 'push-changed' }))),
+  );
+});
+/* Asks an open window to go to url itself, so it keeps what is being typed there (src/App.jsx). False when it
+   doesn't answer: an older version of the app, or the sign-in page. */
+function askToOpen(client, url) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => resolve(true);
+    client.postMessage({ type: 'open', url }, [port2]);
+    setTimeout(() => resolve(false), 1500);
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        if ('focus' in c) {
-          c.navigate(url);
-          return c.focus();
-        }
-      }
-      return self.clients.openWindow(url);
-    }),
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((c) => c.focused) || windows.find((c) => c.visibilityState === 'visible') || windows[0];
+      if (!open) return self.clients.openWindow(url);
+      const answer = askToOpen(open, url);
+      await open.focus().catch(() => {});
+      if (await answer) return undefined;
+      return open.navigate(url).catch(() => self.clients.openWindow(url));
+    })(),
   );
 });
 

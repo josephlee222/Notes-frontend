@@ -10,10 +10,11 @@
 // useUploads(noteId) gives the editor the note's jobs for its progress card.
 import { useSyncExternalStore } from 'react';
 import { Api } from '../api';
+import { holdUpdate } from '../appUpdate';
 import { attachmentMarkdown } from '../components/attachments';
-import { getNote } from '../db';
 import { t } from '../i18n';
 import { updateNote } from '../notes';
+import { sessionSignal } from '../session';
 import { shrinkPhoto } from './shrink';
 
 const CONCURRENCY = 2;
@@ -57,6 +58,9 @@ export function useUploads(noteId) {
 }
 
 export const activeUploads = () => jobs.length;
+holdUpdate(() => jobs.length > 0);
+/** Whether files are still on their way into this note. */
+export const uploadsInto = (noteId) => jobs.some((j) => j.noteId === noteId);
 
 // The open editor for noteId inserts finished files at its caret. Returns an unregister function.
 export function registerInserter(noteId, insert) {
@@ -128,13 +132,15 @@ async function deliver(noteId, markdown, notify) {
     return;
   }
   // The note was closed meanwhile: add the file at its end.
-  const n = await getNote(noteId);
-  if (!n || n.deleted || n.locked || n.encrypted) {
+  const n = await updateNote(noteId, (now) => {
+    if (now.deleted || now.locked || now.encrypted) return null;
+    const sep = !now.content ? '' : now.content.endsWith('\n') ? '\n' : '\n\n';
+    return { content: `${now.content || ''}${sep}${markdown}\n` };
+  });
+  if (!n) {
     notify?.(t("Couldn't add the file: the note was closed, locked or deleted"));
     return;
   }
-  const sep = !n.content ? '' : n.content.endsWith('\n') ? '\n' : '\n\n';
-  await updateNote(noteId, { content: `${n.content || ''}${sep}${markdown}\n` });
   const title = n.title || t('Untitled');
   notify?.(markdown.startsWith('[📎') ? t('Added a file to “{title}”', { title }) : t('Added a picture to “{title}”', { title }));
 }
@@ -157,6 +163,8 @@ export function addUploads(noteId, files, { notify } = {}) {
       ctrl: new AbortController(),
     };
     const done = new Promise((r) => (job.resolve = r));
+    // Signed out, here or in another window: what still waits its turn must not go to the next account.
+    sessionSignal().addEventListener('abort', () => cancelUpload(job.id), { once: true });
     // Insert in the order the files were picked.
     const ordered = previous.then(() => done);
     previous = ordered.then(
@@ -191,7 +199,7 @@ export function cancelUpload(jobId) {
 // Leaving or reloading the app would stop the uploads: ask first.
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', (e) => {
-    if (!jobs.length) return;
+    if (jobs.every((j) => j.ctrl.signal.aborted)) return;
     e.preventDefault();
     e.returnValue = ''; // older engines need it set
   });

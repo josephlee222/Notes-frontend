@@ -45,12 +45,21 @@ const ACCOUNT_KEYS = [
   'notes.pushEndpoint',
   'notes.bioCredential',
 ];
-// Service worker caches holding files an account opened (see vite.config.js).
-const ACCOUNT_CACHES = ['note-images'];
+/** Text not stored yet, one key per note and page (src/unsaved.js). */
+export const DRAFT_PREFIX = 'notes.draft.';
+// Caches holding files an account opened (see vite.config.js) and the reminders it was shown (push.js).
+const ACCOUNT_CACHES = ['note-images', 'reminders'];
+
+/** The notes of someone else on this device that never reached the server: signing in as userId would delete them. */
+export async function unsentByOthers(userId, previousUserId = null) {
+  const owner = (await db.getMeta('owner')) ?? previousUserId;
+  if (String(owner ?? '') === String(userId)) return [];
+  return (await db.getDirtyNotes()).filter((n) => !n.purge);
+}
 
 async function wipeStoredData() {
   await db.clearAll();
-  ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(k));
+  [...ACCOUNT_KEYS, ...Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX))].forEach((k) => localStorage.removeItem(k));
   if ('caches' in window) await Promise.all(ACCOUNT_CACHES.map((c) => caches.delete(c).catch(() => false)));
 }
 
@@ -74,6 +83,25 @@ export function endSession() {
   });
   return ending;
 }
+
+// ---- Several windows ----
+
+// All windows of the app share the sign-in and the stored notes. The account this window shows is kept here, to
+// notice when another window signed out, or in as someone else: nothing this window holds may go to that account.
+let account = signedInAccount();
+export const currentAccount = () => account;
+export const setAccount = (id) => (account = id ?? null);
+/** Who is signed in on this device now, whatever this window shows: the user's id, or null. */
+export function signedInAccount() {
+  try {
+    return (localStorage.getItem('notes.token') && JSON.parse(localStorage.getItem('notes.user'))?.id) ?? null;
+  } catch {
+    return null;
+  }
+}
+export const accountChanged = () => account != null && String(signedInAccount() ?? '') !== String(account);
+/** Stops this window's work for its account without touching stored data: another window has taken care of that. */
+export const leaveSession = cancelInFlight;
 
 // ---- Which account the data on this device belongs to ----
 

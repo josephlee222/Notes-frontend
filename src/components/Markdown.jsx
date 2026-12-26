@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, createElement, isValidElement, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, cloneElement, createContext, createElement, isValidElement, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { imageSize, isOwnUpload, sized } from '../media';
 import Picture from './Picture';
 import Attachment from './Attachment';
@@ -16,10 +16,13 @@ import { useLatest } from '../useLatest';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
+import { remarkBrTags } from '../markdown/brTags';
+import { lazyPart } from '../lazyPart';
+import { BlockBoundary } from './ErrorBoundary';
 import { t } from '../i18n';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
-const Mermaid = lazy(() => import('../modules/diagrams/Mermaid'));
+const Mermaid = lazyPart(() => import('../modules/diagrams/Mermaid'));
 
 // Plugins loaded the first time a note needs them: highlighting for code blocks, and KaTeX for formulas
 // (the Maths module's own download, so never while Maths is off: formulas then stay as typed).
@@ -36,7 +39,10 @@ function useExtras(md, math) {
   useEffect(() => {
     for (const [k, want] of [['code', wantCode], ['math', wantMath]]) {
       if (!want || loaded[k]) continue;
-      loading[k] ||= EXTRAS[k].load().then((m) => (loaded[k] = m.default));
+      loading[k] ||= EXTRAS[k].load().then(
+        (m) => (loaded[k] = m.default),
+        () => delete loading[k], // no connection: as plain code, and fetched again with the next note
+      );
       loading[k].then(() => force((x) => x + 1));
     }
   }, [wantCode, wantMath]);
@@ -120,7 +126,11 @@ function DrawnBlock({ renderer, code, children }) {
   const Block = useModuleBlock(true);
   const [open, setOpen] = useState(false);
   if (!Block) return children;
-  return createElement(Block, { renderer, code, open, onOpen: setOpen }, children);
+  return (
+    <BlockBoundary resetKey={code} plain={children}>
+      {createElement(Block, { renderer, code, open, onOpen: setOpen }, children)}
+    </BlockBoundary>
+  );
 }
 
 // moduleBlocks: let custom modules draw their code blocks (small previews never do).
@@ -169,9 +179,11 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     code({ className, children: kids, node: _node, ...props }) {
       if (on.diagrams && /language-mermaid/.test(className || '')) {
         return (
-          <Suspense fallback={null}>
-            <Mermaid code={String(kids).trim()} />
-          </Suspense>
+          <BlockBoundary resetKey={String(kids)} plain={<pre>{kids}</pre>}>
+            <Suspense fallback={null}>
+              <Mermaid code={String(kids).trim()} />
+            </Suspense>
+          </BlockBoundary>
         );
       }
       return (
@@ -274,7 +286,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       <Sizes.Provider value={imageSizes}>
       <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
-        remarkPlugins={ex.math ? [remarkGfm, ex.math.remarkMath, remarkLazyLines, remarkBreaks, remarkDue] : [remarkGfm, remarkLazyLines, remarkBreaks, remarkDue]}
+        remarkPlugins={[remarkGfm, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
         rehypePlugins={[
           [rehypeSanitize, SCHEMA],
           ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),

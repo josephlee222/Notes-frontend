@@ -46,7 +46,7 @@ export default function Trash() {
   }, [selecting]);
 
   const shown = useMemo(() => {
-    const list = (notes || []).filter((n) => n.title || n.content || n.encrypted);
+    const list = notes || [];
     const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return list;
     return list.filter((n) => {
