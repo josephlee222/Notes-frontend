@@ -10,6 +10,7 @@ import { withViews } from './views';
 import { NoteViewContext } from './views/context';
 import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
+import { insertAtTable, isInTable, putTable, removeTable, tableAt } from './tables';
 import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
@@ -40,8 +41,10 @@ const NO_CONTEXT = {};
 //   onKeyDown return true to stop the editor handling a key (the [[ picker uses Enter and Tab)
 //   onCaret   called after the caret moves or the text changes
 //   onReady   called with the editor once the note's text is in it (and with null when it goes)
+//   onTrouble called with 'plain' when part of the note could only be written without its formatting, with
+//             'unsaved' when an edit couldn't be written at all, and with null once all is well again
 const WysiwygEditor = forwardRef(function WysiwygEditor(
-  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady },
+  { value, onChange, placeholder = '', readOnly = false, autoFocus = false, sx, context = NO_CONTEXT, cursors = null, flash = null, onFiles, onKeyDown, onCaret, onReady, onTrouble },
   ref,
 ) {
   const last = useRef(null);
@@ -52,8 +55,12 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   // value while typing runs ahead of it, and that isn't a change from outside.
   const sent = useRef([]);
   const cb = useRef({});
+  const trouble = useRef(null);
+  const tellTrouble = (kind) => {
+    if (kind !== trouble.current) cb.current.onTrouble?.((trouble.current = kind));
+  };
   useLayoutEffect(() => {
-    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady };
+    cb.current = { onChange, onFiles, onKeyDown, onCaret, onReady, onTrouble };
   });
   // oxlint-disable-next-line react/preserve-manual-memoization -- see the Paste line below
   const extensions = useMemo(
@@ -104,7 +111,16 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       },
       onUpdate: ({ editor: e, transaction }) => {
         if (transaction.getMeta('fromMarkdown') || loadedInto.current !== e) return;
-        const md = bridgeRef.current.toMarkdown(e.state.doc);
+        let md;
+        try {
+          md = bridgeRef.current.toMarkdown(e.state.doc);
+        } catch (err) {
+          // Never quietly: the text on screen is ahead of what is saved until an edit works again.
+          console.error(err);
+          tellTrouble('unsaved');
+          return;
+        }
+        tellTrouble(bridgeRef.current.plain ? 'plain' : null);
         if (md !== last.current) {
           let out = md;
           // Someone else's change is waiting for this word to finish: hand out this edit made on their
@@ -352,6 +368,8 @@ function editorApi(editor, bridgeRef, setMarkdown) {
     isActive: (name, attrs) => !!editor?.isActive(name, attrs),
     command(name, arg) {
       if (!editor) return false;
+      // A table cell holds lines of text: no lists, headings or code blocks in it.
+      if ((BLOCKS[name] || name === 'heading') && isInTable(editor.state)) return false;
       const chain = editor.chain().focus();
       if (MARKS[name]) return chain[MARKS[name]]().run();
       if (BLOCKS[name]) return chain[BLOCKS[name]]().run();
@@ -367,16 +385,35 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       return false;
     },
     // Markdown in at the caret (an upload, a table). Text that starts with a line break goes in as
-    // blocks of its own (a picture on its own line); one paragraph otherwise joins the line.
+    // blocks of its own (a picture on its own line); one paragraph otherwise joins the line. In a table cell only
+    // text, pictures and files go in the cell; other blocks go after the table.
     insertMarkdown(md) {
       if (!ready()) return;
       const block = md.startsWith('\n');
       const slice = markdownSlice(bridgeRef.current, md.replace(/^\n+|\n+$/g, ''), { block });
       if (!slice) return;
-      const tr = editor.state.tr.replaceSelection(slice);
+      const inCell = !slice.openStart && tableAt(editor.state);
+      const tr = inCell ? insertAtTable(editor.state, slice.content.content) : editor.state.tr.replaceSelection(slice);
       // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
-      if (block) lineAfter(tr, tr.selection.head);
+      if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head);
       editor.view.dispatch(tr.scrollIntoView());
+      editor.view.focus();
+    },
+    // The table the caret is in as Markdown, or null.
+    table() {
+      const t = ready() && tableAt(editor.state);
+      return t ? bridgeRef.current.serializeBlock(t.node) : null;
+    },
+    // Puts a table (Markdown) over the one the caret is in, else in at the caret, with the caret in its cell.
+    saveTable(md) {
+      if (!ready()) return;
+      const tr = putTable(editor.state, bridgeRef.current.fragment(md)[0]);
+      if (tr) editor.view.dispatch(tr);
+      editor.view.focus();
+    },
+    deleteTable() {
+      const tr = ready() && removeTable(editor.state);
+      if (tr) editor.view.dispatch(tr);
       editor.view.focus();
     },
     insertText(text) {

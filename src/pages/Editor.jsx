@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Badge,
   Box,
@@ -75,7 +76,7 @@ import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
 import TableEditor from '../components/TableEditor';
-import { findTableAt } from '../components/markdownTables';
+import { findTableAt, insertTable, replaceTable } from '../components/markdownTables';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { sync } from '../sync';
@@ -107,6 +108,8 @@ import { italicMark } from '../editor/markdown/italic';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
+import { lazyPart } from '../lazyPart';
+import ErrorBoundary, { DialogBoundary, Trouble } from '../components/ErrorBoundary';
 
 // The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
 const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
@@ -117,8 +120,8 @@ const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
 // chosen in Settings it starts loading as soon as this page does.
 const loadRich = () => import('../editor/WysiwygEditor');
-const WysiwygEditor = lazy(loadRich);
-if (getPref('editor') === 'rich') loadRich();
+const WysiwygEditor = lazyPart(loadRich);
+if (getPref('editor') === 'rich') loadRich().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
@@ -140,7 +143,7 @@ const lowerContent = (n) => {
 };
 
 // Which formats are on at the rich editor's caret, as one string so the page re-renders only when it changes.
-const ACTIVE = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'orderedList', 'blockquote', 'code', 'link'];
+const ACTIVE = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'orderedList', 'blockquote', 'code', 'link', 'table'];
 function useRichActive(editor) {
   const [v, setV] = useState('');
   useEffect(() => {
@@ -196,6 +199,10 @@ export default function Editor() {
   const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
   const richActive = useRichActive(rich ? richEditor : null);
   const isOn = (name) => rich && richActive.split(' ').includes(name);
+  // The caret is in a table: its cells hold lines of text, so lists, headings and the like are off there.
+  const inTable = isOn('table');
+  // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
+  const [trouble, setTrouble] = useState(null);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text.
   const carry = useRef(null);
   const switchSource = () => {
@@ -204,6 +211,7 @@ export default function Editor() {
     carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
     doc.catchUp();
     setSuggest(null);
+    setTrouble(null);
     setFlipped((f) => !f);
   };
   useEffect(() => {
@@ -450,7 +458,9 @@ export default function Editor() {
   };
 
   const applyTemplate = async (t) => {
-    change({ title: t.title || '', content: t.content || '' });
+    const text = { title: t.title || '', content: t.content || '' };
+    doc.show(text);
+    change(text);
     await flush();
     const n = await updateNote(id, { tags: t.tags || note.tags || [], color: t.color || note.color || null });
     if (n) setNote(n);
@@ -486,7 +496,9 @@ export default function Editor() {
   };
 
   const restoreVersion = async (v) => {
-    change({ title: v.title || '', content: v.content || '' });
+    const text = { title: v.title || '', content: v.content || '' };
+    doc.show(text);
+    change(text);
     await flush();
     setDialog(null);
     toast(t('Version restored'));
@@ -580,26 +592,60 @@ export default function Editor() {
     [imageSizes, readOnly, others, wikiCb],
   );
 
+  // The table window: `table` is the one it changes (null for a new one). In the rich editor the caret says which;
+  // in the Markdown field the table also has its place in the text, and a new one goes in at `caret`.
   const openTableEditor = () => {
-    const el = textRef.current;
-    const c = latest.current.content;
     const rd = richEd();
-    const caret = rd ? (rd.selection()?.[0] ?? c.length) : el && document.activeElement === el ? el.selectionStart : selRef.current?.[0] ?? c.length;
-    setTableEdit(findTableAt(c, caret) || { start: caret, end: caret, rows: null });
-  };
-  const saveTable = (md) => {
-    const c = latest.current.content;
-    const { start, end, rows } = tableEdit;
-    const rd = richEd();
-    if (rd && !rows) {
-      setTableEdit(null);
-      rd.insertMarkdown(md);
+    if (rd) {
+      const md = rd.table();
+      setTableEdit({ table: md && findTableAt(md, 0) });
       return;
     }
-    const pre = c.slice(0, start);
-    const block = rows ? md : `${pre && !pre.endsWith('\n\n') ? (pre.endsWith('\n') ? '\n' : '\n\n') : ''}${md}\n`;
-    change({ content: pre + block + c.slice(end) });
-    setTableEdit(null);
+    const el = textRef.current;
+    const c = latest.current.content;
+    const caret = el && document.activeElement === el ? el.selectionStart : selRef.current?.[0] ?? c.length;
+    setTableEdit({ table: findTableAt(c, caret), caret });
+  };
+  // An open window takes the focus back, so it closes first: then the text gets it, and phones keep the keyboard up.
+  const closeTableEditor = () => {
+    flushSync(() => setTableEdit(null));
+    return richEd();
+  };
+  const placeInField = ({ content, at }) => {
+    change({ content });
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      el?.focus();
+      el?.setSelectionRange(at, at);
+      keep(selRef, [at, at]);
+    });
+  };
+  const saveTable = (md) => {
+    const { table, caret } = tableEdit;
+    const rd = closeTableEditor();
+    const c = latest.current.content;
+    if (rd) rd.saveTable(md);
+    else if (!table) {
+      const put = insertTable(c, Math.min(caret, c.length), md);
+      placeInField({ content: put.content, at: put.at + 2 }); // in the first cell, past its "| "
+    } else placeInField(replaceTable(c, table, md));
+  };
+  const deleteTable = () => {
+    const { table } = tableEdit;
+    const rd = closeTableEditor();
+    const before = latest.current.content;
+    if (rd) rd.deleteTable();
+    else placeInField(replaceTable(before, table, ''));
+    const after = latest.current.content;
+    toast(t('Table deleted'), {
+      label: t('Undo'),
+      onClick: () => {
+        const ed = richEd();
+        if (latest.current.content !== after) insert(`\n\n${table.source}\n`); // typed on since: only the table comes back
+        else if (ed) ed.command('undo');
+        else change({ content: before });
+      },
+    });
   };
 
   const checklistNow = !textMode && isChecklist(content);
@@ -736,7 +782,7 @@ export default function Editor() {
   const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
   const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
-  if (canComment) CommentsPanel.preload(); // cached after the first call
+  if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -754,12 +800,13 @@ export default function Editor() {
   const tools = [
     { id: 'bold', label: t('Bold'), icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
     { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : insertItalic()), on: isOn('italic') },
-    { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading') },
-    { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList') },
+    { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading'), disabled: inTable },
+    { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList'), disabled: inTable },
     {
       id: 'checklist',
       label: t('Checklist'),
       on: isOn('taskList'),
+      disabled: inTable,
       icon: <CheckBoxOutlined />,
       run: () => {
         if (!latest.current.content.trim()) {
@@ -776,16 +823,38 @@ export default function Editor() {
     ...(wideBar
       ? [
           { id: 'wide', divider: true },
-          { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList') },
-          { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote') },
+          { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList'), disabled: inTable },
+          { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
           { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))), on: isOn('code') },
-          { id: 'table', label: t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
+          { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
           { id: 'image', label: online ? t('Image') : t('Image (needs internet)'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
           ...(contentOn.attachments ? [{ id: 'file', label: online ? t('Attach file') : t('Attach file (needs internet)'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
         ]
       : []),
   ];
+  // When the text can't be drawn (see ErrorBoundary), its Markdown can still be read and changed.
+  const asSource = !readOnly && (rich || checklistMode) && (
+    <Button
+      onClick={() => {
+        setTextMode(true);
+        if (rich) switchSource();
+      }}
+      sx={{ borderRadius: 99, px: 2 }}
+    >
+      {t('Edit Markdown source')}
+    </Button>
+  );
+  const closeDialogs = () => {
+    setDialog(null);
+    setInsertOpen(false);
+    setTableEdit(null);
+    setLinkEdit(null);
+    setModuleAction(null);
+    setLockWarning(null);
+    setConfirmDelete(false);
+  };
   const hint = online ? null : t('Needs internet');
+  const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
     { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint },
     ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint }] : []),
@@ -795,12 +864,12 @@ export default function Editor() {
           { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint },
         ]
       : []),
-    { id: 'table', label: t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
+    { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
     { id: 'note-link', label: t('Link to note'), icon: <Link />, run: () => insert('[[', '', '') },
-    { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. ') },
-    { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> ') },
+    { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), ...notInTable },
+    { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), ...notInTable },
     { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))) },
-    ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock') }] : []),
+    ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock'), ...notInTable }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
       id: `module:${slot.language}`,
@@ -1003,7 +1072,7 @@ export default function Editor() {
                 <Chip
                   size="small"
                   icon={<AlarmOutlined />}
-                  label={dateTime(note.reminder_at)}
+                  label={dateTime(note.reminder_at) || t('Reminder')}
                   variant="outlined"
                   onClick={() => setDialog('reminder')}
                   onDelete={() => saveMeta({ reminder_at: null })}
@@ -1017,6 +1086,13 @@ export default function Editor() {
               {t('Not saved to your account: {reason}. Your changes are kept on this device and saving is tried again on every sync.', {
                 reason: note.sync_error.replace(/[.。]$/, ''),
               })}
+            </Alert>
+          )}
+          {trouble && (
+            <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
+              {trouble === 'plain'
+                ? t("Part of this note can't be saved the way it looks. Its text is saved, without the formatting.")
+                : t("Your latest changes in this note aren't saved. Copy them somewhere safe, then reload the page.")}
             </Alert>
           )}
             <Stack spacing={1} key={rich ? 'rich' : 'markdown'} className={enter('anim-fade-in')}>
@@ -1043,6 +1119,7 @@ export default function Editor() {
               />
               </Box>
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
+              <ErrorBoundary resetKey={`${rich}|${checklistMode}`} fallback={(failed) => <Trouble {...failed}>{asSource}</Trouble>}>
               {checklistMode ? (
                 <ChecklistEditor ref={listRef} content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
               ) : rich ? (
@@ -1066,6 +1143,7 @@ export default function Editor() {
                     onKeyDown={onSuggestKey}
                     onCaret={updateSuggestRich}
                     onReady={setRichEditor}
+                    onTrouble={setTrouble}
                   />
                 </Suspense>
               ) : (
@@ -1101,6 +1179,7 @@ export default function Editor() {
                 inputProps={{ 'aria-label': t('Note content'), spellCheck: true }}
               />
               )}
+              </ErrorBoundary>
             </Stack>
           {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
           <UploadProgress noteId={id} />
@@ -1128,6 +1207,7 @@ export default function Editor() {
         </Box>
       </Page>
 
+      <DialogBoundary onClose={closeDialogs}>
       <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
       <LinkDialog
         open={!!linkEdit}
@@ -1241,7 +1321,7 @@ export default function Editor() {
       />
       </MountOnOpen>
       <MountOnOpen open={!!tableEdit}>
-      <TableEditor open={!!tableEdit} initial={tableEdit?.rows} onClose={() => setTableEdit(null)} onSave={saveTable} />
+      <TableEditor open={!!tableEdit} table={tableEdit?.table} onClose={() => setTableEdit(null)} onSave={saveTable} onDelete={deleteTable} />
       </MountOnOpen>
       <MountOnOpen open={dialog === 'voice'}>
       <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
@@ -1290,6 +1370,7 @@ export default function Editor() {
           </Button>
         </DialogActions>
       </Dialog>
+      </DialogBoundary>
     </Box>
       {/* On wide screens comments sit beside the note, so it stays readable and text can be quoted. */}
       {commentsOn && sideComments && dialog === 'comments' && (

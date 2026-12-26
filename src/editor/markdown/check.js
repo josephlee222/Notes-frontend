@@ -36,12 +36,14 @@ export function blockProblems(md) {
 
 // A block as JSON, with the differences Markdown can't keep taken out:
 // - typing "[[x]]" or a due date as plain text becomes a link or a chip when read back;
-// - a table cell or heading holds one line, so a line break there is written as a space, and GFM
-//   trims the spaces around a cell's text;
+// - a heading holds one line, so a line break there is written as a space;
+// - in a table cell a line break starts a new paragraph, and GFM trims the spaces around a cell's text;
 // - Markdown can't end a paragraph with a line break, and marks on a line break don't show.
 export function normal(node) {
   const flat = (n, inLine) => {
-    const line = inLine || n.type === 'tableCell' || n.type === 'tableHeader' || n.type === 'heading';
+    const cell = n.type === 'tableCell' || n.type === 'tableHeader';
+    if (cell) n = { ...n, content: n.content.flatMap(linesOf) };
+    const line = inLine || cell || n.type === 'heading';
     if (line && n.type === 'hardBreak') return { type: 'text', text: ' ', ...(n.marks ? { marks: n.marks.filter((m) => m.type !== 'code') } : {}) };
     if (n.type === 'hardBreak') return { type: 'hardBreak' };
     if (n.content) {
@@ -68,4 +70,14 @@ export function normal(node) {
     return n;
   };
   return flat(node.toJSON());
+}
+
+// A paragraph as one paragraph per line.
+function linesOf({ content = [], ...p }) {
+  const lines = [[]];
+  for (const c of content) {
+    if (c.type === 'hardBreak') lines.push([]);
+    else lines[lines.length - 1].push(c);
+  }
+  return lines.map((l) => (l.length ? { ...p, content: l } : p));
 }

@@ -7,4 +7,7 @@ export const loadedKatex = () => katex;
 
 /** Loads KaTeX and its styles once. */
 export const loadKatex = () =>
-  (loading ||= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => (katex = m.default || m)));
+  (loading ||= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+    ([m]) => (katex = m.default || m),
+    () => (loading = null), // no connection: formulas stay as typed, and the next one fetches it again
+  ));

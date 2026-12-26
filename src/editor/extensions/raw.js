@@ -32,6 +32,6 @@ export default {
     rawBlock: (node) => ({ type: 'rawText', value: node.attrs.src }),
     rawInline: (node) => ({ type: 'rawText', value: node.attrs.src }),
   },
-  // Written out exactly as stored.
-  handlers: { rawText: (node) => node.value },
+  // Written out exactly as stored. In a table cell a bare | would end the cell, so there it is escaped.
+  handlers: { rawText: (node, _parent, state) => (state.stack.includes('tableCell') ? node.value.replace(/\\?\|/g, '\\|') : node.value) },
 };

@@ -25,6 +25,7 @@ import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { cardParts, snippet } from './noteCardParts';
 import { useModule } from '../modules/useModules';
+import ErrorBoundary from './ErrorBoundary';
 
 const SWIPE_AT = 0.35;
 
@@ -84,7 +85,7 @@ const WRAP = {
  * onSwipe(action, note), onToggleTask(offset, note)), so a list can pass the same functions to every
  * card and a card only re-renders when its own note or state changes.
  */
-const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
+const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
   // Comment counts and reminder chips belong to their modules.
   const comments = useModule('comments');
   const reminders = useModule('reminders');
@@ -401,7 +402,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
                   size="small"
                   variant="outlined"
                   icon={<AlarmOutlined />}
-                  label={formatDate(new Date(note.reminder_at), REMINDER)}
+                  label={formatDate(new Date(note.reminder_at), REMINDER) || t('Reminder')}
                   sx={metaChip}
                 />
               )}
@@ -425,6 +426,28 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
   );
 });
 
-// The raw error, for support, behind a link.
+/** A note that can't be drawn is a plain card with its title, so the rest of the list stays and the note still opens. */
+const NoteCard = memo(function NoteCard(props) {
+  const { note, onClick } = props;
+  return (
+    <ErrorBoundary
+      resetKey={note}
+      fallback={() => (
+        <Card sx={{ mb: 1.5, breakInside: 'avoid' }}>
+          <CardActionArea onClick={() => onClick?.(note)} sx={{ p: 2 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+              {(!note.locked && typeof note.title === 'string' && note.title) || t('Untitled')}
+            </Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
+              {t("This part couldn't be shown")}
+            </Typography>
+          </CardActionArea>
+        </Card>
+      )}
+    >
+      <Drawn {...props} />
+    </ErrorBoundary>
+  );
+});
 
 export default NoteCard;

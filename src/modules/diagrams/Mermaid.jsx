@@ -2,16 +2,26 @@ import { useEffect, useId, useState } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import DOMPurify from 'dompurify';
+import { loadPart } from '../../lazyPart';
 import { t } from '../../i18n';
 
 let mermaidPromise = null;
-const loadMermaid = () => (mermaidPromise ||= import('mermaid').then((m) => m.default));
+const loadMermaid = () =>
+  (mermaidPromise ||= loadPart(() => import('mermaid')).then(
+    (m) => m.default,
+    (e) => {
+      mermaidPromise = null; // fetched again for the next diagram
+      throw Object.assign(e, { download: true });
+    },
+  ));
 
 export default function Mermaid({ code }) {
   const theme = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [svg, setSvg] = useState(null);
   const [error, setError] = useState(null);
+  const [failed, setFailed] = useState(null);
+  if (failed) throw failed; // to the BlockBoundary around it, which shows the code and offers to try again
   useEffect(() => {
     let alive = true;
     loadMermaid()
@@ -25,7 +35,7 @@ export default function Mermaid({ code }) {
           setError(null);
         }
       })
-      .catch((e) => alive && setError(e?.message || t('Diagram error')));
+      .catch((e) => alive && (e?.download ? setFailed(e) : setError(e?.message || t('Diagram error'))));
     return () => {
       alive = false;
     };

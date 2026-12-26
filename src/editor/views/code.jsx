@@ -1,11 +1,13 @@
-import { createElement, lazy, Suspense, useEffect, useState } from 'react';
+import { createElement, Suspense, useEffect, useState } from 'react';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
 import { Box, Button } from '@mui/material';
 import { useContentModules } from '../../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../../modules/custom/useModuleBlocks';
+import { BlockBoundary } from '../../components/ErrorBoundary';
+import { lazyPart } from '../../lazyPart';
 import { t } from '../../i18n';
 
-const Mermaid = lazy(() => import('../../modules/diagrams/Mermaid'));
+const Mermaid = lazyPart(() => import('../../modules/diagrams/Mermaid'));
 
 // Fenced code: the text stays editable in place, with the language shown in the corner. Mermaid
 // blocks show the diagram, with a button to edit its source (just the code while Diagrams is off).
@@ -28,9 +30,11 @@ function PlainBlockView({ node, editor }) {
     <NodeViewWrapper className={`code-node${mermaid ? ' code-node--diagram' : ''}`}>
       {mermaid && !editing && (
         <Box contentEditable={false} sx={{ position: 'relative' }}>
-          <Suspense fallback={null}>
-            <Mermaid code={node.textContent.trim()} />
-          </Suspense>
+          <BlockBoundary resetKey={node} plain={<pre>{node.textContent}</pre>}>
+            <Suspense fallback={null}>
+              <Mermaid code={node.textContent.trim()} />
+            </Suspense>
+          </BlockBoundary>
         </Box>
       )}
       {(lang || mermaid) && (
@@ -85,15 +89,20 @@ function DrawnBlockView({ node, editor, getPos, renderer, Block }) {
     editor.commands.focus(getPos() + 1 + node.content.size, { scrollIntoView: false });
     return undefined;
   };
+  const plain = (
+    <pre>
+      <NodeViewContent as="code" />
+    </pre>
+  );
   return (
     <NodeViewWrapper className="code-node">
-      {createElement(
-        Block,
-        { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
-        <pre>
-          <NodeViewContent as="code" />
-        </pre>,
-      )}
+      <BlockBoundary resetKey={renderer} plain={plain}>
+        {createElement(
+          Block,
+          { renderer, code, open: inside || peek || !code.trim(), onOpen: code.trim() ? onOpen : undefined, labels: editor.isEditable ? [t('Edit'), t('Done')] : undefined },
+          plain,
+        )}
+      </BlockBoundary>
     </NodeViewWrapper>
   );
 }

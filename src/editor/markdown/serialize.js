@@ -2,6 +2,7 @@ import { toMarkdown } from 'mdast-util-to-markdown';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { mathToMarkdown } from 'mdast-util-math';
 import { italicMark } from './italic';
+import { plainText } from './plainText';
 
 // Editor document -> Markdown, for blocks that were edited. Written in the notes' usual style: "-"
 // bullets, **bold**, _italic_, ``` fences, "---" rules and plain newlines for line breaks.
@@ -30,8 +31,10 @@ export function makeSerializer(features) {
 
   const toMd = (node) => {
     const fn = nodeMap[node.type.name];
-    if (!fn) throw new Error(`No Markdown for ${node.type.name}`);
-    return fn(node, ctx);
+    if (fn) return fn(node, ctx);
+    // No Markdown for this one: its text goes in, so what was typed is saved whatever it is in.
+    const text = { type: 'text', value: plainText(node) };
+    return node.isInline ? text : { type: 'paragraph', children: [text] };
   };
 
   // Inline content -> phrasing nodes, wrapping runs that share marks (in schema order) in one node.

@@ -11,6 +11,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Tappable Markdown checklists in preview.
 - Trash with restore and delete forever (works offline, syncs later).
 - Version history with restore.
+- A part that can't be drawn or downloaded shows a message in its place and can be tried again; the rest of the app keeps working (`src/components/ErrorBoundary.jsx`, `src/lazyPart.jsx`).
 - Share a note by public read-only link (`/s/<id>`) or through the device share sheet.
 - Export all notes as a zip of Markdown files with front matter, and import .md or .zip files.
 - Reminders with Web Push notifications (plus an on-device fallback while the app is open).

@@ -6,6 +6,7 @@ import { MathInlineView, MathBlockView } from './math';
 import { CodeBlockView } from './code';
 import { RawBlockView } from './raw';
 import { stopEvent } from './context';
+import { guarded } from './guarded';
 
 // How nodes are drawn in the editor, by node name. The schema and the Markdown mapping live in
 // ../extensions; this only adds the React view, so the bridge (and its tests) never load React.
@@ -27,7 +28,7 @@ export function withViews(extensions, views = VIEWS) {
     if (!View) return ext;
     const inline = ext.config.inline === true || (ext.name === 'image' && ext.options?.inline);
     return ext.extend({
-      addNodeView: () => ReactNodeViewRenderer(View, { as: inline ? 'span' : 'div', stopEvent }),
+      addNodeView: () => ReactNodeViewRenderer(guarded(View, inline), { as: inline ? 'span' : 'div', stopEvent }),
     });
   });
 }

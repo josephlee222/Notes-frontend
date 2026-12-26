@@ -212,7 +212,8 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
 }
 
 function toLocalInput(iso) {
-  const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
+  let d = new Date(iso || NaN);
+  if (isNaN(d)) d = new Date(Date.now() + 60 * 60 * 1000);
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

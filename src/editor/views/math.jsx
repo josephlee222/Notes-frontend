@@ -35,7 +35,7 @@ function Source({ latex, block }) {
   return block ? <span className="math-source math-source--block">{`$$\n${latex}\n$$`}</span> : <span className="math-source">{`$${latex}$`}</span>;
 }
 
-function MathView({ node, updateAttributes, selected, editor, block }) {
+function MathView({ node, updateAttributes, deleteNode, selected, editor, block }) {
   const { readOnly } = useNoteView();
   const { math } = useContentModules();
   const [editing, setEditing] = useState(false);
@@ -45,7 +45,8 @@ function MathView({ node, updateAttributes, selected, editor, block }) {
     <NodeViewWrapper
       as={block ? 'div' : 'span'}
       className={`math-node${block ? ' math-node--block' : ''}${selected ? ' is-selected' : ''}`}
-      onClick={editable ? () => setEditing(true) : undefined}
+      // Taps on the formula only: React also sends taps in the dialog this way, though it isn't in here on the page.
+      onClick={editable ? (e) => e.currentTarget.contains(e.target) && setEditing(true) : undefined}
       role={editable ? 'button' : undefined}
       aria-label={editable ? t('Maths: {latex}. Edit', { latex }) : undefined}
     >
@@ -60,8 +61,11 @@ function MathView({ node, updateAttributes, selected, editor, block }) {
           onSave={(v) => {
             setEditing(false);
             const next = block ? v.trim() : v.replace(/\n/g, ' ').trim();
-            if (!next) editor.chain().focus().deleteSelection().run();
-            else updateAttributes({ latex: next });
+            if (next) updateAttributes({ latex: next });
+            else {
+              deleteNode();
+              editor.commands.focus();
+            }
           }}
           preview={math ? (v) => (
             <Box sx={{ mt: 2, textAlign: 'center', overflowX: 'auto' }}>

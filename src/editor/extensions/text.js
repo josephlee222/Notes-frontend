@@ -53,11 +53,11 @@ export default {
   },
   handlers: {
     // Notes render single newlines as line breaks (remark-breaks), so a break is written as a plain
-    // newline. Table cells can't hold one, so there it becomes a space.
+    // newline. A table row is one line, so there it is a <br> (read back in tables.js).
     // Two breaks in a row would make a blank line (a new paragraph), so the second is written as a
     // backslash break.
     break(_node, _parent, state, info) {
-      if (state.stack.includes('tableCell')) return ' ';
+      if (state.stack.includes('tableCell')) return '<br>';
       return info.before === '\n' ? '\\\n' : '\n';
     },
   },

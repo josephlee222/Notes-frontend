@@ -1,4 +1,4 @@
-import { lazy, memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { afterTransition, browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -29,6 +29,8 @@ import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
+import { lazyPart } from './lazyPart';
+import ErrorBoundary, { PageBoundary, Trouble } from './components/ErrorBoundary';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
 import { moduleOn } from './modules/state';
@@ -51,11 +53,11 @@ const LAZY_PAGES = [
   { Page: Trash, preload: 50 },
   ...MODULE_ROUTES.filter((r) => r.Page),
 ].sort((a, b) => a.preload - b.preload);
-const PublicNotebook = lazy(() => import('./pages/PublicNotebook'));
-const SharedNote = lazy(() => import('./pages/SharedNote'));
-const OAuthConsent = lazy(() => import('./pages/OAuthConsent'));
-// WYSIWYG editor test page (phase 1); plain lazy, so it isn't preloaded or kept offline.
-const EditorLab = lazy(() => import('./pages/EditorLab'));
+const PublicNotebook = lazyPart(() => import('./pages/PublicNotebook'));
+const SharedNote = lazyPart(() => import('./pages/SharedNote'));
+const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
+// WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
+const EditorLab = lazyPart(() => import('./pages/EditorLab'));
 import { checkLocalReminders, keepPush } from './push';
 import { pullLabelPrefs } from './labels';
 import { listNotes } from './notes';
@@ -94,9 +96,11 @@ const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' 
 const ListBody = memo(function ListBody({ rail, location, split, activeId }) {
   return (
     <MaybeScrollHost on={rail}>
-      <Routes location={location}>
-        <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
-      </Routes>
+      <PageBoundary resetKey={location.search} home={false}>
+        <Routes location={location}>
+          <Route path="*" element={<NotesList pane={split} activeId={activeId} />} />
+        </Routes>
+      </PageBoundary>
     </MaybeScrollHost>
   );
 });
@@ -314,12 +318,14 @@ function Shell({ themePref, setThemePref }) {
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <Suspense fallback={null}><OAuthConsent /></Suspense> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
+        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
       ) : publicPage ? (
+        <PageBoundary resetKey={loc.pathname} home={false}>
         <Routes>
           <Route path="/s/:shareId" element={<Suspense fallback={null}><SharedNote /></Suspense>} />
           <Route path="/u/:username/:slug?/:noteId?" element={<Suspense fallback={null}><PublicNotebook /></Suspense>} />
         </Routes>
+        </PageBoundary>
       ) : !user ? (
         <Login />
       ) : (
@@ -337,6 +343,7 @@ function Shell({ themePref, setThemePref }) {
                 {split ? (
                   <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
                     <ScrollHost>
+                      <PageBoundary resetKey={loc.pathname}>
                       <Routes>
                         <Route path="/note/:id" element={<EditorKeyed />} />
                         <Route
@@ -354,6 +361,7 @@ function Shell({ themePref, setThemePref }) {
                           }
                         />
                       </Routes>
+                      </PageBoundary>
                     </ScrollHost>
                   </Box>
                 ) : (
@@ -365,6 +373,7 @@ function Shell({ themePref, setThemePref }) {
                       sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
                     >
                       <MaybeScrollHost on={rail}>
+                        <PageBoundary>
                         <Routes>
                           <Route path="/note/:id" element={<Editor />} />
                           <Route path="/admin" element={<AdminHub />} />
@@ -391,6 +400,7 @@ function Shell({ themePref, setThemePref }) {
                           <Route path="/signup" element={<Navigate to="/" replace />} />
                           <Route path="*" element={<NotFound />} />
                         </Routes>
+                        </PageBoundary>
                       </MaybeScrollHost>
                     </Box>
                   )
@@ -495,11 +505,13 @@ export default function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <AuthProvider>
-        <BrowserRouter>
-          <Shell themePref={themePref} setThemePref={setThemePref} />
-        </BrowserRouter>
-      </AuthProvider>
+      <ErrorBoundary fallback={(trouble) => <Trouble {...trouble} />}>
+        <AuthProvider>
+          <BrowserRouter>
+            <Shell themePref={themePref} setThemePref={setThemePref} />
+          </BrowserRouter>
+        </AuthProvider>
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }

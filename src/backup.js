@@ -43,7 +43,7 @@ export async function exportNotes() {
     let name = `${base}.md`;
     for (let i = 2; used.has(name); i++) name = `${base} (${i}).md`;
     used.add(name);
-    zip.file(name, toMarkdown(n), { date: new Date(n.updated_at) });
+    zip.file(name, toMarkdown(n), { date: new Date(isoDate(n.updated_at) || Date.now()) });
   }
   const blob = await zip.generateAsync({ type: 'blob' });
   const a = document.createElement('a');
@@ -81,8 +81,14 @@ function parseValue(v) {
   return v.replace(/^'|'$/g, '');
 }
 
+// A date from a file: only ones that are written like 2026-03-05 and exist, in the form notes keep them.
+function isoDate(v) {
+  const d = new Date(/^\d{4}-\d\d-\d\d/.test(v) ? v : NaN);
+  return isNaN(d) || !(d.getUTCFullYear() > 0) ? null : d.toISOString();
+}
+
 export function parseMarkdown(text, filename = '', folderFromPath = null) {
-  let meta = {};
+  const meta = Object.create(null); // the file's own words are its keys
   let body = text.replace(/^﻿/, '');
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(body);
   if (m) {
@@ -110,10 +116,10 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
       dedupeLabels(Array.isArray(meta.tags) ? meta.tags.map(String) : []),
     ),
     pinned: meta.pinned === true,
-    reminder_at: typeof meta.reminder_at === 'string' ? meta.reminder_at : null,
+    reminder_at: isoDate(meta.reminder_at),
     // One from before the import has had its turn: it doesn't ring here, nor from the server (app/notes.py).
-    reminder_sent: Date.parse(meta.reminder_at) <= Date.now(),
-    created_at: typeof meta.created_at === 'string' ? meta.created_at : now,
+    reminder_sent: Date.parse(isoDate(meta.reminder_at)) <= Date.now(),
+    created_at: isoDate(meta.created_at) || now,
   };
 }
 

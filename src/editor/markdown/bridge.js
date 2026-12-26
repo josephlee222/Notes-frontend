@@ -2,6 +2,7 @@ import { getSchema } from '@tiptap/core';
 import { FEATURES, schemaExtensions } from '../extensions';
 import { makeParser, mdast } from './parse';
 import { makeSerializer } from './serialize';
+import { plainText } from './plainText';
 
 // Keeps a note's Markdown and its editor document in step.
 //
@@ -92,12 +93,28 @@ export class MarkdownBridge {
       // A block that is back to how it was when the note opened (undo, or typed back) gets its original text.
       const orig = this.original(node);
       if (orig) return { ...orig, node };
-      return { node, fresh: true, src: this.serializeBlock(node), sep: was && pre + k < old.length - suf ? was.sep : '\n\n', pair: was && pre + k < old.length - suf ? was.pair : null };
+      return { node, fresh: true, ...this.write(node), sep: was && pre + k < old.length - suf ? was.sep : '\n\n', pair: was && pre + k < old.length - suf ? was.pair : null };
     });
     const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)];
     this.entries = entries;
     this.md = this.join(entries);
     return this.md;
+  }
+
+  // One edited block -> its Markdown. A block that can't be written keeps its text, as plain lines: a fault in one
+  // block never stops the note from saving.
+  write(node) {
+    try {
+      return { src: this.serializeBlock(node) };
+    } catch (e) {
+      console.error(e);
+      return { src: plainText(node), plain: true };
+    }
+  }
+
+  // Whether a block in the Markdown last written lost its formatting that way.
+  get plain() {
+    return this.entries.some((e) => e.plain);
   }
 
   join(entries) {
@@ -215,6 +232,7 @@ const ATOM_MD = {
   rawInline: (n) => n.attrs.src,
   hardBreak: () => '\n',
 };
+const BR = /<br\s*\/?>/iy; // where a line ends in a table cell
 function alignBlock(block, at, src) {
   const out = [];
   let j = 0;
@@ -222,9 +240,14 @@ function alignBlock(block, at, src) {
     const k = s ? src.indexOf(s, j) : -1;
     return k >= 0 && k - j < 80 ? k : j;
   };
-  block.descendants((n, p) => {
+  block.descendants((n, p, parent, i) => {
     const pos = at + 1 + p;
-    if (n.isText) {
+    if (i > 0 && /cell/.test(parent.type.spec.tableRole)) {
+      // The next line of a table cell: past the <br> before it.
+      BR.lastIndex = find('<br');
+      if (BR.test(src)) j = BR.lastIndex;
+      out.push([pos + 1, j, 0]);
+    } else if (n.isText) {
       for (let i = 0; i < n.text.length; i++) {
         const hit = find(n.text[i]);
         out.push([pos + i, hit, 1]);

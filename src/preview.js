@@ -11,6 +11,7 @@ export function inlinePlain(s) {
     .replace(/\[\[([^\]]+)\]\]/g, '$1')
     .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|~~|`)/g, '')
+    .replace(/<br\s*\/?>/gi, ' ')
     .replace(/(?:(^|\W)\*|(^|[^\p{L}\w])_)([^*_]+)(?:\*|_(?!\p{L}))(?=\W|$)/gu, '$1$2$3')
     .replace(/\$\$?/g, '')
     .trim();

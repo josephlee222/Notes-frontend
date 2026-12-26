@@ -15,7 +15,18 @@ export const FEATURES = [text, blocks, lists, tables, media, noteLinks, dueDates
 // TipTap extensions for the schema only (no editing behaviour): enough to read and write Markdown.
 export const schemaExtensions = (features = FEATURES) => features.flatMap((f) => f.extensions || []);
 
+// With nothing left to redo, Ctrl+Shift+Z would fall through to the Ctrl+Z binding and undo the last edit.
+const History = UndoRedo.extend({
+  addKeyboardShortcuts() {
+    const redo = () => {
+      this.editor.commands.redo();
+      return true;
+    };
+    return Object.fromEntries(Object.entries(this.parent()).map(([keys, run]) => [keys, /shift|mod-y/i.test(keys) ? redo : run]));
+  },
+});
+
 // Everything the live editor needs.
 export function editorExtensions({ placeholder = '' } = {}, features = FEATURES) {
-  return [...schemaExtensions(features), Dropcursor, Gapcursor, UndoRedo, Placeholder.configure({ placeholder })];
+  return [...schemaExtensions(features), Dropcursor, Gapcursor, History, Placeholder.configure({ placeholder })];
 }

@@ -14,7 +14,9 @@ export const customEntry = (user, id) => (user?.modules || []).find((m) => m.id 
 /** The module's page slot, or null. */
 export const pageSlot = (info) => info?.slots?.find((s) => s.type === 'page') || null;
 
-const NO_RENDERERS = Object.freeze({});
+// Without a prototype (`__proto__: null`), here and in the tables below: the words looked up are ones people and
+// modules write, and in a plain object "constructor" finds something that isn't an entry.
+const NO_RENDERERS = Object.freeze({ __proto__: null });
 /**
  * { language: { id, info, slot } } for the fenced code languages this person's modules draw themselves. When two
  * modules claim one language, the first by name gets it.
@@ -24,7 +26,7 @@ export function codeRenderers(user) {
   for (const m of customModules(user)) {
     for (const slot of m.custom.slots || []) {
       if (slot.type !== 'codeblock' || !m.custom.base) continue;
-      out ||= {};
+      out ||= Object.create(null);
       out[slot.language] ||= { id: m.id, info: m.custom, slot };
     }
   }
@@ -110,6 +112,7 @@ export function customNav(user, Fallback) {
 
 // What a custom module may ask for, in plain words: short (chips) and long (the consent screen).
 export const PERMISSION_WORDS = {
+  __proto__: null,
   'notes.read': { short: msg('Read notes'), long: msg('See your notes and the notes shared with you, except locked ones') },
   'notes.write': { short: msg('Change notes'), long: msg('Create notes and change their text, labels, colour and pins. Each change is kept in History') },
   'labels.read': { short: msg('See labels'), long: msg('See the names of your labels') },
@@ -139,6 +142,7 @@ export const permissionShort = (p) => words(p).short;
 export const permissionLong = (p) => words(p).long;
 
 export const SLOT_WORDS = {
+  __proto__: null,
   page: (s) => (s.title ? t('A page ({title})', { title: s.title }) : t('A page')),
   settings: () => t('A Settings panel'),
   panel: (s) => t('A note side panel ({title})', { title: s.title }),
