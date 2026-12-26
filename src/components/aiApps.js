@@ -18,6 +18,13 @@ export function ago(iso) {
   return dateOnly(iso);
 }
 
+const NAME_MAX = 60;
+/** An app's name for a title: apps pick their own, up to 120 letters long. */
+export function shortName(name) {
+  const letters = [...name];
+  return letters.length > NAME_MAX ? `${letters.slice(0, NAME_MAX).join('').trimEnd()}…` : name;
+}
+
 export const usedText = (iso) => (iso ? t('used {when}', { when: ago(iso) }) : t('used never'));
 
 // By what is allowed besides reading, which always is.
