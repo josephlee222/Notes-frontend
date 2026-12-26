@@ -186,6 +186,32 @@ describe('the caret is found again', () => {
     expect(b.posToOffset(doc, at + 1)).toBe(md.indexOf('one'));
     expect(b.posToOffset(doc, at + text.length)).toBe(md.indexOf('\n'));
   });
+  // Most spaces at the ends of a line aren't written, or as spaces that don't break.
+  test.each([
+    ['a space at the end of an item', (s, p) => s.nodes.bulletList.create(null, ['one ', 'two'].map((t) => s.nodes.listItem.create(null, p(t))))],
+    ['spaces at both ends of a line', (s, p) => p(' one two  ')],
+    ['an indent', (s, p) => p('one ', '\n', '    two')],
+    ['a line break at the end of an item', (s, p) => s.nodes.bulletList.create(null, [p('one', '\n'), p('two')].map((x) => s.nodes.listItem.create(null, x)))],
+    ['a space at the end of a cell', (s, p) => s.nodes.table.create(null, [s.nodes.tableRow.create(null, ['a ', 'b '].map((t) => s.nodes.tableHeader.create(null, p(t))))])],
+  ])('next to %s', (_name, make) => {
+    const b = new MarkdownBridge();
+    const { schema } = b;
+    b.load('');
+    const p = (...parts) => schema.nodes.paragraph.create(null, parts.map((t) => (t === '\n' ? schema.nodes.hardBreak.create() : schema.text(t))));
+    const doc = schema.nodes.doc.create(null, [make(schema, p), p('end')]);
+    const md = b.toMarkdown(doc);
+    expect(md).not.toContain('&#');
+    for (const [at, text] of texts(doc)) {
+      for (const word of text.match(/[a-z]+/g)) {
+        const pos = at + doc.resolve(at).parent.textBetween(0, doc.resolve(at).parent.content.size, undefined, ' ').indexOf(word);
+        expect(b.posToOffset(doc, pos)).toBe(md.indexOf(word));
+        expect(b.offsetToPos(doc, md.indexOf(word))).toBe(pos);
+      }
+      // The end of a line with spaces is the end of its words.
+      const end = b.posToOffset(doc, at + doc.resolve(at).parent.content.size);
+      expect(md.slice(0, end).trimEnd().endsWith(text.match(/[a-z]+/g).at(-1))).toBe(true);
+    }
+  });
   test('in an empty list item', () => {
     const md = '- one\n-\n- two';
     const b = new MarkdownBridge();
@@ -233,10 +259,53 @@ describe('an edit in a block leaves the rest of it as it was written', () => {
     expect(b.toMarkdown(next)).toBe(want);
     expect(new MarkdownBridge().load(want).eq(next)).toBe(true);
   });
-  test('except a space at the end that something was typed after', () => {
+  test('except the codes this editor wrote before', () => {
     const b = new MarkdownBridge();
-    const doc = b.load('* a&#x20;');
-    expect(b.toMarkdown(new Transform(doc).insert(5, b.schema.text('x')).doc)).toBe('* a x');
+    const doc = b.load('* **a:&#x20;**&#x62;c&#x20;\n* 彼&#x306F;**「明日」**&#x3068;言った');
+    expect(b.toMarkdown(new Transform(doc).insert(3, b.schema.text('x')).doc)).toBe('* x**a:** bc\n* 彼は**「明日」**と言った');
+  });
+});
+
+describe('blank lines', () => {
+  const empty = (doc) => doc.content.content.map((n) => (n.content.size ? n.textContent : '')).join('|');
+  test.each([
+    ['one\n\ntwo', 'one|two'],
+    ['one\n\n\n\ntwo', 'one|||two'],
+    ['# one\ntwo\n\n\nthree', 'one|two||three'],
+    ['one\r\n\r\n\r\ntwo', 'one||two'],
+    ['\n\none\n\n\n', 'one'],
+  ])('more than one are empty paragraphs: %j', (md, want) => {
+    const b = new MarkdownBridge();
+    const doc = b.load(md);
+    expect(empty(doc)).toBe(want);
+    expect(b.toMarkdown(doc)).toBe(md);
+    // An edit in one block leaves them as they are.
+    const at = doc.content.size - 1;
+    expect(b.toMarkdown(new Transform(doc).insert(at, b.schema.text('!')).doc)).toBe(md.replace(/(\w)(\s*)$/, '$1!$2'));
+  });
+  test('as many as someone makes are there again', () => {
+    for (let n = 0; n < 5; n++) {
+      const b = new MarkdownBridge();
+      const doc = b.load('one\n\ntwo');
+      const blanks = Array.from({ length: n }, () => b.schema.nodes.paragraph.create());
+      const open = new Transform(doc).insert(doc.firstChild.nodeSize, blanks).doc;
+      const md = b.toMarkdown(open);
+      expect(md).toBe(`one\n\n${'\n'.repeat(n)}two`);
+      expect(new MarkdownBridge().load(md).eq(open)).toBe(true);
+    }
+  });
+  test('two lists with only a blank line in between stay two', () => {
+    for (const [md, want] of [
+      ['- a\n\ntext\n\n- b', '- a\n\n\n* b'],
+      ['1. a\n\ntext\n\n1. b\n2. c', '1. a\n\n\n1) b\n2) c'],
+    ]) {
+      const b = new MarkdownBridge();
+      const doc = b.load(md);
+      const at = doc.firstChild.nodeSize;
+      const open = new Transform(doc).delete(at + 1, at + 5).doc;
+      expect(b.toMarkdown(open)).toBe(want);
+      expect(new MarkdownBridge().load(want).content.content.map((n) => n.type.name)).toEqual(open.content.content.map((n) => n.type.name));
+    }
   });
 });
 
@@ -255,9 +324,9 @@ describe('undo gives back the original text', () => {
 
 describe('outside edits replace only what changed', () => {
   // As the editor does it; `at` follows a caret through the change.
-  const apply = (b, doc, md, typing) => {
+  const apply = (b, doc, md, carets) => {
     const tr = new Transform(doc);
-    for (const c of b.splice(doc, md, typing) || []) tr.step(new ReplaceStep(c.from, c.to, c.slice));
+    for (const c of b.splice(doc, md, carets) || []) tr.step(new ReplaceStep(c.from, c.to, c.slice));
     b.adopt(tr.doc);
     return Object.assign(tr.doc, { at: (pos) => tr.mapping.map(pos, -1) });
   };
@@ -297,11 +366,11 @@ describe('outside edits replace only what changed', () => {
     expect(apply(b, b.load(was), next).eq(fresh(next))).toBe(true);
   });
   test.each(['Back again', '# Back\n\nagain', '- one\n- two', '| a |\n| - |\n| 1 |', '---'])('into an empty note, with the caret in it or not: %j', (next) => {
-    for (const typing of [true, false]) {
+    for (const carets of [[1, 1], null]) {
       const b = new MarkdownBridge();
-      const doc = apply(b, b.load('Text'), '', typing);
+      const doc = apply(b, b.load('Text'), '', carets);
       expect(b.toMarkdown(doc)).toBe('');
-      expect(b.toMarkdown(apply(b, doc, next, typing))).toBe(next);
+      expect(b.toMarkdown(apply(b, doc, next, carets))).toBe(next);
     }
   });
   test('nothing changed', () => {
@@ -310,7 +379,7 @@ describe('outside edits replace only what changed', () => {
     expect(b.splice(doc, '# A\n\nB')).toBe(null);
     const empty = b.load('');
     expect(b.splice(empty, '')).toBe(null);
-    expect(b.splice(empty, '', false)).toBe(null);
+    expect(b.splice(empty, '', null)).toBe(null);
   });
   test('a local edit after an outside one keeps the outside text', () => {
     const b = new MarkdownBridge();
@@ -320,25 +389,28 @@ describe('outside edits replace only what changed', () => {
     expect(b.toMarkdown(tr.doc)).toBe('One *x*\n\nTwo!\n\nThreeZ');
   });
 
-  // A new empty paragraph isn't in the Markdown yet. It has the caret, and the next words belong there.
+  // A new empty paragraph has the caret, and the next words belong there.
   describe('a new empty paragraph stays when someone else types', () => {
     test.each([
-      ['above it', 'one more\n\ntwo\n\nthree', ['one more', 'two', '', 'three']],
-      ['below it', 'one\n\ntwo\n\nthree more', ['one', 'two', '', 'three more']],
-      ['in the paragraph before it', 'one\n\ntwo more\n\nthree', ['one', 'two more', '', 'three']],
-      ['everywhere else at once', 'one 1\n\ntwo 2\n\nthree 3\n\nfour', ['one 1', 'two 2', '', 'three 3', 'four']],
-      ['and splits the paragraph before it', 'one\n\nt\n\nwo\n\nthree', ['one', 't', 'wo', '', 'three']],
+      ['above it', 'one more\n\ntwo\n\n\nthree', ['one more', 'two', '', 'three']],
+      ['below it', 'one\n\ntwo\n\n\nthree more', ['one', 'two', '', 'three more']],
+      ['in the paragraph before it', 'one\n\ntwo more\n\n\nthree', ['one', 'two more', '', 'three']],
+      ['everywhere else at once', 'one 1\n\ntwo 2\n\n\nthree 3\n\nfour', ['one 1', 'two 2', '', 'three 3', 'four']],
+      ['and splits the paragraph before it', 'one\n\nt\n\nwo\n\n\nthree', ['one', 't', 'wo', '', 'three']],
+      ['and takes it out', 'one\n\ntwo\n\nthree!', ['one', 'two', '', 'three!']],
       ['and deletes everything', '', ['']],
     ])('%s', (_name, md, blocks) => {
       const b = new MarkdownBridge();
       const start = b.load('one\n\ntwo\n\nthree');
       const open = new Transform(start).insert(start.child(0).nodeSize + start.child(1).nodeSize, b.schema.nodes.paragraph.create()).doc;
-      expect(b.toMarkdown(open)).toBe('one\n\ntwo\n\nthree');
-      const after = apply(b, open, md);
+      expect(b.toMarkdown(open)).toBe('one\n\ntwo\n\n\nthree');
+      const at = open.child(0).nodeSize + open.child(1).nodeSize + 1;
+      const after = apply(b, open, md, [at, at]);
       expect(after.content.content.map((n) => n.textContent)).toEqual(blocks);
-      const caret = after.at(open.child(0).nodeSize + open.child(1).nodeSize + 1);
+      const caret = after.at(at);
       expect(after.resolve(caret).parent.content.size).toBe(0);
-      expect(b.toMarkdown(after)).toBe(md);
+      // Everything below it is still found in the Markdown.
+      after.forEach((n, p) => n.content.size && expect(md.slice(b.posToOffset(after, p + 1)).startsWith(n.textContent)).toBe(true));
       // The words typed there land there.
       const typed = b.toMarkdown(new Transform(after).insert(caret, b.schema.text('NEW')).doc).split('\n\n');
       expect(typed).toEqual(blocks.map((x) => x || 'NEW'));
@@ -347,16 +419,39 @@ describe('outside edits replace only what changed', () => {
       const b = new MarkdownBridge();
       const start = b.load('one\n\ntwo');
       const open = new Transform(start).insert(start.child(0).nodeSize, b.schema.nodes.paragraph.create()).doc;
-      b.toMarkdown(open);
-      expect(b.posToOffset(open, start.child(0).nodeSize + 1)).toBe(3);
+      expect(b.toMarkdown(open)).toBe('one\n\n\ntwo');
+      const at = start.child(0).nodeSize + 1;
+      expect(b.posToOffset(open, at)).toBe('one\n\n'.length);
+      expect(b.offsetToPos(open, 'one\n\n'.length)).toBe(at);
+      // Nor at the end of it, when nothing is written of it yet.
+      const last = new Transform(start).insert(start.content.size, b.schema.nodes.paragraph.create()).doc;
+      expect(b.toMarkdown(last)).toBe('one\n\ntwo');
+      expect(b.posToOffset(last, start.content.size + 1)).toBe('one\n\ntwo'.length);
     });
     test('but not when nobody is typing here', () => {
       const b = new MarkdownBridge();
       const start = b.load('one');
       const open = new Transform(start).insert(start.content.size, b.schema.nodes.paragraph.create()).doc;
       b.toMarkdown(open);
-      expect(apply(b, open, 'one\n\ntwo', false).eq(fresh('one\n\ntwo'))).toBe(true);
+      expect(apply(b, open, 'one\n\ntwo', null).eq(fresh('one\n\ntwo'))).toBe(true);
     });
+  });
+  // What Markdown doesn't say is on the screen all the same, and must not go under the hands of who types it.
+  test.each([
+    ['a space at the end, and someone writes in the same paragraph', 'one two\n\nend', 'two', ' ', 'one! two\n\nend', 'one! two '],
+    ['a space at the end of an item, and someone writes in another', '- one\n- two', 'one', ' ', '- one\n- two!', 'one two!'],
+    ['a space at the end of an item, and someone writes in it', '- one\n- two', 'one', ' ', '- no one\n- two', 'no one two'],
+    ['bold with a space at its end', 'a **bold**\n\nend', 'bold', ' ', 'a **bold**\n\nend!', 'a bold '],
+  ])('%s', (_name, was, word, typed, next, want) => {
+    const b = new MarkdownBridge();
+    const doc = b.load(was);
+    let at;
+    doc.descendants((n, p) => void (n.isText && n.text.includes(word) && (at = [p + n.text.indexOf(word) + word.length, n.marks])));
+    const open = new Transform(doc).insert(at[0], b.schema.text(typed, at[1])).doc;
+    expect(b.toMarkdown(open)).toBe(was);
+    const after = apply(b, open, next, [at[0] + 1, at[0] + 1]);
+    expect(after.firstChild.textBetween(0, after.firstChild.content.size, '')).toBe(want);
+    expect(b.toMarkdown(after)).toBe(next);
   });
   test('a line break just typed at the end of a paragraph stays when someone types elsewhere', () => {
     const b = new MarkdownBridge();

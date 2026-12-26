@@ -24,7 +24,14 @@ is a paragraph, written with `<br>` between them. `tables.js` turns anything tha
 
 ## The rest of `src/editor/`
 
-- `markdown/`: the Markdown bridge (no UI, tested with `npm test`).
+- `markdown/`: the Markdown bridge (no UI, tested with `npm test`). `bridge.js` keeps every block's own source, so only
+  edited blocks are written again; `parse.js` reads, `serialize.js` writes. Two rules for what is written:
+  - Never codes (`&#x20;`). Bold and the like move off a space or a sign where Markdown can't have them (`marks.js`:
+    `**Agenda:** budget`), spaces and line breaks at the end of a line aren't written, and signs only get a backslash where
+    they would be read as something else (`escape.js`). What isn't written stays on the screen while someone types.
+  - One blank line parts two blocks. Every further one is an empty paragraph, in both directions.
+- `extensions/links.js` makes links of addresses while people type and paste, by the rule in `src/markdown/addresses.js`,
+  which every reader of a note shares: an address ends where Japanese or Chinese text begins, and README.md is a file.
 - `views/`: React node views by node name (`views/index.js`): pictures and voice notes, file cards,
   note links, due dates with a date picker, maths (KaTeX), code with diagrams (mermaid), raw Markdown.
   Kept apart from the features so the bridge never loads React. A new view is one entry in `VIEWS`.

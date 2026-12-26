@@ -10,7 +10,7 @@ import { shiftOffset } from '../merge';
 export function outsideChange(state, bridge, before, md, typing) {
   const sel = state.selection;
   const caret = typing ? [sel.anchor, sel.head].map((p) => bridge.posToOffset(state.doc, p)) : null;
-  const changes = bridge.splice(state.doc, md, typing);
+  const changes = bridge.splice(state.doc, md, typing ? [sel.anchor, sel.head] : null);
   if (!changes) return null;
   const tr = state.tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
   for (const c of changes) tr.step(new ReplaceStep(c.from, c.to, c.slice));

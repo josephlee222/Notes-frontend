@@ -15,6 +15,10 @@ const KEEP_MAX = 10000; // letters in a block whose own way of writing is kept (
 // the next, so when the document is turned back into Markdown, untouched blocks are copied as they
 // were and only edited blocks are written out again. Opening and closing a note never changes it, and
 // an edit changes only the blocks it touched.
+//
+// Blank lines: blocks are one blank line apart, and every one more is an empty paragraph in the document, in both
+// directions. Empty paragraphs before the first block and after the last one (the new line someone has just made, and
+// is about to type in) aren't written.
 export class MarkdownBridge {
   constructor({ features = FEATURES, schema } = {}) {
     this.features = features;
@@ -30,16 +34,21 @@ export class MarkdownBridge {
   // Markdown -> a ProseMirror document (and remember where each block came from).
   load(md) {
     const { blocks, lead, trail } = this.parseBlocks(md);
-    const nodes = blocks.map((b) => b.node);
-    if (!nodes.length) nodes.push(this.schema.nodes.paragraph.create());
-    const doc = this.schema.nodes.doc.create(null, nodes);
-    this.entries = blocks.map((b, i) => ({ node: doc.child(i), src: b.src, sep: b.sep, pair: pairOf(blocks, i) }));
-    if (!blocks.length) this.entries = [{ node: doc.child(0), src: '', sep: '', pair: null }];
+    this.entries = blocks.flatMap((b, i) => [{ ...b, pair: pairOf(blocks, i) }, ...Array.from({ length: moreLines(b.sep) }, () => this.blank())]);
+    if (!blocks.length) this.entries = [this.blank()];
+    const doc = this.schema.nodes.doc.create(
+      null,
+      this.entries.map((e) => e.node),
+    );
     this.lead = lead;
     this.trail = trail;
     this.md = md;
     this.reindex();
     return doc;
+  }
+
+  blank() {
+    return { node: this.schema.nodes.paragraph.create(), src: '', sep: '', pair: null };
   }
 
   reindex() {
@@ -55,17 +64,17 @@ export class MarkdownBridge {
   // Markdown from outside (someone else's edit in a live note, a restored version) -> the smallest
   // changes to the open document, so the caret, undo history and node views elsewhere in the note stay
   // as they are. Open blocks and incoming ones are lined up by their Markdown, not by what is in them:
-  // an open block can hold what Markdown doesn't say (a new empty paragraph, a line break just typed at
-  // the end of one), and as long as nobody else changed it, it stays exactly so. `typing`: the caret is in
-  // the note; without it, empty paragraphs go.
+  // an open block can hold what Markdown doesn't say (a space or a line break just typed at the end of one),
+  // and as long as nobody else changed it, it stays exactly so. `carets`: where the caret (and the other end of the
+  // selection) is, when someone is typing here; null when not, and then the empty paragraphs that aren't written go.
   // Returns null when nothing changed, else [{ from, to, slice }] to replace in `doc`, last first.
   // Call adopt() with the result afterwards.
-  splice(doc, md, typing = true) {
-    const open = this.entries.length === doc.childCount ? this.entries : doc.content.content.map((node) => ({ node, src: this.serializeBlock(node) }));
+  splice(doc, md, carets = []) {
+    const open = this.entries.length === doc.childCount ? this.entries : doc.content.content.map((node) => ({ node, src: this.write(node).own }));
     this.load(md);
-    const [blank] = this.entries;
+    const incoming = this.entries;
     const said = open.filter((e) => e.src !== '');
-    const next = this.entries.filter((e) => e.src !== '');
+    const next = incoming.filter((e) => e.src !== '');
     const pair = new Map(); // open block -> the incoming one in its place
     const after = new Map(); // open block (null: the start of the note) -> new ones that come after it
     let i = 0;
@@ -78,6 +87,22 @@ export class MarkdownBridge {
       i = end;
       j = to;
     }
+    // The document as it will be, with the open blocks that go: { e: open block, now: the incoming one }.
+    const added = (e) => (after.get(e) || []).map((now) => ({ now }));
+    let pos = 0;
+    const list = open.flatMap((e) => {
+      const from = pos;
+      pos += e.node.nodeSize;
+      return [{ e, now: pair.get(e), gone: e.src !== '' && !pair.has(e), caret: !!carets?.some((c) => c > from && c < pos) }, ...added(e)];
+    });
+    list.unshift(...added(null));
+    emptyLines(list, open, incoming, !!carets, () => this.blank());
+    if (list.every((x) => x.gone)) {
+      const [blank] = list.filter((x) => x.e.src === '');
+      if (blank) blank.gone = false;
+      else list.push({ now: this.blank() });
+    }
+
     this.entries = [];
     const changes = [];
     // Whole blocks in place of others. Neighbouring changes are one: a document can't be without any block in between.
@@ -90,26 +115,24 @@ export class MarkdownBridge {
       }
       changes.push({ from, to, nodes, slice: new Slice(Fragment.from(nodes), 0, 0) });
     };
-    const add = (pos, list = []) => {
-      if (list.length) swap(pos, pos, list.map((e) => e.node));
-      this.entries.push(...list);
-    };
-    let pos = 0;
-    add(0, after.get(null));
-    for (const e of open) {
-      const now = pair.get(e);
+    pos = 0;
+    for (const { e, now, gone, unsaid } of list) {
+      if (!e) {
+        swap(pos, pos, [now.node]);
+        this.entries.push(now);
+        continue;
+      }
       const { node } = e;
-      if (e.src === '' && (typing || (!next.length && !this.entries.length))) this.entries.push(e);
-      else if (now && ((now.src === e.src && now.node.type === node.type) || now.node.eq(node))) this.entries.push({ ...now, node });
-      else if (now) {
-        const list = this.theirs(pos, e, now.node);
-        changes.push(...list);
-        this.entries.push(list.length ? now : { ...now, node }); // (with no change, nobody calls adopt())
-      } else swap(pos, pos + node.nodeSize, []);
+      if (gone) swap(pos, pos + node.nodeSize, []);
+      else if (!now) this.entries.push({ ...e, unsaid });
+      else if ((now.src === e.src && now.node.type === node.type) || now.node.eq(node)) this.entries.push({ ...now, node });
+      else {
+        const theirs = this.theirs(pos, e, now.node);
+        changes.push(...theirs);
+        this.entries.push(theirs.length ? now : { ...now, node }); // (with no change, nobody calls adopt())
+      }
       pos += node.nodeSize;
-      add(pos, after.get(e));
     }
-    if (!this.entries.length) add(pos, [blank]);
     this.reindex();
     return changes.length ? changes.reverse() : null;
   }
@@ -157,21 +180,39 @@ export class MarkdownBridge {
       const { own, plain } = this.write(node);
       return { node, fresh: true, own, plain, src: plain ? own : this.keep(node, own, was), sep: was?.sep ?? '\n\n', pair: was?.pair ?? null };
     });
-    const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)];
-    this.entries = entries;
-    this.md = this.join(entries);
+    const entries = [...old.slice(0, pre), ...mid, ...old.slice(old.length - suf)].map((e) => (e.unsaid ? { ...e, unsaid: false } : e));
+    this.entries = this.apart(entries);
+    this.md = this.join(this.entries);
     return this.md;
+  }
+
+  // Two lists with only blank lines between them would be read as one, unless their signs differ (- and *, 1. and 1)).
+  apart(entries) {
+    let last = null;
+    return entries.map((e) => {
+      if (e.src === '') return e;
+      if (last && LISTS.has(last.node.type.name) && LISTS.has(e.node.type.name) && signOf(last.src) === signOf(e.src)) {
+        const { own } = this.write(e.node.type.create({ ...e.node.attrs, bullet: { '-': '*', '.': ')' }[signOf(e.src)] || (signOf(e.src) === ')' ? '.' : '-') }, e.node.content));
+        e = { ...e, src: own, own, fresh: true };
+      }
+      return (last = e);
+    });
   }
 
   // One edited block -> its Markdown as this editor writes it. A block that can't be written keeps its text, as plain
   // lines: a fault in one block never stops the note from saving.
   write(node) {
     try {
-      return { own: this.serializeBlock(node), plain: false };
+      return { own: this.serializeBlock(node, this.named), plain: false };
     } catch (e) {
       console.error(e);
       return { own: plainText(node), plain: true };
     }
+  }
+
+  // Whether the note has names for addresses or footnotes ([name]: https://...), kept as raw blocks: any [name] is a link then.
+  get named() {
+    return this.entries.some((e) => e.node.type.name === 'rawBlock' && e.src.includes(']:'));
   }
 
   // Whether a block in the Markdown last written lost its formatting that way.
@@ -181,13 +222,13 @@ export class MarkdownBridge {
 
   // The Markdown of an edited block. `own`: as this editor writes it. `was`: the block before the edit, which may have
   // been written otherwise: a list indented another way, or the words someone is typing in the Markdown field right now,
-  // with a space at the end. Then only the edit goes into that, and the rest stays as it is (but a space written as
-  // &#x20; at the end of a line becomes a plain one again once something follows it).
+  // with a space at the end. Then only the edit goes into that, and the rest stays as it is. (Not the codes, &#x20;, that
+  // this editor wrote until December 2026: the first edit of a block with them writes it as text.)
   keep(node, own, was) {
-    if (!was?.src || was.src.length > KEEP_MAX) return own;
+    if (!was?.src || was.src.length > KEEP_MAX || /&#x[\dA-F]+;/.test(was.src)) return own;
     was.own ??= this.write(was.node).own;
     if (was.own === was.src) return own;
-    const src = rebase(was.own, own, was.src).replace(/([^\s;])&#x20;(?=[^\s&])/g, '$1 ');
+    const src = rebase(was.own, own, was.src);
     const { blocks, lead, trail } = this.parseBlocks(src);
     if (blocks.length !== 1 || lead || trail) return own;
     const [{ node: read }] = blocks;
@@ -195,20 +236,30 @@ export class MarkdownBridge {
   }
 
   join(entries) {
-    const live = entries.filter((e) => e.src !== '');
     this.offsets = [];
     let out = this.lead;
-    live.forEach((e, i) => {
+    let last = null;
+    let blanks = [];
+    for (const e of entries) {
+      if (e.src === '') {
+        if (!e.unsaid) blanks.push(e);
+        continue;
+      }
+      if (last) {
+        const gap = gapBetween(last, e, blanks.length);
+        // An empty paragraph is where its text would go: after the line end of the block above it, and a blank line.
+        let line = gap.indexOf('\n') + 1;
+        for (const { node } of blanks) {
+          line = gap.indexOf('\n', line) + 1;
+          this.offsets.push({ node, start: out.length + line, end: out.length + line });
+        }
+        out += gap;
+      }
       this.offsets.push({ node: e.node, start: out.length, end: out.length + e.src.length });
       out += e.src;
-      if (i === live.length - 1) return;
-      const pair = `${e.node.type.name}>${live[i + 1].node.type.name}`;
-      // A gap without a blank line only stays if the same kinds of block still meet there (a heading
-      // straight over a paragraph, say). Anything else gets a blank line, so blocks can't run together.
-      const next = live[i + 1];
-      const keep = /\n[ \t]*\n/.test(e.sep) || (e.sep && e.pair === pair && (!(e.fresh || next.fresh) || tightOk(e.node, next.node)));
-      out += keep ? e.sep : '\n\n';
-    });
+      last = e;
+      blanks = [];
+    }
     return out + this.trail;
   }
 
@@ -263,10 +314,16 @@ export class MarkdownBridge {
 
   offsetToPos(doc, offset) {
     const b = this.blockAt(doc, (_s, _e, o) => offset >= o.start && offset <= o.end);
-    if (!b) return offset <= this.lead.length ? 1 : doc.content.size - 1;
+    if (!b) {
+      // Between two blocks: the end of the one above.
+      const starts = new Map(this.blockOffsets().map((o) => [o.node, o.start]));
+      let above = 1;
+      doc.forEach((node, at) => starts.get(node) <= offset && (above = at + Math.max(node.nodeSize - 1, 1)));
+      return above;
+    }
     const map = alignBlock(b.node, b.pos, this.md.slice(b.start, b.end));
     const rel = offset - b.start;
-    if (!map.length || rel <= map[0][1]) return map.length ? map[0][0] : b.pos + 1;
+    if (!map.length || rel < map[0][1]) return map.length ? map[0][0] : b.pos + 1;
     let at = map[0];
     for (const m of map) if (m[1] <= rel) at = m;
     return at[1] === rel ? at[0] : Math.min(at[0] + 1, b.pos + b.node.nodeSize - 1);
@@ -283,6 +340,56 @@ export class MarkdownBridge {
     }
     return null;
   }
+}
+
+// How many blank lines more than one there are between two blocks. (As many as make sense in an editor.)
+const moreLines = (sep) => Math.min(Math.max(sep.split('\n').length - 3, 0), 100);
+
+// What goes between two blocks with `lines` empty paragraphs in between.
+function gapBetween(a, b, lines) {
+  // A gap without a blank line only stays if the same kinds of block still meet there (a heading straight over a
+  // paragraph, say). Anything else gets a blank line, so blocks can't run together.
+  const same = a.pair === `${a.node.type.name}>${b.node.type.name}` && (!(a.fresh || b.fresh) || tightOk(a.node, b.node));
+  const { sep } = a;
+  if (lines === moreLines(sep) && (/\n[ \t\r]*\n/.test(sep) || (sep && same))) return sep;
+  return '\n'.repeat(lines + 2);
+}
+
+// The empty paragraphs of a document that others have changed (`list`, see splice): between two blocks as many as they
+// have there now. Those that aren't in the Markdown stay as long as someone types here, and always the one with the caret.
+function emptyLines(list, open, incoming, typing, blank) {
+  const isBlock = (e) => e.src !== '';
+  const [first, last] = [open.findIndex(isBlock), open.findLastIndex(isBlock)];
+  const unwritten = new Set(open.filter((_, i) => i < first || i > last || first < 0));
+  const wanted = []; // before the first block, between the first two...
+  let n = 0;
+  for (const e of incoming) {
+    if (isBlock(e)) wanted.push(n);
+    n = isBlock(e) ? 0 : n + 1;
+  }
+  wanted[0] = 0;
+  wanted.push(0);
+  let gap = [];
+  const settle = (at) => {
+    const want = wanted.shift() ?? 0;
+    const written = gap.filter((x) => !unwritten.has(x.e));
+    let over = written.length - want;
+    for (const x of written.toReversed()) if (over > 0 && !(typing && x.caret)) [x.gone, over] = [true, over - 1];
+    for (const x of written) if (over > 0 && !x.gone) [x.unsaid, over] = [true, over - 1];
+    for (const x of gap) if (unwritten.has(x.e)) [x.gone, x.unsaid] = [!typing, true];
+    for (; over < 0; over++) list.splice(at, 0, { now: blank() });
+    gap = [];
+  };
+  for (let i = 0; i < list.length; i++) {
+    const { e, now, gone } = list[i];
+    if (e && !isBlock(e)) gap.push(list[i]);
+    else if (now && !gone) {
+      const { length } = list;
+      settle(i);
+      i += list.length - length;
+    }
+  }
+  settle(list.length);
 }
 
 // The part of an open block (at `pos` in the document) that differs from the incoming one.
@@ -336,10 +443,11 @@ function schemaFor(features) {
 // Whether a block that was just written can sit right under the one before it (no blank line) and
 // still read back as two separate blocks.
 const LISTS = new Set(['bulletList', 'taskList', 'orderedList']);
+const signOf = (src) => /^\s*(?:\d+([.)])|([-*+]))/.exec(src)?.slice(1).find(Boolean);
 function tightOk(a, b) {
   const x = a.type.name;
   const y = b.type.name;
-  if (x === 'heading' || y === 'heading' || y === 'codeBlock') return true;
+  if (x === 'heading' || y === 'heading' || y === 'codeBlock' || (x === 'rawBlock' && a.attrs.src.startsWith('---'))) return true; // (--- is front matter)
   if (x === 'paragraph' && LISTS.has(y)) return y !== 'orderedList' || (b.attrs.start ?? 1) === 1;
   if (LISTS.has(x) && (y === 'paragraph' || LISTS.has(y))) return true;
   return false;
@@ -356,18 +464,37 @@ const ATOM_MD = {
   rawInline: (n) => n.attrs.src,
   hardBreak: () => '\n',
 };
+// Where the spaces at the ends of the lines of a text block at `start` are.
+function lineEnds(block, start) {
+  const text = block.isTextblock ? block.textBetween(0, block.content.size, undefined, (n) => (n.type.name === 'hardBreak' ? '\n' : '\ufffc')) : '';
+  const isEnd = (pos) =>
+    [1, -1].some((step) => {
+      let i = pos - start;
+      while (text[i] && text[i] !== '\n' && !text[i].trim()) i += step;
+      return !text[i] || text[i] === '\n';
+    });
+  return { end: start + text.trimEnd().length, isEnd };
+}
 const BR = /<br\s*\/?>/iy; // where a line ends in a table cell
 function alignBlock(block, at, src) {
   const out = [];
   let j = 0;
-  // A space at the start or end of a paragraph, or a letter right after some marks, is written as &#x20;.
+  // Until December 2026 a space at the start or end of a paragraph, or a letter right after some marks, was written as &#x20;.
   const coded = src.includes('&#x');
   const find = (s) => {
     const k = s ? src.indexOf(s, j) : -1;
     return k >= 0 && k - j < 80 ? k : j;
   };
+  // Spaces at the ends of a line often aren't in the Markdown, or as spaces that don't break (see marks.js): -1 when
+  // there is none before the next word.
+  let line = lineEnds(block, at + 1);
+  const findSpace = (c) => {
+    const m = (c === ' ' ? /[ \u00a0]/ : new RegExp(c)).exec(src.slice(j, j + 80));
+    return m && !/[\p{L}\p{N}|\n]/u.test(src.slice(j, j + m.index)) ? j + m.index : -1;
+  };
   block.descendants((n, p, parent, i) => {
     const pos = at + 1 + p;
+    if (n.isTextblock) line = lineEnds(n, pos + 1);
     if (i > 0 && /cell/.test(parent.type.spec.tableRole)) {
       // The next line of a table cell: past the <br> before it.
       BR.lastIndex = find('<br');
@@ -375,16 +502,20 @@ function alignBlock(block, at, src) {
       out.push([pos + 1, j, 0]);
     } else if (n.isText) {
       for (let i = 0; i < n.text.length; i++) {
-        let hit = find(n.text[i]);
+        const c = n.text[i];
+        let hit = /\s/.test(c) && line.isEnd(pos + i) ? findSpace(c) : find(c);
         let len = 1;
         if (coded) {
           const code = `&#x${n.text.charCodeAt(i).toString(16).toUpperCase()};`;
           const k = src.slice(j, j + 80).indexOf(code);
-          if (k >= 0 && (j + k <= hit || src[hit] !== n.text[i])) [hit, len] = [j + k, code.length];
+          if (k >= 0 && (j + k <= hit || src[hit] !== c)) [hit, len] = [j + k, code.length];
         }
+        if (hit < 0) [hit, len] = [j, 0];
         out.push([pos + i, hit, len]);
         j = hit + len;
       }
+    } else if (n.type.name === 'hardBreak' && pos >= line.end) {
+      out.push([pos, j, 0]); // not written
     } else if (n.isLeaf) {
       const md = ATOM_MD[n.type.name]?.(n) || '';
       const hit = find(md);

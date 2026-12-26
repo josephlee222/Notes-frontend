@@ -6,8 +6,8 @@ import Bold from '@tiptap/extension-bold';
 import Italic from '@tiptap/extension-italic';
 import Strike from '@tiptap/extension-strike';
 import Code from '@tiptap/extension-code';
-import Link from '@tiptap/extension-link';
 import HardBreak from '@tiptap/extension-hard-break';
+import { Link } from './links';
 
 // Paragraphs, headings, line breaks and the inline marks (bold, italic, strike, code, links).
 export default {
@@ -22,7 +22,7 @@ export default {
     Strike,
     // Markdown allows **`code`**, so code may share text with other marks.
     Code.extend({ excludes: '' }),
-    Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
+    Link,
     HardBreak,
   ],
   block: {
@@ -58,7 +58,7 @@ export default {
     // backslash break.
     break(_node, _parent, state, info) {
       if (state.stack.includes('tableCell')) return '<br>';
-      return info.before === '\n' ? '\\\n' : '\n';
+      return info.before.endsWith('\n') ? '\\\n' : '\n';
     },
   },
 };

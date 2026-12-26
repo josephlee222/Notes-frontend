@@ -86,6 +86,8 @@ export function makeParser(schema, features) {
             // A newline left in text (from &#10;) is a line break.
             n.value.split('\n').forEach((part, i) => {
               if (i) out.push({ type: 'hardBreak', marks });
+              // An indent someone typed (see marks.js) is spaces again.
+              if (!marks.length && (!out.length || out.at(-1).type === 'hardBreak')) part = part.replace(/^\u00a0{2,}/, (s) => ' '.repeat(s.length));
               if (part) out.push(...splitText(part, marks));
             });
             continue;
