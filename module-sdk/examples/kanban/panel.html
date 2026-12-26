@@ -6,11 +6,17 @@
     <title>Board</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="note.css" />
+    <link rel="modulepreload" href="notes-sdk.js" />
+    <link rel="modulepreload" href="board.js" />
+    <link rel="modulepreload" href="dom.js" />
+    <link rel="modulepreload" href="i18n.js" />
+    <link rel="modulepreload" href="store.js" />
+    <link rel="modulepreload" href="note.js" />
     <script type="module" src="panel.js"></script>
   </head>
   <body>
     <main>
-      <div id="pick" class="pick" role="group" aria-label="Column"></div>
+      <section id="where"></section>
       <section id="more" aria-live="polite"></section>
     </main>
   </body>

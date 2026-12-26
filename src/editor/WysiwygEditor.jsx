@@ -1,6 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { Fragment } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { Box } from '@mui/material';
 import { editorExtensions } from './extensions';
@@ -14,10 +13,13 @@ import { CodeHighlight } from './plugins/highlight';
 import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
 import { LinkClicks } from './plugins/links';
+import { differences, rebase, shift } from './difference';
+import { replaceBlocks } from './replaceBlocks';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
 
 const NO_CONTEXT = {};
+const SENT = 64; // how many of the last texts to know again
 
 // The WYSIWYG note editor. Takes and gives Markdown: `value` is the note's text and `onChange` gets
 // the new text after each edit. Only blocks that were edited are written out again (see
@@ -47,8 +49,8 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
   const loadedInto = useRef(null); // the editor instance the Markdown was last loaded into
   const bridgeRef = useRef(null);
   const pending = useRef(null); // outside text waiting for the keyboard to finish composing
-  // Text this editor handed out that the page may still pass back: React can render with an older
-  // value while typing runs ahead of it, and that isn't a change from outside.
+  // Text this editor handed out or was shown that the page may still pass back: React can render with an
+  // older value while typing runs ahead of it, and that isn't a change from outside.
   const sent = useRef([]);
   const cb = useRef({});
   useLayoutEffect(() => {
@@ -105,14 +107,15 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         if (transaction.getMeta('fromMarkdown') || loadedInto.current !== e) return;
         const md = bridgeRef.current.toMarkdown(e.state.doc);
         if (md !== last.current) {
-          let out = md;
           // Someone else's change is waiting for this word to finish: hand out this edit made on their
           // text, so it doesn't undo theirs.
-          if (pending.current != null) out = pending.current = rebase(last.current, md, pending.current);
+          const was = pending.current ?? last.current;
+          const out = rebase(last.current, md, was);
           last.current = md;
-          sent.current.push(out);
-          if (sent.current.length > 64) sent.current.shift();
-          cb.current.onChange?.(out);
+          // (The page may know of a change that isn't here yet, and gives the text with both.)
+          const now = cb.current.onChange?.(out, was) ?? out;
+          if (now !== md || pending.current != null) pending.current = now;
+          sent.current = [...sent.current, now].slice(-SENT);
         }
         cb.current.onCaret?.();
         if (pending.current != null) flushPending();
@@ -145,12 +148,13 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       }
       const md = pending.current;
       pending.current = null;
-      applyRef.current?.(md);
+      applyRef.current?.(md, sent.current);
     };
     flushTimer.current = setTimeout(run, 0);
   };
+  // `known`: what of `sent` still counts afterwards.
   const apply = useCallback(
-    (md) => {
+    (md, known = []) => {
       if (!editor || editor.isDestroyed) return;
       if (!bridgeRef.current || bridgeRef.current.schema !== editor.schema) bridgeRef.current = new MarkdownBridge({ schema: editor.schema });
       const bridge = bridgeRef.current;
@@ -158,11 +162,12 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       const fresh = loadedInto.current !== editor || last.current == null;
       if (!fresh && view.composing) {
         pending.current = md;
+        sent.current = [...sent.current, md].slice(-SENT);
         flushPending();
         return;
       }
       pending.current = null;
-      sent.current = [];
+      sent.current = [...known, md].slice(-SENT);
       const before = last.current;
       last.current = md;
       loadedInto.current = editor;
@@ -180,12 +185,17 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       const caret = focused ? [bridge.posToOffset(state.doc, sel.anchor), bridge.posToOffset(state.doc, sel.head)] : null;
       const change = bridge.splice(state.doc, md);
       if (!change) return;
-      const tr = state.tr.replaceWith(change.from, change.to, Fragment.from(change.nodes)).setMeta('fromMarkdown', true).setMeta('addToHistory', false);
-      // A caret inside the replaced blocks is put back at the same place in the text; anywhere else the
-      // editor's own mapping keeps it.
-      const inside = (p) => p >= change.from && p <= change.to;
-      if (caret && (inside(sel.anchor) || inside(sel.head))) {
-        const [a, h] = caret.map((o) => shiftOffset(before, md, o));
+      const { tr, from, to, by } = replaceBlocks(state, change);
+      tr.setMeta('fromMarkdown', true).setMeta('addToHistory', false);
+      // A caret inside what changed is put back at the same place in the text. Anywhere else it stays, also right
+      // where someone else puts something in.
+      const inside = (p) => p > from && p < to;
+      const place = (p) => tr.doc.resolve(p <= from ? p : p + by);
+      if (!inside(sel.anchor) && !inside(sel.head)) {
+        if (sel instanceof TextSelection) tr.setSelection(TextSelection.between(place(sel.anchor), place(sel.head)));
+      } else if (caret) {
+        const steps = differences(before, md);
+        const [a, h] = caret.map((o) => shift(steps, o));
         bridge.adopt(tr.doc);
         const size = tr.doc.content.size;
         const pa = Math.min(bridge.offsetToPos(tr.doc, a), size);
@@ -196,6 +206,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
           /* keep the mapped selection */
         }
       }
+      if (state.storedMarks) tr.setStoredMarks(state.storedMarks); // (bold was just switched on)
       view.dispatch(tr);
       bridge.adopt(editor.state.doc);
     },
@@ -207,11 +218,15 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 
   useEffect(() => {
     // TipTap can replace the editor instance (options changing); a new instance needs the text again.
-    if (!editor || (value === last.current && loadedInto.current === editor && pending.current == null)) return;
-    if (loadedInto.current === editor && pending.current == null) {
+    if (!editor) return;
+    if (value === last.current && loadedInto.current === editor && pending.current == null) {
+      sent.current = []; // the page has caught up
+      return;
+    }
+    if (loadedInto.current === editor) {
       const i = sent.current.lastIndexOf(value);
       if (i >= 0) {
-        // An older value of ours, rendered late: the editor is already past it.
+        // An older value, rendered late: the editor is already past it.
         sent.current = sent.current.slice(i);
         return;
       }
@@ -250,7 +265,18 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
     editor.view.dispatch(editor.state.tr.setMeta(overlaysKey, { flash: f }).setMeta('addToHistory', false));
   }, [editor, flash]);
 
-  useImperativeHandle(ref, () => editorApi(editor, bridgeRef), [editor]);
+  useImperativeHandle(
+    ref,
+    () =>
+      Object.assign(editorApi(editor, bridgeRef), {
+        // Text from outside, shown now: as `value` it comes when React gets to it, and a key pressed before that
+        // would go into the old text.
+        show(md) {
+          if (loadedInto.current === editor && (md !== last.current || pending.current != null)) applyRef.current?.(md, sent.current);
+        },
+      }),
+    [editor],
+  );
 
   // The page re-renders on every keystroke (it keeps the note's text); the editor's own tree, and its
   // large style sheet, only when something it shows changes.
@@ -270,32 +296,6 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
 });
 
 export default WysiwygEditor;
-
-// An edit that turned `a` into `b`, made again on `p` (a version of `a` with someone else's changes).
-function rebase(a, b, p) {
-  let s = 0;
-  const n = Math.min(a.length, b.length);
-  while (s < n && a[s] === b[s]) s++;
-  let e = 0;
-  while (e < n - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
-  const from = shiftOffset(a, p, s);
-  const to = Math.max(from, shiftOffset(a, p, a.length - e));
-  return p.slice(0, from) + b.slice(s, b.length - e) + p.slice(to);
-}
-
-// Where an offset in the old text is in the new one: unchanged around the edit, else as close as the
-// edit allows.
-function shiftOffset(a, b, o) {
-  if (a == null) return o;
-  let p = 0;
-  const n = Math.min(a.length, b.length);
-  while (p < n && a[p] === b[p]) p++;
-  if (o <= p) return o;
-  let s = 0;
-  while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
-  if (o >= a.length - s) return o + (b.length - a.length);
-  return Math.min(o, b.length - s);
-}
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
 const BLOCKS = {

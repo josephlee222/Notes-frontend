@@ -2,14 +2,19 @@
 .lanes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: 8px;
   padding: 4px 8px 8px;
 }
 .lane {
-  border-radius: calc(var(--notes-radius) * 0.75);
-  background: var(--column);
+  min-width: 0;
   padding: 8px;
+  border-radius: 12px;
+  background: var(--column);
+  transition: box-shadow var(--notes-short) linear;
+}
+.lane.drop {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
 }
 .lane h2 {
   display: flex;
@@ -20,35 +25,143 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.lane h2 span {
+.lane h2 .name {
+  min-width: 0;
+}
+.count {
   color: var(--notes-text-muted);
   font-weight: 500;
   font-size: 12px;
 }
 .lane ul {
   list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: 0 0 var(--less, 0);
+  padding: 0 0 var(--room, 0);
   display: grid;
   gap: 6px;
+  align-content: start;
 }
-.lane li {
+.dragging ul {
+  transition: padding-bottom var(--notes-short) var(--notes-ease), margin-bottom var(--notes-short) var(--notes-ease);
+}
+.card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   padding: 7px 10px;
-  border-radius: calc(var(--notes-radius) * 0.5);
+  border-radius: 10px;
   background: var(--notes-paper);
   box-shadow: 0 0 0 1px var(--notes-divider);
   font-size: 13px;
+  outline: none;
+}
+.card[tabindex] {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) {
+  .card[tabindex]:hover {
+    box-shadow: 0 0 0 1px var(--notes-divider), 0 2px 6px rgba(0, 0, 0, 0.12);
+  }
+}
+.card:focus-visible {
+  box-shadow: 0 0 0 2px var(--notes-primary);
+}
+.card .text {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.lane li.new {
-  animation: card-in var(--notes-medium) var(--notes-ease) both;
-}
-.lane li.done {
+.card.done .text {
   color: var(--notes-text-muted);
   text-decoration: line-through;
+}
+.card input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--notes-primary);
+}
+.card time {
+  flex: none;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  line-height: 19px;
+}
+.card time.late {
+  color: var(--notes-error);
+  font-weight: 600;
+}
+.typing > :not(textarea) {
+  display: none;
+}
+textarea {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 2px var(--notes-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+.typing textarea {
+  margin: -7px -10px;
+  width: calc(100% + 20px);
+  flex: none;
+}
+ul:not(:empty) + textarea {
+  margin-top: 6px;
+}
+@media (pointer: coarse) {
+  textarea {
+    font-size: 16px;
+  }
+}
+.add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.add .icon {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) {
+  .add:hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
+}
+.add:focus-visible {
+  outline: 2px solid var(--notes-primary);
 }
 .lane p {
   margin: 2px 4px 4px;
   color: var(--notes-text-muted);
   font-size: 12px;
+}
+.dragging p {
+  visibility: hidden;
 }

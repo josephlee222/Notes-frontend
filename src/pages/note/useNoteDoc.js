@@ -12,7 +12,7 @@ import { t } from '../../i18n';
 //
 // `latest` holds the text as typed (ahead of React state while the rich editor runs lazily) plus
 // bookkeeping: loaded (text is the note's, safe to save), saved, deleted, base (updated_at the
-// edit started from). `liveRef.current`, when set by the live session, hears every local edit.
+// edit started from). `liveRef.current`, when set by the live session, hears every local edit first.
 export function useNoteDoc(id, initial, { toast }) {
   const [note, setNote] = useState(initial);
   const [missing, setMissing] = useState(false);
@@ -180,7 +180,10 @@ export function useNoteDoc(id, initial, { toast }) {
   // `lazy`: the rich editor already shows the text, so the page needn't re-render on every keystroke;
   // it catches up once typing pauses.
   useEffect(() => () => clearTimeout(contentTimer.current), []);
-  const change = (patch, lazy = false) => {
+  // `base`: what the field showed when it was typed in, for live notes (LiveSession.setText). Returns the text it
+  // should show now: the patch, with what someone else wrote just then.
+  const change = (edit, lazy = false, base) => {
+    const patch = liveRef.current?.localEdit(edit, base) || edit;
     if (patch.title !== undefined) setTitle(patch.title);
     // Going from or to empty changes what the page shows (templates, the checklist button): not lazy.
     if (patch.content !== undefined && lazy && content && patch.content) {
@@ -188,9 +191,9 @@ export function useNoteDoc(id, initial, { toast }) {
       contentTimer.current = setTimeout(() => setContent(latest.current.content), 300);
     } else if (patch.content !== undefined) setContent(patch.content);
     Object.assign(latest.current, patch, { saved: false });
-    liveRef.current?.localEdit(patch);
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flush, 500);
+    return patch;
   };
 
   // The rich editor may be ahead of `content` (lazy updates): show what was typed right away.

@@ -9,7 +9,9 @@ const METHOD_WORDS = {
   'notes.get': msg('Opened a note'),
   'notes.create': msg('Created a note'),
   'notes.update': msg('Changed a note'),
+  'notes.updateMany': msg('Organised notes'),
   'labels.list': msg('Listed labels'),
+  'labels.rename': msg('Renamed a label'),
   'storage.get': msg('Read its saved data'),
   'storage.list': msg('Listed its saved data'),
   'storage.set': msg('Saved its data'),
@@ -29,7 +31,7 @@ export const outcomeWord = (o, method) => (o === 'ok' ? '' : method === 'webhook
 
 /** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first.
  *  writes: changes to notes. */
-export function weekSummary(week = [], isWrite = (m) => /^notes\.(create|update)$/.test(m)) {
+export function weekSummary(week = [], isWrite = (m) => /^(notes\.(create|update|updateMany)|labels\.rename)$/.test(m)) {
   const by = new Map();
   const out = { total: 0, writes: 0, problems: 0, methods: [] };
   for (const { method, outcome, count } of week) {
