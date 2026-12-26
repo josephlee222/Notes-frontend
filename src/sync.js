@@ -190,9 +190,11 @@ async function pushNote(n, guard) {
 // Resolves to the note when what was written in it here turns out to be in Trash with it, see onWrittenInTrash.
 async function send(n, guard) {
   if (n.permission === 'view') {
-    // View access: only this person's own settings can change.
+    // View access: only this person's own settings can change. The server takes these as they are, so what this device
+    // didn't change stays out: it may have been changed on another one.
     const payload = toPayload(n);
-    const stored = await Api.patchMine(n.id, Object.fromEntries(PERSONAL.map((k) => [k, payload[k]])));
+    const changed = n.base_settings ? changedSettings(n.base_settings, n) : PERSONAL;
+    const stored = await Api.patchMine(n.id, Object.fromEntries(PERSONAL.filter((k) => changed.includes(k)).map((k) => [k, payload[k]])));
     guard();
     await storeAnswer(n, stored, true);
     return;
