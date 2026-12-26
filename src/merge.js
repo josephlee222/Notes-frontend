@@ -287,6 +287,12 @@ function shift(list, o) {
 /** Where an offset in the old text is in the new one. */
 export const shiftOffset = (a, b, o) => (a == null ? o : shift(edits(a, b), o));
 
+/** Where the change that turned a into b ends in b: the caret goes there when something is taken back. */
+export function changeEnd(a, b) {
+  const [last] = edits(a, b);
+  return b.length - a.length + (last ? last[1] : a.length);
+}
+
 /** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. */
 export function rebase(was, next, now) {
   if (now === was) return next;

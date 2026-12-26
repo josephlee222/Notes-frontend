@@ -87,7 +87,6 @@ import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
 import GrowTextarea from '../components/GrowTextarea';
 import { GROW_SX } from '../components/growSx';
-import ChecklistEditor from '../components/ChecklistEditor';
 import { isChecklist, itemForLine } from '../components/checklist';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
@@ -124,6 +123,10 @@ const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
 const loadRich = () => import('../editor/WysiwygEditor');
 const WysiwygEditor = lazyPart(loadRich);
 if (getPref('editor') === 'rich') loadRich().catch(() => {});
+// So is the checklist editor. It is fetched at once: pressing Checklist while writing draws it within that tap, which is what
+// keeps a phone's keyboard open.
+const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
+ChecklistEditor.preload().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
@@ -224,6 +227,9 @@ export default function Editor() {
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
   const [trouble, setTrouble] = useState(null);
+  // A checklist stays in the text editor: it was asked for there, or it became one while someone writes in it. Going over
+  // to the checklist then would take the text from under the caret; it opens as one the next time.
+  const [textMode, setTextMode] = useState(false);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
   // in a copy (onCopy).
   const carry = useRef(loc.state?.caret || null);
@@ -253,7 +259,7 @@ export default function Editor() {
       el.setSelectionRange(sel[0], sel[1]);
       keep(selRef, sel);
     });
-  }, [rich, richEditor]);
+  }, [rich, richEditor, textMode]);
   const [linkEdit, setLinkEdit] = useState(null);
   const openLink = () => {
     const rd = richEd();
@@ -332,8 +338,8 @@ export default function Editor() {
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
   const [insertOpen, setInsertOpen] = useState(false);
-  const [textMode, setTextMode] = useState(false);
-  // Focus the checklist when it appears because of the Checklist button (not when a note opens).
+  // Focus the checklist when it appears because of the Checklist button (not when a note opens): true, or where in the
+  // text ({ start, end }).
   const [clFocus, setClFocus] = useState(false);
 
   const insert = (before, after = '', placeholder = '') => {
@@ -482,6 +488,7 @@ export default function Editor() {
   };
 
   const applyTemplate = async (t) => {
+    setTextMode(false);
     put({ title: t.title || '', content: t.content || '' });
     await flush();
     const n = await updateNote(id, { tags: t.tags || note.tags || [], color: t.color || note.color || null });
@@ -684,6 +691,21 @@ export default function Editor() {
   };
 
   const checklistNow = !textMode && isChecklist(content);
+  // From the text to the checklist, in one step and with the caret where it was.
+  const openChecklist = (sel) => {
+    flushSync(() => {
+      setClFocus(sel ? { start: sel[0], end: sel[1] } : true);
+      setTextMode(false);
+      doc.catchUp();
+    });
+  };
+  // And back.
+  const leaveChecklist = () => {
+    const sel = listRef.current?.selection();
+    if (sel) carry.current = [sel.start, sel.end];
+    doc.catchUp();
+    setTextMode(true);
+  };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -863,14 +885,12 @@ export default function Editor() {
       disabled: inTable,
       icon: <CheckBoxOutlined />,
       run: () => {
-        if (!latest.current.content.trim()) {
-          setClFocus(true);
-          setTextMode(false);
-          change({ content: '- [ ] ' });
-        } else if (textMode && isChecklist(latest.current.content)) {
-          setClFocus(true);
-          setTextMode(false);
-        } else linePrefix('- [ ] ');
+        const el = textRef.current;
+        const left = el && [el.selectionStart, el.selectionEnd].map((at) => latest.current.content.length - at); // to the end
+        if (!latest.current.content.trim()) change({ content: '- [ ] ' });
+        else if (!textMode || !isChecklist(latest.current.content)) linePrefix('- [ ] ');
+        const now = latest.current.content;
+        if (isChecklist(now)) openChecklist(richEd()?.selection() || left?.map((n) => now.length - n));
       },
     },
     { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
@@ -907,6 +927,8 @@ export default function Editor() {
     setLockWarning(null);
     setConfirmDelete(false);
   };
+  // Until an editor's code arrives (a moment, the first time), the note shows formatted.
+  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>;
   const hint = online ? null : t('Needs internet');
   const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
@@ -1038,7 +1060,7 @@ export default function Editor() {
               tools={tools}
               rich={rich}
               checklistMode={checklistMode}
-              onTextMode={() => setTextMode(true)}
+              onTextMode={leaveChecklist}
               onInsert={() => setInsertOpen(true)}
               suggest={suggest}
               suggestions={suggestions}
@@ -1178,7 +1200,7 @@ export default function Editor() {
                 onKeyDown={(e) => {
                   if (isEnter(e)) {
                     e.preventDefault(); // titles are one line: Enter moves on to the note
-                    (richEd() || textRef.current || document.querySelector('[data-checklist] textarea'))?.focus();
+                    (richEd() || textRef.current || listRef.current)?.focus();
                   }
                 }}
                 sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
@@ -1190,18 +1212,34 @@ export default function Editor() {
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               <ErrorBoundary resetKey={`${rich}|${checklistMode}`} fallback={(failed) => <Trouble {...failed}>{asSource}</Trouble>}>
               {checklistMode ? (
-                <ChecklistEditor ref={listRef} content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <Suspense fallback={waiting}>
+                  <ChecklistEditor
+                    ref={listRef}
+                    content={content}
+                    onChange={(c) => change({ content: c }, true)}
+                    readOnly={readOnly}
+                    autoFocus={clFocus || !!loc.state?.isNew}
+                    focusItem={focusItem}
+                    cursors={contentCursors}
+                    onCursor={(sel) => liveRef.current?.setCursor({ field: 'content', ...sel })}
+                    live={liveRef}
+                    onLeave={() => {
+                      carry.current = [0, 0];
+                      change({ content: '' });
+                      setTextMode(true);
+                    }}
+                    onNote={openWiki}
+                    textNow={() => latest.current.content}
+                    paper={tint || theme.palette.background.paper}
+                  />
+                </Suspense>
               ) : rich ? (
-                <Suspense
-                  fallback={
-                    // Until the editor's code arrives (a moment, the first time), the note shows formatted.
-                    <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>
-                  }
-                >
+                <Suspense fallback={waiting}>
                   <WysiwygEditor
                     ref={richRef}
                     value={content}
                     onChange={(md) => {
+                      if (!textMode) setTextMode(true);
                       if (md.length > RICH_MAX) carry.current = richEd()?.selection(); // the Markdown field takes over
                       change({ content: md }, true);
                     }}
@@ -1225,6 +1263,7 @@ export default function Editor() {
                 placeholder={t('Write in Markdown…')}
                 value={content}
                 onChange={(e) => {
+                  if (!textMode) setTextMode(true);
                   change({ content: e.target.value });
                   updateSuggest(e.target.value, e.target.selectionStart);
                 }}

@@ -6,5 +6,6 @@ export * from './hooks';
 export { useMotionNav, SPLIT_QUERY } from './navigation';
 export { default as Expand } from './Expand';
 export { default as Morph } from './Morph';
+export { Flip, flipRows } from './flip';
 export { expandSx } from './expandSx';
 export { foldProps, showRow, toggleFold, useRowMotion } from './fold';

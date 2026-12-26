@@ -19,7 +19,7 @@ export function loadYjs() {
 }
 import { api } from './api';
 import { b64, unb64 } from './base64';
-import { edits, mergeNote, sameText } from './merge';
+import { changeEnd, edits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
@@ -190,8 +190,7 @@ export class LiveSession {
     if (!(redo ? this.history.redo() : this.history.undo())) return null;
     const now = this.text;
     const field = now.content === was.content ? 'title' : 'content';
-    const [last] = edits(was[field], now[field]);
-    const at = now[field].length - was[field].length + (last ? last[1] : was[field].length);
+    const at = changeEnd(was[field], now[field]);
     return { ...now, sel: { field, start: at, end: at } };
   }
 

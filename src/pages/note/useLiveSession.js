@@ -132,6 +132,8 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         }
         return true;
       },
+      /** What undo can do now, { undo, redo }, or null while the field's own history is the one to use. */
+      history: () => (s.joined && !s.stopped && !s.readOnly ? { undo: s.history.canUndo(), redo: s.history.canRedo() } : null),
     };
     s.start();
     const onSel = () => {

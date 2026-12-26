@@ -8,7 +8,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Image upload by button, paste or drag and drop. Viewed images are cached for offline use.
 - Sign in and sign up, profile and password change, light/dark/system theme.
 - Labels (case-insensitive, nestable with "/", e.g. Work/Projects), with filters and an "Edit labels" screen in the side menu. Pins, colours and labels without notes are kept in the account (`src/labels.js`). Renaming, moving, merging and deleting a label can be undone, and takes public notebooks and AI apps limited to it along (`src/labelChanges.js`, `src/labelMoves.js`); what would show notes to more people is asked first. Folders from older versions are migrated to labels automatically.
-- Tappable Markdown checklists in preview.
+- Checklists: a note that holds only `- [ ]` items opens as a list to tick, with sub-items, dates, moving by hand or keyboard, and undo. It stays plain Markdown (`src/components/ChecklistEditor.jsx`, what can be done to a list in `src/components/checklist/model.js`). In other notes the boxes can be ticked too.
 - Trash with restore and delete forever (works offline, syncs later).
 - Version history with restore.
 - A part that can't be drawn or downloaded shows a message in its place and can be tried again; the rest of the app keeps working (`src/components/ErrorBoundary.jsx`, `src/lazyPart.jsx`).

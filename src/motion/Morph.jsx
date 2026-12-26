@@ -1,17 +1,10 @@
 import { Component, createRef } from 'react';
 import { Box } from '@mui/material';
-import { canAnimate } from './transitions';
+import { canAnimate, scrollerOf } from './transitions';
 import { EASE, TIMING } from './tokens';
 
 // Engines with scroll anchoring keep the text in place when something above the screen changes height.
 const anchors = () => typeof CSS !== 'undefined' && CSS.supports?.('overflow-anchor', 'auto');
-
-const scrollerOf = (el) => {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
-  }
-  return document.scrollingElement;
-};
 
 /**
  * A box that glides from its old size to its new one whenever `on` changes, instead of jumping: its height,

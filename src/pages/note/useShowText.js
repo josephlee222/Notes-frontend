@@ -16,15 +16,16 @@ export function plainCaret({ titleRef, textRef, listRef }) {
 /**
  * How a text that wasn't typed here reaches the open editor. useNoteDoc's show() calls `showRef.current(before, next,
  * sel)` just before React draws the new text, and what it returns just after. The rich editor takes the text here and
- * keeps the caret itself; in the plain fields (see plainCaret) it is put back by the function returned. sel: where the
- * caret goes, when the caller knows ({ field, start, end } from live editing); otherwise it stays with the text it
- * was in.
+ * keeps the caret itself. A checklist takes it here too; its caret, and the one in the plain fields (see plainCaret), is
+ * put back by the function returned. sel: where the caret goes, when the caller knows ({ field, start, end } from live
+ * editing); otherwise it stays with the text it was in.
  */
 export function useShowText(showRef, { titleRef, textRef, listRef, richEd }) {
   const before = useCallback(
     (was, next, sel) => {
       if (next.content !== undefined) richEd()?.setMarkdown(next.content);
       const now = plainCaret({ titleRef, textRef, listRef });
+      if (next.content !== undefined) listRef.current?.setMarkdown(next.content);
       const text = now && next[now.field];
       if (!now || text === undefined || text === was[now.field] || (sel && sel.field !== now.field)) return undefined;
       const [start, end] = sel ? [sel.start, sel.end] : [now.start, now.end].map((o) => shiftOffset(was[now.field], text, o));
