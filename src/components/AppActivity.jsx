@@ -13,13 +13,14 @@ const took = (ms) => (ms == null ? '' : ` · ${ms < 1000 ? `${Math.round(ms)} ms
 function Row({ row, byId }) {
   const navigate = useNavigate();
   const only = row.note_ids.length === 1 && byId.get(row.note_ids[0]);
+  const names = activityNotes(row, byId);
   return (
     <ListItem sx={{ px: 3, gap: 1 }}>
       <ListItemText
         primary={activityTitle(row)}
         secondary={
           <>
-            {[activityNotes(row, byId), activityReason(row)].filter(Boolean).map((line) => (
+            {[names, activityReason(row)].filter(Boolean).map((line) => (
               <Box key={line} component="span" sx={{ display: 'block', color: 'text.primary' }}>
                 {line}
               </Box>
@@ -30,7 +31,7 @@ function Row({ row, byId }) {
         slotProps={{ primary: { sx: { color: row.outcome === 'ok' ? 'text.primary' : 'text.secondary' } }, secondary: { sx: { overflowWrap: 'anywhere' } } }}
       />
       {only && (
-        <Button size="small" onClick={() => navigate(`/note/${only.id}`)}>
+        <Button size="small" aria-label={t('Open {name}', { name: names })} onClick={() => navigate(`/note/${only.id}`)} sx={{ flexShrink: 0 }}>
           {t('Open')}
         </Button>
       )}
