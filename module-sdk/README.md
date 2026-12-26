@@ -85,8 +85,9 @@ If the text changed meanwhile, `block.update` rejects with `conflict`, and `onCo
 milliseconds later. Make the change again on that text rather than drop it: someone may be typing in the same block all the
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
-without hearing of it: when they left the note, the app then gives the block that text; when the block was deleted, or
-without `code`, it gives them their words back in a message. The Kanban example does both, in `changes.js` and `block.js`.
+without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
+when the block was deleted, or without `code`, it gives them their words back in a message. The Kanban example does both,
+in `changes.js` and `block.js`.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
