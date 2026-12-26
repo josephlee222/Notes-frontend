@@ -420,8 +420,12 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       goPastSelected();
       const inCell = !slice.openStart && tableAt(editor.state);
       const tr = inCell ? insertAtTable(editor.state, slice.content.content) : editor.state.tr.replaceSelection(slice);
-      // An upload ends on a card; leave the caret on a fresh line after it so typing carries on.
-      if (block && !isInTable(tr)) lineAfter(tr, tr.selection.head, editor.view);
+      // An upload ends on a card; leave the caret on a fresh line after it so typing carries on. (With text below it, the
+      // caret is at the start of that.)
+      const { $head } = tr.selection;
+      const start = $head.depth ? $head.before(1) : 0;
+      const isBelow = start > 0 && Selection.near(tr.doc.resolve(start)).head === $head.pos;
+      if (block && !isInTable(tr)) lineAfter(tr, isBelow ? start - 1 : $head.pos, editor.view);
       editor.view.dispatch(focus ? tr.scrollIntoView() : tr);
       if (focus) editor.view.focus();
     },

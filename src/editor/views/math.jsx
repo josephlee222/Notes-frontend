@@ -3,6 +3,7 @@ import { NodeViewWrapper } from '@tiptap/react';
 import { Box } from '@mui/material';
 import SourceDialog from './SourceDialog';
 import { useNoteView } from './context';
+import { leaveSelected } from '../plugins/closedBlocks';
 import { loadKatex, loadedKatex } from '../../modules/math/katex';
 import { useContentModules } from '../../modules/content';
 import { t } from '../../i18n';
@@ -41,6 +42,10 @@ function MathView({ node, updateAttributes, deleteNode, selected, editor, block 
   const [editing, setEditing] = useState(false);
   const editable = !readOnly && editor.isEditable;
   const latex = node.attrs.latex;
+  const close = () => {
+    setEditing(false);
+    editor.view.dispatch(leaveSelected(editor.state.tr, editor.view));
+  };
   return (
     <NodeViewWrapper
       as={block ? 'div' : 'span'}
@@ -57,12 +62,14 @@ function MathView({ node, updateAttributes, deleteNode, selected, editor, block 
           title={block ? t('Edit maths block') : t('Edit maths')}
           label="LaTeX"
           value={latex}
-          onClose={() => setEditing(false)}
+          onClose={close}
           onSave={(v) => {
-            setEditing(false);
             const next = block ? v.trim() : v.replace(/\n/g, ' ').trim();
-            if (next) updateAttributes({ latex: next });
-            else {
+            if (next) {
+              updateAttributes({ latex: next });
+              close();
+            } else {
+              setEditing(false);
               deleteNode();
               editor.commands.focus();
             }

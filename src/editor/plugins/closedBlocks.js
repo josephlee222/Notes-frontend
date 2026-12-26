@@ -63,6 +63,14 @@ function besideBlock(tr, pos, node, view, dir = 1) {
   return newLine(tr, at).setMeta('addToHistory', false);
 }
 
+/** Takes the caret off a selected piece, to go on after it: the next letter typed would take its place. */
+export function leaveSelected(tr, view) {
+  const { node, from, to } = tr.selection;
+  if (node?.isInline) caretAt(tr, to);
+  else if (node) besideBlock(tr, from, node, view);
+  return tr;
+}
+
 // Selects a block: a card or a picture in its line, anything else as a whole (for a table that is all its cells).
 function select(tr, pos, node) {
   return tr.setSelection(NodeSelection.create(tr.doc, isMediaLine(node) ? pos + 1 : pos)).scrollIntoView();
