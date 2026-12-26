@@ -48,5 +48,7 @@ export async function reconcile(n, theirs) {
   if (theirs.encrypted && !mineLocked && !wasLocked && !(others && getDek())) return { ...settings, unsent: { base, text: textOf(n) } };
   if (!from || !mine || !others || (lock && !getDek())) return null;
   const both = mergeNote(from, others, mine);
+  // Words that go into a note in Trash get their full time there: the server can only see from this that there are any.
+  if (theirs.deleted && !sameText(both, others)) settings.edited_at = new Date().toISOString();
   return { ...settings, ...(lock ? await sealed(both) : readable(both)) };
 }

@@ -241,7 +241,10 @@ async function send(n, guard) {
     return;
   }
   await storeAnswer(n, stored || n, withText);
-  return stored?.deleted && !n.deleted && withText && textEdited(n) ? stored : undefined;
+  // Words that go into a note in Trash give it the same deleted_at and edited_at. When their first answer got lost and
+  // the note was put there with them, its deleted_at is later: then there is nothing to tell.
+  const wentIn = stored?.deleted && !n.deleted && withText && textEdited(n) && stored.deleted_at === stored.edited_at;
+  return wentIn ? stored : undefined;
 }
 
 // ---- Many notes at once ----

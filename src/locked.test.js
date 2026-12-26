@@ -333,6 +333,19 @@ describe('a locked note edited on two devices', () => {
     expect(onServer()).toMatchObject({ locked: false, content: START.replace('bottom', 'bottom B') });
   });
 
+  it('counts as written in now when the words go in while it is in Trash, also if they are older than its last edit', async () => {
+    await b.edit(editB);
+    await later();
+    await a.edit(editA);
+    await a.change({ deleted: true });
+    await a.sync();
+    const { edited_at } = onServer();
+    await b.sync();
+    expect(await b.read()).toBe(both);
+    expect(onServer().deleted).toBe(true);
+    expect(onServer().edited_at > edited_at).toBe(true);
+  });
+
   it('settings changed on one and text on the other both stay', async () => {
     await b.edit(editB);
     await a.change({ color: 'red' });

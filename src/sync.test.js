@@ -361,6 +361,9 @@ describe('a note whose text a live session sends', () => {
 });
 
 describe('a note that was put in Trash on another device', () => {
+  // As the server has it: words that go in while it is there move both times to now.
+  const inTrash = (wentIn) => ({ deleted: true, deleted_at: '2026-12-12T09:00:00Z', edited_at: wentIn ? '2026-12-12T09:00:00Z' : '2026-12-12T00:00:00Z' });
+
   it('says so when words written here went into it, and only then', async () => {
     const told = vi.fn();
     const stop = onWrittenInTrash(told);
@@ -368,8 +371,10 @@ describe('a note that was put in Trash on another device', () => {
     store.set('locked', note('locked', { title: '', content: '', base_title: undefined, base_content: undefined, base_encrypted: 'E1', encrypted: 'E2' }));
     store.set('pinned', note('pinned', { pinned: true }));
     store.set('binned', note('binned', { content: 'text and more', deleted: true })); // put there here
+    store.set('read', note('read', { content: 'text and more' })); // sent before without an answer, then put there with it
+    store.set('sealed', note('sealed', { title: '', content: '', encrypted: 'E1' })); // only locked here
     store.set('b', note('b', { content: 'text and more' }));
-    put.mockImplementation(async (p) => ({ ...p, permission: 'owner', deleted: p.id !== 'b' }));
+    put.mockImplementation(async (p) => ({ ...p, permission: 'owner', ...(p.id !== 'b' && inTrash(!['read', 'sealed'].includes(p.id))) }));
     await sync();
     expect(told.mock.calls.map(([notes]) => notes.map((n) => n.id))).toEqual([['a', 'locked']]);
     expect(store.get('a')).toMatchObject({ content: 'text and two new pages', deleted: true, dirty: false });
@@ -385,7 +390,7 @@ describe('a note that was put in Trash on another device', () => {
     store.set('b', note('b', { content: 'text and more' }));
     put.mockImplementation(async (p) => {
       if (p.id === 'b') throw new ApiError('gone', 0);
-      return { ...p, permission: 'owner', deleted: true };
+      return { ...p, permission: 'owner', ...inTrash(true) };
     });
     await sync();
     expect(told).toHaveBeenCalledTimes(1);
