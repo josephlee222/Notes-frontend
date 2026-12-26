@@ -33,12 +33,19 @@ function lastOnScreen(root) {
 /**
  * How many of `total` items to render: `initial` at first, then `step` more whenever the browser is
  * idle, until all are in. Coming back to a history entry starts from how far down it was. `atLeast`
- * (an index) is always included. Put `ref` on an element around the grids.
+ * (an index) is always included. Many items that come at once later on (Undo, a search that is cleared) get
+ * in the same way. Put `ref` on an element around the grids.
  */
 export function useProgressiveCount(total, { initial = 40, step = 60, atLeast = -1 } = {}) {
   const [key] = useState(historyKey);
   const ref = useRef(null);
   const [count, setCount] = useState(() => Math.max(initial, (shownAt.get(key) ?? -1) + 1 + step));
+  const [last, setLast] = useState({ total });
+  if (last.total !== total) {
+    const entry = historyKey();
+    setLast({ total, entry });
+    if (entry === last.entry && total - last.total > step) setCount(Math.max(initial, last.total));
+  }
   const shown = Math.min(total, Math.max(count, atLeast + 1));
   useEffect(() => {
     if (shown >= total) return;

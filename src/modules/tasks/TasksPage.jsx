@@ -32,13 +32,15 @@ import { useProgressiveCount } from '../../components/masonryLayout';
 import { DUR, EASE, chevronTransition, transition, useMotionNav } from '../../motion';
 import { useShell } from '../../components/shell';
 import { noteColor } from '../../notes';
+import { byEdited } from '../../noteFields';
 import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
 import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle, todayKey } from '../../tasks';
 import InlineMarkdown from '../../components/InlineMarkdown';
-import { collectLabels, hasLabel } from '../../notes';
+import { hasLabel, labelKey } from '../../notes';
+import { flatten, HIDDEN, setLabelList, useLabelList, useLabelTree } from '../../labels';
 import Page from '../../components/Page';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
@@ -225,22 +227,14 @@ export default function Tasks() {
   const inputRef = useRef(null);
   const [renaming, setRenaming] = useState(null); // { task, value }
   const [filterEl, setFilterEl] = useState(null);
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('notes.tasks.hiddenLabels') || '[]');
-    } catch {
-      return [];
-    }
-  });
-  const toggleHidden = (name) => {
-    const next = hidden.some((h) => h.toLowerCase() === name.toLowerCase()) ? hidden.filter((h) => h.toLowerCase() !== name.toLowerCase()) : [...hidden, name];
-    setHidden(next);
-    localStorage.setItem('notes.tasks.hiddenLabels', JSON.stringify(next));
-  };
+  const hidden = useLabelList(HIDDEN);
+  const isHidden = (label) => hidden.some((h) => labelKey(h) === labelKey(label));
+  const toggleHidden = (label) => setLabelList(HIDDEN, isHidden(label) ? hidden.filter((h) => labelKey(h) !== labelKey(label)) : [...hidden, label]);
   const noteTitle = useMemo(() => tasksNoteTitle(notes), [notes]); // the note quick add writes to
-  const labels = useMemo(() => collectLabels((notes || []).filter((n) => !n.archived)).tags, [notes]);
+  const listed = useMemo(() => (notes || []).filter((n) => !n.archived), [notes]);
+  const labels = flatten(useLabelTree(listed).roots);
 
-  const tasks = useMemo(() => collectTasks((notes || []).filter((n) => !n.archived && !hidden.some((h) => hasLabel(n, h)))), [notes, hidden]);
+  const tasks = useMemo(() => collectTasks(listed.filter((n) => !hidden.some((h) => hasLabel(n, h)))), [listed, hidden]);
   const open = tasks.filter((t) => !t.done || leaving[t.key]);
   const done = tasks.filter((t) => t.done && !leaving[t.key]);
   const days = groupDays();
@@ -337,15 +331,12 @@ export default function Tasks() {
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
           {t('Leave out notes with these labels, such as shopping or packing lists.')}
         </Typography>
-        {labels.map((l) => {
-          const off = hidden.some((h) => h.toLowerCase() === l.name.toLowerCase());
-          return (
-            <MenuItem key={l.name} onClick={() => toggleHidden(l.name)} sx={{ pl: 2 + l.depth * 2 }}>
-              <Checkbox size="small" checked={off} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} tabIndex={-1} />
-              <ListItemText primary={l.leaf} />
-            </MenuItem>
-          );
-        })}
+        {labels.map((l) => (
+          <MenuItem key={l.key} onClick={() => toggleHidden(l.path)} sx={{ pl: 2 + l.depth * 2 }}>
+            <Checkbox size="small" checked={isHidden(l.path)} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} tabIndex={-1} />
+            <ListItemText primary={l.leaf} />
+          </MenuItem>
+        ))}
       </Menu>
       <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Paper
@@ -433,7 +424,7 @@ export default function Tasks() {
             <Collapse in={showDone} unmountOnExit>
               {done
                 .slice()
-                .sort((a, b) => (b.note.updated_at || '').localeCompare(a.note.updated_at || ''))
+                .sort((a, b) => byEdited(a.note, b.note))
                 .slice(0, 200)
                 .map((t) => (
                   <TaskRow key={t.key} task={t} {...handlers} />

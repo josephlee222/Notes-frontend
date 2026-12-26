@@ -1,9 +1,10 @@
 // Custom modules (phase 4): what the app knows about them comes from the server, in `user.modules`
 // entries that carry a `custom` object (name, version, base URL, entry, icon, permissions, slots,
 // network, and `granted`: what this person agreed to). This file is part of the start-up code (the
-// rail and menu list custom pages), so it stays small: no MUI, no page code.
+// rail and menu list custom pages), so it stays small: no MUI, no page code (what a module asks for, in words, is in
+// words.js).
 import { createElement } from 'react';
-import { aside, msg, t } from '../../i18n';
+import { aside } from '../../i18n';
 
 /** Installed custom modules that are on for this person, with their info. */
 export const customModules = (user) => (user?.modules || []).filter((m) => m.custom && m.enabled);
@@ -109,45 +110,3 @@ export function customNav(user, Fallback) {
       custom: true,
     }));
 }
-
-// What a custom module may ask for, in plain words: short (chips) and long (the consent screen).
-export const PERMISSION_WORDS = {
-  __proto__: null,
-  'notes.read': { short: msg('Read notes'), long: msg('See your notes and the notes shared with you, except locked ones') },
-  'notes.write': { short: msg('Change notes'), long: msg('Create notes, and change their text, labels, colour, pins and reminders or archive them. Text changes are kept in History') },
-  'labels.read': { short: msg('See labels'), long: msg('See the names of your labels') },
-  storage: { short: msg('Keep its own data'), long: msg('Keep its own settings and data on this server') },
-  events: { short: msg('Know when notes change'), long: msg('Be told which notes are created, changed or deleted while it is open') },
-};
-/** webhooks:<ids|note>:<host>: what goes to the module's own server, and where (hook_permission in the backend). */
-function webhookWords(p) {
-  const [, what, host] = /^webhooks:(ids|note):(.+)$/.exec(p) || [];
-  if (!host) return null;
-  return what === 'note'
-    ? {
-        short: t('Send notes to {host}', { host }),
-        long: t('Send your notes and the notes shared with you to {host} whenever they change, also while the app is closed. Locked notes go without their title and text', { host }),
-      }
-    : {
-        short: t('Tell {host} about changes', { host }),
-        long: t('Tell {host} which notes are created, changed or deleted, also while the app is closed. Not what they say', { host }),
-      };
-}
-function words(p) {
-  const known = PERMISSION_WORDS[p];
-  if (known) return { short: t(known.short), long: t(known.long) };
-  return webhookWords(p) || { short: p, long: p };
-}
-export const permissionShort = (p) => words(p).short;
-export const permissionLong = (p) => words(p).long;
-
-export const SLOT_WORDS = {
-  __proto__: null,
-  page: (s) => (s.title ? t('A page ({title})', { title: s.title }) : t('A page')),
-  settings: () => t('A Settings panel'),
-  panel: (s) => t('A note side panel ({title})', { title: s.title }),
-  codeblock: (s) => t('“{language}” code blocks', { language: s.language }),
-  note_action: (s) => t('Note menu: {title}', { title: s.title }),
-  command: (s) => t('Command: {title}', { title: s.title }),
-};
-export const slotText = (s) => SLOT_WORDS[s.type]?.(s) || s.type;

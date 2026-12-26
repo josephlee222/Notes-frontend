@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Divider, IconButton, InputBase, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -15,21 +15,24 @@ import { useNotes } from '../hooks';
 import { labelKey } from '../notes';
 import {
   ancestorsOf,
-  buildLabelTree,
   COLOR_NAMES,
   flatten,
-  getOpenLabels,
-  getRecentLabels,
+  getLabelList,
   isPinned,
   LABEL_COLORS,
   noteLabelOpened,
-  saveOpenLabels,
+  OPEN,
+  RECENT,
   setLabelColor,
+  setLabelList,
   sortNodes,
   togglePin,
+  useLabelList,
   useLabelPrefs,
+  useLabelTree,
 } from '../labels';
-import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { keyBefore, useLabelNow } from '../labelNow';
+import { chevronTransition, foldProps, toggleFold, useRowMotion } from '../motion';
 import { num, t, tn } from '../i18n';
 import { isEscape } from '../keys';
 
@@ -46,8 +49,8 @@ export function ColorDot({ color, size = 10, className }) {
 // Pin and colour, from a long-press or right-click on a label, and in Edit labels.
 export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
   const prefs = useLabelPrefs();
-  const pinned = path && isPinned(path, prefs);
-  const current = path ? prefs.colors?.[labelKey(path)] : null;
+  const pinned = path && isPinned(path, prefs.pinned);
+  const current = path ? prefs.colors[labelKey(path)] : null;
   return (
     <Menu anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? t('Options for {label}', { label: path.split('/').join(' › ') }) : undefined } }}>
       {!colorsOnly && (
@@ -226,10 +229,10 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
   const notes = useNotes();
   const loc = useLocation();
   const prefs = useLabelPrefs();
-  const sort = prefs.sort || 'az';
-  const tree = useMemo(() => buildLabelTree(notes), [notes]);
-  const active = labelKey(new URLSearchParams(loc.search).get('tag') || '');
-  const [openSet, setOpenSet] = useState(getOpenLabels);
+  const { sort } = prefs;
+  const tree = useLabelTree(notes);
+  const active = labelKey(useLabelNow(new URLSearchParams(loc.search).get('tag')));
+  const openSet = new Set(useLabelList(OPEN));
   const [q, setQ] = useState('');
   const [showAll, setShowAll] = useState(() => localStorage.getItem('notes.drawer.allLabels') === '1');
   const [menu, setMenu] = useState(null);
@@ -246,17 +249,18 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
   const forced = new Set(ancestorsOf(active));
   const isOpen = (n) => openSet.has(n.key) || forced.has(n.key);
   const toggle = (n) => {
-    const next = new Set(openSet);
-    if (isOpen(n)) {
-      next.delete(n.key);
-      // Closing the branch that holds the open label would hide it, so it stays open.
-      if (forced.has(n.key)) return;
-    } else next.add(n.key);
-    toggleFold(n.key, next.has(n.key), () => setOpenSet(next));
-    saveOpenLabels(next);
+    const opening = !isOpen(n);
+    // Closing the branch that holds the open label would hide it, so it stays open.
+    if (forced.has(n.key)) return;
+    toggleFold(n.key, opening, () => {
+      const others = getLabelList(OPEN).filter((k) => k !== n.key);
+      setLabelList(OPEN, opening ? [...others, n.key] : others);
+    });
   };
+  const list = useRef(null);
+  useRowMotion(list, keyBefore);
   // In the list only a label's own colour shows; chips on cards also take a parent's colour.
-  const colorFor = (n) => LABEL_COLORS[prefs.colors?.[n.key]] || null;
+  const colorFor = (n) => LABEL_COLORS[prefs.colors[n.key]] || null;
   const openMenu = (el, path) => setMenu({ el, path });
 
   // Fit whole top-level labels to the screen height. The one holding the open label and the
@@ -264,7 +268,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
   const roots = sortNodes(tree.roots, sort);
   const rowsOf = (r) => flatten([r], sort, isOpen).length;
   const budget = Math.max(5, Math.floor((height - reserve) / ROW));
-  const must = new Set([active, ...getRecentLabels().slice(0, 3)].filter(Boolean).map((k) => k.split('/')[0]));
+  const must = new Set([active, ...getLabelList(RECENT).slice(0, 3)].filter(Boolean).map((k) => k.split('/')[0]));
   let used = roots.filter((r) => must.has(r.key)).reduce((a, r) => a + rowsOf(r), 0);
   const keep = new Set(must);
   for (const r of roots) {
@@ -277,7 +281,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
   const collapsible = hidden > 1;
   const shownRoots = collapsible && !showAll ? roots.filter((r) => keep.has(r.key)) : roots;
 
-  const pinned = (prefs.pinned || []).map((p) => tree.byKey.get(labelKey(p))).filter(Boolean);
+  const pinned = prefs.pinned.map((p) => tree.byKey.get(labelKey(p))).filter(Boolean);
   const query = q.trim().toLowerCase();
   const matches = query ? flatten(tree.roots, sort).filter((n) => n.path.toLowerCase().includes(query) || n.path.split('/').join(' › ').toLowerCase().includes(query)) : [];
 
@@ -343,7 +347,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
         )
       ) : (
         <>
-          {flatten(shownRoots, sort, isOpen).map((n) => row(n, { inTree: true }))}
+          <div ref={list}>{flatten(shownRoots, sort, isOpen).map((n) => row(n, { inTree: true }))}</div>
           {collapsible && (
             <ListItemButton
               sx={{ minHeight: ROW, pl: 0.5, color: 'primary.dark' }}

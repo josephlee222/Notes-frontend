@@ -7,12 +7,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { useAuth } from '../AuthContext';
 import LabelsSection from './LabelsSection';
-import EditLabelsDialog from './EditLabelsDialog';
 import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transition } from '../motion';
 import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 import { usePresence } from './usePresence';
+import { lazyDialog } from '../lazyDialog';
 import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
 import { t, tn } from '../i18n';
+// Fetched when first opened.
+const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 
 export const RAIL_WIDTH = 80;
 export const PANEL_WIDTH = 300;

@@ -15,6 +15,7 @@ import {
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
 import { t, tn } from './i18n';
+import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
 import { ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
@@ -26,6 +27,7 @@ import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
 import { lazyPart } from './lazyPart';
+import { lazyDialog } from './lazyDialog';
 import ErrorBoundary, { PageBoundary, Trouble } from './components/ErrorBoundary';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
@@ -54,20 +56,22 @@ const SharedNote = lazyPart(() => import('./pages/SharedNote'));
 const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
 const EditorLab = lazyPart(() => import('./pages/EditorLab'));
+const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 import { checkLocalReminders, keepPush } from './push';
-import { pullLabelPrefs } from './labels';
-import { listNotes } from './notes';
+import { sendLabelChanges, syncLabelPrefs } from './labels';
+import { useLabelAddress } from './labelNow';
+import { FROM_TRASH, listNotes, updateNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
-import ShortcutsDialog from './components/ShortcutsDialog';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { createNote } from './notes';
-import { subscribeSync, sync } from './sync';
+import { onWrittenInTrash, subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
+import Toast from './components/Toast';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
@@ -165,6 +169,7 @@ function Shell({ themePref, setThemePref }) {
   const { user, logout, signingOut } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
+  useLabelAddress();
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
   const medium = useMediaQuery('(min-width:600px)');
   const wide = useMediaQuery(SPLIT_QUERY);
@@ -235,19 +240,38 @@ function Shell({ themePref, setThemePref }) {
   useEffect(() => {
     if (!uid) return;
     // Make sure the notes on this device are this account's before showing or syncing them.
-    claimDevice(uid).then(restoreDrafts).then(() => sync(), () => sync());
+    const claimed = claimDevice(uid);
+    claimed.then(restoreDrafts).then(() => sync(), () => sync());
+    claimed.then(syncLabelPrefs, syncLabelPrefs);
     // Ask the browser not to clear the notes when the device runs low on space. (Firefox asks the person: not there.)
     if (navigator.storage?.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
     let lastStatus = null;
     const unsubSync = subscribeSync((st) => {
-      if (st.status === 'synced' && lastStatus !== 'synced') migrateFolders().catch(() => {});
+      if (st.status === 'synced' && lastStatus !== 'synced') {
+        migrateFolders().catch(() => {});
+        sendLabelChanges();
+      }
       lastStatus = st.status;
+    });
+    const unsubTrash = onWrittenInTrash((notes) => {
+      const list = notes.filter((n) => window.location.pathname !== `/note/${n.id}`); // (an open one says so itself)
+      if (!list.length) return;
+      const [{ title, encrypted }] = list;
+      setMsg({
+        text:
+          list.length > 1
+            ? t('You wrote in {n} notes that are in Trash', { n: list.length })
+            : t('You wrote in "{title}", but that note is in Trash', { title: encrypted ? t('Locked note') : shorten(title, 40) || t('Untitled') }),
+        action: { label: t('Restore'), onClick: () => updateNotes(list.map((n) => n.id), FROM_TRASH), stays: 10000 },
+        key: Date.now(),
+      });
     });
     migrateFolders().catch(() => {});
     // Coming back syncs. Leaving stores and sends what was just typed: the page may not get another chance.
     const onFocus = async () => {
       if (document.visibilityState === 'visible') {
         sync();
+        syncLabelPrefs();
         return;
       }
       await saveNow();
@@ -257,9 +281,9 @@ function Shell({ themePref, setThemePref }) {
     window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', onFocus);
     const iv = setInterval(sync, 60000);
-    pullLabelPrefs();
     return () => {
       unsubSync();
+      unsubTrash();
       window.removeEventListener('online', sync);
       window.removeEventListener('pagehide', saveNow);
       document.removeEventListener('visibilitychange', onFocus);
@@ -336,7 +360,7 @@ function Shell({ themePref, setThemePref }) {
   const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
-    () => ({ openDrawer: () => setDrawer(true), toast: (m, action) => setMsg({ text: m, action, key: Date.now() }), rail, logout: () => logoutRef.current() }),
+    () => ({ openDrawer: () => setDrawer(true), toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }), rail, logout: () => logoutRef.current() }),
     [rail, logoutRef],
   );
 
@@ -437,29 +461,9 @@ function Shell({ themePref, setThemePref }) {
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
-      <Snackbar
-        key={msg?.key}
-        open={!!msg}
-        // On wide screens with a note open, messages about the note show under the editor, not the list.
-        anchorOrigin={split ? { vertical: 'bottom', horizontal: 'right' } : undefined}
-        autoHideDuration={msg?.action ? 5000 : 3500}
-        onClose={(_, reason) => reason !== 'clickaway' && setMsg(null)}
-        message={msg?.text}
-        action={
-          msg?.action && (
-            <Button
-              color="primary"
-              onClick={() => {
-                msg.action.onClick();
-                setMsg(null);
-              }}
-            >
-              {msg.action.label}
-            </Button>
-          )
-        }
-        sx={{ bottom: { xs: 96 } }}
-      />
+      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
+          already stays where it is.) */}
+      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}

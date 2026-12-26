@@ -1,8 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
-  Autocomplete,
-  Chip,
   Box,
   Button,
   Dialog,
@@ -12,7 +10,6 @@ import {
   IconButton,
   InputAdornment,
   List,
-  ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
@@ -28,61 +25,17 @@ import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
 import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import AddRounded from '@mui/icons-material/AddRounded';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import { useNavigate } from 'react-router-dom';
 import { Api } from '../api';
-import { useNotes } from '../hooks';
 import { useLoad, useResetOn } from '../useReset';
-import { addLabel, collectLabels, typedLabel } from '../notes';
-import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
-import { aside, msg, num, t, tn, tx } from '../i18n';
+import { t, tn, tx } from '../i18n';
 import { CardsBadge, CardsSetting, GrantCards } from './AiCards';
 import { clientText, rememberCardsAvailable } from './aiCardsState';
-import { ago, limitText, SCOPE_TEXT, scopeSummary, usedText } from './aiApps';
-
-const TOOL_TEXT = {
-  search_notes: msg('Searched notes'),
-  list_notes: msg('Listed notes'),
-  get_note: msg('Read a note'),
-  list_labels: msg('Listed labels'),
-  get_backlinks: msg('Looked up backlinks'),
-  list_versions: msg('Looked at history'),
-  get_version: msg('Read an old version'),
-  list_comments: msg('Read comments'),
-  list_reminders: msg('Checked reminders'),
-  list_templates: msg('Listed templates'),
-  list_trash: msg('Looked in the trash'),
-  create_note: msg('Created a note'),
-  append_to_note: msg('Added to a note'),
-  replace_in_note: msg('Edited a note'),
-  update_note: msg('Rewrote a note'),
-  set_note_properties: msg('Changed note properties'),
-  set_reminder: msg('Set a reminder'),
-  rename_label: msg('Renamed a label'),
-  add_comment: msg('Commented on a note'),
-  resolve_comment: msg('Resolved a comment'),
-  restore_version: msg('Restored an old version'),
-  restore_from_trash: msg('Restored a note from the trash'),
-  upload_image: msg('Uploaded an image'),
-  trash_note: msg('Moved notes to the trash'),
-  share_note: msg('Shared a note'),
-  unshare_note: msg('Stopped sharing a note'),
-  read_resource: msg('Read notes'),
-  get_notes: msg('Read notes'),
-  find_note: msg('Looked up a note'),
-  // Things done from an interactive card in the app.
-  ui_open_note: msg('Opened a note'),
-  ui_list_notes: msg('Showed more notes'),
-  ui_toggle_task: msg('Ticked a checklist item'),
-  ui_set_task_due: msg('Changed a due date'),
-  ui_add_task: msg('Added a task'),
-  ui_agenda: msg('Looked at another week'),
-  ui_set_reminder: msg('Changed a reminder'),
-  list_tasks: msg('Listed tasks'),
-  agenda: msg('Looked at the agenda'),
-};
-const OUTCOME = { denied: msg('not allowed'), limited: msg('rate limited'), error: msg('failed'), confirm: msg('asked to confirm') };
+import AppActivity from './AppActivity';
+import LabelLimit from './LabelLimit';
+import { ScopeSwitches } from './SwitchRow';
+import { useLabelLimit } from './useLabelLimit';
+import { ago, limitText, SCOPE_TEXT, scopeSummary, shortName, usedText } from './aiApps';
 
 // Written out instead of chips, so nobody has to guess what an outlined or filled chip means.
 
@@ -90,49 +43,6 @@ function ScopeChips({ scopes }) {
   return (
     <Box component="span" sx={{ display: 'block', mt: 0.25, color: 'text.primary' }}>
       {scopeSummary(scopes)}
-    </Box>
-  );
-}
-
-// Which notes a connection can see: every note, or only notes with one of these labels (or a
-// label nested under one).
-
-export function LabelLimitPicker({ value, onChange, disabled }) {
-  const notes = useNotes();
-  const options = useMemo(() => collectLabels(notes || []).tags.map((tag) => tag.name), [notes]);
-  return (
-    <Autocomplete
-      multiple
-      freeSolo
-      options={options}
-      value={value}
-      disabled={disabled}
-      onChange={(_, v) => onChange(v.reduce((all, x) => addLabel(all, options.includes(x) ? x : typedLabel(x)), []).slice(0, 20))}
-      getOptionLabel={(o) => o.split('/').join(' › ')}
-      renderValue={(vals, getItemProps) =>
-        vals.map((o, i) => {
-          const { key, ...rest } = getItemProps({ index: i });
-          return <Chip key={key} size="small" icon={<LabelOutlined />} label={o.split('/').join(' › ')} {...rest} />;
-        })
-      }
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label={t('Limit to labels')}
-          placeholder={value.length ? '' : t('All notes')}
-          helperText={value.length ? t('It only sees notes with these labels, including labels nested under them.') : t('Leave empty to let it see all your notes.')}
-        />
-      )}
-    />
-  );
-}
-
-// A permission the app always gets: a tick and words, not a greyed-out switch.
-export function AlwaysIncluded() {
-  return (
-    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', fontSize: 14 }}>
-      <CheckRounded fontSize="small" color="primary" />
-      {t('Always included')}
     </Box>
   );
 }
@@ -308,7 +218,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
           <ListItemText
             primary={
               <>
-                {a.name}
+                {shortName(a.name)}
                 <CardsBadge grant={a} />
               </>
             }
@@ -322,7 +232,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
                 )}
                 {t('Connected {date}', { date: dateOnly(a.created_at) })} · {usedText(a.last_used_at)}
                 <br />
-                {a.label_limit?.length > 0 && (
+                {a.label_limit && (
                   <>
                     {limitText(a.label_limit)}
                     <br />
@@ -332,6 +242,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
               </>
             }
             slotProps={{ secondary: { component: 'span' } }}
+            sx={{ overflowWrap: 'anywhere' }}
           />
           <ChevronRight color="action" sx={{ mt: 1.5 }} />
         </ListItemButton>
@@ -340,36 +251,49 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
   );
 }
 
-// One connected app or token: what it can do, its recent activity, disconnect.
-export function AppDetail({ grant, online, onDone, toast }) {
-  const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
-  const [limit, setLimit] = useState(null);
-  const [editLimit, setEditLimit] = useState(null);
+// Which notes a connected app or token can see. Mounted while its dialog is open.
+function LimitForm({ grant, labels, toast, onSaved, onClose }) {
+  const limit = useLabelLimit(labels);
   const [saving, setSaving] = useState(false);
-  useResetOn([grant], () => setLimit(grant?.label_limit || null));
-  const saveLimit = async () => {
+  const save = async () => {
+    const label_limit = limit.read();
+    if (label_limit === undefined) return;
     setSaving(true);
     try {
-      const r = await Api.updateAiGrant(grant.id, { label_limit: editLimit.length ? editLimit : null });
-      setLimit(r?.label_limit ?? (editLimit.length ? editLimit : null));
-      setEditLimit(null);
-      toast(editLimit.length ? t('Limited to those labels') : t('It can see all your notes again'));
+      onSaved((await Api.updateAiGrant(grant.id, { label_limit })).label_limit);
+      onClose();
+      toast(label_limit ? t('Limited to those labels') : t('It can see all your notes'));
     } catch (e) {
       toast(e.message);
-    } finally {
       setSaving(false);
     }
   };
-  const activity = useLoad(!!grant, () => Api.aiActivity(grant.id).then((r) => r.activity || []), [grant], { keepData: false });
-  const act = activity.data || null;
-  const error = activity.error;
+  return (
+    <>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Notes {name} can see', { name: shortName(grant.name) })}</DialogTitle>
+      <DialogContent>
+        <LabelLimit limit={limit} disabled={saving} />
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>{t('Cancel')}</Button>
+        <Button variant="contained" onClick={save} disabled={saving}>{t('Save')}</Button>
+      </DialogActions>
+    </>
+  );
+}
+
+// One connected app or token: what it can do, its recent activity, disconnect.
+export function AppDetail({ grant, online, onDone, toast }) {
+  const [confirm, setConfirm] = useState(false);
+  const [limit, setLimit] = useState(null);
+  const [editLimit, setEditLimit] = useState(false);
+  useResetOn([grant], () => setLimit(grant?.label_limit || null));
   if (!grant) return null;
   const pat = grant.kind === 'pat';
   const disconnect = async () => {
     try {
       await Api.disconnectAi(grant.id);
-      toast(pat ? t('Token revoked') : t('{name} disconnected', { name: grant.name }));
+      toast(pat ? t('Token revoked') : t('{name} disconnected', { name: shortName(grant.name) }));
       onDone();
     } catch (e) {
       toast(e.message);
@@ -396,52 +320,22 @@ export function AppDetail({ grant, online, onDone, toast }) {
         <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('Notes it can see')}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{limitText(limit)}</Typography>
-          <Button size="small" onClick={() => setEditLimit(limit || [])} disabled={!online}>{t('Change')}</Button>
+          <Button size="small" onClick={() => setEditLimit(true)} disabled={!online}>{t('Change')}</Button>
         </Box>
       </Box>
       <GrantCards grant={grant} online={online} toast={toast} />
-      <Dialog open={!!editLimit} onClose={() => setEditLimit(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Notes {name} can see', { name: grant.name })}</DialogTitle>
-        <DialogContent>
-          <Box sx={{ pt: 1 }}>{editLimit && <LabelLimitPicker value={editLimit} onChange={setEditLimit} />}</Box>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setEditLimit(null)}>{t('Cancel')}</Button>
-          <Button variant="contained" onClick={saveLimit} disabled={saving}>{t('Save')}</Button>
-        </DialogActions>
+      <Dialog open={editLimit} onClose={() => setEditLimit(false)} fullWidth maxWidth="xs">
+        <LimitForm grant={grant} labels={limit} toast={toast} onSaved={setLimit} onClose={() => setEditLimit(false)} />
       </Dialog>
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Recent activity')}</Typography>
-        {error && <Typography variant="body2" color="text.secondary">{error}</Typography>}
-        {!act && !error && <Skeleton variant="rounded" height={80} sx={{ mt: 1 }} />}
-        {act && !act.length && <Typography variant="body2" color="text.secondary">{t('Nothing yet.')}</Typography>}
-        {act && act.length > 0 && (
-          <List dense sx={{ mx: -3 }}>
-            {act.map((r) => (
-              <ListItem
-                key={r.id}
-                sx={{ px: 3 }}
-                secondaryAction={
-                  r.note_ids.length === 1 && r.outcome === 'ok' ? (
-                    <Button size="small" onClick={() => navigate(`/note/${r.note_ids[0]}`)}>{t('Open')}</Button>
-                  ) : null
-                }
-              >
-                <ListItemText
-                  primary={(r.count > 1 && r.kind !== 'read' ? aside(t(TOOL_TEXT[r.tool] || r.tool), num(r.count)) : t(TOOL_TEXT[r.tool] || r.tool)) + (r.from_card ? ` · ${t('from a card')}` : '') + (OUTCOME[r.outcome] ? ` · ${t(OUTCOME[r.outcome])}` : '')}
-                  secondary={dateTime(r.created_at) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
-                  slotProps={{ primary: { sx: { color: r.outcome === 'ok' ? 'text.primary' : 'text.secondary' } } }}
-                />
-              </ListItem>
-            ))}
-          </List>
-        )}
+        <AppActivity grant={grant} />
       </Box>
       <Button color="error" variant="outlined" onClick={() => setConfirm(true)} disabled={!online} sx={{ alignSelf: 'flex-start' }}>
         {pat ? t('Revoke token') : t('Disconnect')}
       </Button>
       <Dialog open={confirm} onClose={() => setConfirm(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{pat ? t('Revoke “{name}”?', { name: grant.name }) : t('Disconnect {name}?', { name: grant.name })}</DialogTitle>
+        <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{pat ? t('Revoke “{name}”?', { name: shortName(grant.name) }) : t('Disconnect {name}?', { name: shortName(grant.name) })}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
             {pat ? t('Anything using this token stops working right away.') : t('It loses access to your notes right away. You can connect it again later.')}
@@ -459,7 +353,8 @@ export function AppDetail({ grant, online, onDone, toast }) {
 // Settings › AI apps › Access tokens
 export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   const [create, setCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', days: 90, limit: [], scopes: { 'notes:read': true, 'notes:write': false, 'notes:trash': false, 'notes:share': false } });
+  const [form, setForm] = useState({ name: '', days: 90, scopes: { 'notes:read': true } });
+  const limit = useLabelLimit();
   const [made, setMade] = useState(null);
   const [formError, setFormError] = useState('');
   const loaded = useLoad(open && online, () => Api.aiTokens().then((r) => r.tokens || []), [refresh]);
@@ -469,12 +364,15 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   const submit = async (e) => {
     e.preventDefault();
     setFormError('');
+    const label_limit = limit.read();
+    if (label_limit === undefined) return;
     try {
       const scopes = Object.entries(form.scopes).filter(([, on]) => on).map(([s]) => s);
-      const r = await Api.createAiToken({ name: form.name.trim(), days: form.days, scopes, ...(form.limit.length ? { label_limit: form.limit } : {}) });
+      const r = await Api.createAiToken({ name: form.name.trim(), days: form.days, scopes, label_limit });
       setMade(r);
       setCreate(false);
-      setForm({ ...form, name: '', limit: [] });
+      setForm({ ...form, name: '' });
+      limit.reset();
       load();
     } catch (err) {
       setFormError(err.message);
@@ -505,7 +403,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
                   <>
                     <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{token.prefix}…</Box> · {usedText(token.last_used_at)} · {t('expires {date}', { date: dateOnly(token.expires_at) })}
                     <br />
-                    {token.label_limit?.length > 0 && (
+                    {token.label_limit && (
                       <>
                         {limitText(token.label_limit)}
                         <br />
@@ -515,6 +413,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
                   </>
                 }
                 slotProps={{ secondary: { component: 'span' } }}
+                sx={{ overflowWrap: 'anywhere' }}
               />
               <ChevronRight color="action" sx={{ mt: 1.5 }} />
             </ListItemButton>
@@ -534,17 +433,14 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
               <MenuItem value={90}>{tn(90, '{n} day', '{n} days')}</MenuItem>
               <MenuItem value={365}>{tn(1, '{n} year', '{n} years')}</MenuItem>
             </TextField>
-            <LabelLimitPicker value={form.limit} onChange={(limit) => setForm({ ...form, limit })} />
-            <List disablePadding sx={{ mx: -1 }}>
-              {Object.keys(SCOPE_TEXT).map((s) => (
-                <ListItem key={s} disablePadding sx={{ px: 1, minHeight: 48 }} secondaryAction={
-                  s === 'notes:read' ? <AlwaysIncluded /> :
-                  <Switch edge="end" checked={!!form.scopes[s]} onChange={(e) => setForm({ ...form, scopes: { ...form.scopes, [s]: e.target.checked } })} slotProps={{ input: { 'aria-label': t(SCOPE_TEXT[s]) } }} />
-                }>
-                  <ListItemText primary={t(SCOPE_TEXT[s])} />
-                </ListItem>
-              ))}
-            </List>
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Notes it can see')}</Typography>
+              <LabelLimit limit={limit} />
+            </Box>
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('It can')}</Typography>
+              <ScopeSwitches scopes={Object.keys(SCOPE_TEXT)} chosen={form.scopes} onChange={(scopes) => setForm({ ...form, scopes })} />
+            </Box>
           </Stack>
         </DialogContent>
         <DialogActions>

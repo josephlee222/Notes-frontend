@@ -132,12 +132,15 @@ export const Api = {
   // A full listing (no `since`) includes trashed notes so Trash is complete on a new device.
   listNotes: (since) => api(`/api/notes${since ? `?since=${encodeURIComponent(since)}` : '?include_deleted=true'}`),
   putNote: (note) => api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'PUT', body: note }),
+  // The settings that changed in many notes: [{ id, <settings>, base_settings, settings_at }], see pushTogether in sync.js.
+  putSettings: (items) => api('/api/notes/settings', { method: 'POST', body: { items }, retry: true }),
   // Change only your own pin, archive, colour, labels or reminder (works on notes shared view-only).
   patchMine: (id, body) => api(`/api/notes/${encodeURIComponent(id)}/mine`, { method: 'PATCH', body }),
   // Erases the note. One that isn't in Trash there and holds something only goes to Trash, unless trashed says the
   // person deleted it from Trash here (which the server may not know yet).
   purgeNote: (id, trashed) => api(`/api/notes/${encodeURIComponent(id)}/permanent${trashed ? '?trashed=1' : ''}`, { method: 'DELETE' }),
-  emptyTrash: () => api('/api/trash', { method: 'DELETE' }),
+  // Erases many notes that are in Trash.
+  purgeNotes: (ids) => api('/api/notes/bulk', { method: 'POST', body: { ids, action: 'purge' }, retry: true }),
   versions: (id) => api(`/api/notes/${encodeURIComponent(id)}/versions?brief=1`),
   version: (id, vid) => api(`/api/notes/${encodeURIComponent(id)}/versions/${vid}`),
   share: (id) => api(`/api/notes/${encodeURIComponent(id)}/share`, { method: 'POST' }),
@@ -148,6 +151,9 @@ export const Api = {
   createNotebook: (body) => api('/api/notebooks', { method: 'POST', body }),
   updateNotebook: (id, body) => api(`/api/notebooks/${id}`, { method: 'PATCH', body }),
   deleteNotebook: (id) => api(`/api/notebooks/${id}`, { method: 'DELETE' }),
+  // What names a label besides notes (public notebooks, AI apps limited to it), and what became of a label.
+  labelUses: () => api('/api/labels/uses'),
+  labelMoved: (body) => api('/api/labels/moved', { method: 'POST', body }),
   publicUser: (u) => api(`/api/public/u/${encodeURIComponent(u)}`, { auth: false, cache: 'no-cache' }),
   publicNotebook: (u, slug) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}`, { auth: false, cache: 'no-cache' }),
   publicNote: (u, slug, id) => api(`/api/public/u/${encodeURIComponent(u)}/${encodeURIComponent(slug)}/notes/${encodeURIComponent(id)}`, { auth: false, cache: 'no-cache' }),
@@ -195,8 +201,9 @@ export const Api = {
   renewWebhookSecret: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/secret`, { method: 'POST' }),
   testWebhook: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/test`, { method: 'POST' }),
   // Custom modules for the signed-in person: agree to (or take back) what a module asks for, and the calls
-  // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list.
-  moduleConsent: (id, allow) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow } }),
+  // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list. permissions: what
+  // was on the screen; when the module asks for more by now, that is refused (409 consent_changed, with the new list).
+  moduleConsent: (id, allow, permissions) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow, permissions } }),
   deleteModuleData: (id) => api(`/api/modules/${encodeURIComponent(id)}/data`, { method: 'DELETE' }),
   moduleCall: (id, method, params) =>
     api(`/api/ext/${encodeURIComponent(id)}/rpc`, { method: 'POST', body: { method, params }, retry: false }),

@@ -112,4 +112,10 @@ export const SERVER_TEXTS = [
   msg('Turn on "Allow AI apps" to connect this app', 'server'),
   msg('Give the token a name', 'server'),
   msg('You can have at most 20 access tokens; revoke one first', 'server'),
+  // Why an AI app's call was stopped, in its activity (mcp_server/guard.py)
+  msg('Too many requests: limit is {n} calls a minute', 'server'),
+  msg('Too many changes: limit is {n} a minute', 'server'),
+  msg('Daily limit of {n} changes reached', 'server'),
+  msg('At most {n} notes an hour can be moved to the trash', 'server'),
+  msg('At most {n} uploads an hour', 'server'),
 ];

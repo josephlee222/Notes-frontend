@@ -8,6 +8,7 @@ import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
 import { formatDate, friendlyDate } from '../format';
 import { num, t, tn, tx } from '../i18n';
 import { noteColor } from '../notes';
+import { editedAt } from '../noteFields';
 import { useTheme } from '@mui/material/styles';
 import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import UnarchiveOutlined from '@mui/icons-material/UnarchiveOutlined';
@@ -100,7 +101,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     })
     .filter(Boolean);
   const theme = useTheme();
-  const labelColors = useLabelPrefs().colors;
+  const labelColors = useLabelPrefs('colors');
   const locked = note.locked;
   // Previews keep the note's shape; while searching they start near the first matching line.
   const { img, lines, files } = cardParts(note, q, tickedToBottom);
@@ -414,7 +415,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
           <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
             {caption ?? (
               <>
-                {friendlyDate(note.updated_at)}
+                {friendlyDate(editedAt(note))}
                 {note.dirty ? ` · ${t('not synced')}` : ''}
               </>
             )}

@@ -3,7 +3,7 @@
 Custom modules add pages, code blocks, note side panels and note menu actions to Notes without changing
 the app. An admin installs a module's zip in **Admin › Features › Install module** and
 chooses who gets it; people turn it on in **Settings › Features** and agree to what it asks for the
-first time they open it.
+first time they open it. Install only modules you trust: one that can read notes could also pass them on (see below).
 
 ## How a module runs
 
@@ -11,8 +11,12 @@ first time they open it.
 - The app shows its page in a frame with `sandbox="allow-scripts allow-forms"` and no `allow-same-origin`,
   so the page has no origin of its own: no cookies, `localStorage`, IndexedDB or service worker, and it can't
   see another module's data or the person's sign-in.
-- Each page gets a Content-Security-Policy that allows only the module's own files and the https origins
-  listed under `network` in `module.json`.
+- Each page gets a Content-Security-Policy that allows only the module's own files, pictures uploaded to Notes and
+  the https origins listed under `network` in `module.json`. Pictures from other websites don't load, also those in a
+  note: give an `<img>` an `onerror` that hides it or shows its words.
+- That catches mistakes and libraries that phone home. It does not stop a module that means harm: whatever it can
+  read, it can get out one way or another (over WebRTC, which browsers don't let a page switch off yet, or by writing
+  it into a note). So the app tells admins and people the same as this page: use only modules you trust.
 - Anything to do with notes goes through the app (`notes-sdk.js`), which checks the permissions the person
   agreed to; the server checks them again, limits the rate (240 calls and 30 changes a minute) and logs
   every call for the admin. Text changes are saved as a version named "<module> (module)" in History.
@@ -46,6 +50,8 @@ first time they open it.
   background) or a .png (shown as it is).
 - `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `events`, `webhooks`. Ask only for what
   you use: people see each one in plain words. A new version that asks for more is asked about again.
+- `network`: up to 10 https origins (`https://api.example.com`, no path) your pages may connect to and load pictures
+  from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
 - `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
   otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
@@ -73,8 +79,15 @@ when the code changes. `title` names the block (and its entry in the editor's In
 *Changing the block.* While `context().editable` is true (a note open for editing, and `notes.write`),
 `block.update(code)` gives the block a new text, as if the person had typed it: it is saved with the note, others
 editing the note see it at once, and Undo in the editor takes it back. Everywhere else (a shared or public note, a
-view-only one, a preview) `editable` is false, so draw no controls then. If the text changed meanwhile it rejects
-with `conflict`; `onContext` has the new text.
+view-only one, a preview) `editable` is false, so draw no controls then.
+
+If the text changed meanwhile, `block.update` rejects with `conflict`, and `onContext` has the newer text, usually a few
+milliseconds later. Make the change again on that text rather than drop it: someone may be typing in the same block all the
+time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
+the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
+without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
+when the block was deleted, or without `code`, it gives them their words back in a message. The Kanban example does both,
+in `changes.js` and `block.js`.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -105,14 +118,16 @@ ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
 await block.update(newCode); // a code block, while context().editable
+block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
 Notes in a list come with what a list shows of them: `excerpt`, `tasks` (`{ done, total }` checklist items, or null),
-`due` (the earliest date of an open item), `reminder_at`, `image`, `color`, `tags`, `pinned`, `permission`, `shared`
-and `updated_at`. `reminder_at` is always null while the person has Reminders off (`connect()` says so in `features`),
+`due` (the earliest date of an open item), `reminder_at`, `image` (the address of the first picture, which loads only
+when it was uploaded to Notes), `color`, `tags`, `pinned`, `permission`, `shared` and `updated_at`. `reminder_at` is
+always null while the person has Reminders off (`connect()` says so in `features`),
 and setting it then is refused.
 
 `notes.updateMany` adds and removes labels rather than replacing them, so it needs no `updatedAt` and never undoes what
@@ -195,7 +210,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.0.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.2.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package. Packages may hold .html, .js, .mjs, .css, .json,
@@ -226,6 +241,7 @@ Where to look, for a module of your own:
 | `board.js`, `lanes.js`, `checklist.js`, `store.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
 | `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere |
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
+| `changes.js` | Changes to a code block's text, made again on the newer text when someone else was faster; what was typed is never dropped |
 | `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
 | `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
 | `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |

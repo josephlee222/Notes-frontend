@@ -66,6 +66,7 @@ import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
 import { lockNote, unlockNote } from '../lockedNotes';
+import { isLocked } from '../lockedText';
 import { useAuth } from '../AuthContext';
 import { moduleManifest, moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
@@ -177,7 +178,7 @@ export default function Editor() {
   const loc = useLocation();
   const nav = useNavigate();
   const { toast } = useShell();
-  const labelPrefs = useLabelPrefs();
+  const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
   const pane = usePane();
@@ -187,7 +188,10 @@ export default function Editor() {
     const title = from.title || t('Untitled');
     const go = (opts) => nav(`/note/${copy}${pane ? location.search : ''}`, opts);
     toast(t("You can't edit “{title}” any more. What you wrote is in a copy of your own.", { title }), open ? undefined : { label: t('Open'), onClick: () => go() });
-    if (open) go({ replace: true });
+    if (!open) return;
+    const el = textRef.current;
+    const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
+    go({ replace: true, state: { caret } });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
   const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, latest, liveRef, flush, change, put } = doc;
@@ -220,8 +224,9 @@ export default function Editor() {
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
   const [trouble, setTrouble] = useState(null);
-  // Switching between rich text and the Markdown source keeps the caret at the same place in the text.
-  const carry = useRef(null);
+  // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
+  // in a copy (onCopy).
+  const carry = useRef(loc.state?.caret || null);
   const switchSource = () => {
     const rd = richEd();
     const el = textRef.current;
@@ -534,7 +539,7 @@ export default function Editor() {
 
   const findByTitle = (t) => {
     const k = t.trim().toLowerCase();
-    return (others || []).find((n) => n.id === t || (!n.encrypted && (n.title || '').trim().toLowerCase() === k));
+    return (others || []).find((n) => n.id === t || (!isLocked(n) && (n.title || '').trim().toLowerCase() === k));
   };
   const openWiki = async (t) => {
     await flush();
@@ -551,7 +556,7 @@ export default function Editor() {
     if (!others || encrypted || !settled) return [];
     const t = (title || '').trim().toLowerCase();
     return others.filter((n) => {
-      if (n.id === id || n.encrypted || !n.content) return false;
+      if (n.id === id || isLocked(n) || !n.content) return false;
       const c = lowerContent(n);
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
@@ -588,7 +593,7 @@ export default function Editor() {
   };
   const suggestions = suggest
     ? (others || [])
-        .filter((n) => n.id !== id && !n.encrypted && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
+        .filter((n) => n.id !== id && !isLocked(n) && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
         .slice(0, 8)
     : [];
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
@@ -616,8 +621,10 @@ export default function Editor() {
       openWiki: (t) => wikiCb.current.openWiki(t),
       wikiExists: (t) => !!wikiCb.current.findByTitle(t),
       others,
+      // Not when it has just been locked elsewhere, or its text went to a copy: nothing would store it.
+      takesText: () => latest.current.loaded && !latest.current.deleted,
     }),
-    [imageSizes, readOnly, others, wikiCb],
+    [imageSizes, readOnly, others, wikiCb, latest],
   );
 
   // The table window: `table` is the one it changes (null for a new one). In the rich editor the caret says which;
@@ -775,6 +782,7 @@ export default function Editor() {
     const [head, body] = {
       offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
       trash: () => [t('This note is in Trash'), t('Restore it to read or edit it.')],
+      theirs: () => [t('The owner moved this note to Trash'), t('It comes back here if they restore it.')],
       gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
     }[missing]();
     return (
@@ -1112,7 +1120,7 @@ export default function Editor() {
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || t('Shared')}${readOnly ? ` · ${t('view only')}` : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}
               {(note.tags || []).map((t) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelPrefs.colors) ? <ColorDot color={colorOf(t, labelPrefs.colors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
+                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {remindersOn && note.reminder_at && (
                 <Chip

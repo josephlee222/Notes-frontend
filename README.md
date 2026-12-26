@@ -2,12 +2,12 @@
 
 A Markdown notepad that feels like a native Android app. Built with React (Vite) and MUI, in grey with amber accents.
 
-- Installable PWA that works offline. Notes are stored on the device in IndexedDB and sync with the API when online.
+- Installable PWA that works offline. Notes are stored on the device in IndexedDB and sync with the API when online. Only what was changed goes up, text and settings (pins, labels, reminders...) alike, so changes made to a note on two devices are put together (`src/sync.js`, `src/noteFields.js`).
 - Signing out cancels running syncs and wipes the account's notes, settings and cached files from the device (`src/session.js`). Modules that keep per-account data register a cleanup with `onSignOut()`.
 - Markdown editing with a formatting toolbar and preview (GitHub-flavoured: tables, checklists).
 - Image upload by button, paste or drag and drop. Viewed images are cached for offline use.
 - Sign in and sign up, profile and password change, light/dark/system theme.
-- Labels (case-insensitive, nestable with "/", e.g. Work/Projects), with filters and an "Edit labels" screen in the side menu. Folders from older versions are migrated to labels automatically.
+- Labels (case-insensitive, nestable with "/", e.g. Work/Projects), with filters and an "Edit labels" screen in the side menu. Pins, colours and labels without notes are kept in the account (`src/labels.js`). Renaming, moving, merging and deleting a label can be undone, and takes public notebooks and AI apps limited to it along (`src/labelChanges.js`, `src/labelMoves.js`); what would show notes to more people is asked first. Folders from older versions are migrated to labels automatically.
 - Tappable Markdown checklists in preview.
 - Trash with restore and delete forever (works offline, syncs later).
 - Version history with restore.
