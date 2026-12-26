@@ -245,6 +245,14 @@ describe('outside edits replace only what changed', () => {
     const b = new MarkdownBridge();
     expect(apply(b, b.load(was), next).eq(fresh(next))).toBe(true);
   });
+  test.each(['Back again', '# Back\n\nagain', '- one\n- two', '| a |\n| - |\n| 1 |', '---'])('into an empty note, with the caret in it or not: %j', (next) => {
+    for (const typing of [true, false]) {
+      const b = new MarkdownBridge();
+      const doc = apply(b, b.load('Text'), '', typing);
+      expect(b.toMarkdown(doc)).toBe('');
+      expect(b.toMarkdown(apply(b, doc, next, typing))).toBe(next);
+    }
+  });
   test('nothing changed', () => {
     const b = new MarkdownBridge();
     const doc = b.load('# A\n\nB');

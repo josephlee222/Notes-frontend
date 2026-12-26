@@ -80,8 +80,18 @@ export class MarkdownBridge {
     }
     this.entries = [];
     const changes = [];
+    // Whole blocks in place of others. Neighbouring changes are one: a document can't be without any block in between.
+    const swap = (from, to, nodes) => {
+      const last = changes.at(-1);
+      if (last?.nodes && last.to === from) {
+        from = last.from;
+        nodes = last.nodes.concat(nodes);
+        changes.pop();
+      }
+      changes.push({ from, to, nodes, slice: new Slice(Fragment.from(nodes), 0, 0) });
+    };
     const add = (pos, list = []) => {
-      if (list.length) changes.push({ from: pos, to: pos, slice: new Slice(Fragment.from(list.map((e) => e.node)), 0, 0) });
+      if (list.length) swap(pos, pos, list.map((e) => e.node));
       this.entries.push(...list);
     };
     let pos = 0;
@@ -92,7 +102,8 @@ export class MarkdownBridge {
       if (e.src === '' && (typing || (!next.length && !this.entries.length))) this.entries.push(e);
       else if (now && ((now.src === e.src && now.node.type === node.type) || now.node.eq(node))) this.entries.push({ ...now, node });
       else {
-        changes.push(now ? difference(pos, node, now.node) : { from: pos, to: pos + node.nodeSize, slice: Slice.empty });
+        if (now) changes.push(difference(pos, node, now.node));
+        else swap(pos, pos + node.nodeSize, []);
         if (now) this.entries.push(now);
       }
       pos += node.nodeSize;
