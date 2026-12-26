@@ -135,6 +135,13 @@ describe('sync with a refused note', () => {
     expect([...store.values()].map((n) => n.content)).toEqual(['more words']);
   });
 
+  it('keeps what was typed in a shared note that its owner put in Trash meanwhile', async () => {
+    store.set('s', note('s', { permission: 'edit', content: 'mine, edited', base_content: 'mine', base_title: 'T' }));
+    put.mockImplementation(async (p) => (p.id === 's' ? { ...p, permission: 'edit', deleted: true } : p));
+    await sync();
+    expect([...store.values()].filter((n) => !n.deleted)).toEqual([expect.objectContaining({ content: 'mine, edited' })]);
+  });
+
   it('goes on after a note the server stumbles over', async () => {
     store.set('a', note('a'));
     store.set('b', note('b'));

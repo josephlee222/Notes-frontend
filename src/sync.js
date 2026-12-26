@@ -206,8 +206,10 @@ async function send(n, guard) {
   }
   const stored = await Api.putNote(payload);
   guard();
-  // Deleted forever on another device while it was edited here: what was written since is kept.
-  if (stored?.purged && textEdited(n) && (n.title || n.content || n.encrypted)) await keepNewCopy(n);
+  // Deleted forever on another device while it was edited here, or put in Trash by the person it belongs to: what was
+  // written since is kept.
+  const lost = stored?.purged || (stored?.deleted && stored.permission && stored.permission !== 'owner');
+  if (lost && textEdited(n) && (n.title || n.content || n.encrypted)) await keepNewCopy(n);
   await storeAnswer(n, stored || n, withText);
 }
 

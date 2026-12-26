@@ -2,6 +2,9 @@
 // Markdown. A table is { rows, align }: its cells as text ("\n" for a <br>, see brTags.js) and each column's
 // alignment ('left', 'center', 'right' or null). In a text it also has where it is: { start, end, source }.
 
+/** Text with every | that would end a table cell written as `bar`: all but those after an odd number of backslashes. */
+export const escapePipes = (text, bar = '\\|') => text.replace(/(\\*)\|/g, (as, slashes) => (slashes.length % 2 ? as : slashes + bar));
+
 const splitRow = (line) =>
   line
     .trim()
@@ -45,7 +48,7 @@ export function findTableAt(md, caret) {
 
 export function toMarkdown(rows, align = []) {
   const cols = rows[0].length;
-  const esc = (c) => (c || '').replace(/\|/g, '\\|').replace(/\n/g, '<br>');
+  const esc = (c) => escapePipes(c || '').replace(/\n/g, '<br>');
   const widths = Array.from({ length: cols }, (_, j) => Math.max(3, ...rows.map((r) => esc(r[j]).length)));
   const line = (r) => `| ${r.map((c, j) => esc(c).padEnd(widths[j])).join(' | ')} |`;
   const mark = (w, j) => {

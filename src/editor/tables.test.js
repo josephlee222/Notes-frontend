@@ -6,6 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { editorExtensions, FEATURES } from './extensions';
 import { MarkdownBridge } from './markdown/bridge';
 import { cellLines } from './extensions/tables';
+import { Paste } from './plugins/paste';
 import { insertAtTable, putTable, removeTable, sliceForCell, tableAt } from './tables';
 
 const TABLE = '| a | b |\n| - | - |\n| 1 | 2 |';
@@ -90,6 +91,16 @@ describe('a table cell holds lines of text', () => {
     expect(f.md()).toBe('| a | b |\n| - | - |\n| 1$a\\vert{}b$ | 2 |');
   });
 
+  it('also after a backslash that is itself escaped', () => {
+    const e = open(TABLE);
+    e.caret('1');
+    const { mathInline, wikiLink } = e.schema.nodes;
+    e.run(e.editor.state.tr.insert(e.editor.state.selection.from, [mathInline.create({ latex: 'a\\\\|b' }), wikiLink.create({ target: 'C:\\\\', alias: 'disk' })]));
+    const md = e.md();
+    expect(md).toBe('| a | b |\n| - | - |\n| 1$a\\\\\\vert{}b$[[C:\\\\\\|disk]] | 2 |');
+    expect(open(md).editor.state.doc.firstChild.child(1).child(1).textContent).toBe('2');
+  });
+
   // Every block the schema has, put in a cell with text in it: none may stop the note from being written.
   it('any block turned into lines keeps all its text', () => {
     const e = open('');
@@ -121,6 +132,23 @@ describe('pasting in a cell', () => {
     e.caret('1');
     paste(e, '- one\n- two\n  - three');
     expect(e.md()).toBe('| a | b |\n| - | - |\n| 1one<br>two<br>three | 2 |');
+  });
+  it('what counts for a drop is where it lands, not where the caret is', () => {
+    const e = open(`${TABLE}\n\nend`);
+    const at = (text) => { e.caret(text); return e.editor.state.selection.from; };
+    const [cell, line] = [at('1'), at('end')];
+    const { handleDOMEvents, transformPasted } = Paste.config.addProseMirrorPlugins.call({ options: {} })[0].props;
+    const list = new Slice(Fragment.from(e.bridge.fragment('- one\n- two')), 0, 0);
+    const kinds = (caret, pos) => {
+      e.run(e.editor.state.tr.setSelection(TextSelection.create(e.editor.state.doc, caret)));
+      const view = { state: e.editor.state, posAtCoords: () => ({ pos }) };
+      if (pos) handleDOMEvents.drop(view, {});
+      return transformPasted(list, view).content.content.map((n) => n.type.name);
+    };
+    expect(kinds(line)).toEqual(['bulletList']);
+    expect(kinds(cell)).toEqual(['paragraph', 'paragraph']);
+    expect(kinds(line, cell)).toEqual(['paragraph', 'paragraph']);
+    expect(kinds(cell, line)).toEqual(['bulletList']);
   });
   it('leaves one line and tables to the editor', () => {
     const e = open(TABLE);
@@ -162,6 +190,12 @@ describe('the table window', () => {
     const e = open(note);
     e.caret('2');
     expect(putTable(e.editor.state, e.bridge.fragment(TABLE)[0])).toBe(null);
+  });
+  it('keeps what was typed there when it no longer reads as a table', () => {
+    const e = open(note);
+    e.caret('2');
+    e.run(putTable(e.editor.state, e.schema.nodes.rawBlock.create({ src: '| a\n| 9' })));
+    expect(e.md()).toBe('before\n\n| a\n| 9\n\nafter');
   });
   it('puts a new one at the caret, with the caret in its first cell', () => {
     const e = open('before\n\nafter');

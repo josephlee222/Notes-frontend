@@ -46,7 +46,7 @@ export function Trouble({ download, retry, children }) {
   return (
     <Box role="alert" className={enter} sx={{ maxWidth: 420, mx: 'auto', px: 3, py: 8, textAlign: 'center' }}>
       <Icon sx={{ fontSize: 64, color: 'text.disabled' }} />
-      <Typography variant="h6" component="h2" sx={{ mt: 2, fontWeight: 600 }}>
+      <Typography variant="h6" component="h2" sx={{ mt: 2, fontWeight: 600, textWrap: 'balance' }}>
         {titleOf(download)}
       </Typography>
       <Typography color="textSecondary" sx={{ mt: 1 }}>
@@ -112,7 +112,7 @@ export function DialogBoundary({ open = true, onClose, inline, children }) {
         if (inline) return trouble;
         return (
           <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
-            <DialogContent sx={{ p: 0 }}>{trouble}</DialogContent>
+            <DialogContent sx={{ p: 0, '& > [role=alert]': { pt: 5, pb: 2 } }}>{trouble}</DialogContent>
             <DialogActions>{closeButton}</DialogActions>
           </Dialog>
         );

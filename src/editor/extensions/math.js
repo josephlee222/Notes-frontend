@@ -1,5 +1,6 @@
 import { InputRule, Node, mergeAttributes } from '@tiptap/core';
 import { mathToMarkdown } from 'mdast-util-math';
+import { escapePipes } from '../../components/markdownTables';
 
 // $inline$ and $$block$$ maths. Drawn with KaTeX in the full editor; here the source shows.
 const MathInline = Node.create({
@@ -53,7 +54,7 @@ export default {
   handlers: {
     // A bare | would end a table cell, and \| is another sign in LaTeX, so in a cell it is written by name.
     inlineMath(node, parent, state, info) {
-      const value = state.stack.includes('tableCell') ? node.value.replace(/(\\?)\|/g, (sign, escaped) => (escaped ? sign : '\\vert{}')) : node.value;
+      const value = state.stack.includes('tableCell') ? escapePipes(node.value, '\\vert{}') : node.value;
       return inlineMath({ ...node, value }, parent, state, info);
     },
   },

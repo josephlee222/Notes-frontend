@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { handlePaste as fillCells } from '@tiptap/pm/tables';
+import { findTable, handlePaste as fillCells } from '@tiptap/pm/tables';
 import { isInTable, sliceForCell } from '../tables';
 
 // Pasting and dropping:
@@ -26,11 +26,22 @@ export const Paste = Extension.create({
   addOptions: () => ({ getBridge: () => null, onFiles: null }),
   addProseMirrorPlugins() {
     const opts = this.options;
+    let dropAt = null; // under the pointer, while a drop is handled: the caret can be somewhere else
     return [
       new Plugin({
         key: new PluginKey('notePaste'),
         props: {
-          transformPasted: (slice, view) => (isInTable(view.state) ? sliceForCell(slice, view.state.schema) : slice),
+          handleDOMEvents: {
+            drop(view, e) {
+              dropAt = view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos ?? null;
+              setTimeout(() => (dropAt = null));
+              return false;
+            },
+          },
+          transformPasted(slice, { state }) {
+            const $at = dropAt == null ? state.selection.$head : state.doc.resolve(dropAt);
+            return findTable($at) ? sliceForCell(slice, state.schema) : slice;
+          },
           handlePaste(view, e) {
             const cd = e.clipboardData;
             if (!cd) return false;

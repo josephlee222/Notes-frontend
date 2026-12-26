@@ -35,6 +35,7 @@ export function putTable(state, table) {
       return pos == null;
     });
   }
+  if (!table.childCount) return tr.scrollIntoView(); // not one the editor can show: kept as its Markdown
   const row = table.child(Math.min(was?.row ?? 0, table.childCount - 1));
   const col = Math.min(was?.col ?? 0, row.childCount - 1);
   let end = pos + 2; // inside the table, inside its first row
