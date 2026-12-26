@@ -1,7 +1,8 @@
 // Settings at the top of a note, as Obsidian and many websites write them: lines like "title: x" between two lines of
 // three dashes. Markdown has no word for them and reads a rule with a giant heading under it. Every line must look like
-// settings, so that text between two rules is never taken for them.
-const LINE = /(?:[^\s#:-](?:[^\r\n:]|:(?![ \t\r\n]))*:(?=[ \t\r\n])[^\r\n]*|- [^\r\n]*|[ \t]+\S[^\r\n]*|#[^\r\n]*|[\]}][^\r\n]*)\r?\n/;
+// settings, so that text between two rules is never taken for them. A line may fit only one of the kinds: with two ways to
+// read each, forty lines would take for ever.
+const LINE = /(?:[^\s#:\]}-](?:[^\r\n:]|:(?![ \t\r\n]))*:(?=[ \t\r\n])[^\r\n]*|- [^\r\n]*|[ \t]+\S[^\r\n]*|#[^\r\n]*|[\]}][^\r\n]*)\r?\n/;
 const FRONT = new RegExp(`^---[ \\t]*\\r?\\n(?=[^\\s#:-])(?:${LINE.source})+---[ \\t]*(?=\\r?\\n|$)`);
 
 /** The front matter a note starts with, dashes included, or ''. */
