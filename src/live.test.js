@@ -304,12 +304,12 @@ describe.each([['polling', false], ['over the socket', true]])('two people typin
     same(...people);
     const text = net.server.text.content;
     expect(typed.filter((w) => text.split(w).length !== 2)).toEqual([]);
-    expect(text.replace(/&#x20;|\\n/g, ' ').match(/[a-z0-9]+/gi)).toHaveLength(typed.length + 'Plan start one two middle bold text first second end'.split(' ').length + (text.match(/^\d+\./gm) || []).length);
+    expect(text.replace(/\\n/g, ' ').match(/[a-z0-9]+/gi)).toHaveLength(typed.length + 'Plan start one two middle bold text first second end'.split(' ').length + (text.match(/^\d+\./gm) || []).length);
   });
 
   it.each([
-    ['a paragraph', 'aaa bbb', 'aaa\n\n&#x20;bbb ccc ddd eee'],
-    ['a numbered list', '1. aaa bbb\n2. zzz', '1. aaa\n2. &#x20;bbb ccc ddd eee\n3. zzz'],
+    ['a paragraph', 'aaa bbb', 'aaa\n\nbbb ccc ddd eee'],
+    ['a numbered list', '1. aaa bbb\n2. zzz', '1. aaa\n2. bbb ccc ddd eee\n3. zzz'],
   ])('Enter in the middle of %s, while someone types at its end: their letters stay together', async (_what, content, want) => {
     net.open(sockets, 200);
     net.server = new Server('Trip', content);

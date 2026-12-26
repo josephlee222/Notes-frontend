@@ -15,7 +15,7 @@ export function checkNote(md) {
 export function rewriteAll(md) {
   const b = new MarkdownBridge();
   const doc = b.load(md);
-  for (const e of b.entries) if (e.node.type.name !== 'rawBlock') Object.assign(e, { src: b.serializeBlock(e.node), fresh: true });
+  for (const e of b.entries) if (e.node.type.name !== 'rawBlock') Object.assign(e, { src: b.write(e.node).own, fresh: true });
   return { doc, out: b.join(b.entries) };
 }
 
@@ -38,7 +38,8 @@ export function blockProblems(md) {
 // - typing "[[x]]" or a due date as plain text becomes a link or a chip when read back;
 // - a heading holds one line, so a line break there is written as a space;
 // - in a table cell a line break starts a new paragraph, and GFM trims the spaces around a cell's text;
-// - Markdown can't end a paragraph with a line break, and marks on a line break don't show.
+// - Markdown can't end a paragraph with a line break, and marks on a line break don't show;
+// - bold and the like can't start or end with a space, a sign, code or a chip everywhere (see marks.js).
 export function normal(node) {
   const flat = (n, inLine) => {
     const cell = n.type === 'tableCell' || n.type === 'tableHeader';
@@ -47,22 +48,8 @@ export function normal(node) {
     if (line && n.type === 'hardBreak') return { type: 'text', text: ' ', ...(n.marks ? { marks: n.marks.filter((m) => m.type !== 'code') } : {}) };
     if (n.type === 'hardBreak') return { type: 'hardBreak' };
     if (n.content) {
-      const out = [];
-      for (const c of n.content.map((c) => flat(c, line))) {
-        if (c.marks && !c.marks.length) delete c.marks;
-        const last = out[out.length - 1];
-        if (c.type === 'text' && last?.type === 'text' && JSON.stringify(c.marks || []) === JSON.stringify(last.marks || [])) last.text += c.text;
-        else out.push(c);
-      }
-      while (out.length && out[out.length - 1].type === 'hardBreak') out.pop();
-      if (line && (n.type === 'paragraph' || n.type === 'heading')) {
-        const t = out.filter((c) => c.type !== 'text' || c.text.trim() || out.length === 1);
-        if (t[0]?.type === 'text') t[0] = { ...t[0], text: t[0].text.trimStart() };
-        const l = t.length - 1;
-        if (t[l]?.type === 'text') t[l] = { ...t[l], text: t[l].text.trimEnd() };
-        out.splice(0, out.length, ...t.filter((c) => c.type !== 'text' || c.text));
-      }
-      n.content = out;
+      const content = n.content.map((c) => flat(c, line));
+      n.content = n.type === 'paragraph' || n.type === 'heading' ? closely(content) : content;
     }
     const mk = n.marks ? { marks: n.marks } : {};
     if (n.type === 'wikiLink') return { type: 'text', text: `[[${n.attrs.target}${n.attrs.alias ? `|${n.attrs.alias}` : ''}]]`, ...mk };
@@ -80,4 +67,38 @@ function linesOf({ content = [], ...p }) {
     else lines[lines.length - 1].push(c);
   }
   return lines.map((l) => (l.length ? { ...p, content: l } : p));
+}
+
+// The content of a line without what can't be kept at its ends and at those of its marks.
+function closely(content) {
+  const list = content.flatMap((c) => (c.type === 'text' ? [...c.text].map((text) => ({ ...c, text })) : [c]));
+  const space = (c) => !c || c.type === 'hardBreak' || (c.type === 'text' && !c.text.trim() && !c.marks?.some((m) => m.type === 'code'));
+  while (list.length && space(list.at(-1))) list.pop();
+  const out = list.filter((c, i) => {
+    if (c.type === 'hardBreak' || !space(c)) return true;
+    const from = list.findLastIndex((x, k) => k < i && !space(x));
+    const to = list.findIndex((x, k) => k > i && !space(x));
+    return from >= 0 && !list.slice(from + 1, to).some((x) => x.type === 'hardBreak');
+  });
+  const letter = (c) => c.type === 'text' && /[\p{L}\p{N}]/u.test(c.text) && !c.marks?.some((m) => m.type === 'code');
+  for (const type of ['bold', 'italic', 'strike']) {
+    const has = (i) => out[i]?.marks?.some((m) => m.type === type);
+    const drop = (i) => (out[i] = { ...out[i], marks: out[i].marks.filter((m) => m.type !== type) });
+    for (let i = 0; i < out.length; i++) {
+      if (!has(i)) continue;
+      let end = i;
+      while (has(end + 1)) end++;
+      let last = end;
+      while (i <= last && !letter(out[i])) drop(i++);
+      while (last > i && !letter(out[last])) drop(last--);
+      i = end;
+    }
+  }
+  return out.reduce((all, c) => {
+    if (c.marks && !c.marks.length) delete c.marks;
+    const last = all.at(-1);
+    if (c.type === 'text' && last?.type === 'text' && JSON.stringify(c.marks) === JSON.stringify(last.marks)) last.text += c.text;
+    else all.push({ ...c });
+    return all;
+  }, []);
 }

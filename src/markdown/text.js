@@ -1,7 +1,7 @@
 // Plain-text Markdown helpers: [[wiki links]] to wiki: links, and ticking a checklist item in the source.
 
 // [[Title]] or [[Title|shown text]] -> a link the renderer turns into a note link.
-const WIKI_RE = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
+const WIKI_RE = /\[\[(?!\[)([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
 
 export function preprocessWiki(md) {
   // leave fenced and inline code alone

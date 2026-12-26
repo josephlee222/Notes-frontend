@@ -11,7 +11,8 @@ export const isCardLine = (node) => node?.type.name === 'paragraph' && node.chil
 const closed = (node) => isCardLine(node) || node.isAtom || node.type.name === 'table';
 
 // Puts the caret on an empty line after the top-level block that holds `pos` when that block is closed,
-// reusing an empty textblock that already follows. The new paragraph writes no Markdown until typed into.
+// reusing an empty textblock that already follows. The new paragraph is a blank line in the note when more text follows,
+// and isn't written at its end until typed into.
 export function lineAfter(tr, pos) {
   const { doc } = tr;
   const index = doc.resolve(pos).index(0);

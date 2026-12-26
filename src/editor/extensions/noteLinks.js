@@ -1,7 +1,7 @@
 import { InputRule, Node, mergeAttributes } from '@tiptap/core';
 
 // [[Note title]] and [[Note title|shown text]] links to other notes, as one chip.
-const WIKI = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
+const WIKI = /\[\[(?!\[)([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
 
 const WikiLink = Node.create({
   name: 'wikiLink',

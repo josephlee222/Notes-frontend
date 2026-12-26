@@ -55,7 +55,9 @@ export default {
     // A bare | would end a table cell, and \| is another sign in LaTeX, so in a cell it is written by name.
     inlineMath(node, parent, state, info) {
       const value = state.stack.includes('tableCell') ? escapePipes(node.value, '\\vert{}') : node.value;
-      return inlineMath({ ...node, value }, parent, state, info);
+      const text = inlineMath({ ...node, value }, parent, state, info);
+      // $x$5 would be a price (see remarkMath.js); two signs are always maths.
+      return /^\d/.test(info.after) && /^\$[^$]/.test(text) ? `$${text}$` : text;
     },
   },
 };
