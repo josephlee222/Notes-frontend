@@ -218,7 +218,7 @@ export default defineConfig({
             // months still opens in its language offline. push-sw.js adds the new file during an app update.
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/locale-'),
             handler: 'CacheFirst',
-            options: { cacheName: 'languages', expiration: { maxEntries: 4 } },
+            options: { cacheName: 'languages', expiration: { maxEntries: 4 }, matchOptions: { ignoreSearch: true } }, // src/i18n/index.js may add a ?
           },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && /\.m?js$/.test(url.pathname),

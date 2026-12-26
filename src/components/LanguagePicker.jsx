@@ -8,23 +8,18 @@ import { layoutTransition } from '../motion';
 // Each language is written in itself, tagged so its characters are drawn (and read aloud) as its own.
 const Own = ({ of }) => <span lang={of.id}>{of.name}</span>;
 
-/** Switches the app over with a short fade. Throws when the language's texts can't be fetched (offline, first use). */
-async function switchTo(pref) {
-  const apply = await chooseLanguage(pref);
-  if (apply) layoutTransition('language', apply);
-}
+/** Switches the app over with a short fade. */
+const switchTo = (pref) => chooseLanguage(pref, (apply) => layoutTransition('language', apply));
 
 /** Settings › Language: the browser's language, or one of the app's. */
 export function LanguageChoice({ onDone, onError }) {
   const [value, setValue] = useState(languagePref);
   const pick = async (pref) => {
-    const before = value;
     setValue(pref);
     try {
-      await switchTo(pref);
-      onDone();
+      if (await switchTo(pref)) onDone();
     } catch {
-      setValue(before);
+      setValue(languagePref());
       onError(t("Couldn't load that language. Connect to the internet and try again."));
     }
   };
@@ -43,7 +38,7 @@ export function LanguageButton({ onError }) {
   const [anchor, setAnchor] = useState(null);
   const pick = (id) => {
     setAnchor(null);
-    if (id !== language()) switchTo(id).catch(() => onError(t("Couldn't load that language. Connect to the internet and try again.")));
+    switchTo(id).catch(() => onError(t("Couldn't load that language. Connect to the internet and try again.")));
   };
   return (
     <>

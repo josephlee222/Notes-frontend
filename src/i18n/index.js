@@ -122,7 +122,16 @@ export const num = (n) => (typeof n === 'number' ? (numbers ||= new Intl.NumberF
 
 async function textsOf(id) {
   const { load } = languageOf(id);
-  return load ? (await load()).default : null;
+  if (!load) return null;
+  try {
+    return (await load()).default;
+  } catch {
+    // Two things leave the file out of reach with the server there: an app that is older than the server (whose
+    // file has another name now), and a browser that remembers a module it couldn't fetch once and doesn't ask
+    // again. So take the file the server has today, under an address not asked for yet.
+    const files = await (await fetch('/locales.json', { cache: 'no-store' })).json();
+    return (await import(/* @vite-ignore */ `/${files[id]}?${Date.now()}`)).default;
+  }
 }
 
 function setLanguage(id, found) {
@@ -158,23 +167,30 @@ export async function startLanguage() {
   }
 }
 
+let picks = 0;
 /**
- * Choose a language ('system' or an id). Fetches its texts first, which fails offline if this device never had
- * them, and returns a function that switches to it: the whole app is drawn again (see useLanguage in main.jsx).
- * Returns null when the app is in that language already (it was the system's, say): the choice is saved then.
+ * Choose a language ('system' or an id). Fetches its texts first, which throws offline if this device never had
+ * them. Then the whole app is drawn again (see useLanguage in main.jsx): `redraw` gets the function that does it,
+ * to put a transition around. True when that was done, false when another language was picked in the meantime.
  */
-export async function chooseLanguage(pref) {
+export async function chooseLanguage(pref, redraw) {
+  const pick = ++picks;
   const id = resolve(pref);
-  const found = await textsOf(id);
-  const save = () => (pref === 'system' ? localStorage.removeItem(PREF_KEY) : localStorage.setItem(PREF_KEY, pref));
-  if (id === lang) {
-    save();
-    return null;
+  let found;
+  try {
+    found = await textsOf(id);
+  } catch (e) {
+    if (pick === picks) throw e;
   }
-  return () => {
-    save();
-    setLanguage(id, found);
-  };
+  if (pick !== picks) return false;
+  const save = () => (pref === 'system' ? localStorage.removeItem(PREF_KEY) : localStorage.setItem(PREF_KEY, pref));
+  if (id === lang) save(); // English chosen where it was the system's: nothing to draw
+  else
+    redraw(() => {
+      save();
+      setLanguage(id, found);
+    });
+  return true;
 }
 
 const subscribe = (l) => {
