@@ -12,6 +12,8 @@ import { list, noneLeft, t, tn, trouble } from './words.js';
 const FEW_TOPICS = 8;
 const MORE = 10; // new cards on top of today's
 
+const drafts = new Map(); // deck id -> what was typed in its form when the person went elsewhere
+
 /** ctx: what app.js gives its views; id: the deck; topic: one of its topics, or undefined for all of it. */
 export function createDeck(ctx, { id, topic }) {
   const { store } = ctx;
@@ -19,6 +21,7 @@ export function createDeck(ctx, { id, topic }) {
   let form = null;
   let reading = null;
   let failed = null;
+  let left = false;
   const parts = { head: el('div'), summary: el('div'), topics: el('div'), tools: el('div'), form: el('div'), empty: el('div') };
   const deck = () => store.get(id);
   const name = () => deck()?.title || t('Untitled');
@@ -28,9 +31,8 @@ export function createDeck(ctx, { id, topic }) {
   const cards = createCardList({ store, deck, topic, onOpen: (card) => openCard({ store, deck: deck(), card, canWrite: canWrite() }) });
   const node = el('div', { class: 'view deck-view' }, Object.values(parts), cards.node);
 
-  /** Read the note's cards if they aren't here. */
-  function read() {
-    const d = deck();
+  /** Read the note's cards. (From then on store.load() keeps them up to date.) */
+  function read(d) {
     reading ||= store.open([d]).then(
       () => (failed = null),
       (e) => (failed = e),
@@ -41,13 +43,14 @@ export function createDeck(ctx, { id, topic }) {
   }
 
   function draw() {
+    if (left) return undefined;
     const d = deck();
     if (!d) return ctx.loaded ? ctx.go({ name: 'home' }, -1) : undefined;
     // (A topic goes when its heading is written another way: then the whole deck.)
-    if (d.asks && topic !== undefined && !d.topics.includes(topic)) return ctx.go({ name: 'deck', id }, -1);
+    if (d.asks && topic !== undefined && !d.topics.includes(topic)) return ctx.go({ name: 'deck', id }, -1, { byItself: true });
     fill(parts.head, head(d));
-    if (!d.asks) {
-      if (!failed) read();
+    if (!d.asks || !d.doc.value) {
+      if (!failed) read(d);
       return fill(parts.summary, failed ? el('div', { class: 'message' }, el('p', null, trouble(failed, t("Couldn't open the cards. Try again."))), el('button', { class: 'button primary', type: 'button', onclick: () => ((failed = null), draw()) }, t('Try again'))) : el('div', { class: 'skeleton summary-skeleton' }));
     }
     fill(parts.summary, d.cards.length > 0 && summary(d));
@@ -138,7 +141,8 @@ export function createDeck(ctx, { id, topic }) {
     const [asked, aside, open, begun] = [of('new', 'due', 'learning', 'learnt'), of('aside'), of('new', 'learning', 'due'), of('due', 'learning', 'learnt')];
     const unknown = open.filter((a) => store.know(d, a.id).card?.state !== 2);
     const act = (what, how, icon_, label, text) => what.length > 0 && { icon: icon_, label, hint: String(what.length), onPick: () => snack(text, store.mark(d, what, how)) };
-    openMenu(
+    if (!states.length) return snack(t('No cards found'));
+    return openMenu(
       anchor,
       [
         asked.length > 0 && { icon: 'play', label: t('Practise them'), hint: String(asked.length), onPick: () => ctx.begin([d], 'bulk', { only: new Set(asked.map((a) => a.id)), practice: true }) },
@@ -151,15 +155,16 @@ export function createDeck(ctx, { id, topic }) {
     );
   }
 
-  function openForm() {
+  function makeForm(start) {
     const close = () => {
       form = null;
       draw();
       node.querySelector('[data-key="add"]')?.focus();
     };
-    form = cardsForm({
+    return cardsForm({
       title: t('Add cards'),
       action: t('Add'),
+      start,
       onClose: close,
       async save({ cards: made, odd }) {
         try {
@@ -170,14 +175,21 @@ export function createDeck(ctx, { id, topic }) {
           snack(tn(made.length, 'Added {n} card', 'Added {n} cards'));
           return true;
         } catch (e) {
+          if (left && form) keepDraft([form.text, drafts.get(id)].filter(Boolean).join('\n'));
           snack(trouble(e, t("Couldn't add the card. Try again.")));
           return false;
         }
       },
     });
+  }
+  function openForm() {
+    form = makeForm();
     draw();
     form.focus();
   }
+  const keepDraft = (text) => (text.trim() ? drafts.set(id, text) : drafts.delete(id));
+  // (What was typed here before is still there.)
+  if (drafts.has(id)) form = makeForm(drafts.get(id));
 
   return {
     node,
@@ -185,9 +197,10 @@ export function createDeck(ctx, { id, topic }) {
     get title() {
       return name();
     },
-    get busy() {
-      return !!form;
+    leave() {
+      left = true;
+      cards.stop();
+      keepDraft(form && !form.saving ? form.text : '');
     },
-    leave: cards.stop,
   };
 }

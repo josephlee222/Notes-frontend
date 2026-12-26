@@ -118,10 +118,15 @@ export function dialog({ title, body, actions, made, wide = false }) {
       e.preventDefault();
       take(primary);
     });
-    // (A press that began inside, selecting text say, doesn't close it.)
-    root.addEventListener('pointerdown', (e) => {
-      if (e.target === root) finish(null);
-    });
+    // A click beside it closes it: not a press on its scrollbar, nor one that began inside, selecting text say. (And not
+    // the press itself, or what is under the dialog would get the click.)
+    let down = false;
+    const beside = (e) => {
+      const box = root.getBoundingClientRect();
+      return e.target === root && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom);
+    };
+    root.addEventListener('pointerdown', (e) => (down = beside(e)));
+    root.addEventListener('click', (e) => down && beside(e) && finish(null));
     document.body.append(root);
     made?.(finish);
     root.showModal();

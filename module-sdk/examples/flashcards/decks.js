@@ -12,7 +12,7 @@
 //   (each also has `_`, the mark of the save that wrote it: see createDoc())
 //
 // createStore() takes the SDK's notes and storage, so decks.test.js can hand it its own.
-import { asks, cardsIn, editCard, LANGUAGE, parse, sameCard, scriptOf, topicsOf, toText } from './cards.js';
+import { addCards, asks, cardsIn, editCard, LANGUAGE, parse, sameCard, scriptOf, topicsOf, toText } from './cards.js';
 import { dayOf, daysBetween, dayStart, KEEP, known, REVIEW } from './fsrs.js';
 import { seedOf } from './session.js';
 
@@ -66,13 +66,19 @@ const empty = () => ({ v: 1, at: null, n: 0, c: {}, x: {} });
 
 function groupBy(items, keyOf) {
   const out = new Map();
-  for (const i of items) out.set(keyOf(i), [...(out.get(keyOf(i)) || []), i]);
+  for (const i of items) {
+    const key = keyOf(i);
+    if (out.has(key)) out.get(key).push(i);
+    else out.set(key, [i]);
+  }
   return out;
 }
 
+const nameOf = (a) => `${a.plain} ${a.sum}`;
 /** The deck's memory once its note asks `list`: cards that are gone are put aside, ones that are back (or whose question
- *  was corrected) get theirs back. `here`: the plain ids of cards that are in the note, asked or not. */
-export function reconcile(value, list, at, now, here = new Set()) {
+ *  was corrected) get theirs back. `here`: the plain ids of cards that are in the note, asked or not. `had`: the names
+ *  (nameOf) of what was asked before, where that is known: those cards aren't another one that was corrected. */
+export function reconcile(value, list, at, now, here = new Set(), had = new Set()) {
   const old = { ...empty(), ...value };
   const entriesOf = (map, live) => Object.entries(map).map(([id, e]) => ({ plain: id.split('.')[0], e, live }));
   const entries = [...entriesOf(old.c, true), ...entriesOf(old.x, false)];
@@ -87,13 +93,16 @@ export function reconcile(value, list, at, now, here = new Set()) {
   const find = (a, test) => asking.get(a.plain)?.find((i) => !i.taken && test(i));
   // The same question and answer, wherever the card is now; then the same question, its answer edited.
   for (const a of list) give(a, find(a, (i) => i.e[SUM] === a.sum));
-  for (const a of list) if (!c[a.id]) give(a, find(a, (i) => i.live));
-  // One card with this answer is gone and one is new: its question was edited.
-  const key = (plain, sum) => (plain[0] === '~' ? '~' : '') + sum;
-  const gone = groupBy(entries.filter((i) => i.live && !i.taken), (i) => key(i.plain, i.e[SUM]));
-  for (const [k, asked] of groupBy(list.filter((a) => !c[a.id]), (a) => key(a.plain, a.sum))) {
-    const left = gone.get(k);
-    if (asked.length === 1 && left?.length === 1) give(asked[0], left[0]);
+  const isNew = (a) => !c[a.id] && !had.has(nameOf(a));
+  for (const a of list) if (isNew(a)) give(a, find(a, (i) => i.live));
+  // One card with this answer is gone and one is new: its question was edited. (First the same way round. Then any: a card
+  // asked both ways that got several lines is written as two.)
+  for (const key of [(plain, sum) => (plain[0] === '~' ? '~' : '') + sum, (plain, sum) => sum]) {
+    const gone = groupBy(entries.filter((i) => i.live && !i.taken), (i) => key(i.plain, i.e[SUM]));
+    for (const [k, asked] of groupBy(list.filter(isNew), (a) => key(a.plain, a.sum))) {
+      const left = gone.get(k);
+      if (asked.length === 1 && left?.length === 1) give(asked[0], left[0]);
+    }
   }
   for (const { plain, e, live, taken } of entries) {
     if (taken || (!live && now - e[LEFT] > KEEP_REMOVED && !here.has(plain))) continue;
@@ -268,8 +277,10 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
   /** Read the note's cards, unless the ones here are up to date, and see to it that the deck's memory is about them.
    *  `whole` is the note with its text, if that is at hand. */
   async function readCards(deck, whole = null) {
+    let had = [];
     if (!deck.asks || (whole ? whole.updated_at > deck.read : deck.note.updated_at !== deck.read)) {
       const note = whole || (await notes.get(deck.id));
+      had = deck.asks || [];
       deck.text = note.content || '';
       deck.cards = cardsIn(note.content);
       deck.topics = topicsOf(deck.cards);
@@ -280,7 +291,7 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
     }
     askAgain(deck);
     const { value } = deck.doc;
-    if (value.at !== deck.read || value.n !== deck.asks.length) deck.doc.change(reconciled(deck));
+    if (value.at !== deck.read || value.n !== deck.asks.length) deck.doc.change(reconciled(deck, had));
   }
 
   /** What the deck asks, the way round it is set to now. */
@@ -290,9 +301,10 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
     deck.asks = asks(deck.cards, way);
     deck.way = way;
   }
-  function reconciled({ asks: list, cards, read }) {
+  function reconciled({ asks: list, cards, read }, before = []) {
     const here = new Set(asks(cards, 'both').map((a) => a.plain));
-    return (v) => reconcile(v, list, read, clock(), here);
+    const had = new Set(before.map(nameOf));
+    return (v) => reconcile(v, list, read, clock(), here, had);
   }
 
   let looked = 0; // when the server was last asked what it has
@@ -441,28 +453,51 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
       return out;
     },
 
-    /** Change the text of a deck's note with edit(content). */
+    /** Change the text of a deck's note with edit(content). Resolves with the text that was changed: maybe a newer one
+     *  than the one here, when someone else wrote in the note. */
     async write(deck, edit) {
+      let was = '';
       const changed = await notes.change({ id: deck.id, content: deck.text, updated_at: deck.read }, ({ content }) => {
-        const next = edit(content || '');
-        return next === (content || '') ? null : { content: next };
+        was = content || '';
+        const next = edit(was);
+        return next === was ? null : { content: next };
       });
-      if (changed.updated_at !== deck.read) await store.loadNote({ ...deck.note, ...changed });
+      // (It is written: reading the cards again needs nothing more from the server, so it can't fail now.)
+      if (changed.updated_at !== deck.read) {
+        await readCards(deck, { ...deck.note, ...changed });
+        onChange();
+      }
+      return was;
     },
-    /** Write a card another way, or take it out of the note (null). What was learnt goes along. Resolves with
-     *  Map(ask id -> the ask it is now, or null). */
+    /** Write a card another way, or take it out of the note (null). What was learnt goes along. When it was changed or
+     *  taken out elsewhere meanwhile, `next` is written as a new card. Resolves with { map, before, there }: Map(ask id ->
+     *  the ask it is now, or null), the note's text before, and whether the card was still there. */
     async edit(deck, card, next) {
       const { asks: list, cards } = deck;
       const was = cards.findIndex((c) => sameCard(c, card));
       const mine = list.filter((a) => a.pair === was);
-      await store.write(deck, (content) => editCard(content, card, next));
-      const [now] = next ? parse(toText(next)).cards : [];
-      const at = now ? deck.cards.findIndex((c) => sameCard(c, now)) : -1;
-      const theirs = deck.asks.filter((a) => a.pair === at);
+      let there = true;
+      const before = await store.write(deck, (content) => {
+        there = cardsIn(content).some((c) => sameCard(c, card));
+        if (there) return editCard(content, card, next);
+        return next ? addCards(content, [next], card.topic) : content;
+      });
+      // (Asked both ways over several lines: written as two cards, one for each way.)
+      const now = next ? parse(toText(next)).cards : [];
+      const of = (c) => deck.asks.filter((a) => a.pair === deck.cards.findIndex((x) => sameCard(x, c)));
+      const theirs = now.length ? of(now[0]) : [];
       const map = new Map();
       for (const back of [false, true]) {
-        const own = theirs.filter((a) => a.reverse === back);
-        mine.filter((a) => a.reverse === back).forEach((a, i) => map.set(a.id, own[i] || null));
+        const own = back && now.length > 1 ? of(now[1]) : theirs.filter((a) => a.reverse === back);
+        const old = mine.filter((a) => a.reverse === back);
+        // The same question, then the same answer, then the ones left in their order.
+        for (const same of [(a, b) => a.id === b.id, (a, b) => a.sum === b.sum, () => true]) {
+          for (const a of old) {
+            const i = map.has(a.id) ? -1 : own.findIndex((b) => same(a, b));
+            if (i >= 0) map.set(a.id, own.splice(i, 1)[0]);
+          }
+        }
+        for (const a of old) if (!map.has(a.id)) map.set(a.id, null);
       }
       // (Found again by itself when its question or its answer stayed the same; here both may be new.)
       const moved = [...map].filter(([id, a]) => a && a.id !== id);
@@ -479,7 +514,7 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
         });
       }
       onChange();
-      return map;
+      return { map, before, there };
     },
 
     /** Find the decks, and read what changed since the last time. Resolves with the error of a deck that couldn't be
@@ -510,7 +545,8 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
           // (Told that this was a lot at once: leave the others for later.)
           if (error?.code === 'rate_limited') throw error;
           await sync(deck.doc);
-          if (deck.doc.value.at !== deck.note.updated_at) await readCards(deck);
+          // (Also when another device has been through this text already, but the cards here are of the one before.)
+          if (deck.doc.value.at !== deck.note.updated_at || (deck.asks && deck.read !== deck.note.updated_at)) await readCards(deck);
           deck.state = 'ready';
         } catch (e) {
           error = error?.code === 'rate_limited' ? error : e;
@@ -543,8 +579,17 @@ export function createStore({ notes, storage, onChange = () => {}, onState = () 
     /** Decks with their cards read, for session.js gather(). Leaves out a deck that can't be read, if others can. */
     async open(list) {
       let error = null;
-      await eachAtOnce(list, (deck) => readCards(deck).catch((e) => (error = e)));
-      const read = list.filter((deck) => deck.asks);
+      // (Asked for before what is known of it came: get that first.)
+      const kept = list.every((deck) => deck.doc.value) ? null : await stamps();
+      await eachAtOnce(list, async (deck) => {
+        try {
+          if (!deck.doc.value) await deck.doc.sync(kept.get(deck.doc.key) ?? null);
+          await readCards(deck);
+        } catch (e) {
+          error = e;
+        }
+      });
+      const read = list.filter((deck) => deck.asks && deck.doc.value);
       if (error && !read.length) throw error;
       return read.map((deck) => {
         const { c } = deck.doc.value;

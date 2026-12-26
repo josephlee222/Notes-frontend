@@ -74,6 +74,19 @@ describe('blocks in a note', () => {
     }
     expect(performance.now() - start).toBeLessThan(1500);
   });
+  it('is quick with odd blocks, whoever wrote them', () => {
+    const start = performance.now();
+    const all = (text) => asks(cardsIn(text), 'both');
+    for (const line of [`{{${'x'.repeat(200_000)}`, '{{c1::'.repeat(30_000), '{{a}} '.repeat(20_000), `{{a}} ${'`'.repeat(6400)}${'x'.repeat(6400)} :: b`, `[${'漢'.repeat(100_000)} :: a`, `${'漢'.repeat(100_000)}[あ :: a`]) all(block(line));
+    all(block('a::b\n'.repeat(20_000)));
+    all('```flashcards\n# x\n```\n'.repeat(8000));
+    all(`# a${' '.repeat(100_000)}b\n${block('a :: b')}`);
+    all(`# ${'['.repeat(100_000)}\n${block('a :: b')}`);
+    all(block(`Q: x\n${'a\n'.repeat(200_000)}`));
+    addCards(block('a\n'.repeat(200_000)), [{ front: 'a', back: 'b' }]);
+    expect(performance.now() - start).toBeLessThan(2500);
+    expect(parse('{{a}} '.repeat(60))).toEqual({ cards: [], odd: ['{{a}} '.repeat(60).trim()] });
+  });
   it('copes with an empty note', () => {
     expect(cardsIn('')).toEqual([]);
     expect(cardsIn(null)).toEqual([]);
@@ -126,7 +139,26 @@ describe('writing cards', () => {
     same({ front: 'two\nlines', back: 'and\nthree\nmore', both: false });
   });
   it('never closes the block early', () => {
-    expect(toText({ front: '```', back: 'x\n```\ny' })).not.toMatch(/^\s*```/m);
+    const code = { front: 'How?', back: 'Like this:\n```js\nfoo()\n```', both: false };
+    for (const note of ['', '# T\n```flashcards\na :: b\n```\nend', '> - ~~~flashcards\n>   a :: b\n>   ~~~\n\nend', '- ```flashcards\n  a :: b\n  ```\nend', '```flashcards\na :: b']) {
+      const next = addCards(note, [code]);
+      expect(cardsIn(next).at(-1), next).toMatchObject(code);
+      expect(next.endsWith('end')).toBe(note.endsWith('end'));
+      const fixed = editCard(next, code, { ...code, front: 'How so?' });
+      expect(cardsIn(fixed).at(-1), fixed).toMatchObject({ ...code, front: 'How so?' });
+      expect(cardsIn(editCard(fixed, { ...code, front: 'How so?' }, null)).map((c) => c.front)).toEqual(note ? ['a'] : []);
+    }
+    expect(cardsIn(deckText({ cards: [code], odd: [] }))).toMatchObject([code]);
+  });
+  it('keeps lines that look like a question or an answer in their card', () => {
+    const quiz = parse(toText({ front: 'The capital?\nA: Paris\nB: Rome', back: 'Paris\nQ: sure?' })).cards;
+    expect(quiz).toEqual([{ front: 'The capital?<br>A: Paris\nB: Rome', back: 'Paris<br>Q: sure?', both: false }]);
+    same({ front: 'Use {{name}} here', back: 'x', both: false });
+  });
+  it('leaves the lines of a block in a list where they are', () => {
+    const add = (note, n = 3) => (n ? add(addCards(note, [{ front: `x${n}`, back: 'y' }]), n - 1) : note);
+    expect(add('- a\n\n  ```flashcards\n  a :: b\n  ```\n')).toBe('- a\n\n  ```flashcards\n  a :: b\n  x3 :: y\n  x2 :: y\n  x1 :: y\n  ```\n');
+    expect(add('> - ```flashcards\n>   a :: b\n>   ```', 1)).toBe('> - ```flashcards\n>   a :: b\n>   x1 :: y\n>   ```');
   });
   it('makes a block at the end of a note that has none', () => {
     expect(addCards('Words\n', [{ front: 'a', back: 'b' }])).toBe('Words\n\n```flashcards\na :: b\n```\n');
@@ -264,6 +296,11 @@ describe('changing a card', () => {
     expect(editIn(code, card('e', 'f', true), card('e\ng', 'f'))).toBe(code.replace('e ::: f', 'Q: e\ng\nA: f\n'));
     expect(editIn(code, card('e', 'f', true), null)).toBe(code.replace('e ::: f\n', ''));
     expect(editIn(code, card('nobody', 'x'), null)).toBe(code);
+  });
+  it('knows a card again once its words have readings', () => {
+    const [before, after] = [asks([card('学校', 'がっこう · school')]), asks([card('学校[がっこう]', 'school'), card('一日[ついたち]', 'the 1st'), card('一日[いちにち]', 'one day'), card('何[なに]', 'what'), card('何[なん]', 'what')])];
+    expect(after[0].id).toBe(before[0].id);
+    expect(new Set(after.map((a) => a.id)).size).toBe(5);
   });
   it('works in every block, in quotes and lists', () => {
     const note = '# T\n```flashcards\na :: b\n```\n> ```flashcards\n> a :: b\n> c :: d\n> ```\n```js\na :: b\n```';

@@ -1,6 +1,6 @@
 // Cards from other apps: text and table files. Reads what Anki ("Notes in Plain Text"), Quizlet and spreadsheets
 // export. Pure, tested in import.test.js.
-import { fromText, toText } from './cards.js';
+import { fromText, hasGaps, toText } from './cards.js';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 /** The words of a little HTML, as Anki keeps its cards. (Text in, text out: it never gets on a page as HTML.) */
@@ -55,16 +55,42 @@ export function table(text, mark) {
 }
 
 const MARKS = { tab: '\t', comma: ',', semicolon: ';', pipe: '|', space: ' ', colon: ':' };
-/** Which character parts the cells: the one most lines have the same number of. */
-function markOf(text) {
-  const lines = text.split(/\r?\n/).filter(Boolean).slice(0, 50);
-  let best = null;
-  for (const mark of ['\t', ';', ',']) {
-    const share = lines.filter((l) => l.includes(mark)).length / lines.length;
-    if (share > 0.6 && share > (best?.share || 0)) best = { mark, share };
+/** Which character parts the cells: one that most lines have, and as many of. */
+function markOf(text, marks) {
+  const lines = text.slice(0, 100_000).replace(/(^|[\t;,])"(?:[^"]|"")*"/gm, '$1').split('\n').filter(Boolean).slice(0, 50);
+  if (lines.filter((l) => /\s:::?\s/.test(l)).length > lines.length / 2) return null; // (cards already)
+  // (With a space after it, it is more likely part of the text: "cat; kitty".)
+  for (const after of ['(?! )', '']) {
+    let best = null;
+    for (const mark of marks) {
+      const times = lines.map((l) => l.match(new RegExp(mark + after, 'g'))?.length || 0);
+      const often = new Map();
+      for (const n of times) if (n) often.set(n, (often.get(n) || 0) + 1);
+      const steady = Math.max(0, ...often.values());
+      if (times.filter(Boolean).length > 0.6 * lines.length && steady > (best?.steady || 0)) best = { mark, steady };
+    }
+    if (best) return best.mark;
   }
-  return best?.mark || null;
+  return null;
 }
+
+// What a file without a byte order mark is written in when it isn't UTF-8: spreadsheets still use what each country had.
+const LOCAL = { ja: 'shift_jis', 'zh-Hans': 'gb18030', 'zh-Hant': 'big5' };
+/** A file's bytes as text. */
+export function decode(bytes, language) {
+  const kind = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+  for (const as of [kind, LOCAL[language]]) {
+    try {
+      if (as) return new TextDecoder(as, { fatal: true }).decode(bytes);
+    } catch {
+      // the next one
+    }
+  }
+  return new TextDecoder('windows-1252').decode(bytes);
+}
+
+// The first lines of Anki's files say how to read them.
+const HEAD = /^#(?:separator|html|tags|columns|notetype|deck|guid|if matches|(?:notetype|deck|tags|guid) column):(?!:)/i;
 
 /**
  * A file's text as lines for a flashcards block, ready to look at and change: { text, cards, odd }, the last two as
@@ -73,24 +99,28 @@ function markOf(text) {
 export function fromFile(name, content) {
   let text = content.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
   const heads = {};
-  while (/^#[\w ]+:/.test(text)) {
+  while (HEAD.test(text)) {
     const [line] = text.split('\n', 1);
     const [key, ...value] = line.slice(1).split(':');
     heads[key.trim().toLowerCase()] = value.join(':').trim();
     text = text.slice(line.length + 1);
   }
   const given = heads.separator && (MARKS[heads.separator.toLowerCase()] || heads.separator);
-  const mark = given || (/\.(?:csv|tsv)$/i.test(name) || text.includes('\t') ? markOf(text) : null);
+  const isTable = /\.(?:csv|tsv)$/i.test(name);
+  const mark = given || markOf(text, isTable ? ['\t', ',', ';'] : ['\t']);
+  // (Older versions of Anki don't say so. In a spreadsheet, or alone, a tag is a word somebody learns.)
+  const html = heads.html ? heads.html !== 'false' : !isTable;
+  const isTag = (c) => /^\s*<\/?[a-z]\w*>\s*$/i.test(c);
   const lines = [];
   if (mark) {
     // (Anki says which columns are not part of the card.)
     const skip = new Set(['guid', 'notetype', 'deck', 'tags'].map((k) => Number(heads[`${k} column`]) - 1));
     for (const row of table(text, mark)) {
-      const cells = row.filter((_, i) => !skip.has(i)).map((c) => (/[<&]|\[sound:/.test(c) ? words(c) : c.trim()));
+      const cells = row.filter((_, i) => !skip.has(i)).map((c) => (html && !isTag(c) && /[<&]|\[sound:/.test(c) ? words(c) : c.trim()));
       const [front, back] = [cells[0], cells.slice(1).find(Boolean)];
       const gaps = /\{\{c\d+::/.test(front || '');
       if (gaps) lines.push([front, back].filter(Boolean).join(' :: ').replace(/\n/g, ' '));
-      else if (front && back) lines.push(toText({ front, back, both: false }));
+      else if (front && back) lines.push(toText({ front, back, both: false, gaps: hasGaps(front, back) }));
       else if (front || back) lines.push((front || back).replace(/\n/g, ' '));
     }
   } else lines.push(text);

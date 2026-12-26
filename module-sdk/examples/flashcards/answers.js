@@ -1,5 +1,5 @@
 // Whether a typed answer is right, and the answers to choose from. Pure, tested in answers.test.js.
-import { hiragana, onlyReadings, romaji, sameSound, withoutReadings } from './kana.js';
+import { hiragana, pronunciations, romaji, sameSound, withoutReadings } from './kana.js';
 import { chance } from './session.js';
 
 export const RIGHT = 'right';
@@ -22,17 +22,35 @@ const stripped = (text) =>
     .replace(/(^|[^\w*])[*_](?=\S)([^*_]*[^\s*_])[*_](?![\w*])/g, '$1$2')
     .replace(/\{\{([^{}|]*)(?:\|[^{}]*)?\}\}/g, '$1');
 
-/** The same for spellings that mean the same: capitals, full-width letters, spaces and punctuation don't count. */
+/** Without characters that can't be seen, such as those that come with an emoji. */
+const visible = (text) => text.replace(/\u00ad|\u200d|\u200e|\u200f|\u20e3|[\ufe00-\ufe0f]/g, '');
+/** The same for spellings that mean the same: capitals, full-width letters, spaces and punctuation don't count, and
+ *  1,000 is 1000 and 5 kg is 5kg. */
 const simple = (text) =>
-  text
+  visible(text)
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\u2018\u2019\u02bc]/g, "'")
-    .replace(/[^\p{L}\p{M}\p{N}'+#%$€£¥=<>^/*]+/gu, ' ')
+    .replace(/\u2044/g, '/')
+    .replace(/(^|[\s(=])[-\u2212](?=\d)/g, '$1\u2212')
+    .replace(/[^\p{L}\p{M}\p{N}'+#%$€£¥=<>^/*\u2212\u221a±×÷≤≥≠∞]+/gu, ' ')
+    .replace(/(\d) (?=\d{3}(?!\d)|\p{L}|%)/gu, '$1')
     .trim();
+// Where words aren't divided by spaces, or not by everybody.
+const DENSE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 /** ...nor do a small word before it, and which kana it is in. */
-const loose = (text) => hiragana(text.replace(/^(?:to|an?|the) (?=.)/, ''));
-const bare = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+const loose = (text) => {
+  const same = hiragana(text.replace(/^(?:to|an?|the) (?=.)/, ''));
+  return DENSE.test(same) ? same.replace(/ /g, '') : same;
+};
+const PLAIN = { ß: 'ss', œ: 'oe', æ: 'ae', ø: 'o', ł: 'l', đ: 'd', ı: 'i' };
+/** Without accents. (Not without every mark: those of か and が, or of Hindi vowels, make another letter.) */
+const bare = (text) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670]/g, '')
+    .normalize('NFC')
+    .replace(/[ßœæøłđı]/g, (c) => PLAIN[c]);
 
 /** How many letters to change to make one of the other; stops looking past `most`. */
 function apart(a, b, most) {
@@ -51,14 +69,26 @@ function apart(a, b, most) {
   return row[b.length];
 }
 
-const BETWEEN = /[·•・;；/／、,，\n]|\s[-–—|]\s|<br\s*\/?>|\sor\s/;
+const BETWEEN = /[·•・;；/／、,，،؛\n]|\s[-–—|]\s|<br\s*\/?>|\sor\s/;
+/** The parts of an answer: "がっこう · school". What is in brackets stays whole, "yes (softer, polite)", and so do
+ *  numbers, 1,000 or 3/4. */
+function partsOf(text) {
+  const kept = [];
+  return text
+    .replace(/\([^()]*\)|（[^（）]*）|\[[^[\]]*\]|\d[,，/／](?=\d)/g, (m) => `\ue000${kept.push(m) - 1}\ue001`)
+    .split(BETWEEN)
+    .map((part) => part.replace(/\ue000(\d+)\ue001/g, (_, i) => kept[i]))
+    .filter((part) => part.trim());
+}
 /** What an answer accepts: all of it, any of its parts ("がっこう · school" takes either), and each without what is in
  *  brackets. */
 export function accepted(answer) {
   if (answer.length > MOST) return [simple(answer)];
   const out = new Set();
   const add = (text) => {
-    for (const t of [plainText(text), onlyReadings(text)]) {
+    // 学校 (がっこう), and 学校[がっこう]
+    for (const m of text.matchAll(/[\u3400-\u9fff々][\u3040-\u30ff]{0,9}\s?[(（]([\u3040-\u30ff・、\s]+)[)）]/g)) for (const way of m[1].split(/[・、]/)) out.add(simple(way));
+    for (const t of [plainText(text), ...pronunciations(text)]) {
       out.add(simple(t));
       const short = t.replace(/\([^()]*\)|（[^（）]*）|\[[^[\]]*\]/g, '');
       if (short !== t) out.add(simple(short));
@@ -66,33 +96,43 @@ export function accepted(answer) {
     }
   };
   add(answer);
-  // (Not between brackets: "yes (softer, polite)" is one part.)
-  const outside = answer.replace(/\([^()]*\)|（[^（）]*）/g, ' ');
-  for (const part of [...answer.split(BETWEEN), ...outside.split(BETWEEN)]) if (part.trim()) add(part);
+  partsOf(answer).forEach(add);
   out.delete('');
   return [...out];
 }
 
 /** How good a typed answer is: 'right', 'close' (an accent or a letter off) or 'wrong'. */
 export function check(typed, answer) {
-  const mine = simple(typed.slice(0, MOST * 2));
+  const text = typed.slice(0, MOST);
+  const all = accepted(answer);
+  const whole = grade(text, answer, all);
+  if (whole === RIGHT) return whole;
+  // Several meanings, in any order: each has to be one.
+  const parts = partsOf(text);
+  if (parts.length < 2) return whole;
+  const each = parts.map((part) => grade(part, answer, all));
+  return each.includes(WRONG) ? whole : each.includes(CLOSE) ? CLOSE : RIGHT;
+}
+function grade(typed, answer, all) {
+  const mine = simple(typed);
   if (!mine) {
     // (An answer that is only signs, like "?" or "->".)
-    const raw = typed.trim().normalize('NFKC');
-    return raw && raw === plainText(answer).trim().normalize('NFKC') ? RIGHT : WRONG;
+    const raw = visible(typed).trim().normalize('NFKC');
+    return raw && raw === visible(plainText(answer)).trim().normalize('NFKC') ? RIGHT : WRONG;
   }
-  const all = accepted(answer);
   if (all.includes(mine)) return RIGHT;
   const easy = loose(mine);
   if (all.some((a) => loose(a) === easy)) return RIGHT;
   if (/^[a-z\u0100-\u017f'\s-]+$/.test(mine.normalize('NFC')) || /^[\w\s'āīūēō-]+$/.test(mine)) {
     const sound = sameSound(mine);
-    if (sound && all.some((a) => ((kana) => kana && sameSound(kana) === sound)(romaji(a)))) return RIGHT;
+    // (The は of こんにちは is said wa.)
+    const said = (a) => [a, a.length > 2 && hiragana(a).replace(/は(?=\s|$)/g, 'わ').replace(/へ(?=\s|$)/g, 'え')];
+    if (sound && all.some((a) => said(a).some((kana) => kana && sameSound(romaji(kana) || '') === sound))) return RIGHT;
   }
   const near = bare(easy);
-  // (One letter in a word of four, two in nine. A number has to be right.)
+  // (One letter in a word of four, two in nine. A number has to be right, and a kana more or less is another word.)
   if (near.length > MOST) return WRONG;
-  const slips = Math.min(2, Math.floor((near.length + 1) / 5));
+  const slips = DENSE.test(near) ? Number(near.length > 5) : Math.min(2, Math.floor((near.length + 1) / 5));
   const letters = !/\d/.test(near);
   return all.some((a) => ((b) => b === near || (letters && slips && apart(near, b, slips) <= slips))(bare(loose(a)))) ? CLOSE : WRONG;
 }
@@ -104,6 +144,9 @@ export const CHOICES = 4;
 export const choiceText = (ask) => ask.want ?? ask.answer;
 
 const kind = (text) => (/[\u3040-\u30ff\u3400-\u9fff]/.test(text) ? 'j' : /[\uac00-\ud7af]/.test(text) ? 'k' : /\d/.test(text) ? 'n' : 'l') + (/!\[/.test(text) ? 'p' : '');
+
+/** Whether one of two texts would do for the other: "big" and "big, fat". */
+const alike = (a, b) => check(plainText(a), b) === RIGHT || check(plainText(b), a) === RIGHT;
 
 /**
  * Answers to choose from: [{ text, right }], or null when the deck has no other answers. The wrong ones come from cards
@@ -123,13 +166,13 @@ export function choices(ask, all, seed, topicOf = () => null) {
     // (Another meaning of the same word would be right, too.)
     if (t === text || (simple(plainText(a.question)) || a.question) === question) continue;
     const long = Math.abs(t.length - text.length) / Math.max(t.length, text.length);
-    scored.push([(topicOf(a) === topic ? 0 : 1) + (kind(t) === like ? 0 : 1.5) + long + chance(`${seed} ${a.id}`) * 0.8, t]);
+    scored.push([(topicOf(a) === topic ? 0 : 1) + (kind(t) === like ? 0 : 1.5) + long + chance(`${seed} ${a.id}`) * 0.8, t, a]);
   }
   scored.sort((a, b) => a[0] - b[0]);
   const wrong = [];
-  for (const [, t] of scored) {
+  for (const [, t, a] of scored) {
     const key = simple(plainText(t)) || t;
-    if (right.has(key)) continue;
+    if (right.has(key) || alike(t, text) || (a.want == null && alike(a.question, ask.question))) continue;
     right.add(key);
     wrong.push({ text: t, right: false });
     if (wrong.length === CHOICES - 1) break;

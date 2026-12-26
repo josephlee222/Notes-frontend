@@ -1,5 +1,5 @@
-// Small helpers for the module's pages (icons: Material Icons, Apache License 2.0). Card text comes from notes, and notes may come from other people, so it only
-// ever gets on the page as text nodes and the few elements made here, never as HTML.
+// Small helpers for the module's pages (icons: Material Icons, Apache License 2.0). Card text comes from notes, and notes
+// may come from other people, so it only ever gets on the page as text nodes and the few elements made here, never as HTML.
 
 import { GAP } from './cards.js';
 import { readings } from './kana.js';
@@ -87,7 +87,8 @@ export function rich(text) {
     if (m.index) out.push(...words(rest.slice(0, m.index)));
     const [, , code, alt, src, link, , bold, struck, star, under] = m;
     if (code) out.push(el('code', null, code));
-    else if (src) out.push(el('img', { alt, referrerpolicy: 'no-referrer', decoding: 'async', draggable: 'false', src }));
+    // (Notes may let a module show only pictures uploaded to it: any other leaves its words, or its address.)
+    else if (src) out.push(el('img', { alt, referrerpolicy: 'no-referrer', decoding: 'async', draggable: 'false', onerror: (e) => e.target.replaceWith(alt || src), src }));
     else if (link) out.push(...rich(link));
     else if (bold) out.push(el('strong', null, rich(bold)));
     else if (struck) out.push(el('s', null, rich(struck)));

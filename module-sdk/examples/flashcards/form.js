@@ -1,9 +1,9 @@
 // The form for a lot of cards at once, typed, pasted or from a file: a new deck, or more cards for one there is.
 import { asks, fromText } from './cards.js';
 import { el, icon, isComposing } from './dom.js';
-import { fromFile } from './import.js';
+import { decode, fromFile } from './import.js';
 import { ui } from './notes-sdk.js';
-import { list, t, tn } from './words.js';
+import { language, list, t, tn } from './words.js';
 
 const MOST = 2_000_000; // characters in a file: more than fits in a note
 
@@ -11,11 +11,12 @@ export const example = () => t('bonjour :: hello\nle chat ::: the cat\nParis is 
 
 /**
  * The form. named: ask for a name, too. save({ name, cards, odd }) keeps them and resolves with true when that worked, a
- * text to leave in the form when only a part of it was kept, or false; onClose() takes the form away.
+ * text to leave in the form when only a part of it was kept, or false; onClose() takes the form away. start: text to begin
+ * with. The form has `text`, what is typed now, and `saving`.
  */
-export function cardsForm({ title, named = false, action, save, onClose }) {
+export function cardsForm({ title, named = false, action, save, onClose, start = '' }) {
   const name = named ? el('input', { class: 'field', type: 'text', maxLength: 200, placeholder: t('Name, like French words'), 'aria-label': t('Name') }) : null;
-  const text = el('textarea', { class: 'field', rows: 6, placeholder: example(), 'aria-label': t('Cards, one on each line'), spellcheck: 'false' });
+  const text = el('textarea', { class: 'field', rows: 6, placeholder: example(), 'aria-label': t('Cards, one on each line'), spellcheck: 'false', dir: 'auto' }, start);
   const found = el('p', { class: 'found', role: 'status' });
   const submit = el('button', { class: 'button primary', type: 'submit' }, action);
   const file = el('input', { type: 'file', hidden: true, accept: '.txt,.csv,.tsv,.md,text/plain,text/csv,text/tab-separated-values' });
@@ -40,7 +41,7 @@ export function cardsForm({ title, named = false, action, save, onClose }) {
     if (!picked) return;
     try {
       if (picked.size > MOST) throw new Error('too large');
-      const made = fromFile(picked.name, await picked.text());
+      const made = fromFile(picked.name, decode(new Uint8Array(await picked.arrayBuffer()), language()));
       if (!made.text) throw new Error('empty');
       text.value = [text.value.trimEnd(), made.text].filter(Boolean).join('\n');
       if (name && !name.value) name.value = picked.name.replace(/\.\w+$/, '').replace(/__/g, ' ').trim();
@@ -103,5 +104,14 @@ export function cardsForm({ title, named = false, action, save, onClose }) {
     fields,
   );
   count();
-  return { node: form, focus: () => (name || text).focus() };
+  return {
+    node: form,
+    focus: () => (name || text).focus(),
+    get text() {
+      return text.value;
+    },
+    get saving() {
+      return fields.disabled;
+    },
+  };
 }

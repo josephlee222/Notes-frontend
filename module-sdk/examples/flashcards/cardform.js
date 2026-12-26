@@ -28,20 +28,22 @@ function facts(store, deck, mine) {
 
 /**
  * Open a card. canWrite: whether its text can be changed. Resolves with what was done: null for nothing, or
- * { map: Map(ask id -> the ask it is now, or null) } when its text changed or it was deleted, { gone: [ask ids] } when it
- * isn't asked now.
+ * { map: Map(ask id -> the ask it is now, or null) } when its text changed, or { gone: [ask ids], undo } when it isn't
+ * asked now, set aside or deleted. onUndo: what the message's Undo calls instead of undo(). typed and problem: what
+ * couldn't be saved, to try again.
  */
-export async function openCard({ store, deck, card, canWrite }) {
+export async function openCard({ store, deck, card, canWrite, onUndo = null, typed, problem = null }) {
   const at = deck.cards.findIndex((c) => sameCard(c, card)); // (read again since, maybe)
   const mine = deck.asks.filter((a) => a.pair === at);
   const states = mine.map((a) => store.know(deck, a.id).state);
   const aside = states.length > 0 && states.every((s) => s === 'aside');
-  const fields = canWrite ? cardFields(card) : null;
+  const fields = canWrite ? cardFields(card, { typed }) : null;
   let finish;
   const act = (name, label, value) => el('button', { class: 'button act', type: 'button', onclick: () => finish(value) }, icon(name), label);
   const picked = await dialog({
     title: canWrite ? t('Edit card') : t('Card'),
     body: [
+      problem && el('p', { class: 'note problem', role: 'alert' }, problem),
       fields?.el || el('div', { class: 'reading' }, el('div', { class: 'rich' }, card.gaps ? gapped(card.front) : rich(card.front)), card.back && el('div', { class: 'rich back' }, rich(card.back))),
       facts(store, deck, mine),
       el(
@@ -60,33 +62,42 @@ export async function openCard({ store, deck, card, canWrite }) {
   });
   if (!picked) return null;
   if (picked.mark) {
-    snack(picked.text, store.mark(deck, mine, picked.mark));
-    return { gone: mine.map((a) => a.id) };
+    const undo = store.mark(deck, mine, picked.mark);
+    snack(picked.text, onUndo || undo);
+    return { gone: mine.map((a) => a.id), undo };
   }
-  if (picked.remove) return erase({ store, deck, card });
+  if (picked.remove) return erase({ store, deck, card, onUndo, gone: mine.map((a) => a.id) });
   if (sameCard(picked, card)) return null;
   try {
-    return { map: await store.edit(deck, card, picked) };
+    const { map, there } = await store.edit(deck, card, picked);
+    if (!there) snack(t('This card was changed elsewhere, so yours was added as a new one'));
+    return { map };
   } catch (e) {
-    snack(trouble(e, t("Couldn't change the card. Try again.")));
-    return null;
+    // What was typed isn't lost: the dialog comes back with it.
+    return openCard({ store, deck, card, canWrite, onUndo, typed: picked, problem: trouble(e, t("Couldn't change the card. Try again.")) });
   }
 }
 
 /** Take a card out of its note, with a way back. */
-async function erase({ store, deck, card }) {
-  const before = deck.text;
+async function erase({ store, deck, card, onUndo, gone }) {
   try {
-    const map = await store.edit(deck, card, null);
+    const { map, before, there } = await store.edit(deck, card, null);
+    if (!there) {
+      snack(t('This card was changed or deleted elsewhere'));
+      return { map };
+    }
     const after = deck.text;
-    snack(t('Card deleted'), async () => {
+    const undo = async () => {
       try {
         await store.write(deck, (content) => (content === after ? before : addCards(content, [card], card.topic)));
+        return true;
       } catch (e) {
         snack(trouble(e, t("Couldn't change the card. Try again.")));
+        return false;
       }
-    });
-    return { map };
+    };
+    snack(t('Card deleted'), onUndo || undo);
+    return { map, gone, undo };
   } catch (e) {
     snack(trouble(e, t("Couldn't change the card. Try again.")));
     return null;

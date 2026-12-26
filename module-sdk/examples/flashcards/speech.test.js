@@ -14,6 +14,12 @@ describe('reading aloud', () => {
     expect(sayable('**le chat** (m)', 'fr')).toBe('le chat');
     expect(sayable('{{Paris}} is in France', 'en')).toBe('Paris is in France');
     expect(sayable('?!', 'en')).toBe(null);
+    expect(sayable('何[なに・なん]', 'ja')).toBe('なに、なん');
+  });
+  it('is quick with long runs of spaces', () => {
+    const start = performance.now();
+    for (const lang of ['fr', 'ja', 'ar']) sayable(`a${' '.repeat(200000)}(b`, lang);
+    expect(performance.now() - start).toBeLessThan(300);
   });
   it('says nothing where there are no voices', () => {
     expect([canSay('ja'), canSay(null), say('x', 'en')]).toEqual([false, false, false]);

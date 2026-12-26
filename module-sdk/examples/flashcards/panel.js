@@ -10,6 +10,7 @@ import { connect, notes, onContext, storage, ui } from './notes-sdk.js';
 import { iconButton, now } from './parts.js';
 import { createSession, gather } from './session.js';
 import { deckSettings } from './settings.js';
+import { wake } from './speech.js';
 import { startStudy } from './study.js';
 import { hideSnack } from './ui.js';
 import { list, noneLeft, relative, setLanguage, t, tn, trouble } from './words.js';
@@ -44,6 +45,7 @@ async function load(open) {
   latest = open;
   clearTimeout(again);
   if (open.id !== id) {
+    stale = null; // (that was about the note before)
     leave();
     id = open.id;
     deck = problem = null;
@@ -97,6 +99,7 @@ let opening = false;
 async function begin() {
   if (opening || !deck) return;
   opening = true;
+  if (store.options(deck).aloud === 'both') wake();
   const mine = deck;
   try {
     await store.refresh().catch(() => {}); // (Go on with what is here.)

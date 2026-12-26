@@ -5,6 +5,7 @@ import { onlyReadings } from './kana.js';
 import { plainText } from './answers.js';
 
 const synth = globalThis.speechSynthesis;
+synth?.getVoices?.(); // (Chrome looks for them once it is asked)
 const base = (lang) => lang.toLowerCase().split(/[-_]/)[0];
 
 // Languages with letters of their own: by these a card's language is known, and which part of its text is in it.
@@ -38,9 +39,11 @@ export function languageOf(text, script, app = 'en') {
 
 /** What to say of a text in a language: of "がっこう · school" in Japanese only the first part. Null for nothing. */
 export function sayable(text, lang) {
-  const plain = plainText(base(lang) === 'ja' ? onlyReadings(text) : text).trim();
+  // (Short and without long runs of spaces: some of what follows looks at a text again and again.)
+  const short = text.slice(0, 5000).replace(/[^\S\n]+/g, ' ');
+  const plain = plainText(base(lang) === 'ja' ? onlyReadings(short).replace(/・/g, '、') : short).trim();
   const letters = LETTERS[base(lang)];
-  if (!letters) return /[\p{L}\p{N}]/u.test(plain) ? plain.replace(/\s*\([^()]*\)/g, '').trim() || plain : null;
+  if (!letters) return /[\p{L}\p{N}]/u.test(plain) ? (plain.replace(/ ?\([^()]*\)/g, '').trim() || plain).slice(0, 1000) : null;
   const parts = plain.replace(/\([^()]*\)|（[^（）]*）/g, '').split(/[·•;；/／\n]|\s[-–—]\s/).filter((p) => letters.test(p));
   return parts.map((p) => p.replace(/[a-z]+/gi, ' ').replace(/[\s,，、]+$/, '').trim()).join('、').slice(0, 1000) || null;
 }
@@ -61,6 +64,7 @@ export function onVoices(fn) {
 }
 
 let soon = 0;
+let cut = -1e9; // when something was last cut short
 /** Say a text, instead of what is being said. */
 export function say(text, lang, { slow = false, onEnd = () => {} } = {}) {
   const words = synth && sayable(text, lang);
@@ -74,7 +78,7 @@ export function say(text, lang, { slow = false, onEnd = () => {} } = {}) {
   clearTimeout(soon);
   // (Some browsers drop what comes right after cancel(); without anything to cancel it has to be at once, as iPhones
   // only start to speak on a tap.)
-  if (synth.speaking || synth.pending) {
+  if (synth.speaking || synth.pending || performance.now() - cut < 60) {
     synth.cancel();
     soon = setTimeout(() => synth.speak(u), 60);
   } else synth.speak(u);
@@ -82,5 +86,16 @@ export function say(text, lang, { slow = false, onEnd = () => {} } = {}) {
 }
 export function hush() {
   clearTimeout(soon);
-  if (synth?.speaking || synth?.pending) synth.cancel();
+  if (!synth?.speaking && !synth?.pending) return;
+  synth.cancel();
+  cut = performance.now();
+}
+let woken = false;
+/** Call in a tap or key press that leads to reading aloud later on: iPhones only speak by themselves after that. */
+export function wake() {
+  if (woken || !synth) return;
+  woken = true;
+  const nothing = new SpeechSynthesisUtterance(' ');
+  nothing.volume = 0;
+  synth.speak(nothing);
 }

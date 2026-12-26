@@ -511,11 +511,11 @@ describe('studying a deck another way', () => {
   it('writes a card another way with what was learnt, both sides at once too', async () => {
     const { api, store, deck } = await start(['a ::: 1', 'b :: 2']);
     for (let i = 0; i < 3; i++) await answer(store, EASY);
-    const map = await store.edit(deck, deck.cards[0], { front: 'x', back: 'y', both: true });
+    const { map } = await store.edit(deck, deck.cards[0], { front: 'x', back: 'y', both: true });
     expect(api.list[0].content).toContain('\nx ::: y\nb :: 2\n');
     expect([...map.values()].map((a) => a.question)).toEqual(['x', 'y']);
     expect(store.counts(deck)).toMatchObject({ total: 3, learnt: 3, fresh: 0 });
-    const gone = await store.edit(deck, { front: 'x', back: 'y', both: true }, null);
+    const { map: gone } = await store.edit(deck, { front: 'x', back: 'y', both: true }, null);
     expect([[...gone.values()], names(deck), store.counts(deck).learnt]).toEqual([[null, null], ['b'], 1]);
     await settle(1000);
     expect(Object.keys(api.value('deck:n1').c)).toHaveLength(1);
@@ -531,5 +531,88 @@ describe('studying a deck another way', () => {
     store.record(s.answer(GOOD, at(), 500));
     await settle(1000);
     expect(Object.values(api.value('days'))).toEqual([[1, 1, 0, 0, 12], [1, 0, 1, 1, 60]]);
+  });
+});
+
+describe('changing cards', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOON }));
+  afterEach(() => vi.useRealTimers());
+  /** A deck whose first `n` cards are learnt, and a server on which someone else can write. */
+  async function start(lines, n = 0) {
+    const api = server([note('n1', lines)]);
+    let stamp = 1;
+    api.write = (content) => Object.assign(api.list[0], { content, updated_at: `${++stamp}` });
+    api.sdk.notes.change = async (seen, fn) => {
+      const [now] = api.list;
+      const patch = fn(seen.updated_at === now.updated_at ? seen : { ...now });
+      return patch ? { ...api.write(patch.content) } : { ...now };
+    };
+    const store = device(api);
+    await store.load();
+    const [deck] = await store.list();
+    await store.open([deck]);
+    for (let i = 0; i < n; i++) await answer(store, EASY);
+    return { api, store, deck };
+  }
+  const states = (store, deck) => Object.fromEntries(deck.asks.map((a) => [a.question, store.know(deck, a.id).state]));
+
+  it('doesn’t give a deleted card’s memory to another one', async () => {
+    const { store, deck } = await start(['whale? :: Yes', 'bat? :: Yes'], 1);
+    await store.edit(deck, deck.cards[0], null);
+    expect(states(store, deck)).toEqual({ 'bat?': 'new' });
+    const two = await start(['whale? :: Yes', 'bat? :: Yes'], 1);
+    await two.store.edit(two.deck, two.deck.cards[0], { front: 'a whale is', back: 'a mammal' });
+    expect(states(two.store, two.deck)).toEqual({ 'a whale is': 'learnt', 'bat?': 'new' });
+    const bank = await start(['bank :: money', 'bank :: river'], 1);
+    await bank.store.edit(bank.deck, bank.deck.cards[0], null);
+    expect(states(bank.store, bank.deck)).toEqual({ bank: 'new' });
+  });
+  it('keeps what was learnt of each gap', async () => {
+    const { store, deck } = await start(['{{Paris}} is in {{France}}'], 1);
+    const [paris, france] = deck.asks;
+    const { map } = await store.edit(deck, deck.cards[0], { front: 'Paris is in {{France}}', back: '', gaps: true });
+    expect([map.get(paris.id), map.get(france.id)?.question]).toEqual([null, 'Paris is in {{}}']);
+    expect(states(store, deck)).toEqual({ 'Paris is in {{}}': 'new' });
+    const more = await store.edit(deck, deck.cards[0], { front: '{{Paris}} is in {{France}}', back: '', gaps: true });
+    expect(more.map.get(france.id).want).toBe('France');
+  });
+  it('keeps both ways of a card that gets a second line', async () => {
+    const { store, deck } = await start(['der Hund ::: the dog'], 2);
+    await store.edit(deck, deck.cards[0], { front: 'der Hund', back: 'the dog\nplural: die Hunde', both: true });
+    expect(states(store, deck)).toEqual({ 'der Hund': 'learnt', 'the dog\nplural: die Hunde': 'learnt' });
+  });
+  it('keeps both ways also when the note itself was changed', async () => {
+    const { api, store, deck } = await start(['der Hund ::: the dog'], 2);
+    api.write('```flashcards\nQ: der Hund\nA: the dog\nplural: die Hunde\n\nQ: the dog\nplural: die Hunde\nA: der Hund\n```');
+    await store.load();
+    await store.open([deck]);
+    expect(states(store, deck)).toEqual({ 'der Hund': 'learnt', 'the dog\nplural: die Hunde': 'learnt' });
+  });
+  it('shows a text that another device has read before', async () => {
+    const { api, store, deck } = await start(['a :: 1'], 1);
+    await settle(60_000);
+    const other = device(api);
+    await other.load();
+    api.write('```flashcards\na :: 1\nb :: 2\n```');
+    await other.load();
+    await settle(60_000);
+    await store.load();
+    expect(deck.cards.map((c) => c.front)).toEqual(['a', 'b']);
+  });
+  it('writes a card that was changed elsewhere meanwhile as a new one, and says so', async () => {
+    const { api, store, deck } = await start(['a :: 1', 'b :: 2']);
+    const [a] = deck.cards;
+    api.write(`${api.list[0].content.replace('a :: 1', 'a :: 1.')}\nMore.`);
+    const { there, before } = await store.edit(deck, a, { front: 'a', back: 'the first', both: false });
+    expect([there, before.endsWith('More.')]).toEqual([false, true]);
+    expect(deck.cards.map((c) => c.back)).toEqual(['1.', '2', 'the first']);
+    expect((await store.edit(deck, a, null)).there).toBe(false);
+  });
+  it('keeps what was learnt when readings are written above the words', async () => {
+    const { api, store, deck } = await start(['学校 :: がっこう · school', '犬 :: いぬ · dog'], 1);
+    api.write('```flashcards\n学校[がっこう] :: school\n犬[いぬ] :: dog\n```');
+    await store.load();
+    await store.open([deck]);
+    expect(states(store, deck)).toEqual({ '学校[がっこう]': 'learnt', '犬[いぬ]': 'new' });
   });
 });

@@ -191,9 +191,10 @@ textarea.field {
   animation: shimmer 1.4s linear infinite;
 }
 
-/* Text on a card may have pictures and code. */
+/* Text on a card may have pictures and code, and go from right to left. */
 .rich {
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 .rich img {
   display: block;
@@ -270,4 +271,18 @@ mark {
   border-radius: 0.2em;
   background: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
+}
+
+/* Contrast themes take shadows and grounds away: draw the edges instead. */
+@media (forced-colors: active) {
+  .button,
+  .field,
+  .chip,
+  .gap {
+    border: 1px solid;
+  }
+  .field:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

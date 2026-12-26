@@ -7,8 +7,9 @@ import { connect, notes, storage, ui } from './notes-sdk.js';
 import { now } from './parts.js';
 import { createSession, gather } from './session.js';
 import { createStats } from './stats.js';
+import { wake } from './speech.js';
 import { startStudy } from './study.js';
-import { hideSnack } from './ui.js';
+import { closeMenu, hideSnack } from './ui.js';
 import { setLanguage, t, tn, trouble } from './words.js';
 
 const root = document.getElementById('root');
@@ -82,11 +83,18 @@ let home = null; // kept, with a form being typed in and its place on the page
 let homeAt = 0;
 let view = null;
 
-/** Show a view: { name: 'home' | 'stats' } or { name: 'deck', id, topic? }. way: -1 when it is further out. */
-function go(to, way = 1) {
+/** Show a view: { name: 'home' | 'stats' } or { name: 'deck', id, topic? }. way: -1 when it is further out. byItself: the
+ *  view that was there has nothing left to show, so a message with Undo stays. */
+function go(to, way = 1, { byItself = false } = {}) {
   if (view === home) homeAt = scrollY;
   view?.leave?.();
-  hideSnack();
+  closeMenu({ focus: false });
+  if (!byItself) hideSnack();
+  if (ctx.opening && !study) {
+    // They changed their mind about studying while the cards were being read.
+    turn++;
+    ctx.opening = null;
+  }
   const next = to.name === 'home' ? (home ||= createHome(ctx)) : VIEWS[to.name](ctx, to);
   const first = !view;
   view = next;
@@ -124,6 +132,7 @@ function draw() {
  */
 async function begin(decks, key, { extra = 0, only = null, practice = false } = {}) {
   if (ctx.opening) return;
+  if (decks.some((d) => store.options(d).aloud === 'both')) wake(); // (an answer alone is read on the tap that shows it)
   ctx.opening = key;
   const mine = ++turn;
   draw();

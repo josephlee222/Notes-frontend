@@ -4,7 +4,7 @@
 // A card is answered in the way its deck is set to: think of it and look, choose from four, or type it. However it was,
 // the person has the last word on how well they knew it; what they chose or typed only suggests an answer.
 //
-// Keys: Space or Enter shows the answer, then gives the suggested one (Good, or Again after a wrong answer); 1 to 4
+// Keys (while there is nothing to type): Space or Enter shows the answer, then gives the suggested one (Good, or Again after a wrong answer); 1 to 4
 // choose or answer; Z takes the last answer back; R reads aloud; E opens the card; the arrows scroll a long card; Escape
 // leaves.
 // On touch screens the answered card can also be swiped: left for "Again", right for "Good".
@@ -13,6 +13,7 @@ import { openCard } from './cardform.js';
 import { OPTIONS } from './decks.js';
 import { el, gapped, icon, isComposing, reduced, rich } from './dom.js';
 import { AGAIN, dayOf, EASY, GOOD, HARD, REVIEW } from './fsrs.js';
+import { withoutReadings } from './kana.js';
 import { canSay, hush, languageOf, onVoices, say } from './speech.js';
 import { hideSnack, openMenu, snack } from './ui.js';
 import { amount, language, relative, t, tn } from './words.js';
@@ -69,6 +70,8 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   let given = null; // what was typed or chosen: { result, text }; without text when they said they don't know
   let slow = false; // said again at once: slower
   let busy = false; // a dialog about the card is open
+  let heard = false; // something of this card was read aloud
+  let putBack = null; // undoes that a card was left out, until the next answer
 
   const deckOf = ({ deck }) => store.get(deck);
   const titleOf = (item) => deckOf(item)?.title || t('Untitled');
@@ -82,15 +85,15 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   const left = el('span', { class: 'left' });
   const undoButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Undo'), title: t('Undo'), onclick: undo }, icon('undo'));
   const from = el('span', { class: 'from' });
-  const sayButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Read aloud'), title: t('Read aloud'), hidden: true, onclick: () => speak() }, icon('say'));
+  const sayButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Read aloud'), title: t('Read aloud'), hidden: true, onclick: (e) => (speak(), e.detail && toEntry()) }, icon('say'));
   const moreButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('More'), title: t('More'), 'aria-haspopup': 'menu', onclick: (e) => settled(e) && openMore() }, icon('more'));
-  const question = el('div', { class: 'question rich' });
-  const entry = el('input', { class: 'field entry', type: 'text', maxLength: 200, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': t('Your answer'), placeholder: t('Your answer'), oninput: () => drawCheck() });
+  const question = el('div', { class: 'question rich', id: 'question' });
+  const entry = el('input', { class: 'field entry', type: 'text', maxLength: 200, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', dir: 'auto', 'aria-label': t('Your answer'), 'aria-describedby': 'question', placeholder: t('Your answer'), oninput: () => drawCheck() });
   const said = el('p', { class: 'said', role: 'status' });
   const answer = el('div', { class: 'answer rich', id: 'answer' });
   const verdict = el('span', { class: 'verdict', 'aria-hidden': 'true' });
   const inner = el('div', { class: 'flash-inner' }, question, entry, said, answer);
-  const card = el('article', { class: 'flash', tabIndex: -1 }, inner, verdict);
+  const card = el('article', { class: 'flash', tabIndex: -1, 'aria-labelledby': 'question' }, inner, verdict);
   const stage = el('div', { class: 'stage' }, card);
   const actions = el('footer', { class: 'actions' });
   const status = el('p', { class: 'unsaved', role: 'status', hidden: true });
@@ -112,7 +115,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     bar.style.transform = `scaleX(${session.total ? finished / session.total : 1})`;
     progress.setAttribute('aria-valuenow', String(finished));
     left.textContent = tn(session.left, '{n} left', '{n} left');
-    undoButton.disabled = !session.canUndo;
+    undoButton.disabled = !session.canUndo && !putBack;
   }
 
   function drawCard() {
@@ -123,9 +126,11 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
       if (lang) box.lang = lang;
       else box.removeAttribute('lang');
       box.replaceChildren(...(ask.want == null ? rich(text) : gapped(text)), ...(box === answer && ask.extra ? [el('div', { class: 'extra' }, rich(ask.extra))] : []));
-      const { length } = ask.want == null ? text : plainText(text);
-      box.classList.toggle('long', length > 60);
-      box.classList.toggle('longer', length > 200);
+      const plain = withoutReadings(ask.want == null ? text : plainText(text));
+      // (Characters are twice as wide as letters.)
+      const wide = plain.match(/[\u2e80-\u9fff\uac00-\ud7af\uff00-\uff60]/g)?.length || 0;
+      box.classList.toggle('long', plain.length > 60 || wide > 12);
+      box.classList.toggle('longer', plain.length + wide > 200);
     }
     const title = mixed ? titleOf(item) : topicOf(item);
     from.textContent = practice ? t('Practice') : item.card ? title : title ? t('New · {deck}', { deck: title }) : t('New');
@@ -234,6 +239,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
       drawSay();
     };
     drawActions();
+    slow = false;
     if (optionsNow().aloud) speak();
     if (reduced()) return swap();
     // Half a turn with the front, half a turn with the back. (Not two faces back to back: WebKit doesn't scroll those.)
@@ -256,7 +262,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     const inside = view.getBoundingClientRect();
     const ghost = card.cloneNode(true);
     ghost.classList.add('ghost', 'shown');
-    ghost.querySelector('.answer').removeAttribute('id');
+    for (const part of ghost.querySelectorAll('[id]')) part.removeAttribute('id');
     ghost.inert = true;
     Object.assign(ghost.style, { left: `${box.left - inside.left}px`, top: `${box.top - inside.top}px`, width: `${card.offsetWidth}px`, height: `${card.offsetHeight}px`, transform: 'none' });
     view.append(ghost);
@@ -271,6 +277,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     sendOff(g, start);
     const result = session.answer(g, clock(), (performance.now() - began) / 1000);
     if (!practice) store.record(result);
+    putBack = null;
     move();
   }
 
@@ -282,17 +289,31 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     hush();
     slow = false;
     card.getAnimations().forEach((a) => a.cancel());
-    const next = session.next(clock());
+    const next = session.current || session.next(clock());
     drawTop();
     if (!next) return finish();
     began = performance.now();
+    heard = false;
     prepare();
     drawCard();
     drawActions();
-    if (way === 'type') entry.focus({ preventScroll: true });
-    else card.focus({ preventScroll: true });
+    card.focus({ preventScroll: true });
+    toEntry();
     if (optionsNow().aloud === 'both') speak();
     if (!reduced()) card.animate([{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN, delay: 40, fill: 'backwards' });
+  }
+
+  /** Back to the field, where there is one: a card to type is answered from the keyboard. */
+  function toEntry() {
+    if (way === 'type' && !shown && !done) entry.focus({ preventScroll: true });
+  }
+
+  /** Go on after the last screen. */
+  function reopen() {
+    if (!done) return;
+    done = false;
+    view.classList.remove('over');
+    stage.replaceChildren(card);
   }
 
   /** How the current card is asked, and what there is to choose from. */
@@ -307,17 +328,19 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   }
 
   function undo() {
-    if (!session.canUndo || busy) return;
+    if (busy) return undefined;
+    if (putBack) {
+      hideSnack();
+      return putBack();
+    }
+    if (!session.canUndo) return undefined;
     const last = session.undo();
     if (!practice) store.takeBack(last);
-    if (done) {
-      done = false;
-      view.classList.remove('over');
-      stage.replaceChildren(card);
-    }
+    reopen();
     turn++;
     shown = true;
     given = null;
+    slow = false;
     began = performance.now();
     hush();
     prepare();
@@ -326,6 +349,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     drawCard();
     drawActions();
     if (!reduced()) card.animate([{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN });
+    return undefined;
   }
 
   // ---- Reading aloud ----
@@ -350,8 +374,14 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     if (!what) return;
     say(...what, { slow });
     slow = !slow;
+    heard = true;
   }
-  const deaf = onVoices(() => !done && session.current && drawSay());
+  const deaf = onVoices(() => {
+    if (done || !session.current) return;
+    drawSay();
+    // (The voices weren't there yet when the first card came.)
+    if (!heard && !shown && optionsNow().aloud === 'both') speak();
+  });
 
   // ---- The card itself ----
 
@@ -375,16 +405,35 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     const deck = deckOf(session.current);
     if (!deck || done) return;
     const mine = deck.asks.filter((a) => a.pair === session.current.ask.pair);
-    snack(text, store.mark(deck, mine, how));
-    without(deck.id, new Set(mine.map((a) => a.id)));
+    const unmark = store.mark(deck, mine, how);
+    const back = without(deck, new Set(mine.map((a) => a.id)), unmark);
+    snack(text, back);
   }
-  /** Go on without some of a deck's cards. */
-  function without(deckId, ids) {
+  /** The deck's note was changed: ask what its cards say now, in their new places. `map` as from store.edit(). */
+  const follow = (deck, map = new Map()) =>
+    session.change((i) => {
+      const now = i.deck === deck.id ? map.get(i.ask.id) : i.ask;
+      return now === undefined ? deck.asks.find((a) => a.id === i.ask.id) || i.ask : now;
+    });
+  /** Go on without some of a deck's cards. Gives a function that has them asked again, once unmark() did its part; that
+   *  may take a moment, and gives false when it couldn't. */
+  function without(deck, ids, unmark = () => {}) {
     const was = session.current;
-    session.change((i) => (i.deck === deckId && ids.has(i.ask.id) ? null : i.ask));
+    const back = session.leave((i) => i.deck === deck.id && ids.has(i.ask.id));
+    const undoThis = async () => {
+      if (over) return;
+      if (putBack === undoThis) putBack = null;
+      if ((await unmark()) === false || over) return;
+      back();
+      follow(deck);
+      reopen();
+      move();
+    };
+    putBack = undoThis;
     if (session.current !== was) sendOff(EASY);
     if (!session.current) move();
     else drawTop();
+    return undoThis;
   }
 
   async function edit() {
@@ -392,16 +441,16 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     const deck = current && deckOf(current);
     if (!deck?.cards || busy || done) return;
     busy = true;
-    const outcome = await openCard({ store, deck, card: deck.cards[current.ask.pair], canWrite: canWrite() });
+    let back = null;
+    const outcome = await openCard({ store, deck, card: deck.cards[current.ask.pair], canWrite: canWrite(), onUndo: () => back?.() });
     busy = false;
-    if (over || !outcome) return;
-    if (outcome.gone) return without(deck.id, new Set(outcome.gone));
-    session.change((i) => {
-      if (i.deck !== deck.id) return i.ask;
-      const now = outcome.map.get(i.ask.id);
-      // (The others have new places in the note.)
-      return now === undefined ? deck.asks.find((a) => a.id === i.ask.id) || i.ask : now;
-    });
+    if (over || !outcome) return toEntry();
+    if (outcome.gone) {
+      back = without(deck, new Set(outcome.gone), outcome.undo);
+      follow(deck);
+      return undefined;
+    }
+    follow(deck, outcome.map);
     if (!session.current) {
       sendOff(EASY);
       return move();
@@ -461,6 +510,8 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
       return;
     }
     if (e.ctrlKey || e.metaKey ? e.key.toLowerCase() !== 'z' : e.altKey) return;
+    // (What is typed on a card to type is the answer, wherever the focus went: the field gets this letter too.)
+    if (way === 'type' && !shown && !done && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) return void toEntry();
     const g = Number(e.key);
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -496,13 +547,14 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
       if (!e.repeat) grade(practice ? (g === 1 ? AGAIN : GOOD) : g);
     }
   }
-  // (Firefox clicks a button when Space is let go, whatever happened to the key press.)
-  const onKeyUp = (e) => e.key === ' ' && !done && own(e) && e.preventDefault();
+  // (Firefox clicks a button when Space is let go, whatever happened to the key press. Those in dialogs aren't ours.)
+  const onKeyUp = (e) => e.key === ' ' && !done && !busy && view.contains(e.target) && own(e) && e.preventDefault();
 
   // ---- Touch: tap to turn over, swipe to answer ----
 
   card.addEventListener('click', (e) => {
     if (way === 'show' && settled(e) && !shown && !done && getSelection().isCollapsed) reveal();
+    else if (e.target !== entry) toEntry();
   });
   card.addEventListener('pointerdown', (down) => {
     if (down.pointerType === 'mouse' || !shown || done || !down.isPrimary) return;

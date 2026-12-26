@@ -43,16 +43,23 @@ function draw() {
   const fold = !all && cards.length > FEW + 2;
   const next = new Map();
   const nodes = [];
+  const times = new Map(); // how often a card is written
+  let form = false;
   cards.forEach((card, i) => {
-    const isNew = !first && !rows.has(keyOf(card)) && !next.has(keyOf(card));
-    let key = keyOf(card);
-    while (next.has(key)) key += '\n'; // written twice
-    const node = rows.get(key) || el('li', { class: isNew ? 'in' : '' });
+    const own = keyOf(card);
+    const n = times.get(own) || 0;
+    times.set(own, n + 1);
+    const key = n ? `${own}\n${n}` : own;
+    const node = rows.get(key) || el('li', { class: first || n || rows.has(own) ? '' : 'in' });
     next.set(key, node);
-    fillRow(node, card);
     if (typing?.card && sameCard(card, typing.card)) {
-      if (!nodes.includes(typing.node)) nodes.push(typing.node);
-    } else if (!fold || i < FEW || made.has(keyOf(card))) nodes.push(node);
+      if (!form) nodes.push(typing.node);
+      form = true;
+    } else if (!fold || i < FEW || made.has(own)) {
+      // (Only what shows is drawn: a card may have a picture to get.)
+      fillRow(node, card);
+      nodes.push(node);
+    }
   });
   rows = next;
   first = false;
@@ -163,7 +170,7 @@ function open(card, typed = null) {
     return;
   }
   const mine = { card };
-  const fields = cardFields(typed || card, { onDone: () => save(mine, true) });
+  const fields = cardFields(card, { onDone: () => save(mine, true), ...(typed && { typed }) });
   mine.fields = fields;
   const form = el(
     'form',
@@ -190,11 +197,9 @@ function open(card, typed = null) {
   form.addEventListener('focusout', (e) => {
     if (!form.contains(e.relatedTarget)) settle(mine);
   });
-  // (A press on the form's own ground doesn't take the focus out of its fields.)
-  form.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('textarea, button, label')) return;
-    e.preventDefault();
-  });
+  // A press on anything else in the form doesn't take the focus out of its fields. (Safari gives it to no button or
+  // checkbox, so that would look like going elsewhere.)
+  form.addEventListener('mousedown', (e) => !e.target.closest('textarea') && e.preventDefault());
   mine.node = el('li', { class: 'typing' }, form);
   typing = mine;
   clearTimeout(timer);
@@ -262,7 +267,8 @@ document.addEventListener('keydown', (e) => {
     if (last?.next !== context().code) return; // changed elsewhere since
     clearTimeout(timer);
     said = null;
-    change(() => last.code).then(() => done.pop(), failed);
+    // (Or changed at this very moment: then theirs stays.)
+    change((now) => (now === last.next ? last.code : now)).then(({ code, next }) => next !== code && done.pop(), failed);
     return;
   }
   const at = e.target.closest?.('.card');

@@ -154,6 +154,24 @@ export function createSession({ main, waiting, practice = false, keep }) {
       total -= before.size - new Set([...state.main, ...state.waiting, state.current].filter(Boolean).map(name)).size;
     },
 
+    /** Leave some cards out from now on: those `test` is true for. When the current card goes, `current` is null: call
+     *  next(). Gives a function that puts them back, the current one as the current one again. */
+    leave(test) {
+      const was = state.current;
+      const gone = [was, ...state.main, ...state.waiting].filter((i) => i && test(i));
+      const missed = gone.map(name).filter((n) => state.missed.has(n));
+      session.change((i) => (test(i) ? null : i.ask));
+      return () => {
+        const here = new Set([...state.main, ...state.waiting, state.current].filter(Boolean).map(name));
+        const back = gone.filter((i) => !here.has(name(i)));
+        const first = back.includes(was) ? was : state.current;
+        const rest = [state.current, ...back].filter((i) => i && i !== first);
+        const later = (i) => i.card && i.card.state !== REVIEW;
+        state = { ...state, current: first, main: [...rest.filter((i) => !later(i)), ...state.main], waiting: [...rest.filter(later), ...state.waiting], missed: new Set([...state.missed, ...missed]) };
+        total += back.length;
+      };
+    },
+
     /** Take the last answer back; its card is the current one again. Returns what answer() did. */
     undo() {
       const last = past.pop();

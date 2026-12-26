@@ -301,3 +301,43 @@ dialog h2 {
 .studying .snack {
   bottom: 100px;
 }
+
+/* Contrast themes take shadows and grounds away (see base.css, too). (!important: the views' own styles come later.) */
+@media (forced-colors: active) {
+  .menu,
+  dialog,
+  .snack,
+  .select select,
+  .options label,
+  .filter,
+  .flash,
+  .cards,
+  .deck,
+  .topic,
+  .meter {
+    border: 1px solid !important;
+  }
+  .menu button:focus-visible,
+  .snack button:focus-visible,
+  .plot:focus-visible,
+  .cover:focus-visible::after {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
+  .filter[aria-pressed='true'],
+  .options label:has(:checked),
+  .grade.suggested {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
+  .meter i,
+  .progress i,
+  .grid i,
+  .scale i,
+  .bar i,
+  .whole i,
+  .legend i,
+  .week-days span {
+    forced-color-adjust: none;
+  }
+}

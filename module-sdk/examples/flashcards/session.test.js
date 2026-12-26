@@ -169,6 +169,19 @@ describe('cards that change during a sitting', () => {
     expect(play(s, () => GOOD, 90)).toContain('A');
     expect(s.summary).toMatchObject({ cards: 3, right: 2 });
   });
+  it('can be put back, the current one where it was', () => {
+    const s = start();
+    s.answer(AGAIN, NOON);
+    s.next(NOON + 1);
+    const back = s.leave((i) => i.ask.question !== 'c');
+    expect([s.current, s.total, s.left]).toEqual([null, 1, 1]);
+    s.next(NOON + 2);
+    back();
+    expect([s.current.ask.question, s.total, s.left]).toEqual(['b', 3, 3]);
+    s.answer(GOOD, NOON + 2);
+    expect(new Set(play(s, () => GOOD, 90))).toEqual(new Set(['a', 'b', 'c']));
+    expect(s.summary).toMatchObject({ cards: 3, right: 2 });
+  });
   it('can still be taken back when they are there', () => {
     const s = start();
     s.answer(GOOD, NOON);

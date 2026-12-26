@@ -117,6 +117,8 @@ export const TEXTS = {
     'forgotten {n} times': '忘れた回数 {n}回',
     Difficult: '苦手',
     "Couldn't change the card. Try again.": 'カードを変更できませんでした。もう一度お試しください。',
+    'This card was changed elsewhere, so yours was added as a new one': 'このカードは別の場所で変更されたため、入力した内容は新しいカードとして追加しました',
+    'This card was changed or deleted elsewhere': 'このカードは別の場所で変更または削除されました',
     // The page of a deck
     Topics: 'トピック',
     'Other cards': 'その他のカード',
@@ -326,6 +328,8 @@ export const TEXTS = {
     'forgotten {n} times': '忘记过 {n} 次',
     Difficult: '难记',
     "Couldn't change the card. Try again.": '无法更改卡片。请重试。',
+    'This card was changed elsewhere, so yours was added as a new one': '这张卡片已在别处更改，因此你的内容已添加为新卡片',
+    'This card was changed or deleted elsewhere': '这张卡片已在别处更改或删除',
     // The page of a deck
     Topics: '主题',
     'Other cards': '其他卡片',
@@ -535,6 +539,8 @@ export const TEXTS = {
     'forgotten {n} times': '忘記過 {n} 次',
     Difficult: '難記',
     "Couldn't change the card. Try again.": '無法變更字卡。請再試一次。',
+    'This card was changed elsewhere, so yours was added as a new one': '這張字卡已在別處變更，因此你的內容已新增為新字卡',
+    'This card was changed or deleted elsewhere': '這張字卡已在別處變更或刪除',
     // The page of a deck
     Topics: '主題',
     'Other cards': '其他字卡',
