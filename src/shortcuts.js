@@ -12,4 +12,5 @@ export const SHORTCUTS = [
   [[`${mod}+B  /  ${mod}+I`], msg('Bold / italic')],
   [[`${mod}+Shift+K`], msg('Link to another note')],
   [['[['], msg('Start a link to another note')],
+  [['Alt+↑  /  Alt+↓'], msg('Move a checklist item up / down')],
 ];

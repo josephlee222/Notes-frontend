@@ -24,6 +24,14 @@ export const reducedMotion = () => !!mq?.matches;
 export const canAnimate = () => typeof Element !== 'undefined' && !!Element.prototype.animate && !reducedMotion();
 export const canTransition = () => typeof document !== 'undefined' && !!document.startViewTransition && !reducedMotion();
 
+/** What an element scrolls in: the page's own body, or the window's. */
+export const scrollerOf = (el) => {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return document.scrollingElement;
+};
+
 // Longest wait for the new page before the browser takes its picture, so a slow page can't hang a tap.
 const MAX_WAIT = 400;
 const MAX_HOLD = 300;
