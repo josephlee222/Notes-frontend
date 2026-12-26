@@ -30,7 +30,7 @@ const TOKENS = new RegExp(
 );
 const SIGNS = /[\\`*_~$<&[]|\s\s/; // a line with none of them is plain already
 
-const NAMES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ', copy: '©', reg: '®', trade: '™', hellip: '…', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', bull: '•', middot: '·', times: '×', divide: '÷', plusmn: '±', deg: '°', euro: '€', pound: '£', yen: '¥', cent: '¢', sect: '§', larr: '←', rarr: '→', check: '✓' };
+const NAMES = { __proto__: null, amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ensp: ' ', emsp: ' ', copy: '©', reg: '®', trade: '™', hellip: '…', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', bull: '•', middot: '·', times: '×', divide: '÷', plusmn: '±', deg: '°', euro: '€', pound: '£', yen: '¥', cent: '¢', sect: '§', larr: '←', rarr: '→', check: '✓' };
 const letter = (code) => String.fromCodePoint(code && code < 0x110000 && (code < 0xd800 || code > 0xdfff) ? code : 0xfffd);
 
 function read(m, g) {
@@ -119,6 +119,8 @@ function withoutMarks(text, runs) {
         o.left -= pairs;
         r.left -= pairs;
         waiting.length = o.left ? i + 1 : i;
+        // **a _b** c_ has no italics: they would end outside of the bold text.
+        for (const inside of Object.values(open)) while (inside.at(-1)?.at > o.at) inside.pop();
       }
     if (r.left && r.opens) waiting.push(r);
   }
