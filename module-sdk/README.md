@@ -254,26 +254,45 @@ What is kept with `storage`: `boards` (names, columns, colours, limits), `order/
 Cards live in the notes, in ` ```flashcards ` blocks:
 
 ```
-bonjour :: hello          a card: the front, then the back
-le chat ::: the cat       asked both ways, so it counts as two cards
-Q: What is a haiku?       a card over several lines, up to the next empty line
+bonjour :: hello            a card: the front, then the back
+le chat ::: the cat         asked both ways, so it counts as two cards
+漢字[かんじ] :: characters    a word with its reading, which shows above it once it is answered
+Paris is in {{France}}.     a sentence with a gap; {{France|a country}} has a hint
+東京{{に}}行く。 :: I go to Tokyo.   what comes after the :: shows with the answer
+Q: What is a haiku?         a card over several lines, up to the next empty line
 A: A poem of three lines:
 5, 7 and 5 syllables
 ```
 
-A note with such a block is a deck. The page (`index.html`) shows what is due and studies it, the code block
-(`block.html`) lists the cards, and the side panel (`panel.html`) studies the open note, adds cards and offers to make
-cards of tables and "word - meaning" lines it finds there.
+A note with such a block is a deck, and its headings are the deck's topics. The page (`index.html`) has the decks, a page
+for each with a search, filters and a dialog for every card, the statistics, and the studying: by thinking of the
+answer, choosing from four, or typing it. The code block (`block.html`) lists the cards and changes them right there, and
+the side panel (`panel.html`) does the same for the open note, studies it, and offers to make cards of tables and
+"word - meaning" lines it finds there.
 
-What a person has learnt is kept with `storage`, one value for each deck, never in the note, so people who share a note
-each have their own progress. The parts that decide things are plain functions with tests beside them (`*.test.js`,
-which aren't packed; `npm test` runs them):
+What a person has learnt, and how they study a deck, is kept with `storage`, one value for each deck, never in the note,
+so people who share a note each have their own progress. A changed card keeps its progress.
+
+The parts that decide things are plain functions with tests beside them (`*.test.js`, which aren't packed; `npm test`
+runs them):
 
 | File | What it does |
 | --- | --- |
-| `cards.js` | Reads cards out of a note's text and writes them into it |
+| `cards.js` | Reads cards out of a note's text, writes, changes and removes them there |
 | `fsrs.js` | When a card comes back, with the default weights of FSRS version 6, the same times as [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) |
 | `session.js` | One sitting: the order of the cards, what an answer does, undo |
-| `decks.js` | Finds the decks, keeps the progress, saves it and tries again when that fails |
-| `study.js` | Draws a sitting; the page and the panel both use it |
+| `decks.js` | Finds the decks, keeps the progress and settings, saves them and tries again when that fails |
+| `answers.js`, `kana.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings |
+| `import.js` | Cards out of text, CSV and Anki's text files |
+| `speech.js` | Which language a text is in and which of the device's voices reads it aloud |
 | `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |
+
+These draw, and are shared by the page, the panel and the block:
+
+| File | What it draws |
+| --- | --- |
+| `study.js` | A sitting: another way to answer goes in here |
+| `home.js`, `deck.js`, `stats.js` | The three pages. `app.js` goes from one to another; a page is `{ node, draw, title, leave }` |
+| `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
+| `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
+| `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |

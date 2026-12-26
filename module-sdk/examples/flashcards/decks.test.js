@@ -125,7 +125,7 @@ describe('the memory of a deck', () => {
     const list = of(['a', '1'], ['b', '2'], ['c', '3']);
     const value = reconcile(learnt(list.slice(0, 2)), list, 't', at());
     value.c[list[0].id][2] = at() - 5;
-    expect(count(value, at())).toEqual({ total: 3, learnt: 2, learning: 0, due: 1, fresh: 1, next: value.c[list[1].id][2] });
+    expect(count(value, at())).toEqual({ total: 3, learnt: 2, learning: 0, due: 1, fresh: 1, aside: 0, hard: 0, next: value.c[list[1].id][2] });
   });
   it('knows how many days in a row were studied', () => {
     const days = (...ago) => Object.fromEntries(ago.map((n) => [dayOf(at() - n * 86400), [3, 0]]));
@@ -165,7 +165,7 @@ describe('the store', () => {
     const { item, after } = await answer(store);
     await settle(5000);
     expect(api.value('deck:n1').c[item.ask.id]).toEqual(pack(after, item.ask.sum));
-    expect(api.value('days')).toEqual({ [dayOf(at())]: [1, 1] });
+    expect(api.value('days')).toEqual({ [dayOf(at())]: [1, 1, 0, 0, 0] });
     expect(store.freshLeft).toBe(19);
     expect(store.unsaved).toBe(false);
   });
@@ -206,7 +206,7 @@ describe('the store', () => {
       await settle(5_000);
     }
     expect(Object.keys(api.value('deck:n1').c)).toHaveLength(13);
-    expect(api.value('days')).toEqual({ [dayOf(at())]: [13, 13] });
+    expect(api.value('days')).toEqual({ [dayOf(at())]: [13, 13, 0, 0, 0] });
   });
   it('doesn’t count an answer twice when only the reply got lost', async () => {
     for (const away of [1_000, 40_000]) {
@@ -222,7 +222,7 @@ describe('the store', () => {
       api.fail = null;
       await answer(store);
       await settle(60_000);
-      expect([store.unsaved, api.value('days')]).toEqual([false, { [dayOf(at())]: [2, 2] }]);
+      expect([store.unsaved, api.value('days')]).toEqual([false, { [dayOf(at())]: [2, 2, 0, 0, 0] }]);
     }
   });
   it('goes on saying what isn’t saved while other things are', async () => {
@@ -258,7 +258,7 @@ describe('the store', () => {
     await settle(60_000);
     const [kept] = Object.values(api.value('deck:n1').c);
     expect(unpack(kept).last).toBe(newer.after.last);
-    expect(api.value('days')).toEqual({ [dayOf(at())]: [2, 2] });
+    expect(api.value('days')).toEqual({ [dayOf(at())]: [2, 2, 0, 0, 0] });
   });
   it('sorts itself out when a card is answered after its question was corrected elsewhere', async () => {
     const api = server([note('n1', ['le caht :: cat', 'b :: 2'])]);
@@ -410,5 +410,209 @@ describe('the store', () => {
     store.setNewPerDay(0);
     await settle();
     expect([api.value('prefs'), store.freshLeft]).toEqual([{ newPerDay: 0 }, 0]);
+  });
+});
+
+describe('studying a deck another way', () => {
+  const start = async (lines, id = 'n1') => {
+    const api = server([note(id, lines)]);
+    api.sdk.notes.change = async (n, edit) => {
+      const now = api.list.find((x) => x.id === n.id);
+      const fields = edit(now);
+      if (!fields) return now;
+      const changed = { ...now, ...fields, updated_at: String(Number(now.updated_at) + 1) };
+      api.list = api.list.map((x) => (x.id === n.id ? changed : x));
+      return changed;
+    };
+    const store = device(api);
+    await store.load();
+    return { api, store, deck: store.get(id) };
+  };
+  const names = (deck) => deck.asks.map((a) => a.question);
+
+  it('keeps its settings, and only those that differ', async () => {
+    const { api, store, deck } = await start(['a :: 1']);
+    store.setOptions(deck, { ask: 'type', aloud: 'both' });
+    store.setOptions(deck, { ask: 'show' });
+    await settle(10);
+    expect(api.value('deck:n1').o).toEqual({ aloud: 'both' });
+    expect(store.options(deck)).toMatchObject({ way: 'written', ask: 'show', aloud: 'both' });
+  });
+  it('turns the cards round and back without losing what was learnt', async () => {
+    const { api, store, deck } = await start(['a :: 1', 'b :: 2']);
+    await answer(store, EASY);
+    store.setOptions(deck, { way: 'back' });
+    expect([names(deck), store.counts(deck)]).toMatchObject([['1', '2'], { total: 2, learnt: 0, fresh: 2 }]);
+    store.setOptions(deck, { way: 'both' });
+    expect(store.counts(deck)).toMatchObject({ total: 4, learnt: 1, fresh: 3 });
+    store.setOptions(deck, { way: 'back' });
+    await settle(200 * 86400_000);
+    store.setOptions(deck, { way: 'written' });
+    expect(store.counts(deck)).toMatchObject({ total: 2, learnt: 1, fresh: 1 });
+    await settle(1000);
+    // Another device follows, whether it had read the cards or not.
+    const other = device(api);
+    await other.load();
+    await other.open(other.list());
+    store.setOptions(deck, { way: 'back' });
+    await settle(60_000);
+    expect((await other.refresh(), await other.open(other.list()))[0].asks.map((a) => a.question)).toEqual(['1', '2']);
+    expect(other.counts(other.get('n1'))).toMatchObject({ total: 2, learnt: 0 });
+  });
+  it('has a limit of its own for new cards, within the day’s', async () => {
+    const { store, deck } = await start(['a :: 1', 'b :: 2', 'c :: 3']);
+    store.setOptions(deck, { fresh: 2 });
+    expect([store.freshFor(deck), store.ready([deck])]).toMatchObject([2, { due: 0, fresh: 2 }]);
+    const first = await answer(store);
+    expect([store.freshFor(deck), store.freshLeft]).toEqual([1, 19]);
+    store.takeBack(first);
+    expect(store.freshFor(deck)).toBe(2);
+    await answer(store);
+    await settle(86400_000);
+    expect(store.freshFor(deck)).toBe(2);
+    store.setNewPerDay(1);
+    expect(store.freshFor(deck)).toBe(1);
+  });
+  it('sets cards aside, knows some already, starts over, and undoes each', async () => {
+    const { api, store, deck } = await start(['a :: 1', 'b :: 2', 'c :: 3']);
+    await answer(store, EASY);
+    const [a, b, c] = deck.asks;
+    const learnt = store.know(deck, a.id).card;
+    const undo = store.mark(deck, [a, b], 'aside');
+    expect(store.counts(deck)).toMatchObject({ total: 1, learnt: 0, fresh: 1, aside: 2, due: 0 });
+    expect([a, b, c].map((x) => store.know(deck, x.id).state)).toEqual(['aside', 'aside', 'new']);
+    expect((await store.open([deck]))[0].asks).toEqual([c]);
+    await settle(1000);
+    expect(Object.keys(api.value('deck:n1').c)).toHaveLength(2);
+    // (Also when its question is corrected in the meantime.)
+    api.list = [note('n1', ['a :: 1', 'B :: 2', 'c :: 3'], '2')];
+    await store.load();
+    expect(store.counts(deck)).toMatchObject({ total: 1, aside: 2, fresh: 1 });
+    store.mark(deck, deck.asks.slice(0, 2), 'back');
+    expect(deck.asks.map((x) => store.know(deck, x.id).state)).toEqual(['learnt', 'new', 'new']);
+    expect(store.know(deck, a.id).card).toMatchObject({ s: learnt.s, due: learnt.due, step: 0 });
+    store.mark(deck, deck.asks, 'aside');
+    undo();
+    expect(store.counts(deck).learnt).toBe(1);
+    store.mark(deck, deck.asks, 'known');
+    expect(store.counts(deck)).toMatchObject({ total: 3, learnt: 3, fresh: 0, due: 0 });
+    expect(store.states()).toEqual({ fresh: 0, learning: 0, learnt: 0, long: 3, aside: 0 });
+    expect(store.freshLeft).toBe(19); // not studied, so not counted
+    store.mark(deck, deck.asks, 'over');
+    expect(store.counts(deck)).toMatchObject({ learnt: 0, fresh: 3 });
+  });
+  it('spreads cards that are known already over the months', async () => {
+    const { store, deck } = await start(Array.from({ length: 300 }, (_, i) => `w${i} :: x`));
+    store.mark(deck, deck.asks, 'known');
+    const days = store.forecast(100);
+    expect(days.slice(0, 30).every((n) => !n)).toBe(true);
+    expect([days.reduce((x, y) => x + y), Math.max(...days) < 20]).toEqual([300, true]);
+  });
+  it('writes a card another way with what was learnt, both sides at once too', async () => {
+    const { api, store, deck } = await start(['a ::: 1', 'b :: 2']);
+    for (let i = 0; i < 3; i++) await answer(store, EASY);
+    const { map } = await store.edit(deck, deck.cards[0], { front: 'x', back: 'y', both: true });
+    expect(api.list[0].content).toContain('\nx ::: y\nb :: 2\n');
+    expect([...map.values()].map((a) => a.question)).toEqual(['x', 'y']);
+    expect(store.counts(deck)).toMatchObject({ total: 3, learnt: 3, fresh: 0 });
+    const { map: gone } = await store.edit(deck, { front: 'x', back: 'y', both: true }, null);
+    expect([[...gone.values()], names(deck), store.counts(deck).learnt]).toEqual([[null, null], ['b'], 1]);
+    await settle(1000);
+    expect(Object.keys(api.value('deck:n1').c)).toHaveLength(1);
+  });
+  it('counts what was remembered, and for how long people studied', async () => {
+    const { api, store, deck } = await start(['a :: 1']);
+    const first = await answer(store, EASY);
+    store.takeBack(first);
+    store.record({ ...first, seconds: 12.4 });
+    await settle(9 * 86400_000);
+    const s = createSession(gather(await store.open([deck]), { now: at() }));
+    s.next(at());
+    store.record(s.answer(GOOD, at(), 500));
+    await settle(1000);
+    expect(Object.values(api.value('days'))).toEqual([[1, 1, 0, 0, 12], [1, 0, 1, 1, 60]]);
+  });
+});
+
+describe('changing cards', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOON }));
+  afterEach(() => vi.useRealTimers());
+  /** A deck whose first `n` cards are learnt, and a server on which someone else can write. */
+  async function start(lines, n = 0) {
+    const api = server([note('n1', lines)]);
+    let stamp = 1;
+    api.write = (content) => Object.assign(api.list[0], { content, updated_at: `${++stamp}` });
+    api.sdk.notes.change = async (seen, fn) => {
+      const [now] = api.list;
+      const patch = fn(seen.updated_at === now.updated_at ? seen : { ...now });
+      return patch ? { ...api.write(patch.content) } : { ...now };
+    };
+    const store = device(api);
+    await store.load();
+    const [deck] = await store.list();
+    await store.open([deck]);
+    for (let i = 0; i < n; i++) await answer(store, EASY);
+    return { api, store, deck };
+  }
+  const states = (store, deck) => Object.fromEntries(deck.asks.map((a) => [a.question, store.know(deck, a.id).state]));
+
+  it('doesn’t give a deleted card’s memory to another one', async () => {
+    const { store, deck } = await start(['whale? :: Yes', 'bat? :: Yes'], 1);
+    await store.edit(deck, deck.cards[0], null);
+    expect(states(store, deck)).toEqual({ 'bat?': 'new' });
+    const two = await start(['whale? :: Yes', 'bat? :: Yes'], 1);
+    await two.store.edit(two.deck, two.deck.cards[0], { front: 'a whale is', back: 'a mammal' });
+    expect(states(two.store, two.deck)).toEqual({ 'a whale is': 'learnt', 'bat?': 'new' });
+    const bank = await start(['bank :: money', 'bank :: river'], 1);
+    await bank.store.edit(bank.deck, bank.deck.cards[0], null);
+    expect(states(bank.store, bank.deck)).toEqual({ bank: 'new' });
+  });
+  it('keeps what was learnt of each gap', async () => {
+    const { store, deck } = await start(['{{Paris}} is in {{France}}'], 1);
+    const [paris, france] = deck.asks;
+    const { map } = await store.edit(deck, deck.cards[0], { front: 'Paris is in {{France}}', back: '', gaps: true });
+    expect([map.get(paris.id), map.get(france.id)?.question]).toEqual([null, 'Paris is in {{}}']);
+    expect(states(store, deck)).toEqual({ 'Paris is in {{}}': 'new' });
+    const more = await store.edit(deck, deck.cards[0], { front: '{{Paris}} is in {{France}}', back: '', gaps: true });
+    expect(more.map.get(france.id).want).toBe('France');
+  });
+  it('keeps both ways of a card that gets a second line', async () => {
+    const { store, deck } = await start(['der Hund ::: the dog'], 2);
+    await store.edit(deck, deck.cards[0], { front: 'der Hund', back: 'the dog\nplural: die Hunde', both: true });
+    expect(states(store, deck)).toEqual({ 'der Hund': 'learnt', 'the dog\nplural: die Hunde': 'learnt' });
+  });
+  it('keeps both ways also when the note itself was changed', async () => {
+    const { api, store, deck } = await start(['der Hund ::: the dog'], 2);
+    api.write('```flashcards\nQ: der Hund\nA: the dog\nplural: die Hunde\n\nQ: the dog\nplural: die Hunde\nA: der Hund\n```');
+    await store.load();
+    await store.open([deck]);
+    expect(states(store, deck)).toEqual({ 'der Hund': 'learnt', 'the dog\nplural: die Hunde': 'learnt' });
+  });
+  it('shows a text that another device has read before', async () => {
+    const { api, store, deck } = await start(['a :: 1'], 1);
+    await settle(60_000);
+    const other = device(api);
+    await other.load();
+    api.write('```flashcards\na :: 1\nb :: 2\n```');
+    await other.load();
+    await settle(60_000);
+    await store.load();
+    expect(deck.cards.map((c) => c.front)).toEqual(['a', 'b']);
+  });
+  it('writes a card that was changed elsewhere meanwhile as a new one, and says so', async () => {
+    const { api, store, deck } = await start(['a :: 1', 'b :: 2']);
+    const [a] = deck.cards;
+    api.write(`${api.list[0].content.replace('a :: 1', 'a :: 1.')}\nMore.`);
+    const { there, before } = await store.edit(deck, a, { front: 'a', back: 'the first', both: false });
+    expect([there, before.endsWith('More.')]).toEqual([false, true]);
+    expect(deck.cards.map((c) => c.back)).toEqual(['1.', '2', 'the first']);
+    expect((await store.edit(deck, a, null)).there).toBe(false);
+  });
+  it('keeps what was learnt when readings are written above the words', async () => {
+    const { api, store, deck } = await start(['学校 :: がっこう · school', '犬 :: いぬ · dog'], 1);
+    api.write('```flashcards\n学校[がっこう] :: school\n犬[いぬ] :: dog\n```');
+    await store.load();
+    await store.open([deck]);
+    expect(states(store, deck)).toEqual({ '学校[がっこう]': 'learnt', '犬[いぬ]': 'new' });
   });
 });

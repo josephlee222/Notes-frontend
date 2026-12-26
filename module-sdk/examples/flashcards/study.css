@@ -48,13 +48,14 @@
   font-size: 13px;
 }
 .study-sub .from {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.study-sub .icon-button {
-  margin-right: -8px;
+.study-sub .icon-button:last-child {
+  margin: 0 -8px 0 -8px;
 }
 
 /* (On the last screen only leaving and undoing are left; the rest keeps its room.) */
@@ -66,7 +67,7 @@
 /* The card scrolls inside itself when it is long, so the buttons stay where they are. */
 .stage {
   flex: 1;
-  min-height: 0;
+  min-height: 34%; /* (long answers to choose from scroll instead of covering the question) */
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   padding: 2px 0 16px;
@@ -110,6 +111,18 @@
   line-height: 1.3;
   text-wrap: balance;
 }
+/* (Japanese lines end after a word, in browsers that know how.) */
+.question:lang(ja),
+.answer:lang(ja) {
+  word-break: auto-phrase;
+}
+/* (The others make lines of the same width too short where readings stand above words.) */
+@supports not (word-break: auto-phrase) {
+  .question:lang(ja),
+  .answer:lang(ja) {
+    text-wrap: wrap;
+  }
+}
 .question.long {
   font-size: 22px;
 }
@@ -127,13 +140,107 @@
   text-wrap: balance;
 }
 .answer.long {
-  font-size: 18px;
+  font-size: 20px;
 }
 .answer.longer {
   font-size: 16px;
   text-align: start;
   text-wrap: wrap;
 }
+/* A gap in a sentence, and the words that belong there. */
+/* (Not blocks: a full stop after one could then start the next line.) */
+.gap {
+  padding: 0 0.4em;
+  border-radius: 0.3em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+  font-size: 0.9em;
+}
+.gap.short {
+  white-space: nowrap;
+}
+.gap.empty {
+  padding: 0 0.7em;
+}
+.answer mark {
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.answer .extra {
+  margin-top: 10px;
+  color: var(--notes-text-muted);
+  font-size: 17px;
+}
+.question[hidden] ~ .answer {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 26px;
+}
+/* Readings above words are part of the answer: until then only their room is there. */
+.flash:not(.shown) rt {
+  visibility: hidden;
+}
+ruby {
+  ruby-align: center;
+}
+rt {
+  font-size: 0.5em;
+  font-weight: 400;
+}
+
+/* Typing the answer: right under the question, so a phone's keyboard leaves both in view. */
+.entry {
+  max-width: 420px;
+  margin: 20px auto 0;
+  background: var(--column);
+  font-size: 18px;
+  text-align: center;
+}
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  margin: 16px 0 0;
+  color: var(--notes-text-muted);
+}
+.said .icon {
+  width: 20px;
+  height: 20px;
+}
+.said.right {
+  color: var(--notes-primary);
+  font-weight: 600;
+}
+.said q {
+  overflow-wrap: anywhere;
+}
+.said.wrong q {
+  color: var(--notes-error);
+}
+.said.close q {
+  color: var(--notes-text);
+}
+.said:not([hidden]) + .answer {
+  margin-top: 16px;
+}
+.said:not([hidden]) + .answer:not([hidden]) {
+  border-top: 1px solid var(--notes-divider);
+  padding-top: 16px;
+}
+@media (pointer: coarse) {
+  .flash.typing {
+    align-self: start;
+    min-height: 0;
+  }
+}
+
 .ghost {
   position: absolute;
   z-index: 2;
@@ -172,7 +279,10 @@
 
 .actions {
   display: grid;
+  align-content: end;
   gap: 8px;
+  margin: -4px;
+  padding: 4px; /* (room for the focus ring where it scrolls) */
 }
 .actions .button {
   min-height: 56px;
@@ -196,7 +306,7 @@
 .grade .name {
   white-space: nowrap;
 }
-.grade .gap {
+.grade .gap-time {
   max-width: 100%;
   font-size: 12px;
   font-weight: 400;
@@ -208,9 +318,53 @@
 .grade.g1 {
   color: var(--notes-error);
 }
-.grade.g3 {
+/* The answer that Enter gives. */
+.grade.suggested {
   background: var(--notes-accent);
   color: var(--notes-on-accent);
+}
+.actions.choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content; /* (not pressed together) */
+  align-content: start; /* (what sticks out at the start can't be scrolled to) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.actions .choice {
+  position: relative;
+  white-space: normal;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--notes-paper);
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  font-weight: 500;
+  line-height: 1.3;
+}
+.actions .choice:hover {
+  background: linear-gradient(var(--notes-hover), var(--notes-hover)) var(--notes-paper);
+}
+.actions .choice:active {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+/* (Long answers to choose from: the first lines tell them apart.) */
+.choice > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.choice rt {
+  font-size: 0.65em; /* (these words are small already) */
+}
+.choice img {
+  max-height: 72px;
+  margin: 0 auto;
+}
+.actions .dunno {
+  grid-column: 1 / -1;
+  min-height: 44px;
 }
 .actions.ends {
   grid-auto-flow: row;
@@ -227,6 +381,7 @@ kbd {
     background: rgba(0, 0, 0, 0.12);
     font: 500 12px/20px var(--notes-font);
   }
+  .choice kbd,
   .grade kbd {
     display: block;
     position: absolute;
@@ -234,6 +389,14 @@ kbd {
     right: 12px;
     font: 500 11px/16px var(--notes-font);
     opacity: 0.55;
+  }
+  .choice kbd {
+    top: calc(50% - 8px);
+    right: auto;
+    left: 14px;
+  }
+  .actions .choice {
+    padding-inline: 32px;
   }
 }
 
@@ -303,6 +466,21 @@ kbd {
     font-size: 13px;
   }
 }
+/* Answers of more than a few words need the width of a phone. */
+@media (max-width: 479px) {
+  .actions.choices:has(.long) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions.choices:has(.long) .button {
+    min-height: 48px;
+  }
+}
+/* A small phone. */
+@media (max-height: 560px) {
+  .flash-inner {
+    padding: 16px 20px;
+  }
+}
 /* Low windows: a phone on its side, a small panel. */
 @media (max-height: 460px) {
   .study-sub {
@@ -324,6 +502,21 @@ kbd {
   }
   .actions .button {
     min-height: 46px;
+  }
+  .actions.choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .actions .choice {
+    padding-inline: 10px;
+  }
+  .actions .dunno {
+    min-height: 32px;
+  }
+  .choice kbd {
+    display: none;
+  }
+  .entry {
+    margin-top: 12px;
   }
   .actions.ends {
     grid-auto-flow: column;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCards, asks, cardsIn, deckText, findPairs, fromText, hash, parse, scriptOf, toText } from './cards.js';
+import { addCards, asks, cardsIn, deckText, editCard, editIn, findPairs, fromText, hash, parse, scriptOf, topicsOf, toText } from './cards.js';
 
 const pairs = (cards) => cards.map((c) => [c.front, c.back, c.both]);
 
@@ -74,6 +74,19 @@ describe('blocks in a note', () => {
     }
     expect(performance.now() - start).toBeLessThan(1500);
   });
+  it('is quick with odd blocks, whoever wrote them', () => {
+    const start = performance.now();
+    const all = (text) => asks(cardsIn(text), 'both');
+    for (const line of [`{{${'x'.repeat(200_000)}`, '{{c1::'.repeat(30_000), '{{a}} '.repeat(20_000), `{{a}} ${'`'.repeat(6400)}${'x'.repeat(6400)} :: b`, `[${'漢'.repeat(100_000)} :: a`, `${'漢'.repeat(100_000)}[あ :: a`]) all(block(line));
+    all(block('a::b\n'.repeat(20_000)));
+    all('```flashcards\n# x\n```\n'.repeat(8000));
+    all(`# a${' '.repeat(100_000)}b\n${block('a :: b')}`);
+    all(`# ${'['.repeat(100_000)}\n${block('a :: b')}`);
+    all(block(`Q: x\n${'a\n'.repeat(200_000)}`));
+    addCards(block('a\n'.repeat(200_000)), [{ front: 'a', back: 'b' }]);
+    expect(performance.now() - start).toBeLessThan(2500);
+    expect(parse('{{a}} '.repeat(60))).toEqual({ cards: [], odd: ['{{a}} '.repeat(60).trim()] });
+  });
   it('copes with an empty note', () => {
     expect(cardsIn('')).toEqual([]);
     expect(cardsIn(null)).toEqual([]);
@@ -126,7 +139,26 @@ describe('writing cards', () => {
     same({ front: 'two\nlines', back: 'and\nthree\nmore', both: false });
   });
   it('never closes the block early', () => {
-    expect(toText({ front: '```', back: 'x\n```\ny' })).not.toMatch(/^\s*```/m);
+    const code = { front: 'How?', back: 'Like this:\n```js\nfoo()\n```', both: false };
+    for (const note of ['', '# T\n```flashcards\na :: b\n```\nend', '> - ~~~flashcards\n>   a :: b\n>   ~~~\n\nend', '- ```flashcards\n  a :: b\n  ```\nend', '```flashcards\na :: b']) {
+      const next = addCards(note, [code]);
+      expect(cardsIn(next).at(-1), next).toMatchObject(code);
+      expect(next.endsWith('end')).toBe(note.endsWith('end'));
+      const fixed = editCard(next, code, { ...code, front: 'How so?' });
+      expect(cardsIn(fixed).at(-1), fixed).toMatchObject({ ...code, front: 'How so?' });
+      expect(cardsIn(editCard(fixed, { ...code, front: 'How so?' }, null)).map((c) => c.front)).toEqual(note ? ['a'] : []);
+    }
+    expect(cardsIn(deckText({ cards: [code], odd: [] }))).toMatchObject([code]);
+  });
+  it('keeps lines that look like a question or an answer in their card', () => {
+    const quiz = parse(toText({ front: 'The capital?\nA: Paris\nB: Rome', back: 'Paris\nQ: sure?' })).cards;
+    expect(quiz).toEqual([{ front: 'The capital?<br>A: Paris\nB: Rome', back: 'Paris<br>Q: sure?', both: false }]);
+    same({ front: 'Use {{name}} here', back: 'x', both: false });
+  });
+  it('leaves the lines of a block in a list where they are', () => {
+    const add = (note, n = 3) => (n ? add(addCards(note, [{ front: `x${n}`, back: 'y' }]), n - 1) : note);
+    expect(add('- a\n\n  ```flashcards\n  a :: b\n  ```\n')).toBe('- a\n\n  ```flashcards\n  a :: b\n  x3 :: y\n  x2 :: y\n  x1 :: y\n  ```\n');
+    expect(add('> - ```flashcards\n>   a :: b\n>   ```', 1)).toBe('> - ```flashcards\n>   a :: b\n>   x1 :: y\n>   ```');
   });
   it('makes a block at the end of a note that has none', () => {
     expect(addCards('Words\n', [{ front: 'a', back: 'b' }])).toBe('Words\n\n```flashcards\na :: b\n```\n');
@@ -192,5 +224,106 @@ describe('pairs in ordinary text', () => {
     expect(fromText('one\ntwo').odd).toEqual(['one', 'two']);
     const long = 'Use the formula\ny = mx + b\n**m**: the slope\na\tb';
     expect(fromText(`Q: Slope?\nA: ${long}\n\nx = y`).cards.map((c) => [c.front, c.back])).toEqual([['Slope?', long], ['x', 'y']]);
+  });
+});
+
+describe('sentences with gaps', () => {
+  const gap = (front) => ({ front, back: '', both: false, gaps: true });
+  it('are cards, also as Anki writes them, and may have more to show with the answer', () => {
+    expect(parse('{{Paris}} is in {{France|a country}}\n- The {{cat}} sat\nstd::vector is a {{container}}\n東京{{に}}行く。 ::: I go\n{{x}} :: a name\n`{{x}}` in Vue :: a value\n{{c1::Rome::city}} and {{c2::Oslo}}\n{{}} {{ }} no').cards).toEqual([
+      gap('{{Paris}} is in {{France|a country}}'),
+      gap('The {{cat}} sat'),
+      gap('std::vector is a {{container}}'),
+      { ...gap('東京{{に}}行く。'), back: 'I go' },
+      { front: '{{x}}', back: 'a name', both: false },
+      { front: '`{{x}}` in Vue', back: 'a value', both: false },
+      gap('{{Rome|city}} and {{Oslo}}'),
+    ]);
+    expect(findPairs('Dear {{name}},\n- {{a}} b')).toEqual([]);
+  });
+  it('ask each gap, and are found again when the sentence changes', () => {
+    const list = asks([gap('{{Paris}} is in {{France|a country}}'), gap('{{a}}, {{a}}')]);
+    expect(list.map((a) => [a.question, a.answer, a.want])).toEqual([
+      ['{{}} is in France', '{{Paris}} is in France', 'Paris'],
+      ['Paris is in {{|a country}}', 'Paris is in {{France}}', 'France'],
+      ['{{}}, a', '{{a}}, a', 'a'],
+      ['a, {{}}', 'a, {{a}}', 'a'],
+    ]);
+    expect(asks([{ ...gap('a {{b}}'), back: 'c' }])).toMatchObject([{ id: asks([gap('a {{b}}')])[0].id, want: 'b', extra: 'c' }]);
+    const [, hinted] = asks([gap('{{Paris}} is in {{France}}')]);
+    expect(hinted.id).toBe(list[1].id);
+    expect(asks([gap('In {{France}}')])[0].sum).toBe(list[1].sum);
+  });
+  it('are written as they are read', () => {
+    for (const front of ['{{Paris}} is in {{France|a country}}', '- a {{b}}', 'std::vector is a {{container}}', '{{a}} : b', '私{{は}}']) for (const back of ['', 'x :: y', 'A: z']) expect(parse(toText({ ...gap(front), back })).cards).toEqual([{ ...gap(front), back }]);
+    expect(parse(toText({ ...gap('a {{b}}'), back: 'x\ny' })).cards).toEqual([{ ...gap('a {{b}}'), back: 'x<br>y' }]);
+    for (const front of ['a :: {{b}}', 'Q: {{a}}?', 'two\nlines {{a}}', 'x ::: y ::: {{b}}']) expect(parse(toText(gap(front))).cards, front).toMatchObject([{ gaps: true }]);
+  });
+});
+
+describe('the topics of a deck', () => {
+  it('are the headings above its blocks', () => {
+    const block = (card) => `\`\`\`flashcards\n${card} :: x\n\`\`\``;
+    const cards = cardsIn(['# Words', block('a'), '```sh\n# not a heading\n```', block('b'), '## **Food** and [drink](https://x.y) ##', 'text', block('c'), block('d')].join('\n'));
+    expect(cards.map((c) => c.topic)).toEqual(['Words', 'Words', 'Food and drink', 'Food and drink']);
+    expect(topicsOf(cards)).toEqual(['Words', 'Food and drink']);
+    expect(topicsOf(cards.slice(0, 2))).toEqual([]);
+    expect(topicsOf(cardsIn(`${block('a')}\n# One\n${block('b')}`))).toEqual([null, 'One']);
+    const two = `# One\n${block('a')}\n# Two\n${block('b')}`;
+    const add = (topic) => cardsIn(addCards(two, [{ front: 'x', back: 'y' }], topic)).map((c) => `${c.front} ${c.topic}`);
+    expect([add('One'), add('Gone'), add()]).toEqual([['a One', 'x One', 'b Two'], ['a One', 'b Two', 'x Two'], ['a One', 'b Two', 'x Two']]);
+  });
+});
+
+describe('ways round', () => {
+  it('ask as written, both ways, or the back first', () => {
+    const cards = [{ front: 'a', back: '1' }, { front: 'b', back: '2', both: true }, { front: '{{c}} d', back: '', gaps: true }];
+    const of = (way) => asks(cards, way).map((a) => a.question);
+    expect(of('written')).toEqual(['a', 'b', '{{}} d', '2']);
+    expect(of('both')).toEqual(['a', 'b', '{{}} d', '1', '2']);
+    expect(of('back')).toEqual(['{{}} d', '1', '2']);
+    expect(asks(cards, 'back')[1].id).toBe(asks(cards, 'both')[3].id);
+  });
+});
+
+describe('changing a card', () => {
+  const card = (front, back, both = false) => ({ front, back, both });
+  it('leaves the rest of the block as it is', () => {
+    const code = '  - a :: b\n\nstray\nQ: one\ntwo\nA: x\nQ: three\nA: y\nc :: d\n\ne ::: f\na :: b';
+    expect(editIn(code, card('a', 'b'), card('A', 'B', true))).toBe('  - A ::: B\n\nstray\nQ: one\ntwo\nA: x\nQ: three\nA: y\nc :: d\n\ne ::: f');
+    expect(editIn(code, card('one\ntwo', 'x'), card('1', 'x'))).toBe(code.replace('Q: one\ntwo\nA: x', '1 :: x'));
+    expect(editIn(code, card('three', 'y\nc :: d'), card('3', 'y'))).toBe(code.replace('Q: three\nA: y\nc :: d', '\n3 :: y'));
+    expect(editIn(code, card('e', 'f', true), card('e\ng', 'f'))).toBe(code.replace('e ::: f', 'Q: e\ng\nA: f\n'));
+    expect(editIn(code, card('e', 'f', true), null)).toBe(code.replace('e ::: f\n', ''));
+    expect(editIn(code, card('nobody', 'x'), null)).toBe(code);
+  });
+  it('knows a card again once its words have readings', () => {
+    const [before, after] = [asks([card('学校', 'がっこう · school')]), asks([card('学校[がっこう]', 'school'), card('一日[ついたち]', 'the 1st'), card('一日[いちにち]', 'one day'), card('何[なに]', 'what'), card('何[なん]', 'what')])];
+    expect(after[0].id).toBe(before[0].id);
+    expect(new Set(after.map((a) => a.id)).size).toBe(5);
+  });
+  it('works in every block, in quotes and lists', () => {
+    const note = '# T\n```flashcards\na :: b\n```\n> ```flashcards\n> a :: b\n> c :: d\n> ```\n```js\na :: b\n```';
+    expect(editCard(note, card('a', 'b'), card('x', 'y'))).toBe('# T\n```flashcards\n```\n> ```flashcards\n> x :: y\n> c :: d\n> ```\n```js\na :: b\n```');
+    expect(editCard(note, card('c', 'd'), null)).toBe(note.replace('> c :: d\n', ''));
+  });
+  it('changes that card and no other, whatever is around it', () => {
+    let seed = 7;
+    const rand = (n) => (seed = (seed * 48271) % 2147483647) % n;
+    const words = ['a', 'b c', 'Q', 'A: z', '- d', 'x\ny', 'p :: q', '{{g}} h', '```', 'Q: r'];
+    const some = () => (rand(4) ? card(words[rand(7)], words[rand(10)], !rand(3)) : { front: `w${rand(9)} {{${rand(50)}}}`, back: ['', 'm', 'A: n :: o'][rand(3)], both: false, gaps: true });
+    for (let i = 0; i < 4000; i++) {
+      const code = Array.from({ length: 1 + rand(6) }, () => (rand(5) ? toText(some()) : ['', 'stray', '* n :: m'][rand(3)])).join('\n');
+      const before = parse(code).cards;
+      if (!before.length) continue;
+      const was = before[rand(before.length)];
+      const next = rand(4) ? some() : null;
+      const wanted = next ? parse(toText(next)).cards : [];
+      if (wanted.length > 1) continue; // (written as two)
+      const same = (c) => JSON.stringify(c) === JSON.stringify(was);
+      const first = before.findIndex(same);
+      const expected = [...before.slice(0, first), ...wanted, ...before.slice(first + 1).filter((c) => !same(c))];
+      expect(parse(editIn(code, was, next)).cards, JSON.stringify([code, was, next])).toEqual(expected);
+    }
   });
 });

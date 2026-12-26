@@ -1,8 +1,8 @@
 {
   "id": "flashcards",
   "name": "Flashcards",
-  "version": "1.0.0",
-  "hostApi": 1,
+  "version": "2.0.0",
+  "hostApi": 2,
   "summary": "Study cards written in your notes, each one asked again just before you would forget it",
   "icon": "icon.svg",
   "entry": "index.html",

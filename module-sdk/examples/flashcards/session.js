@@ -37,7 +37,8 @@ function mix(a, b) {
 }
 
 /**
- * What to ask now, from decks [{ id, asks, cards: Map(ask id -> card) }].
+ * What to ask now, from decks [{ id, asks, cards: Map(ask id -> card), fresh?, mixed? }]; a deck's own `fresh` is how
+ * many of the new cards may be its, and `mixed` starts them in any order instead of the note's.
  *   fresh     how many new cards may start today
  *   practice  every card, in any order, without changing when they come back
  */
@@ -50,21 +51,30 @@ export function gather(decks, { now, fresh = Infinity, practice = false }) {
   const seen = all.flat().filter((i) => i.card);
   const due = shuffle(seen.filter((i) => i.card.state === REVIEW && i.card.due <= now));
   const waiting = seen.filter((i) => i.card.state !== REVIEW);
-  const starts = takeTurns(all.map((items) => items.filter((i) => !i.card))).slice(0, Math.max(0, fresh));
+  const unseen = decks.map((d, i) => {
+    const items = all[i].filter((x) => !x.card);
+    // (The same order every day, so nobody waits for a card that is always last.)
+    if (d.mixed) items.sort((a, b) => chance(`${a.deck}${a.ask.id}`) - chance(`${b.deck}${b.ask.id}`));
+    return items.slice(0, d.fresh ?? Infinity);
+  });
+  const starts = takeTurns(unseen).slice(0, Math.max(0, fresh));
   return { main: mix(due, starts), waiting };
 }
 
-/** Start a sitting. See the methods for what a page needs. */
-export function createSession({ main, waiting, practice = false }) {
-  let state = { main, waiting, current: null, from: null, recent: [], answers: 0, missed: new Set() };
-  const total = main.length + waiting.length;
-  const past = [];
+/** Start a sitting. `keep`: how likely a card should be known when it comes back (fsrs.js). See the methods for what a
+ *  page needs. */
+export function createSession({ main, waiting, practice = false, keep }) {
+  let state = { main, waiting, current: null, recent: [], answers: 0, missed: new Set() };
+  let total = main.length + waiting.length;
+  let past = []; // { state, result }: what was so before each answer, and what answer() gave
   const name = (i) => `${i.deck} ${i.ask.id}`;
   const sides = (i) => `${i.deck} ${i.ask.pair}`;
 
   const session = {
     practice,
-    total,
+    get total() {
+      return total;
+    },
     get current() {
       return state.current;
     },
@@ -101,32 +111,73 @@ export function createSession({ main, waiting, practice = false }) {
     /** What each answer would do to the current card (fsrs.js outcomes()); null in practice. */
     outcomes(now) {
       const { ask, card } = state.current;
-      return practice ? null : outcomes(card, now, seedOf(ask.id, card));
+      return practice ? null : outcomes(card, now, seedOf(ask.id, card), keep);
     },
 
-    /** Answer the current card: 1 (again) to 4 (easy). Returns { item, before, after }: the card's memory then and now.
-     *  Call next() for the card after it. */
-    answer(grade, now) {
+    /** Answer the current card: 1 (again) to 4 (easy), after `seconds`. Returns { item, before, after, seconds }: the
+     *  card's memory then and now. Call next() for the card after it. */
+    answer(grade, now, seconds = 0) {
       const item = state.current;
-      past.push(state);
+      const result = { item, before: null, after: null, seconds };
+      past.push({ state, result });
       if (past.length > UNDO) past.shift();
       const missed = grade === AGAIN ? new Set(state.missed).add(name(item)) : state.missed;
       state = { ...state, current: null, answers: state.answers + 1, missed };
       if (practice) {
         // A card that wasn't known comes back a few cards later.
         if (grade === AGAIN) state.main = [...state.main.slice(0, 6), item, ...state.main.slice(6)];
-        return { item, before: null, after: null };
+        return result;
       }
-      const after = outcomes(item.card, now, seedOf(item.ask.id, item.card))[grade - 1];
+      const after = outcomes(item.card, now, seedOf(item.ask.id, item.card), keep)[grade - 1];
       if (after.state !== REVIEW) state.waiting = [...state.waiting, { ...item, card: after }];
-      return { item, before: item.card, after };
+      return Object.assign(result, { before: item.card, after });
     },
 
-    /** Take the last answer back; its card is the current one again. Returns the item, as it was. */
+    /** The cards that are asked changed: fn(item) gives an item's new `ask`, null to leave it out from now on, or the
+     *  same one. When the current card goes, `current` is null: call next(). */
+    change(fn) {
+      const known = new Map();
+      const swap = (item) => {
+        if (!item) return null;
+        if (!known.has(name(item))) known.set(name(item), fn(item));
+        const ask = known.get(name(item));
+        return !ask ? null : ask === item.ask ? item : { ...item, ask };
+      };
+      const all = (s) => ({ ...s, main: s.main.map(swap).filter(Boolean), waiting: s.waiting.map(swap).filter(Boolean), current: swap(s.current) });
+      const open = [...state.main, ...state.waiting, state.current].filter(Boolean);
+      const before = new Set(open.map(name));
+      // (An answer to a card that is gone can't be taken back.)
+      past = past.map((p) => ({ state: all(p.state), result: { ...p.result, item: swap(p.result.item) } })).filter((p) => p.result.item);
+      const missed = new Set(open.filter((i) => state.missed.has(name(i)) && swap(i)).map((i) => name(swap(i))));
+      const rest = [...state.missed].filter((n) => !before.has(n));
+      state = { ...all(state), missed: new Set([...rest, ...missed]) };
+      total -= before.size - new Set([...state.main, ...state.waiting, state.current].filter(Boolean).map(name)).size;
+    },
+
+    /** Leave some cards out from now on: those `test` is true for. When the current card goes, `current` is null: call
+     *  next(). Gives a function that puts them back, the current one as the current one again. */
+    leave(test) {
+      const was = state.current;
+      const gone = [was, ...state.main, ...state.waiting].filter((i) => i && test(i));
+      const missed = gone.map(name).filter((n) => state.missed.has(n));
+      session.change((i) => (test(i) ? null : i.ask));
+      return () => {
+        const here = new Set([...state.main, ...state.waiting, state.current].filter(Boolean).map(name));
+        const back = gone.filter((i) => !here.has(name(i)));
+        const first = back.includes(was) ? was : state.current;
+        const rest = [state.current, ...back].filter((i) => i && i !== first);
+        const later = (i) => i.card && i.card.state !== REVIEW;
+        state = { ...state, current: first, main: [...rest.filter((i) => !later(i)), ...state.main], waiting: [...rest.filter(later), ...state.waiting], missed: new Set([...state.missed, ...missed]) };
+        total += back.length;
+      };
+    },
+
+    /** Take the last answer back; its card is the current one again. Returns what answer() did. */
     undo() {
-      if (!past.length) return null;
-      state = past.pop();
-      return state.current;
+      const last = past.pop();
+      if (!last) return null;
+      state = last.state;
+      return last.result;
     },
   };
   return session;

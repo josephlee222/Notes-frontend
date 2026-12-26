@@ -1,0 +1,105 @@
+/* One deck (deck.js). */
+.summary {
+  padding: 18px 20px 20px;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+}
+.summary p {
+  margin: 0;
+  color: var(--notes-text-muted);
+}
+.summary .big {
+  color: var(--notes-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+.summary .meter {
+  height: 8px;
+  margin: 14px 0 16px;
+  border-radius: 4px;
+}
+.summary .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.summary-skeleton {
+  height: 148px;
+}
+
+.topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  gap: 10px 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+@media (hover: hover) {
+  .topic:hover {
+    background: linear-gradient(var(--notes-hover), var(--notes-hover)) var(--notes-paper);
+  }
+}
+.topic-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.topic-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.topic .meter {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin: 0;
+}
+.topics + .button {
+  margin-top: 8px;
+}
+
+@media (max-width: 599px) {
+  .topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topic {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .summary .deck-foot {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .summary .buttons {
+    flex: 1 1 100%;
+  }
+  .summary .buttons .button {
+    flex: 1;
+  }
+}
+@media (max-width: 339px) {
+  .topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
