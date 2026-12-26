@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   ButtonBase,
+  CircularProgress,
   Collapse,
   Dialog,
   DialogActions,
@@ -59,9 +60,11 @@ const SORTS = [
   ['recent', msg('Recently used')],
 ];
 
+const Waiting = () => <CircularProgress size={20} color="inherit" aria-label={t('Loading')} />;
+
 // The field a label is renamed in, instead of its row's name. It saves on Enter, with the button and when it is left.
-// onSave(name, byKey) resolves once that is done, or was called off.
-function RenameField({ node, uses, onSave, onCancel, onDelete }) {
+// onSave(name, byKey) resolves once that is done, or was called off. checking: see useLabelChanges.
+function RenameField({ node, uses, checking, onSave, onCancel, onDelete }) {
   const [value, setValue] = useState(node.path);
   // (What is asked first takes the focus, which isn't leaving the field.)
   const busy = useRef(false);
@@ -76,6 +79,8 @@ function RenameField({ node, uses, onSave, onCancel, onDelete }) {
     if (!name || name === node.path || value === node.path) onCancel(byKey);
     else during(() => onSave(name, byKey));
   };
+  // Its buttons keep it open, and so does a question about another label, which has the focus for a moment.
+  const leaves = (field, to) => !to?.closest?.('[data-label-action]') && (!to || to.closest('.MuiModal-root') === field.closest('.MuiModal-root'));
   const named = (labels) => labels.some((label) => isUnder(label, node.path));
   const note =
     labelNote(value) ||
@@ -97,12 +102,12 @@ function RenameField({ node, uses, onSave, onCancel, onDelete }) {
             if (isEnter(e)) save(true);
             if (isEscape(e)) {
               e.stopPropagation();
-              onCancel(true);
+              if (!busy.current) onCancel(true);
             }
           }}
-          onBlur={(e) => !e.relatedTarget?.closest?.('[data-label-action]') && save(false)}
+          onBlur={(e) => leaves(e.target, e.relatedTarget) && save(false)}
           sx={{ borderBottom: 2, borderColor: 'primary.main' }}
-          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), 'aria-describedby': noteId, maxLength: LABEL_MAX }}
+          inputProps={{ 'aria-label': t('Rename {name}', { name: node.path }), 'aria-describedby': noteId, maxLength: LABEL_MAX, readOnly: checking }}
         />
         <Collapse in={!!note} appear onEntered={() => noteRef.current?.scrollIntoView({ block: 'nearest', behavior: canAnimate() ? 'smooth' : 'auto' })}>
           <Typography ref={noteRef} id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', pt: 0.5, scrollMargin: '16px' }}>
@@ -116,14 +121,14 @@ function RenameField({ node, uses, onSave, onCancel, onDelete }) {
         </IconButton>
       </Tooltip>
       <IconButton data-label-action aria-label={t('Save label')} onClick={() => save(true)} sx={{ color: 'primary.dark' }}>
-        <Check />
+        {checking ? <Waiting /> : <Check />}
       </IconButton>
     </>
   );
 }
 
 // focused: the row the focus comes (back) to, after its label was changed with the keyboard.
-function Row({ node, field, focused, open, onToggle, onEdit, onMenu, dragging, setDragging, dragRef, onDropLabel }) {
+function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, dragging, setDragging, dragRef, onDropLabel }) {
   const colors = useLabelPrefs('colors');
   const pinned = isPinned(node.path, useLabelPrefs('pinned'));
   const color = LABEL_COLORS[colors[node.key]] || null;
@@ -218,7 +223,7 @@ function Row({ node, field, focused, open, onToggle, onEdit, onMenu, dragging, s
             )}
           </ButtonBase>
           <IconButton aria-label={t('More for {name}', { name: node.path })} aria-haspopup="menu" onClick={(e) => onMenu(node, e.currentTarget)} sx={{ color: 'text.secondary' }}>
-            <MoreVert />
+            {checking ? <Waiting /> : <MoreVert />}
           </IconButton>
         </>
       )}
@@ -339,12 +344,18 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
     setEditing(null);
     if (byKey) setFocus(node.key);
   };
+  // Closes the field of a label that was changed, and says whether the focus can go to a row: by now the person may be
+  // typing in the field of another one, or a new label.
+  const close = (node) => {
+    setEditing((key) => (key === node.key ? null : key));
+    const at = document.activeElement;
+    return !at?.matches('input[type=text]') || at.closest('[data-fold]')?.dataset.fold === node.key;
+  };
   const move = async (node, to, text, focused) => {
     setFocus(null);
     const path = await changes.move(node.path, to, text);
-    setEditing(null);
     if (path) setClosed((s) => new Set([...s].map((k) => labelKey(movedLabel(k, node.path, path)))));
-    reveal(path || node.path, focused);
+    reveal(path || node.path, close(node) && focused);
   };
   const moveInto = (node, parent, focused) =>
     move(node, parent ? `${parent.path}/${node.leaf}` : node.leaf, parent ? t('Moved into {label}', { label: shownLabel(parent.path) }) : t('Moved to the top level'), focused);
@@ -357,9 +368,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
   const remove = async (node) => {
     const i = rows.findIndex((n) => n.key === node.key);
     const next = node.children.length ? node : rows[i + 1] || rows[i - 1];
-    const done = await changes.remove(node);
-    if (done || editing !== node.key) setEditing(null);
-    if (done) setFocus(next?.key);
+    if ((await changes.remove(node)) && close(node)) setFocus(next?.key);
   };
   const create = () => {
     const path = addLabel([], typedLabel(name))[0];
@@ -471,6 +480,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
             key={n.key}
             node={n}
             focused={focus === n.key}
+            checking={changes.checking === n.key}
             open={isOpen(n)}
             onToggle={toggle}
             onEdit={edit}
@@ -484,6 +494,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
                 <RenameField
                   node={n}
                   uses={changes.uses}
+                  checking={changes.checking === n.key}
                   onSave={(to, byKey) => move(n, to, t('Label renamed'), byKey)}
                   onCancel={(byKey) => cancel(n, byKey)}
                   onDelete={() => remove(n)}

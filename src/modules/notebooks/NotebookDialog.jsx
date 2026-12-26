@@ -9,6 +9,7 @@ import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { useAuth } from '../../AuthContext';
 import { t } from '../../i18n';
+import { labelKey } from '../../notes';
 import { isComposing } from '../../keys';
 import { ADDRESS_MAX, addressFor, typedAddress } from './address';
 
@@ -94,7 +95,9 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     });
   const unpublish = () =>
     run(async () => {
-      await Api.deleteNotebook(nb.id);
+      // Opened for a label, none of its notes stay public: it can have a second notebook, from a label merged into it.
+      const all = notebook ? [nb] : (await Api.notebooks()).notebooks.filter((n) => labelKey(n.label) === labelKey(nb.label));
+      for (const { id } of all) await Api.deleteNotebook(id);
       onChanged?.();
       toast(t('Notebook unpublished'));
       onClose();

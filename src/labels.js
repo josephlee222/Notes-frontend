@@ -175,7 +175,7 @@ const given = (answer, extra) => whole({ ...answer, extra: answer.extra || extra
 const unsent = () => !same(prefs, given(base, prefs.extra));
 async function exchange() {
   if (accountChanged()) return;
-  const theirs = await api('/api/me/label-prefs');
+  const theirs = await api('/api/me/label-prefs?extra=1');
   if (!theirs?.pinned) return;
   const next = carryPrefs(given(theirs, whole(base).extra), whole(base), prefs);
   save(next, theirs);
@@ -236,7 +236,7 @@ export function noteLabelOpened(path) {
 
 // ---------- What only the server knows of labels: see labelMoves.js ----------
 export const MOVES = 'notes.labelMoves';
-const sendMoves = async () => localStorage.getItem(MOVES) && (await import('./labelMoves')).sendMoves();
+const sendMoves = async (all) => localStorage.getItem(MOVES) && (await import('./labelMoves')).sendMoves(all);
 /** Sends what still waits, once the notes are synced. */
 export function sendLabelChanges() {
   if (unsent()) syncLabelPrefs();
@@ -259,11 +259,11 @@ if (typeof window !== 'undefined') {
     emit();
   });
 }
-// A change still waiting is saved first. The next account starts from empty.
+// A change still waiting is saved first (nobody can undo it any more). The next account starts from empty.
 onSignOut('labels', async () => {
   clearTimeout(timer);
   if (unsent()) await syncLabelPrefs();
-  await sendMoves().catch(() => {});
+  await sendMoves(true).catch(() => {});
   [prefs, base] = [EMPTY, {}];
   lists.clear();
   emit();

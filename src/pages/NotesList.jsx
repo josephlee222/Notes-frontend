@@ -32,7 +32,7 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import Masonry from '../components/Masonry';
 import { useProgressiveCount } from '../components/masonryLayout';
 import { useServerTold } from '../labels';
-import { useLabelNow } from '../labelNow';
+import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
@@ -141,7 +141,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       return terms.every((t) => hay.includes(t));
     });
   }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
-  const label = useLabelNow(filters.label);
+  const label = useKeptLabel(filters.label);
   const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
   const chosen = { ...filters, label };
   const filtering = !!sq.trim() || hasFilters(chosen);
