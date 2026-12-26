@@ -161,7 +161,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       }
       return <Img {...props} src={src} alt={alt} resizeTo={imageWidth} link={linkImages} />;
     },
-    a({ href, children: kids, node: _node, ...props }) {
+    a({ href, children: kids, node, ...props }) {
       if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
         return (
@@ -170,7 +170,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           </WikiLink>
         );
       }
-      if (on.attachments && isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
+      if (on.attachments && isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{hastText(node)}</Attachment>;
       return (
         <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
           <InLink.Provider value={true}>{kids}</InLink.Provider>

@@ -90,6 +90,11 @@ export function sourceEditing({ fieldRef, latest, liveRef, selRef, change }) {
       if (!live) catchUp();
       return live || history.state;
     },
+    /** The page changed the text for the person, not through the field: from `was` to `next`. */
+    changed(was, next) {
+      history.outside(was);
+      history.typed(next, { own: true });
+    },
     /** For the field, before anything else hears of its new text. */
     typed: (e) => typed(e.target.value),
     onKeyDown(e) {

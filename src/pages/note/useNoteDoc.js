@@ -171,14 +171,14 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   }, [note?.locked, unlocked, decrypted, open]);
 
   // Shows a text that wasn't typed here: a restored version, a template, a table from its dialog, another
-  // device's changes. It doesn't save by itself; put() does both.
+  // device's changes. It doesn't save by itself; put() does both. `own`: the person did it, so undo takes it back.
   const show = useCallback(
-    (next, sel) => {
+    (next, sel, own) => {
       const l = latest.current;
       const was = textOf(l);
       Object.assign(l, next);
       remember(l);
-      const restoreCaret = showRef.current?.(was, next, sel);
+      const restoreCaret = showRef.current?.(was, next, sel, own);
       clearTimeout(contentTimer.current);
       // Drawn right away: a key pressed before React got to it would go into the old text, and undo this one.
       // (From l: the rich editor may just have added such a key to the text.)
@@ -472,7 +472,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
 
   /** Text that comes from the page itself (a restored version, a template, a table from its dialog): shown and saved. */
   const put = (next) => {
-    show(next);
+    show(next, undefined, true);
     change(next);
   };
 

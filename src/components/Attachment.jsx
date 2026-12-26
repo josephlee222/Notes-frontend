@@ -7,7 +7,7 @@ import PdfPage from './pdf/PdfPage';
 import { usePdf } from './pdf/pdfDoc';
 import PdfViewer from './pdf/PdfViewer';
 import FileButton from './FileButton';
-import { extOf, attachmentsIn } from './attachments';
+import { extOf, attachmentsIn, nameText } from './attachments';
 import FileIcon from './FileIcon';
 import { t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
@@ -154,7 +154,7 @@ export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
     }
     return content.slice(0, start) + text + content.slice(end);
   };
-  const md = (f, name) => `[📎 ${name}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
+  const md = (f, name) => `[📎 ${nameText(name)}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="overline" color="text.secondary">

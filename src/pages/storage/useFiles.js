@@ -9,6 +9,7 @@ import { listTransition } from '../../motion';
 import { allNotes } from '../../notes';
 import { onSignOut, sessionEpoch } from '../../session';
 import { onNotesChanged } from '../../sync';
+import { allFiles, onFiles } from '../../uploads/store';
 import { lookThrough, placesOf, stateOf } from './uses';
 
 const last = { files: null, days: 0, device: null };
@@ -18,7 +19,8 @@ onSignOut('storagePage', () => Object.assign(last, { files: null, device: null }
 // As many as the server takes at once.
 const AT_ONCE = 1000;
 
-/** What was found in the notes on this device, looked at again when one changes or they are locked or unlocked. */
+/** What was found in the notes on this device, looked at again when one changes, or a file goes in one, or they are locked
+ *  or unlocked. */
 function useDevice() {
   const [device, setDevice] = useState(last.device);
   useEffect(() => {
@@ -26,11 +28,11 @@ function useDevice() {
     const look = async () => {
       const mine = ++turn;
       const epoch = sessionEpoch();
-      const found = await lookThrough(await allNotes());
+      const found = await lookThrough(await allNotes(), await allFiles().catch(() => []));
       if (mine === turn && epoch === sessionEpoch()) setDevice((last.device = found));
     };
     look();
-    const off = [onNotesChanged(look), onLockChange(look)];
+    const off = [onNotesChanged(look), onLockChange(look), onFiles(look)];
     return () => {
       turn = -1;
       off.forEach((f) => f());

@@ -15,15 +15,17 @@ export function plainCaret({ titleRef, textRef, listRef }) {
 
 /**
  * How a text that wasn't typed here reaches the open editor. useNoteDoc's show() calls `showRef.current(before, next,
- * sel)` just before React draws the new text, and what it returns just after. The rich editor takes the text here and
+ * sel, own)` just before React draws the new text, and what it returns just after. The rich editor takes the text here and
  * keeps the caret itself. A checklist takes it here too; its caret, and the one in the plain fields (see plainCaret), is
  * put back by the function returned. sel: where the caret goes, when the caller knows ({ field, start, end } from live
- * editing); otherwise it stays with the text it was in.
+ * editing); otherwise it stays with the text it was in. own: the person changed it, by another way than typing: a step for
+ * undo.
  */
-export function useShowText(showRef, { titleRef, textRef, listRef, richEd }) {
+export function useShowText(showRef, { titleRef, textRef, listRef, richEd, source }) {
   const before = useCallback(
-    (was, next, sel) => {
-      if (next.content !== undefined) richEd()?.setMarkdown(next.content);
+    (was, next, sel, own) => {
+      if (next.content !== undefined) richEd()?.setMarkdown(next.content, own);
+      if (next.content !== undefined && own && textRef.current) source.changed(was.content, next.content);
       const now = plainCaret({ titleRef, textRef, listRef });
       if (next.content !== undefined) listRef.current?.setMarkdown(next.content);
       const text = now && next[now.field];
@@ -35,7 +37,7 @@ export function useShowText(showRef, { titleRef, textRef, listRef, richEd }) {
         else if (document.activeElement === el) el.setSelectionRange(Math.min(start, el.value.length), Math.min(end, el.value.length));
       };
     },
-    [titleRef, textRef, listRef, richEd],
+    [titleRef, textRef, listRef, richEd, source],
   );
   useEffect(() => {
     showRef.current = before;
