@@ -16,6 +16,7 @@ export default function Toast({ msg, onClose, anchorOrigin }) {
         msg?.action && (
           <Button
             color="primary"
+            onMouseDown={(e) => e.preventDefault()} // the caret stays where it is, and a phone's keyboard open
             onClick={() => {
               msg.action.onClick();
               onClose();

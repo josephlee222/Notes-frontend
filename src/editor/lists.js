@@ -45,6 +45,16 @@ export function outdentItem(state, dispatch) {
   return liftListItem(itemTypes(state.schema))(state, dispatch);
 }
 
+/** Ticks the item the caret is in, or takes the tick away. */
+export function tickItem(state, dispatch) {
+  const { $from } = state.selection;
+  const depth = itemDepth($from);
+  const item = $from.node(depth);
+  if (!isTask(item)) return false;
+  dispatch?.(state.tr.setNodeAttribute($from.before(depth), 'checked', !item.attrs.checked));
+  return true;
+}
+
 // The command on what `tr` makes of the document, and both as one transaction.
 function andThen(tr, command, dispatch) {
   const state = EditorState.create({ doc: tr.doc, selection: tr.selection });

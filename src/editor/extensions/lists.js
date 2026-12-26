@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { findWrapping } from '@tiptap/pm/transform';
 import { defaultHandlers } from 'mdast-util-to-markdown';
 import { UNSUPPORTED } from '../markdown/errors';
-import { backspaceInList, continueOuterList, deleteInMixedList, isItem, tidyLists, toggleList } from '../lists';
+import { backspaceInList, continueOuterList, deleteInMixedList, isItem, tickItem, tidyLists, toggleList } from '../lists';
 import { t } from '../../i18n';
 
 // Bullet, numbered and checklist lists. The marker the note used (-, * or +; 1. or 1)) and whether the
@@ -65,7 +65,7 @@ const ListEditing = ListKeymap.extend({
     const run = (command) => () => this.editor.commands.command(({ state, dispatch }) => command(state, dispatch));
     const backspace = () => this.editor.commands.undoInputRule() || run(backspaceInList)();
     const del = (props) => run(deleteInMixedList)() || Delete(props);
-    return { Enter: run(continueOuterList), Backspace: backspace, 'Mod-Backspace': backspace, Delete: del, 'Mod-Delete': del };
+    return { Enter: run(continueOuterList), 'Mod-Enter': run(tickItem), Backspace: backspace, 'Mod-Backspace': backspace, Delete: del, 'Mod-Delete': del };
   },
   addInputRules() {
     return [typedBox(this.editor.schema.nodes.taskItem)];

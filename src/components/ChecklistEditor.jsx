@@ -165,6 +165,12 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     if (next !== was) send();
   };
   const commitTo = (got) => got && commit(got.list, got);
+  // A change of other items: the caret stays, also when it takes the item the caret is in to the other part of the list.
+  const commitAside = (next) => {
+    const mine = caretNow();
+    commit(next);
+    if (mine) put(itemOf(mine.key) ? mine.key : next.items[0].key, mine.start, mine.end, true);
+  };
 
   // A text from outside.
   const take = useCallback((md) => {
@@ -189,9 +195,8 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
   // Moves an item (by keys, the menu or the handle), with the caret staying in it.
   const move = (next, key) => {
     if (next === now.current) return;
-    const to = caretNow();
-    commit(next);
-    if (to) put(to.key, to.start, to.end, true);
+    commitAside(next);
+    if (!rowOf(key)) flushSync(() => setShowTicked(true)); // it went to the ticked ones, which are folded away
     reveal(box.current, rowOf(key));
     say(key);
   };
@@ -273,14 +278,15 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     // Where the caret was, or the cross that was pressed with a key, is gone: on to the item above, or the next one.
     const near = items[part[n - 1] ?? part[n + gone.items.length]] || next.items[0];
     const lost = gone.items.some((i) => i.key === keyOf(document.activeElement));
-    commit(next, lost && next.items.some((i) => i.key === near.key) ? { key: near.key, at: near.text.length } : null);
+    if (lost && next.items.some((i) => i.key === near.key)) commit(next, { key: near.key, at: near.text.length });
+    else commitAside(next);
     if (gone.items.every(blank)) return;
     const same = (l) => l.items.filter((i) => i.text === gone.items[0].text && i.due === gone.items[0].due).length;
     const left = same(next);
     const back = () => {
       // The checklist may have been left since: then it goes in the text as the page has it now.
       if (!alive.current) now.current = read(props.current.textNow(), now.current.items);
-      if (same(now.current) <= left) commit(putBack(now.current, gone)); // (more: undo brought it back already)
+      if (same(now.current) <= left) commitAside(putBack(now.current, gone)); // (more: undo brought it back already)
     };
     toast(tn(gone.items.length, 'Item removed', '{n} items removed'), { label: t('Undo'), onClick: back });
   };
@@ -391,7 +397,10 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     if (name === 'date') pickDue(key, el);
     else if (name === 'undate') commit(setDate(now.current, key, null));
     else if (name === 'remove') takeOut(key);
-    else move(moves[name](key), key);
+    else {
+      move(moves[name](key), key);
+      if (!back && !el.isConnected) rowOf(key).querySelector('.cl-grip').focus(); // (its row went to the other part)
+    }
   };
   const onClick = (e) => {
     const key = keyOf(e.target);

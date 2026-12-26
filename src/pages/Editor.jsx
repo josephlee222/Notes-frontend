@@ -124,10 +124,10 @@ const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
-// chosen in Settings it starts loading as soon as this page does.
-const loadRich = () => import('../editor/WysiwygEditor');
-const WysiwygEditor = lazyPart(loadRich);
-if (getPref('editor') === 'rich') loadRich().catch(() => {});
+// chosen in Settings it starts loading as soon as this page does. (Once it is there it is drawn at once: a checklist can go
+// over to it while someone is typing.)
+const WysiwygEditor = lazyPart(() => import('../editor/WysiwygEditor'));
+if (getPref('editor') === 'rich') WysiwygEditor.preload().catch(() => {});
 // So is the checklist editor. It is fetched at once: pressing Checklist while writing draws it within that tap, which is what
 // keeps a phone's keyboard open.
 const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
@@ -215,8 +215,8 @@ export default function Editor() {
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
   const [trouble, setTrouble] = useState(null);
-  // A checklist stays in the text editor: it was asked for there, or it became one while someone writes in it. Going over
-  // to the checklist then would take the text from under the caret; it opens as one the next time.
+  // A checklist stays in the text editor: it was asked for there, or it became one, by whoever's hand, while the caret is in
+  // the text. Going over to the checklist then would take the text from under the caret; it opens as one the next time.
   const [textMode, setTextMode] = useState(false);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
   // in a copy (onCopy).
@@ -280,7 +280,12 @@ export default function Editor() {
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const listRef = useRef(null);
-  useShowText(showRef, { titleRef, textRef, listRef, richEd });
+  // Someone else's words made the checklist a text: the caret goes on in the text editor.
+  const onText = useCallback((sel) => {
+    carry.current = sel;
+    setTextMode(true);
+  }, []);
+  useShowText(showRef, { titleRef, textRef, listRef, richEd, onText });
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
@@ -1176,7 +1181,12 @@ export default function Editor() {
                 : t("Your latest changes in this note aren't saved. Copy them somewhere safe, then reload the page.")}
             </Alert>
           )}
-            <Stack spacing={1} key={rich ? 'rich' : 'markdown'} className={enter('anim-fade-in')}>
+            <Stack
+              spacing={1}
+              key={rich ? 'rich' : 'markdown'}
+              className={enter('anim-fade-in')}
+              onFocus={(e) => !textMode && !checklistMode && e.target !== titleRef.current && setTextMode(true)}
+            >
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
                 <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
