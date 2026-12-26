@@ -1,21 +1,22 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Table, TableBody, TableCell, TableRow } from '@mui/material';
 import { SHORTCUTS } from '../shortcuts';
+import { t } from '../i18n';
 
 export default function ShortcutsDialog({ open, onClose }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Keyboard shortcuts</DialogTitle>
+      <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
       <DialogContent>
         <Table size="small">
           <TableBody>
-            {SHORTCUTS.map(([k, d]) => (
-              <TableRow key={k}>
+            {SHORTCUTS.map(([keys, does]) => (
+              <TableRow key={does}>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>
                   <Box component="kbd" sx={{ fontFamily: 'ui-monospace, monospace', px: 0.75, py: 0.25, borderRadius: '4px', bgcolor: 'action.hover', border: 1, borderColor: 'divider' }}>
-                    {k}
+                    {keys.reduce((key, other) => t('{key} or {other}', { key, other }))}
                   </Box>
                 </TableCell>
-                <TableCell>{d}</TableCell>
+                <TableCell>{t(does)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -23,7 +24,7 @@ export default function ShortcutsDialog({ open, onClose }) {
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
-          Close
+          {t('Close')}
         </Button>
       </DialogActions>
     </Dialog>

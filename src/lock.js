@@ -5,6 +5,7 @@
 import { Api } from './api';
 import { getMeta, setMeta } from './db';
 import { onSignOut } from './session';
+import { t } from './i18n';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -60,15 +61,14 @@ async function wrap(rawDek, pin, kind = 'pin') {
 export const hasPin = (user) => !!(user?.lock?.wrapped || user?.lock?.hash);
 // What unlocks locked notes: a PIN (4-8 digits, typed on a keypad) or a passphrase (typed as text).
 export const lockKind = (user) => (user?.lock?.kind === 'passphrase' ? 'passphrase' : 'pin');
-export const lockWord = (user) => (lockKind(user) === 'passphrase' ? 'passphrase' : 'PIN');
 // A PIN only guards against someone holding the device: whoever has a copy of the server's data can try
 // every PIN offline. A passphrase this long can't be worked through that way.
 export const PASSPHRASE_MIN = 10;
 export function checkSecret(kind, secret, confirm) {
   if (kind === 'passphrase') {
-    if (secret.length < PASSPHRASE_MIN) return `Use at least ${PASSPHRASE_MIN} characters`;
-  } else if (!/^\d{4,8}$/.test(secret)) return 'Use 4 to 8 digits';
-  if (secret !== confirm) return kind === 'passphrase' ? "Passphrases don't match" : "PINs don't match";
+    if (secret.length < PASSPHRASE_MIN) return t('Use at least {n} characters', { n: PASSPHRASE_MIN });
+  } else if (!/^\d{4,8}$/.test(secret)) return t('Use 4 to 8 digits');
+  if (secret !== confirm) return kind === 'passphrase' ? t("Passphrases don't match") : t("PINs don't match");
   return '';
 }
 
@@ -104,7 +104,7 @@ export async function unlockWithPin(user, pin) {
 
 /** Set or change the PIN or passphrase (kind). Keeps the existing data key when unlocked, so encrypted notes stay readable. */
 export async function setPin(user, pin, kind = 'pin') {
-  if (hasPin(user) && !isUnlocked()) throw new Error(`Unlock with your current ${lockWord(user)} first`);
+  if (hasPin(user) && !isUnlocked()) throw new Error(lockKind(user) === 'passphrase' ? t('Unlock with your current passphrase first') : t('Unlock with your current PIN first'));
   const raw = rawForRewrap || crypto.getRandomValues(new Uint8Array(32));
   const lock = await wrap(raw, pin, kind);
   const res = await Api.updateMe({ lock });
@@ -150,8 +150,8 @@ async function rememberForBiometric() {
 }
 
 export async function enableBiometric(user) {
-  if (!isUnlocked()) throw new Error('Unlock with your PIN first');
-  if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.())) throw new Error('No fingerprint or face unlock on this device');
+  if (!isUnlocked()) throw new Error(t('Unlock with your PIN first'));
+  if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.())) throw new Error(t('No fingerprint or face unlock on this device'));
   const cred = await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),

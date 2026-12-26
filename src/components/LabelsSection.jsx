@@ -30,6 +30,7 @@ import {
   useLabelPrefs,
 } from '../labels';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
+import { num, t, tn } from '../i18n';
 
 const ROW = 44;
 const INDENT = 14;
@@ -47,7 +48,7 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
   const pinned = path && isPinned(path, prefs);
   const current = path ? prefs.colors?.[labelKey(path)] : null;
   return (
-    <Menu anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? `Options for ${path.split('/').join(' › ')}` : undefined } }}>
+    <Menu anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? t('Options for {label}', { label: path.split('/').join(' › ') }) : undefined } }}>
       {!colorsOnly && (
         <MenuItem
           onClick={() => {
@@ -58,19 +59,19 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
           <ListItemIcon>
             <PushPinOutlined fontSize="small" />
           </ListItemIcon>
-          {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+          {pinned ? t('Unpin from sidebar') : t('Pin to sidebar')}
         </MenuItem>
       )}
       <Typography variant="caption" color="text.secondary" sx={{ px: 2, pt: 1, display: 'block' }}>
-        Colour
+        {t('Colour')}
       </Typography>
-      <Box role="radiogroup" aria-label="Label colour" sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 36px)', gap: 0.5, px: 1.5, pb: 1 }}>
-        <Tooltip title="No colour">
+      <Box role="radiogroup" aria-label={t('Label colour')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 36px)', gap: 0.5, px: 1.5, pb: 1 }}>
+        <Tooltip title={t('No colour')}>
           <IconButton
             size="small"
             role="radio"
             aria-checked={!current}
-            aria-label="No colour"
+            aria-label={t('No colour')}
             onClick={() => {
               setLabelColor(path, null);
               onClose();
@@ -81,12 +82,12 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
           </IconButton>
         </Tooltip>
         {Object.entries(LABEL_COLORS).map(([name, hex]) => (
-          <Tooltip key={name} title={COLOR_NAMES[name]}>
+          <Tooltip key={name} title={t(COLOR_NAMES[name])}>
             <IconButton
               size="small"
               role="radio"
               aria-checked={current === name}
-              aria-label={COLOR_NAMES[name]}
+              aria-label={t(COLOR_NAMES[name])}
               onClick={() => {
                 setLabelColor(path, name);
                 onClose();
@@ -111,7 +112,7 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
           <ListItemIcon>
             <EditOutlined fontSize="small" />
           </ListItemIcon>
-          Edit labels
+          {t('Edit labels')}
         </MenuItem>
       )}
     </Menu>
@@ -197,14 +198,14 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
         />
         {showCount && node.total > 0 && (
           <Typography variant="caption" color="inherit" sx={{ opacity: 0.7, ml: 1, flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-            {node.total}
+            {num(node.total)}
           </Typography>
         )}
       </ListItemButton>
       {hasKids && (
         <IconButton
           size="small"
-          aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`}
+          aria-label={t(open ? 'Collapse {name}' : 'Expand {name}', { name: node.leaf })}
           aria-expanded={open}
           onClick={() => onToggle(node)}
           sx={{ position: 'absolute', left: 4 + depth * INDENT, top: '50%', transform: 'translateY(-50%)', minWidth: 32, minHeight: 32, color: selected ? 'inherit' : 'text.secondary', zIndex: 1 }}
@@ -299,33 +300,33 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
       {pinned.length > 0 && (
         <>
           <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
-            Pinned
+            {t('Pinned')}
           </ListSubheader>
           {pinned.map((n) => row(n, { keyPrefix: 'pin:', depth: 0, onToggle: null }))}
         </>
       )}
       {!inPanel ? (
         <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px', display: 'flex', alignItems: 'center', pr: 1 }} disableSticky>
-          <Box sx={{ flex: 1 }}>Labels</Box>
+          <Box sx={{ flex: 1 }}>{t('Labels')}</Box>
           {tree.size > 0 && (
             <Button size="small" onClick={onEdit} sx={{ minHeight: 32, px: 1.5 }}>
-              Edit
+              {t('Edit')}
             </Button>
           )}
         </ListSubheader>
       ) : (
         pinned.length > 0 && (
           <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
-            All labels
+            {t('All labels')}
           </ListSubheader>
         )
       )}
       {tree.size > FIND_FROM && (
         <Box sx={{ mx: 1, mb: 0.5, px: 1.5, height: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
           <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a label" sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': 'Find a label' }} onKeyDown={(e) => e.key === 'Escape' && setQ('')} />
+          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => e.key === 'Escape' && !e.nativeEvent.isComposing && setQ('')} />
           {q && (
-            <IconButton size="small" aria-label="Clear" onClick={() => setQ('')} sx={{ minWidth: 32, minHeight: 32 }}>
+            <IconButton size="small" aria-label={t('Clear')} onClick={() => setQ('')} sx={{ minWidth: 32, minHeight: 32 }}>
               <Close sx={{ fontSize: 18 }} />
             </IconButton>
           )}
@@ -336,7 +337,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
           matches.map((n) => row(n, { depth: 0, onToggle: null, label: n.path.split('/').join(' › ') }))
         ) : (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 1 }}>
-            No label matches "{q.trim()}".
+            {t('No label matches "{query}".', { query: q.trim() })}
           </Typography>
         )
       ) : (
@@ -351,7 +352,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
               }}
             >
               <Box sx={{ width: 32, display: 'flex', justifyContent: 'center' }}>{showAll ? <ExpandLess /> : <ExpandMore />}</Box>
-              <ListItemText primary={showAll ? 'Show fewer' : `${hidden} more label${hidden === 1 ? '' : 's'}`} sx={{ ml: 0.5 }} />
+              <ListItemText primary={showAll ? t('Show fewer') : tn(hidden, '{n} more label', '{n} more labels')} sx={{ ml: 0.5 }} />
             </ListItemButton>
           )}
         </>
@@ -361,7 +362,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
           <ListItemIcon>
             <AddRounded />
           </ListItemIcon>
-          <ListItemText primary="Create a label" />
+          <ListItemText primary={t('Create a label')} />
         </ListItemButton>
       )}
       <LabelMenu anchor={menu?.el} path={menu?.path} onClose={() => setMenu(null)} onEdit={onEdit} />

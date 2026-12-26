@@ -10,12 +10,13 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import HistoryToggleOffRounded from '@mui/icons-material/HistoryToggleOffRounded';
 import { Api } from '../api';
+import { msg, num, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { useLoad } from '../useReset';
 import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when } from './activity';
 
-const FILTER_WORDS = { all: 'All', changes: 'Changes', problems: 'Problems' };
-const n = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
+const FILTER_WORDS = { all: msg('All'), changes: msg('Changes'), problems: msg('Problems') };
+const problemCount = (n) => tn(n, '{n} problem', '{n} problems');
 
 const rowsIn = {
   '@keyframes activityIn': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },
@@ -42,11 +43,11 @@ function Row({ row }) {
           )}
         </Typography>
         <Typography variant="caption" component="div" color={bad ? 'error.main' : 'text.secondary'} sx={{ overflowWrap: 'anywhere' }}>
-          {bad ? outcomeWord(row.outcome, row.method) : `For ${row.user || 'a removed account'}`}
+          {bad ? outcomeWord(row.outcome, row.method) : row.user ? t('For {name}', { name: row.user }) : t('For a removed account')}
           {bad && (
             <Box component="span" sx={{ color: 'text.secondary' }}>
               {' '}
-              · {row.user || 'removed account'}
+              · {row.user || t('removed account')}
             </Box>
           )}
         </Typography>
@@ -86,16 +87,16 @@ export default function ModuleActivity({ open, onClose, module }) {
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: phone ? 'calc(12px + env(safe-area-inset-top))' : 2, pb: 1 }}>
         <Typography id="module-activity-title" variant="h6" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
-          {module?.name} activity
+          {t('{name} activity', { name: module?.name || '' })}
         </Typography>
-        <Tooltip title="Refresh">
+        <Tooltip title={t('Refresh')}>
           <span>
-            <IconButton aria-label="Refresh" onClick={reload} disabled={!data && !error}>
+            <IconButton aria-label={t('Refresh')} onClick={reload} disabled={!data && !error}>
               <RefreshRounded />
             </IconButton>
           </span>
         </Tooltip>
-        <IconButton aria-label="Close" onClick={onClose}>
+        <IconButton aria-label={t('Close')} onClick={onClose}>
           <Close />
         </IconButton>
       </Box>
@@ -105,7 +106,7 @@ export default function ModuleActivity({ open, onClose, module }) {
             severity="error"
             action={
               <Button color="inherit" size="small" onClick={reload}>
-                Try again
+                {t('Try again')}
               </Button>
             }
           >
@@ -113,7 +114,7 @@ export default function ModuleActivity({ open, onClose, module }) {
           </Alert>
         )}
         {!data && !error && (
-          <Stack spacing={1.5} aria-label="Loading" aria-busy="true">
+          <Stack spacing={1.5} aria-label={t('Loading')} aria-busy="true">
             <Skeleton variant="rounded" height={104} sx={{ borderRadius: '16px' }} />
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} variant="rounded" height={40} sx={{ borderRadius: '8px' }} />
@@ -123,16 +124,18 @@ export default function ModuleActivity({ open, onClose, module }) {
         {data && !calls.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', pt: 6, gap: 1, ...rowsIn }}>
             <HistoryToggleOffRounded sx={{ fontSize: 48 }} />
-            <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>No calls yet</Typography>
-            <Typography variant="body2">What {module?.name} reads and changes for people is listed here once someone uses it.</Typography>
+            <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>{t('No calls yet')}</Typography>
+            <Typography variant="body2">{t('What {name} reads and changes for people is listed here once someone uses it.', { name: module?.name || '' })}</Typography>
           </Stack>
         )}
         {data && calls.length > 0 && (
           <Box sx={rowsIn}>
-            <Box component="section" aria-label="Last 7 days" sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
-              <Typography variant="subtitle2">Last 7 days</Typography>
+            <Box component="section" aria-label={t('Last 7 days')} sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
+              <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
               <Typography variant="body2" color="text.secondary">
-                {week.total ? `${n(week.total, 'call')} · ${n(week.writes, 'change')} · ${week.problems ? n(week.problems, 'problem') : 'no problems'}` : 'No calls'}
+                {week.total
+                  ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
+                  : t('No calls')}
               </Typography>
               {week.methods.length > 0 && (
                 <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1.5, display: 'grid', gap: 1 }}>
@@ -141,8 +144,8 @@ export default function ModuleActivity({ open, onClose, module }) {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
                         <Typography variant="caption">{methodWord(m.method)}</Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {m.count.toLocaleString()}
-                          {m.problems > 0 && ` (${n(m.problems, 'problem')})`}
+                          {num(m.count)}
+                          {m.problems > 0 && ` (${problemCount(m.problems)})`}
                         </Typography>
                       </Box>
                       <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.selected', overflow: 'hidden' }} aria-hidden>
@@ -162,11 +165,11 @@ export default function ModuleActivity({ open, onClose, module }) {
                 </Box>
               )}
             </Box>
-            <Stack direction="row" spacing={1} role="group" aria-label="Show" sx={{ mt: 2.5 }}>
+            <Stack direction="row" spacing={1} role="group" aria-label={t('Show', { ctx: 'filter' })} sx={{ mt: 2.5 }}>
               {Object.keys(FILTERS).map((k) => (
                 <Chip
                   key={k}
-                  label={FILTER_WORDS[k]}
+                  label={t(FILTER_WORDS[k])}
                   clickable
                   disabled={!counts[k]}
                   color={shown === k ? 'primary' : 'default'}
@@ -178,7 +181,7 @@ export default function ModuleActivity({ open, onClose, module }) {
             </Stack>
             <Box key={shown} sx={{ mt: 1, ...rowsIn }}>
               {days.map((d) => (
-                <Box component="section" key={d.day} aria-label={d.day} sx={{ mt: 1.5 }}>
+                <Box component="section" key={d.ago} aria-label={d.day} sx={{ mt: 1.5 }}>
                   <Typography variant="caption" color="text.secondary" component="h3" sx={{ fontWeight: 600 }}>
                     {d.day}
                   </Typography>
@@ -191,7 +194,8 @@ export default function ModuleActivity({ open, onClose, module }) {
               ))}
             </Box>
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
-              {calls.length >= 200 ? 'The newest 200 calls. ' : ''}Calls are kept for {data.kept_days || 90} days. Note titles and text aren&apos;t logged.
+              {calls.length >= 200 && `${t('The newest 200 calls.')} `}
+              {t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) })}
             </Typography>
           </Box>
         )}

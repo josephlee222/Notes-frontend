@@ -16,6 +16,7 @@ import { useLatest } from '../useLatest';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
+import { t } from '../i18n';
 
 // Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazy(() => import('../modules/diagrams/Mermaid'));
@@ -85,7 +86,7 @@ function WikiLink({ title, onOpen, children }) {
     <a
       href="#"
       className={`wiki-link${exists ? '' : ' wiki-missing'}`}
-      title={exists ? `Open "${title}"` : `Create "${title}"`}
+      title={exists ? t('Open "{title}"', { title }) : t('Create "{title}"', { title })}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -104,7 +105,7 @@ function Img({ src, alt, resizeTo, link, ...props }) {
   const img = <Picture key={src} {...props} src={sized(src, resizeTo)} original={src} alt={alt} size={size} maxWidth={isOwnUpload(src) ? resizeTo : Infinity} />;
   if (!link || inLink || !isOwnUpload(src)) return img;
   return (
-    <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" aria-label={alt ? `${alt}, open full size` : 'Open image full size'}>
+    <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" aria-label={alt ? t('{name}, open full size', { name: alt }) : t('Open image full size')}>
       {img}
     </a>
   );
@@ -138,7 +139,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   const media = {
     img({ src, alt, node: _node, ...props }) {
       if (AUDIO_RE.test(src || '')) {
-        const label = (alt || 'Voice note').replace(/^🎤\s*/, '🎤 ');
+        const label = (alt || t('Voice note')).replace(/^🎤\s*/, '🎤 ');
         if (!on.media) return <PlainLink href={src}>{label}</PlainLink>;
         return (
           <span className="voice-note">

@@ -15,6 +15,7 @@ import { CardLines, lineAfter } from './plugins/cardLines';
 import { keyboardInset } from '../keyboardInset';
 import { LinkClicks } from './plugins/links';
 import { useWideMath } from '../markdown/wideMath';
+import { t } from '../i18n';
 
 const NO_CONTEXT = {};
 
@@ -91,7 +92,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
           window.scrollBy(0, bottom - limit);
           return true;
         },
-        attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': 'Note text', 'aria-multiline': 'true', role: 'textbox' },
+        attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': t('Note text'), 'aria-multiline': 'true', role: 'textbox' },
         handleKeyDown: (_view, e) => cb.current.onKeyDown?.(e) === true,
         handleDOMEvents: {
           compositionend: () => {

@@ -1,6 +1,6 @@
 import { createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
-import { language, LANGUAGES } from './i18n';
+import { language, LANGUAGES, t } from './i18n';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 
 // Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
@@ -103,6 +103,9 @@ export function buildTheme(mode, reduced = false) {
         },
       },
       MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
+      // MUI's own words. The theme is made again when the language changes.
+      MuiAutocomplete: { defaultProps: { openText: t('Open'), closeText: t('Close'), clearText: t('Clear'), noOptionsText: t('No options') } },
+      MuiAlert: { defaultProps: { closeText: t('Close') } },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
       MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },

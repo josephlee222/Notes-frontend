@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useOnline } from '../../hooks';
+import { t } from '../../i18n';
 import { DUR, EASE, Morph, transition } from '../../motion';
 import { CustomIcon, missingConsent } from './info';
 import { inertSx, joinPool } from './framePool';
@@ -36,7 +37,7 @@ function remember(key, height) {
  *   onOpen      called with true or false by the button in the block's corner
  *   labels      [open, close] words for that button
  */
-export default function ModuleBlock({ renderer, code, open = false, onOpen, labels = ['Show code', 'Hide code'], children, className }) {
+export default function ModuleBlock({ renderer, code, open = false, onOpen, labels = [t('Show code'), t('Hide code')], children, className }) {
   const { id, info, slot } = renderer;
   const online = useOnline();
   const text = useTyped(code, open);
@@ -101,7 +102,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
           <CircularProgress
             size={14}
             color="inherit"
-            aria-label={`Loading ${info.name}`}
+            aria-label={t('Loading {name}', { name: info.name })}
             sx={{ mr: 1, '@keyframes blockWait': { from: { opacity: 0 } }, animation: `blockWait ${DUR.short4}ms linear ${SPINNER_DELAY}ms backwards` }}
           />
         )}
@@ -146,8 +147,8 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
           </Box>
         )}
       </Morph>
-      {ask && <Note text={`${info.name} can draw this block.`} action="Allow" onAction={() => setAsking(true)} />}
-      {run && state.phase === 'failed' && <Note text={`${info.name} couldn't draw this block.`} action="Try again" onAction={retry} />}
+      {ask && <Note text={t('{name} can draw this block.', { name: info.name })} action={t('Allow')} onAction={() => setAsking(true)} />}
+      {run && state.phase === 'failed' && <Note text={t("{name} couldn't draw this block.", { name: info.name })} action={t('Try again')} onAction={retry} />}
       {ask && (
         <Dialog open={asking} onClose={() => setAsking(false)} fullWidth maxWidth="xs">
           <Consent id={id} info={info} onCancel={() => setAsking(false)} onDone={() => setAsking(false)} />

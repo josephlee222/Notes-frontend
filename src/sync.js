@@ -2,6 +2,7 @@ import { Api, getToken } from './api';
 import * as db from './db';
 import { liveCovers } from './live';
 import { onSignOut, sessionEpoch, signingOut } from './session';
+import { t } from './i18n';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -139,15 +140,15 @@ export const refusedNote = (e) => e?.status >= 400 && e.status < 500 && e.status
 export async function keepRefused(n, e) {
   const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
   if (!lost) {
-    await db.putNote({ ...n, sync_error: e.message || `Not saved (${e.status})` });
+    await db.putNote({ ...n, sync_error: e.message || t('Not saved ({status})', { status: e.status }) });
     return;
   }
   const changed = !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
   if (changed) {
-    const t = new Date().toISOString();
+    const now = new Date().toISOString();
     await db.putNote({
       id: crypto.randomUUID(),
-      title: `${n.title || 'Untitled'} (unsaved copy)`,
+      title: t('{title} (unsaved copy)', { title: n.title || t('Untitled') }),
       content: n.content || '',
       pinned: false,
       deleted: false,
@@ -157,8 +158,8 @@ export async function keepRefused(n, e) {
       color: null,
       is_template: false,
       locked: false,
-      created_at: t,
-      updated_at: t,
+      created_at: now,
+      updated_at: now,
       dirty: true,
     });
     scheduleSync(500);

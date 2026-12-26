@@ -6,15 +6,15 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import { formatSize } from '../components/attachments';
+import { num, t, tn } from '../i18n';
 import { DUR, reducedMotion } from '../motion';
 import { cancelUpload, useUploads } from './queue';
 
 function timeLeft(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
-  if (seconds < 10) return 'a few seconds left';
-  if (seconds < 60) return `about ${Math.ceil(seconds / 5) * 5} s left`;
-  const m = Math.round(seconds / 60);
-  return `about ${m} min left`;
+  if (seconds < 10) return t('a few seconds left');
+  if (seconds < 60) return t('about {n} s left', { n: Math.ceil(seconds / 5) * 5 });
+  return t('about {n} min left', { n: num(Math.round(seconds / 60)) });
 }
 
 const speed = (bps) => (bps >= 1024 * 1024 ? `${(bps / 1024 / 1024).toFixed(1)} MB/s` : `${Math.max(1, Math.round(bps / 1024))} KB/s`);
@@ -22,14 +22,14 @@ const speed = (bps) => (bps >= 1024 * 1024 ? `${(bps / 1024 / 1024).toFixed(1)} 
 function status(job) {
   switch (job.state) {
     case 'waiting':
-      return 'Waiting…';
+      return t('Waiting…');
     case 'preparing':
-      return 'Making the photo smaller…';
+      return t('Making the photo smaller…');
     case 'processing':
-      return 'Finishing…';
+      return t('Finishing…');
     default: {
-      if (!job.sent) return `Sending ${formatSize(job.total)}…`;
-      const parts = [`${formatSize(job.sent)} of ${formatSize(job.total)}`];
+      if (!job.sent) return t('Sending {size}…', { size: formatSize(job.total) });
+      const parts = [t('{sent} of {total}', { sent: formatSize(job.sent), total: formatSize(job.total) })];
       // Rates settle after a second or two; before that they jump around.
       if (job.rate > 0 && performance.now() - job.startedAt > 1500) {
         parts.push(speed(job.rate));
@@ -55,7 +55,7 @@ function LocalThumb({ file }) {
       ref={ref}
       alt=""
       decoding="async"
-      sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: '8px', objectFit: 'cover', bgcolor: (t) => alpha(t.palette.text.primary, 0.08), display: 'block' }}
+      sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: '8px', objectFit: 'cover', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.08), display: 'block' }}
     />
   );
 }
@@ -63,7 +63,7 @@ function LocalThumb({ file }) {
 function Lead({ job }) {
   if (/^image\//.test(job.type)) return <LocalThumb file={job.file} />;
   return (
-    <Box sx={{ width: 40, height: 40, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'accent.main', borderRadius: '8px', bgcolor: (t) => alpha(t.palette.text.primary, 0.06) }}>
+    <Box sx={{ width: 40, height: 40, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'accent.main', borderRadius: '8px', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06) }}>
       {/^audio\//.test(job.type) ? <MicNoneOutlined /> : <InsertDriveFileOutlined />}
     </Box>
   );
@@ -81,7 +81,7 @@ const Row = memo(function Row({ job, state, sent }) {
         </Typography>
         <Typography variant="caption" color="text.secondary" noWrap component="div" sx={{ fontVariantNumeric: 'tabular-nums' }}>
           {status(job)}
-          {job.originalSize && state !== 'preparing' ? ` · was ${formatSize(job.originalSize)}` : ''}
+          {job.originalSize && state !== 'preparing' ? ` · ${t('was {size}', { size: formatSize(job.originalSize) })}` : ''}
         </Typography>
         <LinearProgress
           // A new bar when the kind changes: otherwise the moving indeterminate bar slides back to the
@@ -94,14 +94,14 @@ const Row = memo(function Row({ job, state, sent }) {
             mt: 0.75,
             height: 4,
             borderRadius: 2,
-            bgcolor: (t) => alpha(t.palette.text.primary, 0.08),
+            bgcolor: (theme) => alpha(theme.palette.text.primary, 0.08),
             opacity: state === 'waiting' ? 0.5 : 1,
             '& .MuiLinearProgress-bar': { bgcolor: 'accent.main', borderRadius: 2 },
           }}
         />
       </Box>
-      <Tooltip title="Cancel">
-        <IconButton size="small" aria-label={`Cancel upload of ${job.name}`} onClick={() => cancelUpload(job.id)} sx={{ alignSelf: 'center' }}>
+      <Tooltip title={t('Cancel')}>
+        <IconButton size="small" aria-label={t('Cancel upload of {name}', { name: job.name })} onClick={() => cancelUpload(job.id)} sx={{ alignSelf: 'center' }}>
           <CloseRounded fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -114,7 +114,7 @@ const Row = memo(function Row({ job, state, sent }) {
 export default function UploadProgress({ noteId }) {
   const jobs = useUploads(noteId);
   const timeout = reducedMotion() ? 0 : { enter: DUR.medium2, exit: DUR.short4 };
-  const label = jobs.length === 1 ? 'Uploading 1 file' : `Uploading ${jobs.length} files`;
+  const label = tn(jobs.length, 'Uploading {n} file', 'Uploading {n} files');
   return (
     <TransitionGroup component={null}>
       {jobs.length > 0 && (

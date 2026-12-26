@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
+import { t } from '../i18n';
+import { isEnter } from '../keys';
 
 // Add or change a link in the rich text editor. `text` is asked for only when nothing is selected.
 export default function LinkDialog({ open, initial, onClose, onSave, onRemove }) {
@@ -19,18 +21,18 @@ export default function LinkDialog({ open, initial, onClose, onSave, onRemove })
   const save = () => fixed && onSave({ href: fixed, text: text.trim() || null });
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{initial?.href ? 'Edit link' : 'Add link'}</DialogTitle>
+      <DialogTitle>{initial?.href ? t('Edit link') : t('Add link')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          {askText && <TextField label="Text" value={text} onChange={(e) => setText(e.target.value)} fullWidth />}
+          {askText && <TextField label={t('Text')} value={text} onChange={(e) => setText(e.target.value)} fullWidth />}
           <TextField
             autoFocus
-            label="Web address"
-            placeholder="example.com"
+            label={t('Web address')}
+            placeholder="example.com" // i18n-ignore
             value={href}
             onChange={(e) => setHref(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (isEnter(e)) {
                 e.preventDefault();
                 save();
               }
@@ -44,18 +46,18 @@ export default function LinkDialog({ open, initial, onClose, onSave, onRemove })
         {initial?.href && (
           <>
             <Button color="error" onClick={onRemove}>
-              Remove
+              {t('Remove')}
             </Button>
             <Button color="inherit" component="a" href={initial.href} target="_blank" rel="noopener noreferrer" sx={{ mr: 'auto' }}>
-              Open
+              {t('Open')}
             </Button>
           </>
         )}
         <Button color="inherit" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button variant="contained" disabled={!fixed} onClick={save}>
-          {initial?.href ? 'Save' : 'Add'}
+          {initial?.href ? t('Save') : t('Add')}
         </Button>
       </DialogActions>
     </Dialog>

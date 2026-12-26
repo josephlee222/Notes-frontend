@@ -16,7 +16,7 @@ const listeners = new Set();
 
 // ---- Texts ----
 
-const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, name) => vars[name] ?? whole);
+const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? (vars[name] ?? '') : whole));
 // "Open||status" is "Open" in the context "status".
 const plain = (key) => key.split('||')[0];
 const keyOf = (text, vars) => (vars?.ctx ? msg(text, vars.ctx) : text);
@@ -45,7 +45,7 @@ function nodes(text, vars) {
   let at = 0;
   for (const m of text.matchAll(/\{(\w+)\}|<(\w+)>(.*?)<\/\2>/gs)) {
     if (m.index > at) out.push(text.slice(at, m.index));
-    if (m[1]) out.push(vars[m[1]] ?? m[0]);
+    if (m[1]) out.push(m[1] in vars ? vars[m[1]] : m[0]);
     else out.push(typeof vars[m[2]] === 'function' ? vars[m[2]](nodes(m[3], vars)) : m[3]);
     at = m.index + m[0].length;
   }
@@ -57,8 +57,9 @@ export const tx = (text, vars) => nodes(lookUp(keyOf(text, vars)), vars);
 /** tn() for text with elements in it. */
 export const txn = (n, one, other, vars) => nodes(lookUpCount(n, one, other, vars), { n: num(n), ...vars });
 
-/** "A, B and C" the way the language joins a list. */
-export const listOf = (items) => (items.length < 2 ? items[0] || '' : new Intl.ListFormat(locale() || lang, { style: 'long', type: 'conjunction' }).format(items));
+/** "A, B and C" the way the language joins a list. (British English for English: American adds a comma before "and".) */
+export const listOf = (items) =>
+  items.length < 2 ? items[0] || '' : new Intl.ListFormat(lang === 'en' ? 'en-GB' : locale() || lang, { style: 'long', type: 'conjunction' }).format(items);
 
 // Texts the server sends (errors mostly) are English; the ones people can meet are listed in serverTexts.js.
 // Those with values in them are found by pattern.

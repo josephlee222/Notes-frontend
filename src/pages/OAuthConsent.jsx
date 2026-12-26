@@ -6,13 +6,15 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { Api } from '../api';
 import { AlwaysIncluded } from '../components/AiSettings';
+import { SCOPE_TEXT } from '../components/aiApps';
 import { useAuth } from '../AuthContext';
+import { msg, t, tx } from '../i18n';
 
 const HINT = {
-  'notes:read': 'Search and read your notes, labels, comments and history',
-  'notes:write': 'Create notes, edit them, add comments and set reminders. Every edit saves a version you can restore.',
-  'notes:trash': 'Move notes to the trash. You can restore them for 30 days.',
-  'notes:share': 'Share notes with people or create public links',
+  'notes:read': msg('Search and read your notes, labels, comments and history'),
+  'notes:write': msg('Create notes, edit them, add comments and set reminders. Every edit saves a version you can restore.'),
+  'notes:trash': msg('Move notes to the trash. You can restore them for 30 days.'),
+  'notes:share': msg('Share notes with people or create public links'),
 };
 
 // /oauth/authorize?request=... : an AI app (e.g. Claude) asks to connect to this account.
@@ -24,9 +26,9 @@ export default function OAuthConsent() {
   // Problems known before asking the server: framed by another site, or an incomplete link.
   const pageError =
     window.top !== window.self
-      ? 'For your safety this page can’t be shown inside another site. Open it in its own tab.'
+      ? t('For your safety this page can’t be shown inside another site. Open it in its own tab.')
       : !request
-        ? 'This sign-in link is incomplete. Go back to the app and try connecting again.'
+        ? t('This sign-in link is incomplete. Go back to the app and try connecting again.')
         : '';
   const error = pageError || apiError;
   const [chosen, setChosen] = useState({});
@@ -35,14 +37,14 @@ export default function OAuthConsent() {
   const [done, setDone] = useState('');
 
   useEffect(() => {
-    document.title = 'Connect an app · Cloud Notepad';
+    document.title = `${t('Connect an app')} · Cloud Notepad`;
     if (pageError) return;
     Api.oauthRequest(request)
       .then((r) => {
         setInfo(r);
         setChosen(Object.fromEntries(r.scopes.filter((s) => s.requested).map((s) => [s.scope, s.required || s.default])));
       })
-      .catch((e) => setError(e.status === 0 ? 'Connecting an app needs an internet connection.' : e.message));
+      .catch((e) => setError(e.status === 0 ? t('Connecting an app needs an internet connection.') : e.message));
   }, [request, pageError]);
 
   const answer = async (approve) => {
@@ -51,7 +53,7 @@ export default function OAuthConsent() {
     try {
       const scopes = Object.entries(chosen).filter(([, on]) => on).map(([s]) => s);
       const r = await Api.oauthConsent({ request, approve, scopes, enable_ai: enableAi });
-      setDone(approve ? 'Connected. Returning you to the app…' : 'Cancelled. Returning you to the app…');
+      setDone(approve ? t('Connected. Returning you to the app…') : t('Cancelled. Returning you to the app…'));
       window.location.replace(r.redirect_url);
     } catch (e) {
       setError(e.message);
@@ -60,6 +62,7 @@ export default function OAuthConsent() {
   };
 
   const local = info?.redirect_kind !== 'web';
+  const host = <b style={local ? undefined : { overflowWrap: 'anywhere' }}>{info?.redirect_host}</b>;
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'center', p: { xs: 0, sm: 3 }, bgcolor: 'background.default' }}>
       <Paper
@@ -88,10 +91,10 @@ export default function OAuthConsent() {
         {info && (
           <>
             <Typography variant="h5" align="center" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-              {info.client_name} wants to use your notes
+              {t('{name} wants to use your notes', { name: info.client_name })}
             </Typography>
             <Typography align="center" color="text.secondary" sx={{ mt: 1 }}>
-              Signed in as <b>@{user?.username}</b>
+              {tx('Signed in as {name}', { name: <b>@{user?.username}</b> })}
             </Typography>
 
             {/* Apps on this device get the same tonal warning as a revealed token, not a solid block. */}
@@ -101,21 +104,18 @@ export default function OAuthConsent() {
               sx={{ mt: 2.5, borderRadius: '16px', ...(local ? {} : { bgcolor: 'action.hover', color: 'text.primary' }) }}
             >
               <Typography variant="body2" component="span">
-                {info.redirect_kind === 'web' ? (
-                  <>
-                    You'll be sent back to <b style={{ overflowWrap: 'anywhere' }}>{info.redirect_host}</b>
-                    {info.verified_identity && info.client_host && info.client_host !== info.redirect_host ? ` (app published by ${info.client_host})` : ''}.
-                  </>
-                ) : info.redirect_kind === 'loopback' ? (
-                  <>This app runs on your own computer (it returns to <b>{info.redirect_host}</b>). Only continue if you just started connecting it, for example from Claude Code.</>
-                ) : (
-                  <>This is an app on your device (<b>{info.redirect_host}</b>). Only continue if you just started connecting it.</>
-                )}
+                {info.redirect_kind === 'web'
+                  ? info.verified_identity && info.client_host && info.client_host !== info.redirect_host
+                    ? tx("You'll be sent back to {host} (app published by {publisher}).", { host, publisher: info.client_host })
+                    : tx("You'll be sent back to {host}.", { host })
+                  : info.redirect_kind === 'loopback'
+                    ? tx('This app runs on your own computer (it returns to {host}). Only continue if you just started connecting it, for example from Claude Code.', { host })
+                    : tx('This is an app on your device ({host}). Only continue if you just started connecting it.', { host })}
               </Typography>
             </Alert>
 
             <Typography variant="subtitle2" sx={{ mt: 2.5, mb: 0.5, fontWeight: 600 }}>
-              It will be able to
+              {t('It will be able to')}
             </Typography>
             <List disablePadding sx={{ mx: -1 }}>
               {info.scopes
@@ -133,32 +133,32 @@ export default function OAuthConsent() {
                         checked={!!chosen[s.scope]}
                         disabled={s.required || busy}
                         onChange={(e) => setChosen({ ...chosen, [s.scope]: e.target.checked })}
-                        slotProps={{ input: { 'aria-label': s.label } }}
+                        slotProps={{ input: { 'aria-label': t(SCOPE_TEXT[s.scope] || s.label) } }}
                       />
                       )
                     }
                   >
-                    <ListItemText primary={s.label} secondary={HINT[s.scope]} sx={{ pr: s.required ? 15 : 6 }} />
+                    <ListItemText primary={t(SCOPE_TEXT[s.scope] || s.label)} secondary={HINT[s.scope] && t(HINT[s.scope])} sx={{ pr: s.required ? 15 : 6 }} />
                   </ListItem>
                 ))}
             </List>
             <Box sx={{ display: 'flex', gap: 1.25, mt: 1, color: 'text.secondary' }}>
               <LockOutlined fontSize="small" sx={{ mt: '2px' }} />
               <Typography variant="body2">
-                Locked notes stay private: they're encrypted with your PIN or passphrase, so no app can read them. It can't delete notes for good or change your account.
+                {t("Locked notes stay private: they're encrypted with your PIN or passphrase, so no app can read them. It can't delete notes for good or change your account.")}
               </Typography>
             </Box>
 
             {!info.ai_globally_enabled && (
               <Alert severity="warning" sx={{ mt: 2 }}>
-                AI app access is turned off on this server. Ask your admin to turn it on.
+                {t('AI app access is turned off on this server. Ask your admin to turn it on.')}
               </Alert>
             )}
             {!info.ai_enabled && info.ai_globally_enabled && (
               <>
                 <Divider sx={{ my: 2 }} />
-                <ListItem disablePadding secondaryAction={<Switch edge="end" checked={enableAi} onChange={(e) => setEnableAi(e.target.checked)} slotProps={{ input: { 'aria-label': 'Allow AI apps' } }} />}>
-                  <ListItemText primary="Allow AI apps" secondary="Turn on access for AI apps you connect. You can turn it off any time in Settings." sx={{ pr: 6 }} />
+                <ListItem disablePadding secondaryAction={<Switch edge="end" checked={enableAi} onChange={(e) => setEnableAi(e.target.checked)} slotProps={{ input: { 'aria-label': t('Allow AI apps') } }} />}>
+                  <ListItemText primary={t('Allow AI apps')} secondary={t('Turn on access for AI apps you connect. You can turn it off any time in Settings.')} sx={{ pr: 6 }} />
                 </ListItem>
               </>
             )}
@@ -168,18 +168,18 @@ export default function OAuthConsent() {
             <Box sx={{ flex: 1 }} />
             <Stack direction="row" spacing={1.5} sx={{ mt: 3, justifyContent: 'flex-end' }}>
               <Button color="inherit" onClick={() => answer(false)} disabled={busy}>
-                Deny
+                {t('Deny')}
               </Button>
               <Button
                 variant="contained"
                 onClick={() => answer(true)}
                 disabled={busy || !info.ai_globally_enabled || (!info.ai_enabled && !enableAi)}
               >
-                Allow
+                {t('Allow')}
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary" align="center" sx={{ mt: 2 }}>
-              You can disconnect it any time in Settings › AI apps.
+              {t('You can disconnect it any time in Settings › AI apps.')}
             </Typography>
           </>
         )}

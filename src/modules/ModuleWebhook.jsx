@@ -11,12 +11,13 @@ import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
+import { msg, serverText, t } from '../i18n';
 import { DUR, EASE } from '../motion';
 import { useLoad } from '../useReset';
 import { hookStatus } from './activity';
 
 const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14 };
-const EVENT_WORDS = { 'note.created': 'Created', 'note.updated': 'Changed', 'note.deleted': 'Deleted' };
+const EVENT_WORDS = { 'note.created': msg('Created', 'event'), 'note.updated': msg('Changed', 'event'), 'note.deleted': msg('Deleted', 'event') };
 const fadeIn = {
   '@keyframes hookIn': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },
   animation: `hookIn ${DUR.medium2}ms ${EASE.emphasizedDecelerate} both`,
@@ -82,9 +83,9 @@ export default function ModuleWebhook({ open, onClose, module }) {
     <Dialog open={open} onClose={close} fullScreen={phone} fullWidth maxWidth="sm" aria-labelledby="module-webhook-title" slotProps={{ paper: { sx: phone ? {} : { borderRadius: '28px' } } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: phone ? 'calc(12px + env(safe-area-inset-top))' : 2, pb: 1 }}>
         <Typography id="module-webhook-title" variant="h6" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
-          {module?.name} webhook
+          {t('{name} webhook', { name: module?.name || '' })}
         </Typography>
-        <IconButton aria-label="Close" onClick={close}>
+        <IconButton aria-label={t('Close')} onClick={close}>
           <Close />
         </IconButton>
       </Box>
@@ -94,7 +95,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
             severity="error"
             action={
               <Button color="inherit" size="small" onClick={reload}>
-                Try again
+                {t('Try again')}
               </Button>
             }
           >
@@ -102,7 +103,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
           </Alert>
         )}
         {!data && !error && (
-          <Stack spacing={2} aria-label="Loading" aria-busy="true">
+          <Stack spacing={2} aria-label={t('Loading')} aria-busy="true">
             <Skeleton variant="rounded" height={64} sx={{ borderRadius: '16px' }} />
             <Skeleton variant="rounded" height={96} sx={{ borderRadius: '8px' }} />
             <Skeleton variant="rounded" height={56} sx={{ borderRadius: '8px' }} />
@@ -123,15 +124,16 @@ export default function ModuleWebhook({ open, onClose, module }) {
                 )}
               </Box>
             </Box>
-            <Part title="Sends to">
+            <Part title={t('Sends to')}>
               <Typography sx={{ ...MONO, overflowWrap: 'anywhere' }}>{data.url}</Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
                 {data.events.map((e) => (
-                  <Chip key={e} size="small" variant="outlined" label={EVENT_WORDS[e] || e} />
+                  <Chip key={e} size="small" variant="outlined" label={t(EVENT_WORDS[e] || e)} />
                 ))}
               </Box>
               <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
-                {data.include === 'note' ? 'Each message holds the whole note.' : 'Each message says which note, not what is in it.'} Only for people who have {module?.name} on and agreed to this.
+                {t(data.include === 'note' ? 'Each message holds the whole note.' : 'Each message says which note, not what is in it.')}{' '}
+                {t('Only for people who have {name} on and agreed to this.', { name: module?.name || '' })}
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 1.5 }}>
                 <Button
@@ -141,16 +143,16 @@ export default function ModuleWebhook({ open, onClose, module }) {
                   onClick={() => run('test', async () => (setTest(null), setTest(await Api.testWebhook(module.id))))}
                   sx={{ borderRadius: '99px' }}
                 >
-                  Send a test
+                  {t('Send a test')}
                 </Button>
                 {test && (
                   <Typography role="status" variant="body2" color={test.ok ? 'textPrimary' : 'error'} sx={{ flex: '1 1 160px', overflowWrap: 'anywhere', ...fadeIn }}>
-                    {test.ok ? 'Received' : test.error}
+                    {test.ok ? t('Received') : serverText(test.error)}
                   </Typography>
                 )}
               </Box>
             </Part>
-            <Part title="Signing secret">
+            <Part title={t('Signing secret')}>
               <TextField
                 fullWidth
                 size="small"
@@ -158,17 +160,17 @@ export default function ModuleWebhook({ open, onClose, module }) {
                 type={shown ? 'text' : 'password'}
                 autoComplete="off"
                 slotProps={{
-                  htmlInput: { readOnly: true, 'aria-label': 'Signing secret', style: MONO },
+                  htmlInput: { readOnly: true, 'aria-label': t('Signing secret'), style: MONO },
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">
-                        <Tooltip title={shown ? 'Hide' : 'Show'}>
-                          <IconButton size="small" aria-label={shown ? 'Hide secret' : 'Show secret'} onClick={() => setShown((s) => !s)}>
+                        <Tooltip title={t(shown ? 'Hide' : 'Show')}>
+                          <IconButton size="small" aria-label={t(shown ? 'Hide secret' : 'Show secret')} onClick={() => setShown((s) => !s)}>
                             {shown ? <VisibilityOffOutlined /> : <VisibilityOutlined />}
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title={copied ? 'Copied' : 'Copy'}>
-                          <IconButton size="small" edge="end" aria-label="Copy secret" onClick={copy}>
+                        <Tooltip title={t(copied ? 'Copied' : 'Copy')}>
+                          <IconButton size="small" edge="end" aria-label={t('Copy secret')} onClick={copy}>
                             {copied ? <CheckRounded color="success" /> : <ContentCopyOutlined />}
                           </IconButton>
                         </Tooltip>
@@ -178,23 +180,23 @@ export default function ModuleWebhook({ open, onClose, module }) {
                 }}
               />
               <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
-                Put this on the server that receives the messages, so it can tell they come from here. Messages follow the Standard Webhooks format.
+                {t('Put this on the server that receives the messages, so it can tell they come from here. Messages follow the Standard Webhooks format.')}
               </Typography>
               <Button size="small" disabled={!!busy} onClick={() => setRenewing(true)} sx={{ mt: 0.5, ml: -0.5 }}>
-                Replace secret
+                {t('Replace secret')}
               </Button>
             </Part>
           </Stack>
         )}
       </DialogContent>
       <Dialog open={renewing} onClose={() => setRenewing(false)} maxWidth="xs">
-        <DialogTitle>Replace the secret?</DialogTitle>
+        <DialogTitle>{t('Replace the secret?')}</DialogTitle>
         <DialogContent>
-          <Typography color="textSecondary">The old one stops working at once. The receiving server turns messages away until it has the new one; they are tried again for about 9 hours.</Typography>
+          <Typography color="textSecondary">{t('The old one stops working at once. The receiving server turns messages away until it has the new one; they are tried again for about 9 hours.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setRenewing(false)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             onClick={() => {
@@ -205,7 +207,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
               });
             }}
           >
-            Replace
+            {t('Replace')}
           </Button>
         </DialogActions>
       </Dialog>

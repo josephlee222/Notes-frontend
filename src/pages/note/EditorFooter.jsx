@@ -3,9 +3,10 @@ import { alpha, useTheme } from '@mui/material/styles';
 import AddRounded from '@mui/icons-material/AddRounded';
 import NotesRounded from '@mui/icons-material/NotesRounded';
 import { UploadRing } from '../../uploads/UploadProgress';
+import { t } from '../../i18n';
 
 // The note's bottom bar: link suggestions while typing [[, the Insert button and the format tools
-// (`tools`: { label, icon, run, on, disabled } or { divider: true }). Sits above an on-screen keyboard.
+// (`tools`: { id, label, icon, run, on, disabled } or { id, divider: true }). Sits above an on-screen keyboard.
 export default function EditorFooter({ className, barTint, noteId, tools, rich, checklistMode, onTextMode, onInsert, suggest, suggestions, onPick, isNewTitle }) {
   const theme = useTheme();
   return (
@@ -26,24 +27,24 @@ export default function EditorFooter({ className, barTint, noteId, tools, rich, 
       }}
     >
       {suggest && (
-        <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label="Link suggestions">
+        <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label={t('Link suggestions')}>
           {suggestions.map((n) => (
             <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(n.title)} color="primary" variant="outlined" />
           ))}
           {suggest.query.trim() && isNewTitle(suggest.query) && (
-            <Chip label={`New: ${suggest.query.trim()}`} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(suggest.query.trim())} variant="outlined" />
+            <Chip label={t('New: {title}', { title: suggest.query.trim() })} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(suggest.query.trim())} variant="outlined" />
           )}
           {!suggestions.length && !suggest.query.trim() && (
             <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
-              Type a note title to link it
+              {t('Type a note title to link it')}
             </Typography>
           )}
         </Stack>
       )}
       <Stack direction="row" sx={{ px: 0.5, py: 0.25, maxWidth: 860, mx: 'auto', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' } }}>
-        <Tooltip title="Insert">
+        <Tooltip title={t('Insert')}>
           <IconButton
-            aria-label="Insert"
+            aria-label={t('Insert')}
             onMouseDown={(e) => e.preventDefault()}
             onClick={onInsert}
             sx={
@@ -65,22 +66,22 @@ export default function EditorFooter({ className, barTint, noteId, tools, rich, 
             onClick={onTextMode}
             sx={{ ml: 'auto', color: 'text.secondary', fontWeight: 500 }}
           >
-            Edit as text
+            {t('Edit as text')}
           </Button>
         )}
         {!checklistMode &&
-        tools.map((t) => t.divider ? <Divider key={t.label} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
-          <Tooltip key={t.label} title={t.label}>
+        tools.map((tool) => tool.divider ? <Divider key={tool.id} orientation="vertical" flexItem sx={{ mx: 0.5, my: 1.5 }} /> : (
+          <Tooltip key={tool.id} title={tool.label}>
             <span>
               <IconButton
-                aria-label={t.label}
-                aria-pressed={rich ? !!t.on : undefined}
-                disabled={t.disabled}
+                aria-label={tool.label}
+                aria-pressed={rich ? !!tool.on : undefined}
+                disabled={tool.disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={t.run}
-                sx={t.on ? { color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.12), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.18) } } : undefined}
+                onClick={tool.run}
+                sx={tool.on ? { color: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.12), '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.18) } } : undefined}
               >
-                {t.icon}
+                {tool.icon}
               </IconButton>
             </span>
           </Tooltip>

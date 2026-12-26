@@ -1,5 +1,6 @@
 // Attachment links in notes: [📎 name](upload url "attachment SIZE"), as opposed to pictures and recordings.
 import { API_BASE } from '../config';
+import { t } from '../i18n';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UPLOAD = new RegExp(`^(?:${esc(API_BASE)}|https://notes-api\\.cat2\\.link)/uploads/[0-9a-fA-F-]{36}\\.([a-z0-9]{2,5})$`);
@@ -20,7 +21,7 @@ export function formatSize(bytes) {
 
 // Markdown for an uploaded attachment: [📎 name](url "attachment 1.2 MB")
 export function attachmentMarkdown(res, file) {
-  const name = (res.original_name || file?.name || 'file').replace(/[[\]\n]/g, ' ');
+  const name = (res.original_name || file?.name || t('file', { ctx: 'name' })).replace(/[[\]\n]/g, ' ');
   return `[📎 ${name}](${res.url} "attachment ${formatSize(res.size)}")`;
 }
 

@@ -18,7 +18,8 @@ import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
-import { formatBytes } from '../format';
+import { formatBytes, formatDate } from '../format';
+import { num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE } from '../motion';
 import PolicyPicker from './PolicyPicker';
@@ -32,8 +33,6 @@ const enterSx = {
   animation: `moduleIn ${DUR.medium2}ms ${EASE.emphasizedDecelerate} both`,
   '@media (prefers-reduced-motion: reduce)': { animation: `moduleIn ${DUR.short2}ms linear both`, '@keyframes moduleIn': { from: { opacity: 0 }, to: { opacity: 1 } } },
 };
-
-const people = (n) => `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`;
 
 function ModuleIcon({ info }) {
   const [broken, setBroken] = useState(false);
@@ -66,7 +65,8 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
       const r = await Api.installModule(file);
       setRows(r.modules);
       const m = r.modules.find((x) => x.id === r.installed.id);
-      toast(`${m?.name || r.installed.id} ${r.installed.version} installed${m?.policy === 'off' ? '. Choose who can use it below.' : ''}`);
+      const what = { name: m?.name || r.installed.id, version: r.installed.version };
+      toast(m?.policy === 'off' ? t('{name} {version} installed. Choose who can use it below.', what) : t('{name} {version} installed', what));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -89,7 +89,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
     <Box component="section" aria-labelledby="custom-modules" sx={{ mt: 4 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
         <Typography id="custom-modules" variant="subtitle1" component="h2" sx={{ flex: 1, fontWeight: 600 }}>
-          Custom modules
+          {t('Custom modules')}
         </Typography>
         <Button
           variant="outlined"
@@ -98,7 +98,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           onClick={() => picker.current?.click()}
           sx={{ borderRadius: '99px', textTransform: 'none' }}
         >
-          Install module
+          {t('Install module')}
         </Button>
         <input
           ref={picker}
@@ -113,7 +113,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
         />
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Add features made outside this app from a module&apos;s zip file. A module runs in its own sandbox, apart from the app and its sign-in, and can only do what it lists below.
+        {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and can only do what it lists below.")}
       </Typography>
       {error && (
         <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, ...enterSx }}>
@@ -123,12 +123,12 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
       <Stack spacing={1.5}>
         {list.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
-            No custom modules installed.
+            {t('No custom modules installed.')}
           </Typography>
         )}
         {list.map((m) => {
           const info = m.custom;
-          const on = new Date(info.installed_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+          const date = formatDate(new Date(info.installed_at), { day: 'numeric', month: 'short', year: 'numeric' });
           return (
             <Card key={m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2, ...enterSx }} data-module={m.id}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
@@ -140,16 +140,16 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                     {m.name}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" component="div">
-                    Version {info.version} · {formatBytes(info.size)} · installed {on}
-                    {info.installed_by ? ` by ${info.installed_by}` : ''}
+                    {t('Version {version}', { version: info.version })} · {formatBytes(info.size)} ·{' '}
+                    {info.installed_by ? t('installed {date} by {name}', { date, name: info.installed_by }) : t('installed {date}', { date })}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" component="div">
-                    {m.users_on} of {m.users_total} {m.users_total === 1 ? 'person has' : 'people have'} it on
-                    {info.saved?.people > 0 && ` · keeps ${formatBytes(info.saved.bytes)} for ${people(info.saved.people)}`}
+                    {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
+                    {info.saved?.people > 0 && ` · ${tn(info.saved.people, 'keeps {size} for {n} person', 'keeps {size} for {n} people', { size: formatBytes(info.saved.bytes) })}`}
                   </Typography>
                   {info.webhook?.last_error && (
                     <Typography variant="caption" color="error" component="div" sx={{ overflowWrap: 'anywhere' }}>
-                      Webhook: {info.webhook.last_error}
+                      {t('Webhook: {error}', { error: serverText(info.webhook.last_error) })}
                     </Typography>
                   )}
                   {info.summary && (
@@ -159,36 +159,36 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   )}
                 </Box>
               </Box>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label="What it can do">
-                {info.permissions.length === 0 && <Chip size="small" variant="outlined" label="Doesn't use your notes" />}
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label={t('What it can do')}>
+                {info.permissions.length === 0 && <Chip size="small" variant="outlined" label={t("Doesn't use your notes")} />}
                 {info.permissions.map((p) => (
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
-                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={`Connects to ${info.network.map((o) => new URL(o).host).join(', ')}`} />}
+                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={t('Connects to {hosts}', { hosts: info.network.map((o) => new URL(o).host).join(', ') })} />}
               </Box>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
-                Shows as: {info.slots.map(slotText).join(' · ')}
+                {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>
               <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0.5, sm: 1 }, mt: 1.5, mx: -1, '& .MuiButton-root': { px: 1, minWidth: 0 } }}>
                 <Button size="small" startIcon={<HistoryRounded />} onClick={() => setActivity({ open: true, module: m })} sx={{ textTransform: 'none' }}>
-                  Activity
+                  {t('Activity')}
                 </Button>
                 {info.webhook && (
                   <Button size="small" startIcon={<SendOutlined />} onClick={() => setWebhook({ open: true, module: m })} sx={{ textTransform: 'none' }}>
-                    Webhook
+                    {t('Webhook')}
                   </Button>
                 )}
                 <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
-                  Update
+                  {t('Update')}
                 </Button>
                 {info.can_undo && (
-                  <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), `${m.name} is back to the previous version`)} sx={{ textTransform: 'none' }}>
-                    Undo update
+                  <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), t('{name} is back to the previous version', { name: m.name }))} sx={{ textTransform: 'none' }}>
+                    {t('Undo update')}
                   </Button>
                 )}
                 <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none', ml: 'auto' }}>
-                  Remove
+                  {t('Remove')}
                 </Button>
               </Box>
             </Card>
@@ -198,21 +198,27 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
       <ModuleWebhook open={webhook.open} module={webhook.module} onClose={() => setWebhook((w) => ({ ...w, open: false }))} />
       <ModuleActivity open={activity.open} module={activity.module} onClose={() => setActivity((a) => ({ ...a, open: false }))} />
       <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Remove {removing?.name}?</DialogTitle>
+        <DialogTitle>{t('Remove {name}?', { name: removing?.name || '' })}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            It disappears for everyone, with its files and everyone&apos;s setting for it
-            {removing?.custom.saved?.people > 0 && `, and what it keeps for ${people(removing.custom.saved.people)} (${formatBytes(removing.custom.saved.bytes)}) is deleted`}. Notes stay as they are.
+            {removing?.custom.saved?.people > 0
+              ? tn(
+                  removing.custom.saved.people,
+                  "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} person ({size}) is deleted. Notes stay as they are.",
+                  "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} people ({size}) is deleted. Notes stay as they are.",
+                  { size: formatBytes(removing.custom.saved.bytes) },
+                )
+              : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
           {removing?.custom.saved?.people > 0 && (
             <Typography color="text.secondary" sx={{ mt: 1.5 }}>
-              To hide it and keep what it saved, set it to Off instead.
+              {t('To hide it and keep what it saved, set it to Off instead.')}
             </Typography>
           )}
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setRemoving(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             color="error"
@@ -220,10 +226,10 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
             onClick={() => {
               const m = removing;
               setRemoving(null);
-              act(m, () => Api.removeModule(m.id), `${m.name} removed`);
+              act(m, () => Api.removeModule(m.id), t('{name} removed', { name: m.name }));
             }}
           >
-            Remove
+            {t('Remove')}
           </Button>
         </DialogActions>
       </Dialog>

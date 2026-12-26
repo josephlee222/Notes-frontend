@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
 import { Api } from '../api';
 import { attachmentMarkdown } from '../components/attachments';
 import { getNote } from '../db';
+import { t } from '../i18n';
 import { updateNote } from '../notes';
 import { shrinkPhoto } from './shrink';
 
@@ -67,7 +68,7 @@ export function registerInserter(noteId, insert) {
 
 export function markdownFor(res, file) {
   if (res.kind === 'file') return attachmentMarkdown(res, file);
-  const alt = (file?.name || '').replace(/\.[^.]+$/, '') || (res.kind === 'audio' ? 'recording' : 'image');
+  const alt = (file?.name || '').replace(/\.[^.]+$/, '') || (res.kind === 'audio' ? t('recording', { ctx: 'name' }) : t('image', { ctx: 'name' }));
   return res.kind === 'audio' ? `![🎤 ${alt}](${res.url})` : `![${alt}](${res.url})`;
 }
 
@@ -76,7 +77,7 @@ function rate(samples) {
   if (samples.length < 2) return 0;
   const a = samples[0];
   const b = samples[samples.length - 1];
-  const dt = (b.t - a.t) / 1000;
+  const dt = (b.at - a.at) / 1000;
   return dt >= 0.5 ? (b.loaded - a.loaded) / dt : 0;
 }
 
@@ -97,9 +98,9 @@ async function run(job) {
       file,
       media ? undefined : 'file',
       (pct, loaded, total) => {
-        const t = performance.now();
-        samples.push({ t, loaded });
-        while (samples.length > 2 && t - samples[0].t > RATE_WINDOW_MS) samples.shift();
+        const now = performance.now();
+        samples.push({ at: now, loaded });
+        while (samples.length > 2 && now - samples[0].at > RATE_WINDOW_MS) samples.shift();
         patch(job, { sent: loaded, total, state: loaded >= total ? 'processing' : 'uploading', rate: rate(samples) });
       },
       job.ctrl.signal,
@@ -129,12 +130,13 @@ async function deliver(noteId, markdown, notify) {
   // The note was closed meanwhile: add the file at its end.
   const n = await getNote(noteId);
   if (!n || n.deleted || n.locked || n.encrypted) {
-    notify?.("Couldn't add the file: the note was closed, locked or deleted");
+    notify?.(t("Couldn't add the file: the note was closed, locked or deleted"));
     return;
   }
   const sep = !n.content ? '' : n.content.endsWith('\n') ? '\n' : '\n\n';
   await updateNote(noteId, { content: `${n.content || ''}${sep}${markdown}\n` });
-  notify?.(`Added ${markdown.startsWith('[📎') ? 'a file' : 'a picture'} to “${n.title || 'Untitled'}”`);
+  const title = n.title || t('Untitled');
+  notify?.(markdown.startsWith('[📎') ? t('Added a file to “{title}”', { title }) : t('Added a picture to “{title}”', { title }));
 }
 
 // Upload files into a note. notify(message) shows a toast (errors, or "added" when the note was closed).
@@ -145,7 +147,7 @@ export function addUploads(noteId, files, { notify } = {}) {
       id: ++seq,
       noteId,
       file,
-      name: file.name || 'file',
+      name: file.name || t('file', { ctx: 'name' }),
       type: file.type,
       size: file.size,
       total: file.size,
@@ -162,8 +164,8 @@ export function addUploads(noteId, files, { notify } = {}) {
         jobs = jobs.filter((j) => j !== job);
         emit();
         if (error) {
-          if (!error.aborted) notify?.(`Couldn't add ${job.name}: ${error.message}`);
-          else if (error.message !== 'Cancelled') notify?.(`Upload of ${job.name} stopped: ${error.message}`);
+          if (!error.aborted) notify?.(t("Couldn't add {name}: {error}", { name: job.name, error: error.message }));
+          else if (!job.ctrl.signal.aborted) notify?.(t('Upload of {name} stopped: {error}', { name: job.name, error: error.message }));
           return;
         }
         await deliver(noteId, markdownFor(res, { name: job.name }), notify);

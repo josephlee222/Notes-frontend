@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { onSignOut } from './session';
 import { dedupeLabels, getExtraLabels, labelKey } from './notes';
+import { locale, msg } from './i18n';
 
 // ---------- Label tree ----------
 // Every label path becomes a node; parents exist even when no note carries them directly.
@@ -42,8 +43,9 @@ export function buildLabelTree(notes, extra = []) {
   return { roots, byKey, size: byKey.size };
 }
 
-const az = (a, b) => a.leaf.localeCompare(b.leaf, undefined, { sensitivity: 'base', numeric: true });
 export function sortNodes(list, sort) {
+  const lang = locale();
+  const az = (a, b) => a.leaf.localeCompare(b.leaf, lang, { sensitivity: 'base', numeric: true });
   const cmp = sort === 'used' ? (a, b) => b.total - a.total || az(a, b) : sort === 'recent' ? (a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : az(a, b)) : az;
   return [...list].sort(cmp);
 }
@@ -76,7 +78,17 @@ export const LABEL_COLORS = {
   pink: '#f06292',
   grey: '#9e9e9e',
 };
-export const COLOR_NAMES = { red: 'Red', orange: 'Orange', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', grey: 'Grey' };
+export const COLOR_NAMES = {
+  red: msg('Red'),
+  orange: msg('Orange'),
+  amber: msg('Amber'),
+  green: msg('Green'),
+  teal: msg('Teal'),
+  blue: msg('Blue'),
+  purple: msg('Purple'),
+  pink: msg('Pink'),
+  grey: msg('Grey'),
+};
 
 // A label takes its own colour, or else the nearest coloured parent's.
 export function colorOf(path, colors) {

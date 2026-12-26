@@ -1,6 +1,7 @@
 import { attachmentsIn } from './attachments';
 import { imageSize } from '../media';
 import { getPref } from '../prefs';
+import { language } from '../i18n';
 import { previewLines } from '../preview';
 
 // What a note card shows, worked out from the note's data alone (no React): the preview lines and
@@ -15,12 +16,15 @@ export function matchLines(lines, q) {
   return lines.slice(from, from + 8).filter((l, k, a) => !(l.type === 'gap' && (k === 0 || k === a.length - 1)));
 }
 
-// When searching, show the part of the line around the first match.
+// When searching, show the part of the line around the first match. Chinese and Japanese characters are
+// twice as wide, so half as many fit before it.
+const WIDE = /\p{sc=Han}|\p{sc=Hiragana}|\p{sc=Katakana}/u;
 export function snippet(text, q) {
   if (!q) return text;
   const first = q.split(/\s+/).filter(Boolean)[0];
   const i = first ? text.toLowerCase().indexOf(first.toLowerCase()) : -1;
-  return i > 60 ? '…' + text.slice(i - 40) : text;
+  const before = WIDE.test(text) ? 20 : 40;
+  return i > before * 1.5 ? '…' + text.slice(i - before) : text;
 }
 
 export function firstImage(md) {
@@ -42,13 +46,13 @@ export function searchText(n) {
 }
 
 // What a card shows from a note's text, worked out once per version of the note (notes are replaced,
-// never changed in place, so the note object itself is the key).
+// never changed in place, so the note object itself is the key) and language ("Voice note" in the lines).
 const parsed = new WeakMap();
 export function cardParts(note, q, tickedToBottom) {
   if (note.locked) return { img: null, lines: [], files: 0 };
   let p = parsed.get(note);
-  if (!p || p.ticked !== tickedToBottom) {
-    p = { ticked: tickedToBottom, img: firstImage(note.content), files: attachmentsIn(note.content).length, short: null, long: null };
+  if (!p || p.ticked !== tickedToBottom || p.lang !== language()) {
+    p = { ticked: tickedToBottom, lang: language(), img: firstImage(note.content), files: attachmentsIn(note.content).length, short: null, long: null };
     parsed.set(note, p);
   }
   // Searching shows lines near the first match, so it needs more of the note.

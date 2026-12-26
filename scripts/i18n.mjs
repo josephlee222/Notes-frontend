@@ -20,7 +20,7 @@ const CALLS = new Set(['t', 'tn', 'tx', 'txn', 'msg']);
 const COUNTED = new Set(['tn', 'txn']);
 
 // Names and terms that stay as they are in every language, wherever they show.
-const SAME = new Set(['Cloud Notepad', 'Markdown', 'Claude', 'Claude Code', 'ChatGPT', 'Mermaid', 'LaTeX', 'KaTeX', 'JSON', 'MCP', 'PDF', 'URL', 'Ctrl', 'Alt', 'Esc', 'Shift', 'Enter', 'px', 'ms', 'KB', 'MB', 'GB']);
+const SAME = new Set(['Cloud Notepad', 'Cloud Notepad · API', 'Markdown', 'Claude', 'Claude Code', 'ChatGPT', 'Mermaid', 'LaTeX', 'KaTeX', 'JSON', 'MCP', 'PDF', 'URL', 'Ctrl', 'Alt', 'Esc', 'Shift', 'Enter', 'px', 'ms', 'KB', 'MB', 'GB']);
 // The editor's test page (/lab/editor) isn't part of the app.
 const SKIP = /[\\/]EditorLab\.jsx$|\.test\.jsx?$|[\\/]i18n[\\/](index|languages|msg)\.js$/;
 
@@ -99,7 +99,7 @@ export function collect(files = [...sourceFiles(), path.join(SRC, 'i18n/index.js
 const ATTRS = /^(label|title|placeholder|aria-label|aria-description|aria-valuetext|alt|primary|secondary|helperText|message|text|subheader|summary|description|noOptionsText|openText|closeText|clearText|loadingText|hint|empty|heading|action|confirm|caption|note|reason)$/;
 const PROPS = /^(label|title|placeholder|aria-label|primary|secondary|short|long|text|summary|offText|helperText|message|hint|heading|caption|description|empty)$/;
 const SAYS = /^(toast|setError|setMsg|setPwError|setDelError|setNotice|setStatus|setHint|alert|confirm|prompt|ApiError|onError|fail)$/;
-const isText = (s) => /\p{L}{2,}/u.test(s) && !SAME.has(s.trim());
+const isText = (s) => /\p{L}{2,}/u.test(s) && !/^#[\da-f]{3,8}$/i.test(s) && !SAME.has(s.trim());
 
 /** Text people see that isn't wrapped in t(): [{ file, line, text }]. `all` lists any string that looks like text. */
 export function rawTexts(files = sourceFiles(), all = false) {

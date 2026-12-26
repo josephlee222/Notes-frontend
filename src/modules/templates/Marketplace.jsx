@@ -36,6 +36,8 @@ import { createNote, noteColor } from '../../notes';
 import { sync } from '../../sync';
 import { useOnline } from '../../hooks';
 import { CATEGORIES } from '../../templateCategories';
+import { categoryName } from './categories';
+import { t, tn } from '../../i18n';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -73,7 +75,7 @@ export default function Marketplace({ embedded = false }) {
     const req = tab === 'mine' ? Api.myListings() : Api.marketplace({ q, category, sort });
     req
       .then((r) => setItems(r.templates || r.listings || []))
-      .catch((e) => setError(e.status === 0 ? 'The marketplace needs an internet connection.' : e.message));
+      .catch((e) => setError(e.status === 0 ? t('The marketplace needs an internet connection.') : e.message));
   }, [tab, q, category, sort]);
 
   useEffect(() => {
@@ -81,16 +83,16 @@ export default function Marketplace({ embedded = false }) {
     return () => clearTimeout(t);
   }, [load, q, online]);
 
-  const install = async (t) => {
+  const install = async (tpl) => {
     setBusy(true);
     try {
-      const r = await Api.install(t.id);
-      const serverNote = r?.note || (r?.is_template && r?.id && r.id !== t.id ? r : null);
+      const r = await Api.install(tpl.id);
+      const serverNote = r?.note || (r?.is_template && r?.id && r.id !== tpl.id ? r : null);
       if (serverNote) await sync();
-      else await createNote({ is_template: true, title: t.title, content: t.content, tags: t.tags || [], color: t.color || null });
-      toast(`Added "${t.title}" to your templates`);
+      else await createNote({ is_template: true, title: tpl.title, content: tpl.content, tags: tpl.tags || [], color: tpl.color || null });
+      toast(t('Added "{title}" to your templates', { title: tpl.title }));
       setOpen(null);
-      setItems((list) => list?.map((x) => (x.id === t.id ? { ...x, installs: (x.installs || 0) + 1 } : x)));
+      setItems((list) => list?.map((x) => (x.id === tpl.id ? { ...x, installs: (x.installs || 0) + 1 } : x)));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -98,10 +100,10 @@ export default function Marketplace({ embedded = false }) {
     }
   };
 
-  const remove = async (t) => {
+  const remove = async (tpl) => {
     try {
-      await Api.unpublish(t.id);
-      toast('Removed from the marketplace');
+      await Api.unpublish(tpl.id);
+      toast(t('Removed from the marketplace'));
       setOpen(null);
       load();
     } catch (e) {
@@ -109,10 +111,10 @@ export default function Marketplace({ embedded = false }) {
     }
   };
 
-  const report = async (t) => {
+  const report = async (tpl) => {
     try {
-      await Api.report(t.id, 'Inappropriate or spam');
-      toast('Thanks, an admin will take a look');
+      await Api.report(tpl.id, 'Inappropriate or spam');
+      toast(t('Thanks, an admin will take a look'));
     } catch (e) {
       toast(e.message);
     }
@@ -120,56 +122,56 @@ export default function Marketplace({ embedded = false }) {
 
   return (
     <>
-      {!embedded && <TopBar title="Templates" />}
+      {!embedded && <TopBar title={t('Templates')} />}
       <Box sx={{ p: 2, pb: 6, maxWidth: 960, mx: 'auto' }}>
         {(
 
           <Stack spacing={1.5} sx={{ mb: 2 }}>
             <TextField
               size="small"
-              placeholder="Search templates"
+              placeholder={t('Search templates')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }}
             />
             <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', pb: 0.5, alignItems: 'center' }}>
-              <FilterChip label="All" selected={tab === 'browse' && !category} onClick={() => { setTab('browse'); setCategory(''); }} />
+              <FilterChip label={t('All')} selected={tab === 'browse' && !category} onClick={() => { setTab('browse'); setCategory(''); }} />
               {CATEGORIES.map((c) => (
-                <FilterChip key={c} label={cap(c)} selected={tab === 'browse' && category === c} onClick={() => { setTab('browse'); setCategory(c); }} />
+                <FilterChip key={c} label={cap(categoryName(c))} selected={tab === 'browse' && category === c} onClick={() => { setTab('browse'); setCategory(c); }} />
               ))}
-              <FilterChip label="Published by me" selected={tab === 'mine'} onClick={() => setTab(tab === 'mine' ? 'browse' : 'mine')} />
+              <FilterChip label={t('Published by me')} selected={tab === 'mine'} onClick={() => setTab(tab === 'mine' ? 'browse' : 'mine')} />
               <Box sx={{ flex: 1 }} />
-              <ToggleButtonGroup size="small" exclusive value={sort} onChange={(_, v) => v && setSort(v)}>
-                <ToggleButton value="popular">Popular</ToggleButton>
-                <ToggleButton value="new">New</ToggleButton>
+              <ToggleButtonGroup size="small" exclusive value={sort} onChange={(_, v) => v && setSort(v)} sx={{ flexShrink: 0 }}>
+                <ToggleButton value="popular">{t('Popular')}</ToggleButton>
+                <ToggleButton value="new">{t('New', { ctx: 'sort' })}</ToggleButton>
               </ToggleButtonGroup>
             </Stack>
           </Stack>
         )}
         {tab === 'mine' && (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            To publish, go to the Mine tab and choose Publish on one of your templates.
+            {t('To publish, go to the Mine tab and choose Publish on one of your templates.')}
           </Typography>
         )}
         {error && <Alert severity="warning">{error}</Alert>}
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' } }}>
           {!items && !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={130} sx={{ borderRadius: '16px' }} />)}
-          {(items || []).map((t) => (
-            <Card key={t.id} sx={t.color ? { bgcolor: noteColor(t.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
-              <CardActionArea onClick={() => setOpen(t)} sx={{ height: '100%', alignItems: 'flex-start' }}>
+          {(items || []).map((tpl) => (
+            <Card key={tpl.id} sx={tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
+              <CardActionArea onClick={() => setOpen(tpl)} sx={{ height: '100%', alignItems: 'flex-start' }}>
                 <CardContent>
                   <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                    {t.title}
+                    {tpl.title}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: 40 }}>
-                    {t.description || (t.content || '').replace(/\s+/g, ' ').slice(0, 120)}
+                    {tpl.description || (tpl.content || '').replace(/\s+/g, ' ').slice(0, 120)}
                   </Typography>
                   <Stack direction="row" spacing={1} sx={{ mt: 1.5, alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                    {t.category && <Chip size="small" variant="outlined" label={cap(t.category)} />}
-                    {t.hidden && <Chip size="small" variant="outlined" color="warning" label="Hidden" />}
+                    {tpl.category && <Chip size="small" variant="outlined" label={cap(categoryName(tpl.category))} />}
+                    {tpl.hidden && <Chip size="small" variant="outlined" color="warning" label={t('Hidden')} />}
                     <Typography variant="caption" color="text.secondary">
-                      {t.author_name ? `by ${t.author_name} · ` : ''}
-                      {t.installs || 0} install{t.installs === 1 ? '' : 's'}
+                      {tpl.author_name ? `${t('by {name}', { name: tpl.author_name })} · ` : ''}
+                      {tn(tpl.installs || 0, '{n} install', '{n} installs')}
                     </Typography>
                   </Stack>
                 </CardContent>
@@ -181,14 +183,14 @@ export default function Marketplace({ embedded = false }) {
           <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
             <StorefrontOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
             <Typography variant="h6" color="text.primary">
-              {tab === 'mine' ? "You haven't published any templates yet" : q || category ? 'No templates match' : 'No shared templates yet'}
+              {tab === 'mine' ? t("You haven't published any templates yet") : q || category ? t('No templates match') : t('No shared templates yet')}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 360, textAlign: 'center' }}>
               {tab === 'mine'
-                ? 'In the Mine tab, choose Publish on one of your templates. Everyone on this server can then use it.'
+                ? t('In the Mine tab, choose Publish on one of your templates. Everyone on this server can then use it.')
                 : q || category
-                  ? 'Try other words or another category.'
-                  : 'Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.'}
+                  ? t('Try other words or another category.')
+                  : t('Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.')}
             </Typography>
           </Stack>
         )}
@@ -198,8 +200,8 @@ export default function Marketplace({ embedded = false }) {
         <DialogTitle>
           {open?.title}
           <Typography variant="body2" color="text.secondary">
-            {open?.author_name ? `by ${open.author_name} · ` : ''}
-            {open?.installs || 0} installs
+            {open?.author_name ? `${t('by {name}', { name: open.author_name })} · ` : ''}
+            {tn(open?.installs || 0, '{n} install', '{n} installs')}
           </Typography>
         </DialogTitle>
         <DialogContent dividers>
@@ -215,19 +217,19 @@ export default function Marketplace({ embedded = false }) {
         <DialogActions>
           {open && (open.mine || user?.is_admin) && (
             <Button color="error" onClick={() => remove(open)} sx={{ mr: 'auto' }}>
-              {open.mine ? 'Unpublish' : 'Remove'}
+              {t(open.mine ? 'Unpublish' : 'Remove')}
             </Button>
           )}
           {open && !open.mine && (
-            <IconButton aria-label="Report template" onClick={() => report(open)} sx={{ mr: 'auto' }}>
+            <IconButton aria-label={t('Report template')} onClick={() => report(open)} sx={{ mr: 'auto' }}>
               <FlagOutlined />
             </IconButton>
           )}
           <Button color="inherit" onClick={() => setOpen(null)}>
-            Close
+            {t('Close')}
           </Button>
           <Button variant="contained" startIcon={<DownloadOutlined />} disabled={busy || !online} onClick={() => install(open)}>
-            Get template
+            {t('Get template')}
           </Button>
         </DialogActions>
       </Dialog>

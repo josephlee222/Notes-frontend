@@ -7,6 +7,7 @@ import Page from '../components/Page';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
+import { t } from '../i18n';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
 import { useModuleSwitch } from './useModules';
@@ -26,8 +27,9 @@ export default function ModuleOffPage({ id }) {
   const state = moduleState(user, id);
   // A custom module has no manifest here: its name, summary and icon come from the server.
   const custom = state?.custom;
-  const name = m?.name || custom?.name || id;
-  const summary = m?.summary || custom?.summary?.replace(/\.$/, '');
+  const name = m ? t(m.name) : custom?.name || id;
+  const about = custom?.summary;
+  const summary = m ? t('{text}.', { text: t(m.summary) }) : about && (/[.。！？]$/.test(about) ? about : `${about}.`);
   const Icon = m?.Icon || ExtensionOffOutlined;
   const why = reasonText(state);
   const canTurnOn = !!state && !state.locked;
@@ -58,11 +60,11 @@ export default function ModuleOffPage({ id }) {
           {custom && !m ? <CustomIcon info={custom} fallback={ExtensionOffOutlined} sx={{ fontSize: 44 }} /> : <Icon sx={{ fontSize: 44 }} />}
         </Box>
         <Typography variant="h6" sx={{ mt: 2.5, fontWeight: 600 }}>
-          {name} is turned off
+          {t('{name} is turned off', { name })}
         </Typography>
         {summary && (
           <Typography color="text.secondary" sx={{ mt: 1 }}>
-            {summary}.
+            {summary}
           </Typography>
         )}
         {why && (
@@ -80,16 +82,16 @@ export default function ModuleOffPage({ id }) {
               startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
               sx={{ borderRadius: 99, px: 3 }}
             >
-              Turn on {name}
+              {t('Turn on {name}', { name })}
             </Button>
           )}
           <Button color="inherit" onClick={() => nav('/settings?page=features')} sx={{ borderRadius: 99, px: 2 }}>
-            Features
+            {t('Features')}
           </Button>
         </Box>
         {canTurnOn && !online && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-            Connect to the internet to turn it on.
+            {t('Connect to the internet to turn it on.')}
           </Typography>
         )}
       </Box>

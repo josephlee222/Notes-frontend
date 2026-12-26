@@ -1,6 +1,7 @@
 import { Box, Drawer, IconButton, Stack, Typography, useMediaQuery } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import { useBackToClose } from '../backstack';
+import { t } from '../i18n';
 
 /**
  * A panel about the open note: beside it on wide screens (`inline`), from the right edge on tablets, a
@@ -19,7 +20,7 @@ export default function NotePanel({ open, onClose, inline = false, label, title 
         <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
           {title}
         </Typography>
-        <IconButton aria-label={`Close ${label.toLowerCase()}`} onClick={onClose} edge="end">
+        <IconButton aria-label={t('Close {name}', { name: label.toLowerCase() })} onClick={onClose} edge="end">
           <Close />
         </IconButton>
       </Stack>

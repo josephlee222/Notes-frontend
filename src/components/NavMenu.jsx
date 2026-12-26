@@ -17,6 +17,7 @@ const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 import LabelsSection from './LabelsSection';
 import { isHere, navIcon, navItemsFor, useNewNote } from './navItems';
 import { RAIL_WIDTH } from './NavRail';
+import { num, t, tn } from '../i18n';
 
 const MENU_WIDTH = 300;
 
@@ -75,16 +76,16 @@ export default function NavMenu({ open, onClose, rail }) {
         }}
       >
         <ListItemIcon sx={{ color: 'inherit' }}>{navIcon(i)}</ListItemIcon>
-        <ListItemText className="expand-text" primary={i.label} sx={{ minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
+        <ListItemText className="expand-text" primary={t(i.label)} sx={{ minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
         {count != null && (
           <Typography
             className="expand-text"
             variant="caption"
             color="inherit"
-            aria-label={`${count} note${count > 1 ? 's' : ''}`}
+            aria-label={tn(count, '{n} note', '{n} notes')}
             sx={{ opacity: 0.7, ml: 1.5, flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
           >
-            {count}
+            {num(count)}
           </Typography>
         )}
       </ListItemButton>
@@ -100,11 +101,11 @@ export default function NavMenu({ open, onClose, rail }) {
         slots={rail ? { transition: Expand } : undefined}
         slotProps={{ paper: { sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
       >
-        <Box sx={{ width: MENU_WIDTH, maxWidth: '100vw', p: 1.5, pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label="Menu">
+        <Box sx={{ width: MENU_WIDTH, maxWidth: '100vw', p: 1.5, pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label={t('Menu')}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48, ...(rail ? { ml: 0.5 } : { px: 2, pt: 1.5, pb: 0.5 }) }}>
             {/* Sits exactly over the rail's menu button, so the same spot opens and closes the menu. */}
             {rail && (
-              <IconButton aria-label="Close menu" onClick={onClose}>
+              <IconButton aria-label={t('Close menu')} onClick={onClose}>
                 <MenuOpen />
               </IconButton>
             )}
@@ -117,7 +118,7 @@ export default function NavMenu({ open, onClose, rail }) {
               )}
               <Typography variant={rail ? 'subtitle2' : 'body2'} color={rail ? 'text.primary' : 'text.secondary'} sx={{ fontWeight: rail ? 600 : undefined }} noWrap>
                 {user?.display_name || user?.username}
-                {user?.is_admin ? ' · Admin' : ''}
+                {user?.is_admin ? ` · ${t('Admin')}` : ''}
               </Typography>
               {sync.text && (
                 <Typography
@@ -144,7 +145,7 @@ export default function NavMenu({ open, onClose, rail }) {
               sx={{ mt: '18px', mb: 1.5, height: 56, borderRadius: '16px', px: 2, gap: 1.5, boxShadow: 'none', textTransform: 'none', fontWeight: 600, fontSize: 15 }}
             >
               <Add />
-              <span className="expand-text">New note</span>
+              <span className="expand-text">{t('New note')}</span>
             </Fab>
           ) : (
             <Divider sx={{ my: 1 }} />

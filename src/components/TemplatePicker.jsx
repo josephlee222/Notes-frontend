@@ -7,16 +7,17 @@ import { useNotes } from '../hooks';
 import { BUILT_IN_TEMPLATES } from '../templates';
 import { noteColor } from '../notes';
 import { useModule } from '../modules/useModules';
+import { t } from '../i18n';
 import Markdown from './Markdown';
 
-export function TemplateCard({ t, onClick }) {
+export function TemplateCard({ template, onClick }) {
   const theme = useTheme();
-  const tint = noteColor(t.color, theme.palette.mode);
+  const tint = noteColor(template.color, theme.palette.mode);
   return (
     <Card sx={{ breakInside: 'avoid', mb: 1.5, ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}) }}>
       <CardActionArea onClick={onClick} sx={{ p: 1.75, display: 'block' }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-          {t.title || 'Untitled template'}
+          {template.title || t('Untitled template')}
         </Typography>
         <Box
           aria-hidden
@@ -32,7 +33,7 @@ export function TemplateCard({ t, onClick }) {
             '& *': { fontSize: 'inherit !important' },
           }}
         >
-          <Markdown imageWidth={320} linkImages={false}>{t.content || ''}</Markdown>
+          <Markdown imageWidth={320} linkImages={false}>{template.content || ''}</Markdown>
         </Box>
       </CardActionArea>
     </Card>
@@ -41,10 +42,10 @@ export function TemplateCard({ t, onClick }) {
 
 export default function TemplatePicker({ open, onClose, onPick }) {
   const market = useModule('marketplace');
-  const mine = (useNotes({ templates: true }) || []).filter((t) => t.title || t.content);
+  const mine = (useNotes({ templates: true }) || []).filter((tpl) => tpl.title || tpl.content);
   const nav = useNavigate();
   const full = useMediaQuery('(max-width:599px)');
-  const pick = (t) => onPick({ title: t.title, content: t.content, tags: t.tags, color: t.color });
+  const pick = (tpl) => onPick({ title: tpl.title, content: tpl.content, tags: tpl.tags, color: tpl.color });
   const section = (label, list) =>
     list.length > 0 && (
       <>
@@ -52,8 +53,8 @@ export default function TemplatePicker({ open, onClose, onPick }) {
           {label}
         </Typography>
         <Box sx={{ columnCount: { xs: 2, sm: 2 }, columnGap: 1.5 }}>
-          {list.map((t) => (
-            <TemplateCard key={t.id} t={t} onClick={() => pick(t)} />
+          {list.map((tpl) => (
+            <TemplateCard key={tpl.id} template={tpl} onClick={() => pick(tpl)} />
           ))}
         </Box>
       </>
@@ -67,35 +68,35 @@ export default function TemplatePicker({ open, onClose, onPick }) {
       {full ? (
         <AppBar position="sticky">
           <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label="Close" onClick={onClose}>
+            <IconButton edge="start" color="inherit" aria-label={t('Close')} onClick={onClose}>
               <Close />
             </IconButton>
             <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
-              Start from a template
+              {t('Start from a template')}
             </Typography>
             {market && (
               <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
-                Browse
+                {t('Browse')}
               </Button>
             )}
           </Toolbar>
         </AppBar>
       ) : (
-        <DialogTitle>Start from a template</DialogTitle>
+        <DialogTitle>{t('Start from a template')}</DialogTitle>
       )}
       <Box sx={{ px: 2, pb: 2, overflowY: 'auto' }}>
-        {section('Your templates', mine)}
-        {section('Built in', BUILT_IN_TEMPLATES)}
+        {section(t('Your templates'), mine)}
+        {section(t('Built in'), BUILT_IN_TEMPLATES)}
       </Box>
       {!full && (
         <DialogActions>
           {market && (
             <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse} sx={{ mr: 'auto' }}>
-              Browse marketplace
+              {t('Browse marketplace')}
             </Button>
           )}
           <Button color="inherit" onClick={onClose}>
-            Close
+            {t('Close')}
           </Button>
         </DialogActions>
       )}

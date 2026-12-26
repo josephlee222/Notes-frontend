@@ -31,7 +31,7 @@ import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
-import { addLabel, dedupeLabels, labelKey } from '../notes';
+import { addLabel, dedupeLabels, labelKey, typedLabel } from '../notes';
 import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -41,7 +41,9 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
-import { dateTime } from '../format';
+import { dateTime, formatDate } from '../format';
+import { isEnter } from '../keys';
+import { listOf, num, t } from '../i18n';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useLoad, useResetOn } from '../useReset';
 
@@ -57,15 +59,16 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const full = useMediaQuery('(max-width:599px)');
   useResetOn([open, note], () => {
     if (!open) return;
-    const t = dedupeLabels(note?.tags);
-    setTags(t);
+    const own = dedupeLabels(note?.tags);
+    setTags(own);
     setQ('');
-    setOpenKeys(new Set(t.flatMap((x) => ancestorsOf(labelKey(x)))));
+    setOpenKeys(new Set(own.flatMap((x) => ancestorsOf(labelKey(x)))));
   });
   const tree = useMemo(() => buildLabelTree(notes, tags), [notes, tags]);
-  const has = (name) => tags.some((t) => labelKey(t) === labelKey(name));
-  const toggle = (name) => setTags(has(name) ? tags.filter((t) => labelKey(t) !== labelKey(name)) : addLabel(tags, name));
-  const query = labelKey(q).replace(/\s*\/\s*/g, '/');
+  const has = (name) => tags.some((tag) => labelKey(tag) === labelKey(name));
+  const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : addLabel(tags, name));
+  const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
+  const typed = typedLabel(q);
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
     if (!query) return null;
@@ -78,10 +81,10 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
     prefs.sort,
     (n) => (matchKeys ? true : openKeys.has(n.key)),
   ).filter((n) => !matchKeys || matchKeys.has(n.key));
-  const canCreate = q.trim() && !tree.byKey.has(labelKey(q.split('/').map((p) => p.trim()).filter(Boolean).join('/')));
+  const canCreate = q.trim() && !tree.byKey.has(labelKey(typed.split('/').map((p) => p.trim()).filter(Boolean).join('/')));
   const create = () => {
-    setTags(addLabel(tags, q));
-    setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(q))]));
+    setTags(addLabel(tags, typed));
+    setOpenKeys((s) => new Set([...s, ...ancestorsOf(labelKey(typed))]));
     setQ('');
   };
   const flip = (key) => {
@@ -91,10 +94,10 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
     toggleFold(key, n.has(key), () => setOpenKeys(n));
   };
   // A closed parent still says how many of its sub-labels are on the note.
-  const inside = (node) => tags.filter((t) => labelKey(t).startsWith(node.key + '/')).length;
+  const inside = (node) => tags.filter((tag) => labelKey(tag).startsWith(node.key + '/')).length;
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full} slotProps={{ paper: { sx: { height: full ? undefined : 'min(720px, calc(100% - 64px))' } } }}>
-      <DialogTitle sx={{ pb: 1 }}>Labels</DialogTitle>
+      <DialogTitle sx={{ pb: 1 }}>{t('Labels')}</DialogTitle>
       <Box sx={{ px: 2, pb: 1 }}>
         <TextField
           fullWidth
@@ -103,31 +106,32 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && q.trim()) {
+            if (isEnter(e) && q.trim()) {
               e.preventDefault();
               create();
             }
           }}
-          placeholder="Search or create a label"
-          helperText='Use "/" to nest, for example Work/Projects'
+          placeholder={t('Search or create a label')}
+          helperText={t('Use "/" to nest, for example Work/Projects')}
           slotProps={{ input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
-              On this note
+              {t('On this note')}
             </Typography>
             <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }}>
-              {tags.map((t) => {
-                const c = colorOf(t, prefs.colors);
+              {tags.map((tag) => {
+                const c = colorOf(tag, prefs.colors);
+                const path = tag.split('/').map((p) => p.trim()).join(' › ');
                 return (
                   <Chip
-                    key={labelKey(t)}
+                    key={labelKey(tag)}
                     size="small"
-                    label={t.split('/').map((p) => p.trim()).join(' › ')}
+                    label={path}
                     icon={c ? <ColorDot color={c} size={10} /> : <LabelOutlined />}
-                    onDelete={() => toggle(t)}
-                    slotProps={{ deleteIcon: { 'aria-label': `Remove ${t.split('/').join(' › ')}` } }}
+                    onDelete={() => toggle(tag)}
+                    slotProps={{ deleteIcon: { 'aria-label': t('Remove {name}', { name: path }) } }}
                     sx={{ maxWidth: '100%', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon': { ml: '8px', color: 'inherit' }, '& .MuiChip-deleteIcon': { color: 'inherit', opacity: 0.7 } }}
                   />
                 );
@@ -137,13 +141,13 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         )}
       </Box>
       <DialogContent dividers sx={{ px: 1, py: 0.5 }}>
-        <List dense disablePadding aria-label="All labels">
+        <List dense disablePadding aria-label={t('All labels')}>
           {canCreate && (
             <ListItemButton onClick={create} sx={{ borderRadius: '22px', minHeight: 44 }}>
               <ListItemIcon sx={{ minWidth: 40, pl: 0.5 }}>
                 <AddRounded />
               </ListItemIcon>
-              <ListItemText primary={`Create "${q.trim().split('/').map((p) => p.trim()).filter(Boolean).join(' › ')}"`} />
+              <ListItemText primary={t('Create "{name}"', { name: q.trim().split('/').map((p) => p.trim()).filter(Boolean).join(' › ') })} />
             </ListItemButton>
           )}
           {rows.map((node) => {
@@ -159,7 +163,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
                 ))}
                 <Box sx={{ width: 32, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
                   {kids && !matchKeys && (
-                    <IconButton size="small" aria-label={`${open ? 'Collapse' : 'Expand'} ${node.leaf}`} aria-expanded={open} onClick={() => flip(node.key)} sx={{ color: 'text.secondary' }}>
+                    <IconButton size="small" aria-label={open ? t('Collapse {name}', { name: node.leaf }) : t('Expand {name}', { name: node.leaf })} aria-expanded={open} onClick={() => flip(node.key)} sx={{ color: 'text.secondary' }}>
                       <ChevronRight sx={{ fontSize: 20, transform: open ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
                     </IconButton>
                   )}
@@ -176,7 +180,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
                   </Box>
                   <ListItemText
                     primary={node.leaf}
-                    secondary={within ? `${within} on this note` : null}
+                    secondary={within ? t('{n} on this note', { n: num(within) }) : null}
                     sx={{ minWidth: 0, my: 0 }}
                     slotProps={{ primary: { sx: { overflowWrap: 'anywhere', fontWeight: checked ? 600 : 400 } }, secondary: { sx: { color: 'primary.main', fontWeight: 500 } } }}
                   />
@@ -187,17 +191,17 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           })}
           {!rows.length && !canCreate && (
             <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
-              {query ? 'No labels match.' : 'No labels yet. Type a name to create one.'}
+              {query ? t('No labels match.') : t('No labels yet. Type a name to create one.')}
             </Typography>
           )}
         </List>
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: q.trim() ? addLabel(tags, q) : tags, folder: null })}>
-          Save
+        <Button variant="contained" onClick={() => onSave({ tags: typed.trim() ? addLabel(tags, typed) : tags, folder: null })}>
+          {t('Save')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -222,9 +226,9 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
   }, [open, note]);
 
   const presets = [
-    { label: 'In 1 hour', at: () => new Date(Date.now() + 3600e3) },
+    { label: t('In 1 hour'), at: () => new Date(Date.now() + 3600e3) },
     {
-      label: 'This evening',
+      label: t('This evening'),
       at: () => {
         const d = new Date();
         d.setHours(18, 0, 0, 0);
@@ -233,7 +237,7 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
       },
     },
     {
-      label: 'Tomorrow 9 AM',
+      label: t('Tomorrow 9 AM'),
       at: () => {
         const d = new Date();
         d.setDate(d.getDate() + 1);
@@ -247,19 +251,19 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
     const d = new Date(value);
     if (isNaN(d)) return;
     if (d < new Date()) {
-      toast('Pick a time in the future');
+      toast(t('Pick a time in the future'));
       return;
     }
     onSave(d.toISOString());
     if (push !== 'subscribed') {
       const r = await ensurePush();
-      if (r !== 'subscribed') toast(r === 'denied' ? 'Notifications are blocked for this site' : 'Reminder saved. Notifications will be set up when you are online.');
+      if (r !== 'subscribed') toast(r === 'denied' ? t('Notifications are blocked for this site') : t('Reminder saved. Notifications will be set up when you are online.'));
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Remind me</DialogTitle>
+      <DialogTitle>{t('Remind me')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -269,32 +273,32 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
           </Stack>
           <TextField
             type="datetime-local"
-            label="Date and time"
+            label={t('Date and time')}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             // The field's own format depends on the browser, so spell the date out underneath.
-            helperText={value && !isNaN(new Date(value)) ? new Date(value).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ' '}
+            helperText={value && !isNaN(new Date(value)) ? formatDate(new Date(value), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ' '}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           {push === 'denied' && (
-            <Alert severity="warning">Notifications are blocked. Allow them in your browser settings to get reminders.</Alert>
+            <Alert severity="warning">{t('Notifications are blocked. Allow them in your browser settings to get reminders.')}</Alert>
           )}
           {push === 'unsupported' && (
-            <Alert severity="info">This browser can't show push notifications. Install the app to get reminders.</Alert>
+            <Alert severity="info">{t("This browser can't show push notifications. Install the app to get reminders.")}</Alert>
           )}
         </Stack>
       </DialogContent>
       <DialogActions>
         {note?.reminder_at && (
           <Button color="inherit" onClick={() => onSave(null)} sx={{ mr: 'auto' }}>
-            Remove
+            {t('Remove')}
           </Button>
         )}
         <Button color="inherit" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button variant="contained" onClick={save}>
-          Save
+          {t('Save')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -306,17 +310,17 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
 export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleChanged, onLeft }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle sx={{ pb: 0 }}>Share</DialogTitle>
+      <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
       <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}>
-        <Tab value="people" label="People" icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
-        <Tab value="share" label="Link or text" icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="people" label={t('People')} icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
+        <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
       <DialogContent sx={{ pt: '20px !important' }}>
         {tab === 'people' ? <PeoplePanel open={open} note={note} onChanged={onPeopleChanged} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
-          Done
+          {t('Done')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -335,7 +339,7 @@ function LinkPanel({ note, onShareId }) {
       const r = await Api.share(note.id);
       onShareId(r.share_id);
     } catch (e) {
-      toast(e.status === 0 ? 'Creating a link needs an internet connection' : e.message);
+      toast(e.status === 0 ? t('Creating a link needs an internet connection') : e.message);
     } finally {
       setBusy(false);
     }
@@ -345,7 +349,7 @@ function LinkPanel({ note, onShareId }) {
     try {
       await Api.unshare(note.id);
       onShareId(null);
-      toast('Link removed');
+      toast(t('Link removed'));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -354,13 +358,12 @@ function LinkPanel({ note, onShareId }) {
   };
   const copy = async () => {
     await navigator.clipboard?.writeText(url);
-    toast('Link copied');
+    toast(t('Link copied'));
   };
   const nativeShare = async (withLink) => {
+    const title = note.title || t('Note');
     try {
-      await navigator.share(
-        withLink ? { title: note.title || 'Note', url } : { title: note.title || 'Note', text: `${note.title ? note.title + '\n\n' : ''}${note.content}` },
-      );
+      await navigator.share(withLink ? { title, url } : { title, text: `${note.title ? note.title + '\n\n' : ''}${note.content}` });
     } catch {
       /* cancelled */
     }
@@ -369,35 +372,35 @@ function LinkPanel({ note, onShareId }) {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        {url ? 'Anyone with this link can read this note. It stays up to date as you edit.' : 'Create a public read-only link, or send the text with another app.'}
+        {url ? t('Anyone with this link can read this note. It stays up to date as you edit.') : t('Create a public read-only link, or send the text with another app.')}
       </Typography>
       {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         {url ? (
           <>
             <Button variant="contained" startIcon={<ContentCopy />} onClick={copy}>
-              Copy link
+              {t('Copy link')}
             </Button>
             {navigator.share && (
               <Button variant="outlined" startIcon={<IosShare />} onClick={() => nativeShare(true)}>
-                Share link
+                {t('Share link')}
               </Button>
             )}
           </>
         ) : (
           <Button variant="contained" onClick={createLink} disabled={busy}>
-            {busy ? <CircularProgress size={20} /> : 'Create public link'}
+            {busy ? <CircularProgress size={20} /> : t('Create public link')}
           </Button>
         )}
         {navigator.share && (
           <Button variant="outlined" color="inherit" startIcon={<IosShare />} onClick={() => nativeShare(false)}>
-            Send as text
+            {t('Send as text')}
           </Button>
         )}
       </Stack>
       {url && (
         <Button color="error" startIcon={<LinkOff />} onClick={removeLink} disabled={busy} sx={{ alignSelf: 'flex-start' }}>
-          Stop sharing
+          {t('Stop sharing')}
         </Button>
       )}
     </Stack>
@@ -415,12 +418,12 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         .then(() => Api.versions(note.id))
         .then((r) => r.versions || []),
     [note?.id],
-    { keepData: false, onError: (e) => (e.status === 0 ? 'Version history needs an internet connection.' : e.message) },
+    { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) },
   );
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-      <DialogTitle>{sel ? dateTime(sel.created_at) : 'Version history'}</DialogTitle>
+      <DialogTitle>{sel ? dateTime(sel.created_at) : t('Version history')}</DialogTitle>
       <DialogContent dividers>
         {error && <Alert severity="warning">{error}</Alert>}
         {!error && !versions && (
@@ -437,10 +440,10 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
           <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
             <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
             <Typography variant="h6" color="text.primary">
-              No earlier versions yet
+              {t('No earlier versions yet')}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 320 }}>
-              A version is saved as you edit, so you can look back or restore one here later.
+              {t('A version is saved as you edit, so you can look back or restore one here later.')}
             </Typography>
           </Stack>
         )}
@@ -455,7 +458,11 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                       {v.source && (
                         <Chip
                           size="small"
-                          label={v.source.startsWith('Live: ') ? `Before live editing by ${v.source.slice(6).split(', ').join(', ').replace(/, ([^,]*)$/, ' and $1')}` : `Before ${v.source.replace(/ \(access token\)$/, '')} edited`}
+                          label={
+                            v.source.startsWith('Live: ')
+                              ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
+                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                          }
                           sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                         />
                       )}
@@ -471,7 +478,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         {sel && (
           <>
             <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-              {sel.title || 'Untitled'}
+              {sel.title || t('Untitled')}
             </Typography>
             <Markdown>{sel.content}</Markdown>
           </>
@@ -481,15 +488,15 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         {sel ? (
           <>
             <Button color="inherit" onClick={() => setSel(null)}>
-              Back
+              {t('Back')}
             </Button>
             <Button variant="contained" onClick={() => onRestore(sel)}>
-              Restore this version
+              {t('Restore this version')}
             </Button>
           </>
         ) : (
           <Button color="inherit" onClick={onClose}>
-            Close
+            {t('Close')}
           </Button>
         )}
       </DialogActions>

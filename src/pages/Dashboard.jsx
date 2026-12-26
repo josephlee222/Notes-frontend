@@ -31,7 +31,9 @@ import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
-import { formatBytes, dateTime } from '../format';
+import { formatBytes, formatDate, dateTime } from '../format';
+import { msg, num, t, tn } from '../i18n';
+import { initial } from '../people';
 import { AdminCards } from '../components/AiCards';
 import { useLoad } from '../useReset';
 
@@ -56,9 +58,10 @@ function StatTile({ label, value, sub }) {
   );
 }
 
-const shortDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
+const shortDate = (d) => formatDate(new Date(`${d}T00:00:00`), { month: 'short', day: 'numeric' });
 
-function BarChart({ title, data: all, unit }) {
+// unit: the table's column title; counted(n): "3 notes".
+function BarChart({ title, data: all, unit, counted }) {
   const theme = useTheme();
   // Small servers have a few busy days in a month, which 30 bars make look like one spike, so they
   // start on the last 7 days. Either range is a tap away.
@@ -96,14 +99,14 @@ function BarChart({ title, data: all, unit }) {
           {title}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
-          {total} in {days} days
+          {t('{total} in {days} days', { total: num(total), days })}
         </Typography>
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={`${title} range`} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
-          <ToggleButton value={7}>7d</ToggleButton>
-          <ToggleButton value={30}>30d</ToggleButton>
+        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
+          <ToggleButton value={7}>{t('{n}d', { n: 7 })}</ToggleButton>
+          <ToggleButton value={30}>{t('{n}d', { n: 30 })}</ToggleButton>
         </ToggleButtonGroup>
         <Button size="small" color="inherit" onClick={() => setTable(!table)}>
-          {table ? 'Chart' : 'Table'}
+          {t(table ? 'Chart' : 'Table')}
         </Button>
       </Box>
       {table ? (
@@ -111,7 +114,7 @@ function BarChart({ title, data: all, unit }) {
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Date</TableCell>
+                <TableCell>{t('Date')}</TableCell>
                 <TableCell align="right">{unit}</TableCell>
               </TableRow>
             </TableHead>
@@ -119,7 +122,7 @@ function BarChart({ title, data: all, unit }) {
               {[...data].reverse().map((d) => (
                 <TableRow key={d.date}>
                   <TableCell>{shortDate(d.date)}</TableCell>
-                  <TableCell align="right">{d.count}</TableCell>
+                  <TableCell align="right">{num(d.count)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -127,12 +130,12 @@ function BarChart({ title, data: all, unit }) {
         </Box>
       ) : (
         <Box ref={box} sx={{ position: 'relative', overflow: 'hidden' }}>
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={`${title}: ${total} over the last ${days} days`} onMouseLeave={() => setHover(null)}>
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke={grid} strokeWidth="1" />
-                <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill={ink}>
-                  {t}
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={t('{title}: {total} over the last {days} days', { title, total: num(total), days })} onMouseLeave={() => setHover(null)}>
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line x1={pad.l} x2={W - pad.r} y1={y(tick)} y2={y(tick)} stroke={grid} strokeWidth="1" />
+                <text x={pad.l - 6} y={y(tick) + 4} textAnchor="end" fontSize="12" fill={ink}>
+                  {num(tick)}
                 </text>
               </g>
             ))}
@@ -188,7 +191,7 @@ function BarChart({ title, data: all, unit }) {
                 {shortDate(data[hover].date)}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {data[hover].count} {unit.toLowerCase()}
+                {counted(data[hover].count)}
               </Typography>
             </Paper>
           )}
@@ -197,6 +200,8 @@ function BarChart({ title, data: all, unit }) {
     </Paper>
   );
 }
+
+const BACKUP_STATUS = { queued: msg('queued'), running: msg('running'), success: msg('success'), failed: msg('failed') };
 
 function BackupCard() {
   const [b, setB] = useState(null);
@@ -224,15 +229,15 @@ function BackupCard() {
   };
   const last = b?.last;
   const ok = last?.status === 'success' || last?.status === 'ok' || last?.status === 'done';
-  const statusLabel = !last ? 'No backup yet' : ok ? 'Last backup succeeded' : last.status === 'running' ? 'Backup running' : 'Last backup failed';
+  const statusLabel = !last ? t('No backup yet') : ok ? t('Last backup succeeded') : last.status === 'running' ? t('Backup running') : t('Last backup failed');
   return (
     <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
-          Backups
+          {t('Backups')}
         </Typography>
         <Button size="small" variant="contained" onClick={run} disabled={running || !b}>
-          {running ? 'Starting…' : 'Back up now'}
+          {t(running ? 'Starting…' : 'Back up now')}
         </Button>
       </Box>
       {err && <Alert severity="warning">{err}</Alert>}
@@ -250,13 +255,15 @@ function BackupCard() {
             {last?.error ? ` · ${last.error}` : ''}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {b.enabled === false ? 'Automatic backups are off' : `Schedule: ${b.schedule || 'nightly'}`} · Stored on {b.destination === 'local' ? 'this server only' : b.destination}
+            {b.enabled === false ? t('Automatic backups are off') : t('Schedule: Daily at {time} UTC', { time: `${String(b.hour_utc).padStart(2, '0')}:00` })}
+            {' · '}
+            {b.destination === 'local' ? t('Stored on this server only') : t('Stored on {place}', { place: b.destination })}
           </Typography>
           {b.destination === 'local' && (
             <Box sx={{ mt: 1, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
               <InfoOutlined sx={{ color: 'primary.main', mt: '1px' }} fontSize="small" />
               <Typography variant="body2" color="text.secondary">
-                Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.
+                {t('Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.')}
               </Typography>
             </Box>
           )}
@@ -265,16 +272,16 @@ function BackupCard() {
             <Table size="small" sx={{ mt: 1 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell>When</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell align="right">Size</TableCell>
+                  <TableCell>{t('When')}</TableCell>
+                  <TableCell>{t('Status')}</TableCell>
+                  <TableCell align="right">{t('Size')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {b.history.slice(0, 7).map((h, i) => (
                   <TableRow key={i}>
                     <TableCell>{dateTime(h.at)}</TableCell>
-                    <TableCell>{h.status}</TableCell>
+                    <TableCell>{t(BACKUP_STATUS[h.status] || h.status)}</TableCell>
                     <TableCell align="right">{h.size ? formatBytes(h.size) : ''}</TableCell>
                   </TableRow>
                 ))}
@@ -340,13 +347,13 @@ function McpCard() {
     <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 1, gap: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
-          AI apps (MCP)
+          {t('AI apps (MCP)')}
         </Typography>
         {m && (
           <FormControlLabel
             labelPlacement="start"
             control={<Switch checked={m.enabled} onChange={toggle} disabled={busy || !m.env_enabled} />}
-            label={m.enabled ? 'On' : 'Off'}
+            label={t(m.enabled ? 'On' : 'Off')}
           />
         )}
       </Box>
@@ -355,30 +362,30 @@ function McpCard() {
       {m && (
         <>
           <Typography variant="body2" color="text.secondary">
-            {m.calls_24h} call{m.calls_24h === 1 ? '' : 's'} in the last 24 hours · {m.calls_7d} in 7 days
+            {tn(m.calls_24h, '{n} call in the last 24 hours · {week} in 7 days', '{n} calls in the last 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
             {m.server_url}
           </Typography>
           {!m.env_enabled && (
-            <Typography variant="body2" color="text.secondary">Turned off with MCP_ENABLED on the server.</Typography>
+            <Typography variant="body2" color="text.secondary">{t('Turned off with MCP_ENABLED on the server.')}</Typography>
           )}
           {m.errors_24h != null && (
             <>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 1.5 }}>Last 24 hours</Typography>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.75 }} aria-label="Problems in the last 24 hours">
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 1.5 }}>{t('Last 24 hours')}</Typography>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.75 }} aria-label={t('Problems in the last 24 hours')}>
               {[
-                ['Errors', m.errors_24h, 'error'],
-                ['Rate limited', m.limited_24h, 'warning'],
-                ['Not allowed', m.denied_24h, 'default'],
+                [t('Errors'), m.errors_24h, 'error'],
+                [t('Rate limited'), m.limited_24h, 'warning'],
+                [t('Not allowed'), m.denied_24h, 'default'],
               ].map(([label, n, tone]) => (
                 <Chip
-                  key={label}
+                  key={tone}
                   size="small"
                   variant={n ? 'filled' : 'outlined'}
                   color={n ? tone : 'default'}
                   icon={n && tone === 'error' ? <ErrorOutline /> : undefined}
-                  label={`${label} · ${n || 0}`}
+                  label={`${label} · ${num(n || 0)}`}
                 />
               ))}
             </Stack>
@@ -387,28 +394,28 @@ function McpCard() {
           <AdminCards cards={m.cards} disabled={!m.enabled} onMode={setCards} />
           {m.tools_24h?.length > 0 && (
             <Box sx={{ mt: 1.5 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Tools</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Tools')}</Typography>
               <Box sx={{ overflowX: 'auto' }}>
-                <Table size="small" aria-label="Tool calls in the last 24 hours">
+                <Table size="small" aria-label={t('Tool calls in the last 24 hours')}>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ pl: 0 }}>Tool</TableCell>
-                      <TableCell align="right">Calls</TableCell>
-                      <TableCell align="right">Errors</TableCell>
-                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>Avg</TableCell>
-                      <TableCell align="right" sx={{ pr: 0, display: { xs: 'none', sm: 'table-cell' } }}>Max</TableCell>
+                      <TableCell sx={{ pl: 0 }}>{t('Tool')}</TableCell>
+                      <TableCell align="right">{t('Calls')}</TableCell>
+                      <TableCell align="right">{t('Errors')}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{t('Avg')}</TableCell>
+                      <TableCell align="right" sx={{ pr: 0, display: { xs: 'none', sm: 'table-cell' } }}>{t('Max')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {[...m.tools_24h]
                       .sort((a, b) => b.calls - a.calls)
-                      .map((t) => (
-                        <TableRow key={t.tool}>
-                          <TableCell sx={{ pl: 0, fontFamily: 'monospace', fontSize: 13, whiteSpace: 'nowrap' }}>{t.tool}</TableCell>
-                          <TableCell align="right">{t.calls}</TableCell>
-                          <TableCell align="right" sx={{ color: t.errors ? 'error.main' : undefined, fontWeight: t.errors ? 600 : undefined }}>{t.errors}</TableCell>
-                          <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{ms(t.avg_ms)}</TableCell>
-                          <TableCell align="right" sx={{ pr: 0, whiteSpace: 'nowrap', display: { xs: 'none', sm: 'table-cell' } }}>{ms(t.max_ms)}</TableCell>
+                      .map((row) => (
+                        <TableRow key={row.tool}>
+                          <TableCell sx={{ pl: 0, fontFamily: 'monospace', fontSize: 13, whiteSpace: 'nowrap' }}>{row.tool}</TableCell>
+                          <TableCell align="right">{num(row.calls)}</TableCell>
+                          <TableCell align="right" sx={{ color: row.errors ? 'error.main' : undefined, fontWeight: row.errors ? 600 : undefined }}>{num(row.errors)}</TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{ms(row.avg_ms)}</TableCell>
+                          <TableCell align="right" sx={{ pr: 0, whiteSpace: 'nowrap', display: { xs: 'none', sm: 'table-cell' } }}>{ms(row.max_ms)}</TableCell>
                         </TableRow>
                       ))}
                   </TableBody>
@@ -419,10 +426,10 @@ function McpCard() {
           {m.recent_errors?.length > 0 && (
             <Box sx={{ mt: 1.5 }}>
               <Button size="small" color="inherit" onClick={() => setShowErrors(!showErrors)} aria-expanded={showErrors} sx={{ ml: -1 }}>
-                {showErrors ? 'Hide' : 'Show'} recent errors ({m.recent_errors.length})
+                {t(showErrors ? 'Hide recent errors ({count})' : 'Show recent errors ({count})', { count: m.recent_errors.length })}
               </Button>
               {showErrors && (
-                <List dense disablePadding aria-label="Recent errors">
+                <List dense disablePadding aria-label={t('Recent errors')}>
                   {m.recent_errors.map((r, i) => (
                     <ListItem key={i} disableGutters sx={{ alignItems: 'flex-start' }}>
                       <ListItemText
@@ -443,26 +450,26 @@ function McpCard() {
           )}
           {m.users.length > 0 ? (
             // One row per person so it fits a phone; Disconnect sits in each row's menu.
-            <List dense disablePadding sx={{ mt: 0.5 }} aria-label="People using AI apps">
+            <List dense disablePadding sx={{ mt: 0.5 }} aria-label={t('People using AI apps')}>
               {m.users.map((u) => (
                 <ListItem
                   key={u.user_id}
                   disableGutters
                   secondaryAction={
-                    <IconButton edge="end" aria-label={`Actions for @${u.username}`} onClick={(e) => setRowMenu({ el: e.currentTarget, u })}>
+                    <IconButton edge="end" aria-label={t('Actions for {name}', { name: `@${u.username}` })} onClick={(e) => setRowMenu({ el: e.currentTarget, u })}>
                       <MoreVert />
                     </IconButton>
                   }
                 >
                   <ListItemText
                     primary={`@${u.username}`}
-                    secondary={`${u.connections} connection${u.connections === 1 ? '' : 's'} · ${u.calls_7d} call${u.calls_7d === 1 ? '' : 's'} in 7 days`}
+                    secondary={`${tn(u.connections, '{n} connection', '{n} connections')} · ${tn(u.calls_7d, '{n} call in 7 days', '{n} calls in 7 days')}`}
                   />
                 </ListItem>
               ))}
             </List>
           ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>No one has connected an AI app yet.</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
           )}
         </>
       )}
@@ -474,14 +481,14 @@ function McpCard() {
             setRowMenu(null);
           }}
         >
-          Disconnect all apps and tokens
+          {t('Disconnect all apps and tokens')}
         </MenuItem>
       </Menu>
       <Dialog open={!!ask} onClose={() => setAsk(null)}>
-        <DialogTitle>Disconnect all of @{ask?.username}'s AI apps and tokens?</DialogTitle>
+        <DialogTitle>{t("Disconnect all of @{name}'s AI apps and tokens?", { name: ask?.username || '' })}</DialogTitle>
         <DialogActions>
-          <Button color="inherit" onClick={() => setAsk(null)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={disconnect}>Disconnect</Button>
+          <Button color="inherit" onClick={() => setAsk(null)}>{t('Cancel')}</Button>
+          <Button color="error" variant="contained" onClick={disconnect}>{t('Disconnect')}</Button>
         </DialogActions>
       </Dialog>
     </Paper>
@@ -489,25 +496,32 @@ function McpCard() {
 }
 
 const ACTIVITY = {
-  signup: 'signed up',
-  login: 'signed in',
-  note_created: 'created a note',
-  note_deleted: 'deleted a note',
-  upload: 'uploaded a file',
-  share: 'shared a note',
-  template_published: 'published a template',
+  signup: msg('@{name} signed up'),
+  login: msg('@{name} signed in'),
+  note_created: msg('@{name} created a note'),
+  note_deleted: msg('@{name} deleted a note'),
+  upload: msg('@{name} uploaded a file'),
+  share: msg('@{name} shared a note'),
+  template_published: msg('@{name} published a template'),
 };
-const describe = (a) => ACTIVITY[a.type] || (a.type || '').replace(/_/g, ' ');
+const describe = (a) => (ACTIVITY[a.type] ? t(ACTIVITY[a.type], { name: a.username }) : `@${a.username} ${(a.type || '').replace(/_/g, ' ')}`);
+// The server's detail in our own words; a published template's is its title.
+const DETAILS = {
+  note_created: msg('Note created'),
+  note_deleted: msg('Note moved to trash'),
+  upload: msg('File uploaded'),
+};
+const detailOf = (a) => (a.type === 'signup' ? '' : DETAILS[a.type] ? t(DETAILS[a.type]) : a.detail);
 
 function ActivityRow({ a }) {
   return (
     <ListItem disableGutters>
       <ListItemAvatar>
-        <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: 'grey.500' }}>{(a.username || '?')[0].toUpperCase()}</Avatar>
+        <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: 'grey.500' }}>{initial(a.username)}</Avatar>
       </ListItemAvatar>
       <ListItemText
-        primary={`@${a.username} ${describe(a)}`}
-        secondary={`${a.detail && a.type !== 'signup' ? `${a.detail} · ` : ''}${dateTime(a.at)}`}
+        primary={describe(a)}
+        secondary={[detailOf(a), dateTime(a.at)].filter(Boolean).join(' · ')}
         slotProps={{ secondary: { noWrap: true } }}
       />
     </ListItem>
@@ -538,11 +552,11 @@ function ActivityCard() {
     <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
-          Recent activity
+          {t('Recent activity')}
         </Typography>
         {total > 10 && (
           <Button size="small" onClick={() => (all ? setAll(all) : loadMore())}>
-            View all
+            {t('View all')}
           </Button>
         )}
       </Box>
@@ -554,20 +568,20 @@ function ActivityCard() {
         ))}
         {items && !items.length && (
           <Typography variant="body2" color="text.secondary">
-            No activity yet.
+            {t('No activity yet.')}
           </Typography>
         )}
       </List>
       <Dialog open={!!all} onClose={() => setAll(null)} fullWidth maxWidth="sm" scroll="paper">
-        <DialogTitle>All activity</DialogTitle>
+        <DialogTitle>{t('All activity')}</DialogTitle>
         <List dense sx={{ px: 3, overflowY: 'auto' }}>
           {(all || []).map((a, i) => (
             <ActivityRow key={i} a={a} />
           ))}
         </List>
         <DialogActions>
-          {more && <Button onClick={loadMore}>Load more</Button>}
-          <Button onClick={() => setAll(null)}>Close</Button>
+          {more && <Button onClick={loadMore}>{t('Load more')}</Button>}
+          <Button onClick={() => setAll(null)}>{t('Close')}</Button>
         </DialogActions>
       </Dialog>
     </Paper>
@@ -577,7 +591,7 @@ function ActivityCard() {
 export default function Dashboard({ embedded = false }) {
   const { user } = useAuth();
   const loaded = useLoad(!!user?.is_admin, () => Api.stats(), [user], {
-    onError: (e) => (e.status === 0 ? 'The dashboard needs an internet connection.' : e.message),
+    onError: (e) => (e.status === 0 ? t('The dashboard needs an internet connection.') : e.message),
   });
   const stats = loaded.data || null;
   const { error, reload: load } = loaded;
@@ -586,8 +600,8 @@ export default function Dashboard({ embedded = false }) {
   return (
     <>
       {!embedded && (
-        <TopBar title="Dashboard">
-          <IconButton color="inherit" aria-label="Refresh" onClick={load}>
+        <TopBar title={t('Dashboard')}>
+          <IconButton color="inherit" aria-label={t('Refresh')} onClick={load}>
             <Refresh />
           </IconButton>
         </TopBar>
@@ -597,10 +611,10 @@ export default function Dashboard({ embedded = false }) {
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
           {stats ? (
             <>
-              <StatTile label="Users" value={stats.users_total} sub={`${stats.users_active_7d ?? 0} active this week`} />
-              <StatTile label="Notes" value={stats.notes_total} />
-              <StatTile label="Uploads" value={stats.uploads_total} />
-              <StatTile label="Storage" value={formatBytes(stats.storage_used_total || 0)} />
+              <StatTile label={t('Users')} value={num(stats.users_total)} sub={t('{count} active this week', { count: num(stats.users_active_7d ?? 0) })} />
+              <StatTile label={t('Notes')} value={num(stats.notes_total)} />
+              <StatTile label={t('Uploads')} value={num(stats.uploads_total)} />
+              <StatTile label={t('Storage')} value={formatBytes(stats.storage_used_total || 0)} />
             </>
           ) : (
             !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={104} sx={{ borderRadius: '16px' }} />)
@@ -608,8 +622,8 @@ export default function Dashboard({ embedded = false }) {
         </Box>
         {stats ? (
           <>
-            <BarChart title="New users" unit="Sign-ups" data={stats.signups_by_day || []} />
-            <BarChart title="Notes created" unit="Notes" data={stats.notes_by_day || []} />
+            <BarChart title={t('New users')} unit={t('Sign-ups')} counted={(n) => tn(n, '{n} sign-up', '{n} sign-ups')} data={stats.signups_by_day || []} />
+            <BarChart title={t('Notes created')} unit={t('Notes')} counted={(n) => tn(n, '{n} note', '{n} notes')} data={stats.notes_by_day || []} />
             <BackupCard />
             <McpCard />
             <ActivityCard />

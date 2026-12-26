@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../../i18n';
 
 // Biggest bitmap a page may get (pixels). Keeps memory sane at high zoom on big screens.
 const MAX_PIXELS = 16e6;
@@ -59,5 +60,5 @@ export default function PdfPage({ pdf, n, width, ratio = 1.294, lazy = false }) 
     };
   }, [pdf, n, width, near]);
 
-  return <canvas ref={ref} data-page={n} style={{ width, height: width * r, display: 'block', background: '#fff' }} aria-label={`Page ${n}`} />;
+  return <canvas ref={ref} data-page={n} style={{ width, height: width * r, display: 'block', background: '#fff' }} aria-label={t('Page {n}', { n })} />;
 }

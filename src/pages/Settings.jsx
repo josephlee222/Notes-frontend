@@ -50,6 +50,7 @@ import { formatBytes } from '../format';
 import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
 import { languageName, languagePref, t, tn } from '../i18n';
+import { initial } from '../people';
 import { LanguageChoice } from '../components/LanguagePicker';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
 import { useAuth } from '../AuthContext';
@@ -276,7 +277,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label={t('Account')}>
             <ListItemAvatar>
               <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
-                {(user?.display_name || user?.username || '?')[0].toUpperCase()}
+                {initial(user?.display_name || user?.username)}
               </Avatar>
             </ListItemAvatar>
             <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
@@ -457,7 +458,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
         <SubPage open={page === 'account'} title={t('Account')} onClose={close}>
           <Stack spacing={2} sx={{ pt: 1, alignItems: 'center' }}>
             <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 72, height: 72, fontSize: 32 }}>
-              {(displayName || user?.username || '?')[0].toUpperCase()}
+              {initial(displayName || user?.username)}
             </Avatar>
             <Typography color="text.secondary">@{user?.username}{user?.is_admin ? ` · ${t('Admin')}` : ''}</Typography>
           </Stack>

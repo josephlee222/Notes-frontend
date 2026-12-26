@@ -17,6 +17,8 @@ import {
 import PersonRemoveOutlined from '@mui/icons-material/PersonRemoveOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
+import { t } from '../i18n';
+import { initial } from '../people';
 
 // The People part of the Share dialog: add someone by username, see who has access, leave.
 export default function PeoplePanel({ open, note, onChanged, onLeft }) {
@@ -31,7 +33,7 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
   const fetchList = useCallback(() => {
     Api.collaborators(noteId)
       .then((r) => setList(r.collaborators || []))
-      .catch((e) => setError(e.status === 0 ? 'Sharing with people needs an internet connection.' : e.message));
+      .catch((e) => setError(e.status === 0 ? t('Sharing with people needs an internet connection.') : e.message));
   }, [noteId]);
   const load = () => {
     setError('');
@@ -60,7 +62,7 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
       load();
       onChanged?.(1);
     } catch (err) {
-      setError(err.status === 404 ? `No user called "${username.trim()}"` : err.message);
+      setError(err.status === 404 ? t('No user called "{name}"', { name: username.trim() }) : err.message);
     }
   };
   const remove = async (c) => {
@@ -82,21 +84,23 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
       {error && <Alert severity="warning">{error}</Alert>}
       {isOwner && (
         <Stack spacing={1.5} component="form" onSubmit={add}>
-          <TextField label="Username" placeholder="Their username" value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
+          <TextField label={t('Username')} placeholder={t('Their username')} value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} inputProps={{ 'aria-label': 'Permission' }} sx={{ flex: 1 }}>
-              <MenuItem value="edit">Can edit</MenuItem>
-              <MenuItem value="view">Can view</MenuItem>
+            <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} inputProps={{ 'aria-label': t('Permission') }} sx={{ flex: 1 }}>
+              <MenuItem value="edit">{t('Can edit')}</MenuItem>
+              <MenuItem value="view">{t('Can view')}</MenuItem>
             </Select>
             <Button type="submit" variant="contained" disabled={!username.trim()}>
-              Add
+              {t('Add')}
             </Button>
           </Stack>
         </Stack>
       )}
       {!isOwner && (
         <Typography variant="body2" color="text.secondary">
-          Owned by {note?.owner_name}. You {note?.permission === 'view' ? 'can view' : 'can edit'} this note.
+          {note.permission === 'view'
+            ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '' })
+            : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '' })}
         </Typography>
       )}
       <List dense disablePadding>
@@ -105,30 +109,30 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
             key={c.user_id}
             secondaryAction={
               (isOwner || c.user_id === user.id) && (
-                <IconButton edge="end" aria-label={c.user_id === user.id ? 'Leave note' : `Remove ${c.username}`} onClick={() => remove(c)}>
+                <IconButton edge="end" aria-label={c.user_id === user.id ? t('Leave note') : t('Remove {name}', { name: c.username })} onClick={() => remove(c)}>
                   <PersonRemoveOutlined />
                 </IconButton>
               )
             }
           >
             <ListItemAvatar>
-              <Avatar sx={{ bgcolor: 'grey.500', width: 32, height: 32, fontSize: 14 }}>{(c.display_name || c.username)[0].toUpperCase()}</Avatar>
+              <Avatar sx={{ bgcolor: 'grey.500', width: 32, height: 32, fontSize: 14 }}>{initial(c.display_name || c.username)}</Avatar>
             </ListItemAvatar>
             <ListItemText
-              primary={`${c.display_name || c.username}${c.user_id === user.id ? ' (you)' : ''}`}
-              secondary={`@${c.username} · ${c.permission === 'view' ? 'can view' : 'can edit'}`}
+              primary={c.user_id === user.id ? t('{name} (you)', { name: c.display_name || c.username }) : c.display_name || c.username}
+              secondary={`@${c.username} · ${c.permission === 'view' ? t('can view') : t('can edit')}`}
             />
           </ListItem>
         ))}
         {list && list.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            Only you can see this note. Add someone by their username.
+            {t('Only you can see this note. Add someone by their username.')}
           </Typography>
         )}
       </List>
       {!isOwner && (
         <Button color="error" onClick={() => remove({ user_id: user.id })} sx={{ alignSelf: 'flex-start' }}>
-          Leave note
+          {t('Leave note')}
         </Button>
       )}
     </Stack>

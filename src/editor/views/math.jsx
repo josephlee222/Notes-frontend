@@ -5,6 +5,7 @@ import SourceDialog from './SourceDialog';
 import { useNoteView } from './context';
 import { loadKatex, loadedKatex } from '../../modules/math/katex';
 import { useContentModules } from '../../modules/content';
+import { t } from '../../i18n';
 
 // $x$ and $$x$$, drawn with KaTeX (loaded on first use, the same chunk as the reading view's). Tap to
 // edit the source. With Maths turned off they show as typed, and KaTeX isn't loaded.
@@ -46,13 +47,13 @@ function MathView({ node, updateAttributes, selected, editor, block }) {
       className={`math-node${block ? ' math-node--block' : ''}${selected ? ' is-selected' : ''}`}
       onClick={editable ? () => setEditing(true) : undefined}
       role={editable ? 'button' : undefined}
-      aria-label={editable ? `Maths: ${latex}. Edit` : undefined}
+      aria-label={editable ? t('Maths: {latex}. Edit', { latex }) : undefined}
     >
       {math ? <Rendered latex={latex} block={block} /> : <Source latex={latex} block={block} />}
       {editable && (
         <SourceDialog
           open={editing}
-          title={block ? 'Edit maths block' : 'Edit maths'}
+          title={block ? t('Edit maths block') : t('Edit maths')}
           label="LaTeX"
           value={latex}
           onClose={() => setEditing(false)}

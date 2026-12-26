@@ -4,6 +4,7 @@ import Attachment from '../../components/Attachment';
 import { imageSize, isOwnUpload, sized } from '../../media';
 import { useNoteView } from './context';
 import { useContentModules } from '../../modules/content';
+import { t } from '../../i18n';
 
 const AUDIO_RE = /\.(webm|ogg|oga|mp3|m4a|wav|aac|opus)(\?|#|$)/i;
 const WIDTH = 960;
@@ -15,7 +16,7 @@ export function ImageView({ node, selected }) {
   const { media } = useContentModules();
   const { src, alt } = node.attrs;
   if (AUDIO_RE.test(src || '')) {
-    const label = (alt || 'Voice note').replace(/^🎤\s*/, '🎤 ');
+    const label = (alt || t('Voice note')).replace(/^🎤\s*/, '🎤 ');
     if (!media) return <PlainLink href={src} selected={selected} label={label} />;
     return (
       <NodeViewWrapper as="span" className={`voice-note${selected ? ' is-selected' : ''}`} data-drag-handle="">

@@ -10,13 +10,15 @@
 //                   { jsonrpc: '2.0', method: 'notes.changed', params: { changes: [{ id, type, updated_at }] } }
 //                                                   with the events permission, when the person's notes change
 //
-// Requests: host.hello (first call: host API, module, slot, context, theme, granted permissions), ui.toast,
+// Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions), ui.toast,
 // ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit their content), ui.close (panels
 // and menu actions), and the server methods (notes.*, labels.list and storage.*, listed below), which need the
 // permission the person agreed to and are checked again by the server.
 //
 // The context depends on the slot: a code block gets { code, language }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
+import { language } from '../../i18n';
+
 export const HOST_API = 1;
 
 /** Server methods and the permission each needs (mirrors app/modules/custom/rpc.py). */
@@ -63,7 +65,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, ca
   const handlers = {
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, granted: state.granted };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');

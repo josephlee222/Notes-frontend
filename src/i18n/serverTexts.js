@@ -90,6 +90,7 @@ export const SERVER_TEXTS = [
   msg('This module was built for host API {n}, which is no longer supported', 'server'),
   msg('This module has no webhook', 'server'),
   msg("{host} wasn't found", 'server'),
+  msg('Only https addresses are allowed', 'server'),
   msg("{host} isn't a public address", 'server'),
   msg('{host} has no valid certificate', 'server'),
   msg("{host} didn't answer within {n} seconds", 'server'),

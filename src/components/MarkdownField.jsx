@@ -119,7 +119,7 @@ const MAX_STYLED = 30000;
 
 // Other people's cursors and selections in a live note, drawn in a see-through copy of the text so
 // they line up with the textarea. One layer per person keeps it simple.
-export function CursorLayer({ value, cursor, text, pt = '4px' }) {
+export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
   const { head, anchor, color, display_name: name } = cursor;
   const a = Math.min(head, anchor, value.length);
   const b = Math.min(Math.max(head, anchor), value.length);
@@ -135,7 +135,7 @@ export function CursorLayer({ value, cursor, text, pt = '4px' }) {
     <Box
       aria-hidden
       sx={{
-        ...text,
+        ...textSx,
         position: 'absolute',
         inset: 0,
         pt,
@@ -222,7 +222,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         </Box>
       )}
       {(cursors || []).map((c) => (
-        <CursorLayer key={`${c.client}:${c.head}:${c.anchor}`} value={value} cursor={c} text={text} />
+        <CursorLayer key={`${c.client}:${c.head}:${c.anchor}`} value={value} cursor={c} textSx={text} />
       ))}
       <InputBase
         {...props}

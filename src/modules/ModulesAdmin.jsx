@@ -3,11 +3,13 @@ import { Alert, Box, Card, Skeleton, Stack, Typography } from '@mui/material';
 import { Api, MODULES_STALE } from '../api';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
+import { num, t, tn } from '../i18n';
 import { useLoad } from '../useReset';
 import { DUR, EASE, transition } from '../motion';
 import { moduleIcon, nameOf } from './features';
 import CustomModulesAdmin from './CustomModulesAdmin';
 import PolicyPicker from './PolicyPicker';
+import { moduleManifest } from './state';
 
 
 /**
@@ -44,15 +46,16 @@ export default function ModulesAdmin() {
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2, sm: 3 } }}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.
-        Turning a feature off hides it in the app and from AI apps and keeps everyone&apos;s notes as they are.
+        {t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.')}{' '}
+        {t("Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are.")}
       </Typography>
-      {!online && <Alert severity="info">Connect to the internet to manage features.</Alert>}
+      {!online && <Alert severity="info">{t('Connect to the internet to manage features.')}</Alert>}
       {online && loaded.error && <Alert severity="error">{loaded.error}</Alert>}
       <Stack spacing={1.5}>
         {online && !list && !loaded.error && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={132} sx={{ borderRadius: '16px' }} />)}
         {list?.map((m) => {
           const Icon = moduleIcon(m.id);
+          const name = moduleManifest(m.id) ? nameOf(m.id) : m.name; // the server's name is English
           const share = m.users_total ? m.users_on / m.users_total : 0;
           return (
             <Card key={m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2 }}>
@@ -60,11 +63,11 @@ export default function ModulesAdmin() {
                 <Icon sx={{ color: m.policy === 'off' ? 'text.disabled' : 'text.secondary', transition: transition('color', DUR.short4, EASE.standard) }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography sx={{ fontWeight: 600 }} noWrap>
-                    {m.name || nameOf(m.id)}
+                    {name}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {m.requires?.length ? `Needs ${m.requires.map(nameOf).join(', ')} · ` : ''}
-                    {m.users_on} of {m.users_total} {m.users_total === 1 ? 'person has' : 'people have'} it on
+                    {m.requires?.length ? `${t('Needs {names}', { names: m.requires.map(nameOf).join(', ') })} · ` : ''}
+                    {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
                   </Typography>
                 </Box>
               </Box>
@@ -81,7 +84,7 @@ export default function ModulesAdmin() {
                   }}
                 />
               </Box>
-              <PolicyPicker policy={m.policy} name={m.name} disabled={!online || saving === m.id} onChange={(v) => change(m, v)} />
+              <PolicyPicker policy={m.policy} name={name} disabled={!online || saving === m.id} onChange={(v) => change(m, v)} />
             </Card>
           );
         })}

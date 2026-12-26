@@ -7,6 +7,7 @@ import { navTransition } from '../motion';
 import { usePane } from './pane';
 import Close from '@mui/icons-material/Close';
 import { useScrolled } from './useScrolled';
+import { t } from '../i18n';
 
 // `back` shows a back arrow (or a close button in the editor pane); `onBack` replaces what it does,
 // so a page can pick its own transition back (the editor shrinks into its card).
@@ -27,15 +28,15 @@ export default function TopBar({ title, back, onBack, children, bg }) {
     >
       <Toolbar>
         {back && pane ? (
-          <IconButton edge="start" color="inherit" aria-label="Close note" onClick={onBack || (() => nav(`/${location.search}`))}>
+          <IconButton edge="start" color="inherit" aria-label={t('Close note')} onClick={onBack || (() => nav(`/${location.search}`))}>
             <Close />
           </IconButton>
         ) : back ? (
-          <IconButton edge="start" color="inherit" aria-label="Back" onClick={onBack || (() => navTransition(back === 'axis' ? 'back' : 'close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true }))))}>
+          <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onBack || (() => navTransition(back === 'axis' ? 'back' : 'close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true }))))}>
             <ArrowBack />
           </IconButton>
         ) : rail ? null : (
-          <IconButton edge="start" color="inherit" aria-label="Open menu" onClick={openDrawer}>
+          <IconButton edge="start" color="inherit" aria-label={t('Open menu')} onClick={openDrawer}>
             <MenuIcon />
           </IconButton>
         )}

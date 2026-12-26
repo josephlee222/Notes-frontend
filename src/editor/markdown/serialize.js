@@ -1,13 +1,13 @@
 import { toMarkdown } from 'mdast-util-to-markdown';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { mathToMarkdown } from 'mdast-util-math';
+import { italicMark } from './italic';
 
 // Editor document -> Markdown, for blocks that were edited. Written in the notes' usual style: "-"
 // bullets, **bold**, _italic_, ``` fences, "---" rules and plain newlines for line breaks.
 export const STYLE = {
   bullet: '-',
   bulletOrdered: '.',
-  emphasis: '_',
   strong: '*',
   fence: '`',
   fences: true,
@@ -73,7 +73,7 @@ export function makeSerializer(features) {
   // One top-level block -> its Markdown, without the trailing newline.
   return function serializeBlock(node) {
     if (node.type.name === 'paragraph' && !node.content.size) return '';
-    const md = toMarkdown({ type: 'root', children: [].concat(toMd(node)) }, options);
+    const md = toMarkdown({ type: 'root', children: [].concat(toMd(node)) }, { ...options, emphasis: italicMark(node.textContent) });
     return md.replace(/\n+$/, '');
   };
 }

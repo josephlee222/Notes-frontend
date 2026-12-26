@@ -12,12 +12,13 @@ import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useSearchParams } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
-import { buildGraph, nodeRadius, simulation } from '../../graph';
+import { buildGraph, nodeRadius, simulation, textWidth } from '../../graph';
 import { noteColor } from '../../notes';
 import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../../motion';
 import { useBackToClose } from '../../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../../labels';
 import { useResetOn } from '../../useReset';
+import { num, t, tn } from '../../i18n';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
@@ -67,10 +68,13 @@ export default function Graph() {
   const FS = wide ? 14 : 12;
   const CH = FS * 0.283; // about half a character's width at that size
   // Shorter labels on phones so more of them fit side by side.
-  const labelText = (t) => {
+  const labelText = (title) => {
     const max = phone ? 16 : 28;
-    const s = t || 'Untitled';
-    return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    const s = title || t('Untitled');
+    if (textWidth(s) <= max) return s;
+    let cut = s.slice(0, max - 1);
+    while (textWidth(cut) > max - 1) cut = cut.slice(0, -1);
+    return cut + '…';
   };
   const [selected, setSelected] = useState(params.get('focus'));
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
@@ -122,7 +126,7 @@ export default function Graph() {
     // Labels keep their on-screen size at any zoom, so they're measured in screen pixels:
     // about 6.8 px a character at 12 px, centred under the dot.
     const half = pts.map((p, i) => {
-      return labelText(shown.nodes[i]?.title).length * CH + 4;
+      return textWidth(labelText(shown.nodes[i]?.title)) * CH + 4;
     });
     // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
     const [left, right, top, bottom] = phone ? [12, 12, 24, 216] : [16, 96, 24, 40];
@@ -283,7 +287,7 @@ export default function Graph() {
       if (many && n.id !== selected && !near?.has(n.id) && n.degree < 3) continue;
       const [cx, cy] = scr(p);
       const rs = (radius(n.degree) / Math.min(1, view.k)) * view.k;
-      const half = labelText(n.title).length * CH + 3;
+      const half = textWidth(labelText(n.title)) * CH + 3;
       const below = { l: cx - half, r: cx + half, t: cy + rs + 2, b: cy + rs + FS + 6 };
       const above = { l: cx - half, r: cx + half, t: cy - rs - FS - 8, b: cy - rs - 2 };
       const right = { l: cx + rs + 4, r: cx + rs + 4 + half * 2, t: cy - FS / 2 - 3, b: cy + FS / 2 + 3 };
@@ -335,16 +339,16 @@ export default function Graph() {
 
   return (
     <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <TopBar title="Graph">
+      <TopBar title={t('Graph')}>
         {(linked || showUnlinked) && (
-          <Tooltip title="Find a note">
-            <IconButton color="inherit" aria-label="Find a note" onClick={() => setFinding(!finding)}>
+          <Tooltip title={t('Find a note')}>
+            <IconButton color="inherit" aria-label={t('Find a note')} onClick={() => setFinding(!finding)}>
               <SearchRounded />
             </IconButton>
           </Tooltip>
         )}
-        <Tooltip title="Filter">
-          <IconButton color="inherit" aria-label="Filter" onClick={(e) => setMenuEl(e.currentTarget)}>
+        <Tooltip title={t('Filter')}>
+          <IconButton color="inherit" aria-label={t('Filter')} onClick={(e) => setMenuEl(e.currentTarget)}>
             <FilterListRounded />
           </IconButton>
         </Tooltip>
@@ -357,8 +361,8 @@ export default function Graph() {
             touched.current = false;
           }}
         >
-          <ListItemText>Show notes without links</ListItemText>
-          <Switch edge="end" size="small" checked={showUnlinked} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': 'Show notes without links' } }} />
+          <ListItemText>{t('Show notes without links')}</ListItemText>
+          <Switch edge="end" size="small" checked={showUnlinked} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': t('Show notes without links') } }} />
         </MenuItem>
         <MenuItem
           onClick={() => {
@@ -366,15 +370,15 @@ export default function Graph() {
             touched.current = false;
           }}
         >
-          <ListItemText>Include archived notes</ListItemText>
-          <Switch edge="end" size="small" checked={includeArchived} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': 'Include archived notes' } }} />
+          <ListItemText>{t('Include archived notes')}</ListItemText>
+          <Switch edge="end" size="small" checked={includeArchived} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': t('Include archived notes') } }} />
         </MenuItem>
         <Divider />
-        <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>Colour dots by</ListSubheader>
+        <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>{t('Colour dots by')}</ListSubheader>
         {[
-          ['note', 'Note colour'],
-          ['label', 'Label'],
-        ].map(([k, t]) => (
+          ['note', t('Note colour')],
+          ['label', t('Label')],
+        ].map(([k, name]) => (
           <MenuItem
             key={k}
             onClick={() => {
@@ -385,7 +389,7 @@ export default function Graph() {
             <ListItemIcon>
               <Radio size="small" checked={colorBy === k} tabIndex={-1} sx={{ p: 0 }} />
             </ListItemIcon>
-            {t}
+            {name}
           </MenuItem>
         ))}
       </Menu>
@@ -405,14 +409,14 @@ export default function Graph() {
               fit(n.id);
               setFinding(false);
             }}
-            renderInput={(params) => <TextField {...params} autoFocus placeholder="Find a note" />}
+            renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Find a note')} />}
           />
         </Box>
       )}
       <Box ref={boxRef} sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         {colorBy === 'label' && (linked || showUnlinked) && (
-          <Stack direction="row" aria-label="Legend" sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
-            {[...labelHues.values(), { name: 'Other', hue: dark ? theme.palette.grey[700] : theme.palette.grey[400] }].map((l) => (
+          <Stack direction="row" aria-label={t('Legend')} sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
+            {[...labelHues.values(), { name: t('Other'), hue: dark ? theme.palette.grey[700] : theme.palette.grey[400] }].map((l) => (
               <Box key={l.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '16px', bgcolor: alpha(theme.palette.background.paper, 0.9), boxShadow: 1, typography: 'caption', color: 'text.primary' }}>
                 <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: l.hue }} />
                 {l.name}
@@ -424,11 +428,11 @@ export default function Graph() {
           <Stack sx={{ height: '100%', alignItems: 'center', justifyContent: 'center', px: 4, textAlign: 'center', color: 'text.secondary', gap: 1.5 }}>
             <HubOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
             <Typography variant="h6" color="text.primary">
-              No linked notes yet
+              {t('No linked notes yet')}
             </Typography>
-            <Typography>Type [[ in a note and pick another note to link them. Linked notes show up here as a map.</Typography>
+            <Typography>{t('Type [[ in a note and pick another note to link them. Linked notes show up here as a map.')}</Typography>
             <Button color="inherit" onClick={() => setShowUnlinked(true)}>
-              Show all notes anyway
+              {t('Show all notes anyway')}
             </Button>
           </Stack>
         ) : (
@@ -437,7 +441,7 @@ export default function Graph() {
             width="100%"
             height="100%"
             role="img"
-            aria-label={`Graph of ${shown.nodes.length} notes and ${shown.edges.length} links`}
+            aria-label={t('Graph of {notes} notes and {links} links', { notes: num(shown.nodes.length), links: num(shown.edges.length) })}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -478,7 +482,7 @@ export default function Graph() {
                     data-id={n.id}
                     role="button"
                     tabIndex={0}
-                    aria-label={`${n.title}, ${n.degree} link${n.degree === 1 ? '' : 's'}`}
+                    aria-label={tn(n.degree, '{title}, {n} link', '{title}, {n} links', { title: n.title })}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
@@ -528,13 +532,13 @@ export default function Graph() {
         )}
         {(linked || showUnlinked) && !sel && (
           <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
-            <MapButton label="Zoom in" onClick={() => zoomBy(1.4)}>
+            <MapButton label={t('Zoom in')} onClick={() => zoomBy(1.4)}>
               <Add />
             </MapButton>
-            <MapButton label="Zoom out" onClick={() => zoomBy(1 / 1.4)}>
+            <MapButton label={t('Zoom out')} onClick={() => zoomBy(1 / 1.4)}>
               <Remove />
             </MapButton>
-            <MapButton label="Fit to screen" onClick={refit}>
+            <MapButton label={t('Fit to screen')} onClick={refit}>
               <CenterFocusStrongOutlined />
             </MapButton>
           </Stack>
@@ -551,10 +555,10 @@ export default function Graph() {
                   {sel.title}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {sel.degree ? `Linked with ${sel.degree} note${sel.degree === 1 ? '' : 's'}` : 'No links yet'}
+                  {sel.degree ? tn(sel.degree, 'Linked with {n} note', 'Linked with {n} notes') : t('No links yet')}
                 </Typography>
               </Box>
-              <IconButton size="small" aria-label="Close" onClick={() => setSelected(null)} sx={{ mt: -0.5, mr: -0.5 }}>
+              <IconButton size="small" aria-label={t('Close')} onClick={() => setSelected(null)} sx={{ mt: -0.5, mr: -0.5 }}>
                 <Close fontSize="small" />
               </IconButton>
             </Stack>
@@ -566,7 +570,7 @@ export default function Graph() {
               </Stack>
             )}
             <Button variant="contained" startIcon={<OpenInNewRounded />} onClick={() => open(sel.id)} sx={{ mt: 1.5 }}>
-              Open note
+              {t('Open note')}
             </Button>
           </Paper>
         )}

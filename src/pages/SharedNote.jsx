@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import { dateTime } from '../format';
+import { t } from '../i18n';
 
 export default function SharedNote() {
   const { shareId } = useParams();
@@ -14,9 +15,9 @@ export default function SharedNote() {
     Api.shared(shareId)
       .then((n) => {
         setNote(n);
-        document.title = `${n.title || 'Shared note'} · Cloud Notepad`;
+        document.title = `${n.title || t('Shared note')} · Cloud Notepad`;
       })
-      .catch((e) => setError(e.status === 404 ? 'This note is no longer shared.' : e.status === 0 ? 'You are offline.' : e.message));
+      .catch((e) => setError(e.status === 404 ? t('This note is no longer shared.') : e.status === 0 ? t('You are offline.') : e.message));
   }, [shareId]);
   return (
     <Box sx={{ minHeight: '100dvh', bgcolor: 'background.paper' }}>
@@ -24,10 +25,10 @@ export default function SharedNote() {
         <Toolbar>
           <EditNoteRounded sx={{ color: 'primary.main', mr: 1.5 }} />
           <Typography variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
-            Shared note
+            {t('Shared note')}
           </Typography>
           <Button variant="contained" size="small" href="/">
-            Open Cloud Notepad
+            {t('Open Cloud Notepad')}
           </Button>
         </Toolbar>
       </AppBar>
@@ -37,10 +38,11 @@ export default function SharedNote() {
         {note && (
           <>
             <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
-              {note.title || 'Untitled'}
+              {note.title || t('Untitled')}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              {note.author_name ? `By ${note.author_name} · ` : ''}Updated {dateTime(note.updated_at)}
+              {note.author_name ? `${t('By {name}', { name: note.author_name })} · ` : ''}
+              {t('Updated {date}', { date: dateTime(note.updated_at) })}
             </Typography>
             <Markdown imageSizes={note.image_sizes}>{note.content}</Markdown>
           </>

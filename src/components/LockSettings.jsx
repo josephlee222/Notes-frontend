@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Box, Button, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import { useAuth } from '../AuthContext';
-import { biometricAvailable, checkSecret, clearPin, decryptNote, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, lockKind, lockWord, relock, setPin } from '../lock';
+import { biometricAvailable, checkSecret, clearPin, decryptNote, disableBiometric, enableBiometric, hasBiometric, hasPin, isUnlocked, lockKind, relock, setPin } from '../lock';
 import LockSecretFields from './LockSecretFields';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import LockGate from './LockGate';
 import { allNotes, updateNote } from '../notes';
 import { useShell } from './shell';
+import { t, tn } from '../i18n';
 
 export default function LockSettings({ online }) {
   const { user, setUser } = useAuth();
@@ -18,6 +19,7 @@ export default function LockSettings({ online }) {
   const [error, setError] = useState('');
   const [bio, setBio] = useState(hasBiometric());
   const pinSet = hasPin(user);
+  const passphrase = lockKind(user) === 'passphrase';
   const [gate, setGate] = useState(null); // action waiting for unlock
   const needUnlock = (action) => (isUnlocked() ? action() : setGate(() => action));
 
@@ -28,13 +30,13 @@ export default function LockSettings({ online }) {
       const plain = n.encrypted ? await decryptNote(n.encrypted) : { title: n.title, content: n.content };
       await updateNote(n.id, { ...plain, locked: false, encrypted: null });
     }
-    const word = lockWord(user);
     setUser(await clearPin());
     setBio(false);
-    toast(notes.length ? `${word[0].toUpperCase() + word.slice(1)} removed and ${notes.length} note${notes.length > 1 ? 's' : ''} unlocked` : `${word[0].toUpperCase() + word.slice(1)} removed`);
+    if (!notes.length) toast(passphrase ? t('Passphrase removed') : t('PIN removed'));
+    else if (passphrase) toast(tn(notes.length, 'Passphrase removed and {n} note unlocked', 'Passphrase removed and {n} notes unlocked'));
+    else toast(tn(notes.length, 'PIN removed and {n} note unlocked', 'PIN removed and {n} notes unlocked'));
   };
 
-  const word = lockWord(user);
   const save = async () => {
     const problem = checkSecret(kind, pin, confirm);
     setError(problem);
@@ -44,7 +46,7 @@ export default function LockSettings({ online }) {
       setEditing(false);
       setPinVal('');
       setConfirm('');
-      toast(kind === 'passphrase' ? 'Passphrase saved' : 'PIN saved');
+      toast(kind === 'passphrase' ? t('Passphrase saved') : t('PIN saved'));
     } catch (e) {
       setError(e.message);
     }
@@ -53,18 +55,22 @@ export default function LockSettings({ online }) {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Locked notes are encrypted on your device with a key protected by your {pinSet ? word : 'PIN or passphrase'}, so the server only stores them
-        scrambled. If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted.
+        {!pinSet
+          ? t('Locked notes are encrypted on your device with a key protected by your PIN or passphrase, so the server only stores them scrambled.')
+          : passphrase
+            ? t('Locked notes are encrypted on your device with a key protected by your passphrase, so the server only stores them scrambled.')
+            : t('Locked notes are encrypted on your device with a key protected by your PIN, so the server only stores them scrambled.')}{' '}
+        {t("If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted.")}
       </Typography>
       {editing ? (
         <Stack spacing={1.5}>
           <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />
           <Stack direction="row" spacing={1}>
             <Button variant="contained" onClick={save}>
-              {kind === 'passphrase' ? 'Save passphrase' : 'Save PIN'}
+              {kind === 'passphrase' ? t('Save passphrase') : t('Save PIN')}
             </Button>
             <Button color="inherit" onClick={() => setEditing(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
           </Stack>
         </Stack>
@@ -72,7 +78,7 @@ export default function LockSettings({ online }) {
         <Box>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button variant="contained" onClick={() => (pinSet ? needUnlock(() => setEditing(true)) : setEditing(true))} disabled={!online}>
-              {pinSet ? `Change ${word}` : 'Set a PIN or passphrase'}
+              {!pinSet ? t('Set a PIN or passphrase') : passphrase ? t('Change passphrase') : t('Change PIN')}
             </Button>
             {pinSet && (
               <Button
@@ -80,7 +86,7 @@ export default function LockSettings({ online }) {
                 disabled={!online}
                 onClick={() => needUnlock(removePin)}
               >
-                Remove {word}
+                {passphrase ? t('Remove passphrase') : t('Remove PIN')}
               </Button>
             )}
             {pinSet && isUnlocked() && (
@@ -88,10 +94,10 @@ export default function LockSettings({ online }) {
                 color="inherit"
                 onClick={() => {
                   relock();
-                  toast('Locked notes are locked again');
+                  toast(t('Locked notes are locked again'));
                 }}
               >
-                Lock now
+                {t('Lock now')}
               </Button>
             )}
           </Stack>
@@ -105,15 +111,15 @@ export default function LockSettings({ online }) {
               onChange={async (e) => {
                 if (e.target.checked) {
                   if (!isUnlocked()) {
-                    setGate(() => () => toast('Unlocked. Turn the switch on again to finish.'));
+                    setGate(() => () => toast(t('Unlocked. Turn the switch on again to finish.')));
                     return;
                   }
                   try {
                     await enableBiometric(user);
                     setBio(true);
-                    toast('Fingerprint unlock is on for this device');
+                    toast(t('Fingerprint unlock is on for this device'));
                   } catch (err) {
-                    toast(err.message || 'Could not set up fingerprint unlock');
+                    toast(err.message || t('Could not set up fingerprint unlock'));
                   }
                 } else {
                   await disableBiometric();
@@ -122,12 +128,12 @@ export default function LockSettings({ online }) {
               }}
             />
           }
-          label="Unlock with fingerprint or face on this device"
+          label={t('Unlock with fingerprint or face on this device')}
         />
       )}
       <Dialog open={!!gate} onClose={() => setGate(null)}>
         <LockGate
-          title={`Enter your ${word}`}
+          title={passphrase ? t('Enter your passphrase') : t('Enter your PIN')}
           onUnlock={() => {
             const a = gate;
             setGate(null);
@@ -136,7 +142,7 @@ export default function LockSettings({ online }) {
         />
         <DialogActions>
           <Button color="inherit" onClick={() => setGate(null)}>
-            Cancel
+            {t('Cancel')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -168,7 +174,7 @@ export function SetPinDialog({ open, onClose, onDone }) {
       reset();
       onDone?.(u);
     } catch (e) {
-      setError(navigator.onLine ? e.message : 'Connect to the internet to set a PIN or passphrase');
+      setError(navigator.onLine ? e.message : t('Connect to the internet to set a PIN or passphrase'));
     } finally {
       setBusy(false);
     }
@@ -183,11 +189,11 @@ export function SetPinDialog({ open, onClose, onDone }) {
       fullWidth
       maxWidth="xs"
     >
-      <DialogTitle>Choose how to unlock locked notes</DialogTitle>
+      <DialogTitle>{t('Choose how to unlock locked notes')}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 0.5 }}>
           <Typography variant="body2" color="text.secondary">
-            Locked notes are encrypted with a key protected by what you choose here. If you forget it, locked notes can&apos;t be recovered.
+            {t("Locked notes are encrypted with a key protected by what you choose here. If you forget it, locked notes can't be recovered.")}
           </Typography>
           <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />
         </Stack>
@@ -200,10 +206,10 @@ export function SetPinDialog({ open, onClose, onDone }) {
             onClose();
           }}
         >
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button variant="contained" onClick={save} disabled={busy}>
-          Save and lock
+          {t('Save and lock')}
         </Button>
       </DialogActions>
     </Dialog>

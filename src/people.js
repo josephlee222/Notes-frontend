@@ -3,13 +3,17 @@
 export const PERSON_COLORS = ['#c62828', '#1565c0', '#2e7d32', '#6a1b9a', '#00695c', '#bf360c', '#283593', '#827717', '#ad1457', '#5d4037'];
 export const colorFor = (userId) => PERSON_COLORS[((Number(userId) || 0) * 7) % PERSON_COLORS.length];
 
+/** The letter on a person's avatar. (Spreading keeps rare characters, two code units each, whole.) */
+export const initial = (name) => [...(name || '?')][0].toUpperCase();
+
 // Two letters, so "admin" and "Alice" don't both show as "A": first letters of the first two words,
-// or the first two letters of a single name.
+// or the first two letters of a single name. Katakana names are split at ・, and spreading keeps rare
+// characters (two code units each) whole.
 export function initials(name) {
-  const words = String(name || '?').trim().split(/[\s._-]+/).filter(Boolean);
+  const words = String(name || '?').trim().split(/[\s._・-]+/).filter(Boolean).map((w) => [...w]);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  const w = words[0] || '?';
-  return (w[0].toUpperCase() + (w[1] || '').toLowerCase()).slice(0, 2);
+  const [first, second = ''] = words[0] || ['?'];
+  return first.toUpperCase() + second.toLowerCase();
 }
 
 // Each person gets their own avatar colour, picked from their id so it's the same everywhere.

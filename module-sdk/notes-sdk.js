@@ -143,8 +143,9 @@ export function fitHeight() {
 
 /**
  * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
- * language? }, context, theme, granted }: granted lists the permissions the person agreed to. The app shows
- * your page once this is called, so call it as soon as your page can draw something.
+ * language? }, context, theme, language, granted }: language is the app's ('en', 'ja', 'zh-Hans', ...), granted
+ * lists the permissions the person agreed to. The app shows your page once this is called, so call it as soon
+ * as your page can draw something.
  *
  * In a code block the frame then follows your page's height; draw first (onContext runs at once), or the
  * block opens empty. A note menu action stays out of sight: just do the work and call ui.close(), or draw

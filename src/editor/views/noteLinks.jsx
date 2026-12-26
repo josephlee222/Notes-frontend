@@ -1,5 +1,6 @@
 import { NodeViewWrapper } from '@tiptap/react';
 import { useNoteView } from './context';
+import { t } from '../../i18n';
 
 // [[Note title]]: tap to open the note (or create it, when no note has that title yet).
 export function WikiLinkView({ node, selected, editor }) {
@@ -13,7 +14,7 @@ export function WikiLinkView({ node, selected, editor }) {
       as="span"
       className={`md-wiki${exists ? '' : ' wiki-missing'}${selected ? ' ProseMirror-selectednode' : ''}`}
       role="link"
-      title={exists ? `Open "${target}"` : `Create "${target}"`}
+      title={exists ? t('Open "{title}"', { title: target }) : t('Create "{title}"', { title: target })}
       data-own-events=""
       tabIndex={keyboard ? 0 : undefined}
       onClick={(e) => {

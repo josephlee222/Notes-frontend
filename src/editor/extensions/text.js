@@ -27,7 +27,7 @@ export default {
   ],
   block: {
     paragraph: (node, ctx) => ({ type: 'paragraph', content: ctx.inline(node.children) }),
-    heading: (node, ctx) => ({ type: 'heading', attrs: { level: node.depth }, content: ctx.inline(node.children) }),
+    heading: (node, ctx) => ({ type: 'heading', attrs: { level: node.depth }, content: ctx.inline(node.children) }), // i18n-ignore
   },
   inline: {
     break: (_node, _ctx, marks) => [{ type: 'hardBreak', marks }],
@@ -42,7 +42,7 @@ export default {
   toMdast: {
     paragraph: (node, ctx) => ({ type: 'paragraph', children: ctx.inline(node) }),
     // A heading is one line: a line break typed in one is written as a space.
-    heading: (node, ctx) => ({ type: 'heading', depth: node.attrs.level, children: noBreaks(ctx.inline(node)) }),
+    heading: (node, ctx) => ({ type: 'heading', depth: node.attrs.level, children: noBreaks(ctx.inline(node)) }), // i18n-ignore
     hardBreak: () => ({ type: 'break' }),
   },
   markToMdast: {

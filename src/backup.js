@@ -2,6 +2,7 @@
 const loadZip = () => import('jszip').then((m) => m.default);
 import { addLabel, allNotes, createNote, dedupeLabels } from './notes';
 import { decryptNote, getDek } from './lock';
+import { t } from './i18n';
 
 const q = (s) => JSON.stringify(String(s ?? ''));
 
@@ -23,7 +24,7 @@ function toMarkdown(n) {
 }
 
 function safeName(s) {
-  return (s || 'Untitled').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'Untitled';
+  return (s || t('Untitled')).replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || t('Untitled');
 }
 
 export async function exportNotes() {
@@ -99,7 +100,7 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
       body = body.slice(h[0].length).replace(/^\r?\n/, '');
     } else title = filename.replace(/\.(md|markdown|txt)$/i, '');
   }
-  const t = new Date().toISOString();
+  const now = new Date().toISOString();
   return {
     title,
     content: body,
@@ -110,7 +111,7 @@ export function parseMarkdown(text, filename = '', folderFromPath = null) {
     ),
     pinned: meta.pinned === true,
     reminder_at: typeof meta.reminder_at === 'string' ? meta.reminder_at : null,
-    created_at: typeof meta.created_at === 'string' ? meta.created_at : t,
+    created_at: typeof meta.created_at === 'string' ? meta.created_at : now,
   };
 }
 

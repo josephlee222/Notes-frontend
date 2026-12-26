@@ -13,6 +13,7 @@ import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
+import { t } from '../../i18n';
 import { DUR, EASE, transition, useEnterClass } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { iconFor, missingConsent, permissionLong, permissionShort } from './info';
@@ -39,8 +40,8 @@ export function ModuleView({ module, onCancel, ...rest }) {
   const [opened, setOpened] = useState(false);
   if (!online && !opened)
     return (
-      <StateView Icon={CloudOffOutlined} title={`Connect to the internet to use ${info.name}`}>
-        Modules made outside the app open only while you&apos;re online. Your notes are still here.
+      <StateView Icon={CloudOffOutlined} title={t('Connect to the internet to use {name}', { name: info.name })}>
+        {t("Modules made outside the app open only while you're online. Your notes are still here.")}
       </StateView>
     );
   if (missingConsent(info).length) return <Consent id={id} info={info} onCancel={onCancel} />;
@@ -83,7 +84,7 @@ export function Consent({ id, info, onCancel, onDone }) {
       updateUser((u) => ({ ...u, modules: list }));
       onDone?.();
     } catch (e) {
-      toast(e.message || "Couldn't save that. Try again.");
+      toast(e.message || t("Couldn't save that. Try again."));
       setBusy(false);
     }
   };
@@ -91,11 +92,11 @@ export function Consent({ id, info, onCancel, onDone }) {
     <Box sx={{ height: '100%', overflowY: 'auto' }}>
       <StateView
         Icon={Icon}
-        title={again ? `${info.name} has been updated` : `Allow ${info.name}?`}
+        title={again ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
         actions={
           <>
             <Button color="inherit" onClick={onCancel} sx={{ borderRadius: 99, px: 2 }}>
-              Not now
+              {t('Not now')}
             </Button>
             <Button
               variant="contained"
@@ -106,12 +107,12 @@ export function Consent({ id, info, onCancel, onDone }) {
               sx={{ borderRadius: 99, px: 3 }}
               data-testid="module-allow"
             >
-              Allow
+              {t('Allow')}
             </Button>
           </>
         }
       >
-        {again ? 'The new version would also like to:' : `${info.name} was added by your admin. It would like to:`}
+        {again ? t('The new version would also like to:') : t('{name} was added by your admin. It would like to:', { name: info.name })}
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, textAlign: 'left', display: 'grid', gap: 1 }}>
           {missing.map((p, i) => {
             const PIcon = PERMISSION_ICONS[p.split(':')[0]] || ExtensionOutlined;
@@ -138,7 +139,7 @@ export function Consent({ id, info, onCancel, onDone }) {
                     {permissionShort(p)}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {permissionLong(p)}.
+                    {t('{text}.', { text: permissionLong(p) })}
                   </Typography>
                 </Box>
               </Box>
@@ -146,7 +147,7 @@ export function Consent({ id, info, onCancel, onDone }) {
           })}
         </Box>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-          It runs apart from the app and never sees your password. You can take this back in Settings › Features.
+          {t('It runs apart from the app and never sees your password. You can take this back in Settings › Features.')}
         </Typography>
       </StateView>
     </Box>
@@ -195,21 +196,21 @@ function ModuleFrame({ module, onReady, ...host }) {
             transition: transition('opacity', DUR.medium1, EASE.standard),
           }}
         >
-          <CircularProgress size={32} aria-label={`Opening ${info.name}`} />
+          <CircularProgress size={32} aria-label={t('Opening {name}', { name: info.name })} />
         </Box>
       )}
       {phase === 'failed' && (
         <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
           <StateView
             Icon={ErrorOutlineRounded}
-            title={`${info.name} didn't open`}
+            title={t("{name} didn't open", { name: info.name })}
             actions={
               <Button variant="contained" disableElevation onClick={retry} sx={{ borderRadius: 99, px: 3 }}>
-                Try again
+                {t('Try again')}
               </Button>
             }
           >
-            It may be having trouble, or the connection is slow.
+            {t('It may be having trouble, or the connection is slow.')}
           </StateView>
         </Box>
       )}

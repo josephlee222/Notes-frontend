@@ -1,25 +1,37 @@
 // Wording for AI app access (scopes, label limits) and how long ago something happened.
 import { dateOnly } from '../format';
+import { msg, t, tn } from '../i18n';
 
-export const SCOPE_LABEL = { 'notes:read': 'Read', 'notes:write': 'Edit', 'notes:trash': 'Trash', 'notes:share': 'Share' };
+export const SCOPE_TEXT = {
+  'notes:read': msg('Read your notes'),
+  'notes:write': msg('Create and edit notes'),
+  'notes:trash': msg('Move notes to the trash'),
+  'notes:share': msg('Share notes with people'),
+};
 
 export function ago(iso) {
-  if (!iso) return 'never';
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 90) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  if (s < 86400 * 30) return `${Math.round(s / 86400)} days ago`;
+  if (s < 90) return t('just now');
+  if (s < 3600) return t('{n} min ago', { n: Math.round(s / 60) });
+  if (s < 86400) return t('{n} h ago', { n: Math.round(s / 3600) });
+  if (s < 86400 * 30) return tn(Math.round(s / 86400), '{n} day ago', '{n} days ago');
   return dateOnly(iso);
 }
 
-const SCOPE_VERB = { 'notes:read': 'read', 'notes:write': 'edit', 'notes:trash': 'move to trash', 'notes:share': 'share' };
+export const usedText = (iso) => (iso ? t('used {when}', { when: ago(iso) }) : t('used never'));
 
-export function scopeSummary(scopes) {
-  const verbs = Object.keys(SCOPE_VERB).filter((s) => scopes.includes(s)).map((s) => SCOPE_VERB[s]);
-  if (!verbs.length) return '';
-  const list = verbs.length === 1 ? verbs[0] : `${verbs.slice(0, -1).join(', ')} and ${verbs[verbs.length - 1]}`;
-  return `Can ${list}`;
-}
+// By what is allowed besides reading, which always is.
+const CAN = {
+  '': msg('Can read'),
+  write: msg('Can read and edit'),
+  trash: msg('Can read and move to trash'),
+  share: msg('Can read and share'),
+  'write trash': msg('Can read, edit and move to trash'),
+  'write share': msg('Can read, edit and share'),
+  'trash share': msg('Can read, move to trash and share'),
+  'write trash share': msg('Can read, edit, move to trash and share'),
+};
 
-export const limitText = (limit) => (limit?.length ? `Only ${limit.map((l) => l.split('/').join(' › ')).join(', ')}` : 'All your notes');
+export const scopeSummary = (scopes) => t(CAN[['write', 'trash', 'share'].filter((s) => scopes.includes(`notes:${s}`)).join(' ')]);
+
+export const limitText = (limit) => (limit?.length ? t('Only {labels}', { labels: limit.map((l) => l.split('/').join(' › ')).join(', ') }) : t('All your notes'));

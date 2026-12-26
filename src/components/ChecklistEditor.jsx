@@ -8,6 +8,8 @@ import { CursorLayer } from './MarkdownField';
 import { flashSx } from './flashSx';
 import { chevronTransition } from '../motion';
 import { parseChecklist } from './checklist';
+import { t, tn } from '../i18n';
+import { isEnter } from '../keys';
 
 const serialize = (items) => items.map((i) => `${i.indent}- [${i.checked ? 'x' : ' '}] ${i.text}`).join('\n') + '\n';
 
@@ -100,8 +102,9 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   const update = (i, patch) => set(items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
 
   const onKeyDown = (i, e) => {
+    if (e.nativeEvent.isComposing) return; // Enter and the arrow keys are the input method's
     const el = e.target;
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (isEnter(e) && !e.shiftKey) {
       e.preventDefault();
       const before = items[i].text.slice(0, el.selectionStart);
       const after = items[i].text.slice(el.selectionEnd);
@@ -146,7 +149,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             checked={it.checked}
             disabled={readOnly}
             onChange={(e) => update(i, { checked: e.target.checked })}
-            slotProps={{ input: { 'aria-label': it.text || 'Empty item' } }}
+            slotProps={{ input: { 'aria-label': it.text || t('Empty item') } }}
           />
           <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
           {(cursors || [])
@@ -160,7 +163,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
                   value={it.text}
                   cursor={{ ...c, head: clamp(c.head), anchor: clamp(c.anchor) }}
                   pt="10px"
-                  text={{ fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' }}
+                  textSx={{ fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' }}
                 />
               );
             })}
@@ -170,7 +173,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             value={it.text}
             readOnly={readOnly}
             multiline
-            placeholder="List item"
+            placeholder={t('List item')}
             onChange={(e) => update(i, { text: e.target.value.replace(/\n/g, ' ') })}
             onKeyDown={(e) => onKeyDown(i, e)}
             onPaste={(e) => onPaste(i, e)}
@@ -180,7 +183,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
           {!readOnly && (
             <IconButton
               className="del"
-              aria-label={`Remove ${it.text || 'item'}`}
+              aria-label={it.text ? t('Remove {name}', { name: it.text }) : t('Remove item')}
               onClick={() => set(items.filter((_, k) => k !== i), items.length > 1 ? { i: Math.max(0, i - 1), at: 'end' } : null)}
               sx={{ visibility: { xs: 'visible', md: 'hidden' }, color: 'text.secondary' }}
             >
@@ -192,7 +195,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
   };
 
   return (
-    <Box role="list" aria-label="Checklist" sx={{ mx: -1.25 }}>
+    <Box role="list" aria-label={t('Checklist')} data-checklist="" sx={{ mx: -1.25 }}>
       {open.map(row)}
       {!readOnly && (
         <Button
@@ -201,7 +204,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
           onClick={() => set([...items, { indent: '', checked: false, text: '' }], { i: items.length, at: 0 })}
           sx={{ ml: 0.5, color: 'text.secondary', fontWeight: 500 }}
         >
-          List item
+          {t('List item')}
         </Button>
       )}
       {ticked.length > 0 && (
@@ -216,7 +219,7 @@ export default function ChecklistEditor({ content, onChange, readOnly, autoFocus
             sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 48, px: 1.5, borderRadius: '24px', color: 'text.secondary', typography: 'body2', fontWeight: 500 }}
           >
             <ExpandMore sx={{ transition: chevronTransition, transform: showTicked ? 'none' : 'rotate(-90deg)' }} />
-            {ticked.length} ticked item{ticked.length > 1 ? 's' : ''}
+            {tn(ticked.length, '{n} ticked item', '{n} ticked items')}
           </ButtonBase>
           <Collapse in={showTicked}>{ticked.map(row)}</Collapse>
         </>

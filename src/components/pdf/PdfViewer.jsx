@@ -8,6 +8,7 @@ import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import PdfPage from './PdfPage';
 import { loadPdf, pageRatios } from './pdfDoc';
 import usePinchZoom from './usePinchZoom';
+import { num, t } from '../../i18n';
 
 const MIN = 0.5;
 const MAX = 4;
@@ -97,11 +98,11 @@ export default function PdfViewer({ open, onClose, url, name }) {
       fullScreen={phone}
       fullWidth
       maxWidth="lg"
-      slotProps={{ paper: { sx: { height: phone ? '100%' : '90vh', overflow: 'hidden', bgcolor: (t) => (t.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4') } } }}
+      slotProps={{ paper: { sx: { height: phone ? '100%' : '90vh', overflow: 'hidden', bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4') } } }}
     >
       <AppBar position="static" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper', zIndex: 1 }}>
         <Toolbar>
-          <IconButton edge="start" aria-label="Close" onClick={onClose}>
+          <IconButton edge="start" aria-label={t('Close')} onClick={onClose}>
             <CloseRounded />
           </IconButton>
           <Box sx={{ ml: 1, flex: 1, minWidth: 0 }}>
@@ -110,17 +111,17 @@ export default function PdfViewer({ open, onClose, url, name }) {
             </Typography>
             {pdf && (
               <Typography variant="caption" color="text.secondary" aria-live="polite">
-                Page {page} of {pdf.numPages}
+                {t('Page {page} of {total}', { page: num(page), total: num(pdf.numPages) })}
               </Typography>
             )}
           </Box>
-          <Tooltip title="Open in browser">
-            <IconButton component="a" href={url} target="_blank" rel="noopener" aria-label="Open in browser">
+          <Tooltip title={t('Open in browser')}>
+            <IconButton component="a" href={url} target="_blank" rel="noopener" aria-label={t('Open in browser')}>
               <OpenInNewRounded />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Download">
-            <IconButton edge="end" component="a" href={`${url}?download=1`} aria-label="Download">
+          <Tooltip title={t('Download')}>
+            <IconButton edge="end" component="a" href={`${url}?download=1`} aria-label={t('Download')}>
               <FileDownloadOutlined />
             </IconButton>
           </Tooltip>
@@ -140,7 +141,7 @@ export default function PdfViewer({ open, onClose, url, name }) {
       >
         {err ? (
           <Typography color="text.secondary" sx={{ mt: 4, textAlign: 'center' }}>
-            Couldn&apos;t open this PDF{navigator.onLine ? '' : ' while offline'}.
+            {navigator.onLine ? t("Couldn't open this PDF.") : t("Couldn't open this PDF while offline.")}
           </Typography>
         ) : !ready ? (
           <Box sx={{ textAlign: 'center' }}>
@@ -164,22 +165,22 @@ export default function PdfViewer({ open, onClose, url, name }) {
       {ready && !err && (
         <Box
           role="group"
-          aria-label="Zoom"
+          aria-label={t('Zoom')}
           sx={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, py: 0.25, borderRadius: 99, bgcolor: 'background.paper', boxShadow: 4 }}
         >
-          <Tooltip title="Zoom out">
+          <Tooltip title={t('Zoom out')}>
             <span>
-              <IconButton size="small" aria-label="Zoom out" disabled={zoom <= MIN + 0.001} onClick={() => step(-1)}>
+              <IconButton size="small" aria-label={t('Zoom out')} disabled={zoom <= MIN + 0.001} onClick={() => step(-1)}>
                 <RemoveRounded />
               </IconButton>
             </span>
           </Tooltip>
-          <ButtonBase onClick={() => zoomTo(1)} aria-label="Reset zoom" sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <ButtonBase onClick={() => zoomTo(1)} aria-label={t('Reset zoom')} sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(zoom * 100)}%
           </ButtonBase>
-          <Tooltip title="Zoom in">
+          <Tooltip title={t('Zoom in')}>
             <span>
-              <IconButton size="small" aria-label="Zoom in" disabled={zoom >= MAX - 0.001} onClick={() => step(1)}>
+              <IconButton size="small" aria-label={t('Zoom in')} disabled={zoom >= MAX - 0.001} onClick={() => step(1)}>
                 <AddRounded />
               </IconButton>
             </span>
