@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { add, dateOf, enter, join, moveBy, moveIn, moveOut, outline, paste, pasted, place, putBack, read, remove, setDate, setText, settle, shown, starts, tick, write } from './model';
+import { add, dateBeside, dateOf, enter, join, moveBy, moveIn, moveOut, outline, paste, pasted, place, putBack, read, remove, setDate, setText, settle, shown, starts, tick, write } from './model';
 import { isChecklist } from '../checklist';
 
 const md = (...lines) => lines.join('\n');
@@ -31,7 +31,7 @@ describe('reading and writing', () => {
   it('takes only a date at the end out of the text', () => {
     const [a, b, c] = read('- [ ] Eggs 📅 2026-12-26\n- [ ] on 📅 2026-12-26 buy eggs\n- [ ] 📅 2026-12-27').items;
     expect([a.text, dateOf(a)]).toEqual(['Eggs', '2026-12-26']);
-    expect([b.text, dateOf(b)]).toEqual(['on 📅 2026-12-26 buy eggs', null]);
+    expect([b.text, dateBeside(b)]).toEqual(['on 📅 2026-12-26 buy eggs', null]);
     expect([c.text, dateOf(c)]).toEqual(['', '2026-12-27']);
   });
 
@@ -254,6 +254,19 @@ describe('dates', () => {
     expect(write(setText(setDate(list, b, '2026-12-31'), b, 'x'))).toBe('- [ ] milk\n- [ ] x 📅 2026-12-31\n- [ ] eggs due:2026-12-24');
     expect(write(setDate(list, c, null))).toBe('- [ ] milk\n- [ ]\n- [ ] eggs');
   });
+  it('are the ones the Tasks page shows, also when they stand in the words', () => {
+    const list = read('- [ ] pay 📅 2026-01-02 for it\n- [ ] a 📅 2026-01-02 📅 2026-02-02\n- [ ] b 📅 2026-03-03');
+    const [a, b, c] = list.items.map((i) => i.key);
+    expect(list.items.map(dateOf)).toEqual(['2026-01-02', '2026-01-02', '2026-03-03']);
+    expect(list.items.map(dateBeside)).toEqual([null, null, '2026-03-03']);
+    expect(write(setDate(list, a, '2026-12-31'))).toContain('- [ ] pay 📅 2026-12-31 for it\n');
+    expect(write(setDate(list, a, null))).toContain('- [ ] pay for it\n');
+    expect(write(setDate(list, b, '2026-12-31'))).toContain('- [ ] a 📅 2026-12-31 📅 2026-02-02\n');
+    // One typed before the date beside the words is the one that counts from now on.
+    const typed = settle(setText(list, c, 'b 📅 2026-04-04'), c);
+    expect(write(typed)).toMatch(/- \[ ] b 📅 2026-04-04 📅 2026-03-03$/);
+    expect([dateOf(typed.items[2]), dateBeside(typed.items[2])]).toEqual(['2026-04-04', null]);
+  });
 });
 
 describe('pasting', () => {
@@ -269,6 +282,8 @@ describe('pasting', () => {
     const [text] = into('- [ ] ', '', 0, 0, 'one\r\n1. two\r\n• three\r\n2) four\r\n☑ five\r\n- [x] six\r\n* [ ] seven\r\n');
     expect(text).toBe(md('- [ ] one', '- [ ] two', '- [ ] three', '- [ ] four', '- [x] five', '- [x] six', '- [ ] seven'));
     expect(isChecklist(text)).toBe(true);
+    expect(isChecklist('- [x](https://example.com)')).toBe(false); // a link
+    expect(isChecklist('- [ ]\n- [x]')).toBe(true);
     expect(isChecklist(into('- [ ] ', '', 0, 0, 'a\u2028b\rc')[0])).toBe(true);
   });
 

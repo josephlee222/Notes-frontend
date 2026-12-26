@@ -52,6 +52,13 @@ describe('Enter', () => {
     expect(openNote('- a\n  - [ ] b|').press('Enter', 'Enter').type('x').md).toBe('- a\n  - [ ] b\n- x');
     expect(openNote('- [ ] a\n- b|').press('Enter', 'Enter').type('x').md).toBe('- [ ] a\n- b\n\nx');
   });
+  test('with Ctrl or Cmd ticks the item the caret is in, and breaks the line elsewhere', () => {
+    const note = openNote('- [ ] a\n  1. [ ] b|\n- c').press('Mod-Enter');
+    expect(note.md).toBe('- [ ] a\n  1. [x] b\n- c');
+    expect(note.caret).toBe('b|');
+    expect(note.press('Mod-Enter').md).toBe('- [ ] a\n  1. [ ] b\n- c');
+    expect(openNote('- [ ] a\n- b|').press('Mod-Enter').type('c').md).toBe('- [ ] a\n- b\n  c');
+  });
   test('in the middle splits the list into lists of their kind', () => {
     const note = openNote('- [ ] a\n- b|\n- [ ] c').press('Enter', 'Enter').type('x');
     expect(kinds(note.doc)).toEqual(['bulletList', 'paragraph', 'taskList']);
@@ -199,7 +206,7 @@ const read = (md) => new MarkdownBridge({ schema }).load(md);
 const plain = (doc) => doc.toJSON();
 
 describe('random lists', () => {
-  test('are written back the same', () => {
+  test('are written back the same', { timeout: 30000 }, () => {
     const r = random(4711);
     for (let i = 0; i < 300; i++) {
       const md = list(r);

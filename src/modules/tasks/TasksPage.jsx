@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Box,
   ButtonBase,
@@ -44,6 +45,7 @@ import { pickDate } from '../../components/pickDate';
 import { hasLabel, labelKey } from '../../notes';
 import { flatten, HIDDEN, setLabelList, useLabelList, useLabelTree } from '../../labels';
 import Page from '../../components/Page';
+import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
 
@@ -150,8 +152,8 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
       <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
         <MenuItem
           onClick={() => {
-            setMenu(null);
-            pickDate(task.due, (d) => onDue(task, d));
+            flushSync(() => setMenu(null)); // (closing gives the focus back to the button, which would end the picking)
+            pickDate(task.due, (d) => onDue(task, d), menu);
           }}
         >
           <ListItemIcon>
@@ -211,6 +213,7 @@ export default function Tasks() {
   const [leaving, setLeaving] = useState({});
   const inputRef = useRef(null);
   const rows = useRef(null);
+  const rowFocus = useRowFocus(rows);
   const [renaming, setRenaming] = useState(null); // { task, value }
   const [filterEl, setFilterEl] = useState(null);
   const hidden = useLabelList(HIDDEN);
@@ -324,7 +327,7 @@ export default function Tasks() {
           </MenuItem>
         ))}
       </Menu>
-      <Box ref={rows} sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
+      <Box ref={rows} {...rowFocus} sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Flip box={rows} on={visible.map((g) => g.items.map(rowKey).join()).join('|')} />
         <Paper
           elevation={0}

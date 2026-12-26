@@ -39,9 +39,10 @@ describe('history of a checklist', () => {
     const was = read('- [ ] a\n  - [ ] a1\n- [ ] b');
     const { list } = remove(was, was.items[0].key);
     const caret = { key: was.items[1].key, start: 1, end: 1 };
-    h.add(was, list, undefined, caret);
+    const then = { key: was.items[2].key, start: 0, end: 0 };
+    h.add(was, list, undefined, caret, then);
     expect(h.go(list)).toEqual({ list: was, caret });
-    expect(h.go(was, true)).toEqual({ list, caret: undefined });
+    expect(h.go(was, true)).toEqual({ list, caret: then });
   });
 
   it('leaves alone what came from elsewhere since', () => {

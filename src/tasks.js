@@ -1,7 +1,7 @@
 // Tasks: every checklist item ("- [ ] ...") in every note, gathered into one list.
 // A due date is written in the item itself as "📅 2026-12-12" (also read: "due:2026-12-12"), so it
 // travels with the note, works offline and reads fine in any Markdown app.
-import { parseDue } from './due';
+import { parseDue, putDue } from './due';
 import { LANGUAGES, language } from './i18n';
 import { isLocked } from './lockedText';
 import { createNote, updateNote } from './notes';
@@ -9,17 +9,22 @@ import { createNote, updateNote } from './notes';
 export { dayOffset, dueLabel, parseDue, todayKey } from './due';
 export { inlinePlain as plainText } from './markdown/plain'; // a task's text without Markdown marks
 
-const TASK = /^(\s*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
+// An item may stand in a quote ("> - [ ] ..."), as in the editor. The server has the same rules (Notes-backend app/tasks.py).
+const TASK = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])\s+\[( |x|X)\](\s+|$)(.*)$/;
+const FENCE = /^\s*(?:>\s*)*(```|~~~)/;
 
 // [{ line, raw, indent, done, text, due }] for one note's content.
 export function tasksIn(content) {
   const out = [];
   const stack = []; // open parent tasks: { indent, line, text }
   let fence = false;
+  let quote = false;
   (content || '').split('\n').forEach((raw, line) => {
-    if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
+    if (FENCE.test(raw)) fence = !fence;
     if (fence) return;
-    const m = TASK.exec(raw);
+    if (quote !== raw.startsWith('>')) stack.length = 0; // a quote starts or ends
+    quote = raw.startsWith('>');
+    const m = TASK.exec(raw.trimEnd()); // (a file from Windows has a \r at the end of its lines)
     if (!m) {
       if (raw.trim() && !/^\s/.test(raw)) stack.length = 0; // a heading or paragraph ends the list
       return;
@@ -61,7 +66,8 @@ function editLine(task, fn) {
     const lines = (n.content || '').split('\n');
     const i = locate(lines, task);
     if (i < 0) return null;
-    lines[i] = fn(lines[i]);
+    const end = lines[i].endsWith('\r') ? '\r' : '';
+    lines[i] = fn(lines[i].slice(0, lines[i].length - end.length)) + end;
     return { content: lines.join('\n') };
   });
 }
@@ -73,9 +79,7 @@ export function setDone(task, done) {
 export function setDue(task, due) {
   return editLine(task, (l) => {
     const m = TASK.exec(l);
-    if (!m) return l;
-    const { text } = parseDue(m[5]);
-    return `${m[1]}${m[2]} [${m[3]}] ${text}${due ? ` 📅 ${due}` : ''}`;
+    return m ? `${m[1]}${m[2]} [${m[3]}] ${putDue(m[5], due)}` : l;
   });
 }
 
@@ -83,8 +87,9 @@ export function renameTask(task, text) {
   return editLine(task, (l) => {
     const m = TASK.exec(l);
     if (!m) return l;
-    const { due } = parseDue(m[5]);
-    return `${m[1]}${m[2]} [${m[3]}] ${text.replace(/\n/g, ' ').trim()}${due ? ` 📅 ${due}` : ''}`;
+    const name = text.replace(/\n/g, ' ').trim();
+    const due = parseDue(name).due ? null : parseDue(m[5]).due; // (a date in the new name is the new date)
+    return `${m[1]}${m[2]} [${m[3]}] ${name}${due ? ` 📅 ${due}` : ''}`;
   });
 }
 
