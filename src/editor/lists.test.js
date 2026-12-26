@@ -256,6 +256,18 @@ describe('lists and what is around them', () => {
     reads(under);
     expect(under.type('tea').md).toBe('Buy:\n- tea\n- eggs');
   });
+  test.each(['```\n  x\n  ```', '> x', '- x', '1. x', '| x |\n  | --- |'])('an item whose own line is emptied keeps what is under it: %j', (part) => {
+    for (const spread of ['\n', '\n\n']) {
+      const note = openNote(`- m|${spread}  ${part}${spread}- b`).press('Backspace');
+      expect(kinds(note.doc)).toEqual(['bulletList']);
+      reads(note);
+    }
+  });
+  test('a rule in an empty box is no heading', () => {
+    const note = openNote('- [ ] |x').type('---');
+    expect(kinds(note.doc)).toEqual(['taskList']);
+    reads(note.press('Delete'));
+  });
   test('a sign typed on the second line of a box stays text', () => {
     const note = openNote('- [ ] a|').press('Shift-Enter').type('- b');
     expect(note.md).toBe('- [ ] a\n  \\- b');

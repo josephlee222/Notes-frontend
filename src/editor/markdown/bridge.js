@@ -194,10 +194,11 @@ export class MarkdownBridge {
   }
 
   // Two lists with only blank lines between them would be read as one, unless their signs differ (- and *, 1. and 1)).
-  // And a block that starts with spaces would be a part of a list that comes to stand above it. Such a block is written
-  // in another way, but only for as long as it has to: `kept` is the block as it was.
+  // And a block that starts with spaces would be a part of a list that comes to stand above it, and all that comes to
+  // stand under code without an end a part of the code. Such a block is written in another way, but only for as long as
+  // it has to: `kept` is the block as it was.
   apart(entries) {
-    const next = entries.map(() => null); // the block below each one, for a raw list: that one can't be written otherwise
+    const next = entries.map(() => null); // the block below each one
     entries.reduceRight((below, e, i) => ((next[i] = below), e.src === '' ? below : e), null);
     let last = null;
     return entries.map((now, i) => {
@@ -205,10 +206,11 @@ export class MarkdownBridge {
       const e = now.kept || now;
       const [above, sign] = [listSign(last), listSign(e)];
       const isList = LISTS.has(e.node.type.name);
-      const taken = [above, next[i]?.node.type.name === 'rawBlock' && listSign(next[i])];
+      const taken = [above, next[i]?.node.type.name === 'rawBlock' && listSign(next[i])]; // (a raw one can't have another sign)
       let node = null;
       if (isList && taken.includes(sign)) node = e.node.type.create({ ...e.node.attrs, bullet: SIGNS.find((s) => s.includes(sign)).find((s) => !taken.includes(s)) }, e.node.content);
       else if (above && (last.fresh || last.pair !== pairName(last, e)) && isUnder(last.src, e.src)) node = e.node;
+      else if (next[i] && isOpen(e)) node = e.node;
       if (!node) return (last = e);
       const { own } = this.write(node);
       return (last = now.src === own ? now : { ...e, src: own, own, fresh: true, kept: e });
@@ -465,6 +467,12 @@ const SIGNS = [['-', '*', '+'], ['.', ')']];
 const listSign = (e) => (LISTS.has(e?.node.type.name) || e?.node.type.name === 'rawBlock' ? /^\s*(?:\d+([.)])|([-*+]))(?=\s|$)/.exec(e.src)?.slice(1).find(Boolean) : null);
 // Whether `src`, under a list, starts so far to the right that it is a part of its last item.
 const isUnder = (list, src) => widthOf(/^[ \t]*/.exec(src)[0]) >= widthOf(/^\s*\S+/.exec(list)[0]) + 1;
+// Code or maths without an end, which goes on to the end of the note.
+function isOpen({ node, src }) {
+  const sign = /^(?:code|math)Block$/.test(node.type.name) && /^ {0,3}(`{3,}|~{3,}|\${2,})/.exec(src)?.[1];
+  const end = src.slice(src.lastIndexOf('\n')).trim();
+  return !!sign && !(src.includes('\n') && end.startsWith(sign) && !end.replaceAll(sign[0], ''));
+}
 const widthOf = (s) => s.replace(/\t/g, '    ').length;
 function tightOk(a, b) {
   const x = a.type.name;

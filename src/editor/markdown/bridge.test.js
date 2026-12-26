@@ -52,6 +52,16 @@ describe('untouched notes come back byte for byte', () => {
     expect(b.toMarkdown(doc)).toBe(md);
     expect(b.toMarkdown(doc.replace(doc.content.size - 1, doc.content.size - 1, new Slice(Fragment.from(b.schema.text('!')), 0, 0)))).toBe(`${md}!`);
   });
+  test('one with other line ends in it (\\r), as broken copies have', () => {
+    for (const md of ['Intro\r\r\n\r\r\n- one\r\r\n- two', 'a\r- b\r\nlazy\r- c', '- a\rlazy\n- b\r\nc']) {
+      const b = new MarkdownBridge();
+      const doc = b.load(md);
+      expect(b.toMarkdown(doc)).toBe(md);
+      const { pos } = textPositions(doc)[0];
+      const typed = b.toMarkdown(doc.replace(pos, pos, new Slice(Fragment.from(b.schema.text('!')), 0, 0)));
+      expect(typed.replace('!', '').replace(/[\r\n]+/g, ' ').trim()).toBe(md.replace(/[\r\n]+/g, ' ').trim());
+    }
+  });
   test('CommonMark spec examples', () => {
     const bad = spec.tests.filter((t) => {
       const b = new MarkdownBridge();
@@ -92,6 +102,23 @@ describe('line breaks typed in the editor', () => {
     const para = s.nodes.paragraph.create(null, parts.map((p) => (p === 'br' ? s.nodes.hardBreak.create() : s.text(p))));
     const md = b.serializeBlock(para);
     expect(new MarkdownBridge().load(md).child(0).eq(para)).toBe(true);
+  });
+});
+
+describe('what is written under code or maths without an end', () => {
+  test.each([
+    ['```js\nlet a;', '```js\nlet a;\n```'],
+    ['~~~\n\n~', '```\n\n~\n```'],
+    ['$$\nx^2', '$$\nx^2\n$$'],
+  ])('%j gets one, and only then', (open, closed) => {
+    const b = new MarkdownBridge();
+    const md = `One\n\n${open}`;
+    const doc = b.load(md);
+    expect(b.toMarkdown(doc.replace(4, 4, new Slice(Fragment.from(b.schema.text('!')), 0, 0)))).toBe(`One!\n\n${open}`);
+    const more = doc.copy(doc.content.addToEnd(b.schema.nodes.paragraph.create(null, b.schema.text('below'))));
+    expect(b.toMarkdown(more)).toBe(`One\n\n${closed}\n\nbelow`);
+    expect(new MarkdownBridge().load(b.md).eq(more)).toBe(true);
+    expect(b.toMarkdown(doc)).toBe(md);
   });
 });
 

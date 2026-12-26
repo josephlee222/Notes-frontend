@@ -84,8 +84,15 @@ export function makeSerializer(features) {
     for (const [k, fn] of Object.entries(f.markToMdast || {})) markMap[k] ||= fn;
     Object.assign(handlers, f.handlers || {});
   }
-  // A sign alone right under a line of text is no list item: "a" over "-" is a heading. So a line goes in between.
-  const join = [(above, below) => (above.type === 'paragraph' && below.type === 'list' && startsEmpty(below) ? 1 : undefined)];
+  // How many blank lines go between two parts of an item or a quote.
+  const join = [
+    (above, below) => {
+      if (above.type !== 'paragraph') return undefined;
+      if (!above.children.length && !above.box) return 0; // what an item with an empty line of its own holds is right under its sign
+      // A sign alone under a line of text is no list item: "a" over "-" is a heading.
+      return below.type === 'list' && startsEmpty(below) ? 1 : undefined;
+    },
+  ];
   const options = { ...STYLE, handlers, join, extensions: [GFM, mathToMarkdown()] };
   let refs = false; // whether [something] in a text could be a link to an address written elsewhere in the note
 
