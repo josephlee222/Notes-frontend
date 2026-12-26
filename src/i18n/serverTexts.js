@@ -52,6 +52,8 @@ export const SERVER_TEXTS = [
   msg('Comments are limited to {n} characters', 'server'),
   msg('This note has too many comments', 'server'),
   msg('Note is too long', 'server'),
+  msg('This note was locked or changed on another device', 'server'),
+  msg('Some notes are still locked. Sync this device and try again', 'server'),
   msg('Live editing is off for locked or deleted notes', 'server'),
   msg('Live editing is turned off for this note', 'server'),
   // Public notebooks and templates (app/social.py, app/marketplace.py)

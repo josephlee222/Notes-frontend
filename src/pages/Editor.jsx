@@ -64,7 +64,8 @@ import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
-import { encryptNote, getDek, hasPin, lockKind } from '../lock';
+import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
+import { lockNote, unlockNote } from '../lockedNotes';
 import { useAuth } from '../AuthContext';
 import { moduleManifest, moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
@@ -187,7 +188,7 @@ export default function Editor() {
     nav(`/note/${copy}${pane ? location.search : ''}`, { replace: true });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
-  const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, setDecrypted, latest, liveRef, flush, change, put } = doc;
+  const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, latest, liveRef, flush, change, put } = doc;
   const [mdStyling] = usePref('mdStyling');
   // Rich text (the default) or Markdown (Settings › Editor); the note menu switches one note to the other.
   const [editorPref] = usePref('editor');
@@ -255,6 +256,7 @@ export default function Editor() {
   };
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lockWarning, setLockWarning] = useState(null);
+  const closeLockWarning = () => setLockWarning((w) => ({ ...w, open: false }));
   const lockConfirmed = useRef(false);
   const [menuEl, setMenuEl] = useState(null);
   // What custom modules add to the menu, as it was when the menu opened: nothing moves under the pointer
@@ -411,7 +413,7 @@ export default function Editor() {
   useEffect(() => {
     if (!fromAi.current || !note) return;
     fromAi.current = false;
-    const canUndo = !readOnly && !note.locked;
+    const canUndo = !readOnly;
     toast(t('Opened from your AI app'), canUndo ? { label: t('History'), onClick: () => setDialog('history') } : undefined);
     window.history.replaceState(window.history.state, '', loc.pathname); // the router needn't re-render for this
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -437,14 +439,15 @@ export default function Editor() {
     const confirmedLock = lockConfirmed.current;
     if (!note.locked) {
       // Locking ends sharing (the server removes everyone and the link), so say who loses access first.
-      if (!confirmedLock && (note.share_id || note.collaborator_count > 0)) {
+      const sharing = !!note.share_id || note.collaborator_count > 0;
+      if (!confirmedLock && (sharing || note.comment_count > 0)) {
         let names = [];
         try {
-          names = ((await Api.collaborators(id)).collaborators || []).map((c) => c.display_name || c.username);
+          if (sharing) names = ((await Api.collaborators(id)).collaborators || []).map((c) => c.display_name || c.username);
         } catch {
           /* offline: warn without names */
         }
-        setLockWarning({ names, link: !!note.share_id, count: note.collaborator_count || names.length });
+        setLockWarning({ open: true, sharing, names, link: !!note.share_id, count: note.collaborator_count || names.length, comments: note.comment_count > 0 });
         return;
       }
       // The sharing warning comes first, so nobody sets up a PIN for a lock they then cancel.
@@ -456,18 +459,18 @@ export default function Editor() {
         setDialog('unlock-to-lock');
         return;
       }
-      await flush();
-      const encrypted = await encryptNote({ title: latest.current.title, content: latest.current.content });
-      await saveMeta({ locked: true, encrypted, title: '', content: '', ...(confirmedLock ? { share_id: null, collaborator_count: 0 } : {}) });
-      setDecrypted(true);
-      Object.assign(latest.current, { loaded: true, saved: true });
-      lockConfirmed.current = false;
-      toast(t('Note locked and encrypted'));
-    } else {
-      await flush();
-      await saveMeta({ locked: false, encrypted: null, title: latest.current.title, content: latest.current.content });
-      toast(t('Lock removed'));
     }
+    // (The page goes over to the locked or unlocked note as it hears of the change: useNoteDoc's takeIn.)
+    await flush();
+    try {
+      if (note.locked) await unlockNote(id);
+      else await lockNote(id, confirmedLock ? { share_id: null, collaborator_count: 0 } : undefined);
+    } catch {
+      toast(note.locked ? t("Couldn't remove the lock. Try again.") : t("Couldn't lock this note. Try again."));
+      return;
+    }
+    lockConfirmed.current = false;
+    toast(note.locked ? t('Lock removed') : t('Note locked and encrypted'));
   };
 
   const applyTemplate = async (t) => {
@@ -686,8 +689,10 @@ export default function Editor() {
       flush().then(closeNote);
     } else if (mod && k === 's') {
       e.preventDefault();
-      flush().then(() => sync());
-      toast(t('Saved'));
+      flush().then(() => {
+        if (latest.current.saved) toast(t('Saved'));
+        sync();
+      });
     } else if (mod && k === 'e' && !readOnly) {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
@@ -798,18 +803,21 @@ export default function Editor() {
       </Page>
     );
 
-  if (note.locked && (!unlocked || !decrypted))
+  if (note.locked && (!unlocked || !decrypted)) {
+    // Locked on another device with a PIN that was changed or removed since.
+    const old = doc.noKey ? unlocked : !hasPin(user) && hasOldPin(user);
     return (
       <Page header={<TopBar title="" back onBack={closeNote} />}>
-        {unlocked ? (
+        {unlocked && !old ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <CircularProgress />
           </Box>
         ) : (
-          <LockGate onUnlock={() => setUnlocked(true)} />
+          <LockGate key={old ? 'old' : 'now'} old={old} onUnlock={old ? doc.open : () => setUnlocked(true)} />
         )}
       </Page>
     );
+  }
 
   const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
@@ -1035,13 +1043,13 @@ export default function Editor() {
               ['labels', t('Labels'), <LabelOutlined key="i" />],
               remindersOn && ['reminder', note.reminder_at ? t('Edit reminder') : t('Remind me'), <AlarmOutlined key="i" />],
               graphOn && !note.locked && ['graph', t('Show in graph'), <HubOutlined key="i" />],
-              templatesOn && !note.is_template && ['template', t('Save as template'), <DashboardCustomizeOutlined key="i" />],
+              templatesOn && !note.is_template && !note.locked && ['template', t('Save as template'), <DashboardCustomizeOutlined key="i" />],
             ],
             [!note.locked && ['people', t('Share'), <ShareOutlined key="i" />]],
             menuModules.map((m) => [m.key, m.label, <CustomIcon key="i" info={m.info} fallback={ExtensionOutlined} />, m]),
             [!readOnly && !tooBig && !checklistMode && ['source', rich ? t('Edit Markdown source') : t('Rich text editing'), rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
             [
-              !readOnly && !note.locked && ['history', t('Version history'), <HistoryOutlined key="i" />],
+              !readOnly && ['history', t('Version history'), <HistoryOutlined key="i" />],
               isOwner && (lockOn || note.locked) && ['lock', note.locked ? t('Remove lock') : t('Lock note'), note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
             ],
             [
@@ -1365,6 +1373,7 @@ export default function Editor() {
           setDialog(null);
           setTimeout(() => toggleLock(true), 0);
         }}
+        onExists={() => setDialog('unlock-to-lock')}
       />
       </MountOnOpen>
       <MountOnOpen open={!!tableEdit}>
@@ -1380,21 +1389,25 @@ export default function Editor() {
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />
       </MountOnOpen>
 
-      <Dialog open={!!lockWarning} onClose={() => setLockWarning(null)} maxWidth="xs">
-        <DialogTitle>{t('Lock this shared note?')}</DialogTitle>
+      <Dialog open={!!lockWarning?.open} onClose={closeLockWarning} maxWidth="xs">
+        <DialogTitle>{lockWarning?.sharing ? t('Lock this shared note?') : t('Lock this note?')}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {sentences(lockWarning && lockEnds(lockWarning), t('Only you will be able to open it, and its version history is cleared.'))}
+            {sentences(
+              lockWarning?.sharing && lockEnds(lockWarning),
+              t('Only you will be able to open it, and its version history is cleared.'),
+              lockWarning?.comments && t("Its comments aren't encrypted."),
+            )}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setLockWarning(null)} color="inherit">
+          <Button onClick={closeLockWarning} color="inherit">
             {t('Cancel')}
           </Button>
           <Button
             variant="contained"
             onClick={() => {
-              setLockWarning(null);
+              closeLockWarning();
               lockConfirmed.current = true;
               toggleLock();
             }}

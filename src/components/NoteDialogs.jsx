@@ -31,6 +31,7 @@ import { Api } from '../api';
 import Markdown from './Markdown';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
+import { readText, textOf } from '../lockedText';
 import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
 import { ancestorsOf, buildLabelTree, colorOf, flatten, LABEL_COLORS, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
@@ -415,6 +416,12 @@ function LinkPanel({ note, onShareId }) {
   );
 }
 
+// Versions of a locked note are encrypted like the note. (One locked with an earlier PIN may not open here.)
+async function readable(versions) {
+  const texts = await Promise.all(versions.map(readText));
+  return versions.flatMap((v, i) => (texts[i] ? [{ ...v, ...textOf(texts[i]) }] : []));
+}
+
 export function HistoryDialog({ open, note, onClose, onRestore }) {
   const fullScreen = useMediaQuery('(max-width:600px)');
   const [sel, setSel] = useState(null);
@@ -424,7 +431,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
     () =>
       sync()
         .then(() => Api.versions(note.id))
-        .then((r) => r.versions || []),
+        .then((r) => readable(r.versions || [])),
     [note?.id],
     { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) },
   );

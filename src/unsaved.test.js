@@ -12,6 +12,7 @@ vi.mock('./notes', () => ({
   },
 }));
 let user = 1;
+vi.mock('./lock', () => ({ getDek: () => null }));
 vi.mock('./session', () => ({ DRAFT_PREFIX: 'notes.draft.', currentAccount: () => user }));
 
 const stored = {};

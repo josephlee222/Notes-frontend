@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Api } from '../../api';
 import { getNote, putNote } from '../../db';
-import { decryptNote, encryptNote, getDek, isUnlocked, onLockChange } from '../../lock';
+import { encryptNote, getDek, isUnlocked, onLockChange, onLocking } from '../../lock';
+import { openNote } from '../../lockedNotes';
+import { isLocked, keepUnsent, readText, sameText, textOf } from '../../lockedText';
 import { liveCovers } from '../../live';
 import { mergeNote } from '../../merge';
-import { migrateLockedNotes, purgeNote, restoreNote, updateNote } from '../../notes';
+import { purgeNote, restoreNote, updateNote } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';
 import { dropDraft, onSaveNow, restoreDrafts, writeDraft } from '../../unsaved';
 import { uploadsInto } from '../../uploads/queue';
@@ -20,19 +22,23 @@ import { isBlank, remember } from './blank';
 //
 // `latest` holds the text as typed (ahead of React state while the rich editor runs lazily) plus
 // bookkeeping: loaded (text is the note's, safe to save), saved, deleted, writing (saves under way), and `seen`:
-// the text this editor and the stored note last had in common. The stored note can change under an open editor (a
-// sync brings another device's text, another tab saves); it differs from `seen` then, and that change is brought
-// into the editor (takeIn), or first merged with what was typed here in the meantime (flush).
+// the text this editor and the stored note last had in common (`sealed`: how that was stored, for a locked note). The
+// stored note can change under an open editor (a sync brings another device's text, another tab saves); it differs
+// from `seen` then, and that change is brought into the editor (takeIn), or first merged with what was typed here in
+// the meantime (flush). It can also be locked or unlocked there: the stored note says how text is kept, not what this
+// page last showed.
 // `liveRef.current`, when set by the live session, hears every local edit. `showRef.current`, set by the page,
 // puts a text in the open editor (see useShowText).
-const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
-const sameText = (a, b) => a.title === b.title && a.content === b.content;
 // All there is to a note but its text and what sync keeps with it, to see if the page has to change.
-const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'sent_hashes', 'updated_at', 'dirty']);
+const TEXT = new Set(['title', 'content', 'encrypted', 'base_title', 'base_content', 'base_encrypted', 'sent_hashes', 'updated_at', 'dirty']);
 const aside = (n) => JSON.stringify(n, (k, v) => (TEXT.has(k) ? undefined : v));
 const PAUSE = 500;
 const MAX_WAIT = 2000;
 const RETRY = 4000;
+// Why typed text wasn't stored in the note as it was read a moment ago (see storeText).
+const LOST = 'lost'; // it can't be written in any more
+const MOVED = 'moved'; // locked, unlocked or changed in between: look again
+const NO_KEY = 'no key'; // it waits until the note is unlocked
 
 const owns = (n) => !n.permission || n.permission === 'owner';
 // Whether this person can still write in the stored note. In Trash, its owner can; anyone else has lost it.
@@ -49,6 +55,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   const [content, setContent] = useState(initial?.content || '');
   const [unlocked, setUnlocked] = useState(isUnlocked());
   const [decrypted, setDecrypted] = useState(false);
+  const [noKey, setNoKey] = useState(false); // locked with an earlier PIN than the one just entered
   const latest = useRef(
     initial
       ? { ...textOf(initial), seen: textOf(initial), loaded: !initial.locked, deleted: false, saved: true }
@@ -56,6 +63,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   );
   const saveTimer = useRef(null);
   const contentTimer = useRef(null);
+  const flushRef = useRef(null); // flush, for takeIn above it
   const noteRef = useLatest(note);
   const liveRef = useRef(null);
   const [unsaved, setUnsaved] = useState(false); // this device's storage refused the text
@@ -98,12 +106,8 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       setMissing(false);
       setNote(n);
       if (n.locked) {
-        // Content shows only after unlocking (and decrypting, for encrypted notes).
-        latest.current = { ...latest.current, loaded: false };
-        if (!n.encrypted) {
-          setTitle(n.title || '');
-          setContent(n.content || '');
-        }
+        // Content shows only after unlocking and decrypting.
+        if (!latest.current.sealed) latest.current = { title: '', content: '', loaded: false, deleted: false };
         return;
       }
       if (latest.current.loaded && !latest.current.saved) return; // user already typing; keep their text
@@ -127,32 +131,34 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     return () => window.removeEventListener('online', retry);
   }, [missing]);
 
-  // Unlocked: decrypt (or, for notes locked before encryption existed, encrypt them now).
+  // Opens a locked note, if a key for it is here. Resolves to whether it did.
+  const open = useCallback(
+    () =>
+      openNote(id).then(
+        (got) => {
+          if (got && !latest.current.loaded) {
+            setTitle(got.text.title);
+            setContent(got.text.content);
+            latest.current = { ...got.text, seen: got.text, sealed: got.note.encrypted, loaded: true, deleted: false, saved: true };
+            remember(latest.current);
+            setNote(got.note);
+          }
+          if (got) {
+            setDecrypted(true);
+            setNoKey(false);
+          }
+          return !!got;
+        },
+        () => {
+          setNoKey(!!getDek());
+          return false;
+        },
+      ),
+    [id],
+  );
   useEffect(() => {
-    if (!note?.locked || !unlocked || decrypted) return;
-    let alive = true;
-    (async () => {
-      let plain = { title: note.title || '', content: note.content || '' };
-      if (note.encrypted) {
-        try {
-          plain = await decryptNote(note.encrypted);
-        } catch {
-          toast(t("Couldn't decrypt this note"));
-          return;
-        }
-      }
-      if (!alive) return;
-      setTitle(plain.title || '');
-      setContent(plain.content || '');
-      latest.current = { ...textOf(plain), seen: textOf(plain), loaded: true, deleted: false, saved: !!note.encrypted };
-      remember(latest.current);
-      setDecrypted(true);
-      if (!note.encrypted) migrateLockedNotes();
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [note, unlocked, decrypted, toast]);
+    if (note?.locked && !decrypted) open();
+  }, [note?.locked, unlocked, decrypted, open]);
 
   // Shows a text that wasn't typed here: a restored version, a template, a table from its dialog, another
   // device's changes. It doesn't save by itself; put() does both.
@@ -180,8 +186,9 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     if (l.leaving) return;
     l.leaving = true;
     clearTimeout(saveTimer.current);
-    if (noteRef.current?.locked || isBlank(l)) {
-      l.deleted = true; // a locked note is this person's own: they deleted it for good on another device
+    const locked = !!noteRef.current?.locked;
+    if (isBlank(l) || (locked && !getDek())) {
+      l.deleted = true;
       setMissing('gone');
       return;
     }
@@ -189,7 +196,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     let copy;
     do {
       text = textOf(l);
-      copy = await keepCopy({ id }, text);
+      copy = await keepCopy({ id }, locked ? { encrypted: await encryptNote(text) } : text);
     } while (!sameText(text, textOf(l)));
     l.deleted = true;
     forgetCopy(id);
@@ -200,11 +207,15 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
   // The stored note as it is now, brought into the open page: its settings, and its text unless something typed
   // here isn't stored yet (saving it merges the two) or a live session brings the text.
   const composing = useRef(null);
+  const taking = useRef(0);
   const takeIn = useCallback(async () => {
-    const n = await getNote(id);
+    const turn = ++taking.current;
     const l = latest.current;
+    const n = await getNote(id);
+    const text = n && (n.encrypted && n.encrypted === l.sealed ? l.seen : await readText(n));
+    // (Opening a locked note takes a moment, in which the note can change again.)
+    if (turn !== taking.current || l !== latest.current || l.deleted) return;
     const gone = !n || n.deleted || n.purge;
-    if (l.deleted) return;
     if (missingRef.current) {
       if (!gone) setReload((r) => r + 1); // it's back
       return;
@@ -219,13 +230,28 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
       if (!pending) setMissing(n && !n.purge && owns(n) ? 'trash' : 'gone');
       return;
     }
-    if (!!n.locked !== !!noteRef.current.locked) return;
+    if (isLocked(n) !== isLocked(noteRef.current)) {
+      // Locked or unlocked, here or on another device.
+      if (pending || l.writing) {
+        flushRef.current(); // stores what was typed the way the note is kept now, and that comes back here
+        return;
+      }
+      setDecrypted(isLocked(n) && !!text);
+      if (!text) {
+        // Without the key there is nothing to show any more.
+        l.loaded = false;
+        show({ title: '', content: '' });
+      }
+    }
     noteRef.current = n;
     setNote((x) => (x && aside(x) === aside(n) ? x : n));
-    if (n.locked || !l.loaded || !l.saved || l.writing || liveCovers(id) || sameText(textOf(n), l.seen)) return;
-    if (composing.current && composing.current === document.activeElement) return;
-    l.seen = textOf(n);
-    show(l.seen);
+    if (!text || !l.loaded || !l.saved || l.writing || liveCovers(id)) return;
+    if (!sameText(text, l.seen)) {
+      if (composing.current && composing.current === document.activeElement) return;
+      l.seen = textOf(text);
+      show(l.seen);
+    }
+    l.sealed = n.encrypted;
   }, [id, noteRef, missingRef, show, toCopy]);
   useEffect(() => onNotesChanged(takeIn), [takeIn]);
 
@@ -244,53 +270,75 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     };
   }, [takeIn]);
 
+  // Puts what is typed in the stored note, which may have changed since `seen`. Resolves to the note, or to why not.
+  // What a merge brings in shows next (takeIn): it is all that sets the stored text apart from `seen` then.
+  const storeText = useCallback(
+    async (l) => {
+      const now = await getNote(id);
+      if (!writable(now)) return LOST;
+      let typed = textOf(l);
+      if (!isLocked(now)) {
+        const n = await updateNote(
+          id,
+          (s) => {
+            if (!writable(s) || isLocked(s)) return null;
+            typed = textOf(l);
+            l.saved = true;
+            const have = textOf(s);
+            // A live session's text already has everyone's changes.
+            return sameText(have, l.seen) || liveCovers(id) ? typed : mergeNote(l.seen, have, typed);
+          },
+          () => (l.seen = typed),
+        );
+        return n || MOVED;
+      }
+      if (!getDek()) {
+        if (noteRef.current?.locked) return NO_KEY;
+        // It was locked on another device, and the PIN wasn't entered on this one: it goes in when that happens.
+        return (await updateNote(id, (s) => (isLocked(s) ? { unsent: keepUnsent(s.unsent, l.seen, typed) } : null), () => (l.seen = typed))) || MOVED;
+      }
+      const have = now.encrypted === l.sealed ? l.seen : await readText(now);
+      if (!have) return NO_KEY;
+      const alone = sameText(have, l.seen);
+      const encrypted = await encryptNote(alone ? typed : mergeNote(l.seen, have, typed));
+      const n = await updateNote(
+        id,
+        (s) => (writable(s) && isLocked(s) && s.encrypted === now.encrypted ? { title: '', content: '', locked: true, encrypted } : null),
+        () => Object.assign(l, { seen: typed, sealed: alone ? encrypted : null }),
+      );
+      return n || MOVED;
+    },
+    [id, noteRef],
+  );
+
   const store = useCallback(async () => {
     const l = latest.current;
-    const locked = !!noteRef.current?.locked;
-    if (locked && !getDek()) return; // relocked mid-edit: keep the change pending until unlocked
     l.since = 0;
     l.saved = true;
     l.writing = (l.writing || 0) + 1;
-    let lost = true;
-    let done = null;
+    let n;
     try {
-      const encrypted = locked ? await encryptNote(textOf(l)) : null;
-      const n = await updateNote(
-        id,
-        (stored) => {
-          lost = !writable(stored);
-          if (lost) return null;
-          if (locked) return { title: '', content: '', encrypted };
-          done = textOf(l);
-          l.saved = true;
-          const have = textOf(stored);
-          // What a merge brings in shows next (takeIn): it is all that sets the stored text apart from this one.
-          // A live session's text already has everyone's changes.
-          return sameText(have, l.seen) || liveCovers(id) ? done : mergeNote(l.seen, have, done);
-        },
-        () => {
-          if (done) l.seen = done;
-        },
-      );
-      if (!lost) {
-        if (n) noteRef.current = n;
+      do n = await storeText(l);
+      while (n === MOVED);
+      if (n !== LOST && n !== NO_KEY) {
+        // (When it was locked or unlocked elsewhere, the page still has to go over to that: takeIn.)
+        if (isLocked(n) === isLocked(noteRef.current)) noteRef.current = n;
         if (l.saved) dropDraft(id);
         setUnsaved(false);
       }
     } catch (e) {
       console.warn('storing the note failed', e);
       l.saved = false;
-      if (!locked) writeDraft(id, textOf(l), l.seen);
+      if (!noteRef.current?.locked) writeDraft(id, textOf(l), l.seen);
       setUnsaved(true);
       return;
     } finally {
       l.writing--;
     }
-    if (lost) {
-      l.saved = false;
-      await toCopy();
-    } else await takeIn().catch(() => {});
-  }, [id, noteRef, takeIn, toCopy]);
+    if (n === LOST || n === NO_KEY) l.saved = false;
+    if (n === LOST) await toCopy();
+    else if (n !== NO_KEY) await takeIn().catch(() => {});
+  }, [id, noteRef, storeText, takeIn, toCopy]);
 
   /** Stores what is typed; resolves once that is done. */
   const flush = useCallback(() => {
@@ -304,6 +352,11 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     l.storing = storing;
     return storing;
   }, [store]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
+  // The app locks its notes again: what was just typed is stored first, while there still is a key.
+  useEffect(() => onLocking(flush), [flush]);
   useEffect(() => {
     if (!unsaved) return undefined;
     const retry = setInterval(flush, RETRY);
@@ -321,13 +374,18 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     [id, flush, noteRef],
   );
 
+  // Unlocked again with the note still open: what waited for the key, and what changed meanwhile.
+  useEffect(() => {
+    if (unlocked) flush().then(takeIn);
+  }, [unlocked, flush, takeIn]);
+
   // Left empty. A note made just now goes without a trace; one that held something goes to Trash, with the text it
   // held. One that other people have (or have the link to) just stays empty: they may be about to write in it.
   const leaveBlank = useCallback(async () => {
     const l = latest.current;
     const n = noteRef.current;
     if (liveRef.current || !owns(n) || n.collaborator_count > 0 || n.share_id || uploadsInto(id)) return flush();
-    if (!l.kept && !isNewRef.current && n.base_title !== undefined) return flush();
+    if (!l.kept && !isNewRef.current && (n.base_title !== undefined || n.base_encrypted)) return flush();
     if (n.locked && !getDek()) return undefined;
     l.deleted = true; // nothing more to store from here
     clearTimeout(saveTimer.current);
@@ -336,8 +394,9 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     const kept = n.locked ? { title: '', content: '', encrypted: await encryptNote(l.kept) } : l.kept;
     const now = await updateNote(id, (stored) => {
       const have = textOf(stored);
-      if (!writable(stored) || stored.deleted) return null;
+      if (!writable(stored) || stored.deleted || isLocked(stored) !== isLocked(n)) return null;
       // Written in on another device meanwhile: only what was here is emptied.
+      if (n.locked && stored.encrypted !== l.sealed) return null;
       if (!n.locked && !sameText(have, l.seen) && !isBlank(have)) return mergeNote(l.seen, have, textOf(l));
       return { ...kept, deleted: true, deleted_at: new Date().toISOString() };
     });
@@ -418,7 +477,8 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     unlocked,
     setUnlocked,
     decrypted,
-    setDecrypted,
+    noKey,
+    open,
     latest,
     liveRef,
     flush,

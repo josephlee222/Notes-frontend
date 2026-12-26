@@ -1,8 +1,9 @@
-import { Api, getToken } from './api';
+import { Api, ApiError, getToken } from './api';
 import * as db from './db';
 import { liveCovers } from './live';
 import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
+import { reconcile, settled } from './lockedText';
 
 const listeners = new Set();
 let state = { status: 'idle', lastSync: null, error: null };
@@ -14,6 +15,7 @@ function set(patch) {
   listeners.forEach((l) => l(state));
 }
 
+export const getSyncState = () => state;
 export function subscribeSync(fn) {
   listeners.add(fn);
   fn(state);
@@ -74,11 +76,15 @@ function toPayload(n) {
   };
 }
 
-// Every note on this device carries the text its own text was made from and that the server has too (base_title,
-// base_content). It goes up with an edit, so the server can tell what was changed here from what others changed.
-// It only ever moves together with the text: when the server's text is stored here (withBase), and when the
-// server has answered an edit (storeAnswer).
-export const withBase = (n) => (n.encrypted ? n : { ...n, base_title: n.title || '', base_content: n.content || '' });
+// Every note on this device carries the text its own text was made from and that the server has too (base_title and
+// base_content, or base_encrypted for a locked note). It goes up with an edit, so the server can tell what was changed
+// here from what others changed. It only ever moves together with the text: when the server's text is stored here
+// (withBase), and when the server has answered an edit (storeAnswer).
+const baseOf = (n) =>
+  n.encrypted
+    ? { base_encrypted: n.encrypted, base_title: undefined, base_content: undefined }
+    : { base_encrypted: undefined, base_title: n.title || '', base_content: n.content || '' };
+export const withBase = (n) => ({ ...n, ...baseOf(n) });
 
 // Stores the server's answer to a note that was sent (n, as it was then; withText: its text went along). If it was
 // edited again meanwhile, those edits stay to be sent next, now made from the text that was sent. Not from the answer:
@@ -88,9 +94,9 @@ function storeAnswer(n, stored, withText) {
     if (!now) return undefined;
     if (now.updated_at === n.updated_at && !now.purge) return stored.purged ? null : withBase({ ...stored, dirty: false });
     // Another tab went on while this one waited: the note has newer answers by now, and a base to go with them.
-    if (!now.dirty || now.base_content !== n.base_content || now.base_title !== n.base_title) return undefined;
+    if (!now.dirty || ['base_title', 'base_content', 'base_encrypted'].some((k) => now[k] !== n[k])) return undefined;
     const rest = { ...now, sent_hashes: undefined, sync_error: undefined };
-    return withText && !now.encrypted ? { ...rest, base_title: n.title || '', base_content: n.content || '' } : rest;
+    return withText ? { ...rest, ...baseOf(n) } : rest;
   });
 }
 
@@ -111,7 +117,45 @@ const SIGNED_OUT = new Error('Signed out');
 const OWNER_ONLY = ['folder', 'is_template', 'locked', 'encrypted', 'deleted'];
 const PERSONAL = ['pinned', 'archived', 'color', 'tags', 'reminder_at'];
 
+// Text from before this device heard that the note was locked elsewhere, or a locked note edited on two devices.
+const needsKey = () => new ApiError(t('it was also changed on another device and has to be unlocked here first'), 409);
+
+// Puts fields in the note if it is still as it was read; undefined when it was edited again (the next sync sees to it).
+async function replace(n, fields) {
+  let same = false;
+  const now = await db.changeNote(n.id, (s) => {
+    same = s?.updated_at === n.updated_at;
+    return same ? { ...s, ...fields } : undefined;
+  });
+  return same ? now : undefined;
+}
+
 async function pushNote(n, guard) {
+  if (n.unsent) {
+    const fields = await settled(n);
+    if (!fields) throw needsKey();
+    n = await replace(n, fields);
+    if (!n) return;
+  }
+  for (let tries = 0; ; tries++) {
+    try {
+      return await send(n, guard);
+    } catch (e) {
+      // The server has another text than the one this was made from, and can't merge the two (locked notes).
+      const theirs = e.code === 'note_conflict' && e.data?.note;
+      if (!theirs || tries > 2) throw e;
+      const fields = await reconcile(n, theirs);
+      guard();
+      if (!fields) throw needsKey();
+      const updated_at = new Date(Math.max(Date.now(), Date.parse(theirs.updated_at) + 1)).toISOString();
+      n = await replace(n, { ...withBase(theirs), sent_hashes: undefined, sync_error: undefined, ...fields, updated_at, dirty: true });
+      if (!n) return;
+      if (n.unsent) throw needsKey();
+    }
+  }
+}
+
+async function send(n, guard) {
   if (n.permission === 'view') {
     // View access: only this person's own settings can change.
     const payload = toPayload(n);
@@ -135,20 +179,23 @@ async function pushNote(n, guard) {
   if (liveCovers(n.id)) {
     delete payload.title;
     delete payload.content;
-  } else if (typeof n.base_content === 'string' && !n.encrypted) {
+  } else if (n.base_encrypted || typeof n.base_content === 'string') {
     // The text this edit started from, so the server can merge instead of overwriting newer edits.
-    payload.base_content = n.base_content;
-    payload.base_title = n.base_title ?? '';
+    if (n.base_encrypted) payload.base_encrypted = await textHash(n.base_encrypted);
+    else {
+      payload.base_content = n.base_content;
+      payload.base_title = n.base_title ?? '';
+    }
     if (n.sent_hashes) payload.sent_hashes = n.sent_hashes;
-    const hash = await textHash(n.content || '');
+    const hash = await textHash(n.encrypted || n.content || '');
     if (hash) await db.changeNote(n.id, (now) => now && { ...now, sent_hashes: [...(now.sent_hashes || []).filter((h) => h !== hash).slice(-4), hash] });
     guard();
   }
   const stored = await Api.putNote(payload);
   guard();
   // Deleted forever on another device while it was edited here: what was written since is kept.
-  if (stored?.purged && textEdited(n) && (n.title || n.content)) await keepNewCopy(n);
-  await storeAnswer(n, stored || n, 'content' in payload && !n.encrypted);
+  if (stored?.purged && textEdited(n) && (n.title || n.content || n.encrypted)) await keepNewCopy(n);
+  await storeAnswer(n, stored || n, 'content' in payload);
 }
 
 // The server answered and said no to this note, or stumbled over it (500), as opposed to being unreachable, overloaded
@@ -186,9 +233,11 @@ export const forgetCopy = (id) => copies.delete(id);
 
 /** Keeps the text of a note that can't be saved there any more as a note of this account's own: in the copy made for
  *  it before (copyOf), or a new one. Resolves to the copy's id, or null when nobody is signed in. */
-export async function keepCopy(note, { title, content }) {
+export async function keepCopy(note, { title, content, encrypted }) {
   if (!getToken()) return null;
-  const text = { title: t('{title} (unsaved copy)', { title: (title || t('Untitled')).slice(0, 200) }), content };
+  const text = encrypted
+    ? { title: '', content: '', locked: true, encrypted }
+    : { title: t('{title} (unsaved copy)', { title: (title || t('Untitled')).slice(0, 200) }), content };
   const had = copies.get(note.id);
   if (!had || !(await db.changeNote(had, (n) => n && { ...n, ...text, updated_at: new Date().toISOString(), dirty: true }))) {
     const copy = newNote(text);
@@ -203,7 +252,8 @@ export async function keepCopy(note, { title, content }) {
 // The same, in a new copy: the note's earlier one, if there is one, has other words.
 const keepNewCopy = (n) => (forgetCopy(n.id), keepCopy(n, n));
 
-const textEdited = (n) => !n.encrypted && ((n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? ''));
+const textEdited = (n) =>
+  n.encrypted ? n.encrypted !== n.base_encrypted : (n.content || '') !== (n.base_content ?? '') || (n.title || '') !== (n.base_title ?? '');
 
 // What happens to a note the server refused:
 // - lost access to someone else's note (403, 404, 409): unsent text is kept as a new note of this
@@ -214,7 +264,7 @@ export async function keepRefused(n, e, guard = () => {}) {
   const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
   if (!lost) {
     const sync_error = e.status === 500 ? t('the server had a problem with this note') : e.message || t('Not saved ({status})', { status: e.status });
-    await db.changeNote(n.id, (now) => now && { ...now, sync_error });
+    await db.changeNote(n.id, (now) => (now && now.sync_error !== sync_error ? { ...now, sync_error } : undefined));
     return;
   }
   n = (await db.getNote(n.id)) || n; // with what was typed since it was sent
@@ -244,8 +294,8 @@ async function runSync() {
       // One note the server refuses must not hold back the others (or the download below).
       try {
         await pushNote(n, guard);
-        // (base_title is kept from the first time a note is stored from the server.)
-        sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission || n.base_title !== undefined ? 'updated' : 'created');
+        // (A base is kept from the first time a note is stored from the server.)
+        sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission || n.base_title !== undefined || n.base_encrypted ? 'updated' : 'created');
       } catch (e) {
         if (e === SIGNED_OUT || !refusedNote(e)) throw e;
         guard();

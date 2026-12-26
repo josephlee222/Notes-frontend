@@ -21,6 +21,7 @@ vi.mock('./db', () => ({
   setMeta: async (k, v) => meta.set(k, v),
 }));
 vi.mock('./live', () => ({ liveCovers: () => false }));
+vi.mock('./lock', () => ({}));
 let otherAccount = false;
 vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
 

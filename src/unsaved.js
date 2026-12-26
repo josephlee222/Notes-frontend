@@ -5,6 +5,7 @@
 // the text in localStorage, which is done on the spot, and it is brought back when the app next starts
 // (restoreDrafts). Not for locked notes: their text is never stored unencrypted.
 import { getNote } from './db';
+import { isLocked, keepUnsent, sameText, textOf } from './lockedText';
 import { mergeNote } from './merge';
 import { updateNote } from './notes';
 import { currentAccount, DRAFT_PREFIX } from './session';
@@ -42,10 +43,11 @@ export async function restoreDrafts() {
     const mine = draft?.seen && String(draft.user) === String(currentAccount()); // else of someone here before
     if (mine && (!note || note.permission === 'view')) {
       if (draft.title || draft.content) await keepCopy({ id }, draft);
-    } else if (mine && !note.locked) {
+    } else if (mine && !sameText(draft, draft.seen)) {
       await updateNote(id, (n) => {
-        const text = mergeNote(draft.seen, { title: n.title || '', content: n.content || '' }, draft);
-        return text.title === n.title && text.content === n.content ? null : text;
+        if (isLocked(n)) return { unsent: keepUnsent(n.unsent, draft.seen, textOf(draft)) }; // locked elsewhere since
+        const text = mergeNote(draft.seen, textOf(n), draft);
+        return sameText(text, textOf(n)) ? null : text;
       });
     }
     dropDraft(id);

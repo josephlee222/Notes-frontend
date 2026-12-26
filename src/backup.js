@@ -1,7 +1,8 @@
 // The zip library is only needed when exporting or importing, so it is loaded then.
 const loadZip = () => import('jszip').then((m) => m.default);
 import { addLabel, allNotes, createNote, dedupeLabels } from './notes';
-import { decryptNote, getDek } from './lock';
+import { getDek } from './lock';
+import { readText, textOf } from './lockedText';
 import { t } from './i18n';
 
 const q = (s) => JSON.stringify(String(s ?? ''));
@@ -31,8 +32,8 @@ export async function exportNotes() {
   const notes = [];
   for (const n of (await allNotes()).filter((x) => !x.deleted && x.permission !== 'view')) {
     if (n.encrypted) {
-      if (!getDek()) continue; // locked notes are exported only while unlocked
-      notes.push({ ...n, ...(await decryptNote(n.encrypted)) });
+      const text = getDek() && (await readText(n)); // locked notes are exported only while unlocked
+      if (text) notes.push({ ...n, ...textOf(text) });
     } else notes.push(n);
   }
   const JSZip = await loadZip();

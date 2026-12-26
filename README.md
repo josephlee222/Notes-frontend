@@ -18,7 +18,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Storage quota display in settings; admins can set quotas per user.
 - Archive (swipe left), note colours, templates, and sort plus highlighted search.
 - Real-time collaboration: share a note with other users (edit or view), with live updates and presence.
-- Lock notes behind a PIN or fingerprint/face unlock (a privacy lock; content is not encrypted).
+- Lock notes behind a PIN, passphrase or fingerprint/face unlock. Their text is encrypted on the device: the server never sees it (pictures and files are not encrypted).
 - Voice notes and finger drawings.
 - Home screen shortcuts and a share target, so other apps can share text, links, images and audio into a new note.
 - Admin dashboard with usage stats and recent activity.

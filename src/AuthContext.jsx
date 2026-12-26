@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { t, tn } from './i18n';
+import { lockChanged } from './lock';
 import { registerAgain } from './push';
 import { claimDevice, endSession, leaveSession, setAccount, signedInAccount, unsentByOthers } from './session';
 import { sync } from './sync';
@@ -26,6 +27,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => (getToken() ? loadUser() : null));
   const uid = user?.id ?? null;
   useEffect(() => void setAccount(uid), [uid]);
+  useEffect(() => lockChanged(user), [user]);
 
   const saveUser = useCallback((u) => {
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));

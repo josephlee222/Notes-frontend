@@ -1,5 +1,4 @@
 import * as db from './db';
-import { encryptNote, getDek } from './lock';
 import { emitNotesChanged, newNote, scheduleSync } from './sync';
 import { locale } from './i18n';
 
@@ -42,7 +41,9 @@ export async function updateNote(id, patch, stored) {
     const fields = n && (typeof patch === 'function' ? patch(n) : patch);
     if (!fields) return undefined;
     changed = true;
-    return { ...n, ...fields, updated_at: after(n), dirty: true };
+    // (Stored by a version of the app that didn't keep it: what the server has of a locked note without edits.)
+    const base = n.encrypted && !n.dirty && !n.base_encrypted ? { base_encrypted: n.encrypted } : null;
+    return { ...n, ...base, ...fields, updated_at: after(n), dirty: true };
   });
   if (!changed) return null;
   stored?.();
@@ -216,17 +217,3 @@ export const NOTE_COLORS = {
   grey: { light: '#e8e8e8', dark: '#3a3a3a' },
 };
 export const noteColor = (c, mode) => (c && NOTE_COLORS[c] ? NOTE_COLORS[c][mode === 'dark' ? 'dark' : 'light'] : null);
-
-// Encrypt notes that were locked before encryption existed. Runs after each unlock.
-export async function migrateLockedNotes() {
-  if (!getDek()) return 0;
-  const all = await allNotes();
-  let n = 0;
-  for (const note of all) {
-    if (!note.locked || note.encrypted || note.permission === 'view') continue;
-    const encrypted = await encryptNote({ title: note.title || '', content: note.content || '' });
-    await updateNote(note.id, { title: '', content: '', encrypted });
-    n++;
-  }
-  return n;
-}
