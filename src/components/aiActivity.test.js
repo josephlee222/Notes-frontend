@@ -29,6 +29,10 @@ describe('what an AI app did', () => {
     expect(why('denied', 'module newer is off')).toBe('module newer is off');
     expect(why('limited', 'Too many changes: limit is 20 a minute')).toBe('Too many changes: limit is 20 a minute');
     expect(why('error', 'Note 5f3c is in the trash')).toBe('The note is in the trash');
+    expect(why('error', 'This connection can only use some labels')).toBe('Outside the labels this app may use');
+    expect(why('denied', 'label limit unreadable')).toBe('Sees no notes until you choose its labels again');
+    expect(why('error', 'No such heading')).toBe("It asked for something that isn't there");
+    expect(why('error', 'That confirm_token was used already and its change was made. To do it again, …')).toBe('The change was made already');
     expect(why('error', 'Something else')).toBe('Something else');
     expect(why('error', null)).toBe('');
     expect(why('confirm', 'This moves 1 note(s) to the trash: Diagnosis')).toBe('');

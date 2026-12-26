@@ -41,4 +41,9 @@ const CAN = {
 
 export const scopeSummary = (scopes) => t(CAN[['write', 'trash', 'share'].filter((s) => scopes.includes(`notes:${s}`)).join(' ')]);
 
-export const limitText = (limit) => (limit?.length ? t('Only {labels}', { labels: commas(limit.map((l) => l.split('/').join(' › '))) }) : t('All your notes'));
+/** Which notes an app may see. The server sends no labels at all ([]) for a limit it can't read any more. */
+export function limitText(limit) {
+  if (!limit) return t('All your notes');
+  if (!limit.length) return t('Sees no notes until you choose its labels again');
+  return t('Only {labels}', { labels: commas(limit.map((l) => l.split('/').join(' › '))) });
+}

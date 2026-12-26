@@ -232,7 +232,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
                 )}
                 {t('Connected {date}', { date: dateOnly(a.created_at) })} · {usedText(a.last_used_at)}
                 <br />
-                {a.label_limit?.length > 0 && (
+                {a.label_limit && (
                   <>
                     {limitText(a.label_limit)}
                     <br />
@@ -403,7 +403,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
                   <>
                     <Box component="span" sx={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{token.prefix}…</Box> · {usedText(token.last_used_at)} · {t('expires {date}', { date: dateOnly(token.expires_at) })}
                     <br />
-                    {token.label_limit?.length > 0 && (
+                    {token.label_limit && (
                       <>
                         {limitText(token.label_limit)}
                         <br />
