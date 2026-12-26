@@ -26,7 +26,10 @@ const TYPING = 1000; // a pause this long after a key means that no word is bein
 export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, listRef, selRef, contentOn, toast }) {
   const { latest, change, put, flush } = doc;
 
-  // Long after it was added, a file goes in without a jump or the keyboard coming up, unless the text is being written in.
+  // The title, a comment or the search box: letters would go from there into the text.
+  const writingElsewhere = () => document.activeElement !== textRef.current && !!document.activeElement?.matches('textarea, input:not([type=checkbox], [type=file])');
+  // Without a jump or the keyboard coming up, unless the text is being written in: long after the file was added, or while
+  // something else is written.
   const quietly = (md) => {
     const r = richEd();
     if (r) return r.insertMarkdown(`\n${md}\n`, { focus: r.hasFocus() });
@@ -51,7 +54,7 @@ export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, listRef,
       const typing = l.typedAt > placedAt.current && Date.now() - l.typedAt < TYPING;
       if (typing || composing()) return null; // it would break the word off
       if (listRef.current) belowList(md);
-      else if (late) quietly(md);
+      else if (late || writingElsewhere()) quietly(md);
       else insert(`\n${md}\n`);
       if (!l.content.includes(url)) return false; // the editor couldn't write it
       placed.current.add(url);

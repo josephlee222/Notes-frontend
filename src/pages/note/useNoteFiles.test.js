@@ -30,8 +30,14 @@ it.each([[false], [true]])('goes below a checklist, by the way that keeps the ca
   expect(note.text()).toBe(`- [ ] milk\n- [x] tea\n\n${file}\n`);
 });
 
-it('goes in at the caret of a text', async () => {
+it('goes in at the caret of a text and takes the person there, but not out of the title they are writing', async () => {
   const note = open('One\n');
+  globalThis.document = { activeElement: null };
   await put(file, url, false);
   expect(note.said).toEqual(['insert']);
+  const other = open('One\n');
+  globalThis.document = { activeElement: { matches: (fields) => fields.startsWith('textarea') } };
+  await put(file, url, false);
+  expect(other.said).toEqual(['change']);
+  expect(other.text()).toBe(`One\n${file}\n\n`);
 });
