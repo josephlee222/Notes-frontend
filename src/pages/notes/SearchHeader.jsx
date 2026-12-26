@@ -95,7 +95,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             icon={title.icon}
             onDelete={onClearTitle}
             size="small"
-            sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, flexShrink: title.view ? 0 : 1, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
+            sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
             slotProps={{ deleteIcon: { 'aria-label': t('Leave {name}', { name: title.label }) } }}
           />
         )}
@@ -114,7 +114,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           // A short delay lets a tap on a filter chip land before the row hides.
           onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
           placeholder={title ? t('Search') : t('Search your notes')}
-          sx={{ flex: 1, minWidth: 96, fontSize: 16, ml: 0.5 }}
+          sx={{ flex: 1, minWidth: 56, fontSize: 16, ml: 0.5 }}
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
@@ -123,7 +123,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           </IconButton>
         ) : (
           <>
-            <SyncIndicator />
+            <SyncIndicator short={!!title} />
             {sortButton}
           </>
         )}
