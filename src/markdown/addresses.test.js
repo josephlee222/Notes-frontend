@@ -68,3 +68,12 @@ test('done: where the space or sign is that ends it', () => {
   expect(done('https://a.com。x')).toEqual([13]);
   expect(done('me@a.com/x')).toEqual([null]);
 });
+
+test('hundreds of addresses without a space between them are read once, not once for each', () => {
+  mdast('https://example.com');
+  const start = performance.now();
+  mdast('https://!'.repeat(1400));
+  expect(performance.now() - start).toBeLessThan(5000); // (70 ms here; 15 s before)
+  // What the first look learned holds only up to the next space.
+  expect(links('https://a.com/x https://b.com/y。次')).toEqual(['https://a.com/x', 'https://b.com/y']);
+});

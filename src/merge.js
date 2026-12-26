@@ -202,25 +202,40 @@ function onePlace(base, mine, theirs) {
 // The editor used to write some characters as codes, **Agenda:&#x20;**&#x62;udget for **Agenda:** budget, and takes them
 // out when it writes a paragraph again; so does the server's clean-up of stored notes.
 const CODE = /&#x([\dA-F]{1,5}|10[\dA-F]{4});/g;
-const bare = (line) => line.replace(CODE, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/[\s*_]/g, '');
-const hasCode = (text) => text.search(CODE) >= 0;
+const codesIn = (text) => text.match(CODE)?.length || 0;
+
+// The same for a line with codes and without them: the characters themselves (but a line break), spaces after the marks they
+// stand at, _ as *, and no marks around nothing. All else counts: 2 * 3 isn't 23, and making a word bold is an edit.
+const bare = (line) =>
+  line
+    .replace(CODE, (code, hex) => (hex === 'A' ? code : String.fromCodePoint(parseInt(hex, 16))))
+    .replace(/_/g, '*')
+    .replace(/[\s*~]+/g, (gap) => {
+      const parts = gap.trim().split(/\s+/);
+      if (parts.length === 2 && parts[0] === [...parts[1]].reverse().join('')) return ' ';
+      return parts.join('') + (/\s/.test(gap) ? ' ' : '');
+    })
+    .trim();
 
 // The texts to merge (what they started from first), with the lines whose codes are gone in one of them written like that
 // in all: nobody edited those, and they must not clash with a line someone did edit.
-function withoutCodes(...texts) {
-  const clean = new Map();
-  for (const line of texts.flatMap(linesOf)) if (!hasCode(line)) clean.set(bare(line), line.replace(/\n$/, ''));
+function withoutCodes(base, ...texts) {
+  const known = new Set(base.split('\n'));
+  const written = texts.flatMap((text) => text.split('\n')).filter((line) => line && !(known.has(line) && codesIn(line)));
+  const clean = new Map(written.sort((a, b) => codesIn(b) - codesIn(a)).map((line) => [bare(line), line])); // (the one with the fewest codes)
   const now = new Map();
-  for (const line of linesOf(texts[0]).filter(hasCode)) {
-    const found = line.split('&#xA;').map((part) => clean.get(bare(part))); // (that was a line break)
-    if (found.every(Boolean)) now.set(line, found.join('\n') + (line.endsWith('\n') ? '\n' : ''));
+  for (const line of known) {
+    if (!codesIn(line)) continue;
+    const whole = clean.get(bare(line));
+    const found = whole ? [whole] : line.split('&#xA;').map((part) => clean.get(bare(part))); // (that was a line break)
+    if (found.every(Boolean)) now.set(line, found.join('\n'));
   }
-  return texts.map((text) => linesOf(text).map((line) => now.get(line) ?? line).join(''));
+  return [base, ...texts].map((text) => text.split('\n').map((line) => now.get(line) ?? line).join('\n'));
 }
 
 /** `mine` and `theirs` both started from `base`: a text with the changes of both. Where they clash, mine comes first. */
 export function merge3(base, mine, theirs) {
-  if (base !== mine && base !== theirs && hasCode(base)) [base, mine, theirs] = withoutCodes(base, mine, theirs);
+  if (base !== mine && base !== theirs && codesIn(base)) [base, mine, theirs] = withoutCodes(base, mine, theirs);
   if (theirs === base || mine === theirs) return mine;
   if (mine === base) return theirs;
   const simple = onePlace(base, mine, theirs);

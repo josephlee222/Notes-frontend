@@ -26,6 +26,14 @@ test('the editor shows them as raw text and never rewrites them', () => {
   expect(b.toMarkdown(new Transform(doc).insert(doc.content.size - 1, b.schema.text('!')).doc)).toBe(`${FRONT}\nText!`);
 });
 
+test('is quick when the end is missing, also with lines that could be read in two ways', () => {
+  for (const line of [']b: c', '}b: c', 'a: b', '- a: b', '#a: b', ' a: b']) {
+    const md = `---\na: b\n${`${line}\n`.repeat(200)}`;
+    expect(frontMatter(md)).toBe('');
+    expect(frontMatter(`${md}---\ntext`)).toBe(`${md}---`);
+  }
+});
+
 describe('text between two rules is no front matter', () => {
   test.each(['---\nJust a sentence.\n---', '---\n\ntitle: x\n\n---', '---\n# Heading\n---', '---\ntitle: x', 'Text\n---\ntitle: x\n---', '---\n- a\n- b\n---', '---'])('%j', (md) => {
     expect(frontMatter(md)).toBe('');

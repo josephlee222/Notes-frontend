@@ -60,10 +60,12 @@ export function addressesIn(text, bare = false) {
 
 // Reads an address that ends at Japanese or Chinese text; any other is left to GitHub's rules. Here, and not in the tree
 // afterwards, so that the text behind it is read as Markdown too (**bold**, the next address).
+const seen = new WeakMap(); // the text being read -> up to where no Japanese or Chinese text follows an address
 const literal = (type, prefix, before) => ({
   name: 'addressInText',
   previous: before,
   tokenize(effects, ok, nok) {
+    const tokenizer = this;
     const { events } = this;
     let text = '';
     let left = 0;
@@ -84,16 +86,20 @@ const literal = (type, prefix, before) => ({
       }
       return /(?:\/\/|\.)$/.test(text) ? effects.check({ tokenize: look, partial: true }, take, nok)(code) : nok(code);
     }
-    // How far it goes.
+    // How far it goes. (Hundreds of addresses without a space between them: the first look tells about all of them.)
     function look(find, found, none) {
       const from = text.length;
+      if (tokenizer.now().offset < seen.get(tokenizer)) return none;
       find.enter('data');
       return next;
       function next(code) {
-        if (code === null || code < 0 || code === 60 || code === 62 || /\s/.test(String.fromCharCode(code))) return none(code);
+        if (code === null || code < 0 || code === 60 || code === 62 || /\s/.test(String.fromCharCode(code))) {
+          seen.set(tokenizer, tokenizer.now().offset);
+          return none(code);
+        }
         text += String.fromCharCode(code);
         find.consume(code);
-        if (!LAST_STOP.test(text)) return next;
+        if (!LAST_STOP.test(text.slice(-3))) return next;
         left = addressIn(text).length - from;
         find.exit('data');
         return left > 0 && /^[\p{L}\p{N}]/u.test(text.slice(from)) && !inBrackets(events) ? found : none;
