@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectModule, safeAppPath, SERVER_METHODS } from './bridge';
-import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
+import { connectModule, isWrite, safeAppPath, SERVER_METHODS } from './bridge';
+import { codeRenderers, customNav, missingConsent, noteMenuItems, permissionLong, permissionShort } from './info';
 
 function setup(over = {}) {
   const sent = [];
@@ -52,6 +52,27 @@ describe('module bridge', () => {
     expect(t.call).toHaveBeenCalledTimes(2);
     await t.send(req(4, 'files.delete'));
     expect(t.sent[3].msg.error.code).toBe(-32601);
+  });
+
+  it('tells about note changes only with the events permission', async () => {
+    const t = setup();
+    const changes = [{ id: 'a', type: 'updated', updated_at: '2026-12-26T00:00:00Z' }];
+    t.b.changed(changes);
+    expect(t.sent).toEqual([]);
+    t.b.granted(['events']);
+    t.b.changed(changes);
+    expect(t.sent[0].msg).toEqual({ jsonrpc: '2.0', method: 'notes.changed', params: { changes } });
+  });
+
+  it('knows which calls change notes', () => {
+    expect(Object.keys(SERVER_METHODS).filter(isWrite)).toEqual(['notes.create', 'notes.update']);
+  });
+
+  it('puts webhook permissions in words', () => {
+    expect(permissionLong('webhooks:note:hooks.example.com:8443')).toMatch(/^Send your notes .* to hooks\.example\.com:8443 /);
+    expect(permissionLong('webhooks:ids:hooks.example.com')).toMatch(/Not what they say$/);
+    expect(permissionShort('webhooks:other')).toBe('webhooks:other');
+    expect(permissionShort('storage')).toBe('Keep its own data');
   });
 
   it('passes on the server error code', async () => {

@@ -18,13 +18,14 @@ vi.mock('./session', () => ({ onSignOut: () => {}, sessionEpoch: () => 0, signin
 
 const put = vi.fn();
 const mine = vi.fn();
+let remote = [];
 vi.mock('./api', async (orig) => ({
   ...(await orig()),
   getToken: () => 't',
-  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), purgeNote: async () => {}, listNotes: async () => ({ notes: [], server_time: '2026-12-12T00:00:00Z' }) },
+  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
-const { sync, subscribeSync } = await import('./sync');
+const { sync, subscribeSync, onServerChanges } = await import('./sync');
 const { ApiError } = await import('./api');
 
 const note = (id, extra = {}) => ({ id, title: id, content: 'text', base_title: id, base_content: 'text', updated_at: '2026-12-12T00:00:00Z', dirty: true, ...extra });
@@ -35,6 +36,7 @@ beforeEach(() => {
   store.clear();
   meta.clear();
   put.mockReset();
+  remote = [];
   globalThis.navigator ??= {};
   Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
 });
@@ -102,5 +104,50 @@ describe('sync with a refused note', () => {
     expect(put).toHaveBeenCalledTimes(1);
     expect(store.get('a').sync_error).toBeUndefined();
     expect(status).toBe('error');
+  });
+});
+
+describe('server changes', () => {
+  const now = '2026-12-13T00:00:00Z';
+  const listen = async () => {
+    const heard = vi.fn();
+    const off = onServerChanges(heard);
+    await sync();
+    off();
+    return heard.mock.calls.flatMap(([list]) => list.map((c) => `${c.id} ${c.type}`));
+  };
+
+  it('says what is new, changed or gone since the last sync', async () => {
+    meta.set('since', now).set('trashBackfilled', true);
+    for (const id of ['same', 'edited', 'labelled', 'trashed', 'purged', 'taken-out', 'still-in-trash']) store.set(id, note(id, { dirty: false, tags: [], deleted: /out|still/.test(id) }));
+    remote = [
+      note('same', { tags: [] }),
+      note('edited', { tags: [], updated_at: now }),
+      note('labelled', { tags: ['x'] }),
+      note('trashed', { deleted: true, updated_at: now }),
+      note('purged', { purged: true }),
+      note('taken-out', { deleted: false }),
+      note('still-in-trash', { deleted: true, updated_at: now }),
+      note('new'),
+      note('gone-before-we-saw-it', { deleted: true }),
+    ];
+    expect(await listen()).toEqual(['edited updated', 'labelled updated', 'trashed deleted', 'purged deleted', 'taken-out created', 'new created']);
+  });
+
+  it("includes this device's own edits, once the server has them", async () => {
+    meta.set('since', now).set('trashBackfilled', true);
+    store.set('mine', note('mine'));
+    store.set('fresh', note('fresh', { base_title: undefined, base_content: undefined }));
+    put.mockImplementation(async (p) => ({ ...p, permission: 'owner' }));
+    remote = [note('mine', { dirty: false }), note('fresh', { dirty: false })];
+    expect(await listen()).toEqual(['mine updated', 'fresh created']);
+    remote = [note('mine', { dirty: false, tags: [] })]; // the same version again
+    expect(await listen()).toEqual([]);
+  });
+
+  it('stays quiet for the first download', async () => {
+    remote = [note('a'), note('b')];
+    expect(await listen()).toEqual([]);
+    expect(store.size).toBe(2);
   });
 });

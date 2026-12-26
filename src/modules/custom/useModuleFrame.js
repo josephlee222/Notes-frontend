@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Api } from '../../api';
 import { useShell } from '../../components/shell';
 import { useMotionNav } from '../../motion';
+import { watchNotes } from '../../noteEvents';
 import { scheduleSync } from '../../sync';
 import { useLatest } from '../../useLatest';
 import { connectModule, isWrite, themeTokens } from './bridge';
@@ -88,6 +89,10 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     seen.current = { tokens, context };
   }, [tokens, context]);
   useEffect(() => bridge.current?.granted(info.granted), [info.granted]);
+
+  // A module with the events permission hears about note changes while it is open.
+  const hears = phase === 'ready' && !!info.granted?.includes('events');
+  useEffect(() => (hears ? watchNotes((changes) => bridge.current?.changed(changes)) : undefined), [hears]);
 
   useEffect(() => {
     if (phase !== 'loading') return undefined;

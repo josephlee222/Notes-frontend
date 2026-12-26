@@ -4,7 +4,7 @@ A module is a feature with its own folder here: `tasks/`, `graph/`, `calendar/` 
 `manifest.js` says what the feature adds to the app; the registry (`index.js`) collects every
 manifest, and the rail, menu and router read from the registry instead of listing features themselves.
 
-Some modules can be switched off: the server lists them (`app/modules.py` in the backend) and sends
+Some modules can be switched off: the server lists them (`app/modules` in the backend) and sends
 each one's state with the account as `user.modules` (`[{ id, enabled, locked, reason }]`). The admin
 sets a policy per module (Admin › Features: off, available, on, always on) and people choose within it
 (Settings › Features). A module the server doesn't list is on for everyone. Later phases make more
@@ -140,11 +140,17 @@ storage or sign-in.
 - `useNoteHost.js`: for panels and actions, saves and syncs the open note before a module reads it, and brings a
   module's change into the page (`refresh` in `pages/note/useNoteDoc.js`).
 - The note menu takes its module entries (`noteMenuItems()`) when it opens, so they never move while it shows.
+- `src/noteEvents.js` (`watchNotes`): for a frame whose module has the `events` permission. A socket
+  (`/api/events/ws`) says that something changed, the app syncs, and `onServerChanges` (`src/sync.js`) works out from
+  this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
+  listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows), `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only), `ui.resize` and `ui.close` are answered here; `notes.*` and `labels.*` are checked
+  it shows), `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only), `ui.resize` and `ui.close` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
   sent as `host.theme`, changes of the block's code or the open note as `host.context`.
 
-Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do and
-Take back. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
-the last 7 days in numbers and the newest 200. The module side (SDK, pack script, Kanban example) is in `/module-sdk`.
+Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, Take back,
+and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
+the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
+are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
+a webhook receiver) is in `/module-sdk`.

@@ -1,17 +1,18 @@
 // Notes module SDK, host API 1. Copy this file into your module (scripts/pack.mjs does it for you) and
 // import it from your page:
 //
-//   import { connect, notes, labels, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
 // Your page runs in a sandboxed frame without an origin of its own: no cookies, localStorage or
-// IndexedDB, and only the hosts your module.json lists under "network". Everything that touches the
-// person's notes goes through the app, which checks the permissions they agreed to.
+// IndexedDB (use `storage` below), and only the hosts your module.json lists under "network". Everything that
+// touches the person's notes goes through the app, which checks the permissions they agreed to.
 const host = window.parent;
 const pending = new Map();
 const themeListeners = new Set();
 const contextListeners = new Set();
+const changeListeners = new Set();
 let nextId = 1;
 let current = null;
 let shown = {};
@@ -60,6 +61,7 @@ window.addEventListener('message', (e) => {
     shown = m.params;
     contextListeners.forEach((fn) => fn(shown));
   }
+  if (m.method === 'notes.changed' && m.params) changeListeners.forEach((fn) => fn(m.params.changes || []));
 });
 
 /**
@@ -190,6 +192,31 @@ export const notes = {
       }
     }
   },
+  /** Run fn([{ id, type: 'created' | 'updated' | 'deleted', updated_at }]) while this page is open, whenever
+   *  notes the person can see changed: here, on another device, by someone they share with or by an AI app. Your
+   *  own changes come back too; compare updated_at to skip them. "deleted" means moved to the trash or no longer
+   *  shared, "created" also taken out of the trash or newly shared. It says which notes, not what is in them
+   *  (that takes notes.read). Needs the "events" permission. Returns a function that stops it. */
+  onChange: (fn) => {
+    changeListeners.add(fn);
+    return () => changeListeners.delete(fn);
+  },
+};
+
+/**
+ * Small JSON values your module keeps on the server for this person, the same on all their devices: up to 1 MB in
+ * all. Only your module sees them. Needs the "storage" permission. The last write wins, so give things that change
+ * on their own a key of their own. Rejects with code "storage_full" when a value doesn't fit.
+ */
+export const storage = {
+  /** (key, fallback = null) -> the value, or the fallback when nothing is kept under this key. */
+  get: (key, fallback = null) => request('storage.get', { key }).then((r) => (r.updated_at ? r.value : fallback)),
+  /** (key, value) -> { updated_at, used, limit } (bytes). */
+  set: (key, value) => request('storage.set', { key, value }),
+  /** (key) -> true if something was deleted. */
+  delete: (key) => request('storage.delete', { key }).then((r) => r.deleted),
+  /** (prefix = '') -> { items: [{ key, size, updated_at }], used, limit } */
+  list: (prefix = '') => request('storage.list', { prefix }),
 };
 
 export const labels = {

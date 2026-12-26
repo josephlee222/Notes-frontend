@@ -183,9 +183,14 @@ export const Api = {
   undoModuleUpdate: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}/undo`, { method: 'POST' }).then(modulesChanged),
   removeModule: (id) => api(`/api/admin/modules/packages/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(modulesChanged),
   moduleAudit: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/audit`),
+  // A module's webhook with its signing secret (admins): see how it is doing, replace the secret, send a test.
+  moduleWebhook: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook`),
+  renewWebhookSecret: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/secret`, { method: 'POST' }),
+  testWebhook: (id) => api(`/api/admin/modules/${encodeURIComponent(id)}/webhook/test`, { method: 'POST' }),
   // Custom modules for the signed-in person: agree to (or take back) what a module asks for, and the calls
   // a module's frame makes through the app (src/modules/custom/bridge.js). Returns the modules list.
   moduleConsent: (id, allow) => api(`/api/modules/${encodeURIComponent(id)}/consent`, { method: 'POST', body: { allow } }),
+  deleteModuleData: (id) => api(`/api/modules/${encodeURIComponent(id)}/data`, { method: 'DELETE' }),
   moduleCall: (id, method, params) =>
     api(`/api/ext/${encodeURIComponent(id)}/rpc`, { method: 'POST', body: { method, params }, retry: false }),
   backups: () => api('/api/admin/backups'),

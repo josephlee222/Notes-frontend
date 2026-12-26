@@ -38,8 +38,7 @@ body {
   transition: background-color var(--notes-short) linear, box-shadow var(--notes-short) linear;
 }
 .column.drop {
-  background: var(--notes-hover);
-  box-shadow: inset 0 0 0 2px var(--notes-primary);
+  box-shadow: inset 0 0 0 2px var(--notes-divider);
 }
 .column header {
   display: flex;
@@ -110,8 +109,12 @@ body {
 .card.locked .title::before {
   content: '🔒 ';
 }
-.card.placeholder {
-  opacity: 0.35;
+/* While dragging, the other cards slide apart where the card would land (app.js makeRoom). */
+.dragging .card {
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+.dragging .placeholder {
+  visibility: hidden;
 }
 .card.saving::after {
   content: '';

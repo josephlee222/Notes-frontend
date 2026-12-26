@@ -19,6 +19,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
+import { formatBytes } from '../format';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
@@ -36,6 +37,9 @@ export default function FeatureSettings({ online }) {
   // { id, deps, open }: waiting for "Turn off". Kept after closing so the dialog keeps its text while it fades.
   const [confirm, setConfirm] = useState(null);
   const closeConfirm = () => setConfirm((c) => c && { ...c, open: false });
+  // { m, open }: waiting for "Delete" of what a custom module saved.
+  const [clearing, setClearing] = useState(null);
+  const closeClearing = () => setClearing((c) => c && { ...c, open: false });
   const all = user?.modules || [];
   // Built-in modules by category; custom ones (installed by an admin) under their own heading.
   const list = all.filter((m) => !m.custom);
@@ -72,6 +76,17 @@ export default function FeatureSettings({ online }) {
       toast(`Access taken back. ${m.custom.name} will ask again when you open it.`);
     } catch (e) {
       toast(e.message || "Couldn't change that. Try again.");
+    }
+  };
+
+  const clearData = async (m) => {
+    closeClearing();
+    try {
+      const next = await Api.deleteModuleData(m.id);
+      updateUser((u) => ({ ...u, modules: next }));
+      toast(`Deleted what ${m.custom.name} saved`);
+    } catch (e) {
+      toast(e.message || "Couldn't delete that. Try again.");
     }
   };
 
@@ -161,7 +176,7 @@ export default function FeatureSettings({ online }) {
           </ListSubheader>
         )}
         {custom.map((m) => (
-          <CustomRow key={m.id} m={m} online={online} onFlip={() => flip(m)} onTakeBack={() => takeBack(m)} />
+          <CustomRow key={m.id} m={m} online={online} onFlip={() => flip(m)} onTakeBack={() => takeBack(m)} onClear={() => setClearing({ m, open: true })} />
         ))}
       </List>
       <Dialog open={!!confirm?.open} onClose={closeConfirm} maxWidth="xs">
@@ -190,12 +205,55 @@ export default function FeatureSettings({ online }) {
           </>
         )}
       </Dialog>
+      <Dialog open={!!clearing?.open} onClose={closeClearing} maxWidth="xs">
+        {clearing && (
+          <>
+            <DialogTitle>Delete what {clearing.m.custom.name} saved?</DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                Its settings and data for you ({formatBytes(clearing.m.custom.saved)}) are deleted for good, and it starts fresh the next time you open it. Your notes stay as they are.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button color="inherit" onClick={closeClearing}>
+                Cancel
+              </Button>
+              <Button color="error" onClick={() => clearData(clearing.m)}>
+                Delete
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </>
   );
 }
 
-/** A custom module: its switch, and what the person allowed it to do (with a way to take that back). */
-function CustomRow({ m, online, onFlip, onTakeBack }) {
+/** A small action inside a row that is itself a button (the row's switch). */
+function RowAction({ onClick, disabled, children }) {
+  return (
+    <Button
+      component="span"
+      size="small"
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      sx={{ minWidth: 0, minHeight: 28, px: 1, py: 0, ml: -1, fontSize: 12, borderRadius: 99 }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+const LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: 0.5, color: 'text.secondary' };
+
+/** A custom module: its switch, what the person allowed it to do (with a way to take that back), and what it
+ *  keeps for them (with a way to delete it). */
+function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
   const info = m.custom;
   const why = reasonText(m);
   const granted = info.granted || [];
@@ -215,21 +273,19 @@ function CustomRow({ m, online, onFlip, onTakeBack }) {
           <>
             {info.summary}
             {granted.length > 0 && (
-              <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: 0.5, color: 'text.secondary' }}>
+              <Typography component="span" variant="caption" sx={LINE}>
                 Allowed: {granted.map(permissionShort).join(', ')}
-                <Button
-                  component="span"
-                  size="small"
-                  disabled={!online}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTakeBack();
-                  }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  sx={{ minWidth: 0, px: 1, py: 0, ml: -1, fontSize: 12, borderRadius: 99 }}
-                >
+                <RowAction disabled={!online} onClick={onTakeBack}>
                   Take back
-                </Button>
+                </RowAction>
+              </Typography>
+            )}
+            {info.saved > 0 && (
+              <Typography component="span" variant="caption" sx={LINE}>
+                Saved for you: {formatBytes(info.saved)}
+                <RowAction disabled={!online} onClick={onClear}>
+                  Delete
+                </RowAction>
               </Typography>
             )}
             {why && (

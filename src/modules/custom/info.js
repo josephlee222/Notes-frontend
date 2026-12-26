@@ -112,11 +112,20 @@ export const PERMISSION_WORDS = {
   'notes.read': { short: 'Read notes', long: 'See your notes and the notes shared with you, except locked ones' },
   'notes.write': { short: 'Change notes', long: 'Create notes and change their text, labels, colour and pins. Each change is kept in History' },
   'labels.read': { short: 'See labels', long: 'See the names of your labels' },
-  storage: { short: 'Keep its own data', long: 'Keep its own settings and data on the server' },
-  events: { short: 'Know when notes change', long: 'Be told when notes are created or changed' },
+  storage: { short: 'Keep its own data', long: 'Keep its own settings and data on this server' },
+  events: { short: 'Know when notes change', long: 'Be told which notes are created, changed or deleted while it is open' },
 };
-export const permissionShort = (p) => PERMISSION_WORDS[p]?.short || p;
-export const permissionLong = (p) => PERMISSION_WORDS[p]?.long || p;
+/** webhooks:<ids|note>:<host>: what goes to the module's own server, and where (hook_permission in the backend). */
+function webhookWords(p) {
+  const [, what, host] = /^webhooks:(ids|note):(.+)$/.exec(p) || [];
+  if (!host) return null;
+  return what === 'note'
+    ? { short: `Send notes to ${host}`, long: `Send your notes and the notes shared with you to ${host} whenever they change, also while the app is closed. Locked notes go without their title and text` }
+    : { short: `Tell ${host} about changes`, long: `Tell ${host} which notes are created, changed or deleted, also while the app is closed. Not what they say` };
+}
+const words = (p) => PERMISSION_WORDS[p] || webhookWords(p) || { short: p, long: p };
+export const permissionShort = (p) => words(p).short;
+export const permissionLong = (p) => words(p).long;
 
 export const SLOT_WORDS = {
   page: (s) => `A page${s.title ? ` (${s.title})` : ''}`,

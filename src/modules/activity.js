@@ -1,6 +1,7 @@
 // The call log of a custom module (Admin › Features › Activity) in plain words: what each call did, how it
-// ended, and runs of the same call folded into one line. Used by ModuleActivity.jsx.
-import { formatDate, timeOf } from '../format';
+// ended, and runs of the same call folded into one line. Used by ModuleActivity.jsx, and hookStatus by
+// ModuleWebhook.jsx.
+import { dateTime, formatDate, timeOf } from '../format';
 
 const METHOD_WORDS = {
   'notes.list': 'Listed notes',
@@ -8,6 +9,11 @@ const METHOD_WORDS = {
   'notes.create': 'Created a note',
   'notes.update': 'Changed a note',
   'labels.list': 'Listed labels',
+  'storage.get': 'Read its saved data',
+  'storage.list': 'Listed its saved data',
+  'storage.set': 'Saved its data',
+  'storage.delete': 'Deleted some of its data',
+  webhook: 'Sent a change to its server',
 };
 export const methodWord = (m) => METHOD_WORDS[m] || m;
 
@@ -18,10 +24,11 @@ const OUTCOME_WORDS = {
   error: 'Failed',
 };
 /** Why a call didn't go through, or '' when it did. */
-export const outcomeWord = (o) => (o === 'ok' ? '' : OUTCOME_WORDS[o] || o);
+export const outcomeWord = (o, method) => (o === 'ok' ? '' : method === 'webhook' ? 'Not received, given up' : OUTCOME_WORDS[o] || o);
 
-/** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first. */
-export function weekSummary(week = [], isWrite = (m) => /\.(create|update|delete|set)$/.test(m)) {
+/** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first.
+ *  writes: changes to notes. */
+export function weekSummary(week = [], isWrite = (m) => /^notes\.(create|update)$/.test(m)) {
   const by = new Map();
   const out = { total: 0, writes: 0, problems: 0, methods: [] };
   for (const { method, outcome, count } of week) {
@@ -87,4 +94,12 @@ export function when(row) {
   const a = timeOf(row.from);
   const b = timeOf(row.to);
   return a === b ? b : `${a} to ${b}`;
+}
+
+/** How the webhook is doing, in one line: { ok: true | false | null (nothing sent yet), text, note }. */
+export function hookStatus(hook) {
+  const waiting = hook.waiting ? `${hook.waiting.toLocaleString()} ${hook.waiting === 1 ? 'message' : 'messages'} waiting` : '';
+  if (hook.last_error) return { ok: false, text: hook.last_error, note: [dateTime(hook.last_error_at), waiting && `${waiting}, tried again for about 9 hours`].filter(Boolean).join('. ') };
+  if (hook.last_ok_at) return { ok: true, text: 'Working', note: [`Last received ${dateTime(hook.last_ok_at)}`, waiting].filter(Boolean).join('. ') };
+  return { ok: null, text: 'Nothing sent yet', note: waiting };
 }

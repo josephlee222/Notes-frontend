@@ -30,6 +30,29 @@ export function emitNotesChanged() {
 // Notes changed by another tab of the app on this device.
 db.onExternalChange(emitNotesChanged);
 
+const serverListeners = new Set();
+/**
+ * fn(changes) runs after a sync, with what changed on the server since the last one, this device's own edits
+ * included: [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]. By then the server has them all, so
+ * reading them there gives the new version. Not called for the first download of an account's notes.
+ */
+export function onServerChanges(fn) {
+  serverListeners.add(fn);
+  return () => serverListeners.delete(fn);
+}
+
+const goneNote = (n) => !!(n.purged || n.deleted);
+const mineOf = (n) => JSON.stringify([!!n.pinned, !!n.archived, n.color || null, n.tags || [], !!n.locked, !!n.is_template, n.reminder_at || null]);
+/** What a note from the server means next to this device's copy of it from before (sent: how it was sent up in
+ *  this sync, if it was): created, updated, deleted, or null when there is nothing new about it. */
+export function changeType(before, now, sent) {
+  if (sent) return sent;
+  const had = before && !goneNote(before);
+  if (goneNote(now)) return had ? 'deleted' : null;
+  if (!had) return 'created';
+  return before.updated_at !== now.updated_at || mineOf(before) !== mineOf(now) ? 'updated' : null;
+}
+
 function toPayload(n) {
   return {
     id: n.id,
@@ -156,11 +179,14 @@ async function runSync() {
   set({ status: 'syncing', error: null });
   try {
     const dirty = await db.getDirtyNotes();
+    const sent = new Map(); // note id -> what sending it up amounted to (see changeType)
     for (const n of dirty) {
       guard();
       // One note the server refuses must not hold back the others (or the download below).
       try {
         await pushNote(n, guard);
+        // (base_title is kept from the first time a note is stored from the server.)
+        sent.set(n.id, n.purge || n.deleted ? 'deleted' : n.permission || n.base_title !== undefined ? 'updated' : 'created');
       } catch (e) {
         if (e === SIGNED_OUT || !refusedNote(e)) throw e;
         guard();
@@ -176,11 +202,19 @@ async function runSync() {
     // All changes from the server in one transaction (a first sync of a few hundred notes used to
     // take two per note). Notes with unsent edits here are skipped: they're sent next time and merged.
     guard();
+    const changes = [];
+    if (serverListeners.size && since) {
+      for (const n of res?.notes || []) {
+        const type = changeType(await db.getNote(n.id), n, sent.get(n.id));
+        if (type) changes.push({ id: n.id, type, updated_at: n.updated_at });
+      }
+    }
     await db.storeRemoteNotes(res?.notes || [], (remote) => withBase({ ...remote, dirty: false }));
     guard();
     if (res?.server_time) await db.setMeta('since', res.server_time);
     if (!backfilled) await db.setMeta('trashBackfilled', true);
     set({ status: 'synced', lastSync: new Date().toISOString() });
+    if (changes.length) serverListeners.forEach((fn) => fn(changes));
   } catch (e) {
     if (e === SIGNED_OUT || epoch !== sessionEpoch()) return;
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
