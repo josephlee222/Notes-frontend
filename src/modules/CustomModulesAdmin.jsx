@@ -19,7 +19,7 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
-import { num, serverText, t, tn } from '../i18n';
+import { commas, num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE } from '../motion';
 import PolicyPicker from './PolicyPicker';
@@ -164,7 +164,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                 {info.permissions.map((p) => (
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
-                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={t('Connects to {hosts}', { hosts: info.network.map((o) => new URL(o).host).join(', ') })} />}
+                {info.network?.length > 0 && <Chip size="small" variant="outlined" label={t('Connects to {hosts}', { hosts: commas(info.network.map((o) => new URL(o).host)) })} />}
               </Box>
               <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}

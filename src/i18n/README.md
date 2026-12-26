@@ -10,7 +10,7 @@ without a translation still shows in English. Each other language is one file, f
 ## Writing text
 
 ```jsx
-import { listOf, msg, num, t, tn, tx, txn } from '../i18n';
+import { aside, commas, listOf, msg, num, sentences, t, tn, tx, txn } from '../i18n';
 
 t('Settings')
 t('Shared by {name}', { name })                       // values go in {braces}
@@ -19,6 +19,12 @@ tn(count, 'Exported {n} note to {place}', 'Exported {n} notes to {place}', { pla
 tx('Press <k>Enter</k> to add {name}', { k: (c) => <kbd>{c}</kbd>, name: <b>{name}</b> })   // elements
 txn(count, '<b>{n}</b> note', '<b>{n}</b> notes', { b: (c) => <b>{c}</b> })
 t('Open', { ctx: 'status' })                          // same English, another meaning
+
+// Commas, brackets and the space after a full stop differ too:
+listOf(names)                                         // Ana, Ben and Cara, in a sentence
+commas(labels)                                        // Work, Home, in a list
+aside(name, num(count))                               // Edited a note (3)
+sentences(t('Note locked.'), t('Only you can open it.'))
 ```
 
 - **Whole sentences.** Other languages order words differently, so never build a sentence from pieces

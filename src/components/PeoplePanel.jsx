@@ -99,8 +99,8 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
       {!isOwner && (
         <Typography variant="body2" color="text.secondary">
           {note.permission === 'view'
-            ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '' })
-            : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '' })}
+            ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '?' })
+            : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '?' })}
         </Typography>
       )}
       <List dense disablePadding>

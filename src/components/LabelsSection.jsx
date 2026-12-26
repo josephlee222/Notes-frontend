@@ -300,7 +300,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
       {pinned.length > 0 && (
         <>
           <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
-            {t('Pinned')}
+            {t('Pinned', { ctx: 'label' })}
           </ListSubheader>
           {pinned.map((n) => row(n, { keyPrefix: 'pin:', depth: 0, onToggle: null }))}
         </>

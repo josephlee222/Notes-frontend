@@ -7,7 +7,7 @@ import { Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material
 import LockGate from './LockGate';
 import { allNotes, updateNote } from '../notes';
 import { useShell } from './shell';
-import { t, tn } from '../i18n';
+import { sentences, t, tn } from '../i18n';
 
 export default function LockSettings({ online }) {
   const { user, setUser } = useAuth();
@@ -55,12 +55,14 @@ export default function LockSettings({ online }) {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        {!pinSet
-          ? t('Locked notes are encrypted on your device with a key protected by your PIN or passphrase, so the server only stores them scrambled.')
-          : passphrase
-            ? t('Locked notes are encrypted on your device with a key protected by your passphrase, so the server only stores them scrambled.')
-            : t('Locked notes are encrypted on your device with a key protected by your PIN, so the server only stores them scrambled.')}{' '}
-        {t("If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted.")}
+        {sentences(
+          !pinSet
+            ? t('Locked notes are encrypted on your device with a key protected by your PIN or passphrase, so the server only stores them scrambled.')
+            : passphrase
+              ? t('Locked notes are encrypted on your device with a key protected by your passphrase, so the server only stores them scrambled.')
+              : t('Locked notes are encrypted on your device with a key protected by your PIN, so the server only stores them scrambled.'),
+          t("If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted."),
+        )}
       </Typography>
       {editing ? (
         <Stack spacing={1.5}>

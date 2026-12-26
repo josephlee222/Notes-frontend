@@ -3,7 +3,7 @@ import { Alert, Box, Card, Skeleton, Stack, Typography } from '@mui/material';
 import { Api, MODULES_STALE } from '../api';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
-import { num, t, tn } from '../i18n';
+import { commas, num, sentences, t, tn } from '../i18n';
 import { useLoad } from '../useReset';
 import { DUR, EASE, transition } from '../motion';
 import { moduleIcon, nameOf } from './features';
@@ -46,8 +46,10 @@ export default function ModulesAdmin() {
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2, sm: 3 } }}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.')}{' '}
-        {t("Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are.")}
+        {sentences(
+          t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.'),
+          t("Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are."),
+        )}
       </Typography>
       {!online && <Alert severity="info">{t('Connect to the internet to manage features.')}</Alert>}
       {online && loaded.error && <Alert severity="error">{loaded.error}</Alert>}
@@ -66,7 +68,7 @@ export default function ModulesAdmin() {
                     {name}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {m.requires?.length ? `${t('Needs {names}', { names: m.requires.map(nameOf).join(', ') })} · ` : ''}
+                    {m.requires?.length ? `${t('Needs {names}', { names: commas(m.requires.map(nameOf)) })} · ` : ''}
                     {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
                   </Typography>
                 </Box>

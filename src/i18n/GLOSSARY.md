@@ -23,7 +23,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | Delete forever | 完全に削除 | 永久删除 | 永久刪除 |
 | archive (verb and place) | アーカイブ | 归档 | 封存 |
 | pin / unpin (a note) | 固定 / 固定を解除 | 置顶 / 取消置顶 | 置頂 / 取消置頂 |
-| PIN (the code) | PIN | PIN | PIN |
+| PIN (the code) | PIN | PIN | PIN 碼 |
 | passphrase | パスフレーズ | 密码短语 | 密碼片語 |
 | password | パスワード | 密码 | 密碼 |
 | lock / unlock (a note) | ロック / ロックを解除 | 锁定 / 解锁 | 鎖定 / 解鎖 |
@@ -37,7 +37,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | sync | 同期 | 同步 | 同步 |
 | offline / online | オフライン / オンライン | 离线 / 在线 | 離線 / 連線 |
 | sign in / sign out | ログイン / ログアウト | 登录 / 退出登录 | 登入 / 登出 |
-| account / username / display name | アカウント / ユーザー名 / 表示名 | 帐号 / 用户名 / 显示名称 | 帳號 / 使用者名稱 / 顯示名稱 |
+| account / username / display name | アカウント / ユーザー名 / 表示名 | 账号 / 用户名 / 显示名称 | 帳號 / 使用者名稱 / 顯示名稱 |
 | user | ユーザー | 用户 | 使用者 |
 | admin (person) / Admin (page) | 管理者 / 管理 | 管理员 / 管理 | 管理員 / 管理 |
 | settings | 設定 | 设置 | 設定 |
@@ -64,6 +64,26 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | device | デバイス | 设备 | 裝置 |
 | notification | 通知 | 通知 | 通知 |
 | search / filter / sort | 検索 / フィルター / 並べ替え | 搜索 / 筛选 / 排序 | 搜尋 / 篩選 / 排序 |
+| unlock (open for now) / Remove lock | ロックを解除 / ロックを外す | 解锁 / 取消锁定 | 解鎖 / 移除鎖定 |
+| Locked notes (the feature) | ノートのロック | 笔记锁定 | 筆記鎖定 |
+| Shared (short, a place) / Shared (a note's state) | 共有ノート / 共有中 | 共享 / 已共享 | 共用 / 已共用 |
+| share (send out: a link, a template) | 共有 | 发送、分享 | 分享 |
+| Pin a label | ラベルを固定 | 置顶标签 | 固定標籤 |
+| nested label / top level | 下位のラベル / 最上位 | 子标签 / 顶层 | 子標籤 / 最上層 |
+| linked from (backlinks) | リンク元 | 反向链接 | 反向連結 |
+| Live (short badge) | 編集中 | 协作 | 共編中 |
+| undo / restore (a version, from trash) | 元に戻す / 復元 | 撤销 / 恢复 | 復原 / 還原 |
+| Mine (tab) / Browse (tab) / Built in | マイテンプレート / 探す / 標準テンプレート | 我的 / 浏览 / 内置 | 我的 / 瀏覽 / 內建 |
+| publish / unpublish | 公開 / 公開を停止 | 发布 / 取消发布 | 發布 / 取消發布 |
+| agenda (AI cards) | 予定 | 日程 | 行程 |
+| dashboard / chart | ダッシュボード / チャート | 概览 / 图表 | 儀表板 / 圖表 |
+| quota | ストレージの上限 | 配额 | 配額 |
+| activity (log) | アクティビティ | 活动记录 | 活動記錄 |
+| install (a module) | インストール | 安装 | 安裝 |
+| revoke (a token) | 無効化 | 撤销 | 撤銷 |
+| connect (an app) / connect (to the internet) | 接続 / 接続 | 连接 / 联网 | 連結 / 連線 |
+| needs (a feature needs another) | …が必要 | 依赖 | 需要 |
+| On, Off (a choice) / On, Off (a state) | オン、オフ | 开启、关闭 / 已开启、已关闭 | 開啟、關閉 / 已開啟、已關閉 |
 | Save, Cancel, Close, Done, Delete, Remove | 保存、キャンセル、閉じる、完了、削除、削除 | 保存、取消、关闭、完成、删除、移除 | 儲存、取消、關閉、完成、刪除、移除 |
 
 ## Tone

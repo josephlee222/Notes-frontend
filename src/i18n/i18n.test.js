@@ -62,6 +62,14 @@ describe('t() and friends', () => {
     expect(serverText('Note not found')).toBe('Note not found');
   });
 
+  it('joins lists, brackets and sentences the way the language does', async () => {
+    const all = ({ listOf, commas, aside, sentences }) => [listOf(['A', 'B', 'C']), commas(['A', 'B']), commas([]), aside('A', 2), sentences('A.', false, 'B.')];
+    expect(all(await load(null))).toEqual(['A, B and C', 'A, B', '', 'A (2)', 'A. B.']);
+    const ja = await load({ '{a}, {b}': '{a}、{b}', '{text} ({more})': '{text}（{more}）' });
+    expect(all(ja)).toEqual(['A、B、C', 'A、B', '', 'A（2）', 'A. B.']);
+    expect(ja.sentences('はい。', 'いいえ。')).toBe('はい。いいえ。');
+  });
+
   it('translates, by context, count and server message, and falls back to English', async () => {
     const { t, tn, serverText, language } = await load({
       Open: '開く', 'Open||status': '未完了', '{n} notes': '{n} 件のノート', '{n} days': { one: '1日', other: '{n}日間' },

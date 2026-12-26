@@ -20,7 +20,7 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { formatBytes } from '../format';
-import { t, tn } from '../i18n';
+import { commas, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
@@ -285,7 +285,7 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
             {info.summary}
             {granted.length > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
-                {t('Allowed: {list}', { list: granted.map(permissionShort).reduce((a, b) => t('{a}, {b}', { a, b })) })}
+                {t('Allowed: {list}', { list: commas(granted.map(permissionShort)) })}
                 <RowAction disabled={!online} onClick={onTakeBack}>
                   {t('Take back')}
                 </RowAction>

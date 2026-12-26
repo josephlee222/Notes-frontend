@@ -4,8 +4,11 @@
 //   id        BCP 47 tag; also goes on <html lang>, which decides how shared Chinese characters are drawn
 //   name      in the language itself
 //   fonts     system fonts for its script, used after Roboto (which has Latin, Greek and Cyrillic only)
+//   css       how the app's own texts wrap (notes and cards don't take it, see theme.js)
 //   tasksNote title of the note that quick add on the Tasks page writes to (TASKS_NOTE_TITLES in the backend)
 //   load      its texts; English needs none, as the English text in the code is the key
+const AUTOSPACE = { textAutospace: 'normal' }; // a gap beside Latin names and digits that have no space there
+
 export const LANGUAGES = [
   { id: 'en', name: 'English', tasksNote: 'Tasks' },
   {
@@ -13,6 +16,7 @@ export const LANGUAGES = [
     name: '日本語',
     tasksNote: 'タスク',
     fonts: '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo',
+    css: { wordBreak: 'auto-phrase' }, // lines end between phrases, not inside a word (Chromium; ignored elsewhere)
     load: () => import('./locales/ja.json'),
   },
   {
@@ -20,6 +24,7 @@ export const LANGUAGES = [
     name: '简体中文',
     tasksNote: '任务',
     fonts: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei"',
+    css: AUTOSPACE,
     load: () => import('./locales/zh-Hans.json'),
   },
   {
@@ -27,6 +32,7 @@ export const LANGUAGES = [
     name: '繁體中文',
     tasksNote: '任務',
     fonts: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei"',
+    css: AUTOSPACE,
     load: () => import('./locales/zh-Hant.json'),
   },
 ];

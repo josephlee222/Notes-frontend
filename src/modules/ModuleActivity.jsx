@@ -10,7 +10,7 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import HistoryToggleOffRounded from '@mui/icons-material/HistoryToggleOffRounded';
 import { Api } from '../api';
-import { msg, num, t, tn } from '../i18n';
+import { aside, msg, num, sentences, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { useLoad } from '../useReset';
 import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when } from './activity';
@@ -144,8 +144,7 @@ export default function ModuleActivity({ open, onClose, module }) {
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
                         <Typography variant="caption">{methodWord(m.method)}</Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {num(m.count)}
-                          {m.problems > 0 && ` (${problemCount(m.problems)})`}
+                          {m.problems > 0 ? aside(num(m.count), problemCount(m.problems)) : num(m.count)}
                         </Typography>
                       </Box>
                       <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.selected', overflow: 'hidden' }} aria-hidden>
@@ -194,8 +193,7 @@ export default function ModuleActivity({ open, onClose, module }) {
               ))}
             </Box>
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
-              {calls.length >= 200 && `${t('The newest 200 calls.')} `}
-              {t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) })}
+              {sentences(calls.length >= 200 && t('The newest 200 calls.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
             </Typography>
           </Box>
         )}

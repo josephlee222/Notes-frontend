@@ -14,7 +14,7 @@ import { addLabel, createNote, labelKey } from '../notes';
 import { MODULE_NAV } from '../modules';
 import { moduleOn } from '../modules/state';
 import { customNav } from '../modules/custom/info';
-import { msg, t } from '../i18n';
+import { commas, msg, t } from '../i18n';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 
 // Every place you can go, in one list. The rail, the expanded menu and the phone menu all read
@@ -62,7 +62,7 @@ export function useRailItems(user) {
 }
 
 /** One line for Settings: what the rail shows now. */
-export const railSummary = (items) => items.map((i) => t(i.short || i.label)).reduce((a, b) => t('{a}, {b}', { a, b }));
+export const railSummary = (items) => commas(items.map((i) => t(i.short || i.label)));
 
 /** Whether `item` (a nav item) is the place the app is showing now. */
 export function isHere(loc, item) {

@@ -339,7 +339,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             secondary={
               user?.mcp_enabled
                 ? aiCount == null
-                  ? t('On')
+                  ? t('On', { ctx: 'status' })
                   : tn(aiCount, 'On · {n} connected app', 'On · {n} connected apps')
                 : t('Off · let Claude and other AI apps use your notes')
             }

@@ -353,7 +353,7 @@ function McpCard() {
           <FormControlLabel
             labelPlacement="start"
             control={<Switch checked={m.enabled} onChange={toggle} disabled={busy || !m.env_enabled} />}
-            label={t(m.enabled ? 'On' : 'Off')}
+            label={m.enabled ? t('On', { ctx: 'status' }) : t('Off', { ctx: 'status' })}
           />
         )}
       </Box>

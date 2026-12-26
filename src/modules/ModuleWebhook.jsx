@@ -11,7 +11,7 @@ import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { Api } from '../api';
 import { useShell } from '../components/shell';
-import { msg, serverText, t } from '../i18n';
+import { msg, sentences, serverText, t } from '../i18n';
 import { DUR, EASE } from '../motion';
 import { useLoad } from '../useReset';
 import { hookStatus } from './activity';
@@ -132,8 +132,10 @@ export default function ModuleWebhook({ open, onClose, module }) {
                 ))}
               </Box>
               <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
-                {t(data.include === 'note' ? 'Each message holds the whole note.' : 'Each message says which note, not what is in it.')}{' '}
-                {t('Only for people who have {name} on and agreed to this.', { name: module?.name || '' })}
+                {sentences(
+                  t(data.include === 'note' ? 'Each message holds the whole note.' : 'Each message says which note, not what is in it.'),
+                  t('Only for people who have {name} on and agreed to this.', { name: module?.name || '' }),
+                )}
               </Typography>
               <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 1.5 }}>
                 <Button

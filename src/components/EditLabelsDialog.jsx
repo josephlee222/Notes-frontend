@@ -182,7 +182,7 @@ function Row({ node, all, dragging, setDragging, dragRef, onMoveTo, open, onTogg
           <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
             {node.leaf}
           </Typography>
-          {pinned && <PushPin aria-label={t('Pinned')} sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}
+          {pinned && <PushPin aria-label={t('Pinned', { ctx: 'label' })} sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}
           {node.total > 0 && (
             <Typography component="span" variant="caption" color="text.secondary" sx={{ flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
               {num(node.total)}

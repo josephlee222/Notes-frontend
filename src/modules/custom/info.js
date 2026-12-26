@@ -3,7 +3,7 @@
 // network, and `granted`: what this person agreed to). This file is part of the start-up code (the
 // rail and menu list custom pages), so it stays small: no MUI, no page code.
 import { createElement } from 'react';
-import { msg, t } from '../../i18n';
+import { aside, msg, t } from '../../i18n';
 
 /** Installed custom modules that are on for this person, with their info. */
 export const customModules = (user) => (user?.modules || []).filter((m) => m.custom && m.enabled);
@@ -42,7 +42,7 @@ export function noteMenuItems(user) {
       .map((slot) => ({ key: `module:${m.id}:${slot.type}:${slot.title}`, type: slot.type, id: m.id, info: m.custom, slot, label: slot.title })),
   );
   const count = (label) => items.filter((i) => i.slot.title === label).length;
-  return items.map((i) => (count(i.label) > 1 ? { ...i, label: `${i.label} (${i.info.name})` } : i));
+  return items.map((i) => (count(i.label) > 1 ? { ...i, label: aside(i.label, i.info.name) } : i));
 }
 
 /** Permissions the module's version asks for that this person hasn't agreed to yet. */

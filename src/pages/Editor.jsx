@@ -60,7 +60,7 @@ import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
-import { listOf, num, t, tn } from '../i18n';
+import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isEnter } from '../keys';
 import LockGate from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
@@ -852,7 +852,7 @@ export default function Editor() {
                   editors.length,
                   "{names} is editing with you. You see each other's typing as it happens.",
                   "{names} are editing with you. You see each other's typing as it happens.",
-                  { names: editors.map((e) => e.display_name).join(', ') },
+                  { names: commas(editors.map((e) => e.display_name)) },
                 )}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, minWidth: 0 }} role="status">
@@ -1257,7 +1257,7 @@ export default function Editor() {
         <DialogTitle>{t('Lock this shared note?')}</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            {lockWarning && lockEnds(lockWarning)} {t('Only you will be able to open it, and its version history is cleared.')}
+            {sentences(lockWarning && lockEnds(lockWarning), t('Only you will be able to open it, and its version history is cleared.'))}
           </Typography>
         </DialogContent>
         <DialogActions>

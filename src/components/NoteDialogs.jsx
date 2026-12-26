@@ -214,6 +214,8 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const isEvening = () => new Date().getHours() >= 18; // when "this evening" is over and means tomorrow's
+
 export function ReminderDialog({ open, note, onClose, onSave }) {
   const { toast } = useShell();
   const [value, setValue] = useState('');
@@ -228,7 +230,7 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
   const presets = [
     { label: t('In 1 hour'), at: () => new Date(Date.now() + 3600e3) },
     {
-      label: t('This evening'),
+      label: isEvening() ? t('Tomorrow evening') : t('This evening'),
       at: () => {
         const d = new Date();
         d.setHours(18, 0, 0, 0);

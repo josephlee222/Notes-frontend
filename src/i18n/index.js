@@ -61,6 +61,14 @@ export const txn = (n, one, other, vars) => nodes(lookUpCount(n, one, other, var
 export const listOf = (items) =>
   items.length < 2 ? items[0] || '' : new Intl.ListFormat(lang === 'en' ? 'en-GB' : locale() || lang, { style: 'long', type: 'conjunction' }).format(items);
 
+/** "A, B, C" with the language's own list comma: for lists that aren't part of a sentence. */
+export const commas = (items) => (items.length ? items.reduce((a, b) => t('{a}, {b}', { a, b })) : '');
+/** "Text (more)" with the language's own brackets. */
+export const aside = (text, more) => t('{text} ({more})', { text, more });
+
+/** Sentences one after another: with a space between them, or without one after a full-width full stop. */
+export const sentences = (...all) => all.filter(Boolean).reduce((text, next) => `${text}${/[。！？]$/.test(text) ? '' : ' '}${next}`);
+
 // Texts the server sends (errors mostly) are English; the ones people can meet are listed in serverTexts.js.
 // Those with values in them are found by pattern.
 let patterns = null;

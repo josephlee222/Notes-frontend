@@ -389,7 +389,7 @@ const NoteCard = memo(function NoteCard({ note, onClick, onSwipe, q, archiveView
           )}
           {note.permission && note.permission !== 'owner' && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-              {t('Shared by {name}', { name: note.owner_name || '' })}
+              {note.owner_name ? t('Shared by {name}', { name: note.owner_name }) : t('Shared')}
               {note.permission === 'view' ? ` · ${t('view only')}` : ''}
             </Typography>
           )}

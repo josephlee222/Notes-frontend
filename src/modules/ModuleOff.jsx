@@ -7,6 +7,7 @@ import Page from '../components/Page';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { useOnline } from '../hooks';
+import { hasCjk } from '../cjk';
 import { t } from '../i18n';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
@@ -29,7 +30,7 @@ export default function ModuleOffPage({ id }) {
   const custom = state?.custom;
   const name = m ? t(m.name) : custom?.name || id;
   const about = custom?.summary;
-  const summary = m ? t('{text}.', { text: t(m.summary) }) : about && (/[.。！？]$/.test(about) ? about : `${about}.`);
+  const summary = m ? t('{text}.', { text: t(m.summary) }) : about && (/[.。！？!?]$/.test(about) ? about : `${about}${hasCjk(about) ? '。' : '.'}`);
   const Icon = m?.Icon || ExtensionOffOutlined;
   const why = reasonText(state);
   const canTurnOn = !!state && !state.locked;

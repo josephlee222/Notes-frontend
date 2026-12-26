@@ -1,6 +1,6 @@
 // Wording for AI app access (scopes, label limits) and how long ago something happened.
 import { dateOnly } from '../format';
-import { msg, t, tn } from '../i18n';
+import { commas, msg, t, tn } from '../i18n';
 
 export const SCOPE_TEXT = {
   'notes:read': msg('Read your notes'),
@@ -34,4 +34,4 @@ const CAN = {
 
 export const scopeSummary = (scopes) => t(CAN[['write', 'trash', 'share'].filter((s) => scopes.includes(`notes:${s}`)).join(' ')]);
 
-export const limitText = (limit) => (limit?.length ? t('Only {labels}', { labels: limit.map((l) => l.split('/').join(' › ')).join(', ') }) : t('All your notes'));
+export const limitText = (limit) => (limit?.length ? t('Only {labels}', { labels: commas(limit.map((l) => l.split('/').join(' › '))) }) : t('All your notes'));

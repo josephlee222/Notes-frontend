@@ -36,7 +36,7 @@ import { useLoad, useResetOn } from '../useReset';
 import { collectLabels } from '../notes';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { dateTime, dateOnly } from '../format';
-import { msg, num, t, tn, tx } from '../i18n';
+import { aside, msg, num, t, tn, tx } from '../i18n';
 import { CardsBadge, CardsSetting, GrantCards } from './AiCards';
 import { clientText, rememberCardsAvailable } from './aiCardsState';
 import { ago, limitText, SCOPE_TEXT, scopeSummary, usedText } from './aiApps';
@@ -428,7 +428,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
                 }
               >
                 <ListItemText
-                  primary={t(TOOL_TEXT[r.tool] || r.tool) + (r.count > 1 && r.kind !== 'read' ? ` (${num(r.count)})` : '') + (r.from_card ? ` · ${t('from a card')}` : '') + (OUTCOME[r.outcome] ? ` · ${t(OUTCOME[r.outcome])}` : '')}
+                  primary={(r.count > 1 && r.kind !== 'read' ? aside(t(TOOL_TEXT[r.tool] || r.tool), num(r.count)) : t(TOOL_TEXT[r.tool] || r.tool)) + (r.from_card ? ` · ${t('from a card')}` : '') + (OUTCOME[r.outcome] ? ` · ${t(OUTCOME[r.outcome])}` : '')}
                   secondary={dateTime(r.created_at) + (r.duration_ms != null ? ` · ${r.duration_ms < 1000 ? `${Math.round(r.duration_ms)} ms` : `${(r.duration_ms / 1000).toFixed(1)} s`}` : '')}
                   slotProps={{ primary: { sx: { color: r.outcome === 'ok' ? 'text.primary' : 'text.secondary' } } }}
                 />
