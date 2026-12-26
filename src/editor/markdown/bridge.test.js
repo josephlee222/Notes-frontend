@@ -233,6 +233,11 @@ describe('an edit in a block leaves the rest of it as it was written', () => {
     expect(b.toMarkdown(next)).toBe(want);
     expect(new MarkdownBridge().load(want).eq(next)).toBe(true);
   });
+  test('except a space at the end that something was typed after', () => {
+    const b = new MarkdownBridge();
+    const doc = b.load('* a&#x20;');
+    expect(b.toMarkdown(new Transform(doc).insert(5, b.schema.text('x')).doc)).toBe('* a x');
+  });
 });
 
 describe('undo gives back the original text', () => {

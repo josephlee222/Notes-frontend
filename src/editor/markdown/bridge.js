@@ -160,12 +160,13 @@ export class MarkdownBridge {
 
   // The Markdown of an edited block. `own`: as this editor writes it. `was`: the block before the edit, which may have
   // been written otherwise: a list indented another way, or the words someone is typing in the Markdown field right now,
-  // with a space at the end. Then only the edit goes into that, and the rest stays as it is.
+  // with a space at the end. Then only the edit goes into that, and the rest stays as it is (but a space written as
+  // &#x20; at the end of a line becomes a plain one again once something follows it).
   keep(node, own, was) {
     if (!was?.src || was.src.length > KEEP_MAX) return own;
     was.own ??= this.write(was.node).own;
     if (was.own === was.src) return own;
-    const src = rebase(was.own, own, was.src);
+    const src = rebase(was.own, own, was.src).replace(/([^\s;])&#x20;(?=[^\s&])/g, '$1 ');
     const { blocks, lead, trail } = this.parseBlocks(src);
     return blocks.length === 1 && !lead && !trail && blocks[0].node.eq(node) ? src : own;
   }
