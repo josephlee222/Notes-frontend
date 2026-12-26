@@ -1,6 +1,7 @@
 import { attachmentsIn } from './attachments';
 import { imageSize } from '../media';
 import { getPref } from '../prefs';
+import { hasCjk } from '../cjk';
 import { language } from '../i18n';
 import { previewLines } from '../preview';
 
@@ -18,12 +19,11 @@ export function matchLines(lines, q) {
 
 // When searching, show the part of the line around the first match. Chinese and Japanese characters are
 // twice as wide, so half as many fit before it.
-const WIDE = /\p{sc=Han}|\p{sc=Hiragana}|\p{sc=Katakana}/u;
 export function snippet(text, q) {
   if (!q) return text;
   const first = q.split(/\s+/).filter(Boolean)[0];
   const i = first ? text.toLowerCase().indexOf(first.toLowerCase()) : -1;
-  const before = WIDE.test(text) ? 20 : 40;
+  const before = hasCjk(text) ? 20 : 40;
   return i > before * 1.5 ? '…' + text.slice(i - before) : text;
 }
 

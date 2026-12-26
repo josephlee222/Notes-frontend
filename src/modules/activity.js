@@ -54,8 +54,9 @@ export const FILTERS = {
 
 const GAP = 5 * 60_000;
 /**
- * Calls (newest first) as [{ ago, day, rows }]: how many days ago, and the day in words. The same kind of call for the same person with the same result is
- * one row while no more than five minutes pass between them, also when other calls came in between:
+ * Calls (newest first) as [{ ago, day, rows }]: how many days ago, and the day in words. The same kind of call for
+ * the same person with the same result is one row while no more than five minutes pass between them, also when
+ * other calls came in between:
  * { key, method, kind, outcome, user, version, times, from, to }, at the place of its newest call.
  */
 export function groupCalls(calls, now = new Date()) {
