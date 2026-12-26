@@ -80,7 +80,7 @@ vi.mock('./api', () => ({
   },
 }));
 vi.mock('./session', () => ({ onSignOut: (_, fn) => (onSignOut = fn) }));
-vi.mock('./notes', () => ({ addLabel: (l, x) => [...l, x], dedupeLabels: (l) => l }));
+vi.mock('./notes', () => ({ addLabel: (l, x) => [...l, x], dedupeLabels: (l) => l, fitTitle: (title) => [title, ''], aboveText: (_, content) => content }));
 vi.mock('./lock', () => ({}));
 
 const push = await import('./push');
@@ -289,8 +289,8 @@ it('the worker tells an open app that the subscription changed', async () => {
 });
 
 it("an old reminder in a backup doesn't ring on the device that imports it", async () => {
-  const { parseMarkdown } = await import('./backup');
-  const file = (at) => ({ id: 'imported', ...parseMarkdown(`---\ntitle: "x"\nreminder_at: "${at}"\n---\ntext`) });
+  const { fromMarkdown } = await import('./backup/noteFile');
+  const file = (at) => ({ id: 'imported', ...fromMarkdown(`---\ntitle: "x"\nreminder_at: "${at}"\n---\ntext`).note });
   await push.checkLocalReminders([file(new Date(Date.now() - HOUR).toISOString())]);
   expect(shown).toEqual([]);
   expect(file('2090-01-01T08:00:00Z').reminder_sent).toBe(false);
