@@ -653,10 +653,16 @@ export default function Editor() {
   };
   const editorNow = checklistNow ? 'checklist' : rich ? 'rich' : 'source';
   if (history.of !== editorNow) setHistory({ of: editorNow });
-  // While others type too, the plain editors take back only what was typed here (the rich one always does).
+  // While others type too, the live session's steps count: the editors' own can take what others typed along.
   const takeBack = (step) => {
+    if (liveRef.current?.undo(step === 'redo')) return;
     const ed = checklistNow ? listRef.current : richEd() || source;
     ed?.[step]();
+  };
+  // The keys for that in the title and the rich text (the other editors see to their own). True when it was dealt with.
+  const liveUndoKey = (e) => {
+    const k = e.key.toLowerCase();
+    return (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'z' || k === 'y') && !isComposing(e) && !!liveRef.current?.undo(e.shiftKey || k === 'y');
   };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
@@ -681,8 +687,8 @@ export default function Editor() {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
-    } else if (mod && (k === 'z' || k === 'y') && e.target === titleRef.current && liveRef.current?.undo(e.shiftKey || k === 'y')) {
-      e.preventDefault(); // while others type too: only what was typed here
+    } else if (e.target === titleRef.current && liveUndoKey(e)) {
+      e.preventDefault();
     } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
       e.preventDefault();
       if (k === 'b') insert('**', '**', t('bold'));
@@ -1049,7 +1055,7 @@ export default function Editor() {
               inList={inList}
               checklistMode={checklistMode}
               onTextMode={leaveChecklist}
-              history={(editorNow !== 'rich' && steps) || history}
+              history={steps || history}
               onHistory={takeBack}
               onInsert={() => setInsertOpen(true)}
               suggest={suggest}
@@ -1241,7 +1247,7 @@ export default function Editor() {
                     cursors={contentCursors}
                     flash={flash}
                     onFiles={uploadFiles}
-                    onKeyDown={onSuggestKey}
+                    onKeyDown={(e) => onSuggestKey(e) || liveUndoKey(e)}
                     onCaret={updateSuggestRich}
                     onReady={setRichEditor}
                     onTrouble={setTrouble}
