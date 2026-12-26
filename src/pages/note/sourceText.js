@@ -53,18 +53,21 @@ export function wrap(text, start, end, before, after = '', placeholder = '') {
   return { from: start, to: end, text: before + inner + after, sel: [start + before.length, start + before.length + inner.length] };
 }
 
-/** Turns `mark` ("## ", "- ", "- [ ] ", "1. ", "> ") on for every selected line, or off when all have it. */
-export function toggleLines(text, start, end, mark) {
+/**
+ * Turns `mark` ("## ", "- ", "- [ ] ", "1. ", "> ") on for every selected line, or off when all have it (with `stay` it
+ * stays on then). An empty mark makes headings ordinary text.
+ */
+export function toggleLines(text, start, end, mark, stay = false) {
   const lines = text.split('\n');
   const [first, last] = covered(text, start, end);
   const want = read(mark);
   const quote = mark.trim() === '>';
   const picked = lines.slice(first, last + 1).map(read);
   // Empty lines between others stay so (in a quote they hold it together).
-  const counts = (l) => quote || last === first || l.item || l.heading || l.rest.trim();
+  const counts = (l) => (mark ? quote || last === first || l.item || l.heading || l.rest.trim() : l.heading);
   const has = (l) =>
     quote ? !!l.quote : want.heading ? l.heading.trim() === want.heading.trim() : l.item && !!l.bullet === !!want.bullet && !!l.box === !!want.box;
-  const off = picked.filter(counts).every(has);
+  const off = !stay && picked.filter(counts).every(has);
   const numbers = []; // for each indent, the last number used
   const above = first ? read(lines[first - 1]) : null;
   if (above?.number != null) numbers[above.width] = above.number;

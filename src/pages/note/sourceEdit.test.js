@@ -40,6 +40,12 @@ describe('marks on whole lines', () => {
     expect(run(toggleLines, '1. a\nb|', '1. ')).toBe('1. a\n2. b|');
     expect(run(toggleLines, '‹a\n›b', '- ')).toBe('- ‹a\n›b');
   });
+  it('a size picked for a heading stays, and ordinary text only touches headings', () => {
+    expect(run(toggleLines, '## one|', '## ', true)).toBe('## one|');
+    expect(run(toggleLines, '‹# a\nb›', '### ', true)).toBe('‹### a\n### b›');
+    expect(run(toggleLines, '‹# a\n- b\n\n### c›', '', true)).toBe('‹a\n- b\n\nc›');
+    expect(run(toggleLines, '- b|', '', true)).toBe('- b|');
+  });
 });
 
 describe('marks around text', () => {

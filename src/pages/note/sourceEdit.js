@@ -65,7 +65,7 @@ export function sourceEditing({ fieldRef, latest, liveRef, selRef, change }) {
   const step = (redo) => {
     if (liveRef.current?.undo(redo)) return;
     catchUp();
-    apply(history.step(redo), { step: true });
+    apply(history.step(redo), { step: true, focus: !!field() }); // (a tap on the button doesn't open a phone's keyboard)
   };
   const insert = (first, last = '', placeholder = '') => apply(wrap(text(), ...selection(), first, last, placeholder));
 
@@ -78,6 +78,8 @@ export function sourceEditing({ fieldRef, latest, liveRef, selRef, change }) {
     },
     /** Heading, list, quote on the selected lines: see toggleLines. */
     lines: (mark) => apply(toggleLines(text(), ...selection(), mark)),
+    /** Makes the selected lines headings of this level; 0: ordinary text. */
+    heading: (level) => apply(toggleLines(text(), ...selection(), level ? `${'#'.repeat(level)} ` : '', true)),
     /** Another text for the note (a table from its window, a renamed file). `sel`: where the caret goes, if there. */
     setText: (next, sel) => apply({ ...difference(text(), next), sel: sel || selection().map((at) => Math.min(at, next.length)) }, { focus: !!sel }),
     undo: () => step(false),

@@ -1,16 +1,20 @@
 import { msg } from './i18n';
 
 // Keyboard shortcuts, as listed in the ? dialog: the keys that do the same thing, and what they do.
-const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 export const SHORTCUTS = [
   [['N', 'Alt+N'], msg('New note')],
-  [['/', `${mod}+K`], msg('Search notes')],
+  [['/', `${MOD}+K`], msg('Search notes')],
   [['?'], msg('Show keyboard shortcuts')],
   [['Esc'], msg('Close the note or clear selection')],
-  [[`${mod}+S`], msg('Save and sync now')],
-  [[`${mod}+E`], msg('Switch between rich text and Markdown')],
-  [[`${mod}+B  /  ${mod}+I`], msg('Bold / italic')],
-  [[`${mod}+Shift+K`], msg('Link to another note')],
+  [[`${MOD}+S`], msg('Save and sync now')],
+  [[`${MOD}+E`], msg('Switch between rich text and Markdown')],
+  [[`${MOD}+Z  /  ${MOD}+Shift+Z`], msg('Undo / redo')],
+  [[`${MOD}+B  /  ${MOD}+I`], msg('Bold / italic')],
+  [[`${MOD}+Shift+S`], msg('Strikethrough')],
+  [['Ctrl+`'], msg('Code')],
+  [[`${MOD}+Alt+1  /  2  /  3`], msg('Large, medium or small heading')],
+  [[`${MOD}+Shift+K`], msg('Link to another note')],
   [['[['], msg('Start a link to another note')],
   [['Alt+↑  /  Alt+↓'], msg('Move a checklist item up / down')],
 ];

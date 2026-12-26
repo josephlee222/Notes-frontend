@@ -4,7 +4,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 
 - Installable PWA that works offline. Notes are stored on the device in IndexedDB and sync with the API when online. Only what was changed goes up, text and settings (pins, labels, reminders...) alike, so changes made to a note on two devices are put together (`src/sync.js`, `src/noteFields.js`).
 - Signing out cancels running syncs and wipes the account's notes, settings, cached files and files waiting to upload from the device, after saying what would be lost (`src/session.js`). Modules that keep per-account data register a cleanup with `onSignOut()`.
-- Rich text editing that saves Markdown (GitHub-flavoured: tables, checklists), and the Markdown source itself for who prefers it (`src/editor/`).
+- Rich text editing that saves Markdown (GitHub-flavoured: tables, checklists), and the Markdown source itself for who prefers it (`src/editor/`), both with a formatting toolbar, undo and redo.
 - Pictures, files, voice notes and drawings by button, paste or drag and drop, also offline. What is added is stored on the device first (`src/uploads/store.js`), sent when there is a connection, tried again with growing pauses, and only forgotten once it is in its note (`src/uploads/queue.js`). The text of a note says nothing about a file that waits: it shows under the note and in "Files not in their notes yet". Viewed images are cached for offline use.
 - Files, pictures and voice notes in a note have a menu: open, rename (in the note), download, and remove, which can be undone.
 - Sign in and sign up, profile and password change, light/dark/system theme.

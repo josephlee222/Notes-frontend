@@ -20,8 +20,9 @@ export default {
     Bold,
     Italic,
     Strike,
-    // Markdown allows **`code`**, so code may share text with other marks.
-    Code.extend({ excludes: '' }),
+    // Markdown allows **`code`**, so code may share text with other marks. (Its usual key, Ctrl+E, is the page's switch to
+    // the Markdown source.)
+    Code.extend({ excludes: '', addKeyboardShortcuts: codeKey }),
     Link,
     HardBreak,
   ],
@@ -62,6 +63,10 @@ export default {
     },
   },
 };
+
+function codeKey() {
+  return { 'Ctrl-`': () => this.editor.commands.toggleCode() };
+}
 
 function noBreaks(nodes) {
   return nodes.map((n) => (n.type === 'break' ? { type: 'text', value: ' ' } : n.children ? { ...n, children: noBreaks(n.children) } : n));

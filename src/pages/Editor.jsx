@@ -24,6 +24,9 @@ import FormatItalic from '@mui/icons-material/FormatItalic';
 import Title from '@mui/icons-material/Title';
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import FormatListNumbered from '@mui/icons-material/FormatListNumbered';
+import FormatIndentDecrease from '@mui/icons-material/FormatIndentDecrease';
+import FormatIndentIncrease from '@mui/icons-material/FormatIndentIncrease';
+import StrikethroughS from '@mui/icons-material/StrikethroughS';
 import CheckBoxOutlined from '@mui/icons-material/CheckBoxOutlined';
 import Code from '@mui/icons-material/Code';
 import FormatQuote from '@mui/icons-material/FormatQuote';
@@ -62,6 +65,7 @@ import { ColorDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
+import { MOD } from '../shortcuts';
 import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
@@ -77,6 +81,7 @@ import { useNotes, useOnline, useUnreachable } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
+import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import TableEditor from '../components/TableEditor';
 import { findTableAt, insertTable, replaceTable } from '../components/markdownTables';
 import { Api } from '../api';
@@ -99,6 +104,7 @@ import Page from '../components/Page';
 import { useNoteDoc } from './note/useNoteDoc';
 import { useNoteFiles } from './note/useNoteFiles';
 import { useShowText } from './note/useShowText';
+import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
 import { useSourceEdit } from './note/sourceEdit';
@@ -145,23 +151,6 @@ const lowerContent = (n) => {
   if (c === undefined) lowered.set(n, (c = n.content.toLowerCase()));
   return c;
 };
-
-// Which formats are on at the rich editor's caret, as one string so the page re-renders only when it changes.
-const ACTIVE = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'orderedList', 'blockquote', 'code', 'link', 'table'];
-function useRichActive(editor) {
-  const [v, setV] = useState('');
-  useEffect(() => {
-    if (!editor) return undefined;
-    const f = () => setV(ACTIVE.filter((n) => editor.isActive(n)).join(' '));
-    editor.on('transaction', f);
-    queueMicrotask(f);
-    return () => {
-      editor.off('transaction', f);
-      setV('');
-    };
-  }, [editor]);
-  return v;
-}
 
 // What locking a shared note takes away: { names, count, link }, as toggleLock finds them.
 function lockEnds({ names, count, link }) {
@@ -220,8 +209,8 @@ export default function Editor() {
   const richOn = useLatest(rich);
   // The rich editor once it's loaded and showing this note, else null.
   const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
-  const richActive = useRichActive(rich ? richEditor : null);
-  const isOn = (name) => rich && richActive.split(' ').includes(name);
+  const richState = useRichState(rich ? richEditor : null, richEd);
+  const isOn = (name) => rich && richState.has(name);
   // The caret is in a table: its cells hold lines of text, so lists, headings and the like are off there.
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
@@ -341,8 +330,12 @@ export default function Editor() {
   // text ({ start, end }).
   const [clFocus, setClFocus] = useState(false);
 
+  // Undo and redo: each of the three editors keeps its own steps, says when there are some, and starts from none.
+  const [history, setHistory] = useState({});
+  const onHistory = useCallback((now) => setHistory((h) => ({ of: h.of, ...now })), []);
+
   // Editing in the Markdown field: inserts, line marks, its keys, undo.
-  const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef });
+  const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef, onHistory });
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
     if (r) {
@@ -356,6 +349,17 @@ export default function Editor() {
 
   // A fenced block on lines of its own.
   const insertBlock = (language, text) => insert(`\n\n\`\`\`${language}\n${text}\n\`\`\`\n`);
+
+  // From the title: the caret goes to the start of the text.
+  const startWriting = () => {
+    const el = textRef.current;
+    if (richEd()) richEd().focusStart();
+    else if (!el) listRef.current?.focus();
+    else {
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(0, 0);
+    }
+  };
 
   const linePrefix = (prefix) => {
     const r = richEd();
@@ -397,7 +401,7 @@ export default function Editor() {
   // A note's live editing follows its owner's Live editing switch: the server refuses it on notes whose owner
   // turned it off, and the session then ends and edits merge through ordinary sync.
   const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && (!isOwner || moduleOn(user, 'live'));
-  const { editors, titleCursors, contentCursors, down } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, listRef, richEd }, userId: user?.id });
+  const { editors, titleCursors, contentCursors, down, steps } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, listRef, richEd }, userId: user?.id });
   const unreachable = useUnreachable() || down;
 
   const toggleArchive = async () => {
@@ -647,6 +651,13 @@ export default function Editor() {
     doc.catchUp();
     setTextMode(true);
   };
+  const editorNow = checklistNow ? 'checklist' : rich ? 'rich' : 'source';
+  if (history.of !== editorNow) setHistory({ of: editorNow });
+  // While others type too, the plain editors take back only what was typed here (the rich one always does).
+  const takeBack = (step) => {
+    const ed = checklistNow ? listRef.current : richEd() || source;
+    ed?.[step]();
+  };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -660,13 +671,13 @@ export default function Editor() {
       }
       e.preventDefault();
       flush().then(closeNote);
-    } else if (mod && k === 's') {
+    } else if (mod && !e.shiftKey && k === 's') {
       e.preventDefault();
       flush().then(() => {
         if (latest.current.saved) toast(t('Saved'));
         sync();
       });
-    } else if (mod && k === 'e' && !readOnly) {
+    } else if (mod && !e.shiftKey && k === 'e' && !readOnly) {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
@@ -676,6 +687,9 @@ export default function Editor() {
       e.preventDefault();
       if (k === 'b') insert('**', '**', t('bold'));
       else source.italic();
+    } else if (e.ctrlKey && k === '`' && document.activeElement === textRef.current) {
+      e.preventDefault();
+      insert('`', '`', t('code'));
     } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
       e.preventDefault();
       richEd().insertText('[[');
@@ -816,11 +830,20 @@ export default function Editor() {
   const checklistMode = !textMode && isChecklist(content);
   if (clFocus && !checklistMode) setClFocus(false);
 
+  // The toolbar (see EditorFooter), in the order that a wide bar shows it; a phone's has the ones that aren't `wide`.
+  const divider = (id, wide) => ({ id, divider: true, wide });
+  const setHeading = (level) => (rich ? richEd()?.command('heading', level) : source.heading(level));
+  const inList = ['bulletList', 'taskList', 'orderedList'].some(isOn);
+  const strike = () => (rich ? richEd()?.command('strike') : insert('~~', '~~', t('text')));
+  const code = () => (rich ? richEd()?.command('code') : insert('`', '`', t('code')));
   const tools = [
-    { id: 'bold', label: t('Bold'), icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
-    { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : source.italic()), on: isOn('italic') },
-    { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading'), disabled: inTable },
+    divider('text'),
+    { id: 'bold', label: t('Bold'), keys: `${MOD}+B`, icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
+    { id: 'italic', label: t('Italic'), keys: `${MOD}+I`, icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : source.italic()), on: isOn('italic') },
+    { id: 'strike', wide: true, label: t('Strikethrough'), keys: rich && `${MOD}+Shift+S`, icon: <StrikethroughS />, run: strike, on: isOn('strike') },
+    divider('lists'),
     { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList'), disabled: inTable },
+    { id: 'numbers', wide: true, label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList'), disabled: inTable },
     {
       id: 'checklist',
       label: t('Checklist'),
@@ -836,18 +859,37 @@ export default function Editor() {
         if (isChecklist(now)) openChecklist(richEd()?.selection() || left?.map((n) => now.length - n));
       },
     },
-    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
-    ...(wideBar
+    ...(rich
       ? [
-          { id: 'wide', divider: true },
-          { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList'), disabled: inTable },
-          { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
-          { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))), on: isOn('code') },
-          { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
-          { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
-          ...(contentOn.attachments ? [{ id: 'file', label: t('Attach file'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
+          { id: 'outdent', level: true, label: t('Outdent'), keys: 'Shift+Tab', icon: <FormatIndentDecrease />, run: () => richEd()?.command('outdent'), disabled: !isOn('outdent') },
+          { id: 'indent', level: true, label: t('Indent'), keys: 'Tab', icon: <FormatIndentIncrease />, run: () => richEd()?.command('indent'), disabled: !isOn('indent') },
         ]
       : []),
+    divider('blocks'),
+    {
+      id: 'heading',
+      label: t('Heading'),
+      icon: <Title />,
+      run: () => (rich ? setHeading(2) : linePrefix('## ')),
+      on: isOn('heading'),
+      disabled: inTable,
+      off: () => setHeading(0),
+      choicesLabel: t('Heading size'),
+      // (Nothing tells what the caret's line is in the Markdown field, so none of them shows as on there.)
+      choices: [
+        { id: 'h1', label: t('Large'), sx: { fontSize: 20, fontWeight: 600 }, on: isOn('h1'), run: () => isOn('h1') || setHeading(1) },
+        { id: 'h2', label: t('Medium'), sx: { fontSize: 17, fontWeight: 600 }, on: isOn('h2'), run: () => isOn('h2') || setHeading(2) },
+        { id: 'h3', label: t('Small'), sx: { fontSize: 15, fontWeight: 600 }, on: isOn('h3'), run: () => isOn('h3') || setHeading(3) },
+        { id: 'text', label: t('Normal text'), sx: { fontSize: 15 }, on: rich && !isOn('heading'), run: () => setHeading(0) },
+      ],
+    },
+    { id: 'quote', wide: true, label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
+    { id: 'code', wide: true, label: t('Code'), keys: 'Ctrl+`', icon: <Code />, run: code, on: isOn('code') },
+    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
+    divider('media', true),
+    { id: 'table', wide: true, label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
+    { id: 'image', wide: true, label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
+    ...(contentOn.attachments ? [{ id: 'file', wide: true, label: t('Attach file'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
   ];
   // When the text can't be drawn (see ErrorBoundary), its Markdown can still be read and changed.
   const asSource = !readOnly && (rich || checklistMode) && (
@@ -883,10 +925,12 @@ export default function Editor() {
         ]
       : []),
     { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
-    { id: 'note-link', label: t('Link to note'), icon: <Link />, run: () => insert('[[', '', '') },
+    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink },
+    { id: 'note-link', label: t('Link to note'), icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
     { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), ...notInTable },
     { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), ...notInTable },
-    { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))) },
+    { id: 'strike', label: t('Strikethrough'), icon: <StrikethroughS />, run: strike },
+    { id: 'code', label: t('Code'), icon: <Code />, run: code },
     ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock'), ...notInTable }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
@@ -1000,9 +1044,13 @@ export default function Editor() {
               barTint={barTint}
               noteId={id}
               tools={tools}
+              wide={wideBar}
               rich={rich}
+              inList={inList}
               checklistMode={checklistMode}
               onTextMode={leaveChecklist}
+              history={(editorNow !== 'rich' && steps) || history}
+              onHistory={takeBack}
               onInsert={() => setInsertOpen(true)}
               suggest={suggest}
               suggestions={suggestions}
@@ -1142,7 +1190,7 @@ export default function Editor() {
                 onKeyDown={(e) => {
                   if (isEnter(e)) {
                     e.preventDefault(); // titles are one line: Enter moves on to the note
-                    (richEd() || textRef.current || listRef.current)?.focus();
+                    startWriting();
                   }
                 }}
                 sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
@@ -1171,6 +1219,7 @@ export default function Editor() {
                       setTextMode(true);
                     }}
                     onNote={openWiki}
+                    onHistory={onHistory}
                     textNow={() => latest.current.content}
                     paper={tint || theme.palette.background.paper}
                   />
@@ -1196,6 +1245,7 @@ export default function Editor() {
                     onCaret={updateSuggestRich}
                     onReady={setRichEditor}
                     onTrouble={setTrouble}
+                    onHistory={onHistory}
                   />
                 </Suspense>
               ) : (

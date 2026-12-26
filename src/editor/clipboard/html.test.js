@@ -83,7 +83,7 @@ describe('text', () => {
     expect(md('<p>one<br>two<br><br>three</p>')).toBe('one\ntwo\n\nthree');
   });
   it('an address or a picture that isn’t for here goes', () => {
-    expect(md('<p><a href="#note1">[1]</a> <a href="javascript:alert(1)">x</a><img src="file:///C:/a.png"><img src="javascript:alert(1)"></p><p><a data-attachment href="javascript:alert(1)">y</a></p>')).toBe('\\[1] x\n\ny');
+    expect(md('<p><a href="#note1">[1]</a> <a href="javascript:alert(1)">x</a><img src="file:///C:/a.png"><img src="javascript:alert(1)"></p><p><a data-attachment href="javascript:alert(1)">y</a></p>')).toBe('[1] x\n\ny');
   });
   it('bold headings aren’t bold twice', () => {
     expect(md('<h2 style="font-weight: 600; margin: 0">Title</h2><h3><b>Part</b></h3><h3>Half <b>bold</b></h3>')).toBe('## Title\n\n### Part\n\n### Half **bold**');

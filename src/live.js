@@ -346,6 +346,9 @@ export class LiveSession {
     this._apply();
     this.pending = [];
     this.history = new Y.UndoManager([this.title, this.content]);
+    const steps = () => this.opts.onHistory?.({ undo: this.history.canUndo(), redo: this.history.canRedo() });
+    for (const now of ['stack-item-added', 'stack-item-popped', 'stack-cleared']) this.history.on(now, steps);
+    steps();
     this.doc.on('update', (u, origin) => {
       if (origin === REMOTE) return;
       this.pending.push(u);
