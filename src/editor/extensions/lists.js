@@ -1,7 +1,10 @@
 import { BulletList, OrderedList, ListItem, TaskList, TaskItem, ListKeymap } from '@tiptap/extension-list';
-import { Extension } from '@tiptap/core';
+import { commands, Extension, InputRule } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { findWrapping } from '@tiptap/pm/transform';
 import { defaultHandlers } from 'mdast-util-to-markdown';
 import { UNSUPPORTED } from '../markdown/errors';
+import { backspaceInList, continueOuterList, deleteInMixedList, isItem, tidyLists, toggleList } from '../lists';
 import { t } from '../../i18n';
 
 // Bullet, numbered and checklist lists. The marker the note used (-, * or +; 1. or 1)) and whether the
@@ -16,6 +19,62 @@ const ListStyle = Extension.create({
         spread: { default: false, rendered: false },
       },
     },
+  ],
+});
+
+// Both kinds of item, as in Markdown (see ../lists.js). A checklist proper has only boxes.
+const anyItem = { content: () => '(listItem | taskItem)+' };
+// Their other keys are below, for both kinds at once.
+const enterOnly = {
+  addKeyboardShortcuts() {
+    return { Enter: this.parent().Enter };
+  },
+};
+
+// [ ] and [x] typed at the start of a line, also [] and in full-width signs: a box, for an item only its own.
+const BOX = /^\s*[[\uff3b]([ \u3000x\uff58]?)[\]\uff3d][ \u3000]$/i;
+const typedBox = (taskItem) =>
+  new InputRule({
+    find: BOX,
+    handler({ state, range, match }) {
+      const { tr } = state;
+      const $from = tr.doc.resolve(range.from);
+      const attrs = { checked: /[x\uff58]/i.test(match[1]) };
+      if ($from.parent.type.name !== 'paragraph') return null;
+      tr.delete(range.from, range.to);
+      if (isItem($from.node(-1)) && !$from.index(-1)) return void tr.setNodeMarkup($from.before(-1), taskItem, attrs);
+      const line = tr.doc.resolve(range.from).blockRange();
+      const wrapping = findWrapping(line, taskItem, attrs);
+      if (!wrapping) return null;
+      tr.wrap(line, wrapping);
+      return undefined;
+    },
+  });
+
+// How lists behave while they are edited.
+const ListEditing = ListKeymap.extend({
+  name: 'listEditing',
+  addCommands() {
+    return {
+      // The list buttons and their keys. Outside of a list, TipTap makes one.
+      toggleList: (list, item, ...rest) => (props) => toggleList(props.state, props.dispatch, list.name || list) || commands.toggleList(list, item, ...rest)(props),
+    };
+  },
+  addKeyboardShortcuts() {
+    const { Delete } = this.parent();
+    const run = (command) => () => this.editor.commands.command(({ state, dispatch }) => command(state, dispatch));
+    const backspace = () => this.editor.commands.undoInputRule() || run(backspaceInList)();
+    const del = (props) => run(deleteInMixedList)() || Delete(props);
+    return { Enter: run(continueOuterList), Backspace: backspace, 'Mod-Backspace': backspace, Delete: del, 'Mod-Delete': del };
+  },
+  addInputRules() {
+    return [typedBox(this.editor.schema.nodes.taskItem)];
+  },
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      key: new PluginKey('tidyLists'),
+      appendTransaction: (trs, old, state) => (trs.some((tr) => tr.docChanged && !tr.getMeta('fromMarkdown')) ? tidyLists(old.doc, state) : null),
+    }),
   ],
 });
 
@@ -42,33 +101,25 @@ function itemContent(item, ctx) {
 export default {
   name: 'lists',
   extensions: [
-    BulletList,
-    OrderedList,
-    ListItem,
+    BulletList.extend(anyItem),
+    OrderedList.extend(anyItem),
+    ListItem.extend(enterOnly),
     TaskList,
     // Its checkbox is named after the item, without the items nested in it.
-    TaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('List item') } }),
-    ListKeymap,
+    TaskItem.extend({ ...enterOnly, addInputRules: () => [] }).configure({ nested: true, a11y: { checkboxLabel: (node) => node.firstChild?.textContent || t('List item') } }),
+    ListEditing,
     ListStyle,
   ],
   block: {
     list(node, ctx) {
       const items = node.children;
-      const tasks = items.filter((i) => i.checked != null).length;
-      // A list that mixes checklist and plain items, or a numbered checklist, has no editor form.
-      if (tasks && (tasks !== items.length || node.ordered)) throw UNSUPPORTED;
+      const boxes = items.length > 0 && items.every((i) => i.checked != null);
       const bullet = items.length ? marker(ctx.src, items[0]) : null;
       const attrs = { bullet, spread: !!node.spread };
-      if (tasks)
-        return {
-          type: 'taskList',
-          attrs,
-          content: items.map((i) => ({ type: 'taskItem', attrs: { checked: !!i.checked }, content: itemContent(i, ctx) })),
-        };
       return {
-        type: node.ordered ? 'orderedList' : 'bulletList',
+        type: node.ordered ? 'orderedList' : boxes ? 'taskList' : 'bulletList',
         attrs: node.ordered ? { ...attrs, start: node.start ?? 1 } : attrs,
-        content: items.map((i) => ({ type: 'listItem', content: itemContent(i, ctx) })),
+        content: items.map((i) => ({ type: i.checked == null ? 'listItem' : 'taskItem', attrs: i.checked == null ? {} : { checked: i.checked }, content: itemContent(i, ctx) })),
       };
     },
   },

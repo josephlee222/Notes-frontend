@@ -1,32 +1,40 @@
-import { useState } from 'react';
-import { NodeViewWrapper } from '@tiptap/react';
+import { flushSync } from 'react-dom';
+import { NodeViewWrapper, useEditorState } from '@tiptap/react';
 import SourceDialog from './SourceDialog';
 import { useNoteView } from './context';
+import { closeRaw, openedRaw, saveRaw } from '../plugins/rawEdit';
 import { t } from '../../i18n';
 
-// Markdown the editor has no form for, kept exactly as typed. Tap to edit it as text.
-export function RawBlockView({ node, updateAttributes, editor, selected }) {
+// Markdown the editor has no form for, kept exactly as typed. A tap opens it as text (plugins/rawEdit.js).
+export function RawBlockView({ node, editor, selected }) {
   const { readOnly } = useNoteView();
-  const [editing, setEditing] = useState(false);
-  const editable = !readOnly && editor.isEditable;
   return (
     <NodeViewWrapper className={`raw-node${selected ? ' is-selected' : ''}`}>
-      <pre className="md-raw" onClick={editable ? () => setEditing(true) : undefined} title={editable ? t('Shown as typed. Tap to edit.') : undefined}>
+      <pre className="md-raw" title={readOnly || !editor.isEditable ? undefined : t('Shown as typed. Tap to edit.')}>
         {node.attrs.src}
       </pre>
-      {editable && (
-        <SourceDialog
-          open={editing}
-          title={t('Edit as Markdown')}
-          value={node.attrs.src}
-          onClose={() => setEditing(false)}
-          onSave={(v) => {
-            setEditing(false);
-            if (v === node.attrs.src) return;
-            updateAttributes({ src: v });
-          }}
-        />
-      )}
     </NodeViewWrapper>
+  );
+}
+
+/**
+ * The window for it, one for the whole editor. (In the view of the raw block it would close, with what was typed in it,
+ * when someone else changes that block in a live note.)
+ */
+export function RawDialog({ editor, bridge }) {
+  const src = useEditorState({ editor, selector: ({ editor: e }) => (e && openedRaw(e.state)?.src) ?? null });
+  return (
+    <SourceDialog
+      open={src !== null}
+      title={t('Edit as Markdown')}
+      value={src ?? ''}
+      onClose={() => editor.view.dispatch(closeRaw(editor.state.tr))}
+      onSave={(draft) => {
+        const tr = saveRaw(editor.state, bridge.current, draft) || editor.state.tr;
+        // The window gives the focus back to where it was, then the text gets it, with the caret in its new place.
+        flushSync(() => editor.view.dispatch(closeRaw(tr)));
+        editor.view.focus();
+      }}
+    />
   );
 }

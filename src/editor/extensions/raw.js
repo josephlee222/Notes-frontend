@@ -1,8 +1,9 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import { escapePipes } from '../../components/markdownTables';
 
-// Markdown the editor has no form for (raw HTML, footnotes, link definitions, a list that mixes
-// checklist and plain items, ...) is kept exactly as typed and shown as its source.
+// Markdown the editor has no form for (raw HTML, footnotes, link definitions, a list with a heading or
+// code right after a bullet, ...) is kept exactly as typed and shown as its source. A tap opens it in a
+// window (plugins/rawEdit.js); what is ordinary Markdown afterwards becomes ordinary parts of the note.
 const RawBlock = Node.create({
   name: 'rawBlock',
   group: 'block',

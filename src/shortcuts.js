@@ -12,4 +12,6 @@ export const SHORTCUTS = [
   [[`${mod}+B  /  ${mod}+I`], msg('Bold / italic')],
   [[`${mod}+Shift+K`], msg('Link to another note')],
   [['[['], msg('Start a link to another note')],
+  [['Tab  /  Shift+Tab'], msg('Indent / outdent list items and code')],
+  [['Esc, Tab'], msg('Go from the text to the next button')],
 ];

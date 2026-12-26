@@ -18,6 +18,10 @@ Anything without a mapping becomes a raw Markdown block that is saved exactly as
 `toMdast` entry is saved as its text (`markdown/plainText.js`). So is a block that fails to write, and
 then the page says that its formatting isn't saved (`onTrouble`).
 
+Lists hold both kinds of item, as in Markdown: `- [ ] milk` next to `- bread`, and `1. [ ] first`. A list with nothing
+but boxes is a `taskList`, any other one a `bulletList` or an `orderedList` with items of both types. `../lists.js` keeps
+it so after every edit, and has the list commands (buttons, Tab, Enter, Backspace), because TipTap's know one type of item.
+
 Table cells hold lines of text and nothing else, because a Markdown table row is one line: each line
 is a paragraph, written with `<br>` between them. `tables.js` turns anything that comes in another way
 (a list, a heading, a table in a cell of a pasted page) into such lines.
@@ -29,9 +33,13 @@ is a paragraph, written with `<br>` between them. `tables.js` turns anything tha
   note links, due dates with a date picker, maths (KaTeX), code with diagrams (mermaid), raw Markdown.
   Kept apart from the features so the bridge never loads React. A new view is one entry in `VIEWS`.
   A view that fails to draw shows its node as text (`guarded.jsx`).
+- `lists.js`, `indent.js`: what the list buttons, Tab and Shift+Tab do.
 - `tables.js`: what the table window, inserting and pasting do to tables.
 - `plugins/`: editor-only behaviour: `overlays.js` (other people's carets, the open-at-line flash),
-  `paste.js` (files to upload, Markdown pasted as text, pasting in table cells), `highlight.js` (code colours, loaded on use).
+  `paste.js` (files to upload, Markdown pasted as text, pasting in table cells), `highlight.js` (code colours, loaded on use),
+  `tabKey.js` (Tab stays in the text; Escape, then Tab, leaves it), `typedLinks.js` (`[name](address)` becomes a link),
+  `rawEdit.js` (raw Markdown changed in a window, `views/raw.jsx`).
+- `editor.fake.js`: the editor without a page, for tests that type and press keys.
 - `WysiwygEditor.jsx`: the component. Its ref is the note page's adapter: selection and text as
   Markdown offsets, formatting commands, inserting Markdown, the `[[` picker. Outside text (live
   editing, restoring a version) replaces only the blocks that changed, and waits while the keyboard
