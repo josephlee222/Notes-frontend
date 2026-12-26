@@ -90,8 +90,8 @@ function registered() {
 }
 const change = (patch) => localStorage.setItem(REG_KEY, JSON.stringify({ ...registered(), ...patch }));
 
-/** This device's subscription, for the server to keep when it signs the other devices out. */
-export const pushEndpoint = () => localStorage.getItem('notes.pushEndpoint') || undefined;
+/** This device's subscription (null: none), for the server to keep when it signs the other devices out. */
+export const pushEndpoint = () => localStorage.getItem('notes.pushEndpoint') || null;
 
 /** After signing in: the server forgets a device that was signed out from elsewhere, so register it again. */
 export function registerAgain() {

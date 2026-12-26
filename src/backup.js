@@ -85,7 +85,8 @@ function parseValue(v) {
 // A date from a file: only ones that are written like 2026-03-05 and exist, in the form notes keep them.
 function isoDate(v) {
   const d = new Date(/^\d{4}-\d\d-\d\d/.test(v) ? v : NaN);
-  return isNaN(d) || !(d.getUTCFullYear() > 0) ? null : d.toISOString();
+  const year = d.getUTCFullYear();
+  return year >= 1900 && year <= 9000 ? d.toISOString() : null; // the years the server takes
 }
 
 export function parseMarkdown(text, filename = '', folderFromPath = null) {

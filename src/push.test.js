@@ -301,5 +301,5 @@ it('signing out turns it off', async () => {
   await push.ensurePush();
   await onSignOut();
   expect(sub).toBeNull();
-  expect(push.pushEndpoint()).toBeUndefined();
+  expect(push.pushEndpoint()).toBeNull();
 });

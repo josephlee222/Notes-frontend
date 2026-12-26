@@ -20,7 +20,7 @@ describe('dates in an imported file', () => {
     expect(file(`created_at: ${raw}\nreminder_at: ${raw}`)).toMatchObject({ created_at: iso, reminder_at: iso });
   });
 
-  test.each(['2020-13-45', '2020-02-32T10:00:00Z', 'soon', 'Tuesday 5', '"0000-01-01"', '12345', '[1, 2]', 'true', ''])('%s is left out', (raw) => {
+  test.each(['2020-13-45', '1850-05-05', '9999-12-31', '2020-02-32T10:00:00Z', 'soon', 'Tuesday 5', '"0000-01-01"', '12345', '[1, 2]', 'true', ''])('%s is left out', (raw) => {
     expect(file(`title: "T"\ncreated_at: ${raw}\nreminder_at: ${raw}`)).toMatchObject({ title: 'T', content: '\ntext', created_at: '2026-06-01T10:00:00.000Z', reminder_at: null });
   });
 
