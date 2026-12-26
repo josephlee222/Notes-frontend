@@ -631,9 +631,11 @@ button.chip::before {
   cursor: pointer;
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
-:is(.add, .add-column):hover {
-  background: var(--notes-hover);
-  color: var(--notes-text);
+@media (hover: hover) {
+  :is(.add, .add-column):hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
 }
 .add:focus-visible {
   outline: 2px solid var(--notes-primary);
@@ -736,9 +738,11 @@ button.chip::before {
   text-align: left;
   cursor: pointer;
 }
-.stray:hover {
-  background: var(--notes-hover);
-  color: var(--notes-text);
+@media (hover: hover) {
+  .stray:hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
 }
 .stray span {
   flex: 1;

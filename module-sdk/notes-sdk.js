@@ -1,5 +1,5 @@
-// Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your module (scripts/pack.mjs does it for you) and
-// import it from your page:
+// Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
+// module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
 //   import { connect, notes, labels, storage, block, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables

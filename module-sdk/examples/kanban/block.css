@@ -148,9 +148,11 @@ ul:not(:empty) + textarea {
   width: 16px;
   height: 16px;
 }
-.add:hover {
-  background: var(--notes-hover);
-  color: var(--notes-text);
+@media (hover: hover) {
+  .add:hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
 }
 .add:focus-visible {
   outline: 2px solid var(--notes-primary);

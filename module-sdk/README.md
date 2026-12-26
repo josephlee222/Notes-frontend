@@ -28,7 +28,7 @@ first time they open it.
   "id": "kanban",
   "name": "Kanban",
   "version": "1.0.0",
-  "hostApi": 1,
+  "hostApi": 2,
   "summary": "A board of your notes",
   "icon": "icon.svg",
   "entry": "index.html",
@@ -40,6 +40,8 @@ first time they open it.
 
 - `id`: 3 to 32 lower case letters, digits and dashes; not a built-in module's id. `version`: semver;
   installing a higher version updates the module (the admin can undo once).
+- `hostApi`: the version of the app's side you need. Say 2 for `notes.updateMany`, `labels.rename`, `block.update`,
+  `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
 - `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `events`, `webhooks`. Ask only for what
@@ -53,20 +55,26 @@ first time they open it.
 | `type` | Where | Needs | Its page gets (`context()`) |
 | --- | --- | --- | --- |
 | `page` | The menu and rail, at `/m/<id>` | `title` optional | `{}` |
-| `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language }` |
+| `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language, editable }` |
 | `panel` | The note's menu; opens beside the note, or as a sheet on phones | `title` | `{ note: { id, permission, updated_at } }` |
 | `note_action` | The note's menu; runs on the open note | `title` | `{ note: { id, permission, updated_at } }` |
 
 **Code blocks.** The block is drawn wherever a note is read or edited, for people who have the module on; it
 follows the reader's modules, not the note owner's. The note keeps its plain code, and shows it while the module
-is off, offline, not allowed yet or not ready. A module can't change the block. Notes can come from other
-people, so treat the code as plain text (`textContent`, never `innerHTML`). Each block has its own frame,
+is off, offline, not allowed yet or not ready. Notes can come from other people, so treat the code as plain text
+(`textContent`, never `innerHTML`). Each block has its own frame,
 started when it is about to scroll into view; at most 6 run at once (up to 12 if more are on screen together),
 and a block may lose its frame and get a new one later, so keep nothing in it. The frame is as tall as your page,
 up to 2,400 px: don't use `height: 100%` or `vh`, and leave the background transparent. `onContext` runs again
 when the code changes. `title` names the block (and its entry in the editor's Insert menu, which starts it with
 `template`, up to 2,000 characters). If two modules claim a language, the first by name gets it. `mermaid`,
 `math`, `latex`, `katex` and `tex` are the app's own.
+
+*Changing the block.* While `context().editable` is true (a note open for editing, and `notes.write`),
+`block.update(code)` gives the block a new text, as if the person had typed it: it is saved with the note, others
+editing the note see it at once, and Undo in the editor takes it back. Everywhere else (a shared or public note, a
+view-only one, a preview) `editable` is false, so draw no controls then. If the text changed meanwhile it rejects
+with `conflict`; `onContext` has the new text.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -81,22 +89,35 @@ Panels and actions aren't offered on locked notes.
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, block, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
 const note = await notes.get(list[0].id);
 await notes.update(note.id, { tags: ['Board/Done'] }, { updatedAt: note.updated_at });
 await notes.change(note, (now) => ({ tags: [...now.tags, 'Seen'] })); // runs again if the note changed meanwhile
-await notes.create({ title: 'New card', tags: ['Board/To do'] });
+await notes.create({ title: 'New card', tags: ['Board/To do'], reminder_at: '2026-12-30T09:00:00Z' });
+await notes.list({ label: 'Board', nested: true, limit: 200 }); // with everything under Board/
+await notes.updateMany(ids, { add_labels: ['Board/Done'], remove_labels: ['Board/Doing'] }); // one change, up to 200 notes
+await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with the labels under it
 ui.toast('Saved');
 ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
+await block.update(newCode); // a code block, while context().editable
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
+
+Notes in a list come with what a list shows of them: `excerpt`, `tasks` (`{ done, total }` checklist items, or null),
+`due` (the earliest date of an open item), `reminder_at`, `image`, `color`, `tags`, `pinned`, `permission`, `shared`
+and `updated_at`. `reminder_at` is always null while the person has Reminders off (`connect()` says so in `features`),
+and setting it then is refused.
+
+`notes.updateMany` adds and removes labels rather than replacing them, so it needs no `updatedAt` and never undoes what
+was changed elsewhere. It says which notes it couldn't change in `failed`. Prefer it to many `notes.update` calls: it
+counts as one of the 30 changes a minute.
 
 Errors are `NotesError`s with a `code`: `consent_needed`, `not_declared`, `conflict` (with `err.data.note`),
 `locked`, `read_only`, `rate_limited`, `storage_full` (with `err.data.used` and `limit`), `module_disabled`,
@@ -172,7 +193,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-1.2.0.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.0.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package. Packages may hold .html, .js, .mjs, .css, .json,
@@ -181,11 +202,28 @@ and 500 files.
 
 ## Example: Kanban
 
-`examples/kanban` is a board of notes in three columns (labels `Board/To do`, `Board/Doing`, `Board/Done`).
-Drag a card to its place (press and hold first on touch screens), or focus it and use the arrow keys; click or
-Enter opens the note. Changes check `updated_at`, so a card changed elsewhere isn't overwritten. The order of the
-cards is kept with `storage`, and the open board follows changes made elsewhere with `notes.onChange`.
+`examples/kanban` is a full size module without a build step or libraries: boards of notes. A board is a label
+(`Work`), its columns are labels under it (`Work/Doing`), and a card is a note with a column's label, so everything
+also makes sense in the rest of the app and stays when the module goes.
 
-It uses every slot: a page (`index.html`), a ` ```kanban ` code block (`block.html`; lines starting with `- ` are
-cards, other lines name columns), a side panel with the note's column (`panel.html`) and an "Add to board" menu
-action (`action.html`), which only opens a dialog when the note is on the board already.
+It uses every slot: a page (`index.html`), a ` ```kanban ` code block (`block.html`), a side panel with the note's
+board, column, date and labels (`panel.html`) and an "Add to board" menu action (`action.html`), which only opens a
+dialog when there is something to choose.
+
+A block's text is a list: other lines name columns, lines starting with `- ` are cards, `- [x]` is a ticked one and
+`📅 2026-12-30` at the end is its date, as everywhere in Notes. In a note that can be edited, cards can be dragged, ticked, typed in and added
+right there.
+
+Where to look, for a module of your own:
+
+| File | What it shows |
+| --- | --- |
+| `board.js`, `lanes.js`, `checklist.js`, `store.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
+| `state.js` | Drawing first and saving after: one queue, answers that don't undo newer changes, following changes made elsewhere |
+| `actions.js` | Every change to a board, each with its undo |
+| `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
+| `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
+| `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |
+
+What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
+`view` (the open board, folded columns).
