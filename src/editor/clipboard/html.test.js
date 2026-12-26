@@ -34,7 +34,8 @@ describe('checklists keep their ticks', () => {
     expect(md(from.wordBoxes)).toBe('Shopping\n\n- [ ] Milk\n- [x] Eggs\n\nDo you agree? ☐ Yes ☐ No');
   });
   it('a numbered one, and one with plain items in it', () => {
-    expect(md('<ol><li><input type="checkbox" checked>a</li><li>b</li></ol>')).toBe('- [x] a\n- [ ] b');
+    expect(md('<ol><li><input type="checkbox" checked>a</li><li>b</li></ol>')).toBe('1. [x] a\n2. b');
+    expect(md('<ul><li><input type="checkbox" checked>a</li><li>b</li></ul>')).toBe('- [x] a\n- b');
   });
   it('not when a box is in the middle of a text, or in a cell', () => {
     expect(md('<p>pick ☐ or ☑</p>')).toBe('pick ☐ or ☑');

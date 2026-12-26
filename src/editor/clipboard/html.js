@@ -284,8 +284,9 @@ function checkItems(list) {
   const items = [...list.children].filter((el) => el.localName === 'li');
   const ticks = items.map((li) => (li.firstElementChild?.localName === 'p' ? takeTick([li.firstElementChild]) : null));
   if (ticks.every((x) => x === null)) return;
-  items.forEach((li, i) => task(li, ticks[i]));
-  (list.localName === 'ol' ? remake(list, 'ul') : list).setAttribute('data-type', 'taskList');
+  items.forEach((li, i) => ticks[i] !== null && task(li, ticks[i]));
+  // (A list with numbers, or with plain items between, keeps them.)
+  if (list.localName === 'ul' && !ticks.includes(null)) list.setAttribute('data-type', 'taskList');
 }
 
 // Lines that start with a tick (Word, plain pages), one item each.

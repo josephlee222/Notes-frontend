@@ -8,6 +8,8 @@ import noteLinks from './noteLinks';
 import dueDates from './dueDates';
 import math from './math';
 import raw from './raw';
+import { TabKey } from '../plugins/tabKey';
+import { TypedLinks } from '../plugins/typedLinks';
 
 // The editor's features, in the order their Markdown mappers are tried. Add a feature by adding its file here.
 export const FEATURES = [text, blocks, lists, tables, media, noteLinks, dueDates, math, raw];
@@ -28,5 +30,5 @@ const History = UndoRedo.extend({
 
 // Everything the live editor needs.
 export function editorExtensions({ placeholder = '' } = {}, features = FEATURES) {
-  return [...schemaExtensions(features), Dropcursor, Gapcursor, History, Placeholder.configure({ placeholder })];
+  return [...schemaExtensions(features), Dropcursor, Gapcursor, History, TabKey, TypedLinks, Placeholder.configure({ placeholder })];
 }

@@ -8,6 +8,7 @@ import { MarkdownBridge } from './markdown/bridge';
 import { outsideChange } from './outsideChange';
 import { editorSx } from './editorStyles';
 import { withViews } from './views';
+import { RawDialog } from './views/raw';
 import { NoteViewContext } from './views/context';
 import { Overlays, overlaysKey } from './plugins/overlays';
 import { Paste, markdownSlice } from './plugins/paste';
@@ -19,6 +20,8 @@ import { ClosedBlocks, goInside, lineAfter, noteStart } from './plugins/closedBl
 import { keyboardInset } from '../keyboardInset';
 import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
+import { RawEdit } from './plugins/rawEdit';
+import { isListOn } from './lists';
 import { useWideMath } from '../markdown/wideMath';
 import { t } from '../i18n';
 
@@ -81,6 +84,7 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
       ClosedBlocks,
       Chips,
       LinkClicks,
+      RawEdit,
       // The paste plugin calls these later, on paste and drop; nothing reads the refs while rendering.
       // oxlint-disable-next-line react/refs
       Paste.configure({ getBridge: () => bridgeRef.current, onFiles: (files) => cb.current.onFiles?.(files) }),
@@ -111,7 +115,14 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
           window.scrollBy(0, bottom - limit);
           return true;
         },
-        attributes: { class: 'wysiwyg', spellcheck: 'true', 'aria-label': t('Note text'), 'aria-multiline': 'true', role: 'textbox' },
+        attributes: {
+          class: 'wysiwyg',
+          spellcheck: 'true',
+          'aria-label': t('Note text'),
+          'aria-description': t('Tab indents. To leave the text, press Escape, then Tab.'),
+          'aria-multiline': 'true',
+          role: 'textbox',
+        },
         handleKeyDown: (_view, e) => cb.current.onKeyDown?.(e) === true,
         handleDOMEvents: {
           compositionend: () => {
@@ -285,9 +296,10 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         <Box ref={boxRef} sx={[editorSx, ...(Array.isArray(sx) ? sx : [sx])]}>
           <EditorContent editor={editor} />
         </Box>
+        {!readOnly && <RawDialog editor={editor} bridge={bridgeRef} />}
       </NoteViewContext.Provider>
     ),
-    [context, sx, editor],
+    [context, sx, editor, readOnly],
   );
   return body;
 });
@@ -302,20 +314,12 @@ function readKeys(view) {
 }
 
 const MARKS = { bold: 'toggleBold', italic: 'toggleItalic', strike: 'toggleStrike', code: 'toggleCode' };
+const LISTS = { bulletList: 'toggleBulletList', orderedList: 'toggleOrderedList', taskList: 'toggleTaskList' };
 const BLOCKS = {
-  bulletList: 'toggleBulletList',
-  orderedList: 'toggleOrderedList',
-  taskList: 'toggleTaskList',
+  ...LISTS,
   blockquote: 'toggleBlockquote',
   codeBlock: 'toggleCodeBlock',
   horizontalRule: 'setHorizontalRule',
-};
-
-const LEVELS = { indent: 'sinkListItem', outdent: 'liftListItem' };
-// The kind of list item the caret is in, for LEVELS.
-const itemAt = ({ selection: { $from } }) => {
-  for (let d = $from.depth; d > 0; d--) if (/^(listItem|taskItem)$/.test($from.node(d).type.name)) return $from.node(d).type.name;
-  return null;
 };
 
 // EDITOR_API: what the note page uses (the same shape as its Markdown field adapter).
@@ -382,12 +386,9 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       if (!empty || !$from.parent.isTextblock) return '';
       return $from.parent.textBetween(0, $from.parentOffset, '\n', leaf);
     },
-    isActive: (name, attrs) => !!editor?.isActive(name, attrs),
-    // Whether the caret's list item can go a level in or out.
-    can(name) {
-      const item = ready() && itemAt(editor.state);
-      return !!item && editor.can()[LEVELS[name]](item);
-    },
+    isActive: (name, attrs) => !!editor && (LISTS[name] ? isListOn(editor.state, name) : editor.isActive(name, attrs)),
+    // Whether 'indent' or 'outdent' has something to move: a list item, or a line of code.
+    can: (name) => !!editor && !!editor.can()[name]?.(),
     command(name, arg) {
       if (!editor) return false;
       // A table cell holds lines of text: no lists, headings or code blocks in it.
@@ -395,7 +396,7 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const chain = editor.chain().focus();
       if (MARKS[name]) return chain[MARKS[name]]().run();
       if (BLOCKS[name]) return chain[BLOCKS[name]]().run();
-      if (LEVELS[name]) return chain[LEVELS[name]](itemAt(editor.state)).run();
+      if (name === 'indent' || name === 'outdent') return chain[name]().run();
       // (Level 0: ordinary text.)
       if (name === 'heading') return (arg === 0 ? chain.setParagraph() : chain.toggleHeading({ level: arg || 2 })).run();
       if (name === 'link') {

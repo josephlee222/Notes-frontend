@@ -1,3 +1,4 @@
+import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
 import { wideMathSx } from '../markdown/wideMath';
 
 // Looks of the WYSIWYG editor's content, matching the note preview (components/Markdown.jsx).
@@ -27,15 +28,24 @@ export const editorSx = (t) => {
       '& h3': { fontSize: '1.2em' },
       '& h4, & h5, & h6': { fontSize: '1em' },
       '& a': { color: accent },
-      '& ul, & ol': { pl: '1.6em', my: '0.4em' },
+      ...listLook,
       '& li > p': { my: 0 },
-      '& li ul, & li ol': { my: 0 },
-      '& ul[data-type="taskList"]': { listStyle: 'none', pl: '0.25em' },
-      '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: '8px' },
-      '& ul[data-type="taskList"] > li > label': { flex: 'none', userSelect: 'none', mt: '0.22em' },
-      '& ul[data-type="taskList"] > li > div': { flex: 1, minWidth: 0 },
-      '& ul[data-type="taskList"] > li input': { width: 18, height: 18, m: 0, accentColor: t.palette.primary.main, cursor: 'pointer' },
-      '& ul[data-type="taskList"] > li[data-checked="true"] > div': { color: 'text.secondary', textDecoration: 'line-through' },
+      '& li[data-checked]': { position: 'relative' },
+      '& ul > li[data-checked]': { listStyle: 'none' },
+      '& li[data-checked] > label': { ...boxPlace, display: 'flex', userSelect: 'none' },
+      // The place to tap goes up to the text, and never over the box of the next line: on touch screens, where it is
+      // higher than a line, the lines are further apart.
+      '& li[data-checked] > label::before': { content: '""', position: 'absolute', inset: '0 -4px 0 -12px' },
+      '& li[data-checked] > label > input': { ...boxLook(t), position: 'relative', cursor: 'pointer' },
+      '& li[data-checked] > label > input:focus-visible': { outline: `2px solid ${t.palette.primary.main}` },
+      '& li[data-checked="true"] > div > p:first-of-type': tickedLook,
+      '& ol > li[data-checked] > label': boxAfterNumber,
+      '& ol > li[data-checked] > div': textAfterNumber,
+      '@media (pointer: coarse)': {
+        '& li[data-checked] > label': { mt: '7px' },
+        '& li[data-checked] > label::before': { top: -8, bottom: -8 },
+        '& li[data-checked] > div > p:first-of-type, & :is(ul, ol):has(> li[data-checked]) > li > p:first-of-type': { py: '7px' },
+      },
       '& blockquote': { m: 0, my: '0.6em', pl: 2, borderLeft: `4px solid ${t.palette.primary.main}`, color: 'text.secondary' },
       '& pre': { p: 1.5, my: '0.6em', borderRadius: '8px', overflowX: 'auto', bgcolor: dark ? 'grey.900' : 'grey.200', whiteSpace: 'pre' },
       '& code': { fontFamily: 'ui-monospace, "Roboto Mono", monospace', fontSize: '0.9em' },
@@ -95,7 +105,7 @@ export const editorSx = (t) => {
       '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },
       '& .code-node--diagram pre': { m: 0, borderRadius: '0 0 8px 8px' },
       '& .is-selected.code-node--module > .module-block': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },
-      '& .raw-node > pre': { cursor: 'pointer' },
+      '&[contenteditable="true"] .md-raw': { cursor: 'pointer' },
       // Live editing: other people's carets and selections.
       '& .live-caret': { position: 'relative', borderLeft: '2px solid', ml: '-1px', mr: '-1px', pointerEvents: 'none' },
       '& .live-name': {

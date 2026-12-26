@@ -12,7 +12,7 @@ export function useRichState(editor, api) {
   useEffect(() => {
     if (!editor) return undefined;
     const read = () => {
-      const on = FORMATS.filter((name) => editor.isActive(name));
+      const on = FORMATS.filter((name) => api()?.isActive(name));
       if (on.includes('heading')) on.push(`h${editor.getAttributes('heading').level}`);
       if (on.some((name) => /List$/.test(name))) on.push(...['indent', 'outdent'].filter((name) => api()?.can(name)));
       setNow(on.join(' '));

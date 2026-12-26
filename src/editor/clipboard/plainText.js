@@ -79,8 +79,9 @@ function blockText(node, $from = null, depth = 0) {
     const skipped = $from && $from.depth >= depth ? $from.index(depth) : 0;
     const items = [];
     node.forEach((item, _at, i) => {
-      const mark = item.type.name === 'taskItem' ? (item.attrs.checked ? '[x] ' : '[ ] ') : ordered ? `${(node.attrs.start ?? 1) + skipped + i}. ` : '- ';
-      items.push(mark + blocksText(item.content, i ? null : $from, depth + 1, '\n').replace(/\n(?=.)/g, `\n${' '.repeat(mark[0] === '[' ? 2 : mark.length)}`));
+      const box = item.type.name === 'taskItem' ? (item.attrs.checked ? '[x] ' : '[ ] ') : '';
+      const mark = ordered ? `${(node.attrs.start ?? 1) + skipped + i}. ${box}` : box || '- ';
+      items.push(mark + blocksText(item.content, i ? null : $from, depth + 1, '\n').replace(/\n(?=.)/g, `\n${' '.repeat(ordered ? mark.length - box.length : 2)}`));
     });
     return items.join('\n');
   }
