@@ -29,11 +29,15 @@ const moduleFiles = new Set(); // every file in module-chunks.json, left out of 
 const moduleOfId = (id) =>
   id.match(/[\\/]src[\\/]modules[\\/]([^\\/]+)[\\/]/)?.[1] || Object.keys(MODULE_LIBS).find((m) => MODULE_LIBS[m].test(id)) || null;
 
-// Pages left out: the editor test page, and Admin, which only admins open and which needs the server
-// anyway. App fetches Admin ahead for admins while idle, so it is still cached for them (lazy-chunks).
+// Pages left out: the editor test page; Admin, which only admins open (App fetches it ahead for them while idle, so it
+// is still cached for them, in lazy-chunks); and the page that connects an AI app. Neither works without the server.
 // Language files are cached for the people who use them (public/push-sw.js), listed in locales.json.
 const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
-const NOT_OFFLINE = new RegExp(`EditorLab|pages[\\\\/]AdminHub|${LOCALE.source}`);
+const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent))\\.jsx|${LOCALE.source}`);
+
+const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
+// Parts of MUI that the first page doesn't use: a file of their own, loaded with the first page that needs one of them.
+const LATER_MUI = /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|AlertTitle)[\\/]/;
 
 /**
  * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its
@@ -137,9 +141,10 @@ export default defineConfig({
             // long-lived file: an app update then re-downloads just the app's own code.
             {
               name: 'vendor',
-              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/,
-              priority: 10,
+              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id),
+              priority: 20,
             },
+            { name: 'vendor-more', test: LATER_MUI, priority: 10 },
           ],
         },
       },
