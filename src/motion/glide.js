@@ -98,25 +98,32 @@ export const GLIDE_BOX = { position: 'relative', isolation: 'isolate' };
  * Put it beside the cards; it draws nothing. (A component, as only those hear of a change before it is on the page.)
  *   box     a ref to the element around the cards, which has GLIDE_BOX as its style
  *   items   the notes in the order they show
- *   scope   what the list is of: the label, the search, the number of columns. Another one is another list: no gliding
+ *   scope   what the list is of: the label, the search. Another one is another list: no gliding
+ *   columns how many there are. With another number (a wider window, the Labels panel) the first card on the screen stays
+ *           where it is, and nothing glides
  *   from    the first card that is drawn, see useProgressiveCount: as more are drawn above, the screen stays put
  *   paused  a flag (`current`): the list is hidden and has nothing to play
  */
 export class Glide extends Component {
   getSnapshotBeforeUpdate(prev) {
-    const { box, items, scope, from, paused } = this.props;
+    const { box, items, scope, columns, from, paused } = this.props;
     if (!box.current || paused?.current || scope !== prev.scope) return null;
-    if (!sameCards(prev.items, items)) return look(box.current);
-    if (from === prev.from) return null;
+    const recolumned = columns !== prev.columns;
+    if (!recolumned && !sameCards(prev.items, items)) return look(box.current);
+    if (!recolumned && from === prev.from) return null;
     const scroller = scrollerOf(box.current);
     const top = topOf(scroller);
-    const first = partsOf(box.current).find((p) => p.r.bottom > top);
-    return first && { scroller, first };
+    const showing = partsOf(box.current).filter((p) => p.r.bottom > top && p.r.top < innerHeight && p.el.dataset.masonryIndex);
+    const first = recolumned ? showing.sort((a, b) => a.el.dataset.masonryIndex - b.el.dataset.masonryIndex)[0] : showing[0];
+    return first && scroller.scrollTop ? { scroller, first } : null;
   }
 
   componentDidUpdate(_prev, _state, was) {
-    if (was?.first) scrollBy(was.scroller, was.first.el.getBoundingClientRect().top - was.first.r.top);
-    else if (was) play(this.props.box.current, was);
+    const box = this.props.box.current;
+    if (was?.first) {
+      const now = box.querySelector(`[data-glide="${CSS.escape(was.first.key)}"]`);
+      if (now) scrollBy(was.scroller, now.getBoundingClientRect().top - was.first.r.top);
+    } else if (was) play(box, was);
   }
 
   render() {

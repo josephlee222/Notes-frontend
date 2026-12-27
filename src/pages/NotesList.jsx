@@ -589,7 +589,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             onClearFilters={() => setFilters(NO_FILTERS)}
           />
         )}
-        <Glide box={gridRef} items={cards} scope={`${scope} ${columns}`} from={from} paused={paused} />
+        <Glide box={gridRef} items={cards} scope={scope} columns={columns} from={from} paused={paused} />
         <div ref={gridRef} style={GLIDE_BOX}>
         {pinned.length > 0 && (
           <>
