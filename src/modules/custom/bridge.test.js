@@ -4,6 +4,9 @@ import { fileName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
 
+const signOut = vi.hoisted(() => ({}));
+vi.mock('../../session', () => ({ onSignOut: (name, forget) => (signOut[name] = forget) }));
+
 function setup(over = {}) {
   const sent = [];
   const win = { postMessage: (msg, origin) => sent.push({ msg, origin }) };
@@ -442,6 +445,36 @@ describe('pictures', () => {
     expect(asks.size).toBe(0);
     vi.unstubAllGlobals();
   });
+  it('don’t keep the others waiting when the connection has gone quiet', async () => {
+    const asks = new Set();
+    vi.stubGlobal('window', { addEventListener: (type) => asks.add(type), removeEventListener: (type) => asks.delete(type) });
+    vi.useFakeTimers();
+    const ends = [];
+    const sent = Array.from({ length: 4 }, (_, i) => sendInTurn(() => new Promise((resolve) => (ends[i] = resolve))));
+    await vi.advanceTimersByTimeAsync(80_000);
+    expect(ends.length).toBe(2);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(ends.length).toBe(4);
+    ends[2]();
+    ends[3]();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asks.size).toBe(1); // (two of them still have no answer)
+    ends[0]();
+    ends[1]();
+    await Promise.all(sent);
+    expect(asks.size).toBe(0);
+    // Two at once, as before.
+    const more = Array.from({ length: 3 }, (_, i) => sendInTurn(() => new Promise((resolve) => (ends[4 + i] = resolve))));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ends.length).toBe(6);
+    ends[4]();
+    ends[5]();
+    await vi.advanceTimersByTimeAsync(1);
+    ends[6]();
+    await Promise.all(more);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('are saved for the person, right after they pressed something', async () => {
     let acted = false;
@@ -507,6 +540,10 @@ describe('pictures', () => {
     other.b.granted([]);
     await other.send(req(2, 'uploads.again', { id: 'p1' }));
     expect(other.sent[1].msg.error.data.code).toBe('consent_needed');
+    // Nor has whoever signs in on this device next.
+    signOut.moduleUploads();
+    await two.send(req(3, 'uploads.again', { id: 'p1' }));
+    expect(two.sent[2].msg.error.data.code).toBe('gone');
   });
 
   it('are added to the person’s files only with the permission', async () => {

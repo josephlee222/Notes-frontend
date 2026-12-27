@@ -81,8 +81,11 @@ export function oncePerFrame(fn) {
   };
 }
 
-/** Tell a screen reader what happened, where nothing else on the page would. */
-export function say(text) {
+/** Tell a screen reader what happened, where nothing else on the page would. after: once so many ms went by with nothing else to tell. */
+let saying = 0;
+export function say(text, after = 0) {
+  clearTimeout(saying);
+  if (after) return void (saying = setTimeout(say, after, text));
   const line = document.getElementById('say');
   line.textContent = '';
   requestAnimationFrame(() => (line.textContent = text)); // (the same words twice are news too)

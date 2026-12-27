@@ -52,6 +52,7 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
   let looking = null;
   let saving = null;
   let onWay = new Map(); // id -> at: what is being saved
+  const own = new Set(); // `${id} ${at}` of what was sent from here and never answered: the server may have it
   let saved = -Infinity;
   let timer = null;
   let tries = 0;
@@ -65,8 +66,8 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
       return [...mine].some(unsent);
     },
     get: (id) => mine.get(id)?.value || null,
-    /** Whether it was there once and was taken away. */
-    gone: (id) => mine.get(id)?.value === null,
+    /** Whether it was there once and was taken away (after: later than that). */
+    gone: (id, after = -Infinity) => mine.get(id)?.value === null && mine.get(id).at > after,
     /** [[id, value]], in no order. */
     get all() {
       return [...mine].filter(([, m]) => m.value).map(([id, m]) => [id, m.value]);
@@ -144,7 +145,8 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
     since = begun;
     for (const [id, m] of known) {
       const here = mine.get(id);
-      const both = here?.value && m.value && theirs.get(id)?.value && unsent([id, here]) && m.at !== theirs.get(id).at;
+      // (What this device sent itself, without ever hearing that it arrived, is no change of another one.)
+      const both = here?.value && m.value && theirs.get(id)?.value && unsent([id, here]) && m.at !== theirs.get(id).at && !own.has(`${id} ${m.at}`);
       if (both) {
         const [first, last] = here.at < m.at ? [here, m] : [m, here];
         const value = onto(last.value, theirs.get(id).value, first.value);
@@ -172,6 +174,7 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
         } catch (e) {
           if (e?.code !== 'conflict' || turn === 4) throw e;
           take(e.data);
+          own.clear();
         }
       }
       tries = 0;
@@ -196,7 +199,12 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
     };
     saved = clock();
     onWay = new Map(sent.map(([id, m]) => [id, m.at]));
-    const { updated_at } = await storage.set(key, value, blindly ? {} : { updatedAt: stamp });
+    const news = sent.filter(unsent);
+    const { updated_at } = await storage.set(key, value, blindly ? {} : { updatedAt: stamp }).catch((e) => {
+      if (e?.code !== 'conflict') for (const [id, m] of news) own.add(`${id} ${m.at}`);
+      throw e;
+    });
+    own.clear();
     since = begun;
     stamp = updated_at;
     looked = Math.max(looked, saved);

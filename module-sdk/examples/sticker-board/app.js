@@ -164,13 +164,13 @@ function keepView() {
   storage.set('view', view).catch(() => {});
 }
 
-/** Photos that were uploaded after the page was left. */
-async function bring(id, things) {
+/** Photos that were uploaded after the page was left, at that time. */
+async function bring(id, things, at) {
   if (boards.gone(id) || (id !== FIRST && !boards.get(id))) return;
   const { list, board } = openBoard(id);
   await list.look();
-  // (Not what is there already, or was taken away since.)
-  const fresh = Object.entries(things).filter(([key]) => !list.get(key) && !list.gone(key));
+  // (Not what is there already, or was taken away since. One that was thrown away and brought back before is gone as far as the server knows.)
+  const fresh = Object.entries(things).filter(([key]) => !list.get(key) && !list.gone(key, at));
   if (!fresh.length) return;
   enlist(id);
   board.bring(Object.fromEntries(fresh));
@@ -253,6 +253,7 @@ async function savePicture() {
 
 // ---- Reading -----------------------------------------------------------------------------------------------------------------
 
+let found = false; // whether the photos from last time were looked for
 async function load({ fresh = false } = {}) {
   clearTimeout(again);
   const id = current;
@@ -263,6 +264,10 @@ async function load({ fresh = false } = {}) {
     tries = 0;
     enlistAll();
     if (current === id) page.ready();
+    if (!found) {
+      found = true;
+      page.photos.find(bring).catch(() => (found = false)); // (the next look tries again)
+    }
   } catch (e) {
     failed = e;
     clearTimeout(again);
@@ -322,7 +327,6 @@ async function start() {
   });
   await load();
   if (!boards.ready) return;
-  page.photos.find(bring).catch(() => {});
   clearUp().catch(() => {});
 }
 start().catch(() => root.replaceChildren(el('div', { class: 'message' }, el('h2', null, 'Sticker board'), el('p', null, 'Open this page from the Notes app.'))));

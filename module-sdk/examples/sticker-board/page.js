@@ -167,7 +167,8 @@ export function createPage({ dark, recent, top, onChange }) {
     return { top: top(), left: 0, right: open.right || 0, bottom: Math.max(open.bottom || 0, TOOLBAR) };
   }
   let covered = { x: 0, y: 0 };
-  /** A panel came or went, or the screen has another size: the middle of what could be seen stays in the middle of what is left. */
+  /** A panel came or went, or the screen has another size: the middle of what could be seen stays in the middle of what is left. (Counted
+   *  from where the board is on its way to: one panel may take the place of another.) */
   function shift({ calm = true } = {}) {
     const r = room();
     const now = { x: r.right / 2, y: (r.bottom - TOOLBAR) / 2 };
@@ -177,7 +178,8 @@ export function createPage({ dark, recent, top, onChange }) {
     // With fingers there is no need for all of the zoom's buttons, and beside a panel or on a narrow board no room.
     node.classList.toggle('tight', matchMedia('(pointer: coarse)').matches || canvas.screen.width - r.right < 720);
     tools.firstChild.setAttribute('aria-expanded', String(tray.isOpen));
-    if (canvas.bounds && (now.x !== covered.x || now.y !== covered.y)) canvas.look({ ...canvas.view, x: canvas.view.x + (now.x - covered.x) / canvas.view.zoom, y: canvas.view.y + (now.y - covered.y) / canvas.view.zoom }, { calm });
+    const { x, y, zoom } = canvas.heading;
+    if (canvas.bounds && (now.x !== covered.x || now.y !== covered.y)) canvas.look({ x: x + (now.x - covered.x) / zoom, y: y + (now.y - covered.y) / zoom, zoom }, { calm });
     covered = now;
     selection.draw();
     zoomer();
@@ -371,13 +373,11 @@ export function createPage({ dark, recent, top, onChange }) {
     e.preventDefault();
     fn();
   };
-  let telling = 0;
   function nudge(item, what) {
     board.change({ [selection.id]: item }, { what: `${what} ${selection.id}`, quick: true });
     comeAlong(item);
     // (Once the key is let go: a key that is held down would go on talking.)
-    clearTimeout(telling);
-    telling = setTimeout(() => say(what === 'move' ? t('Moved') : what === 'size' ? percent(item.size) : t('Turned to {n}°', { n: item.turn })), 600);
+    say(what === 'move' ? t('Moved') : what === 'size' ? percent(item.size) : t('Turned to {n}°', { n: item.turn }), 600);
   }
   /** Whoever goes by keys sees where they are. */
   function comeAlong(item) {

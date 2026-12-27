@@ -30,6 +30,7 @@
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 import { language } from '../../i18n';
+import { onSignOut } from '../../session';
 import { cleanBar } from './bar';
 import { fileName, pictureType } from './pictures';
 
@@ -99,6 +100,7 @@ const SAME_PRESS = 5000;
 // that asked is taken away, and the page asks for them when it is opened again (uploads.again).
 const sent = new Map();
 const SENT = 50;
+onSignOut('moduleUploads', () => sent.clear());
 
 /**
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.

@@ -25,7 +25,9 @@ export function fileName(name, type) {
 }
 
 const AT_ONCE = 2; // on a slow line, more only make each other late
-let going = 0;
+const LONG = 90_000; // one that takes longer no longer keeps the others waiting: its connection may have gone quiet
+let going = 0; // all that has no answer yet, whether it was sent or waits
+let sending = 0;
 const line = [];
 const ask = (e) => {
   e.preventDefault();
@@ -33,14 +35,21 @@ const ask = (e) => {
 };
 /** Send this, when its turn comes, and ask before the app is closed or reloaded meanwhile: what is on its way would be lost. */
 export async function sendInTurn(work) {
-  if (going < AT_ONCE) {
-    if (!going++) window.addEventListener('beforeunload', ask);
-  } else await new Promise((resolve) => line.push(resolve));
+  if (!going++) window.addEventListener('beforeunload', ask);
+  if (sending < AT_ONCE) sending++;
+  else await new Promise((resolve) => line.push(resolve));
+  // (Whoever waits takes the place of this one.)
+  let next = () => {
+    next = () => {};
+    if (line.length) line.shift()();
+    else sending--;
+  };
+  const long = setTimeout(() => next(), LONG);
   try {
     return await work();
   } finally {
-    // (Whoever waits takes the place of this one.)
-    if (line.length) line.shift()();
-    else if (!--going) window.removeEventListener('beforeunload', ask);
+    clearTimeout(long);
+    next();
+    if (!--going) window.removeEventListener('beforeunload', ask);
   }
 }

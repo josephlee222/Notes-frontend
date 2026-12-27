@@ -22,6 +22,7 @@ export function createCanvas({ board, label, keys, onView, onSize }) {
   let screen = { width: 0, height: 0 };
   let sheet = null;
   let going = 0; // the frame of a view that is on its way
+  let goal = null; // where it takes the view
   let resting = 0;
   let edges = null; // around all things, or null when it has to be worked out again
 
@@ -29,6 +30,10 @@ export function createCanvas({ board, label, keys, onView, onSize }) {
     node,
     get view() {
       return view;
+    },
+    /** Where a calm move ends, or the view when nothing moves. */
+    get heading() {
+      return going ? goal : view;
     },
     get screen() {
       return screen;
@@ -71,6 +76,7 @@ export function createCanvas({ board, label, keys, onView, onSize }) {
       going = 0;
       const to = held(next, screen, canvas.bounds);
       if (!calm || reduced()) return set(to);
+      goal = to;
       const from = view;
       const begun = performance.now();
       const long = 380;

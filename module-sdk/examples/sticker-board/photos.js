@@ -147,7 +147,7 @@ export function createPhotos({ place, board, onState }) {
       const find = async ([id, { at, boards }]) => {
         try {
           const { url } = await uploads.again(id);
-          for (const [where, things] of Object.entries(boards)) await bring(where, Object.fromEntries(Object.entries(things).map(([key, item]) => [key, { ...item, url }])));
+          for (const [where, things] of Object.entries(boards)) await bring(where, Object.fromEntries(Object.entries(things).map(([key, item]) => [key, { ...item, url }])), at);
           late.delete(id);
         } catch (e) {
           // (One that this app doesn't know may be another device's.)

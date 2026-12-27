@@ -14,6 +14,7 @@ function world() {
     calls,
     fail: null,
     slow: null,
+    lose: false, // it is done, but the answer never gets here
     clock: () => now,
     storage: Object.fromEntries(
       Object.entries({
@@ -31,7 +32,9 @@ function world() {
           calls.push([name, ...args]);
           if (w.slow) await w.slow(name);
           if (w.fail) throw Object.assign(new Error('no'), { code: w.fail });
-          return fn(...args);
+          const answer = fn(...args);
+          if (w.lose) throw Object.assign(new Error('no'), { code: 'network' });
+          return answer;
         },
       ]),
     ),
@@ -119,6 +122,43 @@ describe('a list of things', () => {
     expect(values(a)).toEqual({ x: 3, y: 2 });
     expect(inStore(w).kept).toMatchObject({ x: { n: 3 }, y: { n: 2 } });
     expect(w.calls.length).toBe(calls + 2);
+  });
+
+  it('doesn’t take its own save for another device’s when the answer got lost', async () => {
+    const w = world();
+    const [a, b] = [device(w), device(w)];
+    await a.look();
+    a.set({ x: { n: 1, text: 'Milk' } });
+    await w.pass(2000);
+    await b.look();
+    w.lose = true;
+    a.set({ x: { n: 5, text: 'Milk' } });
+    await w.pass(1);
+    expect(inStore(w).kept.x.n).toBe(5);
+    a.set({ x: { n: 1, text: 'Milk' } }); // (undone, before it is tried again)
+    w.lose = false;
+    await w.pass(60_000);
+    expect([a.get('x').n, inStore(w).kept.x.n, a.pending]).toEqual([1, 1, false]);
+    // What another device does is still put together with it.
+    await b.look({ again: true });
+    b.set({ x: { n: 1, text: 'Bread' } });
+    await w.pass(2000);
+    a.set({ x: { n: 7, text: 'Milk' } });
+    await w.pass(60_000);
+    expect(a.get('x')).toEqual({ n: 7, text: 'Bread' });
+  });
+
+  it('says whether a thing was taken away, and whether that was later', async () => {
+    const w = world();
+    const a = device(w);
+    await a.look();
+    a.set({ x: { n: 1 } });
+    await w.pass(10);
+    expect(a.gone('x')).toBe(false);
+    const before = w.clock();
+    await w.pass(10);
+    a.set({ x: null });
+    expect([a.gone('x'), a.gone('x', before), a.gone('x', w.clock()), a.gone('y')]).toEqual([true, true, false, false]);
   });
 
   it('keeps both when each device changed something else about the same thing', async () => {
