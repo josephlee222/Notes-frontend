@@ -2,6 +2,8 @@
 // { x, y, zoom }: the point of the board in the middle of the screen, and how many pixels one step of the board is. A thing on the
 // board has its middle at x, y, is turned by `turn` degrees and `size` times as big as it is by nature.
 export const ZOOM = { least: 0.12, most: 4 };
+/** All of a very wide board is still seen, from further than people go by themselves. */
+const FURTHEST = 0.005;
 /** No thing goes further out than this. */
 export const FAR = 20_000;
 
@@ -54,7 +56,7 @@ export function fit(bounds, screen, room, most = 1) {
   if (!bounds) return { x: 0, y: 0, zoom: Math.min(1, most) };
   const width = Math.max(40, screen.width - room.left - room.right);
   const height = Math.max(40, screen.height - room.top - room.bottom);
-  const zoom = clamp(Math.min(width / Math.max(1, bounds.right - bounds.left), height / Math.max(1, bounds.bottom - bounds.top)), ZOOM.least, most);
+  const zoom = clamp(Math.min(width / Math.max(1, bounds.right - bounds.left), height / Math.max(1, bounds.bottom - bounds.top)), FURTHEST, most);
   return {
     x: (bounds.left + bounds.right) / 2 + (room.right - room.left) / 2 / zoom,
     y: (bounds.top + bounds.bottom) / 2 + (room.bottom - room.top) / 2 / zoom,
@@ -64,7 +66,7 @@ export function fit(bounds, screen, room, most = 1) {
 
 /** The same view `by` times closer, with what is at this point of the screen staying there. */
 export function zoomed(view, screen, at, by) {
-  const zoom = clamp(view.zoom * by, ZOOM.least, ZOOM.most);
+  const zoom = clamp(view.zoom * by, Math.min(view.zoom, ZOOM.least), ZOOM.most);
   const fixed = toBoard(view, screen, at);
   return { zoom, x: fixed.x - (at.x - screen.width / 2) / zoom, y: fixed.y - (at.y - screen.height / 2) / zoom };
 }

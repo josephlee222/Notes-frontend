@@ -360,7 +360,7 @@ counts as one of the 30 changes a minute.
 | `uploads.add` | 30 a minute and 1,000 a day for each person; a picture up to 25 MB, as in a note |
 | A code block | 100,000 characters |
 | `ui.toast` | 200 characters |
-| Waiting | A call that has no answer after 30 seconds fails with `timeout` |
+| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes |
 
 ### Error codes
 
@@ -370,7 +370,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal` or `ui.saveFile` without a click or a key press just before |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal` or `ui.saveFile` without a click or a key press just before. Each press saves one picture |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -378,9 +378,11 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
 | `not_a_picture` | `uploads.add` got something else than a PNG, JPEG, WebP or GIF picture |
+| `too_big` | The picture is over 25 MB |
 | `quota_full` | There is no room left for the person's files |
+| `gone` | `uploads.again` for an upload that this app doesn't know |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
-| `unknown_method`, `-32601` | This version of Notes doesn't know the call |
+| `unknown_method` | This version of Notes doesn't know the call |
 | `no_bar` | Only a page has the app bar |
 | `-32600` | The call to `ui`, `block` or `bar` got something it can't use (`bar.set` says what in the console) |
 | `network` | The server can't be reached |
@@ -413,8 +415,9 @@ try {
 }
 ```
 
-What you `set` in a `pagehide` listener still arrives, also when the person goes to another page of the app and your frame is
-taken away. You won't hear the answer.
+What you `set` in a `pagehide` listener still arrives when the person goes to another page of the app and your frame is taken
+away, though you won't hear the answer. When they reload the browser's tab or leave the app, it may not. So save soon after
+each change, and use `pagehide` only for the last moment.
 
 They stay while the module is off, and are deleted when the person deletes them (**Settings › Features**) or an admin
 removes the module. So start from defaults when a key is missing. The app's **Export notes** has only notes; what modules
@@ -431,9 +434,20 @@ canvas.
 Keep the `url` in your `storage`, or put it in a note. A file that nothing uses any more is deleted after a while, so there is
 nothing to clean up: just let go of the `url`.
 
-`ui.saveFile(blob, name)` goes the other way: it hands the person a PNG, JPEG or WebP picture that your page made. A computer
-saves it with the downloads, a phone asks where it should go; `{ saved: false }` means that they changed their mind. It needs no
-permission, but a click or a key press just before.
+The app goes on with an upload when the person leaves your page meanwhile, but its answer finds nobody. So give it an `id` of
+your own, keep that id in `pagehide` while there is no answer, and ask for it the next time:
+
+```js
+uploads.add(file, { id: 'p1' }).then(({ url }) => { /* keep the url */ });
+addEventListener('pagehide', () => storage.set('late', ['p1'])); // what has no answer yet
+// …and when the page is opened again:
+const { url } = await uploads.again('p1'); // rejects with code "gone" when the app was closed meanwhile
+```
+
+`ui.saveFile(blob, name)` goes the other way: it hands the person a PNG, JPEG or WebP picture that your page made. It is saved
+with their downloads; an iPhone or iPad asks where it should go, as only that can put it among the photos. The answer is
+`{ saved, shared }`: `saved` is false when they changed their mind, and `shared` is true when they chose where it goes. That may
+have been a chat, so don't say then that it was saved. It needs no permission, but a click or a key press just before.
 
 ## Hearing about changes
 

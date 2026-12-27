@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
-import { Api, MODULES_STALE } from '../../api';
+import { Api, ApiError, MODULES_STALE } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
+import { MAX_UPLOAD_MB } from '../../config';
+import { t } from '../../i18n';
 import { useMotionNav } from '../../motion';
 import { watchNotes } from '../../noteEvents';
 import { savePicture } from '../../saveFile';
@@ -12,6 +14,7 @@ import { scheduleSync } from '../../sync';
 import { shrinkPhoto } from '../../uploads/shrink';
 import { useLatest } from '../../useLatest';
 import { connectModule, isWrite, themeTokens } from './bridge';
+import { sendInTurn } from './pictures';
 
 // Show a spinner only if the module is slow to start, so a quick one just fades in.
 export const SPINNER_DELAY = 400;
@@ -78,6 +81,12 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       finds = 0;
       if (bar) latest.current.ui.bar((bar = null));
     };
+    // (As long as the message is there. A press on it goes on at once, while the browser still counts it.)
+    const pressAgain = () =>
+      new Promise((resolve) => {
+        latest.current.toast(t('Your picture is ready'), { label: t('Save'), onClick: () => resolve(true) });
+        setTimeout(resolve, 10_000);
+      });
     const b = connectModule({
       frame: el,
       module: { id, name: info.name, version: info.version },
@@ -97,12 +106,17 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         return answer;
       },
       // (A big photo is made smaller first, as in a note.)
-      upload: async (file) => Api.moduleUpload(id, await shrinkPhoto(file)).catch(removed),
+      upload: (file) =>
+        sendInTurn(async () => {
+          const small = await shrinkPhoto(file);
+          if (small.size > MAX_UPLOAD_MB * 1024 * 1024) throw new ApiError(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413, { code: 'too_big' });
+          return Api.moduleUpload(id, small).catch(removed);
+        }),
       ui: {
         toast: (m) => latest.current.toast(m),
         openNote: (noteId) => (latest.current.ui?.openNote || ((n) => latest.current.motionNav.openNote(n, { search: window.location.search })))(noteId),
         navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
-        saveFile: savePicture,
+        saveFile: (blob, name) => savePicture(blob, name, pressAgain),
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),

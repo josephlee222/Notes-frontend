@@ -1,12 +1,12 @@
 // Tape and paper: washi tape, pins, and paper things to write on.
 export default {
   id: 'tape',
-  name: { en: 'Tape and paper', ja: 'テープと紙', 'zh-Hans': '胶带与纸', 'zh-Hant': '膠帶與紙' },
+  name: { en: 'Tape and paper', ja: 'テープと紙', 'zh-Hans': '胶带与纸', 'zh-Hant': '紙膠帶與紙張' },
   icon: 'pin-red',
   stickers: [
     {
       id: 'tape-dots',
-      name: { en: 'Dotted tape', ja: '水玉テープ', 'zh-Hans': '圆点胶带', 'zh-Hant': '圓點膠帶' },
+      name: { en: 'Dotted tape', ja: '水玉テープ', 'zh-Hans': '圆点胶带', 'zh-Hant': '圓點紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#a58be0" opacity="0.85"/>
@@ -14,7 +14,7 @@ export default {
     },
     {
       id: 'tape-stripes',
-      name: { en: 'Striped tape', ja: 'しましまテープ', 'zh-Hans': '条纹胶带', 'zh-Hant': '條紋膠帶' },
+      name: { en: 'Striped tape', ja: 'しましまテープ', 'zh-Hans': '条纹胶带', 'zh-Hant': '條紋紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#fdb92e" opacity=".88"/>
@@ -22,7 +22,7 @@ export default {
     },
     {
       id: 'tape-check',
-      name: { en: 'Checked tape', ja: 'チェックのテープ', 'zh-Hans': '格子胶带', 'zh-Hant': '格紋膠帶' },
+      name: { en: 'Checked tape', ja: 'チェックのテープ', 'zh-Hans': '格子胶带', 'zh-Hant': '格紋紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#f4f9fd" opacity="0.88"/>
@@ -31,7 +31,7 @@ export default {
     },
     {
       id: 'tape-hearts',
-      name: { en: 'Heart tape', ja: 'ハートのテープ', 'zh-Hans': '爱心胶带', 'zh-Hant': '愛心膠帶' },
+      name: { en: 'Heart tape', ja: 'ハートのテープ', 'zh-Hans': '爱心胶带', 'zh-Hant': '愛心紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#f7a8b8" opacity="0.85"/>
@@ -40,7 +40,7 @@ export default {
     },
     {
       id: 'tape-leaves',
-      name: { en: 'Leaf tape', ja: '葉っぱのテープ', 'zh-Hans': '叶子胶带', 'zh-Hant': '葉子膠帶' },
+      name: { en: 'Leaf tape', ja: '葉っぱのテープ', 'zh-Hans': '叶子胶带', 'zh-Hant': '葉子紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#8fd3b6" opacity="0.85"/>
@@ -50,7 +50,7 @@ export default {
     },
     {
       id: 'tape-plain',
-      name: { en: 'Plain tape', ja: '無地のテープ', 'zh-Hans': '素色胶带', 'zh-Hant': '素色膠帶' },
+      name: { en: 'Plain tape', ja: '無地のテープ', 'zh-Hans': '素色胶带', 'zh-Hant': '素色紙膠帶' },
       w: 220, h: 50, edge: false,
       art: `
         <path d="M3 4H217l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3l-4.5 3 4.5 3H3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3 -4.5-3l4.5-3z" fill="#d3a676" opacity="0.85"/>
@@ -101,7 +101,7 @@ export default {
     },
     {
       id: 'corner',
-      name: { en: 'Photo corner', ja: 'フォトコーナー', 'zh-Hans': '相角贴', 'zh-Hant': '相角貼' },
+      name: { en: 'Photo corner', ja: 'コーナーシール', 'zh-Hans': '相角贴', 'zh-Hant': '相角貼' },
       edge: false,
       art: `
         <path d="M12 20Q12 12 20 12H96.5A11.5 11.5 0 1 1 92.8 34.4A11.5 11.5 0 0 1 78.2 49A11.5 11.5 0 0 1 63.6 63.6A11.5 11.5 0 0 1 49 78.2A11.5 11.5 0 0 1 34.4 92.8A11.5 11.5 0 1 1 12 96.5z" fill="#1b1410" opacity=".14" transform="translate(0 2)"/>
@@ -133,7 +133,7 @@ export default {
     },
     {
       id: 'bubble',
-      name: { en: 'Speech bubble', ja: '吹き出し', 'zh-Hans': '对话框', 'zh-Hant': '對話框' },
+      name: { en: 'Speech bubble', ja: '吹き出し', 'zh-Hans': '对话气泡', 'zh-Hant': '對話框' },
       w: 180, h: 120,
       art: `
         <path d="M90 17.5C138 17.5 162.5 28 162.5 52S138 86.5 90 86.5C83 86.5 77 86.3 71 85.8 63 95 52 101 38 102 44 96 47 90 47 82 28 77 17.5 68 17.5 52 17.5 28 42 17.5 90 17.5z" fill="#fff"/>

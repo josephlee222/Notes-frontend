@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS } from './bridge';
-import { fileName, pictureType } from './pictures';
+import { fileName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
 
@@ -420,21 +420,93 @@ describe('pictures', () => {
     expect(fileName('holiday.JPG', 'image/webp')).toBe('holiday.webp');
     for (const none of ['', '...', undefined, 7, '/']) expect(fileName(none, 'image/jpeg')).toBe('picture.jpg');
     expect(fileName('板'.repeat(200), 'image/png')).toBe(`${'板'.repeat(80)}.png`);
+    expect(fileName('👨‍👩‍👧 می‌خواهم', 'image/png')).toBe('👨‍👩‍👧 می‌خواهم.png'); // (joined with letters that can't be seen)
+    const flag = String.fromCodePoint(0x1f3f4, 0xe0067, 0xe0062, 0xe0077, 0xe006c, 0xe0073, 0xe007f); // Wales: letters that can't be seen, too
+    expect(fileName(`${flag} trip`, 'image/png')).toBe(`${flag} trip.png`);
+    expect(fileName('a\u202egnp.exe', 'image/png')).toBe('a gnp.exe.png');
+  });
+  it('are sent two at a time, and the app asks before it is closed meanwhile', async () => {
+    const asks = new Set();
+    vi.stubGlobal('window', { addEventListener: (type) => asks.add(type), removeEventListener: (type) => asks.delete(type) });
+    const ends = [];
+    const sent = Array.from({ length: 4 }, (_, i) => sendInTurn(() => new Promise((resolve, reject) => (ends[i] = i === 1 ? reject : resolve))).catch(() => 'failed'));
+    await vi.waitFor(() => expect([ends.length, asks.size]).toEqual([2, 1]));
+    ends[1](new Error('no'));
+    await vi.waitFor(() => expect(ends.length).toBe(3));
+    ends[0]('a');
+    await vi.waitFor(() => expect(ends.length).toBe(4));
+    expect(asks.size).toBe(1);
+    ends[2]('c');
+    ends[3]('d');
+    expect(await Promise.all(sent)).toEqual(['a', 'failed', 'c', 'd']);
+    expect(asks.size).toBe(0);
+    vi.unstubAllGlobals();
   });
 
   it('are saved for the person, right after they pressed something', async () => {
     let acted = false;
-    const saveFile = vi.fn(async () => true);
+    const saveFile = vi.fn(async () => 'saved');
     const t = setup({ ui: { toast: vi.fn(), saveFile }, acted: () => acted });
     const ask = async (id, params) => (await t.send(req(id, 'ui.saveFile', params)), vi.waitFor(() => t.sent.find((s) => s.msg.id === id).msg));
     expect((await ask(1, { file: PNG, name: 'Board' })).error.data.code).toBe('no_click');
     acted = true;
-    expect((await ask(2, { file: PNG, name: 'Board' })).result).toEqual({ saved: true });
+    expect((await ask(2, { file: PNG, name: 'Board' })).result).toEqual({ saved: true, shared: false });
     expect(saveFile.mock.calls[0][0].type).toBe('image/png');
     expect(saveFile.mock.calls[0][1]).toBe('Board.png');
     expect((await ask(3, { file: page, name: 'a.png' })).error.code).toBe(-32600);
     expect((await ask(4, undefined)).error.code).toBe(-32600);
     expect(saveFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('are saved once for a press, however often the module asks', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let acted = true;
+      const saveFile = vi.fn(async () => 'saved');
+      const t = setup({ ui: { toast: vi.fn(), saveFile, bar: vi.fn() }, acted: () => acted });
+      let n = 0;
+      const ask = async () => (await t.send(req(++n, 'ui.saveFile', { file: PNG })), vi.waitFor(() => t.sent.find((s) => s.msg.id === n).msg));
+      const code = async () => (await ask()).error?.data.code || 'ok';
+      expect([await code(), await code(), await code()]).toEqual(['ok', 'no_click', 'no_click']);
+      vi.advanceTimersByTime(4000); // (a browser may still count the same press)
+      expect(await code()).toBe('no_click');
+      acted = false;
+      vi.advanceTimersByTime(1500);
+      expect(await code()).toBe('no_click');
+      acted = true;
+      saveFile.mockResolvedValueOnce('shared');
+      expect((await ask()).result).toEqual({ saved: true, shared: true });
+      // A button of the app bar was pressed: that is another press, however soon it came.
+      t.b.press(1, 'save');
+      saveFile.mockResolvedValueOnce(null);
+      expect((await ask()).result).toEqual({ saved: false, shared: false });
+      expect(saveFile).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('that were on their way when the page was left are there for the next one', async () => {
+    let arrive;
+    const upload = vi.fn(() => new Promise((resolve) => (arrive = () => resolve({ result: { url: '/uploads/a.png' } }))));
+    const one = setup({ upload, granted: ['uploads'] });
+    await one.send(req(1, 'uploads.add', { file: PNG, id: 'p1' }));
+    await vi.waitFor(() => expect(upload).toHaveBeenCalled());
+    one.b.dispose();
+    const two = setup({ upload, granted: ['uploads'] });
+    await two.send(req(1, 'uploads.again', { id: 'p1' }));
+    expect(two.sent).toEqual([]); // (still on its way)
+    arrive();
+    await vi.waitFor(() => expect(two.sent[0].msg.result).toEqual({ url: '/uploads/a.png' }));
+    await two.send(req(2, 'uploads.again', { id: 'p2' }));
+    expect(two.sent[1].msg.error.data.code).toBe('gone');
+    // Another module has no part in it, nor one that may not add pictures.
+    const other = setup({ upload, granted: ['uploads'], module: { id: 'other', name: 'Other', version: '1.0.0' } });
+    await other.send(req(1, 'uploads.again', { id: 'p1' }));
+    expect(other.sent[0].msg.error.data.code).toBe('gone');
+    other.b.granted([]);
+    await other.send(req(2, 'uploads.again', { id: 'p1' }));
+    expect(other.sent[1].msg.error.data.code).toBe('consent_needed');
   });
 
   it('are added to the person’s files only with the permission', async () => {

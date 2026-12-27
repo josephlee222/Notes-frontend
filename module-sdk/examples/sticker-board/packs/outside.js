@@ -53,7 +53,7 @@ export default {
     },
     {
       id: 'star',
-      name: { en: 'Star', ja: '星', 'zh-Hans': '星星', 'zh-Hant': '星星' },
+      name: { en: 'Shooting star', ja: '流れ星', 'zh-Hans': '流星', 'zh-Hant': '流星' },
       art: `
         <path d="M51.8 49.3A101 101 0 0 1 97.6 24" fill="none" stroke="#f58fae" stroke-width="9.3" stroke-linecap="round"/>
         <path d="M58.1 55.8A92 92 0 0 1 107.6 31.1" fill="none" stroke="#a58be0" stroke-width="9.3" stroke-linecap="round"/>
@@ -197,7 +197,7 @@ export default {
     },
     {
       id: 'clover',
-      name: { en: 'Clover', ja: 'クローバー', 'zh-Hans': '四叶草', 'zh-Hant': '幸運草' },
+      name: { en: 'Four-leaf clover', ja: '四つ葉のクローバー', 'zh-Hans': '四叶草', 'zh-Hant': '幸運草' },
       art: `
         <path d="M60 55Q61 86 72 103" fill="none" stroke="#3f8a48" stroke-width="6" stroke-linecap="round"/>
         <path d="M60 55C61.1 46.3 61.7 33.1 63.5 22.3C66.2 8.3 87.2 13.8 84 31C101.1 27.8 106.7 48.8 92.7 51.5C81.9 53.3 68.7 53.9 60 55zM60 55C68.7 56.1 81.9 56.7 92.7 58.5C106.7 61.2 101.2 82.2 84 79C87.2 96.1 66.2 101.7 63.5 87.7C61.7 76.9 61.1 63.7 60 55zM60 55C58.9 63.7 58.3 76.9 56.5 87.7C53.8 101.7 32.8 96.2 36 79C18.9 82.2 13.3 61.2 27.3 58.5C38.1 56.7 51.3 56.1 60 55zM60 55C51.3 53.9 38.1 53.3 27.3 51.5C13.3 48.8 18.8 27.8 36 31C32.8 13.9 53.8 8.3 56.5 22.3C58.3 33.1 58.9 46.3 60 55z" fill="#5fae57"/>

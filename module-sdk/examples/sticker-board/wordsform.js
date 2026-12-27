@@ -49,7 +49,7 @@ export function askWords(item) {
     field.form.requestSubmit();
   });
   const done = dialog({
-    title: item ? t('Change the words') : t('New words'),
+    title: item ? t('Change the words') : t('Add words'),
     name: 'writing',
     body: [preview, field, el('div', { class: 'styles', role: 'group', 'aria-label': t('Written on') }, styles), el('div', { class: 'row colours', role: 'group', 'aria-label': t('Colour') }, colours)],
     actions: [

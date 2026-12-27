@@ -83,9 +83,9 @@ export function createGestures({ surface, canvas, selection, act }) {
     const selected = act.selected();
     const at = [a, b].map((p) => canvas.at(p, NEAR.touch));
     // On the thing that is in the hand, on the selected one (where small, close to it), or both on the same one.
-    const id = now?.does === 'move' ? now.id : selected && (at.includes(selected) || onSelected(a) || onSelected(b)) ? selected : at[0] && at[0] === at[1] ? at[0] : null;
-    if (now?.does === 'move' && now.id !== id) act.drop(now.id, now.item, false);
-    const item = !act.pen && id ? (now?.does === 'move' ? now.item : act.lift(id)) : null;
+    const inHand = ['move', 'turn'].includes(now?.does) ? now : null;
+    const id = inHand ? inHand.id : selected && (at.includes(selected) || onSelected(a) || onSelected(b)) ? selected : at[0] && at[0] === at[1] ? at[0] : null;
+    const item = !act.pen && id ? inHand?.item || act.lift(id) : null;
     if (item) start({ does: 'pull', id, item, was: item, from: [canvas.toBoard(a), canvas.toBoard(b)] });
     else start({ does: 'pinch', view: canvas.view, from: [a, b] });
   }
@@ -107,6 +107,14 @@ export function createGestures({ surface, canvas, selection, act }) {
     e.preventDefault();
     stopFling();
     canvas.look(canvas.view);
+    // Whoever draws with a pen rests a hand on the screen: that is no finger while the pen is down, and gives way when it comes.
+    if (act.pen && e.pointerType === 'touch' && [...fingers.values()].some((f) => f.type === 'pen')) return;
+    if (act.pen && e.pointerType === 'pen') {
+      penSeen = true;
+      if (now?.does === 'draw') act.pen.cancel();
+      fingers.clear();
+      start(null);
+    }
     if (fingers.size >= 2) return;
     const p = point(e);
     fingers.set(e.pointerId, { ...p, type: e.pointerType });
@@ -117,13 +125,12 @@ export function createGestures({ surface, canvas, selection, act }) {
     }
     if (fingers.size === 2) {
       if (now?.does === 'draw') {
-        // A hand that comes down while a line is being drawn is no second finger.
+        // (A line that is well on its way isn't the first of two fingers.)
         if (now.long > 24) return void fingers.delete(e.pointerId);
         act.pen.cancel();
       }
       return twoFingers();
     }
-    if (e.pointerType === 'pen' && act.pen) penSeen = true;
     if (e.button === 1 || space) return start({ does: 'pan', at: p, path: [] });
     if (act.pen) {
       if (penSeen && e.pointerType === 'touch') return start({ does: 'pan', at: p, path: [] });
@@ -231,6 +238,8 @@ export function createGestures({ surface, canvas, selection, act }) {
     if (Math.hypot(vx, vy) < 0.25 || act.still()) return;
     let before = performance.now();
     const step = (t) => {
+      // (Something else moves the board now: a button was pressed.)
+      if (canvas.moving) return void (fling = 0);
       const ms = Math.min(40, t - before);
       before = t;
       canvas.pan(vx * ms, vy * ms);
@@ -249,8 +258,11 @@ export function createGestures({ surface, canvas, selection, act }) {
   // ---- Wheel and trackpad ----
 
   function wheel(e) {
+    // (Panels scroll by themselves. Over the other things that float it is the board that is meant.)
+    const panel = e.target.closest('.panel');
+    if (panel && !e.ctrlKey) return;
     e.preventDefault();
-    if (fingers.size || e.target.closest('.float')) return;
+    if (panel || fingers.size) return;
     stopFling();
     const by = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1;
     // (Pinching on a trackpad comes as a wheel with Ctrl.)
@@ -279,6 +291,8 @@ export function createGestures({ surface, canvas, selection, act }) {
   surface.addEventListener('mousedown', (e) => e.target.closest('.float') || e.preventDefault());
   surface.addEventListener('contextmenu', (e) => e.preventDefault());
   surface.addEventListener('dragstart', (e) => e.preventDefault());
+  // (Firefox on Linux pastes with the middle button, which moves the board here.)
+  surface.addEventListener('auxclick', (e) => e.button === 1 && !e.target.closest('input') && e.preventDefault());
 
   return {
     /** Space is held down: the mouse moves the board, whatever is under it. */
@@ -289,13 +303,16 @@ export function createGestures({ surface, canvas, selection, act }) {
     get busy() {
       return !!now && now.does !== 'press';
     },
-    /** Put what is in the hand back where it was. Gives whether something was. */
+    /** Someone begins to draw: with a finger, until a pen comes. */
+    toDraw: () => (penSeen = false),
+    /** Put what is in the hand back where it was, or take back the line that is being drawn. Gives whether something was. */
     cancel() {
-      if (!now || !['move', 'pull', 'turn'].includes(now.does)) return false;
-      const { id } = now;
+      if (!now || !['move', 'pull', 'turn', 'draw'].includes(now.does)) return false;
+      const { does, id } = now;
       fingers.clear();
       start(null);
-      act.putBack(id);
+      if (does === 'draw') act.pen?.cancel();
+      else act.putBack(id);
       return true;
     },
   };

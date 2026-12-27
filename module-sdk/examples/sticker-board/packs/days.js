@@ -1,7 +1,7 @@
 // Planning, celebrating and hobbies.
 export default {
   id: 'days',
-  name: { en: 'Every day', ja: '毎日', 'zh-Hans': '日常', 'zh-Hant': '日常' },
+  name: { en: 'Every day', ja: '日常', 'zh-Hans': '日常', 'zh-Hant': '日常' },
   icon: 'gift',
   stickers: [
     {
@@ -201,7 +201,7 @@ export default {
     },
     {
       id: 'check',
-      name: { en: 'Check mark', ja: 'チェック', 'zh-Hans': '对勾', 'zh-Hant': '打勾' },
+      name: { en: 'Check mark', ja: 'チェックマーク', 'zh-Hans': '对勾', 'zh-Hant': '打勾' },
       art: `
         <circle cx="60" cy="60" r="46" fill="#5fae57"/>
         <path d="M106 60a46 46 0 0 1-46 46 46 46 0 0 1-41.3-25.7c37 16 74-6 78-48a46 46 0 0 1 9.3 27.7z" fill="#3f8a48" opacity=".6"/>

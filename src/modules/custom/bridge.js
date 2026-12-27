@@ -17,7 +17,7 @@
 // their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
-// picture for the person's files), and the server methods (notes.*, labels.* and storage.*, listed below). Those and
+// picture for the person's files), uploads.again (one that was on its way when the page was left), and the server methods (notes.*, labels.* and storage.*, listed below). Those and
 // uploads.add need the permission the person agreed to and are checked again by the server.
 //
 // ui.openNote, ui.navigate and ui.reveal take the person elsewhere, and ui.saveFile puts something on their device, so they
@@ -92,6 +92,13 @@ const MAX_HEIGHT = 20000;
 const MAX_CODE = 100_000;
 // How long a frame that is gone may still be heard: its last calls were sent before that.
 const LAST_WORDS = 2000;
+// One press saves one picture. For so long after it, a browser may still count the same press.
+const SAME_PRESS = 5000;
+
+// The last uploads that a module gave a name of its own: `${module id} ${name}` -> the answer to come. They go on when the frame
+// that asked is taken away, and the page asks for them when it is opened again (uploads.again).
+const sent = new Map();
+const SENT = 50;
 
 /**
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
@@ -111,6 +118,8 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   const from = frame.contentWindow;
   const bye = globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
   let over = false;
+  let savedAt = -Infinity; // when a picture was saved
+  let unspentAt = -Infinity; // like actedAt, without the press that it was saved for
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
@@ -151,14 +160,28 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     'ui.saveFile': async ({ file, name } = {}) => {
       const type = await pictureType(file);
       if (!type) throw rpcError(INVALID, 'ui.saveFile needs a PNG, JPEG or WebP picture as a Blob');
-      afterAct();
-      return { saved: await ui.saveFile(new Blob([file], { type }), fileName(name, type)) };
+      if (Date.now() - unspentAt >= ACTED_FOR) throw noClick();
+      savedAt = Date.now();
+      unspentAt = -Infinity;
+      const how = await ui.saveFile(new Blob([file], { type }), fileName(name, type));
+      return { saved: !!how, shared: how === 'shared' };
     },
-    'uploads.add': async ({ file, name } = {}) => {
+    'uploads.add': async ({ file, name, id } = {}) => {
       need('uploads');
       const type = await pictureType(file);
       if (!type) throw rpcError(APP_ERROR, 'uploads.add needs a PNG, JPEG, WebP or GIF picture as a Blob', { code: 'not_a_picture' });
-      return fromServer(() => upload(new File([file], fileName(name, type), { type })));
+      const made = fromServer(() => upload(new File([file], fileName(name, type), { type })));
+      if (typeof id === 'string' && id.length <= 64) {
+        sent.set(`${module.id} ${id}`, made);
+        if (sent.size > SENT) sent.delete(sent.keys().next().value);
+      }
+      return made;
+    },
+    'uploads.again': ({ id } = {}) => {
+      need('uploads');
+      const made = sent.get(`${module.id} ${id}`);
+      if (!made) throw rpcError(APP_ERROR, "This upload isn't known here", { code: 'gone' });
+      return made;
     },
     'ui.close': () => {
       ui.close?.();
@@ -199,8 +222,9 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (!state.granted.includes(permission)) throw rpcError(APP_ERROR, `Not allowed: ${permission}`, { code: 'consent_needed', permission });
   };
 
+  const noClick = () => rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
   const afterAct = (within = ACTED_FOR) => {
-    if (Date.now() - actedAt >= within) throw rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
+    if (Date.now() - actedAt >= within) throw noClick();
   };
 
   /** What the server answers, or its error in the module's terms. */
@@ -235,7 +259,10 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return;
     const okId = msg.id === undefined || typeof msg.id === 'number' || typeof msg.id === 'string';
     if (!okId || (!there && !msg.method.startsWith('storage.'))) return;
-    if (acted()) actedAt = Date.now();
+    if (acted()) {
+      actedAt = Date.now();
+      if (actedAt - savedAt >= SAME_PRESS) unspentAt = actedAt;
+    }
     answer(msg.id, msg.method, msg.params && typeof msg.params === 'object' ? msg.params : undefined);
   };
   target.addEventListener('message', onMessage);
@@ -257,6 +284,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     },
     /** Something of the module's in the app bar was pressed (id: which), or typed in (value: the text). */
     press(rev, id, value) {
+      savedAt = -Infinity;
       post({ method: 'host.bar', params: { rev, id, ...(value === undefined ? {} : { value }) } });
     },
     dispose() {

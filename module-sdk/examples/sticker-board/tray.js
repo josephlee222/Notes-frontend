@@ -1,7 +1,7 @@
 // The tray with the stickers: one long sheet of them, set after set, with a tab for each set, and the emoji at the end.
 import { urlOf } from './art.js';
 import { carry } from './carry.js';
-import { el, icon } from './dom.js';
+import { el, icon, reduced } from './dom.js';
 import { emojiCanvas, emojiIn, EMOJIS } from './emoji.js';
 import { named, t } from './i18n.js';
 import { PACKS, stickerOf } from './packs/index.js';
@@ -10,7 +10,8 @@ import { createPanel } from './panel.js';
 const RECENT = 12;
 
 /**
- * recent(): what was used last, [{ kind, name }]. onPick(what): add it where there is room. onCarry(what): how big it is on the board now,
+ * recent(): what was used last, [{ kind, name }]. onPick(what, { stay }): add it where there is room; stay: whoever picked it goes on with
+ * the keys here. onCarry(what): how big it is on the board now,
  * { w, h }. onDrop(what, p): put it at p (on the window), or nowhere when p is null.
  */
 export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
@@ -44,7 +45,7 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
     const name = emojiIn(field.value);
     if (!name) return;
     field.value = '';
-    onPick({ kind: 'emoji', name });
+    onPick({ kind: 'emoji', name }, { stay: true });
   });
   section({ id: 'emoji', title: t('Emoji'), face: icon('emoji'), body: [field, el('div', { class: 'picks small' }, EMOJIS.map((name) => one({ kind: 'emoji', name })))] });
 
@@ -52,6 +53,7 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
   const { scroller } = panel;
 
   // ---- The tabs follow the sheet ----
+  const smooth = () => (reduced() ? 'auto' : 'smooth');
   let current = null;
   let going = 0; // a tab was pressed: the ones on the way aren't shown
   function mark(it) {
@@ -59,13 +61,13 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
     current = it;
     for (const s of sections) s.tab.setAttribute('aria-current', String(s === it));
     const { offsetLeft: left, offsetWidth: wide } = it.tab;
-    if (left < tabs.scrollLeft + 24 || left + wide > tabs.scrollLeft + tabs.clientWidth - 24) tabs.scrollTo({ left: left - tabs.clientWidth / 2 + wide / 2, behavior: 'smooth' });
+    if (left < tabs.scrollLeft + 24 || left + wide > tabs.scrollLeft + tabs.clientWidth - 24) tabs.scrollTo({ left: left - tabs.clientWidth / 2 + wide / 2, behavior: smooth() });
   }
   function goTo(it) {
     mark(it);
     clearTimeout(going);
     going = setTimeout(() => (going = 0), 700);
-    scroller.scrollTo({ top: it.node.offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    scroller.scrollTo({ top: it.node.offsetTop, behavior: smooth() });
   }
   function follow() {
     if (going) return;
@@ -80,7 +82,7 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
   carry({
     root: panel.node,
     item: '.pick',
-    onTap: (node) => onPick(whats.get(node)),
+    onTap: (node, e) => onPick(whats.get(node), { stay: !e.detail && e.type === 'click' }),
     onLift(node) {
       const what = whats.get(node);
       const { w, h } = onCarry(what);

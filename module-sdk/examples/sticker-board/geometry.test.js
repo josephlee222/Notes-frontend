@@ -36,6 +36,10 @@ describe('places', () => {
     near(toScreen(view, screen, { x: 0, y: 100 }), { x: 20, y: 350 });
     near(toScreen(view, screen, { x: 1000, y: 100 }), { x: 380, y: 350 });
     expect(fit({ left: 0, top: 0, right: 5, bottom: 5 }, screen, { top: 0, right: 0, bottom: 0, left: 0 }).zoom).toBe(1);
+    const wide = fit({ left: -10000, top: 0, right: 10000, bottom: 5 }, screen, { top: 0, right: 0, bottom: 0, left: 0 });
+    expect(wide.zoom).toBeCloseTo(0.02);
+    expect(zoomed(wide, screen, { x: 0, y: 0 }, 0.5).zoom).toBe(wide.zoom);
+    expect(zoomed(wide, screen, { x: 0, y: 0 }, 2).zoom).toBeCloseTo(0.04);
     expect(fit(null, screen, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual({ x: 0, y: 0, zoom: 1 });
   });
   it('are never lost', () => {

@@ -37,7 +37,7 @@ export function createSelection({ canvas, run, room }) {
       button('copy', t('Duplicate'), 'copy', { 'data-what': 'copy' }),
       button('front', t('To the front'), 'front', { 'data-what': 'front' }),
       button('back', t('To the back'), 'back', { 'data-what': 'back' }),
-      button('delete', t('Delete'), 'delete', { 'data-what': 'delete' }),
+      button('delete', t('Remove'), 'delete', { 'data-what': 'delete' }),
     );
     size = null;
     if (focused) tools.querySelector(`[data-what="${focused}"]`)?.focus();
@@ -98,15 +98,14 @@ export function createSelection({ canvas, run, room }) {
       const x = clamp(at.x - size.w / 2, r.left + 8, Math.max(r.left + 8, width - r.right - size.w - 8));
       tools.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     },
-    /** Whether a point of the screen is on the handle. near: how far beside it still counts. */
+    /** Whether a point of the screen is on the handle. near: how far beside it still counts, unless that is on the thing itself. */
     onHandle(p, near) {
       if (!id || outline.hidden) return false;
       const box = handle.getBoundingClientRect();
       const o = node.getBoundingClientRect();
-      return Math.hypot(p.x - (box.left + box.width / 2 - o.left), p.y - (box.top + box.height / 2 - o.top)) <= 14 + near;
-    },
-    get handle() {
-      return handle;
+      const far = Math.hypot(p.x - (box.left + box.width / 2 - o.left), p.y - (box.top + box.height / 2 - o.top));
+      const middle = canvas.toScreen(canvas.shown(id));
+      return far <= 14 || (far <= 14 + near && far * 1.3 < Math.hypot(p.x - middle.x, p.y - middle.y));
     },
     focus: () => tools.querySelector('button')?.focus(),
   };

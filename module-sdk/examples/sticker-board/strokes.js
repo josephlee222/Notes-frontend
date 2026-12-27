@@ -2,7 +2,7 @@
 // of the size, written as a short text:
 //
 //   a stroke is [pen, colour, width, line]     line: where it starts, then for each curve its two handles and its end, each from the
-//                                              point before, in halves of a step, as numbers of base 32 (see pack())
+//                                              point before, in eighths of a step, as numbers of base 32 (see pack())
 //
 // The curves are found the way of Philip J. Schneider, "An Algorithm for Automatically Fitting Digitized Curves", Graphics Gems,
 // 1990: try one curve for all points, and where it is too far off, split there.
@@ -95,7 +95,7 @@ function closer(curve, p, t) {
 // ---- As a text -------------------------------------------------------------------------------------------------------
 
 const SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const STEP = 0.5;
+const STEP = 0.125;
 
 /** Whole numbers as text: five bits a letter, the lowest first, a sixth when more follow; the sign is the lowest bit. */
 export function pack(numbers) {
@@ -169,7 +169,7 @@ export function moved(line, move) {
   return pack(numbers);
 }
 
-const short = (n) => String(Math.round(n * 10) / 10);
+const short = (n) => String(Math.round(n * 100) / 100);
 /** As the `d` of an SVG path. */
 export function pathOf(line) {
   const what = read(line);
@@ -204,7 +204,7 @@ export function distance(points, p) {
 
 // ---- A drawing of several lines ----------------------------------------------------------------------------------------
 
-/** Strokes on the board as one thing with its middle in the middle of them: { x, y, turn, size, w, h, strokes }. */
+/** Strokes as one drawing, told from the middle of them: { x, y: that middle, w, h, strokes }, or null without any. */
 export function doodleOf(strokes) {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [, , width, line] of strokes) {
@@ -217,13 +217,9 @@ export function doodleOf(strokes) {
   }
   if (!(right >= left)) return null;
   // (On whole steps, so that taking a drawing apart and putting it together again changes nothing.)
-  const x = Math.round((left + right) / 2);
-  const y = Math.round((top + bottom) / 2);
+  const x = Math.round((left + right) / 2) || 0;
+  const y = Math.round((top + bottom) / 2) || 0;
   const w = Math.ceil(Math.max(right - x, x - left) * 2 + 2);
   const h = Math.ceil(Math.max(bottom - y, y - top) * 2 + 2);
-  return { x, y, turn: 0, size: 1, w, h, strokes: strokes.map(([pen, colour, width, line]) => [pen, colour, width, moved(line, (p) => ({ x: p.x - x, y: p.y - y }))]) };
-}
-/** The strokes of a drawing where they are on the board, to draw on. onBoard(point): from the drawing's own middle to the board. */
-export function strokesOf(item, onBoard) {
-  return item.strokes.map(([pen, colour, width, line]) => [pen, colour, Math.round(width * item.size * 10) / 10, moved(line, onBoard)]);
+  return { x, y, w, h, strokes: strokes.map(([pen, colour, width, line]) => [pen, colour, width, moved(line, (p) => ({ x: p.x - x, y: p.y - y }))]) };
 }

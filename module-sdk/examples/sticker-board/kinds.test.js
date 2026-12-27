@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { straight, without } from './draw.js';
+import { withLines, without } from './draw.js';
+import { turned } from './geometry.js';
 import { FRAMES, KINDS, kindOf, STYLES, strokesAt } from './kinds.js';
-import { doodleOf, write } from './strokes.js';
+import { along, doodleOf, write } from './strokes.js';
 import { linesOf } from './writing.js';
 
 const at = { x: 0, y: 0, turn: 0, size: 1, z: 1 };
@@ -14,6 +15,13 @@ beforeEach(() => {
 
 const line = (...points) => ['pen', 'ink', 6, write(points.map(([x, y]) => ({ x, y })))];
 const drawing = (...lines) => ({ ...at, kind: 'doodle', ...doodleOf(lines) });
+/** Where a line of a drawing is on the board. */
+const places = (item, i) =>
+  along(item.strokes[i][3]).map((p) => {
+    const q = turned({ x: p.x * item.size * (item.flip ? -1 : 1), y: p.y * item.size }, item.turn);
+    return { x: item.x + q.x, y: item.y + q.y };
+  });
+const near = (a, b) => [a.x - b.x, a.y - b.y].forEach((d) => expect(Math.abs(d)).toBeLessThan(0.001));
 
 describe('the kinds of things', () => {
   it('leave alone what they do not know', () => {
@@ -55,18 +63,15 @@ describe('a drawing', () => {
     const item = { ...drawing(line([0, 0], [100, 0]), line([0, 60], [40, 60])), x: 500, y: -200, turn: 90, size: 2, flip: true };
     const rest = without(item, [0]);
     expect(rest.strokes.length).toBe(1);
-    const middle = straight({ ...item, strokes: [item.strokes[1]] });
-    expect(rest.x).toBeCloseTo(middle.x, 0);
-    expect(rest.y).toBeCloseTo(middle.y, 0);
+    places(rest, 0).forEach((p, i) => near(p, places(item, 1)[i]));
     expect(without(item, [0, 1])).toBe(null);
   });
-  it('can be drawn on again: straight again, it looks the same', () => {
-    const item = { ...drawing(line([0, 0], [100, 0])), x: 10, y: 20, turn: 90, size: 2 };
-    const flat = straight(item);
-    expect([flat.turn || 0, flat.size ?? 1]).toEqual([0, 1]);
-    expect(flat.h).toBeGreaterThan(195);
-    expect(flat.x).toBeCloseTo(10, 0);
-    expect(flat.y).toBeCloseTo(20, 0);
+  it('stays as it is when more is drawn on it', () => {
+    const item = { ...drawing(line([0, 0], [100, 0])), x: 10, y: 20, turn: 30, size: 2, edge: true };
+    const more = withLines(item, [...item.strokes, line([0, 0], [200, 90])]);
+    expect(more).toMatchObject({ kind: 'doodle', turn: 30, size: 2, edge: true, z: 1 });
+    places(more, 0).forEach((p, i) => near(p, places(item, 0)[i]));
+    near(places(more, 1)[0], { x: 10, y: 20 });
   });
 });
 

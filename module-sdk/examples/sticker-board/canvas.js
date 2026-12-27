@@ -10,12 +10,12 @@ const EASE = (t) => 1 - (1 - t) ** 3;
 const placeOf = (item, { w, h }) => `translate(${item.x - w / 2}px, ${item.y - h / 2}px) rotate(${item.turn}deg) scale(${item.size})`;
 
 /**
- * board(): the open board (board.js). onView(): the view or the size of the screen changed. onPicture(id, came): a photo can be
- * seen now, or can't.
+ * board(): the open board (board.js). label, keys: what a screen reader calls it, and the id of what it says about the keys.
+ * onView(): the view changed. onSize(): the screen has another size.
  */
-export function createCanvas({ board, onView, onPicture = () => {} }) {
+export function createCanvas({ board, label, keys, onView, onSize }) {
   const paper = el('div', { class: 'paper' });
-  const world = el('div', { class: 'world' });
+  const world = el('div', { class: 'world', role: 'group', 'aria-label': label, 'aria-describedby': keys });
   const node = el('div', { class: 'canvas' }, paper, world);
   const things = new Map(); // id -> { node, inner, item, box, look }
   let view = { x: 0, y: 0, zoom: 1 };
@@ -105,6 +105,11 @@ export function createCanvas({ board, onView, onPicture = () => {} }) {
       if (!width || !height || (width === screen.width && height === screen.height)) return;
       screen = { width, height };
       set(view);
+      onSize();
+    },
+    /** Nothing on it can be reached: someone draws. */
+    set idle(on) {
+      world.inert = on;
     },
 
     // ---- The things ----
@@ -187,29 +192,21 @@ export function createCanvas({ board, onView, onPicture = () => {} }) {
       it.node.classList.toggle('waits', !!item.waits);
       it.node.setAttribute('aria-label', kind.name(item));
       it.inner.classList.toggle('flipped', !!item.flip);
-      draw(id, it, kind, older);
+      draw(it, kind, older);
     }
     it.node.style.transform = placeOf(item, it.box);
     it.node.style.zIndex = item.z || 0;
     return it;
   }
-  function draw(id, it, kind, older) {
+  function draw(it, kind, older) {
     const nodes = nodesOf(kind.parts(it.item), it.box);
     const picture = nodes.find((n) => n.className === 'picture');
     const before = it.inner.querySelector('.picture');
     it.inner.replaceChildren(...nodes);
     if (!picture) return;
     it.node.classList.remove('missing');
-    const came = () => {
-      it.node.classList.remove('missing');
-      onPicture(id, true);
-    };
-    picture.addEventListener('load', came);
-    picture.addEventListener('error', () => {
-      if (!picture.isConnected) return;
-      it.node.classList.add('missing');
-      onPicture(id, false);
-    });
+    picture.addEventListener('load', () => it.node.classList.remove('missing'));
+    picture.addEventListener('error', () => picture.isConnected && it.node.classList.add('missing'));
     // The same photo, now from the server or in another frame: what can be seen stays until the new one is there.
     if (before?.complete && before.naturalWidth && older?.w === it.item.w && !(picture.complete && picture.naturalWidth)) {
       before.style.cssText = picture.style.cssText;

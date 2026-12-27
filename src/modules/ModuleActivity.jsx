@@ -4,6 +4,7 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import ImageOutlined from '@mui/icons-material/ImageOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
@@ -14,7 +15,7 @@ import { usePhone } from '../components/usePhone';
 import { aside, msg, num, sentences, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { useLoad } from '../useReset';
-import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when } from './activity';
+import { FILTERS, groupCalls, isProblem, methodWord, outcomeWord, weekSummary, when } from './activity';
 
 const FILTER_WORDS = { all: msg('All'), changes: msg('Changes'), problems: msg('Problems') };
 const problemCount = (n) => tn(n, '{n} problem', '{n} problems');
@@ -25,10 +26,11 @@ const rowsIn = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
-const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, webhook: SendOutlined };
+const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, uploads: ImageOutlined, webhook: SendOutlined };
 
 function Row({ row }) {
-  const bad = row.outcome !== 'ok';
+  const bad = isProblem(row.outcome, row.method);
+  const why = outcomeWord(row.outcome, row.method);
   const Icon = bad ? ErrorOutlineRounded : row.kind === 'write' ? EditNoteOutlined : ICONS[row.method.split('.')[0]] || VisibilityOutlined;
   return (
     <Box component="li" sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', py: 1 }}>
@@ -44,8 +46,8 @@ function Row({ row }) {
           )}
         </Typography>
         <Typography variant="caption" component="div" color={bad ? 'error' : 'textSecondary'} sx={{ overflowWrap: 'anywhere' }}>
-          {bad ? outcomeWord(row.outcome, row.method) : row.user ? t('For {name}', { name: row.user }) : t('For a removed account')}
-          {bad && (
+          {why || (row.user ? t('For {name}', { name: row.user }) : t('For a removed account'))}
+          {why && (
             <Box component="span" sx={{ color: 'text.secondary' }}>
               {' '}
               · {row.user || t('removed account')}

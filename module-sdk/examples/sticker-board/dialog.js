@@ -15,9 +15,9 @@ export function dialog({ title, body = [], actions, ready, name = '' }) {
       if (over || value === undefined) return;
       over = true;
       uncover();
-      const end = () => (root.close(), root.remove());
+      // (Only when it is gone: before that nothing beside it can have the focus, or be read out.)
+      const end = () => (root.close(), root.remove(), resolve(value));
       animate(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).then(end);
-      resolve(value);
     };
     const take = (a) => finish(typeof a.value === 'function' ? a.value() : a.value);
     const primary = actions.find((a) => a.primary);

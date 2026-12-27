@@ -87,12 +87,12 @@ const doodle = {
   flips: true,
   tools: (item) => [
     { id: 'edit', icon: 'draw', label: t('Draw more'), act: 'draw' },
-    { id: 'edge', icon: 'edge', label: item.edge ? t('Without white edge') : t('With white edge'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
+    { id: 'edge', icon: 'edge', label: t('White edge'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
   ],
 };
 /** A path drawn further to the right and down. (pathOf() writes "Mx y" and "Cx y x y x y" with one space between.) */
 function moveTo(d, dx, dy) {
-  return d.replace(/([MC])([^MCl]+)/g, (_, letter, numbers) => letter + numbers.trim().split(' ').map((n, i) => +(Number(n) + (i % 2 ? dy : dx)).toFixed(1)).join(' '));
+  return d.replace(/([MC])([^MCl]+)/g, (_, letter, numbers) => letter + numbers.trim().split(' ').map((n, i) => +(Number(n) + (i % 2 ? dy : dx)).toFixed(2)).join(' '));
 }
 
 // ---- Photos --------------------------------------------------------------------------------------------------------------

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { along, distance, doodleOf, moved, pack, pathOf, read, strokesOf, unpack, write } from './strokes.js';
-import { turned } from './geometry.js';
+import { along, distance, doodleOf, moved, pack, pathOf, read, unpack, write } from './strokes.js';
 
 /** A wobbly spiral, as a finger would draw it. */
 const spiral = Array.from({ length: 400 }, (_, i) => ({ x: 300 + Math.cos(i / 25) * i * 0.4 + ((i * 7) % 5) / 8, y: 200 + Math.sin(i / 25) * i * 0.4 + ((i * 11) % 5) / 8 }));
@@ -20,7 +19,7 @@ describe('lines drawn by hand', () => {
       expect(line.length).toBeLessThan(points.length * 1.6);
       expect(pathOf(line)).toMatch(/^M-?[\d.]+ -?[\d.]+(C(-?[\d.]+ ){5}-?[\d.]+)+$/);
     }
-    expect(write(spiral).length).toBeLessThan(420);
+    expect(write(spiral).length).toBeLessThan(460);
   });
   it('may be a dot, or short', () => {
     expect(pathOf(write([{ x: 5, y: 7 }]))).toBe('M5 7l.01 0');
@@ -34,7 +33,7 @@ describe('lines drawn by hand', () => {
       expect(along(odd)).toEqual([]);
     }
   });
-  it('are one drawing that can be taken apart again', () => {
+  it('are one drawing, told from its middle', () => {
     const strokes = [['pen', 'ink', 6, write(spiral)], ['marker', '#e5484d', 20, write(zigzag)]];
     const doodle = doodleOf(strokes);
     const all = strokes.flatMap(([, , w, line]) => along(line).map((p) => [p, w / 2]));
@@ -42,13 +41,10 @@ describe('lines drawn by hand', () => {
       expect(Math.abs(p.x - doodle.x) + r).toBeLessThanOrEqual(doodle.w / 2);
       expect(Math.abs(p.y - doodle.y) + r).toBeLessThanOrEqual(doodle.h / 2);
     }
-    const back = strokesOf(doodle, (p) => ({ x: p.x + doodle.x, y: p.y + doodle.y }));
-    expect(back).toEqual(strokes);
-    expect(doodleOf(back)).toEqual(doodle);
+    expect(doodle.strokes.map(([pen, colour, width, line]) => [pen, colour, width, moved(line, (p) => ({ x: p.x + doodle.x, y: p.y + doodle.y }))])).toEqual(strokes);
+    // (Told from there again, nothing changes: a drawing that is added to a hundred times stays where it is.)
+    expect(doodleOf(doodle.strokes)).toEqual({ ...doodle, x: 0, y: 0 });
     expect(doodleOf([])).toBe(null);
-    const big = strokesOf({ ...doodle, size: 2, turn: 90 }, (p) => { const q = turned({ x: p.x * 2, y: p.y * 2 }, 90); return { x: q.x, y: q.y }; });
-    expect(big[0][2]).toBe(12);
-    expect(doodleOf(big).w).toBeGreaterThan(doodle.h * 1.9);
   });
   it('move', () => {
     const line = write(zigzag);

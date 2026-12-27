@@ -17,9 +17,30 @@ export async function pictureType(file) {
 /** A name for it that any system takes, with the ending of what it is. */
 export function fileName(name, type) {
   const plain = (typeof name === 'string' ? name : '')
-    .replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]+/gu, ' ')
+    .replace(/[\\/:*?"<>|\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') // (the last ones turn the reading direction around)
     .replace(/\.(png|jpe?g|webp|gif)\s*$/i, '')
     .replace(/\s+/g, ' ')
     .replace(/^[\s.]+|[\s.]+$/g, '');
   return `${[...plain].slice(0, 80).join('').trim() || 'picture'}.${KINDS.find(([t]) => t === type)[1]}`;
+}
+
+const AT_ONCE = 2; // on a slow line, more only make each other late
+let going = 0;
+const line = [];
+const ask = (e) => {
+  e.preventDefault();
+  e.returnValue = ''; // (older engines need it set)
+};
+/** Send this, when its turn comes, and ask before the app is closed or reloaded meanwhile: what is on its way would be lost. */
+export async function sendInTurn(work) {
+  if (going < AT_ONCE) {
+    if (!going++) window.addEventListener('beforeunload', ask);
+  } else await new Promise((resolve) => line.push(resolve));
+  try {
+    return await work();
+  } finally {
+    // (Whoever waits takes the place of this one.)
+    if (line.length) line.shift()();
+    else if (!--going) window.removeEventListener('beforeunload', ask);
+  }
 }

@@ -3,17 +3,21 @@
 //   'boards'      the boards: things { name, made }, by the board's id
 //   'b:<id>'      one board: its things (kinds.js), by their ids, and '#paper' with { paper }
 //   'view'        { board, recent }: the board that was open last, and the stickers used last
+//   'late'        photos that were still being uploaded when the page was left (photos.js)
 //
-// The first two are lists of things of one shape, each kept under one key:
+// 'boards' and the boards are lists of things of one shape, each kept under one key:
 //
 //   { v: 1, since, kept: { <id>: { ..., at } }, gone: { <id>: at } }
 //       at      when it was changed last, in milliseconds; in `gone`, when it was taken away
 //       since   when this was kept for the first time: another one means that the person deleted what there was
 //
-// Two devices may have the same board open: so of each thing the later change counts, whatever order the copies come in. Nothing is
-// written over what another device kept meanwhile: the server says so, and both are put together and sent again.
+// Two devices may have the same board open. Nothing is written over what another device kept meanwhile: the server says so, and both are
+// put together and sent again. Of each thing the later change counts, whatever order the copies come in; and when both changed it since
+// they last knew of each other, one its place and the other its words, both hold (merge.js).
 //
 // createList() takes the SDK's storage, so store.test.js can hand it its own.
+import { onto } from './merge.js';
+
 const RETRY = [2_000, 5_000, 15_000, 30_000];
 /** What was seen on the server so long ago is seen again when someone comes back to the board. */
 const FRESH_FOR = 15_000;
@@ -41,7 +45,7 @@ function opened(stored) {
  */
 export function createList({ storage, key, onChange = () => {}, onState = () => {}, wait = setTimeout, stop = clearTimeout, clock = Date.now }) {
   let mine = new Map(); // id -> { at, value }
-  let theirs = new Map(); // id -> at: what the server has, as far as is known
+  let theirs = new Map(); // id -> { at, value }: what the server has, as far as is known
   let since = null; // null while nothing is kept
   let stamp = null; // the server's updated_at for it; null when nothing is kept
   let looked = -Infinity; // when it was seen last what the server has
@@ -53,7 +57,7 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
   let tries = 0;
   let closed = false;
 
-  const unsent = ([id, { at, value }]) => at > (theirs.get(id) ?? 0) && !value?.waits;
+  const unsent = ([id, { at, value }]) => at > (theirs.get(id)?.at ?? 0) && !value?.waits;
   const list = {
     /** Whether what the server has was seen. (Set it for a list that is new: nothing can be there yet.) */
     ready: false,
@@ -79,15 +83,17 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
       looking = look().finally(() => (looking = null));
       return looking;
     },
-    /** Send what waits. `now`: the page is about to go, so nothing else can be asked first. */
+    /** Send what is unsent. `now`: the page may be about to go, so nothing else can be asked first. */
     async flush({ now = false } = {}) {
       stop(timer);
       timer = null;
       if (saving && !now) await saving;
       if (closed || !list.pending || (saving && !now)) return;
       if (saving && [...mine].every(([id, m]) => !unsent([id, m]) || onWay.get(id) === m.at)) return;
-      // (When the page goes while a save is on its way, nobody will hear what this one is written over.)
-      const run = save(!!saving).finally(() => saving === run && (saving = null));
+      // While a save is on its way nobody knows yet what this one is written over, and when the page goes nobody will hear that it was
+      // refused: so it is sent without asking. But only when what the server has was seen just now, or it would cost all that was done on
+      // another device since.
+      const run = save(!!saving && Math.abs(clock() - looked) < FRESH_FOR).finally(() => saving === run && (saving = null));
       saving = run;
       await run;
     },
@@ -113,10 +119,12 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
     const entry = same || stamp !== before ? null : await storage.entry(key);
     looked = clock();
     // (When a save came in between, that is the newest.)
-    if (!entry || stamp !== before) return;
-    take(entry);
-    list.ready = true;
-    if (list.pending && !timer && !saving) later(0);
+    if (entry && stamp === before) {
+      take(entry);
+      list.ready = true;
+    }
+    // (Also what couldn't be saved while the storage was full: there may be room again.)
+    if (list.ready && list.pending && !timer && !saving) later(0);
   }
 
   /** Put what the server has together with what is here. */
@@ -134,13 +142,22 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
       }
     }
     since = begun;
-    theirs = new Map([...known].map(([id, { at }]) => [id, at]));
     for (const [id, m] of known) {
       const here = mine.get(id);
-      if (here && here.at >= m.at) continue;
-      mine.set(id, m);
-      if (m.value || here?.value) changed.push(id);
+      const both = here?.value && m.value && theirs.get(id)?.value && unsent([id, here]) && m.at !== theirs.get(id).at;
+      if (both) {
+        const [first, last] = here.at < m.at ? [here, m] : [m, here];
+        const value = onto(last.value, theirs.get(id).value, first.value);
+        if (value === here.value) continue;
+        if (value !== m.value) mine.set(id, { at: Math.max(here.at, m.at) + 1, value });
+        else mine.set(id, m);
+        changed.push(id);
+      } else if (!here || here.at < m.at) {
+        mine.set(id, m);
+        if (m.value || here?.value) changed.push(id);
+      }
     }
+    theirs = known;
     if (changed.length) onChange(changed);
   }
 
@@ -183,7 +200,7 @@ export function createList({ storage, key, onChange = () => {}, onState = () => 
     since = begun;
     stamp = updated_at;
     looked = Math.max(looked, saved);
-    theirs = new Map(sent.map(([id, m]) => [id, m.at]));
+    theirs = new Map(sent);
   }
   return list;
 }

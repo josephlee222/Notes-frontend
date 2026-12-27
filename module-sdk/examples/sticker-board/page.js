@@ -4,7 +4,7 @@ import { PAPER } from './board.js';
 import { createCanvas } from './canvas.js';
 import { createDrawing } from './draw.js';
 import { animate, el, icon, iconButton, isComposing, reduced, say } from './dom.js';
-import { apart, boundsOf, clamp, freePlace, plain, SIZE } from './geometry.js';
+import { apart, around, boundsOf, clamp, freePlace, plain, SIZE } from './geometry.js';
 import { createGestures } from './gestures.js';
 import { percent, t } from './i18n.js';
 import { kindOf } from './kinds.js';
@@ -21,29 +21,34 @@ import { askWords } from './wordsform.js';
 const TOOLBAR = 84; // what the bar at the bottom takes, with the room around it
 
 /**
- * dark(): the theme. recent: { get(), set(list) }, the stickers used last. onChange(): what the app bar shows may be another.
+ * dark(): the theme. recent: { get(), set(list) }, the stickers used last. top(): what lies over the upper edge, in pixels.
+ * onChange(): what the app bar shows may be another.
  */
-export function createPage({ dark, recent, onChange }) {
+export function createPage({ dark, recent, top, onChange }) {
   let board = null; // the open one (board.js)
   let held = null; // what is in the hand: { id, was }
   let copied = null;
   let greeted = false;
+  let withKeys = false; // the last thing that was pressed was a key
 
   // ---- The parts ----
 
   const canvas = createCanvas({
     board: () => board,
+    label: t('This board'),
+    keys: 'keys',
     onView() {
       selection.draw();
       zoomer();
     },
-    onPicture: () => {},
+    onSize: () => shift({ calm: false }),
   });
+  const keys = el('p', { id: 'keys', hidden: true }, t('The arrow keys move it, plus and minus change its size, the square brackets turn it, and Delete removes it. Enter goes to its buttons.'));
   const selection = createSelection({ canvas, run, room });
   const drawing = createDrawing({ canvas, board: () => board, newId, ink: () => paper().ink, onEnd: drawn });
   const tray = createTray({
     recent: recent.get,
-    onPick: (what) => add(what),
+    onPick: (what, { stay }) => add(what, null, { focus: !stay }),
     onCarry(what) {
       select(null);
       const { w, h } = kindOf({ ...what, x: 0, y: 0, turn: 0, size: 1 }).box(what);
@@ -58,7 +63,7 @@ export function createPage({ dark, recent, onChange }) {
     onMove: shift,
   });
   const papers = createPaperPanel({ dark, current: () => board?.paper, onPick: (id) => board.change({ [PAPER]: { paper: id } }, { what: 'paper' }), onMove: shift });
-  const photos = createPhotos({ place: put, board: () => board, onState: onChange });
+  const photos = createPhotos({ place: (item, at, on) => put(item, at, { on }), board: () => board, onState: onChange });
 
   const tool = (name, label, onclick) => el('button', { type: 'button', class: 'tool', 'data-tool': name, onclick }, icon(name), el('span', null, label));
   const bin = el('div', { class: 'bin', 'aria-hidden': 'true' }, icon('delete'), el('span', null, t('Remove')));
@@ -76,7 +81,8 @@ export function createPage({ dark, recent, onChange }) {
   const closer = el('div', { class: 'float zoomer', role: 'group', 'aria-label': t('Zoom') }, iconButton('minus', t('Further away'), () => canvas.zoom(middle(), 1 / 1.4, { calm: true }), { class: 'round fine' }), scale, iconButton('add', t('Closer'), () => canvas.zoom(middle(), 1.4, { calm: true }), { class: 'round fine' }), all);
   const some = ['strawberry', 'cat', 'sun'].map(stickerOf).filter(Boolean);
   const empty = el('div', { class: 'empty', hidden: true }, el('div', { class: 'some', 'aria-hidden': 'true' }, some.map((s) => el('img', { alt: '', src: urlOf(s) }))), el('h2', null, t('Nothing on this board yet')), el('p', null, t('Stick something on it: stickers, photos, a few words, or a drawing of your own.')));
-  const node = el('main', { class: 'page loading' }, canvas.node, empty, drawing.wet, selection.node, tools, drawing.node, closer, tray.node, papers.node);
+  // (The bar comes first, so that nobody has to go through all the things to get to it.)
+  const node = el('main', { class: 'page loading' }, tools, keys, canvas.node, empty, drawing.wet, selection.node, drawing.node, closer, tray.node, papers.node);
   const gestures = createGestures({
     surface: node,
     canvas,
@@ -102,15 +108,18 @@ export function createPage({ dark, recent, onChange }) {
         node.classList.toggle('hot', !!over);
         selection.draw();
       },
-      drop(id, item, over) {
+      // (Only its place comes from the hand. The rest of it may have changed meanwhile: a photo got its address, or another device wrote.)
+      drop(id, { x, y, turn, size }, over) {
         const { was } = letGo();
-        if (over) return remove(id);
-        if (item.x === was.x && item.y === was.y && item.turn === was.turn && item.size === was.size) return canvas.preview(id, was);
-        board.change({ [id]: item }, { quick: true });
+        const is = board.get(id);
+        if (over && is) return remove(id);
+        if (!is || (x === was.x && y === was.y && turn === was.turn && size === was.size)) return canvas.update([id], { quick: true });
+        board.change({ [id]: { ...is, x, y, turn, size } }, { quick: true });
         canvas.stick(id);
       },
       putBack(id) {
-        canvas.preview(id, letGo().was);
+        letGo();
+        canvas.update([id], { quick: true });
         selection.draw();
       },
       bin(p) {
@@ -155,24 +164,27 @@ export function createPage({ dark, recent, onChange }) {
   };
   function room() {
     const open = [tray, papers].find((p) => p.isOpen)?.covers || {};
-    return { top: 0, left: 0, right: open.right || 0, bottom: Math.max(open.bottom || 0, TOOLBAR) };
+    return { top: top(), left: 0, right: open.right || 0, bottom: Math.max(open.bottom || 0, TOOLBAR) };
   }
   let covered = { x: 0, y: 0 };
-  /** A panel came or went: the middle of what could be seen stays in the middle of what is left. */
-  function shift() {
+  /** A panel came or went, or the screen has another size: the middle of what could be seen stays in the middle of what is left. */
+  function shift({ calm = true } = {}) {
     const r = room();
     const now = { x: r.right / 2, y: (r.bottom - TOOLBAR) / 2 };
-    node.style.setProperty('--covered', `${r.bottom > TOOLBAR ? r.bottom : 0}px`);
-    node.style.setProperty('--beside', `${r.right}px`);
+    // (For all that floats, also outside of this page: snack.js.)
+    document.body.style.setProperty('--covered', `${r.bottom > TOOLBAR ? r.bottom : 0}px`);
+    document.body.style.setProperty('--beside', `${r.right}px`);
+    // With fingers there is no need for all of the zoom's buttons, and beside a panel or on a narrow board no room.
+    node.classList.toggle('tight', matchMedia('(pointer: coarse)').matches || canvas.screen.width - r.right < 720);
     tools.firstChild.setAttribute('aria-expanded', String(tray.isOpen));
-    if (canvas.bounds) canvas.look({ ...canvas.view, x: canvas.view.x + (now.x - covered.x) / canvas.view.zoom, y: canvas.view.y + (now.y - covered.y) / canvas.view.zoom }, { calm: true });
+    if (canvas.bounds && (now.x !== covered.x || now.y !== covered.y)) canvas.look({ ...canvas.view, x: canvas.view.x + (now.x - covered.x) / canvas.view.zoom, y: canvas.view.y + (now.y - covered.y) / canvas.view.zoom }, { calm });
     covered = now;
     selection.draw();
     zoomer();
   }
   const showAll = (how = { calm: true }) => {
     const r = room();
-    canvas.look(canvas.all({ top: 40, left: 32, right: r.right + 32, bottom: r.bottom + 24 }), how);
+    canvas.look(canvas.all({ top: r.top + 40, left: 32, right: r.right + 32, bottom: r.bottom + 24 }), how);
   };
   function zoomer() {
     scale.textContent = percent(canvas.view.zoom);
@@ -184,9 +196,10 @@ export function createPage({ dark, recent, onChange }) {
     empty.hidden = !none;
   }
 
-  function select(id) {
+  function select(id, { focus = true } = {}) {
     const item = id && board.get(id);
     selection.set(item && kindOf(item) ? id : null);
+    if (!focus) return;
     if (item) canvas.nodeOf(id)?.focus({ preventScroll: true });
     else if (canvas.node.contains(document.activeElement)) document.activeElement.blur();
   }
@@ -197,28 +210,31 @@ export function createPage({ dark, recent, onChange }) {
   const bigness = () => Math.round(clamp(canvas.view.zoom ** -0.5, 0.5, 2.5) * 100) / 100;
   const tilt = (most) => Math.round((Math.random() * 2 - 1) * most * 10) / 10;
 
-  /** Put a new thing at a point of the board, or where there is room for it. Gives its id. */
-  function put(item, at = null, { turn = 4, select: too = true } = {}) {
+  /** Put a new thing at a point of the board, or where there is room for it. on: the board, when it may not be the open one any more. */
+  function put(item, at = null, { turn = 4, select: too = true, focus = true, on = board } = {}) {
     const id = newId();
-    const it = { x: 0, y: 0, turn: tilt(turn), size: bigness(), z: board.top + 1, ...item };
+    const here = on === board;
+    const it = { x: 0, y: 0, turn: tilt(turn), size: here ? bigness() : 1, z: on.top + 1, ...item };
     const box = kindOf(it).box(it);
     if (at) Object.assign(it, at);
     else {
       const r = room();
       const { zoom } = canvas.view;
-      const reach = { x: Math.max(0, ((canvas.screen.width - r.right) / zoom - box.w * it.size) / 2), y: Math.max(0, ((canvas.screen.height - r.bottom - r.top) / zoom - box.h * it.size) / 2) };
-      const taken = board.items.filter(([, x]) => kindOf(x)).map(([, x]) => boundsOf(x, kindOf(x).box(x)));
-      Object.assign(it, freePlace(canvas.toBoard(middle()), { w: box.w * it.size, h: box.h * it.size }, taken, reach));
+      const taken = on.items.filter(([, x]) => kindOf(x)).map(([, x]) => boundsOf(x, kindOf(x).box(x)));
+      const all = !here && around(taken);
+      const from = here ? canvas.toBoard(middle()) : { x: all ? (all.left + all.right) / 2 : 0, y: all ? (all.top + all.bottom) / 2 : 0 };
+      const reach = here ? { x: Math.max(0, ((canvas.screen.width - r.right) / zoom - box.w * it.size) / 2), y: Math.max(0, ((canvas.screen.height - r.bottom - r.top) / zoom - box.h * it.size) / 2) } : { x: Infinity, y: Infinity };
+      Object.assign(it, freePlace(from, { w: box.w * it.size, h: box.h * it.size }, taken, reach));
     }
-    board.change({ [id]: it });
-    if (too) select(id);
+    on.change({ [id]: it });
+    if (!here || !on.get(id)) return;
+    if (too) select(id, { focus });
     say(t('{name} is on the board', { name: kindOf(it).name(it) }));
-    return id;
   }
-  function add(what, at = null) {
+  function add(what, at = null, { focus = true } = {}) {
     recent.set(usedLast(recent.get(), what));
     // (With the tray open on a phone there is no room for its buttons, and the next one is probably another sticker.)
-    put(what, at, { turn: 9, select: !(tray.isOpen && room().bottom > TOOLBAR) });
+    put(what, at, { turn: 9, select: !(tray.isOpen && room().bottom > TOOLBAR), focus });
   }
   async function write(id = null) {
     const item = id && board.get(id);
@@ -226,8 +242,13 @@ export function createPage({ dark, recent, onChange }) {
     closePanels();
     const words = await askWords(item);
     if (!words || on !== board) return;
-    if (id && board.get(id)) board.change({ [id]: { ...board.get(id), ...words } }, { quick: true });
-    else put({ kind: 'words', ...words }, null, { turn: words.style === 'note' ? 3 : 0 });
+    const is = id && board.get(id);
+    const changed = item && Object.fromEntries(Object.entries(words).filter(([name, value]) => value !== item[name]));
+    // Both wrote, here and on another device: neither goes over the other.
+    const both = is && changed.text && is.text !== item.text && is.text !== changed.text;
+    if (!is || both) put({ kind: 'words', ...words }, null, { turn: words.style === 'note' ? 3 : 0 });
+    else if (Object.keys(changed).length) board.change({ [id]: { ...is, ...changed } }, { quick: true });
+    if (both) snack(t('These words were changed on another device meanwhile. Yours are beside them.'));
     selection.draw();
   }
   function draw(id = null) {
@@ -235,13 +256,17 @@ export function createPage({ dark, recent, onChange }) {
     select(null);
     hideSnack();
     drawing.start(id);
+    gestures.toDraw();
+    canvas.idle = true;
     node.classList.add('drawing');
+    if (withKeys) drawing.focus();
     empty.classList.add('faint');
     animate(drawing.node, [{ opacity: 0, transform: 'translate(-50%, 24px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }]);
     onChange();
   }
   function drawn(id) {
     node.classList.remove('drawing');
+    canvas.idle = false;
     empty.classList.remove('faint');
     animate(tools, [{ opacity: 0, transform: 'translate(-50%, 24px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }]);
     if (id) select(id);
@@ -284,12 +309,13 @@ export function createPage({ dark, recent, onChange }) {
     const next = selection.id === id && canvas.nodeOf(id)?.contains(document.activeElement);
     board.change({ [id]: null });
     if (next) tools.querySelector('button').focus({ preventScroll: true });
-    snack(t('Taken off the board'), { label: t('Undo'), run: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
+    snack(t('Removed from the board'), { label: t('Undo'), run: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
   }
   function step(way) {
     const ids = board?.[way]();
     if (!ids) return;
     hideSnack();
+    say(way === 'undo' ? t('Undone') : t('Redone'));
     const shown = ids.filter((id) => board.get(id) && canvas.shown(id));
     if (!shown.length) return;
     // What changed may be somewhere else on the board.
@@ -322,7 +348,8 @@ export function createPage({ dark, recent, onChange }) {
     const id = selection.id;
     const item = id && board.get(id);
     if (ctrl && letter === 'd') return done(e, () => item && run('copy'));
-    if (ctrl || e.altKey) return;
+    // (On many keyboards the brackets are made with AltGr, which is Ctrl and Alt on Windows, or with Option.)
+    if (e.metaKey || ((e.ctrlKey || e.altKey) && !(e.altKey && '[]'.includes(e.key)))) return;
     if (e.key === ' ' && !e.target.closest?.('button')) return done(e, () => (gestures.space = true));
     if (e.target.closest?.('.panel, .snack')) return;
     if (e.key === 'Home') return done(e, () => showAll());
@@ -344,9 +371,13 @@ export function createPage({ dark, recent, onChange }) {
     e.preventDefault();
     fn();
   };
+  let telling = 0;
   function nudge(item, what) {
     board.change({ [selection.id]: item }, { what: `${what} ${selection.id}`, quick: true });
     comeAlong(item);
+    // (Once the key is let go: a key that is held down would go on talking.)
+    clearTimeout(telling);
+    telling = setTimeout(() => say(what === 'move' ? t('Moved') : what === 'size' ? percent(item.size) : t('Turned to {n}°', { n: item.turn })), 600);
   }
   /** Whoever goes by keys sees where they are. */
   function comeAlong(item) {
@@ -354,7 +385,8 @@ export function createPage({ dark, recent, onChange }) {
     const r = room();
     const { width, height } = canvas.screen;
     const dx = p.x < 60 ? 60 - p.x : p.x > width - r.right - 60 ? width - r.right - 60 - p.x : 0;
-    const dy = p.y < 60 ? 60 - p.y : p.y > height - r.bottom - 40 ? height - r.bottom - 40 - p.y : 0;
+    const least = r.top + 60;
+    const dy = p.y < least ? least - p.y : p.y > height - r.bottom - 40 ? height - r.bottom - 40 - p.y : 0;
     if (dx || dy) canvas.pan(dx, dy);
   }
   canvas.node.addEventListener('focusin', (e) => {
@@ -370,6 +402,8 @@ export function createPage({ dark, recent, onChange }) {
     select(id);
     selection.focus();
   });
+  addEventListener('keydown', () => (withKeys = true), true);
+  addEventListener('pointerdown', () => (withKeys = false), true);
   addEventListener('keydown', key);
   addEventListener('keyup', (e) => e.key === ' ' && (gestures.space = false));
   addEventListener('blur', () => (gestures.space = false));
@@ -490,6 +524,8 @@ export function createPage({ dark, recent, onChange }) {
       lay();
       papers.draw();
     },
+    /** Something came or went at the upper edge. */
+    redraw: () => selection.draw(),
     /** The font for words came, and with it other sizes. */
     remeasure() {
       canvas.again('words');

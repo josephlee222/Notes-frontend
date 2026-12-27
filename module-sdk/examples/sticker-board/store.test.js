@@ -121,6 +121,33 @@ describe('a list of things', () => {
     expect(w.calls.length).toBe(calls + 2);
   });
 
+  it('keeps both when each device changed something else about the same thing', async () => {
+    const w = world();
+    const heard = vi.fn();
+    const [a, b] = [device(w, { onChange: heard }), device(w)];
+    await a.look();
+    a.set({ x: { n: 1, text: 'Milk' }, y: { n: 1, text: 'Milk' } });
+    await w.pass(2000);
+    await b.look();
+    b.set({ x: { n: 1, text: 'Milk, bread' }, y: { n: 2, text: 'Bread' } });
+    await w.pass(2000);
+    a.set({ x: { n: 5, text: 'Milk' }, y: { n: 5, text: 'Milk' } }); // (moved, without having seen the words)
+    await w.pass(2000);
+    expect(heard).toHaveBeenCalledWith(['x', 'y']);
+    expect([a.get('x'), a.get('y')]).toEqual([{ n: 5, text: 'Milk, bread' }, { n: 5, text: 'Bread' }]);
+    await b.look({ again: true });
+    expect([b.get('x'), b.get('y')]).toEqual([a.get('x'), a.get('y')]);
+    // The other way round: what the other device did is the later one.
+    a.set({ x: { n: 6, text: 'Milk, bread' } });
+    w.fail = 'network';
+    await w.pass(10);
+    w.fail = null;
+    b.set({ x: { n: 5, text: 'Eggs' } });
+    await w.pass(30_000);
+    await b.look({ again: true });
+    expect([a.get('x'), b.get('x')]).toEqual([{ n: 6, text: 'Eggs' }, { n: 6, text: 'Eggs' }]);
+  });
+
   it('sends a change again that another device wrote over', async () => {
     const w = world();
     const [a, b] = [device(w), device(w)];
@@ -184,6 +211,36 @@ describe('a list of things', () => {
     a.set({ photo: { n: 1 } });
     await w.pass(2000);
     expect(Object.keys(inStore(w).kept).sort()).toEqual(['photo', 'x']);
+  });
+
+  it('tries again after a while when the storage was full, without a new change', async () => {
+    const w = world();
+    const a = device(w);
+    await a.look();
+    w.fail = 'storage_full';
+    a.set({ x: { n: 1 } });
+    await w.pass(2000);
+    w.fail = null;
+    await a.look();
+    await w.pass(10);
+    expect([a.pending, inStore(w).kept.x.n]).toEqual([false, 1]);
+  });
+
+  it('doesn’t write over hours of work on another device to save the last second here', async () => {
+    const w = world();
+    const [a, b] = [device(w), device(w)];
+    await Promise.all([a.look(), b.look()]);
+    await w.pass(3_600_000);
+    b.set(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`t${i}`, { n: i }])));
+    await w.pass(2000);
+    let go;
+    w.slow = (name) => (name === 'set' && !go ? new Promise((r) => (go = r)) : undefined);
+    a.set({ x: { n: 1 } });
+    await w.pass(1);
+    a.set({ y: { n: 2 } });
+    a.flush({ now: true });
+    await settle();
+    expect(Object.keys(inStore(w).kept).length).toBeGreaterThan(19);
   });
 
   it('gets the last change out when the page goes, also while it is saving', async () => {

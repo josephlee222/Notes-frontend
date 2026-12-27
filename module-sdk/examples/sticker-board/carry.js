@@ -18,6 +18,7 @@ export function carry({ root, item, onTap, onLift, onMove, onDrop }) {
     const touch = e.pointerType !== 'mouse';
     const start = { x: e.clientX, y: e.clientY };
     let ghost = null;
+    let moved = false; // it went somewhere since it was lifted
     let timer = 0;
     const place = (p) => {
       ghost.node.style.transform = `translate(${p.x - ghost.w / 2}px, ${p.y - ghost.h / 2}px)`;
@@ -41,6 +42,7 @@ export function carry({ root, item, onTap, onLift, onMove, onDrop }) {
       if (m.pointerId !== e.pointerId) return;
       const p = { x: m.clientX, y: m.clientY };
       const far = Math.hypot(p.x - start.x, p.y - start.y);
+      moved ||= far > 8;
       if (ghost) place(p);
       else if (touch ? far > 8 : false) stop();
       else if (!touch && far > 5) lift(p);
@@ -51,7 +53,10 @@ export function carry({ root, item, onTap, onLift, onMove, onDrop }) {
       stop();
       if (!was) return;
       over = true;
-      onDrop(node, m.type === 'pointerup' ? { x: m.clientX, y: m.clientY } : null);
+      const put = m.type === 'pointerup';
+      onDrop(node, put && moved ? { x: m.clientX, y: m.clientY } : null);
+      // (Held for a moment, and not carried anywhere: a slow tap.)
+      if (put && !moved) onTap(node, m);
     };
     const key = (k) => {
       if (k.key !== 'Escape' || !ghost) return;

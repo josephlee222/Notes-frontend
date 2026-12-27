@@ -22,12 +22,13 @@ let current = null; // the id of the open board
 let view = { board: null, recent: [] };
 let viewTimer = 0;
 let failed = null; // why something couldn't be read
-let unsaved = null; // why something couldn't be saved
+const unsaved = new Map(); // the key of a list -> why it couldn't be saved
 let again = 0;
 let tries = 0;
+let above = 0; // how high the notice is, in pixels
 let saving = false; // a picture of the board is being made
 
-const boards = createList({ storage, key: 'boards', onChange: () => boardsChanged(), onState: saved });
+const boards = createList({ storage, key: 'boards', onChange: () => boardsChanged(), onState: saved('boards') });
 
 // ---- Boards ----------------------------------------------------------------------------------------------------------------
 
@@ -41,25 +42,41 @@ const nameOf = (id) => allBoards().find((b) => b.id === id)?.name || t('My board
 function openBoard(id) {
   if (!opened.has(id)) {
     const it = {};
+    // (Another one may have its name by now, when this one was deleted.)
+    const isOpen = () => current === id && opened.get(id) === it;
     it.list = createList({
       storage,
       key: `b:${id}`,
-      onState: saved,
+      onState: saved(`b:${id}`),
       onChange(ids) {
-        if (current === id) page.update(ids);
+        if (isOpen()) page.update(ids);
       },
     });
     it.board = createBoard({
+      id,
       list: it.list,
+      settle: (item) => page.photos.settled(item, it.board),
       onChange(ids, how) {
-        // (The first thing on the first board makes it one of the list.)
-        if (!boards.get(id)) boards.set({ [id]: { name: '', made: Date.now() } });
-        if (current === id) page.update(ids, how);
+        if (!isOpen()) return;
+        if (ids.length) enlist(id);
+        page.update(ids, how);
       },
     });
     opened.set(id, it);
   }
   return opened.get(id);
+}
+/** The first thing on the first board makes it one of the list, once it is known what is in that. */
+const unlisted = new Set();
+function enlist(id) {
+  if (boards.get(id)) return;
+  if (boards.ready) boards.set({ [id]: { name: '', made: Date.now() } });
+  else unlisted.add(id);
+}
+function enlistAll() {
+  const missing = [...unlisted].filter((id) => !boards.get(id));
+  unlisted.clear();
+  if (missing.length) boards.set(Object.fromEntries(missing.map((id) => [id, { name: '', made: Date.now() }])));
 }
 function show(id) {
   if (current === id) return;
@@ -78,7 +95,7 @@ async function newBoard() {
   const { list } = openBoard(id);
   list.ready = true; // (nothing can be there yet)
   // (The first board may not have been kept so far. It stays one of the list.)
-  const first = boards.all.length ? {} : { [FIRST]: { name: '', made: Date.now() - 1 } };
+  const first = boards.all.length || !boards.ready ? {} : { [FIRST]: { name: '', made: Date.now() - 1 } };
   boards.set({ ...first, [id]: { name, made: Date.now() } });
   show(id);
 }
@@ -92,15 +109,17 @@ async function renameBoard() {
 async function deleteBoard() {
   const id = current;
   const name = nameOf(id);
-  const things = opened.get(id).board.items.length;
-  if (things && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Everything on it goes with it, on all your devices.'), ok: t('Delete'), danger: true }))) return;
+  const { list, board } = opened.get(id);
+  // (Nothing to ask about when it is known that nothing is on it.)
+  if (!(list.ready && !board.items.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Everything on it goes with it, on all your devices.'), ok: t('Delete'), danger: true }))) return;
   if (current !== id) return;
-  const it = opened.get(id);
-  opened.delete(id);
+  forget(id);
   try {
-    await it.list.close(); // (a save that is on its way would bring it back)
+    await list.close(); // (a save that is on its way would bring it back)
     await storage.delete(`b:${id}`);
     boards.set({ [id]: null });
+    unsaved.delete(`b:${id}`);
+    flush(); // (there may be room for the others now)
     snack(t('{name} was deleted', { name }));
   } catch (e) {
     snack(trouble(e, t('The board could not be deleted.')));
@@ -108,9 +127,20 @@ async function deleteBoard() {
   current = null;
   show(allBoards()[0].id);
 }
+function forget(id) {
+  page.photos.leftAlone(opened.get(id).board);
+  opened.delete(id);
+}
 /** Boards came or went on another device. */
 function boardsChanged() {
+  enlistAll();
   if (page && current && !allBoards().some((b) => b.id === current)) show(allBoards()[0].id);
+  for (const [id, { list }] of opened) {
+    if (id === current || !boards.gone(id)) continue;
+    forget(id);
+    unsaved.delete(`b:${id}`);
+    list.close();
+  }
   drawBar();
 }
 /** What was left of boards that were deleted. */
@@ -132,6 +162,18 @@ function keepView() {
   if (!viewTimer) return;
   viewTimer = 0;
   storage.set('view', view).catch(() => {});
+}
+
+/** Photos that were uploaded after the page was left. */
+async function bring(id, things) {
+  if (boards.gone(id) || (id !== FIRST && !boards.get(id))) return;
+  const { list, board } = openBoard(id);
+  await list.look();
+  // (Not what is there already, or was taken away since.)
+  const fresh = Object.entries(things).filter(([key]) => !list.get(key) && !list.gone(key));
+  if (!fresh.length) return;
+  enlist(id);
+  board.bring(Object.fromEntries(fresh));
 }
 
 // ---- The app bar -------------------------------------------------------------------------------------------------------------
@@ -175,13 +217,21 @@ const drawBar = oncePerFrame(() => {
 function drawNotice() {
   let text = '';
   if (failed) text = trouble(failed, t("Your board can't be read right now. Trying again…"));
-  else if (unsaved) text = trouble(unsaved, t("Your last changes aren't saved yet. Trying again…"));
+  else if (unsaved.size) text = trouble([...unsaved.values()].at(-1), t("Your last changes aren't saved yet. Trying again…"));
   else if (page.photos.stuck) text = t("A photo isn't uploaded yet. Trying again…");
-  if (notice.textContent !== text) notice.replaceChildren(...(text ? [el('p', null, text)] : []));
+  else if (page.photos.slow) text = t('Uploading photos…');
+  if (notice.textContent === text) return;
+  notice.replaceChildren(...(text ? [el('p', null, text)] : []));
+  above = text ? notice.offsetHeight + 12 : 0;
+  page.redraw(); // (the buttons of a thing stay clear of it)
 }
-function saved(error) {
-  unsaved = error;
-  drawBar();
+/** Whether a list was saved the last time: its onState (store.js). */
+function saved(key) {
+  return (error) => {
+    unsaved.delete(key);
+    if (error) unsaved.set(key, error);
+    drawBar();
+  };
 }
 
 async function savePicture() {
@@ -191,9 +241,9 @@ async function savePicture() {
   try {
     const { blob, missing } = await pictureOf(page.board.items, page.paper);
     const name = `${nameOf(current)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
-    const { saved: kept } = await ui.saveFile(blob, name);
+    const { saved: kept, shared } = await ui.saveFile(blob, name);
     if (missing) snack(t('Some photos could not be put in the picture.'));
-    else if (kept) snack(t('The picture was saved.'));
+    else if (kept && !shared) snack(t('The picture was saved.')); // (where it was sent to, the person knows best)
   } catch (e) {
     snack(trouble(e, t('The picture could not be made.')));
   }
@@ -211,6 +261,7 @@ async function load({ fresh = false } = {}) {
     await Promise.all([boards.look({ again: fresh }), list.look({ again: fresh })]);
     failed = null;
     tries = 0;
+    enlistAll();
     if (current === id) page.ready();
   } catch (e) {
     failed = e;
@@ -234,7 +285,7 @@ async function start() {
   // What the first look at the board needs, all at once.
   const [kept] = await Promise.all([storage.get('view', null).catch(() => null), boards.look().catch(() => {})]);
   if (Array.isArray(kept?.recent)) view = { board: kept.board, recent: kept.recent.filter((r) => r && typeof r.name === 'string') };
-  page = createPage({ dark, recent: { get: () => view.recent, set: (recent) => remember({ recent }) }, onChange: drawBar });
+  page = createPage({ dark, recent: { get: () => view.recent, set: (recent) => remember({ recent }) }, onChange: drawBar, top: () => above });
   root.replaceWith(page.node);
   document.body.append(notice);
   const list = allBoards();
@@ -255,13 +306,23 @@ async function start() {
   });
   // (A window can be in sight all the time while someone goes on with the board on their phone.)
   for (const back of ['focus', 'pointerenter']) (back === 'focus' ? window : page.node).addEventListener(back, () => load());
-  addEventListener('pagehide', () => flush({ now: true }));
+  // Closing the window is the end of what is still waiting for its turn to be saved. Before that the mouse leaves the page, or a hand goes
+  // to the keys.
+  document.documentElement.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && flush());
+  addEventListener('blur', () => flush());
+  addEventListener('keydown', (e) => ['Control', 'Meta'].includes(e.key) && !e.repeat && flush());
+  addEventListener('pagehide', () => {
+    flush({ now: true });
+    page.photos.leave();
+  });
   addEventListener('online', () => {
     flush();
     page.photos.again();
     load();
   });
   await load();
-  if (boards.ready) clearUp().catch(() => {});
+  if (!boards.ready) return;
+  page.photos.find(bring).catch(() => {});
+  clearUp().catch(() => {});
 }
 start().catch(() => root.replaceChildren(el('div', { class: 'message' }, el('h2', null, 'Sticker board'), el('p', null, 'Open this page from the Notes app.'))));

@@ -34,11 +34,11 @@ describe('the texts', () => {
   it('speak the app’s language, or English', () => {
     vi.stubGlobal('document', { documentElement: {} });
     setLanguage('ja');
-    expect([t('Undo'), t('Frame: {name}', { name: t('Round') }), named({ en: 'Cat', ja: '猫' }), percent(0.5)]).toEqual(['元に戻す', 'フレーム: 丸', '猫', '50%']);
+    expect([t('Undo'), t('Frame: {name}', { name: t('Round') }), named({ en: 'Cat', ja: '猫' }), percent(0.5)]).toEqual(['元に戻す', 'フレーム：丸', '猫', '50%']);
     expect(document.documentElement.lang).toBe('ja');
     setLanguage('de');
     expect([t('Undo'), named({ en: 'Cat', ja: '猫' }), t('{name} was deleted', {})]).toEqual(['Undo', 'Cat', '{name} was deleted']);
-    expect(trouble({ code: 'quota_full' }, 'no')).toContain('no room');
+    expect(trouble({ code: 'quota_full' }, 'no')).toContain('full');
     expect(trouble(new Error('x'), 'no')).toBe('no');
   });
 });

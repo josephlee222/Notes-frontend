@@ -50,8 +50,9 @@ export function request(method, params = {}, timeout = 30_000) {
   });
 }
 
-// What is kept with `storage` on pagehide arrives, also when the person went to another page of the app and this one is taken
-// away: `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer.)
+// What is kept with `storage` on pagehide arrives when the person went to another page of the app and this one is taken away:
+// `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer. When
+// the tab is reloaded or leaves the app, it may not arrive.)
 window.addEventListener('pagehide', () => (leaving = true));
 window.addEventListener('pageshow', () => (leaving = false));
 
@@ -64,7 +65,8 @@ window.addEventListener('message', (e) => {
     if (!p) return;
     pending.delete(m.id);
     clearTimeout(p.timer);
-    if (m.error) p.reject(new NotesError(m.error.message || 'Request failed', m.error.data?.code || String(m.error.code), m.error.data));
+    // (-32601: an older app, which doesn't know the call.)
+    if (m.error) p.reject(new NotesError(m.error.message || 'Request failed', m.error.data?.code || (m.error.code === -32601 ? 'unknown_method' : String(m.error.code)), m.error.data));
     else p.resolve(m.result);
     return;
   }
@@ -276,13 +278,19 @@ export const storage = {
 /** Pictures for the person's files. Needs the "uploads" permission. */
 export const uploads = {
   /**
-   * (file, { name? }) -> { id, url, width, height, size, mime_type }. A PNG, JPEG, WebP or GIF picture, as a Blob or what a file
+   * (file, { name?, id? }) -> { id, url, width, height, size, mime_type }. A PNG, JPEG, WebP or GIF picture, as a Blob or what a file
    * field gave you. It becomes one of the person's files, like the pictures in their notes, and counts towards their storage;
    * a big photo is made smaller first, unless they turned that off. Keep the url with `storage` or put it in a note: a file
    * that nothing uses is deleted after a while. With ?w=320 or ?w=960 the url gives a small copy. Rejects with code
-   * "not_a_picture", "quota_full" (no room left in the person's storage), or "unknown_method" where the app is older.
+   * "not_a_picture", "too_big", "quota_full" (no room left in the person's storage), or "unknown_method" where the app is older.
+   *
+   * The app goes on with it when the person leaves your page meanwhile. Give it an `id` (a word of your own, up to 64 letters)
+   * and keep that in a pagehide listener: again(id) gives you the answer when the page is opened again.
    */
-  add: (file, { name = file?.name } = {}) => request('uploads.add', { file, name }, 180_000),
+  add: (file, { name = file?.name, id } = {}) => request('uploads.add', { file, name, id }, 600_000),
+  /** (id) -> what add() gives, for an upload that was on its way when your page was left. Rejects with code "gone" when the app doesn't
+   *  know it: it was closed or reloaded meanwhile, or this is another device. */
+  again: (id) => request('uploads.again', { id }, 600_000),
 };
 
 export const labels = {
@@ -466,8 +474,9 @@ export const ui = {
   openNote: (id) => request('ui.openNote', { id }),
   /** Go to a page of the app, like /settings. */
   navigate: (to) => request('ui.navigate', { to }),
-  /** (blob, name) -> { saved }. Hand the person a PNG, JPEG or WebP picture that your page made: it is saved to their device, or on
-   *  a phone they choose where it goes (saved is false when they chose nothing). Only right after a click or a key press. */
+  /** (blob, name) -> { saved, shared }. Hand the person a PNG, JPEG or WebP picture that your page made: it is saved to their
+   *  device, or on a phone they choose where it goes (shared: to their photos, or to a chat). saved is false when they chose
+   *  nothing. Only right after a click or a key press. */
   saveFile: (file, name) => request('ui.saveFile', { file, name }, 600_000),
   /** Close this side panel, or finish this note menu action. */
   close: () => request('ui.close'),

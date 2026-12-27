@@ -22,7 +22,9 @@ export const percent = (n) => new Intl.NumberFormat(lang, { style: 'percent' }).
 export function trouble(e, fallback) {
   if (e?.code === 'rate_limited') return t('That was a lot at once. Wait a minute.');
   if (e?.code === 'storage_full') return t('There is no room left to keep your boards. Delete something first.');
-  if (e?.code === 'quota_full') return t('There is no room left for your files.');
+  if (e?.code === 'quota_full') return t("The photo wasn't added: your storage is full.");
+  if (e?.code === 'too_big') return t('Pictures can be up to 25 MB.');
+  if (e?.code === 'unknown_method') return t('This needs a newer version of the app. Reload it first.');
   if (e?.code === 'not_a_picture') return t('This file is not a picture that can be used here.');
   if (e?.code === 'consent_needed') return t('Allow Sticker board to keep its own data and add pictures first.');
   return fallback;

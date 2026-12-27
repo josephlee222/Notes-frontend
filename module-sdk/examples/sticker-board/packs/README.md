@@ -1,22 +1,30 @@
 # Drawing stickers
 
-A set of stickers is one file here, listed in `index.js`. A new sticker is one more entry in it, with its name in every
-language, and nothing else to change:
+A set of stickers is one file here, listed in `index.js`:
 
 ```js
-{
-  id: 'sun', // never change it: boards keep it
-  name: { en: 'Sun', ja: '太陽', 'zh-Hans': '太阳', 'zh-Hant': '太陽' },
-  art: `<circle cx="60" cy="60" r="29" fill="#ffc83d"/>…`,
-}
+export default {
+  id: 'outside', // never change an id: boards keep them
+  name: { en: 'Outside', ja: '自然', 'zh-Hans': '自然', 'zh-Hant': '自然' },
+  icon: 'sun', // the sticker on its tab: one of these
+  stickers: [
+    {
+      id: 'sun',
+      name: { en: 'Sun', ja: '太陽', 'zh-Hans': '太阳', 'zh-Hant': '太陽' },
+      art: `<circle cx="60" cy="60" r="29" fill="#ffc83d"/>…`,
+    },
+  ],
+};
 ```
+
+A new sticker is one more entry in `stickers`, and there is nothing else to change. `packs.test.js` checks what can be counted.
 
 `art` is SVG in a box of 120 by 120. A long or tall sticker says its own `w` and `h` (at most 240 by 120, or 120 by 200).
 `art.js` puts the white edge and the shadow around it, by drawing the same shapes once more, thicker and in white, so:
 
 - Keep 14 units free on every side, or the edge is cut off.
 - Only `path`, `circle`, `ellipse`, `rect`, `polygon`, `line`, and `g` for a `transform`, `fill` or `opacity`. No gradients,
-  filters, ids, styles, masks or text. Colours are `#rrggbb` or `none`.
+  filters, ids, styles, masks or text. Colours are `#rrggbb`, `#rgb` or `none`.
 - A stroke says its own `stroke-width`, on the shape itself and never on a `g`. A line that isn't an area has `fill="none"`.
 - Shapes that stick out (rays, antennae, handles) are at least 5 wide. The edge makes one piece of what is close together.
 - At most 2,600 characters, coordinates with one decimal at most.

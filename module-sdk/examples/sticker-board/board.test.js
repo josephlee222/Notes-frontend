@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoard, PAPER } from './board.js';
+import { onto } from './merge.js';
 
 const at = (x, more = {}) => ({ kind: 'sticker', x, y: 0, turn: 0, size: 1, z: 1, ...more });
 function setup() {
@@ -45,6 +46,32 @@ describe('the board', () => {
     board.change({ a: at(10) }, { what: 'nudge' });
     board.undo();
     expect(kept.get('a').x).toBe(9);
+  });
+  it('takes back only what the step changed, not what came from another device since', () => {
+    const { board, kept } = setup();
+    const note = (x, text) => at(x, { kind: 'words', text, colour: 'yellow' });
+    board.change({ a: note(0, 'Milk') });
+    board.change({ a: note(50, 'Milk') });
+    kept.set('a', note(50, 'Milk, bread'));
+    board.undo();
+    expect(kept.get('a')).toEqual(note(0, 'Milk, bread'));
+    board.redo();
+    expect(kept.get('a')).toEqual(note(50, 'Milk, bread'));
+    // Taken away here, and there again with other words: it stays. The step before that is the next to go.
+    board.change({ b: at(1) });
+    board.change({ a: null });
+    kept.set('a', note(3, 'Eggs'));
+    expect(board.undo()).toEqual(['b']);
+    expect([kept.get('a').text, kept.get('b')]).toEqual(['Eggs', null]);
+  });
+  it('keeps the lines of a drawing together with its middle', () => {
+    const drawn = (...strokes) => at(strokes.length * 5, { kind: 'doodle', w: strokes.length, h: 9, strokes });
+    expect(onto(drawn('a', 'b', 'c'), drawn('a', 'b'), drawn('a'))).toEqual(drawn('a', 'b', 'c'));
+    expect(onto(drawn('a', 'b'), drawn('a', 'b'), drawn('a'))).toEqual(drawn('a'));
+    // Moved on one side, with more lines on the other: both.
+    expect(onto({ ...drawn('a', 'b'), x: 99 }, drawn('a', 'b'), drawn('a'))).toEqual({ ...drawn('a'), x: 94 });
+    expect(onto(drawn('a', 'b'), drawn('a'), { ...drawn('a'), x: 65 })).toEqual({ ...drawn('a', 'b'), x: 70 });
+    expect(onto({ ...drawn('a'), turn: 90 }, drawn('a'), drawn('a', 'b'))).toEqual({ ...drawn('a'), turn: 90 });
   });
   it('knows the order, and leaves the paper out of it', () => {
     const { board } = setup();

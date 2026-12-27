@@ -6,7 +6,7 @@ export default {
   stickers: [
     {
       id: 'cat',
-      name: { en: 'Cat', ja: '猫', 'zh-Hans': '猫', 'zh-Hant': '貓' },
+      name: { en: 'Cat', ja: 'ねこ', 'zh-Hans': '猫', 'zh-Hant': '貓' },
       art: `
         <path d="M25 50 22 22q0-5 5-3l20 11zM95 50l3-28q0-5-5-3L73 30z" fill="#f2a24b"/>
         <path d="M29.5 45 27.5 26.5Q27.5 24 30 25.2L43.5 33zM90.5 45 92.5 26.5Q92.5 24 90 25.2L76.5 33z" fill="#f7b9ac"/>
@@ -23,7 +23,7 @@ export default {
     },
     {
       id: 'dog',
-      name: { en: 'Dog', ja: '犬', 'zh-Hans': '狗', 'zh-Hant': '狗' },
+      name: { en: 'Dog', ja: 'いぬ', 'zh-Hans': '狗', 'zh-Hant': '狗' },
       art: `
         <path d="M60 24C85 24 98 41 98 65C98 90 82 105 60 105C38 105 22 90 22 65C22 41 35 24 60 24z" fill="#f6d9ae"/>
         <path d="M77 47C87 47 91 55 91 63C91 72 85 78 77 78C69 78 65 71 65 63C65 54 69 47 77 47z" fill="#c98a55"/>
@@ -209,7 +209,7 @@ export default {
     },
     {
       id: 'butterfly',
-      name: { en: 'Butterfly', ja: 'ちょう', 'zh-Hans': '蝴蝶', 'zh-Hant': '蝴蝶' },
+      name: { en: 'Butterfly', ja: 'ちょうちょ', 'zh-Hans': '蝴蝶', 'zh-Hant': '蝴蝶' },
       art: `
         <path d="M60 62C42 62 24 68 24 83C24 95 33 103 42 100C53 96 60 80 60 62zM60 62C78 62 96 68 96 83C96 95 87 103 78 100C67 96 60 80 60 62z" fill="#a58be0"/>
         <path d="M54 67C42 68 33 74 33 83C33 90 38 93 43 91C49 88 53 78 54 67zM66 67C78 68 87 74 87 83C87 90 82 93 77 91C71 88 67 78 66 67z" fill="#d3c4f4"/>

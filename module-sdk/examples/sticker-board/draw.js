@@ -3,12 +3,15 @@
 import { penColour, PENS } from './colours.js';
 import { el, iconButton } from './dom.js';
 import { t } from './i18n.js';
+import { clamp, turned } from './geometry.js';
 import { strokesAt } from './kinds.js';
-import { doodleOf, strokesOf, write } from './strokes.js';
+import { doodleOf, write } from './strokes.js';
 
 const WIDTHS = { pen: [3, 6, 12], marker: [12, 20, 34] };
 /** A drawing with more lines than this goes on as another one. */
 const MOST = 250;
+/** The eraser looks for lines this often on its way, in pixels. */
+const RUB = 6;
 
 /**
  * canvas: the board on the screen; board(): the open one. id(): a name for a new thing. onEnd(id): someone is done; id: what they drew, or null.
@@ -23,6 +26,7 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
   let width = { pen: 1, marker: 1 };
   let points = [];
   let gone = null; // what the eraser took so far: id -> the drawing without it
+  let rubbing = null; // where it is
 
   // ---- Its bar ----
 
@@ -53,7 +57,7 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
 
   const zoom = () => canvas.view.zoom;
   /** Drawn from near, a line is thin on the board: it looks the same under the finger however close the board is. */
-  const wide = () => Math.max(0.5, Math.round((WIDTHS[tool][width[tool]] / Math.max(0.25, zoom())) * 10) / 10);
+  const wide = () => WIDTHS[tool][width[tool]] / Math.max(0.25, zoom());
 
   function clear() {
     const { width: w, height: h } = canvas.screen;
@@ -63,11 +67,12 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
     ctx.clearRect(0, 0, w, h);
   }
   function begin(p) {
-    points = [p];
     if (tool === 'eraser') {
       gone = new Map();
+      rubbing = p;
       return rub(p);
     }
+    points = [p];
     clear();
     // (See-through as one: a marker that goes over its own line doesn't get darker there.)
     wet.style.opacity = tool === 'marker' ? 0.5 : 1;
@@ -80,7 +85,7 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
     ctx.fill();
   }
   function go(more) {
-    if (tool === 'eraser') return more.forEach(rub);
+    if (tool === 'eraser') return more.forEach(rubTo);
     for (const p of more) {
       const a = points.at(-1);
       if (Math.hypot(p.x - a.x, p.y - a.y) < 1.2) continue;
@@ -96,24 +101,37 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
   function end() {
     if (tool === 'eraser') return rubbed();
     if (!points.length) return;
-    const line = write(points.map(canvas.toBoard), 0.7 / zoom());
-    points = [];
     const was = mine && board().get(mine);
-    const item = was && was.strokes.length < MOST ? was : null;
-    if (!item) mine = newId();
-    const next = doodleOf([...(item ? strokesOf(item, outOf(item)) : []), [tool, colour, wide(), line]]);
-    if (next) board().change({ [mine]: { kind: 'doodle', z: item ? item.z : board().top + 1, ...(item?.edge && { edge: true }), ...next } }, { quick: true });
+    const more = was && was.strokes.length < MOST;
+    if (!more) mine = newId();
+    // The line is told in the drawing's own steps, however that was turned or made bigger. (Those of a new one are smaller when it is drawn
+    // from near, so that it keeps what a hand can do there.)
+    const item = more ? was : { kind: 'doodle', x: 0, y: 0, turn: 0, size: Math.round(clamp(1 / zoom(), 0.5, 2) * 1000) / 1000, z: board().top + 1, strokes: [] };
+    const line = write(points.map((p) => canvas.within(item, p)), 0.7 / zoom() / item.size);
+    points = [];
+    const next = withLines(item, [...item.strokes, [tool, colour, Math.round((wide() / item.size) * 100) / 100, line]]);
+    if (next) board().change({ [mine]: next }, { quick: true });
     clear();
   }
 
   // ---- The eraser takes whole lines, of any drawing ----
 
+  /** A quick hand is far away from one event to the next. */
+  function rubTo(p) {
+    const from = rubbing;
+    const steps = Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / RUB);
+    for (let i = 1; i <= steps; i++) rub({ x: from.x + ((p.x - from.x) * i) / steps, y: from.y + ((p.y - from.y) * i) / steps });
+    rubbing = p;
+  }
   function rub(p) {
     for (const [id, was] of board().items.toReversed()) {
       if (was.kind !== 'doodle') continue;
       const item = gone.has(id) ? gone.get(id) : was;
       if (!item) continue;
-      const hit = strokesAt(item, canvas.within(item, p), 9 / zoom() / item.size);
+      const near = 9 / zoom() / item.size;
+      const at = canvas.within(item, p);
+      if (Math.abs(at.x) > item.w / 2 + near || Math.abs(at.y) > item.h / 2 + near) continue;
+      const hit = strokesAt(item, at, near);
       if (!hit.length) continue;
       const next = without(item, hit);
       gone.set(id, next);
@@ -134,27 +152,23 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
     },
     /** Start to draw, or go on with this drawing. */
     start(id = null) {
-      const item = id && board().get(id);
-      // (A drawing that was turned or mirrored becomes one that lies straight, looking the same.)
-      if (item && (item.turn || item.flip || item.size !== 1)) board().change({ [id]: straight(item) }, { quick: true });
-      mine = item ? id : null;
+      mine = id && board().get(id) ? id : null;
       on = true;
       node.hidden = false;
-      set({});
+      set(tool === 'eraser' ? { tool: 'pen' } : {});
       clear();
     },
     stop() {
       if (!on) return;
+      drawing.pen.cancel(); // (a line that wasn't finished, and what the eraser only began to take)
       on = false;
       node.hidden = true;
       canvas.node.dataset.tool = '';
-      clear();
       const id = mine && board().get(mine) ? mine : null;
       mine = null;
       onEnd(id);
     },
-    /** The next line begins another drawing (the board was changed under it). */
-    forget: () => (mine = null),
+    focus: () => tools.find((b) => b.dataset.tool === tool).focus({ preventScroll: true }),
     pen: {
       begin,
       go,
@@ -170,24 +184,12 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
   return drawing;
 }
 
-const RAD = Math.PI / 180;
-/** From a drawing's own middle to the board. */
-export const outOf = (item) => (p) => {
-  const x = p.x * item.size * (item.flip ? -1 : 1);
-  const y = p.y * item.size;
-  const [cos, sin] = [Math.cos(item.turn * RAD), Math.sin(item.turn * RAD)];
-  return { x: item.x + x * cos - y * sin, y: item.y + x * sin + y * cos };
-};
-/** The same drawing, not turned, mirrored or made bigger. */
-export function straight(item) {
-  const next = doodleOf(strokesOf(item, outOf(item)));
-  return { kind: 'doodle', z: item.z, ...(item.edge && { edge: true }), ...next };
-}
-/** A drawing without some of its lines, all others where they are; null when none is left. */
-export function without(item, gone) {
-  const rest = item.strokes.filter((_, i) => !gone.includes(i));
-  const next = doodleOf(rest);
+/** A drawing with these lines, told in its own steps, all of them staying where they are on the board; null without any. */
+export function withLines(item, strokes) {
+  const next = doodleOf(strokes);
   if (!next) return null;
-  const middle = outOf(item)(next);
-  return { ...item, x: middle.x, y: middle.y, w: next.w, h: next.h, strokes: next.strokes };
+  const middle = turned({ x: next.x * item.size * (item.flip ? -1 : 1), y: next.y * item.size }, item.turn);
+  return { ...item, ...next, x: item.x + middle.x, y: item.y + middle.y };
 }
+/** A drawing without some of its lines. */
+export const without = (item, gone) => withLines(item, item.strokes.filter((_, i) => !gone.includes(i)));

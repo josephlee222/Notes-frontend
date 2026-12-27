@@ -9,21 +9,28 @@ export function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
+/** An iPhone or an iPad, which says that it is a Mac. */
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 /**
- * The same for a picture. On a phone or a tablet the system's share sheet, where there is one: it can put the picture among
- * the photos (an iPhone has no other way to) and send it to people. False when they closed that without choosing anything.
+ * The same for a picture. An iPhone and an iPad put a saved file among the files, and only their share sheet can put it among the photos.
+ * (Android has no such choice in its own, and shows what was saved with the photos anyway.)
+ * pressAgain(): asks for another press, true when it came: Safari opens the sheet only just after one, and making the picture may
+ * have taken longer. (Without it, the picture is saved among the files.) Gives 'saved', 'shared', or null when they chose nothing.
  */
-export async function savePicture(blob, name) {
+export async function savePicture(blob, name, pressAgain) {
   const file = new File([blob], name, { type: blob.type });
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return true;
-    } catch (e) {
-      if (e?.name === 'AbortError') return false;
-      // (Not allowed: the press was too long ago, or another sheet is open. Then it is saved.)
-    }
+  if (isApple() && navigator.canShare?.({ files: [file] })) {
+    const share = () =>
+      navigator.share({ files: [file] }).then(
+        () => 'shared',
+        (e) => e?.name,
+      );
+    let end = await share();
+    if (end === 'NotAllowedError' && (await pressAgain?.())) end = await share();
+    if (end === 'shared') return end;
+    if (end === 'AbortError') return null;
   }
   saveFile(blob, name);
-  return true;
+  return 'saved';
 }
