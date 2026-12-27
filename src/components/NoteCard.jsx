@@ -80,7 +80,11 @@ const TITLE = { fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', di
 const PIN = { position: 'absolute', top: 5, right: 5, fontSize: 16, color: 'primary.main', transform: 'rotate(45deg)' };
 
 const ROOMY = `@media ${MOUSE} and (min-width:880px)`;
-const AWAY = { transition: transition('opacity', DUR.short3, EASE.linear), '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 } };
+const AWAY = {
+  transition: transition('opacity', DUR.short3, EASE.linear),
+  '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 },
+  '[data-selecting] .note-card &': { opacity: 1 }, // (no buttons then)
+};
 // The last row: when the note was written in, and small marks for what else there is to know about it.
 const FACTS = {
   display: 'flex',
