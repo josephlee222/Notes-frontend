@@ -8,6 +8,7 @@ import UndoRounded from '@mui/icons-material/UndoRounded';
 import { UploadRing } from '../../uploads/UploadProgress';
 import { MOD } from '../../shortcuts';
 import { t } from '../../i18n';
+import { alongRow } from './alongRow';
 import ToolChoices from './ToolChoices';
 
 // The bar's buttons stand side by side, --cell wide each. A phone shows nine of them: Insert, Undo, Redo and six tools (a
@@ -96,7 +97,7 @@ export default function EditorFooter({ className, barTint, noteId, tools, wide, 
       }}
     >
       {suggest && (
-        <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label={t('Link suggestions')}>
+        <Stack direction="row" spacing={1} role="group" sx={{ overflowX: 'auto', px: 1.5, pt: 1, maxWidth: 860, mx: 'auto' }} aria-label={t('Link suggestions')}>
           {suggestions.map((n) => (
             <Chip key={n.id} label={n.title} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(n.title)} color="primary" variant="outlined" />
           ))}
@@ -111,7 +112,7 @@ export default function EditorFooter({ className, barTint, noteId, tools, wide, 
         </Stack>
       )}
       {/* The keyboard on a phone stays open for a tap anywhere in the bar, also on a greyed button. */}
-      <Stack direction="row" onMouseDown={(e) => e.preventDefault()} sx={{ ...barSx, '--cell': wide ? '42px' : 'clamp(40px, 100cqw / 9, 48px)', '@media (max-width: 359px)': { '--cell': '42px' } }}>
+      <Stack direction="row" role="toolbar" onKeyDown={alongRow} onMouseDown={(e) => e.preventDefault()} sx={{ ...barSx, '--cell': wide ? '42px' : 'clamp(40px, 100cqw / 9, 48px)', '@media (max-width: 359px)': { '--cell': '42px' } }}>
         <Tooltip disableInteractive title={inserting ? '' : t('Insert')}>
           <IconButton
             aria-label={t('Insert')}

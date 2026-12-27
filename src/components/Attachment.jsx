@@ -50,14 +50,14 @@ function PdfThumb({ url, onPages }) {
   }, []);
   if (failed) return null;
   return (
-    <Box ref={ref} component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
+    <Box ref={ref} component="span" aria-hidden sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
       {near && <FirstPage url={url} onPages={onPages} onError={fail} />}
       <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: (theme) => `linear-gradient(transparent, ${theme.palette.background.paper})` }} />
     </Box>
   );
 }
 
-const BUTTON = { width: 40, height: 40 };
+const BUTTON = { width: 40, height: 40, zIndex: 1 };
 
 // A file in a note: name, type and size, a download button and, for PDFs, a preview of the first page. Where the note can
 // be changed (onRename and onRemove, see FileMenu) one button has a menu with all of it instead.
@@ -71,8 +71,8 @@ export default function Attachment({ href, title, children, compact = false, onR
   const name = String(label).replace(/^📎\s*/, '');
   const size = (/^attachment\s+(.+)$/.exec(title || '') || [])[1];
   const meta = [ext.toUpperCase(), pages, size].filter(Boolean).join(' · ');
+  // (Not in note previews: there a tap opens the note.)
   const openIt = (e) => {
-    if (compact) return; // in note previews, a tap opens the note
     e.preventDefault();
     e.stopPropagation();
     if (pdf) openPdf(href, name);
@@ -91,16 +91,23 @@ export default function Attachment({ href, title, children, compact = false, onR
         borderRadius: '12px',
         overflow: 'hidden',
         bgcolor: 'background.paper',
-        cursor: compact ? 'inherit' : 'pointer',
+        position: 'relative',
         '&:hover': compact ? {} : { borderColor: 'text.secondary' },
       }}
-      role={compact ? undefined : 'button'}
-      tabIndex={compact ? undefined : 0}
-      aria-label={pdf ? t('Open {name}', { name }) : t('Download {name}', { name })}
-      onClick={openIt}
-      onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && openIt(e)}
     >
       {pdf && !compact && <PdfThumb key={href} url={href} onPages={setPages} />}
+      {/* Over the card, under its own buttons: a button around those would hide them from a screen reader. */}
+      {!compact && (
+        <Box
+          component="span"
+          role="button"
+          tabIndex={0}
+          aria-label={pdf ? t('Open {name}', { name }) : t('Download {name}', { name })}
+          onClick={openIt}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openIt(e)}
+          sx={{ position: 'absolute', inset: 0, borderRadius: '11px', cursor: 'pointer', '--focus-offset': '-2px' }}
+        />
+      )}
       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1 }}>
         <Box component="span" sx={{ display: 'flex', color: pdf ? '#d93025' : 'accent.main', '& svg': { fontSize: 28 } }}>
           <FileIcon ext={ext} />
@@ -113,7 +120,7 @@ export default function Attachment({ href, title, children, compact = false, onR
             {meta}
           </Typography>
         </Box>
-        {onRemove && <FileButton file={{ name, href }} onOpen={() => openPdf(href, name)} onRename={onRename} onRemove={onRemove} sx={{ mr: -1 }} />}
+        {onRemove && <FileButton file={{ name, href }} onOpen={() => openPdf(href, name)} onRename={onRename} onRemove={onRemove} sx={{ mr: -1, zIndex: 1 }} />}
         {pdf && !compact && !onRemove && (
           <Tooltip title={t('Open')}>
             <IconButton sx={BUTTON} aria-label={t('Open {name}', { name })} onClick={openIt}>

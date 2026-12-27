@@ -8,3 +8,5 @@ export const isComposing = (e) => (e.nativeEvent || e).isComposing || e.keyCode 
 export const isEnter = (e) => e.key === 'Enter' && !isComposing(e);
 /** Whether a key press is Escape meant for the app. */
 export const isEscape = (e) => e.key === 'Escape' && !isComposing(e);
+/** The letter of a shortcut (small). Where the keyboard writes another alphabet, the Latin one that is on the same key. */
+export const letterOf = (e) => (e.key > '~' && /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : e.key || '').toLowerCase();

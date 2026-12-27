@@ -10,9 +10,24 @@ const isField = (el) => el?.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el?.t
 
 // What the person used last: 'keys', 'typing' in a field (which phones do too), or 'mouse', 'touch' and 'pen'.
 let last = '';
+let tab = false;
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => (last = e.pointerType), true);
+  window.addEventListener('pointerdown', (e) => ((last = e.pointerType), (tab = false)), true);
   window.addEventListener('keydown', (e) => (last = isField(e.target) && e.key !== 'Escape' && !(e.ctrlKey || e.metaKey || e.altKey) ? 'typing' : 'keys'), true);
+  window.addEventListener('keydown', (e) => (tab = e.key === 'Tab'), true);
+  window.addEventListener('focusin', () => tab && requestAnimationFrame(clearOfBars));
+}
+
+// Where the window scrolls (on phones, and on computers at 400%), bars lie over its top and bottom, and browsers count what
+// is behind them as in view: what the Tab key goes to moves out from there. (Where a page scrolls by itself: nothing.)
+const BAR = 72;
+function clearOfBars() {
+  const el = document.activeElement; // (another one by now where a field takes the place of a text)
+  if (el === document.body || el.isContentEditable || el.tagName === 'TEXTAREA') return; // (a text is where its caret is)
+  for (let p = el; p; p = p.parentElement) if (/sticky|fixed/.test(getComputedStyle(p).position)) return; // in a bar itself
+  const { top, bottom } = el.getBoundingClientRect();
+  if (top < BAR) window.scrollBy(0, top - BAR);
+  else if (bottom > innerHeight - BAR) window.scrollBy(0, Math.min(bottom - innerHeight + BAR, top - BAR));
 }
 
 let watch = null;

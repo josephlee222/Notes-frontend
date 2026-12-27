@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import { useScroller } from '../../components/pane';
 import { reducedMotion, TIMING } from '../../motion';
 import { isEscape } from '../../keys';
+import { alongRow } from './alongRow';
 
 // Over the button, with a little room to the edges of the screen.
 const ROOM = [
@@ -53,7 +54,7 @@ export default function ToolChoices({ anchorEl, open, byKey, label, choices, onC
     <Popper open={open} anchorEl={anchorEl} placement="top" transition sx={{ zIndex: 'modal' }} modifiers={ROOM}>
       {({ TransitionProps }) => (
         <Grow {...TransitionProps} timeout={reducedMotion() ? 0 : TIMING.menu} style={{ transformOrigin: 'bottom' }}>
-          <Paper data-tool-choices="" role="group" aria-label={label} elevation={4} onMouseDown={(e) => e.preventDefault()} sx={{ display: 'flex', p: 0.5, borderRadius: '16px' }}>
+          <Paper data-tool-choices="" role="group" aria-label={label} elevation={4} onKeyDown={alongRow} onMouseDown={(e) => e.preventDefault()} sx={{ display: 'flex', p: 0.5, borderRadius: '16px' }}>
             {choices.map((c, i) => (
               <ButtonBase
                 key={c.id}

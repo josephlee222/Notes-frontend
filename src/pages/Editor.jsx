@@ -66,7 +66,7 @@ import { ColorDialog } from '../components/MediaDialogs';
 import { finder } from '../fold';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
-import { isComposing, isEnter, isEscape } from '../keys';
+import { isComposing, isEnter, isEscape, letterOf } from '../keys';
 import { MOD } from '../shortcuts';
 import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
@@ -611,6 +611,7 @@ export default function Editor() {
       return true;
     }
     if (isEscape(e)) {
+      e.stopPropagation(); // only the list: the note would take it as leaving the text
       setSuggest(null);
       return true;
     }
@@ -709,13 +710,13 @@ export default function Editor() {
   };
   // The keys for that in the title and the rich text (the other editors see to their own). True when it was dealt with.
   const liveUndoKey = (e) => {
-    const k = e.key.toLowerCase();
+    const k = letterOf(e);
     return (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'z' || k === 'y') && !isComposing(e) && !!liveRef.current?.undo(e.shiftKey || k === 'y');
   };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
+    const k = letterOf(e);
     if (isEscape(e) && !dialog && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
       const ae = document.activeElement;

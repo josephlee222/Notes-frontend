@@ -113,7 +113,7 @@ function Shell({ back, title, children, wide }) {
           ) : (
             <EditNoteRounded sx={{ color: 'primary.main', mr: 0.5 }} />
           )}
-          <Typography variant="h6" sx={{ flex: 1, ml: 1, fontWeight: 500 }} noWrap>
+          <Typography variant="h6" component="p" sx={{ flex: 1, ml: 1, fontWeight: 500 }} noWrap>
             {title}
           </Typography>
           {/* Visitors are offered sign-in; people already signed in go back to their notes. */}

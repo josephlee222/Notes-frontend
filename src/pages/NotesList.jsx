@@ -69,7 +69,7 @@ import EmptyView from './notes/EmptyView';
 import ReminderGroups from './notes/ReminderGroups';
 import { useReminderGroups } from './notes/reminders';
 import { useKeepFocus } from './notes/useKeepFocus';
-import { useToday } from '../useLatest';
+import { useLatest, useToday } from '../useLatest';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes();
@@ -157,12 +157,6 @@ export default function NotesList({ pane = false, activeId = null }) {
   // A long press only ever selects, so a repeated trigger from one hold can't deselect.
   const addSel = (id) => setSelected((s) => (s.has(id) ? s : new Set(s).add(id)));
   useBackToClose(selecting, clearSel);
-  useEffect(() => {
-    if (!selecting) return;
-    const onKey = (e) => e.key === 'Escape' && clearSel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selecting]);
 
   const chosen = { ...filters, label };
   const filtering = !!sq.trim() || hasFilters(chosen);
@@ -171,6 +165,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     clearSearch();
     searchRef.current?.blur();
   };
+  const toSearch = (e) => !e.detail && searchRef.current?.focus(); // a button that goes was pressed with the keyboard
   // The filter row shows while searching: the field or the row focused, a query typed or a filter set. (Also while notes are
   // being selected then: the list would jump up under the finger.)
   const search = useSearchFocus(endSearch);
@@ -201,6 +196,17 @@ export default function NotesList({ pane = false, activeId = null }) {
   }, [days, filtered, archiveView]);
   const cards = useMemo(() => [...pinned, ...others], [pinned, others]);
   const keepFocus = useKeepFocus(cards);
+  // With the keyboard, from the bar too, which goes: on to a card that was selected.
+  const leaveSel = useLatest(() => {
+    keepFocus(picked[0]?.id);
+    clearSel();
+  });
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e) => e.key === 'Escape' && leaveSel.current();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting, leaveSel]);
 
   const newNote = useNewNote();
 
@@ -435,10 +441,10 @@ export default function NotesList({ pane = false, activeId = null }) {
       }}
     >
       <Toolbar sx={{ flex: 1, minWidth: 0 }}>
-        <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={clearSel}>
+        <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
           <Close />
         </IconButton>
-        <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+        <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
           {txn(selBar.count, '{n} <w>selected</w>', '{n} <w>selected</w>', {
             w: (c) => (
               <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
@@ -596,8 +602,14 @@ export default function NotesList({ pane = false, activeId = null }) {
             view={tag ? 'label' : reminders || archiveView || sharedView ? view : total ? 'archived' : 'notes'}
             query={sq.trim()}
             filters={hasFilters(chosen)}
-            onClearSearch={() => setQ('')}
-            onClearFilters={() => setFilters(NO_FILTERS)}
+            onClearSearch={(e) => {
+              setQ('');
+              toSearch(e);
+            }}
+            onClearFilters={(e) => {
+              setFilters(NO_FILTERS);
+              toSearch(e);
+            }}
           />
         )}
         <Glide box={gridRef} items={cards} scope={`${scope} ${columns}`} from={from} paused={paused} />

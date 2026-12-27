@@ -152,7 +152,7 @@ export default function VoiceDialog({ open, onClose, onSave }) {
                 </IconButton>
               </Box>
             )}
-            <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            <Typography variant="h5" component="p" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               {fmtTime(secs)}
             </Typography>
             {!ready && HINTS[state] && (

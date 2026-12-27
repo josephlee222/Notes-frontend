@@ -15,6 +15,7 @@ import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
 import { initial } from '../../people';
 import { isEscape } from '../../keys';
+import { focusPage } from '../../motion/focus';
 import { atEnd } from '../../components/edges';
 
 export function ErrorDetails({ text }) {
@@ -112,8 +113,9 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onKeyDown={(e) => {
             // While an input method is composing, Escape cancels the word, not the search.
             if (isEscape(e)) {
-              setQ('');
-              e.currentTarget.querySelector('input')?.blur();
+              // The first one clears what was typed, the next one leaves the field.
+              if (q) setQ('');
+              else focusPage();
             }
             if (e.key === 'Tab') onTab?.(e);
           }}
@@ -123,7 +125,13 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
-          <IconButton aria-label={t('Clear search')} onClick={() => setQ('')}>
+          <IconButton
+            aria-label={t('Clear search')}
+            onClick={(e) => {
+              setQ('');
+              if (!e.detail) inputRef.current?.focus(); // pressed with the keyboard, and the button goes
+            }}
+          >
             <Close />
           </IconButton>
         ) : (

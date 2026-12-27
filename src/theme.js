@@ -96,6 +96,8 @@ export function buildTheme(mode, reduced = false) {
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
         },
       },
+      // A page's own heading says that it is the h1. Whatever is below it is one level down, however large its letters.
+      MuiTypography: { defaultProps: { variantMapping: { h4: 'h2', h5: 'h2', h6: 'h2', subtitle1: 'h2', subtitle2: 'h2' } } },
       // (A <button> has a font of its own in every browser.)
       MuiButtonBase: { styleOverrides: { root: { fontFamily: 'inherit' } } },
       // Text fields show with their border where one is.

@@ -86,6 +86,7 @@ import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { countFiles, SHOW_FILES, useFileCount } from './uploads/store';
 import { useLatest } from './useLatest';
 import { modalOpen } from './backstack';
+import { isComposing, letterOf } from './keys';
 import { followPage } from './motion/focus';
 import { PAGE_TITLE } from './usePageTitle';
 import { useNewNote } from './components/navItems';
@@ -377,15 +378,15 @@ function Shell({ themePref, setThemePref }) {
   useEffect(() => {
     if (!user) return;
     const onKey = (e) => {
-      if (e.defaultPrevented || modalOpen()) return;
+      if (e.defaultPrevented || isComposing(e) || modalOpen()) return;
       const t = e.target;
       const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       const mod = e.ctrlKey || e.metaKey;
-      if ((mod && e.key.toLowerCase() === 'k' && !e.shiftKey) || (!typing && e.key === '/')) {
+      if ((mod && letterOf(e) === 'k' && !e.shiftKey) || (!typing && e.key === '/')) {
         e.preventDefault();
         navigate('/?search=1');
         window.dispatchEvent(new Event('notes:search'));
-      } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
+      } else if ((!typing && !mod && !e.altKey && letterOf(e) === 'n') || (e.altKey && e.code === 'KeyN')) {
         e.preventDefault();
         newNote.current();
       } else if (!typing && e.key === '?') {

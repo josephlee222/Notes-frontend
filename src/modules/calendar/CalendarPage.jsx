@@ -21,7 +21,7 @@ import InlineMarkdown from '../../components/InlineMarkdown';
 import { useShell } from '../../components/shell';
 import Page from '../../components/Page';
 import { formatDate, timeOf } from '../../format';
-import { num, t } from '../../i18n';
+import { commas, num, t, tn } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
 import { dayByKey } from './gridKeys';
 
@@ -307,14 +307,12 @@ export default function Calendar() {
               tabIndex: sameDay(d, stop) ? 0 : -1,
               'aria-selected': isSel,
               'aria-current': isToday ? 'date' : undefined,
-              'aria-label': e
-                ? t('{date}: {notes} notes, {reminders} reminders, {tasks} tasks due', {
-                    date,
-                    notes: num(e.notes.length),
-                    reminders: num(e.reminders.length),
-                    tasks: num(openTasks.length),
-                  })
-                : date,
+              'aria-label': commas([
+                date,
+                e?.notes.length && tn(e.notes.length, '{n} note', '{n} notes'),
+                e?.reminders.length && tn(e.reminders.length, '{n} reminder', '{n} reminders'),
+                openTasks.length && tn(openTasks.length, '{n} task due', '{n} tasks due'),
+              ].filter(Boolean)),
               onClick: () => setDay(d),
             };
             if (roomy) {

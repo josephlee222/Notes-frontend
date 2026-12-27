@@ -19,6 +19,7 @@ import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
 import { remarkBrTags } from '../markdown/brTags';
+import { rehypeBoxNames } from '../markdown/boxNames';
 import { lazyPart } from '../lazyPart';
 import { BlockBoundary } from './ErrorBoundary';
 import { t } from '../i18n';
@@ -292,6 +293,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         remarkPlugins={[...GFM, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
         rehypePlugins={[
           [rehypeSanitize, SCHEMA],
+          rehypeBoxNames,
           ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),
           ...(ex.math ? [[ex.math.rehypeKatex, KATEX]] : []),
         ]}

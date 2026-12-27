@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { composing } from '../../composition';
 import { italicMark } from '../../editor/markdown/italic';
-import { isComposing, isEnter } from '../../keys';
+import { isComposing, isEnter, letterOf } from '../../keys';
 import { t } from '../../i18n';
 import { TextHistory } from './sourceHistory';
 import { difference, indentLines, newLine, toggleLines, wrap } from './sourceText';
@@ -99,7 +99,7 @@ export function sourceEditing({ fieldRef, latest, liveRef, selRef, change }) {
     typed: (e) => typed(e.target.value),
     onKeyDown(e) {
       if (isComposing(e) || e.altKey) return;
-      const key = e.key.toLowerCase();
+      const key = letterOf(e);
       const { value, selectionStart: a, selectionEnd: b } = e.target;
       if (e.ctrlKey || e.metaKey) {
         if (key !== 'z' && key !== 'y') return;
