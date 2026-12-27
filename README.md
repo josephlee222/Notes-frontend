@@ -38,6 +38,15 @@ VITE_API_BASE_URL=http://localhost:5000 npm run dev
 
 `VITE_API_BASE_URL` is read at build time and defaults to `https://notes-api.cat2.link`.
 
+Before a change goes in: `npm test`, `npm run lint`, and `npm run build && npm run size`, which keeps what a first visit downloads within its budget (`scripts/perf/`).
+
+Where more is written down:
+
+- `src/i18n/README.md`: the app is in English, Japanese and Chinese (Simplified and Traditional). `npm run i18n` says which texts have no translation yet, and `src/i18n/GLOSSARY.md` which words to use.
+- `src/modules/README.md`: the features that can be switched off (Tasks, Graph, Reminders...), and how to add one.
+- `module-sdk/README.md`: custom modules, which an admin installs as a zip under Admin › Features. They run in frames of their own, apart from the app.
+- `index.html` has a small script that runs before the app: it sets the theme of the first frame and asks for the sign-in page early. The Content-Security-Policy in `nginx.conf` lets it run by its hash, and `npm test` gives the new one when it changes.
+
 ## Deploy
 
 The `Dockerfile` builds the app and serves it with nginx on port 80. Pass `VITE_API_BASE_URL` as a build argument to point at another API. It is deployed on Coolify at https://notes.cat2.link.

@@ -13,14 +13,21 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Cloud Notepad</title>
-    <!-- The first frame in the chosen theme, before the app is there. nginx.conf lets exactly this text run (its sha256;
-         `npm test` compares them), and Cloudflare is told to leave it as it is. -->
-    <script data-cfasync="false">
+    <!-- The first frame in the chosen theme, before the app is there, and the sign-in page's files (the build writes their
+         names here) asked for at once when nobody is signed in, not only when the app's code has come (src/lazyPart.jsx looks after
+         those that fail). nginx.conf lets exactly this text run (its sha256; `npm test` compares them), and Cloudflare
+         is told to leave it as it is. -->
+    <script data-cfasync="false" data-sign-in="">
       try {
         const theme = localStorage.getItem('notes.theme');
         if (theme === 'light' || theme === 'dark') {
           document.documentElement.dataset.theme = theme;
           for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = theme === 'dark' ? '#212121' : '#f5f5f5';
+        }
+        if (!localStorage.getItem('notes.token') && !/^\/[su]\//.test(location.pathname)) {
+          for (const href of document.currentScript.dataset.signIn.split(' ').filter(Boolean)) {
+            document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'script', crossOrigin: '', href, onerror: (e) => (e.target.dataset.failed = '') }));
+          }
         }
       } catch {} // no storage: as the device is
     </script>

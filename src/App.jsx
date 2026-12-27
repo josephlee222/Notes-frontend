@@ -16,7 +16,6 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
 import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
-import { getToken } from './api';
 import { AuthProvider, useAuth } from './AuthContext';
 import { loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
@@ -58,9 +57,6 @@ const SharedNote = lazyPart(() => import('./pages/SharedNote'));
 const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
 const EditorLab = lazyPart(() => import('./pages/EditorLab'));
-// The sign-in page, with the form fields only it and later pages need: fetched at once when nobody is signed in.
-const Login = lazyPart(() => import('./pages/Login'));
-if (!getToken()) Login.preload().catch(() => {});
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
 const MakeFile = lazyDialog(loadMakeFile);
@@ -82,6 +78,7 @@ import Toast from './components/Toast';
 import { aboveBar, besideRail } from './components/edges';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
+import { Login } from './signIn';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { countFiles, SHOW_FILES, useFileCount } from './uploads/store';
 import { useLatest } from './useLatest';

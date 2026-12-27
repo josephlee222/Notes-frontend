@@ -10,7 +10,8 @@ import { lazy, useState } from 'react';
 const failed = new Set();
 const fetchFailed = () => Promise.all([...failed].map((url) => fetch(url, { cache: 'reload' }).then((r) => r.ok && failed.delete(url), () => {})));
 if (typeof window !== 'undefined') {
-  window.addEventListener('error', ({ target }) => target.rel === 'modulepreload' && failed.add(target.href), true);
+  for (const link of document.querySelectorAll('link[data-failed]')) failed.add(link.href); // (index.html asked for it, before this ran)
+  window.addEventListener('error', ({ target }) => /preload$/.test(target.rel) && failed.add(target.href), true);
   window.addEventListener('online', fetchFailed);
 }
 
