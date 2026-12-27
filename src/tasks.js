@@ -6,7 +6,7 @@ import { LANGUAGES, language } from './i18n';
 import { isLocked } from './lockedText';
 import { createNote, updateNote } from './notes';
 
-export { dayOffset, dueLabel, parseDue, todayKey } from './due';
+export { dayOffset, dueLabel, parseDue } from './due';
 export { inlinePlain as plainText } from './markdown/plain'; // a task's text without Markdown marks
 
 // An item may stand in a quote ("> - [ ] ..."), as in the editor. The server has the same rules (Notes-backend app/tasks.py).

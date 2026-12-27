@@ -154,6 +154,9 @@ const lowerContent = (n) => {
   return c;
 };
 
+// Any comments, also resolved ones. (A copy of a note from before comment_total has only the other number.)
+const hasComments = (n) => (n.comment_total ?? n.comment_count) > 0;
+
 // What locking a shared note takes away: { names, count, link }, as toggleLock finds them.
 function lockEnds({ names, count, link }) {
   if (names.length) {
@@ -453,14 +456,14 @@ export default function Editor() {
     if (!note.locked) {
       // Locking ends sharing (the server removes everyone and the link), so say who loses access first.
       const sharing = !!note.share_id || note.collaborator_count > 0;
-      if (!confirmedLock && (sharing || note.comment_count > 0)) {
+      if (!confirmedLock && (sharing || hasComments(note))) {
         let names = [];
         try {
           if (sharing) names = ((await Api.collaborators(id)).collaborators || []).map((c) => c.display_name || c.username);
         } catch {
           /* offline: warn without names */
         }
-        setLockWarning({ open: true, sharing, names, link: !!note.share_id, count: note.collaborator_count || names.length, comments: note.comment_count > 0 });
+        setLockWarning({ open: true, sharing, names, link: !!note.share_id, count: note.collaborator_count || names.length, comments: hasComments(note) });
         return;
       }
       // The sharing warning comes first, so nobody sets up a PIN for a lock they then cancel.
@@ -855,7 +858,7 @@ export default function Editor() {
 
   const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
-  const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
+  const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || hasComments(note));
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
   // The windows for recordings and drawings are fetched while the insert sheet is open, so they come up at once.
   if (insertOpen && contentOn.media) loadMakeFile().catch(() => {});
@@ -1457,7 +1460,6 @@ export default function Editor() {
         onClose={() => setDialog(null)}
         noteId={id}
         quote={commentQuote}
-        onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
       />
       </MountOnOpen>
       <ModulePanel open={dialog === 'module' && !sideComments && !note.locked} item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />
@@ -1531,7 +1533,6 @@ export default function Editor() {
           onClose={() => setDialog(null)}
           noteId={id}
           quote={commentQuote}
-          onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
         />
       )}
       {besides && !note.locked && !note.encrypted && settled && (

@@ -13,15 +13,31 @@ export function useLatest(value) {
   return ref;
 }
 
+const LOOK_AGAIN = 15 * 60 * 1000;
+/**
+ * Calls onDay(now) when it is another day than `day` here: at midnight, or as soon as the page is looked at again.
+ * A device that sleeps holds timers up, so it also looks every quarter of an hour. Returns what ends it.
+ */
+export function watchDay(day, onDay) {
+  let id;
+  const look = () => {
+    clearTimeout(id);
+    const now = new Date();
+    if (now.toDateString() !== day.toDateString()) onDay(now);
+    else id = setTimeout(look, Math.min(new Date(now).setHours(24, 0, 1, 0) - now, LOOK_AGAIN));
+  };
+  look();
+  document.addEventListener('visibilitychange', look);
+  return () => {
+    clearTimeout(id);
+    document.removeEventListener('visibilitychange', look);
+  };
+}
+
 /** Now, as of the last render that needed it; moves on by itself at local midnight. */
 export function useToday() {
   const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    const next = new Date(today);
-    next.setHours(24, 0, 1, 0);
-    const id = setTimeout(() => setToday(new Date()), next - today);
-    return () => clearTimeout(id);
-  }, [today]);
+  useEffect(() => watchDay(today, setToday), [today]);
   return today;
 }
 
