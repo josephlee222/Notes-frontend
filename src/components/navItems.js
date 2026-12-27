@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom';
 import { SPLIT_QUERY, useMotionNav } from '../motion';
 import { useMediaQuery } from '@mui/material';
 import { addLabel, createNote, labelKey } from '../notes';
+import { keepKeys, keepKeysFor } from '../pages/note/keepKeys';
 import { MODULE_NAV } from '../modules';
 import { moduleOn } from '../modules/state';
 import { customNav } from '../modules/custom/info';
@@ -87,7 +88,12 @@ export function useNewNote() {
   const { openNote } = useMotionNav();
   return async ({ from } = {}) => {
     const tag = new URLSearchParams(loc.search).get('tag');
-    const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
+    const typed = keepKeys(); // (the first letters would be lost, and an N would make one more note)
+    const n = await createNote(tag ? { tags: addLabel([], tag) } : {}).catch((e) => {
+      typed();
+      throw e;
+    });
+    keepKeysFor(n.id, typed);
     // Two-pane layout: keep the list's view or label beside the new note.
     const keep = wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/')) ? loc.search : '';
     openNote(n, { search: keep, from, state: { isNew: true } });

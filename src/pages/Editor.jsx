@@ -108,7 +108,7 @@ import { useShowText } from './note/useShowText';
 import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
-import { keepKeys } from './note/keepKeys';
+import { keepKeys, keepKeysFor, keysFor } from './note/keepKeys';
 import { endSpacesLeftOut, withEndSpaces } from './note/endSpaces';
 import { useSourceEdit } from './note/sourceEdit';
 import { takesFiles } from '../editor/clipboard/takesFiles';
@@ -146,8 +146,6 @@ const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
 // note, each of which mounts this page anew.
 const besideNote = { panel: null };
-// What is typed while the page goes over to a copy (onCopy), which mounts it anew: { id, typed }, see keepKeys.
-let onTheWay = null;
 // The Markdown field's last selection, kept for inserts after it loses focus.
 const keep = (ref, sel) => {
   ref.current = sel;
@@ -197,7 +195,7 @@ export default function Editor() {
     if (!open) return;
     const el = textRef.current;
     const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
-    onTheWay = caret && { id: copy, typed: keepKeys() };
+    if (caret) keepKeysFor(copy);
     go({ replace: true, state: { caret } });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
@@ -235,8 +233,9 @@ export default function Editor() {
   // the text. Going over to the checklist then would take the text from under the caret; it opens as one the next time.
   const [textMode, setTextMode] = useState(false);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
-  // in a copy (onCopy).
-  const carry = useRef(loc.state?.caret || null);
+  // in a copy (onCopy), and what was typed while a new note opened.
+  const [keysWait] = useState(() => !!keysFor(id));
+  const carry = useRef(loc.state?.caret || (keysWait && [0, 0]));
   const typedAhead = useRef(null); // see keepKeys
   // Someone else put a line or a picture in the checklist being written in: the text goes on where the caret was.
   const onListGone = useCallback(
@@ -365,9 +364,9 @@ export default function Editor() {
     const sel = carry.current;
     if (!sel) return;
     const goOn = (put) => {
-      const typed = (typedAhead.current || (onTheWay?.id === id ? onTheWay.typed : null))?.();
+      const typed = (typedAhead.current || keysFor(id))?.();
       typedAhead.current = null;
-      onTheWay = null;
+      keepKeysFor(null, null);
       if (typed) put(typed);
     };
     if (rich) {
@@ -1299,7 +1298,7 @@ export default function Editor() {
                     }}
                     placeholder={readOnly ? '' : t('Start writing…')}
                     readOnly={readOnly}
-                    autoFocus={!!loc.state?.isNew}
+                    autoFocus={!!loc.state?.isNew && !keysWait}
                     context={richContext}
                     cursors={contentCursors}
                     flash={flash}
@@ -1344,7 +1343,7 @@ export default function Editor() {
                 minRows={12}
                 cursors={contentCursors}
                 flash={flash}
-                autoFocus={!!loc.state?.isNew}
+                autoFocus={!!loc.state?.isNew && !keysWait}
                 inputProps={{ 'aria-label': t('Note content'), spellCheck: true }}
               />
               )}

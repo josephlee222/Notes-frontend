@@ -12,7 +12,10 @@ export function keepKeys(text = '') {
     if (e.ctrlKey || e.metaKey || e.altKey || (at !== document.body && at !== gone)) return;
     if (e.key.length === 1) text += e.key;
     else if (e.key === 'Backspace') text = text.slice(0, -1);
-    else return;
+    else {
+      if (e.key === 'Escape') stop(); // (they leave instead)
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
   };
@@ -24,3 +27,8 @@ export function keepKeys(text = '') {
   setTimeout(stop, LONGEST);
   return stop;
 }
+
+// The same while a note opens that is to be written in at once: { id, typed }. Its page takes what was typed.
+let onTheWay = null;
+export const keepKeysFor = (id, typed = keepKeys()) => (onTheWay = { id, typed });
+export const keysFor = (id) => (onTheWay?.id === id ? onTheWay.typed : null);
