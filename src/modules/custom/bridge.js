@@ -16,16 +16,22 @@
 // features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
 // their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
-// typed in the block and isn't in that text yet), and the server methods (notes.*, labels.* and storage.*, listed
-// below), which need the permission the person agreed to and are checked again by the server.
+// typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
+// picture for the person's files), and the server methods (notes.*, labels.* and storage.*, listed below). Those and
+// uploads.add need the permission the person agreed to and are checked again by the server.
 //
-// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, so they work only after a click or key of theirs (see
-// justActed), and the address of a new note only with notes.write.
+// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, and ui.saveFile puts something on their device, so they
+// work only after a click or key of theirs (see justActed), and the address of a new note only with notes.write.
+//
+// When the person leaves a page, its frame is taken away at once. What the page still keeps then (storage.*, sent on pagehide)
+// is kept, though nobody hears the answer. Firefox and Safari no longer say who sent it, so such a call carries `bye`, a word
+// that only this frame was told (host.hello).
 //
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 import { language } from '../../i18n';
 import { cleanBar } from './bar';
+import { fileName, pictureType } from './pictures';
 
 export const HOST_API = 2;
 
@@ -84,29 +90,34 @@ export const isWrite = (method) => SERVER_METHODS[method] === 'notes.write';
 const MAX_HEIGHT = 20000;
 // The longest text a module may give its code block.
 const MAX_CODE = 100_000;
+// How long a frame that is gone may still be heard: its last calls were sent before that.
+const LAST_WORDS = 2000;
 
 /**
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
- * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
+ * call(method, params): the server call (Api.moduleCall bound to the module). upload(file): sends a picture there, for
+ * { result }. ui: { toast, openNote, navigate, saveFile(blob, name), resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
  * barSearch() goes to its search: the module hears that it can use them. features: ids of the app's own features this person
  * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   const place = slot ? { type: slot.type, title: slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
   let actedAt = 0; // as far as this module's messages tell
+  const from = frame.contentWindow;
+  const bye = globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
+  let over = false;
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
     __proto__: null,
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features, ...(ui.bar ? { bar: true } : {}) };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features, bye, ...(ui.bar ? { bar: true } : {}) };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -136,6 +147,18 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       afterAct(REVEAL_FOR);
       ui.reveal?.(top, bottom);
       return null;
+    },
+    'ui.saveFile': async ({ file, name } = {}) => {
+      const type = await pictureType(file);
+      if (!type) throw rpcError(INVALID, 'ui.saveFile needs a PNG, JPEG or WebP picture as a Blob');
+      afterAct();
+      return { saved: await ui.saveFile(new Blob([file], { type }), fileName(name, type)) };
+    },
+    'uploads.add': async ({ file, name } = {}) => {
+      need('uploads');
+      const type = await pictureType(file);
+      if (!type) throw rpcError(APP_ERROR, 'uploads.add needs a PNG, JPEG, WebP or GIF picture as a Blob', { code: 'not_a_picture' });
+      return fromServer(() => upload(new File([file], fileName(name, type), { type })));
     },
     'ui.close': () => {
       ui.close?.();
@@ -180,18 +203,23 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (Date.now() - actedAt >= within) throw rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
   };
 
+  /** What the server answers, or its error in the module's terms. */
+  const fromServer = async (ask) => {
+    try {
+      return (await ask())?.result ?? null;
+    } catch (e) {
+      const { error, ...data } = e.data || {};
+      throw rpcError(APP_ERROR, e.message || error || 'Request failed', { ...data, code: e.code || (e.status ? `http_${e.status}` : 'network') });
+    }
+  };
+
   const answer = async (id, method, params) => {
     try {
       let result;
       if (handlers[method]) result = await handlers[method](params);
       else if (SERVER_METHODS[method]) {
         need(SERVER_METHODS[method]);
-        try {
-          result = (await call(method, params || {}))?.result ?? null;
-        } catch (e) {
-          const { error, ...data } = e.data || {};
-          throw rpcError(APP_ERROR, e.message || error || 'Request failed', { ...data, code: e.code || (e.status ? `http_${e.status}` : 'network') });
-        }
+        result = await fromServer(() => call(method, params || {}));
       } else throw rpcError(NOT_FOUND, `Unknown method ${String(method).slice(0, 40)}`);
       if (id !== undefined) post({ id, result: result ?? null });
     } catch (e) {
@@ -201,11 +229,12 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   };
 
   const onMessage = (e) => {
-    if (!frame.contentWindow || e.source !== frame.contentWindow) return;
     const msg = e.data;
+    const there = frame.contentWindow;
+    if (there ? over || e.source !== there : !(e.source ? e.source === from : msg?.bye === bye)) return;
     if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return;
     const okId = msg.id === undefined || typeof msg.id === 'number' || typeof msg.id === 'string';
-    if (!okId) return;
+    if (!okId || (!there && !msg.method.startsWith('storage.'))) return;
     if (acted()) actedAt = Date.now();
     answer(msg.id, msg.method, msg.params && typeof msg.params === 'object' ? msg.params : undefined);
   };
@@ -231,7 +260,8 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       post({ method: 'host.bar', params: { rev, id, ...(value === undefined ? {} : { value }) } });
     },
     dispose() {
-      target.removeEventListener('message', onMessage);
+      over = true;
+      setTimeout(() => target.removeEventListener('message', onMessage), LAST_WORDS);
     },
   };
 }

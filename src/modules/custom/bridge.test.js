@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS } from './bridge';
+import { fileName, pictureType } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
 
@@ -174,11 +175,36 @@ describe('module bridge', () => {
     expect(['/', '/news', '/note/new', '/settings?to=/new', '/%zz', '/a%2f..%2fnew'].map(makesNote)).toEqual(Array(6).fill(false));
   });
 
+  it('hears what a page keeps as its frame is taken away, and nothing else', async () => {
+    const t = setup({ granted: ['notes.read', 'notes.write', 'storage'] });
+    await t.send(req(1, 'host.hello'));
+    const { bye } = t.sent[0].msg.result;
+    expect(bye.length).toBeGreaterThan(20);
+    t.frame.contentWindow = null;
+    t.b.dispose();
+    const last = (n, more, source) => t.send({ ...req(n, 'storage.set', { key: 'a', value: n }), ...more }, source);
+    await last(2, {}, t.win); // Chrome still says who it is from
+    await last(3, { bye }, null); // Firefox and Safari don't
+    expect(t.call.mock.calls.map(([, p]) => p.value)).toEqual([2, 3]);
+    await last(4, {}, null);
+    await last(5, { bye: 'no' }, null);
+    await last(6, { bye }, {}); // another frame
+    await t.send({ ...req(7, 'notes.update', { id: 'x' }), bye }, null);
+    await t.send({ ...req(8, 'ui.navigate', { to: '/settings' }), bye }, null);
+    expect(t.call).toHaveBeenCalledTimes(2);
+    expect(t.ui.navigate).not.toHaveBeenCalled();
+  });
+
   it('sends theme changes and stops listening when disposed', async () => {
     const t = setup();
     t.b.theme({ mode: 'dark' });
     expect(t.sent[0].msg).toEqual({ jsonrpc: '2.0', method: 'host.theme', params: { mode: 'dark' } });
+    vi.useFakeTimers();
     t.b.dispose();
+    t.listener({ source: t.win, data: req(1, 'host.hello') });
+    expect(t.onHello).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5000);
+    vi.useRealTimers();
     expect(t.listener).toBe(null);
   });
 
@@ -374,4 +400,54 @@ it('knows which of a module’s calls are about the open note', () => {
   expect(isAbout('a', 'notes.updateMany', { ids: ['b'] })).toBe(false);
   expect(isAbout('a', 'labels.rename', { from: 'x', to: 'y' })).toBe(true);
   expect(isAbout('a', 'notes.create', { title: 'x' })).toBe(false);
+});
+
+describe('pictures', () => {
+  const PNG = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0])], { type: 'text/html' });
+  const page = new Blob(['<script>alert(1)</script>'], { type: 'image/png' });
+
+  it('knows a picture by its first bytes, whatever the module says it is', async () => {
+    expect(await pictureType(PNG)).toBe('image/png');
+    expect(await pictureType(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])]))).toBe('image/jpeg');
+    expect(await pictureType(new Blob(['RIFF1234WEBPVP8 ']))).toBe('image/webp');
+    expect(await pictureType(new Blob(['GIF89a']))).toBe('image/gif');
+    for (const not of [page, new Blob([]), new Blob(['RIFF1234WAVE']), 'x', null, undefined, { size: 3 }]) expect(await pictureType(not)).toBe(null);
+  });
+
+  it('gives it a plain name with the right ending', () => {
+    expect(fileName('My board', 'image/png')).toBe('My board.png');
+    expect(fileName('../../etc/pass\u0000wd.html', 'image/png')).toBe('etc pass wd.html.png');
+    expect(fileName('holiday.JPG', 'image/webp')).toBe('holiday.webp');
+    for (const none of ['', '...', undefined, 7, '/']) expect(fileName(none, 'image/jpeg')).toBe('picture.jpg');
+    expect(fileName('板'.repeat(200), 'image/png')).toBe(`${'板'.repeat(80)}.png`);
+  });
+
+  it('are saved for the person, right after they pressed something', async () => {
+    let acted = false;
+    const saveFile = vi.fn(async () => true);
+    const t = setup({ ui: { toast: vi.fn(), saveFile }, acted: () => acted });
+    const ask = async (id, params) => (await t.send(req(id, 'ui.saveFile', params)), vi.waitFor(() => t.sent.find((s) => s.msg.id === id).msg));
+    expect((await ask(1, { file: PNG, name: 'Board' })).error.data.code).toBe('no_click');
+    acted = true;
+    expect((await ask(2, { file: PNG, name: 'Board' })).result).toEqual({ saved: true });
+    expect(saveFile.mock.calls[0][0].type).toBe('image/png');
+    expect(saveFile.mock.calls[0][1]).toBe('Board.png');
+    expect((await ask(3, { file: page, name: 'a.png' })).error.code).toBe(-32600);
+    expect((await ask(4, undefined)).error.code).toBe(-32600);
+    expect(saveFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('are added to the person’s files only with the permission', async () => {
+    const upload = vi.fn(async (file) => ({ result: { url: `/uploads/${file.name}` } }));
+    const t = setup({ upload });
+    const ask = async (id, params) => (await t.send(req(id, 'uploads.add', params)), vi.waitFor(() => t.sent.find((s) => s.msg.id === id).msg));
+    expect((await ask(1, { file: PNG })).error.data).toEqual({ code: 'consent_needed', permission: 'uploads' });
+    t.b.granted(['uploads']);
+    expect((await ask(2, { file: PNG, name: 'cat.png' })).result).toEqual({ url: '/uploads/cat.png' });
+    expect(upload.mock.calls[0][0].type).toBe('image/png');
+    expect((await ask(3, { file: page })).error.data.code).toBe('not_a_picture');
+    upload.mockRejectedValueOnce(Object.assign(new Error('Storage quota exceeded'), { status: 413, data: { error: 'x', code: 'quota_full' }, code: 'quota_full' }));
+    expect((await ask(4, { file: PNG })).error).toMatchObject({ message: 'Storage quota exceeded', data: { code: 'quota_full' } });
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
 });

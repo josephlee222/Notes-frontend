@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, uploads, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -19,6 +19,8 @@ let nextId = 1;
 let current = null;
 let shown = {};
 let fitting = null;
+let bye = ''; // the app's word for this frame (see request)
+let leaving = false;
 let given = []; // texts this code block was given that the app hasn't shown back yet, oldest first: { code, at }
 // (The app can make one change of several, so some never come back: don't wait for those longer than this.)
 const COMES_BACK = 10_000;
@@ -44,9 +46,14 @@ export function request(method, params = {}, timeout = 30_000) {
       reject(new NotesError('The app did not answer in time', 'timeout'));
     }, timeout);
     pending.set(id, { resolve, reject, timer });
-    post({ id, method, params });
+    post({ id, method, params, ...(leaving && { bye }) });
   });
 }
+
+// What is kept with `storage` on pagehide arrives, also when the person went to another page of the app and this one is taken
+// away: `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer.)
+window.addEventListener('pagehide', () => (leaving = true));
+window.addEventListener('pageshow', () => (leaving = false));
 
 window.addEventListener('message', (e) => {
   if (e.source !== host) return; // only the app may talk to the module
@@ -170,6 +177,7 @@ export async function connect() {
   const hello = await request('host.hello', {}, 15_000);
   if (hello.theme) applyTheme(hello.theme);
   shown = hello.context || {};
+  bye = hello.bye;
   if (hello.bar) {
     if (!bar.here) {
       document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
@@ -245,17 +253,36 @@ export const notes = {
 /**
  * Small JSON values your module keeps on the server for this person, the same on all their devices: up to 1 MB in
  * all. Only your module sees them. Needs the "storage" permission. The last write wins, so give things that change
- * on their own a key of their own. Rejects with code "storage_full" when a value doesn't fit.
+ * on their own a key of their own, or say with `updatedAt` what you are writing over. Rejects with code "storage_full" when
+ * a value doesn't fit.
  */
 export const storage = {
   /** (key, fallback = null) -> the value, or the fallback when nothing is kept under this key. */
   get: (key, fallback = null) => request('storage.get', { key }).then((r) => (r.updated_at ? r.value : fallback)),
-  /** (key, value) -> { updated_at, used, limit } (bytes). */
-  set: (key, value) => request('storage.set', { key, value }),
+  /** (key) -> { value, updated_at }: also when it was kept. Both are null when nothing is. */
+  entry: (key) => request('storage.get', { key }),
+  /**
+   * (key, value, { updatedAt? }) -> { updated_at, used, limit } (bytes). With updatedAt, the updated_at of what you read (null
+   * for nothing), it isn't written over what another device kept there since: that rejects with code "conflict", and
+   * err.data has the value and updated_at of now, to put together with yours and try again.
+   */
+  set: (key, value, { updatedAt } = {}) => request('storage.set', { key, value, ...(updatedAt !== undefined && { updated_at: updatedAt }) }),
   /** (key) -> true if something was deleted. */
   delete: (key) => request('storage.delete', { key }).then((r) => r.deleted),
   /** (prefix = '') -> { items: [{ key, size, updated_at }], used, limit } */
   list: (prefix = '') => request('storage.list', { prefix }),
+};
+
+/** Pictures for the person's files. Needs the "uploads" permission. */
+export const uploads = {
+  /**
+   * (file, { name? }) -> { id, url, width, height, size, mime_type }. A PNG, JPEG, WebP or GIF picture, as a Blob or what a file
+   * field gave you. It becomes one of the person's files, like the pictures in their notes, and counts towards their storage;
+   * a big photo is made smaller first, unless they turned that off. Keep the url with `storage` or put it in a note: a file
+   * that nothing uses is deleted after a while. With ?w=320 or ?w=960 the url gives a small copy. Rejects with code
+   * "not_a_picture", "quota_full" (no room left in the person's storage), or "unknown_method" where the app is older.
+   */
+  add: (file, { name = file?.name } = {}) => request('uploads.add', { file, name }, 180_000),
 };
 
 export const labels = {
@@ -439,6 +466,9 @@ export const ui = {
   openNote: (id) => request('ui.openNote', { id }),
   /** Go to a page of the app, like /settings. */
   navigate: (to) => request('ui.navigate', { to }),
+  /** (blob, name) -> { saved }. Hand the person a PNG, JPEG or WebP picture that your page made: it is saved to their device, or on
+   *  a phone they choose where it goes (saved is false when they chose nothing). Only right after a click or a key press. */
+  saveFile: (file, name) => request('ui.saveFile', { file, name }, 600_000),
   /** Close this side panel, or finish this note menu action. */
   close: () => request('ui.close'),
 };

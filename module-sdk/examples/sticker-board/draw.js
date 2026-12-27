@@ -1,0 +1,193 @@
+// Drawing by hand: the pens, and the line under the finger. A line is drawn on a canvas over the board while it grows, which stays quick
+// however long it gets; let go, it becomes a few smooth curves (strokes.js) in a thing on the board.
+import { penColour, PENS } from './colours.js';
+import { el, iconButton } from './dom.js';
+import { t } from './i18n.js';
+import { strokesAt } from './kinds.js';
+import { doodleOf, strokesOf, write } from './strokes.js';
+
+const WIDTHS = { pen: [3, 6, 12], marker: [12, 20, 34] };
+/** A drawing with more lines than this goes on as another one. */
+const MOST = 250;
+
+/**
+ * canvas: the board on the screen; board(): the open one. id(): a name for a new thing. onEnd(id): someone is done; id: what they drew, or null.
+ */
+export function createDrawing({ canvas, board, newId, ink, onEnd }) {
+  const wet = el('canvas', { class: 'wet', 'aria-hidden': 'true' });
+  const ctx = wet.getContext('2d');
+  let on = false;
+  let mine = null; // the id of the drawing that lines are added to
+  let tool = 'pen';
+  let colour = 'ink';
+  let width = { pen: 1, marker: 1 };
+  let points = [];
+  let gone = null; // what the eraser took so far: id -> the drawing without it
+
+  // ---- Its bar ----
+
+  const pick = (name, label, props) => iconButton(name, label, () => set({ tool: props.value }), { 'data-tool': props.value });
+  const tools = [pick('pen', t('Pen'), { value: 'pen' }), pick('marker', t('Marker'), { value: 'marker' }), pick('eraser', t('Eraser'), { value: 'eraser' })];
+  const colours = PENS.map((p) => el('button', { type: 'button', class: 'dot', 'aria-label': t(p.name), title: t(p.name), 'data-colour': p.id, style: { '--dot': p.colour === 'ink' ? 'var(--ink)' : p.colour }, onclick: () => set({ colour: p.id }) }));
+  const names = [t('Thin'), t('Medium'), t('Thick')];
+  const widths = names.map((label, i) => el('button', { type: 'button', class: 'round width', 'aria-label': label, title: label, onclick: () => set({ width: i }) }, el('span', { style: { '--thick': `${[4, 8, 14][i]}px` } })));
+  const node = el('div', { class: 'float pens', role: 'group', 'aria-label': t('Drawing'), hidden: true }, el('div', { class: 'row colours' }, colours), el('div', { class: 'row' }, tools, el('span', { class: 'line' }), widths, el('button', { type: 'button', class: 'text primary', onclick: () => drawing.stop() }, t('Done'))));
+
+  function set(next) {
+    if (next.tool) tool = next.tool;
+    if (next.colour) {
+      colour = next.colour;
+      if (tool === 'eraser') tool = 'pen';
+    }
+    if (next.width != null && tool !== 'eraser') width = { ...width, [tool]: next.width };
+    for (const b of tools) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+    for (const b of colours) b.setAttribute('aria-pressed', String(b.dataset.colour === colour && tool !== 'eraser'));
+    widths.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(tool !== 'eraser' && i === width[tool]));
+      b.disabled = tool === 'eraser';
+    });
+    canvas.node.dataset.tool = on ? tool : '';
+  }
+
+  // ---- The line under the finger ----
+
+  const zoom = () => canvas.view.zoom;
+  /** Drawn from near, a line is thin on the board: it looks the same under the finger however close the board is. */
+  const wide = () => Math.max(0.5, Math.round((WIDTHS[tool][width[tool]] / Math.max(0.25, zoom())) * 10) / 10);
+
+  function clear() {
+    const { width: w, height: h } = canvas.screen;
+    const sharp = Math.min(3, devicePixelRatio || 1);
+    if (wet.width !== Math.round(w * sharp) || wet.height !== Math.round(h * sharp)) Object.assign(wet, { width: Math.round(w * sharp), height: Math.round(h * sharp) });
+    ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+  }
+  function begin(p) {
+    points = [p];
+    if (tool === 'eraser') {
+      gone = new Map();
+      return rub(p);
+    }
+    clear();
+    // (See-through as one: a marker that goes over its own line doesn't get darker there.)
+    wet.style.opacity = tool === 'marker' ? 0.5 : 1;
+    const c = penColour(colour);
+    ctx.strokeStyle = ctx.fillStyle = c === 'ink' ? ink() : c;
+    ctx.lineWidth = wide() * zoom();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, ctx.lineWidth / 2, 0, 7);
+    ctx.fill();
+  }
+  function go(more) {
+    if (tool === 'eraser') return more.forEach(rub);
+    for (const p of more) {
+      const a = points.at(-1);
+      if (Math.hypot(p.x - a.x, p.y - a.y) < 1.2) continue;
+      // From the middle of the last step to the middle of this one, around the point between them.
+      const b = points.at(-2) || a;
+      ctx.beginPath();
+      ctx.moveTo((b.x + a.x) / 2, (b.y + a.y) / 2);
+      ctx.quadraticCurveTo(a.x, a.y, (a.x + p.x) / 2, (a.y + p.y) / 2);
+      ctx.stroke();
+      points.push(p);
+    }
+  }
+  function end() {
+    if (tool === 'eraser') return rubbed();
+    if (!points.length) return;
+    const line = write(points.map(canvas.toBoard), 0.7 / zoom());
+    points = [];
+    const was = mine && board().get(mine);
+    const item = was && was.strokes.length < MOST ? was : null;
+    if (!item) mine = newId();
+    const next = doodleOf([...(item ? strokesOf(item, outOf(item)) : []), [tool, colour, wide(), line]]);
+    if (next) board().change({ [mine]: { kind: 'doodle', z: item ? item.z : board().top + 1, ...(item?.edge && { edge: true }), ...next } }, { quick: true });
+    clear();
+  }
+
+  // ---- The eraser takes whole lines, of any drawing ----
+
+  function rub(p) {
+    for (const [id, was] of board().items.toReversed()) {
+      if (was.kind !== 'doodle') continue;
+      const item = gone.has(id) ? gone.get(id) : was;
+      if (!item) continue;
+      const hit = strokesAt(item, canvas.within(item, p), 9 / zoom() / item.size);
+      if (!hit.length) continue;
+      const next = without(item, hit);
+      gone.set(id, next);
+      canvas.preview(id, next);
+    }
+  }
+  function rubbed() {
+    const all = Object.fromEntries(gone);
+    gone = null;
+    if (Object.keys(all).length) board().change(all, { quick: true });
+  }
+
+  const drawing = {
+    node,
+    wet,
+    get on() {
+      return on;
+    },
+    /** Start to draw, or go on with this drawing. */
+    start(id = null) {
+      const item = id && board().get(id);
+      // (A drawing that was turned or mirrored becomes one that lies straight, looking the same.)
+      if (item && (item.turn || item.flip || item.size !== 1)) board().change({ [id]: straight(item) }, { quick: true });
+      mine = item ? id : null;
+      on = true;
+      node.hidden = false;
+      set({});
+      clear();
+    },
+    stop() {
+      if (!on) return;
+      on = false;
+      node.hidden = true;
+      canvas.node.dataset.tool = '';
+      clear();
+      const id = mine && board().get(mine) ? mine : null;
+      mine = null;
+      onEnd(id);
+    },
+    /** The next line begins another drawing (the board was changed under it). */
+    forget: () => (mine = null),
+    pen: {
+      begin,
+      go,
+      end,
+      cancel() {
+        points = [];
+        if (gone) for (const id of gone.keys()) canvas.preview(id, board().get(id));
+        gone = null;
+        clear();
+      },
+    },
+  };
+  return drawing;
+}
+
+const RAD = Math.PI / 180;
+/** From a drawing's own middle to the board. */
+export const outOf = (item) => (p) => {
+  const x = p.x * item.size * (item.flip ? -1 : 1);
+  const y = p.y * item.size;
+  const [cos, sin] = [Math.cos(item.turn * RAD), Math.sin(item.turn * RAD)];
+  return { x: item.x + x * cos - y * sin, y: item.y + x * sin + y * cos };
+};
+/** The same drawing, not turned, mirrored or made bigger. */
+export function straight(item) {
+  const next = doodleOf(strokesOf(item, outOf(item)));
+  return { kind: 'doodle', z: item.z, ...(item.edge && { edge: true }), ...next };
+}
+/** A drawing without some of its lines, all others where they are; null when none is left. */
+export function without(item, gone) {
+  const rest = item.strokes.filter((_, i) => !gone.includes(i));
+  const next = doodleOf(rest);
+  if (!next) return null;
+  const middle = outOf(item)(next);
+  return { ...item, x: middle.x, y: middle.y, w: next.w, h: next.h, strokes: next.strokes };
+}

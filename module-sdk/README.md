@@ -123,7 +123,8 @@ Most of these fail without a word on the page; the browser's console says more.
 | Scripts, styles and fonts from another website (a CDN) | Put a copy in the folder. A build tool must write relative addresses (Vite: `base: './'`) |
 | `alert()`, `confirm()`, `prompt()`, `print()` | `ui.toast()`, or a `<dialog>` in your page |
 | `ui.openNote()` and `ui.navigate()` without a press | They work shortly after the person clicked or pressed a key, in a code block or a side panel only when that was in your module; else they fail with `no_click`. Menu actions may always use them |
-| Links to websites, `window.open()`, downloads | Nothing opens or saves a file from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
+| Links to websites, `window.open()` | Nothing opens from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
+| Downloads | [`ui.saveFile()`](#pictures) hands the person a picture that your page made. Other files can't be saved from here |
 | Sending a form (`<form action>`) | Take the `submit` event, call `preventDefault()` and do the work in your script |
 | Cookies, `localStorage`, IndexedDB, service workers | [`storage`](#storage), which is on the server |
 | `fetch()` and pictures from hosts that aren't in `network` | List the host; people are asked about it |
@@ -163,7 +164,7 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
-- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `events`, `webhooks`. Ask only for what
+- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `events`, `webhooks`. Ask only for what
   you use: people see each one in plain words. A new version that asks for more is asked about again.
 - `network`: up to 10 https origins (`https://api.example.com`, no path) your pages may connect to and load pictures
   from. People are asked about each host, and again when a new version adds one.
@@ -225,7 +226,7 @@ Panels and actions aren't offered on locked notes.
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, uploads, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -246,6 +247,8 @@ await block.update(newCode); // a code block, while context().editable
 block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
+const { url } = await uploads.add(file); // a picture, as one of the person's files
+await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
@@ -354,6 +357,7 @@ counts as one of the 30 changes a minute.
 | `notes.list` | 20 notes unless you ask for more, 200 at most; go on with `offset` |
 | `notes.updateMany` | 200 notes |
 | `storage` | 1 MB and 1,000 keys for each person; keys up to 128 characters |
+| `uploads.add` | 30 a minute and 1,000 a day for each person; a picture up to 25 MB, as in a note |
 | A code block | 100,000 characters |
 | `ui.toast` | 200 characters |
 | Waiting | A call that has no answer after 30 seconds fails with `timeout` |
@@ -366,13 +370,15 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote`, `ui.navigate` or `ui.reveal` without a click or a key press just before |
-| `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal` or `ui.saveFile` without a click or a key press just before |
+| `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
 | `reminders_off` | The person has Reminders off |
 | `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
+| `not_a_picture` | `uploads.add` got something else than a PNG, JPEG, WebP or GIF picture |
+| `quota_full` | There is no room left for the person's files |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method`, `-32601` | This version of Notes doesn't know the call |
 | `no_bar` | Only a page has the app bar |
@@ -394,9 +400,40 @@ With the `storage` permission a module keeps small JSON values on the server, by
 each person, keys up to 128 characters. They are the same on all the person's devices, and no other module or person
 sees them. The last write wins, so keep things that change on their own under keys of their own.
 
+Two devices may have your page open at once. To write over nothing that you haven't seen, say what you read:
+
+```js
+let { value, updated_at } = await storage.entry('board'); // both null when nothing is kept
+value = change(value);
+try {
+  ({ updated_at } = await storage.set('board', value, { updatedAt: updated_at }));
+} catch (e) {
+  if (e.code !== 'conflict') throw e;
+  ({ value, updated_at } = e.data); // what another device kept there meanwhile: put yours together with it and try again
+}
+```
+
+What you `set` in a `pagehide` listener still arrives, also when the person goes to another page of the app and your frame is
+taken away. You won't hear the answer.
+
 They stay while the module is off, and are deleted when the person deletes them (**Settings › Features**) or an admin
 removes the module. So start from defaults when a key is missing. The app's **Export notes** has only notes; what modules
 keep is in the server's own export (`GET /api/export`, as `modules/<id>.json`) and in its backups.
+
+## Pictures
+
+With the `uploads` permission, `uploads.add(file)` makes a picture one of the person's files, like the ones in their notes: it
+counts towards their storage and is listed in **Settings › Storage**, which names your module. It gives `{ id, url, width, height,
+size, mime_type }`. Big photos are made smaller on the way, unless the person switched that off. Show the picture with its `url`,
+or a small copy of it with `?w=320` or `?w=960` added; with `crossorigin="anonymous"` on the `<img>` you can also draw it on a
+canvas.
+
+Keep the `url` in your `storage`, or put it in a note. A file that nothing uses any more is deleted after a while, so there is
+nothing to clean up: just let go of the `url`.
+
+`ui.saveFile(blob, name)` goes the other way: it hands the person a PNG, JPEG or WebP picture that your page made. A computer
+saves it with the downloads, a phone asks where it should go; `{ saved: false }` means that they changed their mind. It needs no
+permission, but a click or a key press just before.
 
 ## Hearing about changes
 
@@ -655,3 +692,44 @@ the number of days.
 | `words.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
 
 A new animal is one more entry in `VISITORS`, a new language one more list in `texts.js`.
+
+## Example: Sticker board
+
+`examples/sticker-board` is a board without edges for stickers, drawings, photos and a few words. Things are moved, turned and
+made bigger with one finger, two, a mouse or the keys, and stick with a small bounce. There are 95 stickers in six sets, every
+emoji, twelve papers, and as many boards as one likes. The whole board can be saved as a picture.
+
+It is the example for the permission `uploads`, for `ui.saveFile`, and for a page that two devices change at the same moment.
+
+A thing on the board is a few numbers and what it is: `{ kind, x, y, turn, size, z, … }`. `kinds.js` says for each kind how big
+it is and what it consists of (its parts: a picture, a shape, a line of words). From the same parts `parts.js` makes elements for
+the board and paints a canvas for the picture, so both always look the same. A new kind of thing is one more entry there.
+
+What is kept with `storage`: the list of boards in `boards`, each board in `b:<id>`, and in `view` which one was open. Each thing
+says when it was changed last. `store.js` writes a board only over what it has seen (`updatedAt`); when another device was
+faster, it puts the two together, thing by thing, and tries again. What was taken away is remembered for three months, so that a
+device that slept doesn't bring it back. `store.test.js` lets three devices do anything at random and checks that they end up
+the same.
+
+A drawing is kept as smooth curves in few letters (`strokes.js`): a line of the hand becomes a few Bézier curves, and those are
+packed as text. A photo is on the board at once and is uploaded meanwhile; until then it isn't sent to other devices.
+
+| File | What it does |
+| --- | --- |
+| `app.js` | Starts, reads, says what is wrong; the boards and the app bar |
+| `page.js` | The open board and everything around it. The parts below don't know each other; they meet here |
+| `store.js` | A list of things that several devices change, kept under one key |
+| `board.js` | The things of the open board in their order, every change to them, and undoing it |
+| `geometry.js` | Places on the board and on the screen, turning, and finding a free place for something new |
+| `canvas.js`, `selection.js` | The board on the screen: moving over it, coming closer, what is under a finger; the outline and the buttons of a thing |
+| `gestures.js`, `carry.js` | What fingers, the mouse and the wheel do, on the board and out of the tray |
+| `kinds.js`, `parts.js`, `art.js` | What a thing looks like, on the page and in a picture; the white edge of stickers |
+| `packs/` | The stickers. Its `README.md` says how to draw one |
+| `draw.js`, `strokes.js` | Drawing by hand, and lines as curves |
+| `photos.js`, `shrink.js`, `picture.js` | Adding photos, and saving the board as a picture |
+| `tray.js`, `papers-panel.js`, `panel.js`, `wordsform.js`, `dialog.js`, `snack.js` | The panels, the dialogs and the message at the bottom |
+| `papers.js`, `colours.js`, `emoji.js`, `writing.js` | The papers, by day and by night; colours; emoji; lines of words |
+| `i18n.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+
+A new set of stickers is a file in `packs/`, a new paper one more entry in `PAPERS`. The handwriting is
+[Mali](https://fonts.google.com/specimen/Mali), under the SIL Open Font License (`fonts/OFL.txt`).

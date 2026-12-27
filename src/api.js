@@ -225,6 +225,12 @@ export const Api = {
   deleteModuleData: (id) => api(`/api/modules/${encodeURIComponent(id)}/data`, { method: 'DELETE' }),
   moduleCall: (id, method, params) =>
     api(`/api/ext/${encodeURIComponent(id)}/rpc`, { method: 'POST', body: { method, params }, retry: false }),
+  // A picture that a module adds to the person's files -> { result: { id, url, width, height, size, mime_type } }.
+  moduleUpload: (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api(`/api/ext/${encodeURIComponent(id)}/uploads`, { method: 'POST', form, retry: false });
+  },
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.

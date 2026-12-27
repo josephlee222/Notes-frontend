@@ -69,6 +69,29 @@ it('asks the app to scroll, whatever it answers', async () => {
   expect(await done).toBe(undefined);
 });
 
+it('says what a value is written over, and gives it back with its time', async () => {
+  sdk.storage.set('a', 1);
+  sdk.storage.set('a', 2, { updatedAt: 't1' });
+  sdk.storage.set('a', 3, { updatedAt: null });
+  expect(sent.map((m) => m.params)).toEqual([{ key: 'a', value: 1 }, { key: 'a', value: 2, updated_at: 't1' }, { key: 'a', value: 3, updated_at: null }]);
+  const entry = sdk.storage.entry('a');
+  tell({ id: sent.at(-1).id, result: { value: 5, updated_at: 't2' } });
+  expect(await entry).toEqual({ value: 5, updated_at: 't2' });
+});
+
+it('says who it is as the page goes, while browsers no longer do', async () => {
+  vi.stubGlobal('document', { documentElement: { style: {}, dataset: {} }, addEventListener: () => {} });
+  const ready = sdk.connect();
+  tell({ id: sent[0].id, result: { bye: 'word', slot: { type: 'page' } } });
+  await ready;
+  sdk.storage.set('a', 1);
+  does.pagehide();
+  sdk.storage.set('a', 2);
+  does.pageshow();
+  sdk.storage.set('a', 3);
+  expect(sent.slice(1).map((m) => m.bye)).toEqual([undefined, 'word', undefined]);
+});
+
 describe('the app bar', () => {
   const page = { scrollTop: 0 };
   let scrolls;

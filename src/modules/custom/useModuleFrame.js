@@ -7,7 +7,9 @@ import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useMotionNav } from '../../motion';
 import { watchNotes } from '../../noteEvents';
+import { savePicture } from '../../saveFile';
 import { scheduleSync } from '../../sync';
+import { shrinkPhoto } from '../../uploads/shrink';
 import { useLatest } from '../../useLatest';
 import { connectModule, isWrite, themeTokens } from './bridge';
 
@@ -53,6 +55,11 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
 
   useEffect(() => {
     const now = latest.current;
+    // An admin removed the module while it was open here: the app follows, as when it was turned off (api.js).
+    const removed = (e) => {
+      if (e.code === 'no_module') window.dispatchEvent(new Event(MODULES_STALE));
+      throw e;
+    };
     const el = frame.current;
     let bar = null;
     let page = 0; // goes up when another page says hello in the same frame: a module may reload itself, or have several
@@ -81,11 +88,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       features: (now.user?.modules || []).filter((m) => m.enabled && !m.custom).map((m) => m.id),
       call: async (method, params) => {
         await latest.current.before?.(method, params);
-        const answer = await Api.moduleCall(id, method, params).catch((e) => {
-          // An admin removed the module while it was open here: the app follows, as when it was turned off (api.js).
-          if (e.code === 'no_module') window.dispatchEvent(new Event(MODULES_STALE));
-          throw e;
-        });
+        const answer = await Api.moduleCall(id, method, params).catch(removed);
         if (isWrite(method)) {
           // The change is on the server: bring it to this device's notes too.
           if (latest.current.after) latest.current.after(method, params, answer?.result);
@@ -93,10 +96,13 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         }
         return answer;
       },
+      // (A big photo is made smaller first, as in a note.)
+      upload: async (file) => Api.moduleUpload(id, await shrinkPhoto(file)).catch(removed),
       ui: {
         toast: (m) => latest.current.toast(m),
         openNote: (noteId) => (latest.current.ui?.openNote || ((n) => latest.current.motionNav.openNote(n, { search: window.location.search })))(noteId),
         navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
+        saveFile: savePicture,
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
