@@ -126,9 +126,10 @@ function filterItems() {
   const on = Object.values(state.lists).flat().map((id) => state.cards.get(id));
   const count = (date) => on.filter((c) => c && matches(c, state.board, { date })).length;
   const all = labelsOnBoard();
-  // (A menu in the app bar shows 300 items. Those that are on come first then, and the ones most cards have.)
+  // (A menu in the app bar shows 300 items. Those that are on are there then, and the ones most cards have.)
   const { labels: picked } = state.filter;
-  const labels = all.length > MANY ? [...all].sort((a, b) => picked.has(b.key) - picked.has(a.key) || b.count - a.count).slice(0, MANY) : all;
+  const first = new Set([...all].sort((a, b) => picked.has(b.key) - picked.has(a.key) || b.count - a.count).slice(0, MANY));
+  const labels = all.filter((l) => first.has(l)); // (in the order they were in: the one that was pressed stays where it is)
   return [
     { heading: t('Date') },
     ...Object.entries(dates()).map(([k, label]) => ({ label, checked: state.filter.date === k, hint: String(count(k)), stay: true, onPick: () => setDate(k) })),

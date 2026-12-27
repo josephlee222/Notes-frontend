@@ -173,10 +173,13 @@ export async function connect() {
   if (hello.bar) {
     if (!bar.here) {
       document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
-      for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => (usedAt = Date.now()), true);
+      for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, used, true);
     }
     document.documentElement.dataset.appBar = '';
-    barLook = null; // (the app starts afresh when a page says hello)
+    // (The app starts afresh when a page says hello.)
+    barLook = null;
+    barHeard = [];
+    barSeen = 0;
     if (barGiven) sendBar();
   }
   const type = hello.slot?.type;
@@ -267,15 +270,25 @@ export const labels = {
 let barGiven = null; // what bar.set() was given last
 let barLook = null; // what the app was told of it
 let barRev = 0;
-let barHeard = 0; // the number of the last text that came from the search
-let barSeen = 0; // the same, of the one that barGiven was made with
+let barHeard = []; // the last texts that came from the search, { text, n }
+let barSeen = 0; // the number of the last one that bar.set() gave back
 const barRuns = new Map(); // rev -> what each part of the bar does, by its name. The last few: a press may still be on its way.
 const covers = []; // what lies over the page, { look, onPress }, the one on top last
 let usedAt = 0; // when the page was pressed or typed in last: the app can't see that, and its back button needs it
+let wentBack = false; // the back button was pressed, and the page not used since
+
+function used({ type, pointerType, key }) {
+  // (What browsers count: a finger that goes down may only scroll.)
+  if (key === 'Escape' || (type === 'pointerdown' && pointerType !== 'mouse')) return;
+  usedAt = Date.now();
+  if (!wentBack) return;
+  wentBack = false;
+  sendBar(true);
+}
 
 const isScrolled = () => (barGiven.scroller || document.scrollingElement).scrollTop > 4;
 
-function sendBar() {
+function sendBar(anyway) {
   const { title, subtitle, depth, back, menu, menuLabel, search, actions, progress } = barGiven;
   const runs = new Map([['back', back], ['search', search?.onInput]]);
   const items = (list, name) =>
@@ -298,7 +311,7 @@ function sendBar() {
     scrolled: isScrolled(),
     ...(covers.length && { cover: covers.some((c) => c.look === 'dim') ? 'dim' : 'clear', covers: covers.length }),
   };
-  if (JSON.stringify(look) !== JSON.stringify(barLook)) {
+  if (anyway || JSON.stringify(look) !== JSON.stringify(barLook)) {
     barLook = look;
     barRuns.delete(++barRev - 20);
     request('bar.set', { rev: barRev, usedAt, ...look }).catch((e) => console.warn(e.message));
@@ -307,11 +320,12 @@ function sendBar() {
 }
 
 function pressed({ rev, id, value }) {
+  if (id === 'back') wentBack = true;
   // What lies over the page goes first, also for the back button.
   if (id === 'cover' || (id === 'back' && covers.length)) return covers.at(-1)?.onPress?.();
   // (What a menu or a button does is what it did when it was pressed. The way back is from where the page is now.)
   const run = barRuns.get(id.includes('/') ? rev : barRev)?.get(id);
-  if (id === 'search') barHeard = value.n;
+  if (id === 'search') barHeard = [...barHeard.slice(-99), value];
   return run?.(value?.text);
 }
 
@@ -332,7 +346,8 @@ export const bar = {
    *               the back button of a phone or a browser does the same: back() must go one page back, or ask first (cover).
    *   menu        items of a menu that opens from the title; menuLabel: its name for screen readers.
    *   search      { value, placeholder, onInput(text) }: a search field. value is what is typed there now: keep what onInput
-   *               gives you, and give it back. The field keeps what is typed until you do.
+   *               gives you, and give it back. The field keeps what is typed until you do, also when you call bar.set()
+   *               with the value from before. Another value than those, like '', takes its place.
    *   actions     buttons, the most important first (at most 6; what has no room goes into a menu):
    *               { id, icon, label, onPress, menu?, badge?, on?, disabled?, stay? }. icon is the outline of a 24 x 24 icon, the
    *               `d` of an SVG path; badge a number or a few letters on it; on: it is switched on. Afterwards the
@@ -347,8 +362,12 @@ export const bar = {
    */
   set: (what) => {
     if (!bar.here) return;
+    // Which of the texts from the search is this the answer to? With the one from before, the page is still waiting for
+    // something, and with one that never came from there it has the last word.
+    const value = what.search?.value || '';
+    const heard = barHeard.findLast((h) => h.text === value) || (value !== (barGiven?.search?.value || '') && barHeard.at(-1));
+    if (heard) barSeen = Math.max(barSeen, heard.n);
     barGiven = what;
-    barSeen = barHeard;
     sendBar();
   },
   /** Put the cursor in the search (for a key like "/" in your page). */

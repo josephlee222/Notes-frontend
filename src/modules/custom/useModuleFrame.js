@@ -42,6 +42,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const { user } = useAuth();
   const frame = useRef(null);
   const bridge = useRef(null);
+  const onLoad = useRef(null);
   // 'loading' -> 'ready' (hello, or loaded without the SDK) | 'failed'
   const [phase, setPhase] = useState('loading');
   const [loaded, setLoaded] = useState(false);
@@ -55,6 +56,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     const el = frame.current;
     let bar = null;
     let page = 0; // goes up when another page says hello in the same frame: a module may reload itself, or have several
+    let pageBefore = 0; // the same, when the frame loaded last
     let finds = 0; // goes up when the module asks for the search
     // (While Firefox handles a key press it doesn't move the focus into a frame: then right after it.)
     const focus = () => {
@@ -64,6 +66,10 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     const showBar = (what) => {
       bar = what;
       latest.current.ui.bar({ ...what, page, find: finds, press: (n, value) => b.press(what.rev, n, value), focus });
+    };
+    const noBar = () => {
+      finds = 0;
+      if (bar) latest.current.ui.bar((bar = null));
     };
     const b = connectModule({
       frame: el,
@@ -103,11 +109,17 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       },
       onHello: () => {
         page++;
-        if (bar) latest.current.ui.bar((bar = null));
+        noBar();
         setPhase('ready');
       },
     });
     bridge.current = b;
+    // Another page in the frame that has no SDK: what the one before had in the bar means nothing there.
+    onLoad.current = () =>
+      setTimeout(() => {
+        if (page === pageBefore && bridge.current === b) noBar();
+        pageBefore = page;
+      }, HELLO_WAIT);
     return () => {
       b.dispose();
       bridge.current = null;
@@ -162,7 +174,10 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       sandbox: 'allow-scripts allow-forms',
       allow: '',
       referrerPolicy: 'no-referrer',
-      onLoad: () => setLoaded(true),
+      onLoad: () => {
+        setLoaded(true);
+        onLoad.current?.();
+      },
       'data-testid': 'module-frame',
       'data-slot': slot.type,
       'data-ready': phase === 'ready' ? '1' : '0',

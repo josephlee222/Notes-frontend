@@ -53,11 +53,12 @@ const menu = (items) => (items == null ? undefined : list(items, 'a menu', MAX_I
 const action = (a) => {
   if (!a || typeof a !== 'object') no('an action must be an object');
   return {
-    id: text(a.id, 'the id of an action', 60),
+    // (As it is, or a press would come back with another one.)
+    id: typeof a.id === 'string' && a.id && a.id.length <= 200 ? a.id : no('the id of an action must be a text, of at most 200 characters'),
     icon: icon(a.icon, 'the icon of an action'),
     label: text(a.label, 'the label of an action'),
     menu: menu(a.menu),
-    badge: maybe(a.badge || '', 'a badge', 4),
+    badge: a.badge > 999 ? '999+' : maybe(a.badge || '', 'a badge', 4),
     on: a.on == null ? undefined : !!a.on,
     disabled: !!a.disabled,
     stay: !!a.stay,

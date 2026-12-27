@@ -10,7 +10,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import TopBar from '../../components/TopBar';
 import { atEnd } from '../../components/edges';
 import { useShell } from '../../components/shell';
-import { modalOpen, useBackToClose } from '../../backstack';
+import { modalOpen } from '../../backstack';
 import { aside, t } from '../../i18n';
 import { isComposing, isEnter, isEscape } from '../../keys';
 import { DUR, EASE, transition } from '../../motion';
@@ -25,6 +25,7 @@ import { useBackSteps } from './useBackSteps';
 // shows the module's name like any other page.
 
 const NO_ANSWER = 1500; // ms: a module that did nothing by then when it was told to go back or to close something never will
+const LIST = 'module-bar-list';
 const NOTHING = { depth: 0, actions: [], covers: 0 };
 
 const enter = (slide) => `${DUR.medium1}ms ${EASE.emphasizedDecelerate} backwards vt-fade-in${slide ? `, ${DUR.medium1}ms ${EASE.emphasizedDecelerate} backwards ${slide}` : ''}`;
@@ -38,8 +39,9 @@ const Icon = ({ path, ...rest }) => (
   </SvgIcon>
 );
 
-/** The title, in the place of the one TopBar draws: with a menu, or a line under it. */
-function Face({ bar, name, menuOpen, onMenu, inset }) {
+/** The title, in the place of the one TopBar draws: with a menu, or a line under it. (hidden: with a line under it, it is
+ *  higher than the search that lies over it) */
+function Face({ bar, name, menuOpen, onMenu, inset, hidden }) {
   const { title = name, subtitle, menu, menuLabel, depth } = bar;
   // Deeper into the module it comes from the right, and on the way back from the left. Another title at the same depth fades
   // in, in the same button: its menu may be open.
@@ -53,7 +55,7 @@ function Face({ bar, name, menuOpen, onMenu, inset }) {
     </Box>
   );
   return (
-    <Box key={at.page} sx={{ flex: '1 1 160px', minWidth: 0, ml: inset, animation: at.move, ...still }}>
+    <Box key={at.page} sx={{ flex: '1 1 160px', minWidth: 0, ml: inset, animation: at.move, opacity: hidden ? 0 : 1, transition: transition('opacity', DUR.short3, EASE.linear), ...still }}>
       {menu ? (
         <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ ...text, display: 'flex' }}>
           <ButtonBase
@@ -120,16 +122,23 @@ function Action({ action, open, onPress }) {
 /** What is in a menu. onPick(which one) */
 const menuItems = (items, onPick) => {
   const inset = items.some((i) => i.icon || i.checked != null); // (the words of all start at one line)
+  // (By what they are, not by their place: the one that has the focus keeps it when another comes in above it.)
+  const times = {};
+  const keyOf = ({ heading, label }) => {
+    const is = heading ? `# ${heading}` : label;
+    times[is] = (times[is] || 0) + 1;
+    return `${is} ${times[is]}`;
+  };
   return items.map((i, n) =>
     i.divider ? (
-      <Divider key={n} component="li" />
+      <Divider key={keyOf(i)} component="li" />
     ) : i.heading ? (
-      <ListSubheader key={n} role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent', position: 'static' }}>
+      <ListSubheader key={keyOf(i)} role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent', position: 'static' }}>
         {i.heading}
       </ListSubheader>
     ) : (
       <MenuItem
-        key={n}
+        key={keyOf(i)}
         role={i.checked == null ? 'menuitem' : 'menuitemcheckbox'}
         aria-checked={i.checked}
         disabled={i.disabled}
@@ -270,39 +279,39 @@ export default function ModuleBar({ name, bar, onLeave }) {
     setOpened(false);
     toModule();
   };
-  useBackToClose(searching, closeSearch);
 
   const [shown, more] = shareOut(actions, wide ? 5 : (roomy ? 4 : 3) - (search ? 1 : 0));
   const searchBox = search && <Search search={search} value={text} type={type} inputRef={field} wide={wide} open={searching} covered={!!cover} buttons={shown.length + (more.length ? 1 : 0)} onOpen={() => setOpened(!wide)} onClose={closeSearch} onEnter={toModule} />;
 
-  // { id: 'menu', 'more' or 'action/<id>', el: its button, keys: whether it was opened with them }. It stays while the menu
-  // closes.
+  // { id: 'menu', 'more' or 'action/<id>', el: its button, place: where that is, keys: whether it was opened with them, n: the
+  // item that was pressed last, of those that leave it open }. It stays while the menu closes.
   const [at, setAt] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  useResetOn([bar?.page, depth, !menu, shown.map((a) => a.id).join()], () => setMenuOpen(false)); // (its button may be gone)
+  const placeOf = (id) => [bar?.page, depth, id === 'menu' ? !!menu : id === 'more' ? more.length > 0 : shown.some((a) => `action/${a.id}` === id)].join();
   const openMenu = (id, el) => {
-    setAt({ id, el, keys: usedLast() === 'keys' });
+    setAt({ id, el, place: placeOf(id), keys: usedLast() === 'keys' });
     setMenuOpen(true);
   };
-  const [stayed, setStayed] = useState(''); // the button that kept the focus when it was pressed
+  const [stayed, setStayed] = useState(null); // the button that kept the focus when it was pressed: { id, depth }
   const run = (id, stay) => {
     // (First: a dialog that the module opens now takes the focus.)
     const stays = stay && usedLast() === 'keys';
-    setStayed(stays ? id : '');
+    setStayed(stays ? { id, depth } : null);
     if (!stays) toModule();
     bar.press(id);
   };
   const press = (a, el, stay = a.stay) => (a.menu ? openMenu(`action/${a.id}`, el) : run(`action/${a.id}`, stay));
   // It may switch itself off, like Undo with nothing left to undo, and then the keys would be for nothing at all.
   useLayoutEffect(() => {
-    if (!stayed || actions.some((a) => `action/${a.id}` === stayed && !a.disabled)) return;
+    if (!stayed || usedLast() !== 'keys' || (stayed.depth === depth && actions.some((a) => `action/${a.id}` === stayed.id && !a.disabled))) return;
     const on = document.activeElement;
     if (on === document.body || on.matches(':disabled')) bar?.focus();
-  }, [stayed, actions, bar]);
+  }, [stayed, actions, depth, bar]);
   const given = at?.id === 'menu' ? menu : actions.find((a) => `action/${a.id}` === at?.id)?.menu;
   const items = at?.id === 'more' ? more.map((a) => ({ label: a.label, icon: a.icon, hint: a.badge, checked: a.menu ? undefined : a.on, disabled: a.disabled })) : given;
   const pick = (n) => {
     if (items[n].stay) {
+      setAt({ ...at, n });
       bar.press(`${at.id}/${n}`);
       return;
     }
@@ -311,7 +320,24 @@ export default function ModuleBar({ name, bar, onLeave }) {
     if (at.id === 'more') press(more[n], at.el, false);
     else run(`${at.id}/${n}`);
   };
-  if (menuOpen && !items?.length) setMenuOpen(false); // (or it would open by itself once there is something in it again)
+  // It closes when its button is gone or somewhere else, or when there is nothing in it any more.
+  const [dropped, setDropped] = useState(0);
+  if (menuOpen && (!items?.length || at.place !== placeOf(at.id))) {
+    setMenuOpen(false);
+    setDropped(dropped + 1);
+  }
+  const home = useLatest(toModule);
+  useLayoutEffect(() => {
+    if (dropped) home.current();
+  }, [dropped, home]);
+  // The item that was pressed may be gone, or have another name: then the keys are on the one in its place.
+  useLayoutEffect(() => {
+    if (!menuOpen || document.activeElement !== document.body) return;
+    const list = document.getElementById(LIST);
+    let el = list?.children[at.n];
+    while (el && !el.matches('[role^=menuitem]:not(.Mui-disabled)')) el = el.nextElementSibling;
+    (el || list)?.focus();
+  }, [menuOpen, at, bar]);
   const isOpen = (id) => menuOpen && at?.id === id;
 
   // "/" goes to the module's search rather than to the search of all notes, wherever in the app the focus is. (In the
@@ -348,7 +374,8 @@ export default function ModuleBar({ name, bar, onLeave }) {
     toModule();
     return bar.press(id);
   };
-  useBackSteps(depth + (cover ? covers : 0), () => bar.press('back'), bar);
+  // (An open search is a step too, over the page and under what covers it.)
+  useBackSteps(depth + (searching ? 1 : 0) + (cover ? covers : 0), () => (searching && !cover ? closeSearch() : bar.press('back')), bar);
   const [moved, setMoved] = useState(false); // (the first time it is there, the button just is)
   if (depth && !moved) setMoved(true);
 
@@ -356,7 +383,7 @@ export default function ModuleBar({ name, bar, onLeave }) {
     <Box sx={{ display: 'contents', ...TURN, '& .MuiIconButton-edgeStart svg': moved ? { animation: enter(depth ? 'bar-turn' : 'bar-turn-back'), ...still } : undefined }}>
       <TopBar
         title={now.title && now.title !== name ? `${now.title} - ${name}` : name}
-        face={<Face bar={now} name={name} menuOpen={isOpen('menu')} onMenu={(e) => openMenu('menu', e.currentTarget)} inset={depth || !rail ? 1 : 0} />}
+        face={<Face bar={now} name={name} menuOpen={isOpen('menu')} onMenu={(e) => openMenu('menu', e.currentTarget)} inset={depth || !rail ? 1 : 0} hidden={searching} />}
         tinted={now.scrolled}
         inert={!!cover}
         under={searching}
@@ -408,7 +435,7 @@ export default function ModuleBar({ name, bar, onLeave }) {
           {...(at.id === 'menu' ? {} : atEnd)}
           slotProps={{
             paper: { sx: { minWidth: 220, maxWidth: 'min(360px, calc(100vw - 32px))', borderRadius: '16px' } },
-            list: { 'aria-label': at.id === 'menu' ? now.menuLabel || now.title || name : at.id === 'more' ? t('More actions') : actions.find((a) => `action/${a.id}` === at.id)?.label },
+            list: { id: LIST, 'aria-label': at.id === 'menu' ? now.menuLabel || now.title || name : at.id === 'more' ? t('More actions') : actions.find((a) => `action/${a.id}` === at.id)?.label },
           }}
         >
           {menuItems(items || [], pick)}

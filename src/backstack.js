@@ -16,7 +16,8 @@ let seq = 0;
 let last = history.state;
 let page = { state: history.state, href: location.href }; // the page the router shows, under any overlays
 
-const newId = () => `${Date.now().toString(36)}-${++seq}`;
+const LOAD = `${Date.now().toString(36)}-`; // the entries of this page load begin with it
+const newId = () => `${LOAD}${++seq}`;
 
 const entryNow = () => ({ key: history.state?.key, overlay: history.state?.__overlay, path: location.pathname, search: location.search });
 wrote(entryNow());
@@ -32,12 +33,17 @@ for (const m of ['pushState', 'replaceState']) {
   };
 }
 
-// An overlay entry left over from before a reload has nothing to close: treat it as dead.
-if (history.state?.__overlay) dead.set(history.state.__overlay, location.href);
+// An overlay entry left over from before a reload has nothing to close: treat it as dead. There may be more of them under
+// it, so this looks at each one that comes up.
+const lookAt = (id) => id && !id.startsWith(LOAD) && dead.set(id, location.href);
+lookAt(history.state?.__overlay);
+
+/** The id of an entry that nothing is open for, so that the next can have it, or nothing. */
+const spare = () => usableOnTop((id) => dead.get(id) === location.href);
 
 /** Back calls close() from now on, instead of leaving the page. Returns the entry, for closedElsewhere(). */
 export function open(close) {
-  const left = usableOnTop((id) => dead.get(id) === location.href);
+  const left = spare();
   const entry = { id: left || newId(), close, viaBack: false, href: location.href };
   if (left) dead.delete(left);
   else {
@@ -52,14 +58,15 @@ export function open(close) {
 }
 
 // Chrome's Back goes past every entry that a page added without the person having done something since the last Back, and
-// so out of the app. What is done inside a module's frame shows only in userActivation, and that lasts a while: it may be
-// from before that Back, unless the module says when it was.
+// so out of the app. What is done inside a module's frame shows only in userActivation, and that lasts up to 5 seconds: it
+// may be from before that Back, unless the module says when it was.
+const LASTS = 5000;
 let backAt = 0;
 let usedAt = 0;
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => (usedAt = Date.now()), true);
-/** Whether open() can add an entry that Back will stop at. inFrame: when a module's page was used last, as it says. */
-export const canAdd = (inFrame = 0) =>
-  !backAt || usedAt > backAt || ((inFrame > backAt || Date.now() - backAt > 1000) && (navigator.userActivation?.isActive ?? true));
+/** Whether Back will stop at an entry that open() makes now. inFrame: when a module's page was used last, as it says. */
+export const canOpen = (inFrame = 0) =>
+  !backAt || Math.max(usedAt, inFrame) > backAt || !!spare() || (Date.now() - backAt > LASTS && (navigator.userActivation?.isActive ?? true));
 
 /** Replaces the address of the page while an overlay may be open over it (replace: asks the router to). */
 export function renamePage(replace) {
@@ -82,6 +89,7 @@ window.addEventListener('popstate', (e) => {
   last = history.state;
   backAt = Date.now();
   const curId = history.state?.__overlay;
+  lookAt(curId);
   cameTo(entryNow());
   // Overlays opened after this entry close. Those before it stay: the search of the list, while going back from one of
   // the notes opened from it to another.
