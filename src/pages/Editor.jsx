@@ -962,7 +962,7 @@ export default function Editor() {
     setConfirmDelete(false);
   };
   // Until an editor's code arrives (a moment, the first time), the note shows formatted.
-  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>;
+  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false} onWikiLink={openWiki}>{content}</Markdown> : null}</Box>;
   const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
     { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
