@@ -70,7 +70,6 @@ if (typeof window !== 'undefined') {
 }
 function restoreScroll(key) {
   const s = scrolls.get(key);
-  if (!s) return;
   if (s.window != null) window.scrollTo(0, s.window);
   const body = pageBody();
   if (s.page != null && body) body.scrollTop = s.page;
@@ -89,9 +88,10 @@ function startAtTop() {
 export function notifyLocationChanged(pop = false) {
   const from = current.path;
   current = here();
-  if (pop) restoreScroll(current.key);
+  if (pop && scrolls.has(current.key)) restoreScroll(current.key);
   // A new page starts at the top; without this a note opened from a scrolled list kept the list's
-  // offset (or the bottom, when the note is shorter). In the split layout the list keeps its place.
+  // offset (or the bottom, when the note is shorter), and a list that was never scrolled that of the
+  // note closed over it. In the split layout the list keeps its place.
   else if (current.path !== from && !isSplit(current.path) && !isSplit(from)) startAtTop();
   const r = pendingLocation;
   pendingLocation = null;
