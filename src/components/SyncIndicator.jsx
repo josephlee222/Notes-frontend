@@ -74,7 +74,7 @@ export default function SyncIndicator({ short }) {
         <ButtonBase
           onClick={onTap}
           aria-label={label}
-          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap' }}
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap', '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
         >
           {icon}
           {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. On the

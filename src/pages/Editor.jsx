@@ -1007,7 +1007,7 @@ export default function Editor() {
               <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
                 <ButtonBase
                   onClick={() => (online ? sync() : toast(t("You're offline. Changes are saved on this device and will sync later.")))}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06) }}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, whiteSpace: 'nowrap', bgcolor: alpha(theme.palette.text.primary, 0.06), '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
                   <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
