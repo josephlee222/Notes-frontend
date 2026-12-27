@@ -80,9 +80,10 @@ function BarChart({ title, data: all, unit, counted }) {
     return () => ro.disconnect();
   }, [table]);
   const H = 180;
-  const pad = { l: 32, r: 8, t: 12, b: 26 };
   const max = Math.max(1, ...data.map((d) => d.count));
   const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
+  // Room on the left for the longest number, like "1,484" (an import makes many notes in one day).
+  const pad = { l: Math.max(32, 10 + num(niceMax).length * 7), r: 8, t: 12, b: 26 };
   const n = data.length || 1;
   const slot = (W - pad.l - pad.r) / n;
   const bw = Math.max(2, Math.min(days <= 7 ? 40 : 18, slot - 2)); // 2px surface gap between bars
