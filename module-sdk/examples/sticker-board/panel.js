@@ -1,6 +1,6 @@
 // A panel to pick from while the board stays in use: a sheet from the bottom on narrow screens, which can be pushed down, and a card
 // beside the board where there is room.
-import { animate, el, iconButton } from './dom.js';
+import { el, iconButton, reduced } from './dom.js';
 import { t } from './i18n.js';
 
 /** Whether panels come from the bottom. (page.css has the same line.) */
@@ -29,7 +29,7 @@ export function createPanel({ title, head = [], body, name, onMove }) {
       node.hidden = false;
       node.inert = false;
       onMove();
-      slide([away(), 'none'], 280);
+      slide(away(), 'none', 280);
       close.focus({ preventScroll: true });
     },
     close({ focus = true } = {}) {
@@ -37,8 +37,8 @@ export function createPanel({ title, head = [], body, name, onMove }) {
       const had = node.contains(document.activeElement);
       node.inert = true;
       onMove();
-      slide([node.style.transform || 'none', away()], 200).then(() => {
-        if (!node.inert) return;
+      slide(node.style.transform || 'none', away(), 200).then(() => {
+        if (!node.inert) return; // (opened again meanwhile)
         node.hidden = true;
         node.style.transform = '';
       });
@@ -53,7 +53,14 @@ export function createPanel({ title, head = [], body, name, onMove }) {
     },
   };
   const away = () => (isNarrow() ? 'translateY(100%)' : 'translateX(calc(100% + 16px))');
-  const slide = ([from, to], duration) => animate(node, [{ transform: from }, { transform: to }], { duration, fill: node.inert ? 'forwards' : 'none' });
+  // The last one is taken off first: having closed the panel, it holds it off the screen for good, also while it is hidden.
+  let sliding = null;
+  function slide(from, to, duration) {
+    const now = sliding?.playState === 'running' ? getComputedStyle(node).transform : from;
+    sliding?.cancel();
+    sliding = reduced() || !node.animate ? null : node.animate([{ transform: now }, { transform: to }], { duration, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: node.inert ? 'forwards' : 'none' });
+    return Promise.resolve(sliding?.finished).catch(() => {});
+  }
 
   // Pushed down with a finger on its head.
   let push = null;
@@ -76,7 +83,7 @@ export function createPanel({ title, head = [], body, name, onMove }) {
     if (by > node.offsetHeight * 0.35 || (by > 24 && speed > 0.5)) return panel.close();
     const from = node.style.transform;
     node.style.transform = '';
-    if (from) slide([from, 'none'], 200);
+    if (from) slide(from, 'none', 200);
   };
   top.addEventListener('pointerup', letGo);
   top.addEventListener('pointercancel', letGo);
