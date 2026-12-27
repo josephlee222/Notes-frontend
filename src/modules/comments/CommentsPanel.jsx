@@ -1,7 +1,7 @@
 // Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
 import { colorFor, initials } from '../../people';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, Link, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import Close from '@mui/icons-material/Close';
 import SendRounded from '@mui/icons-material/SendRounded';
@@ -21,6 +21,7 @@ import NotePanel from '../../components/NotePanel';
 import { dateTime, dateOnly, formatDate } from '../../format';
 import { num, t } from '../../i18n';
 import { isEnter } from '../../keys';
+import { addressesIn } from '../../markdown/addresses';
 import { chevronTransition, Flip } from '../../motion';
 import { personColor } from '../../people';
 import { onSignOut } from '../../session';
@@ -32,6 +33,17 @@ const POLL_MS = 10000;
 const begun = new Map(); // note id -> text
 onSignOut('comments', () => begun.clear());
 const ids = (list) => list.map((c) => c.id).join();
+
+// A comment is plain text, but the web and mail addresses in it open.
+const withLinks = (text) => {
+  const out = [];
+  let at = 0;
+  for (const { start, end, href } of addressesIn(text)) {
+    out.push(text.slice(at, start), <Link key={start} href={href} color="inherit" {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}>{text.slice(start, end)}</Link>);
+    at = end;
+  }
+  return [...out, text.slice(at)];
+};
 
 const quoteOf = (anchor) => {
   if (!anchor) return null;
@@ -108,7 +120,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           </Box>
         ) : (
           <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.9375rem', lineHeight: 1.5 }}>
-            {c.body}
+            {withLinks(c.body)}
           </Typography>
         )}
       </Box>
