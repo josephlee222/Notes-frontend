@@ -120,6 +120,8 @@ const wide = (text) => {
   const others = text.replace(/\d/g, '');
   return pen.measureText(others).width + (text.length - others.length) * digit;
 };
+/** How much larger than usual someone wants text to be. (A whole drawing grows with it, as far as there is room.) */
+const larger = (width) => Math.min(Math.max(parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1, 0.75), Math.max(1, width / 240));
 const widest = (texts) => texts.reduce((most, text) => Math.max(most, wide(text)), 0);
 
 /** How many of these letters fit. */
@@ -641,6 +643,7 @@ export function chartView({ set }) {
   let shown = null; // the chart as drawn: without what is hidden, and what there is no room for
   let picture = null;
   let width = 0;
+  let zoom = 1; // see larger()
   let open = false;
   let begun = 0; // when the first drawing started to grow
   let look = ''; // what kind of drawing it is, and of which columns
@@ -696,19 +699,22 @@ export function chartView({ set }) {
 
   function drawPicture(visible) {
     const { type } = chart;
+    zoom = larger(width);
+    const room = Math.floor(width / zoom);
     dip(svg);
     shown = { ...chart, series: visible };
     const had = picture;
     // Columns and bars that there is room for.
     if (type === 'columns') {
       const least = Math.max(3, chart.stacked ? 3 : Math.max(...plotsOf(visible).map((plot) => plot.series.length)) * 1.5 + 1);
-      shown = firstOf(shown, tens((width - 48) / least));
+      shown = firstOf(shown, tens((room - 48) / least));
     } else if (type === 'bars') shown = firstOf(shown, tens(1400 / rowOf(visible, chart.stacked).tall / plotsOf(visible, chart.stacked).length));
-    picture = type === 'pie' ? ring(shown) : type === 'bars' ? lying(shown, width) : upright(shown, width);
+    picture = type === 'pie' ? ring(shown) : type === 'bars' ? lying(shown, room) : upright(shown, room);
 
-    svg.setAttribute('width', picture.width);
-    svg.setAttribute('height', Math.ceil(picture.height));
-    svg.setAttribute('viewBox', `0 0 ${picture.width} ${Math.ceil(picture.height)}`);
+    const [across, down] = [picture.width, Math.ceil(picture.height)];
+    svg.setAttribute('width', across * zoom);
+    svg.setAttribute('height', down * zoom);
+    svg.setAttribute('viewBox', `0 0 ${across} ${down}`);
     svg.setAttribute('aria-label', nameOf(shown));
     layers = [s('g', {}), s('g', {})];
     // Another kind of chart or other columns: the new marks come while the old ones go, if they were in as large a drawing.
@@ -841,6 +847,7 @@ export function chartView({ set }) {
     const own = svg.getBoundingClientRect();
     const page = document.documentElement.getBoundingClientRect();
     const [cw, ch] = [card.offsetWidth, card.offsetHeight];
+    [x, y, w, tall] = [x, y, w, tall].map((n) => n * zoom);
     const [left, top] = [own.left - frame.left + x, own.top - frame.top + y];
     const most = frame.width - cw;
     let at = left + w + 8;
@@ -866,7 +873,7 @@ export function chartView({ set }) {
 
   const nearest = (e) => {
     const own = svg.getBoundingClientRect();
-    return picture ? picture.near(e.clientX - own.left, e.clientY - own.top) : -1;
+    return picture ? picture.near((e.clientX - own.left) / zoom, (e.clientY - own.top) / zoom) : -1;
   };
   // A finger: a tap opens the card, one more closes it, and moving sideways takes it along. (Up and down scrolls the note.)
   let finger = null;

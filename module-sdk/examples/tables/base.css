@@ -1,5 +1,6 @@
 /* What every page of the module has: colours, buttons and the cards that open over a table (ui.js). Colours, font, radius and
-   timing come from the app (notes-sdk.js applyTheme); these are fallbacks. */
+   timing come from the app (notes-sdk.js applyTheme); these are fallbacks. Text and what is as tall as text is in rem, so it
+   follows the text size that someone set in the browser, as the app does. */
 :root {
   --notes-paper: #fff;
   --notes-text: rgba(0, 0, 0, 0.87);
@@ -37,12 +38,15 @@
 html,
 body {
   margin: 0;
-  color: var(--notes-text);
-  font: 14px/1.45 var(--notes-font);
-  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+/* (Not on the root: rem counts from that.) */
+body {
+  color: var(--notes-text);
+  font: 0.875rem/1.45 var(--notes-font);
+  -webkit-font-smoothing: antialiased;
 }
 button,
 input,
@@ -59,8 +63,8 @@ button {
 }
 .icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   fill: currentColor;
 }
 .sr {
@@ -79,14 +83,14 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 2rem;
+  min-height: 2rem;
   padding: 4px 10px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 1rem;
   background: none;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -94,7 +98,7 @@ button {
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
 .button.round {
-  width: 32px;
+  width: 2rem;
   padding: 0;
 }
 .button.tonal {
@@ -135,12 +139,12 @@ button {
 }
 @media (pointer: coarse) {
   .button {
-    min-width: 40px;
-    min-height: 40px;
-    border-radius: 20px;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    border-radius: 1.25rem;
   }
   .button.round {
-    width: 40px;
+    width: 2.5rem;
   }
 }
 
@@ -155,14 +159,14 @@ button {
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  min-height: 32px;
+  min-height: 2rem;
   margin: 0;
   padding: 4px 28px 4px 12px;
   border: 0;
   border-radius: 10px;
   background: var(--fill);
   color: var(--notes-text);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-overflow: ellipsis;
   cursor: pointer;
@@ -189,9 +193,9 @@ button {
 }
 @media (pointer: coarse) {
   .select select {
-    min-height: 40px;
+    min-height: 2.5rem;
     /* (Safari zooms in on anything smaller.) */
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
 }
 

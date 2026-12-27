@@ -205,8 +205,8 @@ when the block was deleted, or without `code`, it gives them their words back in
 both, in `changes.js` and `block.js`.
 
 *Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
-`scrollIntoView()` on to it, Safari doesn't: call `ui.reveal(element)` as well when the arrow keys go to a cell far down, or a
-menu opens under the edge of the screen.
+`scrollIntoView()` on to it, Safari doesn't, and none of them knows of the app's bars that lie over a note on phones. Call
+`ui.reveal(element)` when the arrow keys go to a cell far down, or a menu opens under the edge of the screen.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -495,11 +495,18 @@ chart: columns                               settings: chart, x, y, sort and sho
 Formulas use the names of the columns (`Price * Qty`, `[2024]` for a name that isn't a word) or the cells (`B2`,
 `B2:B4`), `+ - * / ^ &`, comparisons, percentages (`Price + 9%` is 9% more), dates, and these functions: `sum`, `average`,
 `median`, `min`, `max`, `count`, `product`, `stdev`, `countif`, `sumif`, `averageif`, `round`, `floor`, `ceil`, `abs`,
-`sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. Amounts keep their unit: `$4.50 * 2` is `$9.00`.
+`sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. The words for totals work in Japanese and Chinese as well
+(`=合計`).
+
+Amounts keep their unit: `$4.50 * 2` is `$9.00`. Of the same kind of measure, one is turned into the other (`45 min + 1 h` is
+1.75 h, `500 g + 1 kg` is 1.5 kg); what doesn't go together, like $ and €, is a mistake and says so. A cell that looks like a number
+but isn't read as one has a dotted line under it, because totals leave it out.
 
 ` ```chart ` is the same text and the same page, with the chart in front. A chart has six kinds (columns, bars, line,
 area, pie, dots, and the first two and area also stacked); `x` is the column with the labels and `y` the columns to draw.
-Without these settings it chooses by itself.
+Without these settings it chooses by itself. Columns that count different things, or plain numbers of very different size, get
+a plot each and never a second scale. Rows with the same label are added together, except for percentages, temperatures and
+speeds, and a row that is the total of the others isn't drawn.
 
 ` ```calc ` is a paper with a calculator in it. Each line has its result beside it, and words without a sum stay words:
 
@@ -522,6 +529,8 @@ their tests beside them:
 | --- | --- |
 | `formula.js` | Reads a formula and works it out. A new function goes in `FUNCTIONS`, with a line in the panel's list (`guide()` in `mdtables.js`) |
 | `numbers.js` | Numbers with their unit: reading them the way people write them, writing them in the person's language, calculating |
+| `units.js` | Which units are money, percentages or measures, and what turns one measure into another. A new measure goes in `MEASURES` |
+| `marks.js` | The bold, code and links that a cell may have |
 | `sheet.js` | Reads the table's text, works out all of it, and makes each change: a cell, a row, a column, sorting, a total |
 | `sums.js` | The same for the lines of a calculation |
 | `chartdata.js` | What a chart shows of a table: which columns, the scale, the parts of a pie |

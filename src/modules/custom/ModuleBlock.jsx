@@ -199,7 +199,8 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   return (
     <>
       <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />
-      <Box ref={part} sx={{ position: 'absolute', left: 0, width: '1px', visibility: 'hidden', pointerEvents: 'none' }} />
+      {/* What a page wants to be seen, see reveal(). On phones the note goes on behind the bars above and below. */}
+      <Box ref={part} sx={{ position: 'absolute', left: 0, width: '1px', visibility: 'hidden', pointerEvents: 'none', scrollMargin: { xs: '64px 0 calc(64px + env(safe-area-inset-bottom))', md: 0 } }} />
     </>
   );
 }

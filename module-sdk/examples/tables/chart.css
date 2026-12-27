@@ -35,7 +35,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  min-height: 32px;
+  min-height: 2rem;
   margin-bottom: 4px;
 }
 .chart-head > :first-child {
@@ -59,12 +59,12 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  min-height: 32px;
+  min-height: 2rem;
   padding: 4px 8px 4px 6px;
   border: 0;
   border-radius: 8px;
   background: none;
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: start;
   cursor: pointer;
   outline: none;
@@ -142,14 +142,15 @@
 }
 .setup .setting-name {
   flex: none;
-  min-width: 48px;
+  min-width: 3rem;
   align-self: flex-start;
   color: var(--notes-text-muted);
-  font-size: 13px;
-  line-height: 32px;
+  font-size: 0.8125rem;
+  line-height: 2rem;
 }
 .setup .kinds {
   display: flex;
+  flex-wrap: wrap;
   margin-left: -4px;
 }
 .setup .setting .select {
@@ -163,7 +164,7 @@
   min-width: 0;
 }
 .setup .chip {
-  max-width: min(100%, 220px);
+  max-width: min(100%, 13.75rem);
   padding: 4px 12px 4px 10px;
 }
 .setup .button.chip[aria-pressed='true'] {
@@ -194,7 +195,7 @@
 }
 .drawing text {
   fill: var(--notes-text-muted);
-  font: 12px var(--notes-font);
+  font: 12px var(--notes-font); /* (of the drawing: chart.js draws it as large as other text) */
   font-variant-numeric: tabular-nums;
 }
 .drawing .value,
@@ -280,7 +281,7 @@
   max-width: 100%;
   margin: 0;
   padding: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.35;
   list-style: none;
 }
@@ -314,12 +315,12 @@
   grid-template-columns: minmax(0, auto);
   gap: 2px;
   width: max-content;
-  max-width: min(260px, 100%);
+  max-width: min(16.25rem, 100%);
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--notes-paper);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.4;
   pointer-events: none;
 }
@@ -364,7 +365,7 @@
 /* ---- Under the drawing ---- */
 .chart-notes {
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .chart-notes p {
   margin-top: 6px;
@@ -377,16 +378,16 @@
 
 @media (pointer: coarse) {
   .chart-head {
-    min-height: 40px;
+    min-height: 2.5rem;
   }
   .chart-title {
     padding: 10px 0;
   }
   .chart .key {
-    min-height: 40px;
+    min-height: 2.5rem;
   }
   .setup .setting-name {
-    line-height: 40px;
+    line-height: 2.5rem;
   }
 }
 @media (forced-colors: active) {

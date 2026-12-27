@@ -14,9 +14,9 @@ ul {
   list-style: none;
 }
 h2 {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 1.5rem;
 }
 h2,
 h3 {
@@ -38,7 +38,7 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 32px;
+  min-height: 2rem;
 }
 .jump {
   margin-right: -10px;
@@ -61,14 +61,14 @@ header {
   background: var(--fill);
 }
 h3 {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .cards .muted {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .picture {
   margin-top: 10px;
@@ -86,7 +86,7 @@ h3 {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .said p {
   flex: 1;
@@ -111,15 +111,15 @@ section > .button.plain {
   /* (Set in panel.js: numbers take what they need, words share the rest.) */
   grid-template-columns: var(--columns);
   overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 .table > div {
   display: contents;
 }
 .table span {
   min-width: 0;
-  min-height: 27px;
+  min-height: 1.6875rem;
   padding: 4px 7px;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
@@ -157,13 +157,13 @@ section > .button.plain {
 .table div .letter {
   border-bottom-color: transparent;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 /* The next row, half of it: there is more. */
 .table .peek span {
   min-height: 0;
-  height: 18px;
+  height: 1.125rem;
   border-bottom: 0;
   -webkit-mask-image: linear-gradient(#000, transparent);
   mask-image: linear-gradient(#000, transparent);
@@ -223,7 +223,7 @@ details[open] > summary::after {
   min-width: 0;
   overflow: hidden;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -231,7 +231,7 @@ details[open] > summary::after {
   padding-bottom: 14px;
 }
 .body > .muted {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .body > .table {
   margin: 8px 0 10px;
@@ -262,20 +262,20 @@ details[open] > summary::after {
 }
 .example code {
   overflow-wrap: anywhere;
-  font: 13px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 0.8125rem/1.25rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .example .result {
   color: var(--notes-primary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 .example .text {
   grid-column: 1 / -1;
   color: var(--notes-text-muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
 }
 summary:focus-visible,
 .example:focus-visible,

@@ -44,7 +44,7 @@ table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 td,
@@ -68,9 +68,9 @@ tbody:has(+ tfoot[hidden]) > :last-child > td {
 .in {
   min-width: 56px;
   max-width: 380px;
-  min-height: 34px;
+  min-height: 2.125rem;
   padding: 7px 10px;
-  line-height: 20px;
+  line-height: 1.25rem;
   overflow-wrap: break-word;
 }
 td.value .in {
@@ -100,15 +100,15 @@ td[data-c] {
   align-items: center;
   gap: 4px;
   width: 100%;
-  min-height: 32px;
+  min-height: 2rem;
   padding: 5px 10px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.125rem;
   text-align: start;
   cursor: pointer;
   outline: none;
@@ -131,8 +131,8 @@ td[data-c] {
   color: var(--notes-primary);
 }
 .arrow {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   color: var(--notes-primary);
   transition: transform var(--notes-short) var(--notes-ease);
 }
@@ -145,7 +145,7 @@ td[data-c] {
 .handle .number {
   display: none;
   color: var(--notes-text-muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 .formula .letter {
@@ -154,7 +154,7 @@ td[data-c] {
   padding: 0 4px;
   border-radius: 4px;
   background: var(--fill);
-  line-height: 16px;
+  line-height: 1rem;
 }
 .formula .handle .number {
   display: inline;
@@ -193,8 +193,8 @@ tfoot .handle {
   transition: opacity var(--notes-short) linear, background-color var(--notes-short) linear;
 }
 .handle .icon {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
 }
 tr:hover > .handle button,
 tr:focus-within > .handle button,
@@ -247,12 +247,12 @@ tfoot td[data-c] {
 .wrong .in > span {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--notes-error);
   color: var(--notes-error);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -292,8 +292,8 @@ tr > td[data-c].in-range,
   background: var(--notes-paper);
   box-shadow: 0 0 0 2px var(--notes-primary), 0 2px 8px rgba(0, 0, 0, 0.16);
   color: var(--notes-text);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
   resize: none;
   overflow: hidden;
@@ -315,9 +315,9 @@ div.field {
   text-align: end;
 }
 .field.head {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 .field::placeholder {
   color: var(--notes-text-muted);
@@ -336,9 +336,9 @@ div.field {
 }
 .says {
   margin: 0 4px 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.25rem;
   overflow-wrap: anywhere;
 }
 .says.waiting {
@@ -354,7 +354,7 @@ div.field {
   gap: 6px;
 }
 .chips .button {
-  min-height: 28px;
+  min-height: 1.75rem;
   max-width: 200px;
   padding: 3px 10px;
 }
@@ -367,7 +367,7 @@ div.field {
 }
 .sign-key {
   min-width: 28px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* ---- The bar under the table ---- */
@@ -390,7 +390,7 @@ div.field {
   margin: 0;
   padding: 4px 6px;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: end;
   overflow-wrap: anywhere;
 }
@@ -425,10 +425,12 @@ div.field {
 .menu .button {
   justify-content: flex-start;
   width: 100%;
-  min-height: 36px;
+  min-height: 2.25rem;
   padding: 6px 14px 6px 10px;
   border-radius: 10px;
   color: var(--notes-text);
+  text-align: start;
+  white-space: normal;
 }
 .menu .button.danger {
   color: var(--notes-error);
@@ -448,9 +450,9 @@ div.field {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 40px;
+  min-height: 2.5rem;
   padding: 2px 4px 2px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 .menu .select {
@@ -473,11 +475,11 @@ div.field {
 @media (pointer: coarse) {
   .in {
     min-width: 64px;
-    min-height: 42px;
+    min-height: 2.625rem;
     padding: 11px 10px;
   }
   .names button {
-    min-height: 42px;
+    min-height: 2.625rem;
   }
   .handle button {
     position: relative;
@@ -494,21 +496,21 @@ div.field {
   .field {
     padding: 11px 9px;
     /* (Safari zooms in on anything smaller.) */
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
   .field.head {
-    font-size: 16px;
-    line-height: 20px;
+    font-size: max(16px, 1rem);
+    line-height: 1.25rem;
   }
   .chips .button {
-    min-height: 40px;
+    min-height: 2.5rem;
     padding: 6px 14px;
   }
   .sign-key {
-    min-width: 40px;
+    min-width: 2.5rem;
   }
   .menu .button {
-    min-height: 44px;
+    min-height: 2.75rem;
   }
 }
 @media (forced-colors: active) {
