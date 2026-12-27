@@ -43,8 +43,6 @@ import { t, tn } from '../../i18n';
 
 const ReportTemplate = lazyDialog(() => import('../../components/ReportTemplate'));
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-
 export default function Marketplace({ embedded = false }) {
   const { user } = useAuth();
   const { toast } = useShell();
@@ -115,7 +113,7 @@ export default function Marketplace({ embedded = false }) {
             <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', pb: 0.5, alignItems: 'center' }}>
               <FilterChip label={t('All')} selected={tab === 'browse' && !category} onClick={() => { setTab('browse'); setCategory(''); }} />
               {CATEGORIES.map((c) => (
-                <FilterChip key={c} label={cap(categoryName(c))} selected={tab === 'browse' && category === c} onClick={() => { setTab('browse'); setCategory(c); }} />
+                <FilterChip key={c} label={categoryName(c)} selected={tab === 'browse' && category === c} onClick={() => { setTab('browse'); setCategory(c); }} />
               ))}
               <FilterChip label={t('Published by me')} selected={tab === 'mine'} onClick={() => setTab(tab === 'mine' ? 'browse' : 'mine')} />
               <Box sx={{ flex: 1 }} />
@@ -162,7 +160,7 @@ export default function Marketplace({ embedded = false }) {
                     )}
                   </Box>
                   <Stack direction="row" spacing={1} sx={{ mt: 'auto', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
-                    {tpl.category && <Chip size="small" variant="outlined" label={cap(categoryName(tpl.category))} />}
+                    {tpl.category && <Chip size="small" variant="outlined" label={categoryName(tpl.category)} />}
                     {tpl.hidden && <Chip size="small" variant="outlined" color="warning" label={t('Hidden')} />}
                     <Typography variant="caption" color="textSecondary">
                       {tpl.author_name ? `${t('by {name}', { name: tpl.author_name })} · ` : ''}

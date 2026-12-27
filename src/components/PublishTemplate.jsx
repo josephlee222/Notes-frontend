@@ -36,7 +36,7 @@ export default function PublishTemplate({ template, open, onClose }) {
           <TextField label={t('Description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
           <TextField select label={t('Category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
             {CATEGORIES.map((c) => (
-              <MenuItem key={c} value={c} sx={{ textTransform: 'capitalize' }}>
+              <MenuItem key={c} value={c}>
                 {categoryName(c)}
               </MenuItem>
             ))}
