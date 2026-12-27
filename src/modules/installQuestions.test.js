@@ -1,5 +1,4 @@
-// A question and its button say the same verb in every language. ("Replace" alone is about a webhook's secret, which
-// Japanese issues anew.)
+// A question and its button say the same verb in every language.
 import { afterEach, expect, it, vi } from 'vitest';
 import { languageFiles } from '../../scripts/i18n.mjs';
 
