@@ -201,8 +201,8 @@ milliseconds later. Make the change again on that text rather than drop it: some
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
-when the block was deleted, or without `code`, it gives them their words back in a message. The Kanban example does both,
-in `changes.js` and `block.js`.
+when the block was deleted, or without `code`, it gives them their words back in a message. Both examples do both, in
+`changes.js` and `block.js`.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -439,7 +439,8 @@ A: A poem of three lines:
 
 A note with such a block is a deck, and its headings are the deck's topics. The page (`index.html`) has the decks, a page
 for each with a search, filters and a dialog for every card, the statistics, and the studying: by thinking of the
-answer, choosing from four, or typing it. The code block (`block.html`) lists the cards and changes them right there, and
+answer, choosing from four, or typing it. The code block (`block.html`) lists the cards and changes them right there (half
+a card is kept, too, as a line that a press goes on with), and
 the side panel (`panel.html`) does the same for the open note, studies it, and offers to make cards of tables and
 "word - meaning" lines it finds there.
 
@@ -455,7 +456,8 @@ runs them):
 | `fsrs.js` | When a card comes back, with the default weights of FSRS version 6, the same times as [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) |
 | `session.js` | One sitting: the order of the cards, what an answer does, undo |
 | `decks.js` | Finds the decks, keeps the progress and settings, saves them and tries again when that fails |
-| `answers.js`, `kana.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings |
+| `answers.js`, `kana.js`, `maths.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings; numbers and sums, so 12.5 is 12.50 |
+| `changes.js` | Changes to the code block's text, the same file as in the Kanban example |
 | `import.js` | Cards out of text, CSV and Anki's text files |
 | `speech.js` | Which language a text is in and which of the device's voices reads it aloud |
 | `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |

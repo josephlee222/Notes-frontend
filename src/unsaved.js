@@ -48,9 +48,26 @@ export function onTyping(fn) {
 }
 /** The page goes out of sight, with this text in the note. (A block in a list isn't found: its lines are indented.) */
 export function draftTyping(id, text) {
-  const put = (content, b) => (b ? content.replace(`${b.language}\n${b.was}\n`, () => `${b.language}\n${b.code}\n`) : content);
-  const content = [...typing].map((fn) => fn()).reduce(put, text.content);
+  const content = [...typing].map((fn) => fn()).reduce(withBlock, text.content);
   if (content !== text.content) write(keyOf(id) + TYPING, { ...text, content }, text);
+}
+/** The text with that of a block in it. Its fence gets longer when a line of the code would close it. */
+function withBlock(content, block) {
+  if (!block) return content;
+  const { language, was, code } = block;
+  const own = `${language}\n${was && `${was}\n`}`;
+  for (let at = content.indexOf(own); at >= 0; at = content.indexOf(own, at + 1)) {
+    const before = content.slice(0, at);
+    // (An empty block may have an empty line.)
+    const after = content.slice(at + own.length).replace(was ? '' : /^\n/, '');
+    const mark = /(`{3,}|~{3,}) *$/.exec(before)?.[1];
+    if (!mark || !after.startsWith(mark)) continue;
+    let fence = mark;
+    while (new RegExp(`^\\s*${fence}+\\s*$`, 'm').test(code)) fence += mark[0];
+    const start = before.lastIndexOf(mark);
+    return `${before.slice(0, start)}${fence}${before.slice(start + mark.length)}${language}\n${code}\n${fence}${after.slice(mark.length)}`;
+  }
+  return content;
 }
 /** It is back, or the note was left: what was typed there is in its text by then. */
 export const dropTyping = (id) => localStorage.removeItem(keyOf(id) + TYPING);

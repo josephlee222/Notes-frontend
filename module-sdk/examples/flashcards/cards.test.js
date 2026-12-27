@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addCards, asks, cardsIn, deckText, editCard, editIn, findPairs, fromText, hash, parse, scriptOf, topicsOf, toText } from './cards.js';
+import { readFileSync } from 'node:fs';
+import { addCards, addHalf, asks, cardsIn, deckText, editCard, editIn, findPairs, finish, fromText, halfText, hash, parse, scriptOf, startOf, topicsOf, toText } from './cards.js';
 
 const pairs = (cards) => cards.map((c) => [c.front, c.back, c.both]);
 
@@ -326,4 +327,56 @@ describe('changing a card', () => {
       expect(parse(editIn(code, was, next)).cards, JSON.stringify([code, was, next])).toEqual(expected);
     }
   });
+});
+
+describe('half a card', () => {
+  it('is a line that isn’t a card yet, and can be gone on with', () => {
+    const line = halfText({ front: 'bonjour\nsalut ', back: '' });
+    expect(line).toBe('bonjour<br>salut ::');
+    expect(startOf(line)).toEqual({ front: 'bonjour<br>salut', back: '' });
+    // As it was typed, whatever it looks like.
+    for (const half of [['', 'hello'], ['A: or an?', ''], ['Q: tip', ''], ['- 5', ''], ['std::vector', ''], ['a :: b', ''], ['', 'A: x'], ['', 'std::vector'], ['', '{{x}} in y']]) {
+      const [front, back] = half;
+      expect(parse(halfText({ front, back })).cards).toEqual([]);
+      expect(startOf(halfText({ front, back }))).toEqual({ front, back });
+    }
+    expect([startOf('- bonjour'), startOf('Q: What?'), startOf('A: That'), startOf('a ：： ')]).toEqual([
+      { front: 'bonjour', back: '' },
+      { front: 'What?', back: '' },
+      { front: '', back: 'That' },
+      { front: 'a', back: '' },
+    ]);
+  });
+  it('goes at the end of the block, never into a card', () => {
+    expect(addHalf('a :: b\n', 'c ::')).toBe('a :: b\nc ::');
+    expect(addHalf('', 'c ::')).toBe('c ::');
+    const long = addHalf('Q: a\nA: b', 'c ::');
+    expect(parse(long)).toEqual({ cards: [{ front: 'a', back: 'b', both: false }], odd: ['c ::'] });
+    expect(addHalf('a :: b\nc ::\nd :: e', 'cc ::', 'c ::')).toBe('a :: b\nd :: e\ncc ::');
+    expect(addHalf('a :: b', 'std::vector ::')).toBe(null); // reads as a card
+    // What stood under an unanswered question doesn't become part of the answer above.
+    const code = 'Q: one\nA: 1\nQ: two\nmore';
+    expect(parse(addHalf(code, 'twoo ::', 'Q: two'))).toEqual({ cards: [{ front: 'one', back: '1', both: false }], odd: ['more', 'twoo ::'] });
+    expect(finish(code, 'Q: two', null)).toBe('Q: one\nA: 1\n\nmore');
+  });
+  it('becomes one where it is', () => {
+    const card = { front: 'c', back: 'd', both: false };
+    expect(finish('a :: b\n- c ::\ne :: f', '- c ::', card)).toBe('a :: b\n- c :: d\ne :: f');
+    expect(finish('a :: b\nc ::\ne :: f', 'c ::', { ...card, back: 'd\nd' })).toBe('a :: b\nQ: c\nA: d\nd\n\ne :: f');
+    expect(finish('Q: c\nmore', 'Q: c', card)).toBe('c :: d\nmore');
+    expect(finish('a :: b\nc ::', 'c ::', null)).toBe('a :: b');
+  });
+  it('that is a question keeps the colons in it', () => {
+    expect(startOf('Q: foo :: bar')).toEqual({ front: 'foo :: bar', back: '' });
+  });
+  it('comes last when someone took its line out', () => {
+    expect(finish('a :: b', 'c ::', { front: 'c', back: 'd', both: false })).toBe('a :: b\nc :: d');
+    expect(finish('a :: b', 'c ::', null)).toBe('a :: b');
+  });
+});
+
+// (Every example works on its own, so each has its copy.)
+it('saves changes as the Kanban example does', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  expect(read('./changes.js')).toBe(read('../kanban/changes.js'));
 });

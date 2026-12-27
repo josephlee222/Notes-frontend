@@ -1,6 +1,7 @@
 // A ```flashcards code block in a note: its cards as a list, and the lines that aren't cards yet. Where the note can be
 // edited, cards can be added, changed and deleted here, and each change goes back into the block's text.
-import { addIn, asks, editIn, parse, sameCard, scriptOf } from './cards.js';
+import { addHalf, addIn, addText, asks, editIn, finish, halfText, parse, sameCard, scriptOf, startOf, toText } from './cards.js';
+import { changesTo } from './changes.js';
 import { animate, el, gapped, icon, isEscape, place, rich } from './dom.js';
 import { cardFields } from './fields.js';
 import { block, connect, context, onContext, ui } from './notes-sdk.js';
@@ -13,7 +14,8 @@ const SAY = 8000; // how long the last change can be undone with a button
 let all = false;
 let rows = new Map(); // what a card says -> its node, so the ones that stay are known in the next text
 let first = true;
-let typing = null; // the form: { card: the one being changed, or null for a new one, node, fields }
+// The form: { card: the one being changed, or line: the line that becomes one, from: what was in the fields first, node, fields }.
+let typing = null;
 let made = new Set(); // cards added here: they show in a folded list, too
 let said = null; // { text, undo }: the last change
 let timer = 0;
@@ -35,11 +37,15 @@ const studyButton = button('', () => ui.navigate('/m/flashcards'));
 const foot = el('footer', null, count, undoButton, allButton, addButton, studyButton);
 
 function draw() {
-  const { code = '' } = context();
-  const { cards, odd } = parse(code);
-  if (typing && !editable()) typing = null;
+  const { cards, odd } = parse(changes.text());
+  // (When something was done in it, it stays: those words are nowhere else.)
+  if (typing && !editable() && !touched(typing)) typing = null;
   // Someone changed the card meanwhile, or took it out: what is being typed stays, as a new one.
-  if (typing?.card && !cards.some((c) => sameCard(c, typing.card))) typing.card = null;
+  if ((typing?.card && !cards.some((c) => sameCard(c, typing.card))) || (typing?.line && !odd.includes(typing.line))) {
+    if (touched(typing)) typing.card = typing.line = null;
+    else typing = null;
+  }
+  if (typing?.line) odd.splice(odd.indexOf(typing.line), 1);
   const fold = !all && cards.length > FEW + 2;
   const next = new Map();
   const nodes = [];
@@ -66,9 +72,7 @@ function draw() {
   if (typing && !typing.card) nodes.push(typing.node);
   if (scriptOf(cards)) list.lang = scriptOf(cards);
   place(list, nodes);
-  odds.replaceChildren(
-    ...(odd.length ? [el('p', null, tn(odd.length, 'Not a card yet. Write it as question :: answer', 'Not cards yet. Write them as question :: answer')), ...odd.slice(0, 5).map((line) => el('p', { class: 'line' }, line))] : []),
-  );
+  drawOdd(odd);
   count.textContent = said?.text || tn(asks(cards).length, '{n} card', '{n} cards');
   undoButton.hidden = !said?.undo;
   allButton.hidden = !fold;
@@ -76,6 +80,20 @@ function draw() {
   studyButton.hidden = !cards.length;
   const parts = [nodes.length && list, odd.length && odds, foot].filter(Boolean);
   place(root, parts);
+  keep();
+}
+
+/** The lines that aren't cards yet. A press on one goes on with it. */
+function drawOdd(odd) {
+  const can = editable();
+  // (The same ones stay, with the focus or the finger on them.)
+  const now = JSON.stringify([can, odd]);
+  if (odds.now === now || !odd.length) return;
+  odds.now = now;
+  odds.replaceChildren(
+    el('p', null, tn(odd.length, 'Not a card yet. Write it as question :: answer', 'Not cards yet. Write them as question :: answer')),
+    ...odd.slice(0, 5).map((line) => (can ? el('button', { type: 'button', class: 'line', title: t('Edit card'), onclick: () => open(null, { ...startOf(line), line }) }, line) : el('p', { class: 'line' }, line))),
+  );
 }
 
 /** Draw a card in its node, unless it is there already. */
@@ -98,40 +116,69 @@ function fillRow(node, card) {
 
 const done = []; // { code, next } of the changes made here, for Ctrl+Z
 
-/** Wait for a text that isn't `code`, but not long. */
-const newer = (code) =>
-  new Promise((then) => {
-    let stop = null;
-    const end = () => {
-      clearTimeout(late);
-      stop?.();
-      then();
-    };
-    const late = setTimeout(end, 800);
-    stop = onContext((c) => c.code !== code && setTimeout(end));
-  });
+const changes = changesTo({
+  read: () => context().code || '',
+  write: (code) => block.update(code),
+  saved(change, code, next) {
+    if (!change.undo) done.push({ code, next });
+    keep();
+    change.saved({ code, next });
+  },
+  lost(change, error) {
+    draw();
+    change.lost(error);
+  },
+});
 
 /**
  * Change the block's text with edit(code). It shows at once. When someone else changed the text at the same moment, theirs
- * comes first and the edit is made to that. Resolves with { code, next }, and rejects when it can't be saved.
+ * comes first and the edit is made to that. words: what was typed for it; undo: it takes another change back. Resolves with
+ * { code, next } once it is saved, and rejects when it can't be.
  */
-async function change(edit) {
-  for (let left = 4; ; left--) {
-    const { code = '' } = context();
-    const next = edit(code);
-    if (next === code) return { code, next };
-    const sent = block.update(next);
+const change = (edit, { words = '', undo = false } = {}) =>
+  new Promise((saved, lost) => {
+    changes.make({ edit, words, undo, saved, lost });
     draw();
-    try {
-      await sent;
-      done.push({ code, next });
-      return { code, next };
-    } catch (e) {
-      draw();
-      if (e.code !== 'conflict' || !left) throw e;
-      await newer(code);
-    }
-  }
+  });
+
+let homeless = []; // cards that couldn't be saved, with no form to put them back in
+let kept = false;
+/** Tell the app what is typed here and isn't in the note yet, and the block's text with it: this page can go away at any
+ *  moment (the person leaves the note, or closes the app). */
+function keep() {
+  let code = changes.text();
+  if (homeless.length) homeless = homeless.filter((card) => !parse(code).cards.some((c) => sameCard(c, card)));
+  const own = typing ? typed(typing) : '';
+  const words = [...changes.waiting.map((c) => c.words), ...homeless.map(asText), own].filter(Boolean);
+  if (!words.length && !kept) return;
+  kept = words.length > 0;
+  if (homeless.length) code = addIn(code, homeless);
+  block.draft(words.join('\n'), own ? withTyped(code, typing) : code);
+}
+const asText = (card) => toText(card).trimEnd();
+/** Whether something was done in the form. */
+function touched({ from, fields: { now } }) {
+  return now.front !== from.front || now.back !== from.back || (!!now.both !== !!from.both && !!now.front);
+}
+/** The words in the form that aren't in the text, as a line for it, or ''. */
+function typed(form) {
+  const { from, card, fields } = form;
+  const { now } = fields;
+  if (!touched(form) || fields.empty) return '';
+  const next = fields.read();
+  if (next) return card && sameCard(next, card) ? '' : asText(next);
+  // (Half of a card that is still there holds nothing new.)
+  return (!now.front || now.front === from.front) && (!now.back || now.back === from.back) ? '' : halfText(now);
+}
+/** The text with those words in it, or null when it has no place for them. */
+function withTyped(code, { card, line, fields }) {
+  const next = fields.read();
+  return next ? put(code, { card, line }, next) : addHalf(code, halfText(fields.now), line);
+}
+/** The text with a card in the place of the one it was, or of the line, or at the end. */
+function put(code, { card, line }, next) {
+  if (line) return finish(code, line, next);
+  return card && parse(code).cards.some((c) => sameCard(c, card)) ? editIn(code, card, next) : addIn(code, [next]);
 }
 
 function say(text, undo) {
@@ -143,15 +190,15 @@ function say(text, undo) {
 
 const failed = (e) => ui.toast(trouble(e, t("Couldn't change the card. Try again."))).catch(() => {});
 
-/** Take a card out, with a way back. */
-async function remove(card) {
-  close();
+/** Take a card out, or a line that wasn't one yet, with a way back. */
+async function remove(card, line = null) {
+  const back = (now) => (card ? addIn(now, [card]) : addText(now, line));
   try {
-    const { code, next } = await change((now) => editIn(now, card, null));
-    if (next === code) return;
+    const { code, next } = await change((now) => (card ? editIn(now, card, null) : finish(now, line, null)));
     say(t('Card deleted'), () => {
       say(null);
-      change((now) => (now === next ? code : addIn(now, [card]))).catch(failed);
+      if (done.at(-1)?.next === next) done.pop();
+      change((now) => (now === next ? code : back(now)), { undo: true }).catch(failed);
     });
   } catch (e) {
     failed(e);
@@ -160,17 +207,17 @@ async function remove(card) {
 
 // ---- Typing ----------------------------------------------------------------------------------------------------------
 
-/** Open the form for a card, or for a new one (null). `typed`: a card that couldn't be saved, to go on with. */
-function open(card, typed = null) {
-  if (!editable()) return;
+/** Open the form for a card, or for a new one (null). start: what to go on with, { front, back, both? } and the `line` it
+ *  comes from, if any. quiet: leave the focus where it is. */
+function open(card, start = null, quiet = false) {
   if (typing) settle(typing);
   if (typing) {
     // (Half a card is in the form: that comes first.)
-    typing.fields.miss();
-    return;
+    return typing.fields.miss();
   }
-  const mine = { card };
-  const fields = cardFields(card, { onDone: () => save(mine, true), ...(typed && { typed }) });
+  const mine = { card, line: start?.line };
+  mine.from = card || (mine.line ? startOf(mine.line) : { front: '', back: '' });
+  const fields = cardFields(card, { onInput: keep, onDone: () => save(mine, true), ...(start && { typed: start }) });
   mine.fields = fields;
   const form = el(
     'form',
@@ -191,11 +238,14 @@ function open(card, typed = null) {
       },
     },
     fields.el,
-    el('div', { class: 'edit-foot' }, card && el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Delete'), title: t('Delete'), onclick: () => remove(mine.card || card) }, icon('delete')), el('span', { class: 'space' }), button(t('Cancel'), () => close(true)), el('button', { class: 'button tonal', type: 'submit' }, card ? t('Save') : t('Add'))),
+    el('div', { class: 'edit-foot' }, (card || mine.line) && el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Delete'), title: t('Delete'), onclick: () => (close(), remove(mine.card || card, start?.line)) }, icon('delete')), el('span', { class: 'space' }), button(t('Cancel'), () => close(true)), el('button', { class: 'button tonal', type: 'submit' }, card ? t('Save') : t('Add'))),
   );
   // Going elsewhere keeps what was typed, as everywhere in a note.
   form.addEventListener('focusout', (e) => {
-    if (!form.contains(e.relatedTarget)) settle(mine);
+    if (form.contains(e.relatedTarget)) return;
+    // (Once a press is over: taking the form away would move what is being pressed.)
+    if (pressing) pressing.then = () => form.contains(document.activeElement) || settle(mine);
+    else settle(mine);
   });
   // A press on anything else in the form doesn't take the focus out of its fields. (Safari gives it to no button or
   // checkbox, so that would look like going elsewhere.)
@@ -206,25 +256,31 @@ function open(card, typed = null) {
   said = null;
   draw();
   animate(form, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 150 });
+  if (quiet) return undefined;
+  if (mine.line) return fields.miss();
   const { front } = fields;
   front.focus();
   front.setSelectionRange(front.value.length, front.value.length);
+  return undefined;
 }
 
 /** Take the form away. focus: the person is still here, so the focus goes to the card, or to "Add a card". */
 function close(focus = false) {
   if (!typing) return;
-  const { card } = typing;
+  const { card, line } = typing;
   typing = null; // (first: taking the form away takes its focus, too)
   draw();
-  if (focus) focusOn(card);
+  if (focus) focusOn(card, line);
 }
-const focusOn = (card) => ((card && rows.get(keyOf(card))?.querySelector('button')) || addButton).focus({ preventScroll: true });
+function focusOn(card, line) {
+  const at = card ? rows.get(keyOf(card))?.querySelector('button') : line && [...odds.querySelectorAll('button')].find((b) => b.textContent === line);
+  (at || addButton).focus({ preventScroll: true });
+}
 
 /** Keep what the form says. onward: with the keyboard or its button; then the next new card can be typed. */
 async function save(mine, onward) {
   if (typing !== mine) return;
-  const { card, fields } = mine;
+  const { card, line, fields } = mine;
   const next = fields.read();
   if (!next) {
     // Enter in an empty form ends adding.
@@ -234,7 +290,7 @@ async function save(mine, onward) {
   }
   typing = null;
   if (!card) made.add(keyOf(next));
-  const saving = card && sameCard(card, next) ? null : change((code) => (card && parse(code).cards.some((c) => sameCard(c, card)) ? editIn(code, card, next) : addIn(code, [next])));
+  const saving = card && sameCard(card, next) ? null : change((code) => put(code, { card, line }, next), { words: asText(next) });
   if (!saving) draw();
   if (onward && card) focusOn(next);
   else if (onward) open(null);
@@ -242,19 +298,34 @@ async function save(mine, onward) {
     await saving;
   } catch (e) {
     failed(e);
-    // Give the text back, unless the next card is being typed.
-    if (typing && !typing.fields.empty) return;
+    // Give the text back. (While the next card is being typed, the app keeps it.)
+    if (typing && !typing.fields.empty) return void (homeless.push(next), keep());
     typing = null;
-    open(card, next);
+    // (They may be typing somewhere else by now.)
+    open(card, { ...next, line }, !document.hasFocus());
   }
 }
 
-/** The focus went elsewhere: keep a whole card, forget an empty form, and leave half a card where it is. */
+/** The focus went elsewhere: keep a whole card, take a form away that nothing was typed in, and leave half a card in it. */
 function settle(mine) {
-  if (typing !== mine) return;
-  if (mine.fields.read()) save(mine, false);
-  else if (mine.fields.empty) close();
+  // (Where the note can only be read by now, it stays in the form.)
+  if (typing !== mine || !editable()) return;
+  if (!touched(mine) || mine.fields.empty) close();
+  else if (mine.fields.read()) save(mine, false);
 }
+
+let pressing = null; // while a mouse button or a finger is down: { then: what to do after it }
+const letGo = () =>
+  setTimeout(() => {
+    const { then } = pressing || {};
+    pressing = null;
+    then?.();
+  });
+addEventListener('mousedown', () => (pressing ||= {}), true);
+addEventListener('mouseup', letGo, true);
+// (A press that drags selected words ends with dragend, and one may end in another window.)
+addEventListener('dragend', letGo, true);
+addEventListener('blur', letGo);
 
 // ---- Keys ------------------------------------------------------------------------------------------------------------
 
@@ -264,11 +335,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'z' && !e.shiftKey && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     const last = done.pop();
-    if (last?.next !== context().code) return; // changed elsewhere since
+    if (last?.next !== changes.text()) return; // changed elsewhere since
     clearTimeout(timer);
     said = null;
     // (Or changed at this very moment: then theirs stays.)
-    change((now) => (now === last.next ? last.code : now)).then(({ code, next }) => next !== code && done.pop(), failed);
+    change((now) => (now === last.next ? last.code : now), { undo: true }).catch(failed);
     return;
   }
   const at = e.target.closest?.('.card');
@@ -290,5 +361,8 @@ connect().then(({ language }) => {
   allButton.textContent = t('Show all');
   addButton.append(icon('add'), t('Add a card'));
   studyButton.textContent = t('Study');
-  onContext(draw);
+  onContext(() => {
+    changes.heard();
+    draw();
+  });
 });
