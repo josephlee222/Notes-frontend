@@ -79,6 +79,12 @@ const WRAP = {
 const TITLE = { fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', display: '-webkit-box', WebkitLineClamp: TITLE_LINES, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 const PIN = { position: 'absolute', top: 5, right: 5, fontSize: 16, color: 'primary.main', transform: 'rotate(45deg)' };
 
+const ROOMY = `@media ${MOUSE} and (min-width:880px)`;
+const AWAY = {
+  transition: transition('opacity', DUR.short3, EASE.linear),
+  '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 },
+  '[data-selecting] .note-card &': { opacity: 1 }, // (no buttons then)
+};
 // The last row: when the note was written in, and small marks for what else there is to know about it.
 const FACTS = {
   display: 'flex',
@@ -91,11 +97,22 @@ const FACTS = {
   typography: 'caption',
   '& > span': { display: 'inline-flex', alignItems: 'center', gap: '2px', whiteSpace: 'nowrap' },
   '& svg': { fontSize: '0.9375rem' },
-  // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both.
-  [`@media ${MOUSE} and (min-width:600px)`]: { pr: '88px' },
-  [`@media ${MOUSE} and (max-width:599px)`]: { transition: transition('opacity', DUR.short3, EASE.linear), '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 } },
+  // "not synced" comes and goes with every change: it takes the room that is left, and never makes the card taller.
+  '& > .unsent': { display: 'block', flex: '1 1 0', minWidth: 0, ml: -1, overflow: 'hidden', textOverflow: 'ellipsis' },
+  // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both: from
+  // this width on cards are at least 240 px wide (see columnsFor).
+  [ROOMY]: { pr: '88px' },
+  [`@media ${MOUSE} and (max-width:879px)`]: AWAY,
 };
-const FACTS_DONE = { ...FACTS, pr: '64px', [`@media ${MOUSE} and (min-width:600px)`]: { pr: '152px' }, [`@media ${MOUSE} and (max-width:599px)`]: {} };
+// "Done" always shows there: next to the date, or on a line below it where they don't fit side by side.
+const DONE_WIDTH = '30px + 1.9rem'; // (its picture and its word)
+const FACTS_DONE = {
+  '&::after': { content: '""', width: `calc(${DONE_WIDTH})`, height: 20 }, // (before what the media queries change)
+  ...FACTS,
+  [ROOMY]: { '&::after': { width: `calc(88px + ${DONE_WIDTH})` } },
+  [`@media ${MOUSE} and (max-width:879px)`]: {}, // (under 600 px the other buttons stay away, see CardTools)
+  [`@media ${MOUSE} and (min-width:600px) and (max-width:879px)`]: AWAY,
+};
 function Mark({ name, n, children }) {
   return (
     <span role="img" aria-label={name} title={name}>
@@ -270,7 +287,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     setTimeout(() => el?.removeEventListener('click', stop, { capture: true }), 50);
   };
 
-  // Drawn from the first time a mouse or the focus is on the card; CSS shows and hides them from then on.
+  // Drawn from the first time a mouse or the focus is on the card; CSS shows and hides them from then on. (onPointerOver,
+  // as React misses the "enter" of a card that came up under a mouse that stands still.)
   const [tools, setTools] = useState(false);
   const wake = onAction && !tools ? (e) => e.pointerType !== 'touch' && matchMedia(MOUSE).matches && setTools(true) : undefined;
 
@@ -282,7 +300,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
   const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
   return (
-    <Box ref={wrapRef} className="note-card" data-selected={selected ? '' : undefined} onPointerEnter={wake} onFocus={wake} sx={WRAP}>
+    <Box ref={wrapRef} className="note-card" data-selected={selected ? '' : undefined} onPointerOver={wake} onFocus={wake} sx={WRAP}>
       {side !== 0 && (
         <Box
           aria-hidden
@@ -431,14 +449,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             </Box>
           )}
           <Box sx={done ? FACTS_DONE : FACTS}>
-            <span>
-              {caption ?? (
-                <>
-                  {friendlyDate(editedAt(note))}
-                  {note.dirty ? ` · ${t('not synced')}` : ''}
-                </>
-              )}
-            </span>
+            <span>{caption ?? friendlyDate(editedAt(note))}</span>
             {files > 0 && (
               <Mark name={tn(files, '{n} file', '{n} files')} n={files > 1 && files}>
                 <AttachFileRounded sx={{ transform: 'rotate(45deg)' }} />
@@ -464,6 +475,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                 <ArchiveOutlined />
               </Mark>
             )}
+            {note.dirty && !caption && <span className="unsent">{`\u00a0· ${t('not synced')}`}</span>}
           </Box>
         </CardContent>
       </CardActionArea>

@@ -32,7 +32,7 @@ export function useSearchFocus(onEnd) {
       onBlur: left,
       onKeyDown: (e) => {
         if (!isEscape(e)) return;
-        e.preventDefault();
+        e.stopPropagation(); // (it would close the note beside the list as well)
         setNear(false);
         onEnd();
         focusPage();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
@@ -25,6 +25,7 @@ import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useKeepFocus } from './notes/useKeepFocus';
+import { focusPage } from '../motion/focus';
 import Page from '../components/Page';
 import { atEnd } from '../components/edges';
 import PageHeading from '../components/PageHeading';
@@ -142,53 +143,59 @@ export default function Trash() {
     </>
   );
 
+  // It covers the search bar rather than taking its place: that one is higher, and the cards would jump under the finger.
+  const selectionBar = (
+    <Box
+      role="toolbar"
+      aria-label={t('Selected notes')}
+      className="anim-fade-in"
+      sx={{ position: 'absolute', inset: 0, zIndex: 1, display: 'flex', alignItems: 'center', pt: 'env(safe-area-inset-top)', pl: 'var(--edge-l)', pr: 'var(--edge-r)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}
+    >
+      <Toolbar sx={{ flex: 1, minWidth: 0 }}>
+        <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
+          <Close />
+        </IconButton>
+        <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+          {txn(selected.size, '{n} <w>selected</w>', '{n} <w>selected</w>', {
+            w: (c) => (
+              <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
+                {c}
+              </Box>
+            ),
+          })}
+        </Typography>
+        <Tooltip title={t('Select all')}>
+          <IconButton color="inherit" aria-label={t('Select all')} onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
+            <SelectAll />
+          </IconButton>
+        </Tooltip>
+        {/* Words, not two similar bin icons. */}
+        <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={() => restore([...selected])} sx={{ ml: 0.5, fontWeight: 600, flexShrink: 0, '@media (max-width:359px)': { px: 1, '& .MuiButton-startIcon': { display: 'none' } } }}>
+          {t('Restore')}
+        </Button>
+        <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm([...selected])} sx={{ ml: 0.5, fontWeight: 600, flexShrink: 0, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } }, '@media (max-width:359px)': { px: 1, mr: -1 } }}>
+          {t('Delete forever')}
+        </Button>
+      </Toolbar>
+    </Box>
+  );
+
   return (
     <Page
       header={
-        <>
-          {selecting ? (
-            <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
-              <Toolbar>
-                <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
-                  <Close />
-                </IconButton>
-                <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-                  {txn(selected.size, '{n} <w>selected</w>', '{n} <w>selected</w>', {
-                    w: (c) => (
-                      <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
-                        {c}
-                      </Box>
-                    ),
-                  })}
-                </Typography>
-                <Tooltip title={t('Select all')}>
-                  <IconButton color="inherit" aria-label={t('Select all')} onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
-                    <SelectAll />
-                  </IconButton>
-                </Tooltip>
-                {/* Words, not two similar bin icons. */}
-                <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={() => restore([...selected])} sx={{ ml: 0.5, fontWeight: 600 }}>
-                  {t('Restore')}
-                </Button>
-                <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm([...selected])} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
-                  {t('Delete forever')}
-                </Button>
-              </Toolbar>
-            </AppBar>
-          ) : (
-            <SearchHeader
-              inputRef={searchRef}
-              q={q}
-              setQ={setQ}
-              rail={rail}
-              sortButton={menuButton}
-              user={user}
-              onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
-              title={{ label: t('Trash'), icon: <DeleteOutline />, view: true }}
-              onClearTitle={() => navTransition('fade', () => nav('/'))}
-            />
-          )}
-        </>
+        <SearchHeader
+          inputRef={searchRef}
+          q={q}
+          setQ={setQ}
+          rail={rail}
+          sortButton={menuButton}
+          user={user}
+          onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
+          title={{ label: t('Trash'), icon: <DeleteOutline />, view: true }}
+          onClearTitle={() => navTransition('fade', () => nav('/'))}
+          overlay={selecting && selectionBar}
+          covered={selecting}
+        />
       }
     >
       <PageHeading>{t('Trash')}</PageHeading>
@@ -204,7 +211,13 @@ export default function Trash() {
         )}
         {notes?.length > 0 && shown.length === 0 && (
           <EmptyState icon={SearchOffRounded} title={t('No notes in trash match “{query}”', { query: q.trim() })} sx={{ overflowWrap: 'anywhere' }}>
-            <Button onClick={() => setQ('')} sx={{ mt: 1 }}>
+            <Button
+              onClick={() => {
+                setQ('');
+                focusPage(); // (the button goes away with this)
+              }}
+              sx={{ mt: 1 }}
+            >
               {t('Clear search')}
             </Button>
           </EmptyState>

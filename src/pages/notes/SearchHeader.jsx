@@ -113,6 +113,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onKeyDown={(e) => {
             // While an input method is composing, Escape cancels the word, not the search.
             if (isEscape(e)) {
+              e.stopPropagation(); // (it would close the note beside the list as well)
               // The first one clears what was typed, the next one leaves the field.
               if (q) setQ('');
               else focusPage();
