@@ -80,6 +80,7 @@ import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useContentModules } from '../modules/content';
 import { useNotes, useOnline, useUnreachable } from '../hooks';
+import { afterModals } from '../backstack';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
@@ -337,7 +338,8 @@ export default function Editor() {
   const contained = useContained();
   const motionNav = useMotionNav();
   // Back to the list: the editor shrinks into the note's card (phones) or the pane slides away.
-  const closeNote = () => motionNav.closeNote(id, location.search);
+  // (With a menu or window still on its way out, going back would only be taken for closing that one.)
+  const closeNote = () => afterModals(() => motionNav.closeNote(id, location.search));
   // The body's entry animation plays when it swaps (rich text <-> Markdown source), not while
   // the whole page is arriving in a transition.
   const firstEnter = useEnterClass(true);
