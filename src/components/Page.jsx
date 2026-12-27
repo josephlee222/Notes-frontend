@@ -67,7 +67,7 @@ export default function Page({ header, footer, children, bodySx }) {
       {header && <Box sx={own ? { flexShrink: 0, position: 'relative', zIndex: 1100 } : NO_BOX}>{header}</Box>}
       <Box
         ref={setBody}
-        data-page-body={own ? '' : undefined}
+        {...{ [own ? 'data-page-body' : 'data-page-content']: '' }}
         sx={own ? { flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', position: 'relative', ...bodySx } : NO_BOX}
       >
         {children}

@@ -25,7 +25,7 @@ let watch = null;
 export function focusPage() {
   const main = document.querySelector('[role=main]');
   if (!main) return;
-  const body = main.querySelector('[data-page-body]') || main.querySelector('header ~ div');
+  const body = main.querySelector('[data-page-body]') || main.querySelector('header ~ div, [data-page-content] > div');
   const el = body || main;
   const extra = { tabindex: -1, ...(body && { role: 'group', 'aria-labelledby': PAGE_TITLE }) };
   for (const name in extra) el.setAttribute(name, extra[name]);
