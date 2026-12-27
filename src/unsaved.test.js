@@ -118,6 +118,31 @@ describe('what is being typed in a module’s block', () => {
     off.forEach((f) => f());
   });
 
+  it('gets a longer fence around it when a line of it would close the block', async () => {
+    const off = typed('- one\n', '- one\n```js\nx()\n```\n');
+    notes.set('a', T(board('- one\n')));
+    draftTyping('a', T(board('- one\n')));
+    await restoreDrafts();
+    expect(notes.get('a').content).toBe('To do\n\n````kanban\nTo do\n- one\n```js\nx()\n```\nDone\n````\n\nEnd');
+    off();
+  });
+
+  it('finds its block: an empty one, and past the same words elsewhere', async () => {
+    const block = (was, code) => onTyping(() => ({ language: 'kanban', was, code }));
+    for (const [was, text, code, now] of [
+      ['', '# My kanban\n\n```kanban\n- a\n```\n\n```kanban\n```\n', '- x', '# My kanban\n\n```kanban\n- a\n```\n\n```kanban\n- x\n```\n'],
+      ['', '```kanban\n\n```', '- x', '```kanban\n- x\n```'],
+      ['- a', '```kanban\n- a\n- b\n```\n~~~kanban\n- a\n~~~', '- a\n- x', '```kanban\n- a\n- b\n```\n~~~kanban\n- a\n- x\n~~~'],
+    ]) {
+      const off = block(was, code);
+      notes.set('a', T(text));
+      draftTyping('a', T(text));
+      await restoreDrafts();
+      expect(notes.get('a').content).toBe(now);
+      off();
+    }
+  });
+
   it('goes next to text that wasn’t stored yet either, whichever draft comes first', async () => {
     const off = typed('- one\n', '- one\n- typed\n');
     const now = T(`${board('- one\n')}, typed on`);

@@ -10,7 +10,7 @@ export function cardFields(card, { onInput = () => {}, onDone = null, typed = ca
   const area = (label, value, more) => grow(el('textarea', { class: 'field', rows: 1, maxLength: 5000, dir: 'auto', 'aria-label': label, oninput: () => (look(), onInput()), ...more }, value));
   const front = area(t('Front'), typed?.front || '', { 'data-focus': '', placeholder: card ? null : t('A word, or a sentence with a {{gap}}') });
   const back = area(t('Back'), typed?.back || '', { placeholder: card ? null : t('Meaning or answer') });
-  const both = el('input', { type: 'checkbox', checked: !!typed?.both });
+  const both = el('input', { type: 'checkbox', checked: !!typed?.both, onchange: onInput });
   const backName = el('span');
   const backBox = el('div', { class: 'named' }, backName, back);
   const bothBox = el('label', { class: 'check' }, both, el('span', null, t('Ask both ways')));
@@ -56,6 +56,10 @@ export function cardFields(card, { onInput = () => {}, onDone = null, typed = ca
     },
     get empty() {
       return !front.value.trim() && !back.value.trim();
+    },
+    /** What is in them. */
+    get now() {
+      return { front: front.value.trim(), back: back.value.trim(), both: both.checked };
     },
     miss: () => (front.value.trim() ? back : front).focus(),
   };

@@ -1,5 +1,6 @@
 // Whether a typed answer is right, and the answers to choose from. Pure, tested in answers.test.js.
 import { hiragana, pronunciations, romaji, sameSound, withoutReadings } from './kana.js';
+import { compareMaths, powers, withoutAround } from './maths.js';
 import { chance } from './session.js';
 
 export const RIGHT = 'right';
@@ -27,21 +28,22 @@ const visible = (text) => text.replace(/\u00ad|\u200d|\u200e|\u200f|\u20e3|[\ufe
 /** The same for spellings that mean the same: capitals, full-width letters, spaces and punctuation don't count, and
  *  1,000 is 1000 and 5 kg is 5kg. */
 const simple = (text) =>
-  visible(text)
+  powers(visible(text))
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\u2018\u2019\u02bc]/g, "'")
     .replace(/\u2044/g, '/')
-    .replace(/(^|[\s(=])[-\u2212](?=\d)/g, '$1\u2212')
+    .replace(/(^|[\s(=^])[-\u2212](?=\d)/g, '$1\u2212')
     .replace(/[^\p{L}\p{M}\p{N}'+#%$€£¥=<>^/*\u2212\u221a±×÷≤≥≠∞]+/gu, ' ')
     .replace(/(\d) (?=\d{3}(?!\d)|\p{L}|%)/gu, '$1')
     .trim();
 // Where words aren't divided by spaces, or not by everybody.
 const DENSE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const SEVERAL = /^(?:\d+ ?\p{L}{1,3} ?){2,}$/u; // 7 h 30 min
 /** ...nor do a small word before it, and which kana it is in. */
 const loose = (text) => {
   const same = hiragana(text.replace(/^(?:to|an?|the) (?=.)/, ''));
-  return DENSE.test(same) ? same.replace(/ /g, '') : same;
+  return DENSE.test(same) || SEVERAL.test(same) ? same.replace(/ /g, '') : same;
 };
 const PLAIN = { ß: 'ss', œ: 'oe', æ: 'ae', ø: 'o', ł: 'l', đ: 'd', ı: 'i' };
 /** Without accents. (Not without every mark: those of か and が, or of Hindi vowels, make another letter.) */
@@ -69,13 +71,17 @@ function apart(a, b, most) {
   return row[b.length];
 }
 
+// What a slash belongs to: y/5 and 3b/8, but not siete/7 or 1 h/60 min; and 60 km/h, but not 1人/ひとり.
+const OVER = /(?:^|[\s(+*×÷=\u2212-])\d*[a-zα-ω]\/(?=\d+(?![\d.,:]|\s?[\p{L}°]))/iu;
+const PER = /\d\s?[a-zµμ]{1,3}\/(?:h|s|min|m|l|ml|dl|kg|g|mol)[²³23]?(?![\p{L}\d])/iu;
+const WHOLE = new RegExp(`\\([^()]*\\)(?:\\/(?=\\d))?|（[^（）]*）|\\[[^[\\]]*\\]|\\d[,，/／](?=\\d)|${OVER.source}|${PER.source}`, 'giu');
 const BETWEEN = /[·•・;；/／、,，،؛\n]|\s[-–—|]\s|<br\s*\/?>|\sor\s/;
 /** The parts of an answer: "がっこう · school". What is in brackets stays whole, "yes (softer, polite)", and so do
- *  numbers, 1,000 or 3/4. */
+ *  numbers, 1,000 or 3/4, y/5 and 60 km/h. */
 function partsOf(text) {
   const kept = [];
   return text
-    .replace(/\([^()]*\)|（[^（）]*）|\[[^[\]]*\]|\d[,，/／](?=\d)/g, (m) => `\ue000${kept.push(m) - 1}\ue001`)
+    .replace(WHOLE, (m) => `\ue000${kept.push(m) - 1}\ue001`)
     .split(BETWEEN)
     .map((part) => part.replace(/\ue000(\d+)\ue001/g, (_, i) => kept[i]))
     .filter((part) => part.trim());
@@ -101,24 +107,35 @@ export function accepted(answer) {
   return [...out];
 }
 
-/** How good a typed answer is: 'right', 'close' (an accent or a letter off) or 'wrong'. */
-export function check(typed, answer) {
+/** How good a typed answer is: 'right', 'close' (an accent or a letter off) or 'wrong'. words: 4.2 isn't 4.20. */
+export function check(typed, answer, words = false) {
   const text = typed.slice(0, MOST);
   const all = accepted(answer);
-  const whole = grade(text, answer, all);
+  const whole = grade(text, answer, all, words);
   if (whole === RIGHT) return whole;
   // Several meanings, in any order: each has to be one.
   const parts = partsOf(text);
   if (parts.length < 2) return whole;
-  const each = parts.map((part) => grade(part, answer, all));
+  const each = parts.map((part) => grade(part, answer, all, words));
   return each.includes(WRONG) ? whole : each.includes(CLOSE) ? CLOSE : RIGHT;
 }
-function grade(typed, answer, all) {
+/** Whether it is worth the same as a number or a sum, as compareMaths() says. (Of an answer with several
+ *  parts, "½ or 0.5", each will do, and what is in brackets after it is a remark.) */
+function mathsOf(typed, answer) {
+  if (typed.length > MOST || answer.length > MOST) return null;
+  const its = plainText(answer);
+  const all = new Set([its, its.replace(/\s\([^()]*\p{L}{2}[^()]*\)$/u, ''), ...(BETWEEN.test(its) ? partsOf(its) : [])]);
+  const each = [...all].map((part) => compareMaths(typed, part));
+  return each.includes(RIGHT) ? RIGHT : each.includes(CLOSE) ? CLOSE : each[0];
+}
+function grade(typed, answer, all, words) {
+  const maths = words ? null : mathsOf(typed, answer);
+  if (maths) return maths;
   const mine = simple(typed);
   if (!mine) {
     // (An answer that is only signs, like "?" or "->".)
-    const raw = visible(typed).trim().normalize('NFKC');
-    return raw && raw === visible(plainText(answer)).trim().normalize('NFKC') ? RIGHT : WRONG;
+    const signs = (text) => visible(text).trim().normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g, '-');
+    return typed.trim() && signs(typed) === signs(plainText(answer)) ? RIGHT : WRONG;
   }
   if (all.includes(mine)) return RIGHT;
   const easy = loose(mine);
@@ -135,6 +152,16 @@ function grade(typed, answer, all) {
   const slips = DENSE.test(near) ? Number(near.length > 5) : Math.min(2, Math.floor((near.length + 1) / 5));
   const letters = !/\d/.test(near);
   return all.some((a) => ((b) => b === near || (letters && slips && apart(near, b, slips) <= slips))(bare(loose(a)))) ? CLOSE : WRONG;
+}
+/** The same for what a card asks. What stands around a gap may be typed with it: "$12.50" or "45 cm²" where the card has the $
+ *  or the cm² already. */
+export function checkAsk(typed, { question, answer, want }) {
+  if (want == null) return check(typed, answer);
+  const [before, after = ''] = plainText(question.replace(/\{\{(?:\|[^{}]*)?\}\}/, '\ue002')).split('\ue002');
+  const clock = /^\d{1,2}[.:]\d\d$/.test(want) && /^\s?(?:[ap]\.? ?m\b|Uhr\b|o['’]clock)/i.test(after);
+  const own = withoutAround(typed, before, after);
+  const [whole, part] = [typed, own].map((text) => check(text, want, clock));
+  return whole === RIGHT || own === typed ? whole : part === RIGHT || whole === WRONG ? part : whole;
 }
 /** Whether what was typed is only how the words asked about are read: がっこう, when 学校[がっこう] asks for "school". */
 export const isReading = (typed, { question, want }) =>

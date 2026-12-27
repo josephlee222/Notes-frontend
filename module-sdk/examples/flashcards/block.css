@@ -87,12 +87,41 @@ li.in {
   margin: 0;
 }
 .odd .line {
+  display: block;
   margin-top: 4px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.odd button.line {
+  position: relative;
+  width: calc(100% + 16px);
+  min-height: 32px;
+  margin: 2px -8px -4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--notes-short) linear;
+}
+.odd button.line:focus-visible {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .odd button.line:hover {
+    background: var(--notes-hover);
+  }
+}
+@media (pointer: coarse) {
+  .odd button.line {
+    min-height: 40px;
+  }
 }
 /* ---- Typing a card ---- */
 .edit {

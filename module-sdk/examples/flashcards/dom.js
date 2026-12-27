@@ -23,10 +23,15 @@ export function place(parent, nodes) {
   const want = new Set(nodes);
   for (const n of [...parent.childNodes]) if (!want.has(n)) n.remove();
   let at = parent.firstChild;
-  for (const n of nodes) {
+  const put = (n) => {
     if (n === at) at = at.nextSibling;
     else parent.insertBefore(n, at);
-  }
+  };
+  // Around the one with the focus in it: moving that would take the focus away, and a phone's keyboard with it.
+  const still = nodes.findIndex((n) => n.parentNode === parent && n.contains(document.activeElement));
+  nodes.slice(0, Math.max(still, 0)).forEach(put);
+  if (still >= 0) at = nodes[still].nextSibling;
+  nodes.slice(still + 1).forEach(put);
 }
 
 // Material icons, 24 by 24.
