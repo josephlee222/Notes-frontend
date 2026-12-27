@@ -28,6 +28,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | password | パスワード | 密码 | 密碼 |
 | lock / unlock (a note) | ロック / ロックを解除 | 锁定 / 解锁 | 鎖定 / 解鎖 |
 | share (with people) / Shared with me | 共有 / 共有されたノート | 共享 / 与我共享 | 共用 / 與我共用 |
+| People (a tab: who a note is shared with) | 共有相手 | 协作者 | 共用對象 |
 | public link | 公開リンク | 公开链接 | 公開連結 |
 | Can edit / Can view | 編集可 / 閲覧のみ | 可编辑 / 仅可查看 | 可編輯 / 僅可檢視 |
 | owner / collaborator | オーナー / 共同編集者 | 所有者 / 协作者 | 擁有者 / 協作者 |
@@ -72,7 +73,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | Pin a label | ラベルを固定 | 置顶标签 | 固定標籤 |
 | nested label / top level | 下位のラベル / 最上位 | 子标签 / 顶层 | 子標籤 / 最上層 |
 | linked from (backlinks) | リンク元 | 反向链接 | 反向連結 |
-| Live (short badge) | 編集中 | 协作 | 共編中 |
+| Live (short badge) | 編集中 | 协作中 | 共編中 |
 | undo / restore (a version, from trash) | 元に戻す / 復元 | 撤销 / 恢复 | 復原 / 還原 |
 | Mine (tab) / Browse (tab) / Built in | マイテンプレート / 探す / 標準テンプレート | 我的 / 浏览 / 内置 | 我的 / 瀏覽 / 內建 |
 | publish / unpublish | 公開 / 公開を停止 | 发布 / 取消发布 | 發布 / 取消發布 |
@@ -94,10 +95,15 @@ Plain and friendly, like the English: say what happens, in few words. Translate 
 
 - **日本語**: sentences in です・ます; buttons, menu items and titles as short nouns or verb forms (保存、ラベルを編集、削除しますか?).
   Never あなた. No space between Japanese and Latin letters or digits (Markdownで編集、{n}件). Half-width digits, 「」 for quotes,
-  full-width 。、（）： but half-width ? as in Material apps. Long katakana end in ー (サーバー、ユーザー、フォルダー).
+  full-width 。、（）： but half-width ? as in Material apps. Long katakana end in ー (サーバー、ユーザー、フォルダー、ブラウザー).
+  Counters: ノート{n}件, ファイル{n}個, ラベル{n}個, {n}人.
 - **简体中文**: Mainland wording. 你, not 您. A space between Chinese and Latin letters or digits (支持 Markdown，{n} 条笔记), full-width
   punctuation （，。？：）, “” for quotes.
 - **繁體中文**: Taiwan wording, written for its readers and not converted from Simplified (檔案, 預設, 使用者, 連結, 影片, 程式碼). 你, not 您. A
   space between Chinese and Latin letters or digits, full-width punctuation, 「」 for quotes.
+- **A person's name in Chinese**: no space around it (由{name}共用, 与{names}协作中). Most are Chinese names, where a space looks
+  wrong, and the browser adds the gap beside a Latin one by itself (`text-autospace` in `languages.js`; cards switch it off, so a
+  line with a name there sets `textAutospace: 'normal'`). Spaces stay around @{name}, versions and names of apps and modules.
+- A question that asks before something is done: 削除しますか? / 要删除…吗？ / 要刪除…嗎？
 - A full stop where the English has one; labels, buttons and titles have none. "…" stays "…". " · " stays " · ".
 - Names stay as they are: Cloud Notepad, Markdown, Claude, Mermaid, LaTeX, PDF, URL, MCP, key names (Ctrl, Enter).

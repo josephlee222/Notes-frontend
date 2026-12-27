@@ -430,8 +430,10 @@ async function runSync() {
     if (changes.length) serverListeners.forEach((fn) => fn(changes));
   } catch (e) {
     if (e === SIGNED_OUT || epoch !== sessionEpoch()) return;
+    // Shown as the details of "Something went wrong on the server", so the number says more than the same words again.
+    const error = e.status >= 500 ? t('Request failed ({status})', { status: e.status }) : e.message;
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
-    set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error: e.message });
+    set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error });
   } finally {
     if (epoch === sessionEpoch()) {
       emitNotesChanged();

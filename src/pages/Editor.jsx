@@ -112,6 +112,7 @@ import { keepKeys } from './note/keepKeys';
 import { endSpacesLeftOut, withEndSpaces } from './note/endSpaces';
 import { useSourceEdit } from './note/sourceEdit';
 import { takesFiles } from '../editor/clipboard/takesFiles';
+import { linkAt, picksOnEnter, withLink } from '../editor/linkPicker';
 import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
@@ -151,7 +152,6 @@ const keep = (ref, sel) => {
 };
 // The title, and what shows other people's carets over it.
 const TITLE_SX = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' };
-const WIKI_BEFORE = /\[\[([^\]\n|]{0,40})$/;
 const LINE_BLOCKS = { '## ': ['heading', 2], '- ': ['bulletList'], '- [ ] ': ['taskList'], '1. ': ['orderedList'], '> ': ['blockquote'] };
 
 // Lower-case text per note object (notes are replaced, never edited in place), for backlink search.
@@ -339,7 +339,7 @@ export default function Editor() {
   const enter = (cls) => (swap.on || firstEnter ? cls : undefined);
   // Wide editors (about 900px of their own, beside the list when in a pane) get more tools in the bar.
   const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
-  const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
+  const [suggest, setSuggest] = useState(null); // { query, wide, rich } while typing [[... (editor/linkPicker.js)
   const [tableEdit, setTableEdit] = useState(null);
   const [inserting, setInserting] = useState(null); // { open, el, from }: see InsertSheet
   // Focus the checklist when it appears because of the Checklist button (not when a note opens): true, or where in the
@@ -573,16 +573,12 @@ export default function Editor() {
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
   }, [others, encrypted, title, id, settled]);
-  const updateSuggest = (value, caret) => {
-    const before = value.slice(0, caret);
-    const m = /\[\[([^\]\n|]{0,40})$/.exec(before);
-    setSuggest(m ? { query: m[1], start: caret - m[1].length } : null);
-  };
+  const updateSuggest = (value, caret) => setSuggest(linkAt(value.slice(0, caret)));
   // In the rich editor the picker follows the text before the caret on its line.
   const updateSuggestRich = () => {
     const rd = richEd();
-    const m = rd ? WIKI_BEFORE.exec(rd.textBefore()) : null;
-    setSuggest((prev) => (m ? (prev?.rich && prev.query === m[1] ? prev : { query: m[1], rich: true }) : null));
+    const link = rd ? linkAt(rd.textBefore()) : null;
+    setSuggest((prev) => link && (prev?.rich && prev.query === link.query && prev.wide === link.wide ? prev : { ...link, rich: true }));
   };
   const pickSuggestion = (t) => {
     const rd = richEd();
@@ -593,8 +589,8 @@ export default function Editor() {
     }
     const c = latest.current.content;
     const caret = textRef.current?.selectionStart ?? c.length;
-    const pos = suggest.start + t.length + 2;
-    source.setText(c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, ''), [pos, pos]);
+    const [text, pos] = withLink(c, caret, suggest, t);
+    source.setText(text, [pos, pos]);
     setSuggest(null);
   };
   const finds = suggest && finder(suggest.query);
@@ -602,7 +598,7 @@ export default function Editor() {
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
   const onSuggestKey = (e) => {
     if (!suggest || isComposing(e)) return false;
-    if (suggestions.length && (isEnter(e) || e.key === 'Tab')) {
+    if (suggestions.length && picksOnEnter(suggest) && (isEnter(e) || e.key === 'Tab')) {
       e.preventDefault();
       pickSuggestion(suggestions[0].title);
       return true;
@@ -1318,7 +1314,9 @@ export default function Editor() {
                 }}
                 onKeyDown={(e) => onSuggestKey(e) || source.onKeyDown(e)}
                 onSelect={(e) => {
-                  keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
+                  const { value, selectionStart: from, selectionEnd: to } = e.target;
+                  keep(selRef, [from, to]);
+                  updateSuggest(from === to ? value : '', from); // (it is for the link the caret is in)
                 }}
                 onPaste={(e) => {
                   if (takesFiles(e.clipboardData)) {

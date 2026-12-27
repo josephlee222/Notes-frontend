@@ -1,7 +1,8 @@
 // Gateway errors (502/503/504) and dropped connections are retried once for requests that are safe to repeat.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./session', () => ({ sessionSignal: () => new AbortController().signal }));
+let someoneElse = false;
+vi.mock('./session', () => ({ sessionSignal: () => new AbortController().signal, accountChanged: () => someoneElse }));
 vi.mock('./media', () => ({ rememberSize: () => {} }));
 
 const store = new Map();
@@ -48,6 +49,66 @@ describe('api retries', () => {
     fetch.mockResolvedValue(reply(404, { error: 'Not found' }));
     await expect(api('/api/notes/x')).rejects.toMatchObject({ status: 404 });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what a failed request says', () => {
+  const said = async (status, body) => {
+    fetch.mockImplementation(async () => reply(status, body));
+    return (await api('/api/notes/x').catch((e) => e)).message;
+  };
+
+  it("the server's own words for what it refuses, and the same words for everything it broke down on", async () => {
+    expect(await said(403, { error: 'Only the owner can do that' })).toBe('Only the owner can do that');
+    expect(await said(418)).toBe('Request failed (418)');
+    for (const [status, body] of [[500, { error: 'Internal server error' }], [502, 'Bad gateway'], [503, { error: 'database is locked' }], [504]])
+      expect(await said(status, body)).toBe('Something went wrong on the server. Try again.');
+  });
+});
+
+describe('a new token for this device', () => {
+  const TOKEN = 'notes.token';
+  // What is kept when `meanwhile` happens between the question and its answer.
+  const kept = async (ask, meanwhile = () => {}) => {
+    store.set(TOKEN, 'old');
+    fetch.mockImplementationOnce(async () => (meanwhile(), reply(200, { username: 'ana', token: 'new' })));
+    const data = await ask();
+    expect(data).toEqual({ username: 'ana' }); // (AuthContext stores this as the account)
+    return store.get(TOKEN);
+  };
+  const password = () => Api.updateMe({ new_password: 'x' });
+  afterEach(() => {
+    someoneElse = false;
+    store.delete(TOKEN);
+  });
+
+  it('replaces the old one', async () => {
+    expect([await kept(Api.me), await kept(password)]).toEqual(['new', 'new']);
+  });
+
+  it('never comes back after signing out', async () => {
+    const signOut = () => store.delete(TOKEN);
+    expect([await kept(Api.me, signOut), await kept(password, signOut)]).toEqual([undefined, undefined]);
+  });
+
+  it("never replaces someone else's sign-in in another window", async () => {
+    const other = () => {
+      store.set(TOKEN, 'theirs');
+      someoneElse = true;
+    };
+    expect([await kept(Api.me, other), await kept(password, other)]).toEqual(['theirs', 'theirs']);
+  });
+
+  it('when a password change and a renewal cross, the one that counts stays', async () => {
+    expect(await kept(Api.me, () => store.set(TOKEN, 'after the password change'))).toBe('after the password change');
+    expect(await kept(password, () => store.set(TOKEN, 'renewed meanwhile'))).toBe('new');
+  });
+
+  it('an old sign-in that is still good leaves the token alone', async () => {
+    store.set(TOKEN, 'old');
+    fetch.mockResolvedValueOnce(reply(200, { username: 'ana' }));
+    await Api.me();
+    expect(store.get(TOKEN)).toBe('old');
   });
 });
 
@@ -101,5 +162,8 @@ describe('uploads', () => {
     const refused = Api.upload(new Blob(['x']));
     request.answer(413, '{"error":"Storage quota exceeded"}');
     await expect(refused).rejects.toMatchObject({ status: 413, message: 'Your storage is full' });
+    const broken = Api.upload(new Blob(['x']));
+    request.answer(500, '{"error":"Internal server error"}');
+    await expect(broken).rejects.toMatchObject({ status: 500, message: 'Something went wrong on the server. Try again.' });
   });
 });

@@ -72,7 +72,9 @@ export const sentences = (...all) => all.filter(Boolean).reduce((text, next) => 
 // Texts the server sends (errors mostly) are English; the ones people can meet are listed in serverTexts.js.
 // Those with values in them are found by pattern.
 let patterns = null;
-/** A server's message in the app's language, or as it came when it has no translation. */
+const known = (value) => (typeof texts[value] === 'string' && texts[value]) || value;
+/** A server's message in the app's language, or as it came when it has no translation. A name in it that is one of the
+ *  app's own (a feature: "Template marketplace is turned off for this account") is translated too. */
 export function serverText(text) {
   if (!text || !texts) return text;
   const found = texts[msg(text, 'server')];
@@ -88,7 +90,7 @@ export function serverText(text) {
     });
   for (const { re, names, key } of patterns) {
     const m = re.exec(text);
-    if (m) return fill(lookUp(key), Object.fromEntries(names.map((name, i) => [name, m[i + 1]])));
+    if (m) return fill(lookUp(key), Object.fromEntries(names.map((name, i) => [name, known(m[i + 1])])));
   }
   return text;
 }

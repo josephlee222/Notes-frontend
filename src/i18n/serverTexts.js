@@ -69,13 +69,12 @@ export const SERVER_TEXTS = [
   msg('content is required', 'server'),
   msg('Only the author can edit this template', 'server'),
   msg('Only the author or an admin can remove this template', 'server'),
-  // Files (app/services/notes.py, app/transfer.py)
+  // Files (app/services/notes.py)
   msg('File is too large', 'server'),
   msg('Storage quota exceeded', 'server'),
   msg('Unsupported image type (jpeg, png, gif, webp only)', 'server'),
   msg('Unsupported file: upload an image (jpeg, png, gif, webp) or audio (webm, ogg, m4a/mp4, mp3, wav)', 'server'),
-  // Reminders and backups (app/push.py, app/backups.py)
-  msg('Push notifications are not configured on the server', 'server'),
+  // Backups (app/backups.py)
   msg('A backup is already queued or running', 'server'),
   msg('The server restarted during this backup', 'server'),
   msg('Not enough disk space for a backup: it needs {need} MB and {free} MB is free', 'server'),
