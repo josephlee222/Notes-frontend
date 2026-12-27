@@ -74,7 +74,7 @@ export default function Login({ reason }) {
           <Typography component="h1" sx={{ fontWeight: 600 }} variant="h5">
             Cloud Notepad
           </Typography>
-          <Typography variant="body2" color={reason ? 'textPrimary' : 'textSecondary'}>
+          <Typography variant="body2" color={reason ? 'textPrimary' : 'textSecondary'} sx={{ textAlign: 'center', textWrap: 'balance' }}>
             {reason || t('Your notes, everywhere. Even offline.')}
           </Typography>
         </Stack>
