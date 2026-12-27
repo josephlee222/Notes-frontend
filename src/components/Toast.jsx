@@ -3,8 +3,8 @@ import { besideRail } from './edges';
 import { useShell } from './shell';
 
 /** A short message at the bottom of the screen. msg: { text, action: { label, onClick, stays: ms }, shown, key }, or null.
- *  shown: it goes on here after another Toast, so it doesn't come in again. */
-export default function Toast({ msg, onClose, anchorOrigin }) {
+ *  shown: it goes on here after another Toast, so it doesn't come in again. above: over the offer of a new version. */
+export default function Toast({ msg, onClose, anchorOrigin, above }) {
   const { rail } = useShell();
   return (
     <Snackbar
@@ -29,7 +29,7 @@ export default function Toast({ msg, onClose, anchorOrigin }) {
           </Button>
         )
       }
-      sx={{ bottom: { xs: 96 }, ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : besideRail(rail)) }}
+      sx={{ bottom: { xs: above && !anchorOrigin ? 156 : 96 }, ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : besideRail(rail)) }}
     />
   );
 }

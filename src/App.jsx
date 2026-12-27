@@ -507,11 +507,12 @@ function Shell({ themePref, setThemePref }) {
       <PdfViewer {...pdf} onClose={() => setPdf((p) => ({ ...p, open: false }))} />
       {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
           already stays where it is.) */}
-      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
+      <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
+      {/* It stays until it is pressed: clear of the + button and of a note's tools. */}
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}
-        sx={besideRail(rail)}
+        sx={{ bottom: { xs: 96 }, ...besideRail(rail) }}
         action={
           <Button
             color="primary"
