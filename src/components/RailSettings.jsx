@@ -1,5 +1,6 @@
 import { Box, Button, Checkbox, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import { navIcon, navItemsFor, RAIL_DEFAULT, RAIL_FIXED, RAIL_MAX, useRailItems } from './navItems';
+import { picture } from './picture';
 import { t } from '../i18n';
 
 /**
@@ -21,16 +22,16 @@ export default function RailItemsPicker({ user }) {
         {t('{count} of {max} on the rail', { count: ids.length, max: RAIL_MAX })}
         {full ? ` · ${t('remove one to add another')}` : ''}
       </Typography>
-      <List dense sx={{ mx: -1 }}>
+      <List component="div" dense sx={{ mx: -1 }}>
         {navItemsFor(user).map((i) => {
           const on = ids.includes(i.id);
           const fixed = i.id === RAIL_FIXED;
           const disabled = fixed || (!on && full);
           return (
-            <ListItemButton key={i.id} onClick={() => toggle(i.id)} disabled={disabled} sx={{ minHeight: 52, borderRadius: '12px', '&.Mui-disabled': { opacity: fixed ? 1 : 0.5 } }}>
+            <ListItemButton key={i.id} role="checkbox" aria-checked={on} onClick={() => toggle(i.id)} disabled={disabled} sx={{ minHeight: 52, borderRadius: '12px', '&.Mui-disabled': { opacity: fixed ? 1 : 0.5 } }}>
               <ListItemIcon sx={{ minWidth: 44, color: on ? 'text.primary' : 'text.secondary' }}>{navIcon(i)}</ListItemIcon>
               <ListItemText primary={t(i.label)} secondary={fixed ? t('Always on the rail') : null} />
-              <Checkbox edge="end" checked={on} disabled={disabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('{name} on the rail', { name: t(i.label) }) } }} />
+              <Checkbox edge="end" checked={on} disabled={disabled} {...picture} />
             </ListItemButton>
           );
         })}

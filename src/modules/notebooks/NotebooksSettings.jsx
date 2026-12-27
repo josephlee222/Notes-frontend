@@ -38,7 +38,7 @@ export default function PublicNotebooks({ open, user, online }) {
       {error && <Typography color="textSecondary">{error}</Typography>}
       {list && !list.length && <Typography color="textSecondary">{t("You haven't published any notebooks yet.")}</Typography>}
       {list && list.length > 0 && (
-        <List sx={{ mx: -3 }}>
+        <List component="div" sx={{ mx: -3 }}>
           {list.map((nb) => (
             <Row
               key={nb.id}

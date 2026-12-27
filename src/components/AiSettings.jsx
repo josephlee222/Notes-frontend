@@ -16,7 +16,6 @@ import {
   MenuItem,
   Skeleton,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -33,7 +32,7 @@ import { CardsBadge, CardsSetting, GrantCards } from './AiCards';
 import { clientText, rememberCardsAvailable } from './aiCardsState';
 import AppActivity from './AppActivity';
 import LabelLimit from './LabelLimit';
-import { ScopeSwitches } from './SwitchRow';
+import { ScopeSwitches, SwitchRow } from './SwitchRow';
 import { useLabelLimit } from './useLabelLimit';
 import { ago, limitText, SCOPE_TEXT, scopeSummary, shortName, usedText } from './aiApps';
 
@@ -147,12 +146,14 @@ export function AiSetup({ open, online, toast }) {
       {!s.globally_enabled && <Alert severity="warning">{t('AI app access is turned off on this server by an admin.')}</Alert>}
       {/* In a Box: Stack zeroes its children's margins, which would undo the full-bleed row. */}
       <Box>
-      <List disablePadding sx={{ mx: -3 }}>
-        <ListItemButton onClick={toggle} disabled={busy || !online || !s.globally_enabled} sx={{ px: 3, minHeight: 64 }}>
-          <ListItemText primary={t('Allow AI apps')} secondary={s.enabled ? t('Connected apps can use your notes') : t('Off: connected apps are blocked')} />
-          <Switch edge="end" checked={s.enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Allow AI apps') } }} />
-        </ListItemButton>
-      </List>
+        <SwitchRow
+          title={t('Allow AI apps')}
+          hint={s.enabled ? t('Connected apps can use your notes') : t('Off: connected apps are blocked')}
+          checked={s.enabled}
+          onChange={toggle}
+          disabled={busy || !online || !s.globally_enabled}
+          sx={{ mx: -3, px: 3, minHeight: 64 }}
+        />
       </Box>
       {!s.enabled && s.globally_enabled && (
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -209,7 +210,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
       </Stack>
     );
   return (
-    <List sx={{ mx: -3 }}>
+    <List component="div" sx={{ mx: -3 }}>
       {apps.map((a) => (
         <ListItemButton key={a.id} onClick={() => onOpen(a)} sx={{ px: 3, alignItems: 'flex-start' }}>
           <ListItemIcon sx={{ mt: 1 }}>
@@ -391,7 +392,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
       {tokens && !tokens.length && <Typography color="textSecondary">{t('No access tokens.')}</Typography>}
       {tokens && tokens.length > 0 && (
         <Box>
-        <List sx={{ mx: -3 }}>
+        <List component="div" sx={{ mx: -3 }}>
           {tokens.map((token) => (
             <ListItemButton key={token.id} onClick={() => onOpen(token)} sx={{ px: 3, alignItems: 'flex-start' }}>
               <ListItemIcon sx={{ mt: 1 }}>

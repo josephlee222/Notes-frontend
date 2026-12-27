@@ -10,10 +10,10 @@ export default function InsertSheet({ open, onClose, items }) {
       onClose={onClose}
       disableRestoreFocus
       disableEnforceFocus
-      slotProps={{ paper: { sx: { borderRadius: '28px 28px 0 0', maxWidth: 640, mx: 'auto', pb: 'env(safe-area-inset-bottom)' } } }}
+      slotProps={{ paper: { 'aria-label': t('Insert'), sx: { borderRadius: '28px 28px 0 0', maxWidth: 640, mx: 'auto', pb: 'env(safe-area-inset-bottom)' } } }}
     >
       <Box sx={{ width: 32, height: 4, borderRadius: 2, bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, mb: 1 }} />
-      <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' } }} aria-label={t('Insert')}>
+      <List component="div" sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' } }}>
         {items.map((i) => (
           <ListItemButton
             key={i.id}

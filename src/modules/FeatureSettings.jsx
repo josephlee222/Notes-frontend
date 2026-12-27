@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -19,6 +19,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
+import { SwitchRow } from '../components/SwitchRow';
 import { formatBytes } from '../format';
 import { commas, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
@@ -114,9 +115,9 @@ export default function FeatureSettings({ online }) {
           {t('Connect to the internet to change these.')}
         </Typography>
       )}
-      <List sx={{ mx: -3 }}>
+      <List component="div" sx={{ mx: -3 }}>
         {featureGroups(list).flatMap((g) => [
-          <ListSubheader key={`h-${g.id}`} disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
+          <ListSubheader key={`h-${g.id}`} component="h3" disableSticky sx={{ m: 0, px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
             {g.label}
           </ListSubheader>,
           ...g.rows.map((m) => {
@@ -126,9 +127,30 @@ export default function FeatureSettings({ online }) {
             // While it is off, say what notes show instead (content modules).
             const summary = !m.enabled && man?.offText ? man.offText : man?.summary;
             return (
-              <ListItemButton
+              <SwitchRow
                 key={m.id}
-                onClick={() => flip(m)}
+                icon={<Icon />}
+                iconSx={{
+                  mt: 1,
+                  color: m.enabled ? 'text.primary' : 'text.disabled',
+                  transition: transition('color', DUR.short4, EASE.standard),
+                }}
+                title={nameOf(m.id)}
+                hint={
+                  (summary || why) && (
+                    <>
+                      {summary && t(summary)}
+                      {why && (
+                        <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
+                          {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
+                          {why}
+                        </Typography>
+                      )}
+                    </>
+                  )
+                }
+                checked={m.enabled}
+                onChange={() => flip(m)}
                 disabled={!online || m.locked}
                 sx={{
                   minHeight: 64,
@@ -139,45 +161,12 @@ export default function FeatureSettings({ online }) {
                   // Locked rows stay readable: only the switch looks disabled.
                   '&.Mui-disabled': { opacity: 1 },
                 }}
-              >
-                <ListItemIcon
-                  sx={{
-                    mt: 1,
-                    color: m.enabled ? 'text.primary' : 'text.disabled',
-                    transition: transition('color', DUR.short4, EASE.standard),
-                  }}
-                >
-                  <Icon />
-                </ListItemIcon>
-                <ListItemText
-                  primary={nameOf(m.id)}
-                  secondary={
-                    <>
-                      {summary && t(summary)}
-                      {why && (
-                        <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
-                          {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
-                          {why}
-                        </Typography>
-                      )}
-                    </>
-                  }
-                  slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
-                />
-                <Switch
-                  edge="end"
-                  checked={m.enabled}
-                  disabled={!online || m.locked}
-                  tabIndex={-1}
-                  sx={{ mt: 0.5, flexShrink: 0 }}
-                  slotProps={{ input: { 'aria-label': nameOf(m.id) } }}
-                />
-              </ListItemButton>
+              />
             );
           }),
         ])}
         {custom.length > 0 && (
-          <ListSubheader disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
+          <ListSubheader component="h3" disableSticky sx={{ m: 0, px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
             {t('Added by your admin')}
           </ListSubheader>
         )}
@@ -241,18 +230,16 @@ export default function FeatureSettings({ online }) {
   );
 }
 
-/** A small action inside a row that is itself a button (the row's switch). */
+/** A small action inside a row where a tap elsewhere switches. */
 function RowAction({ onClick, disabled, children }) {
   return (
     <Button
-      component="span"
       size="small"
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      onKeyDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       sx={{ minWidth: 0, minHeight: 28, px: 1, py: 0, ml: -1, fontSize: 12, borderRadius: 99 }}
     >
@@ -264,13 +251,18 @@ function RowAction({ onClick, disabled, children }) {
 const LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: 0.5, color: 'text.secondary' };
 
 /** A custom module: its switch, what the person allowed it to do (with a way to take that back), and what it
- *  keeps for them (with a way to delete it). */
+ *  keeps for them (with a way to delete it). It holds buttons, so here the switch itself is the control: a tap
+ *  elsewhere on the row works too, but the keyboard and screen readers only meet the switch. */
 function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
+  const id = useId();
   const info = m.custom;
   const why = reasonText(m);
   const granted = info.granted || [];
   return (
     <ListItemButton
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={`${id}-name`}
       onClick={onFlip}
       disabled={!online || m.locked}
       data-module={m.id}
@@ -283,7 +275,7 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
         primary={info.name}
         secondary={
           <>
-            {info.summary}
+            <span id={`${id}-summary`}>{info.summary}</span>
             {granted.length > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
                 {t('Allowed: {list}', { list: commas(granted.map(permissionShort)) })}
@@ -308,9 +300,16 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
             )}
           </>
         }
-        slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
+        slotProps={{ primary: { id: `${id}-name` }, secondary: { component: 'span', sx: { display: 'block' } } }}
       />
-      <Switch edge="end" checked={m.enabled} disabled={!online || m.locked} tabIndex={-1} sx={{ mt: 0.5, flexShrink: 0 }} slotProps={{ input: { 'aria-label': info.name } }} />
+      <Switch
+        edge="end"
+        checked={m.enabled}
+        disabled={!online || m.locked}
+        onChange={onFlip}
+        sx={{ mt: 0.5, flexShrink: 0 }}
+        slotProps={{ root: { onClick: (e) => e.stopPropagation() }, input: { 'aria-label': info.name, 'aria-describedby': `${id}-summary` } }}
+      />
     </ListItemButton>
   );
 }

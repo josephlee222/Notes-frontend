@@ -42,7 +42,7 @@ import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
-import { Dialog, DialogActions, DialogContent, DialogTitle, Switch, FormControlLabel } from '@mui/material';
+import { Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel } from '@mui/material';
 import { useRef } from 'react';
 import { isRunning, useJob } from '../backup/job';
 import JobBar from '../backup/JobBar';
@@ -66,7 +66,9 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import { hiddenSx } from '../components/hiddenSx';
 import StorageBar from '../components/StorageBar';
+import { SwitchRow } from '../components/SwitchRow';
 import { useMotionNav } from '../motion';
 import FeatureSettings from '../modules/FeatureSettings';
 import { moduleOn, moduleState } from '../modules/state';
@@ -81,18 +83,19 @@ const ImportDialog = lazyDialog(() => import('../backup/ImportDialog'));
 
 function Header({ children }) {
   return (
-    <ListSubheader disableSticky sx={{ bgcolor: 'transparent', color: 'primary.main', fontWeight: 600, lineHeight: '40px', mt: 1.5, px: 2 }}>
+    <ListSubheader component="h2" disableSticky sx={{ bgcolor: 'transparent', color: 'primary.main', fontWeight: 600, lineHeight: '40px', m: 0, mt: 1.5, px: 2 }}>
       {children}
     </ListSubheader>
   );
 }
 
-function Row({ icon, primary, secondary, onClick, end, disabled }) {
+const ROW = { borderRadius: 0, minHeight: 56, py: 1.25, px: 2 };
+
+function Row({ icon, primary, secondary, onClick, disabled }) {
   return (
-    <ListItemButton onClick={onClick} disabled={disabled} sx={{ borderRadius: 0, minHeight: 56, py: 1.25, px: 2 }}>
+    <ListItemButton onClick={onClick} disabled={disabled} sx={ROW}>
       <ListItemIcon>{icon}</ListItemIcon>
       <ListItemText primary={primary} secondary={secondary} />
-      {end}
     </ListItemButton>
   );
 }
@@ -299,13 +302,14 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   return (
     <Page header={<TopBar title={t('Settings')} />}>
       <Box sx={{ pb: 6, maxWidth: 640, mx: 'auto' }}>
-        <List disablePadding>
-          <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }} aria-label={t('Account')}>
+        <List component="div" disablePadding>
+          <ListItemButton onClick={() => setPage('account')} sx={{ py: 2, borderRadius: 0 }}>
             <ListItemAvatar>
-              <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
+              <Avatar aria-hidden sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 48, height: 48, mr: 1.5 }}>
                 {initial(user?.display_name || user?.username)}
               </Avatar>
             </ListItemAvatar>
+            <Box component="span" sx={hiddenSx}>{t('Account')}</Box>
             <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
             <ChevronRight color="action" />
           </ListItemButton>
@@ -320,31 +324,34 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Row icon={<TextFieldsRounded />} primary={t('Editor')} secondary={editorPref === 'rich' ? t('Rich text') : 'Markdown'} onClick={() => setPage('editor')} />
           {rail && <Row icon={<ViewSidebarOutlined />} primary={t('Navigation rail')} secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
           {user?.modules?.length > 0 && <Row icon={<ExtensionOutlined />} primary={t('Features')} secondary={featuresSummary(user.modules)} onClick={() => setPage('features')} />}
-          {editorPref !== 'rich' && <Row
+          {editorPref !== 'rich' && <SwitchRow
             icon={<FormatColorTextOutlined />}
-            primary={t('Format Markdown while editing')}
-            secondary={t('Dim symbols like ## and |, and make headings stand out')}
-            onClick={() => setMdStyling(!mdStyling)}
-            end={<Switch edge="end" checked={!!mdStyling} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Format Markdown while editing') } }} />}
+            title={t('Format Markdown while editing')}
+            hint={t('Dim symbols like ## and |, and make headings stand out')}
+            checked={mdStyling}
+            onChange={setMdStyling}
+            sx={ROW}
           />}
-          <Row
+          <SwitchRow
             icon={<PlaylistAddCheckOutlined />}
-            primary={t('Move ticked items to the bottom')}
-            secondary={t('In checklists, group ticked items under the list')}
-            onClick={() => setTickedToBottom(!tickedToBottom)}
-            end={<Switch edge="end" checked={!!tickedToBottom} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Move ticked items to the bottom') } }} />}
+            title={t('Move ticked items to the bottom')}
+            hint={t('In checklists, group ticked items under the list')}
+            checked={tickedToBottom}
+            onChange={setTickedToBottom}
+            sx={ROW}
           />
-          <Row
+          <SwitchRow
             icon={<PhotoSizeSelectLargeOutlined />}
-            primary={t('Make photos smaller before uploading')}
-            secondary={t('Much faster on mobile data. Photos stay sharp, up to 2560 px.')}
-            onClick={() => setShrinkPhotos(!shrinkPhotos)}
-            end={<Switch edge="end" checked={!!shrinkPhotos} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Make photos smaller before uploading') } }} />}
+            title={t('Make photos smaller before uploading')}
+            hint={t('Much faster on mobile data. Photos stay sharp, up to 2560 px.')}
+            checked={shrinkPhotos}
+            onChange={setShrinkPhotos}
+            sx={ROW}
           />
-          {moduleOn(user, 'reminders') && <Row
+          {moduleOn(user, 'reminders') && <SwitchRow
             icon={<NotificationsActiveOutlined />}
-            primary={t('Reminder notifications')}
-            secondary={
+            title={t('Reminder notifications')}
+            hint={
               push === 'denied'
                 ? t('Blocked. Allow notifications for this site in your browser settings.')
                 : push === 'unsupported'
@@ -352,8 +359,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
                   : t('On this device')
             }
             disabled={push === 'unsupported' || push === 'denied' || !online}
-            onClick={() => togglePush(push !== 'subscribed')}
-            end={<Switch edge="end" checked={push === 'subscribed'} tabIndex={-1} disabled={push === 'unsupported' || push === 'denied' || !online} slotProps={{ input: { 'aria-label': t('Reminder notifications') } }} />}
+            checked={push === 'subscribed'}
+            onChange={togglePush}
+            sx={ROW}
           />}
 
           <Header>{t('Sharing')}</Header>
@@ -495,7 +503,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             />
             <TextField label={t('Username')} value={user?.username || ''} disabled helperText={t("Usernames can't be changed")} />
           </Stack>
-          <List sx={{ mx: -3, mt: 1 }}>
+          <List component="div" sx={{ mx: -3, mt: 1 }}>
             <Row icon={<PasswordOutlined />} primary={t('Change password')} onClick={() => setPage('password')} disabled={!online} />
             <Row
               icon={<DevicesOtherOutlined />}

@@ -66,8 +66,8 @@ function LabelTree({ notes, found, value, onPick }) {
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
         <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} />
       </Box>
-      <Box role="listbox" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
-        <ListItemButton selected={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
+      <Box role="group" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
+        <ListItemButton selected={!value} aria-pressed={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
           <ListItemText primary={t('Any label')} />
         </ListItemButton>
         {rows.map((n) => {
@@ -77,6 +77,7 @@ function LabelTree({ notes, found, value, onPick }) {
             <Box key={n.key} {...foldProps(n.key)} sx={{ position: 'relative' }}>
               <ListItemButton
                 selected={value?.toLowerCase() === n.key}
+                aria-pressed={value?.toLowerCase() === n.key}
                 onClick={() => onPick(n.path)}
                 title={n.path.split('/').join(' › ')}
                 sx={{ borderRadius: '20px', minHeight: 40, py: 0.25, pl: 4.5 + n.depth * 1.75, pr: 1.5, gap: 1 }}
@@ -175,7 +176,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
             onDelete={open('label')}
             onClick={open('label')}
             onMouseDown={keep}
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             sx={{ ...chip, maxWidth: 220, ...on(!!value.label) }}
           />
         )}
@@ -217,7 +218,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
         open={menu?.kind === 'label'}
         onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
+        slotProps={{ paper: { 'aria-label': t('Filter by label'), sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
       >
         <LabelTree
           notes={notes}

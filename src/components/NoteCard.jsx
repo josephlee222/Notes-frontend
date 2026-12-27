@@ -328,23 +328,13 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                   <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, ml: '-6px' }}>
                     <Box
                       component="span"
-                      role="checkbox"
-                      aria-checked={l.checked}
-                      aria-label={l.text || t('Checklist item')}
-                      tabIndex={canTick ? 0 : -1}
+                      {...(l.checked ? { role: 'img', 'aria-label': t('Ticked') } : { 'aria-hidden': true })} // the card is one button: no stop inside it
                       onPointerDown={(e) => ticking() && e.stopPropagation()}
                       onClick={(e) => {
                         if (!ticking()) return;
                         e.stopPropagation();
                         e.preventDefault();
                         onToggleTask(l.offset, note);
-                      }}
-                      onKeyDown={(e) => {
-                        if ((e.key === ' ' || e.key === 'Enter') && ticking()) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onToggleTask(l.offset, note);
-                        }
                       }}
                       sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {}, '[data-selecting] &': { cursor: 'inherit', bgcolor: 'transparent' } }}
                     >

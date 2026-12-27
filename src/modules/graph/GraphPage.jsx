@@ -10,6 +10,7 @@ import SearchRounded from '@mui/icons-material/SearchRounded';
 import Close from '@mui/icons-material/Close';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { useSearchParams } from 'react-router-dom';
+import { picture } from '../../components/picture';
 import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
 import { buildGraph, nodeRadius, simulation, textWidth } from '../../graph';
@@ -355,6 +356,8 @@ export default function Graph() {
       </TopBar>
       <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
         <MenuItem
+          role="menuitemcheckbox"
+          aria-checked={showUnlinked}
           onClick={() => {
             localStorage.setItem('notes.graph.unlinked', showUnlinked ? '0' : '1');
             setShowUnlinked(!showUnlinked);
@@ -362,32 +365,36 @@ export default function Graph() {
           }}
         >
           <ListItemText>{t('Show notes without links')}</ListItemText>
-          <Switch edge="end" size="small" checked={showUnlinked} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': t('Show notes without links') } }} />
+          <Switch edge="end" size="small" checked={showUnlinked} sx={{ ml: 2 }} {...picture} />
         </MenuItem>
         <MenuItem
+          role="menuitemcheckbox"
+          aria-checked={includeArchived}
           onClick={() => {
             setIncludeArchived(!includeArchived);
             touched.current = false;
           }}
         >
           <ListItemText>{t('Include archived notes')}</ListItemText>
-          <Switch edge="end" size="small" checked={includeArchived} tabIndex={-1} sx={{ ml: 2 }} slotProps={{ input: { 'aria-label': t('Include archived notes') } }} />
+          <Switch edge="end" size="small" checked={includeArchived} sx={{ ml: 2 }} {...picture} />
         </MenuItem>
         <Divider />
-        <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>{t('Colour dots by')}</ListSubheader>
+        <ListSubheader role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>{t('Colour dots by')}</ListSubheader>
         {[
           ['note', t('Note colour')],
           ['label', t('Label')],
         ].map(([k, name]) => (
           <MenuItem
             key={k}
+            role="menuitemradio"
+            aria-checked={colorBy === k}
             onClick={() => {
               localStorage.setItem('notes.graph.colorBy', k);
               setColorBy(k);
             }}
           >
             <ListItemIcon>
-              <Radio size="small" checked={colorBy === k} tabIndex={-1} sx={{ p: 0 }} />
+              <Radio size="small" checked={colorBy === k} sx={{ p: 0 }} {...picture} />
             </ListItemIcon>
             {name}
           </MenuItem>
@@ -409,7 +416,7 @@ export default function Graph() {
               fit(n.id);
               setFinding(false);
             }}
-            renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Find a note')} />}
+            renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Find a note')} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, 'aria-label': t('Find a note') } }} />}
           />
         </Box>
       )}
@@ -440,7 +447,7 @@ export default function Graph() {
             ref={svgRef}
             width="100%"
             height="100%"
-            role="img"
+            role="group"
             aria-label={t('Graph of {notes} notes and {links} links', { notes: num(shown.nodes.length), links: num(shown.edges.length) })}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}

@@ -69,6 +69,7 @@ export default function NavMenu({ open, onClose, rail }) {
       <ListItemButton
         key={i.id}
         selected={isHere(loc, i)}
+        aria-current={isHere(loc, i) ? 'page' : undefined}
         onClick={() => go(i.to)}
         sx={{
           minHeight: 48,
@@ -100,7 +101,7 @@ export default function NavMenu({ open, onClose, rail }) {
         onClose={onClose}
         keepMounted={built}
         slots={rail ? { transition: Expand } : undefined}
-        slotProps={{ paper: { sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
+        slotProps={{ paper: { 'aria-label': t('Menu'), sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
       >
         <Box sx={{ width: MENU_WIDTH, maxWidth: '100vw', p: 1.5, pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label={t('Menu')}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48, ...(rail ? { ml: 0.5 } : { px: 2, pt: 1.5, pb: 0.5 }) }}>
@@ -159,14 +160,14 @@ export default function NavMenu({ open, onClose, rail }) {
           ) : (
             <Divider sx={{ my: 1 }} />
           )}
-          <List disablePadding>{group('main').map(item)}</List>
-          <List disablePadding className="expand-text">
+          <List component="div" disablePadding>{group('main').map(item)}</List>
+          <List component="div" disablePadding className="expand-text">
             <LabelsSection onGo={go} onEdit={openEditLabels} reserve={(rail ? 800 : 736) + (user?.is_admin ? 48 : 0)} />
           </List>
           <Divider sx={{ my: 1 }} />
-          <List disablePadding>{group('more').map(item)}</List>
+          <List component="div" disablePadding>{group('more').map(item)}</List>
           <Divider sx={{ my: 1 }} />
-          <List disablePadding>{group('app').map(item)}</List>
+          <List component="div" disablePadding>{group('app').map(item)}</List>
         </Box>
       </Drawer>
       <EditLabelsDialog open={editLabels} onClose={() => setEditLabels(false)} />

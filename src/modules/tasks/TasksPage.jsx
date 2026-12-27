@@ -27,6 +27,7 @@ import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { useNavigate } from 'react-router-dom';
+import { picture } from '../../components/picture';
 import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
 import { useProgressiveCount } from '../../components/masonryLayout';
@@ -321,8 +322,8 @@ export default function Tasks() {
           {t('Leave out notes with these labels, such as shopping or packing lists.')}
         </Typography>
         {labels.map((l) => (
-          <MenuItem key={l.key} onClick={() => toggleHidden(l.path)} sx={{ pl: 2 + l.depth * 2 }}>
-            <Checkbox size="small" checked={isHidden(l.path)} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} tabIndex={-1} />
+          <MenuItem key={l.key} role="menuitemcheckbox" aria-checked={isHidden(l.path)} onClick={() => toggleHidden(l.path)} sx={{ pl: 2 + l.depth * 2 }}>
+            <Checkbox size="small" checked={isHidden(l.path)} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} {...picture} />
             <ListItemText primary={l.leaf} />
           </MenuItem>
         ))}
