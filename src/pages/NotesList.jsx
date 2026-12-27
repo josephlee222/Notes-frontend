@@ -358,7 +358,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const activeIndex = activeId ? cards.findIndex((n) => n.id === activeId) : -1;
   // What the list is of. When that changes it is another list, and starts at the top (App puts back where it was when
   // the Back button brought it up).
-  const scope = JSON.stringify([place, sq.trim(), chosen, sort]);
+  const scope = JSON.stringify([place, sq.trim(), chosen, sort, pane]);
   const [shown, gridRef, from, heightOf] = useProgressiveCount(cards.length, {
     initial: Math.max(40, columns * Math.ceil(window.innerHeight / 140)),
     atLeast: activeIndex,

@@ -84,7 +84,13 @@ export function useProgressiveCount(total, { initial = 40, step = 60, atLeast = 
   const shows = useLatest(now);
   useEffect(() => {
     if (!revisit) return undefined;
-    return beforeLeaving(() => ref.current && !paused?.current && remember(shows.current.key, shows.current.scope, ref.current));
+    const leave = () => ref.current && !paused?.current && remember(shows.current.key, shows.current.scope, ref.current);
+    const stop = beforeLeaving(leave);
+    window.addEventListener('resize', leave); // (turning a phone builds the list anew, see Glide)
+    return () => {
+      stop();
+      window.removeEventListener('resize', leave);
+    };
   }, [shows, paused, revisit]);
   // Another search was typed since: how far down the list was says nothing any more.
   useLayoutEffect(() => {
