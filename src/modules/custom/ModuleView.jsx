@@ -55,8 +55,8 @@ export function ModuleView({ module, onCancel, ...rest }) {
       </StateView>
     );
   if (missingConsent(info).length) return <Consent id={id} info={info} onCancel={onCancel} />;
-  // A new version starts afresh.
-  return <ModuleFrame key={`${id}@${info.version}`} module={module} onReady={() => setOpened(true)} {...rest} />;
+  // Another package starts afresh, also one with the same version (each has an address of its own).
+  return <ModuleFrame key={info.base} module={module} onReady={() => setOpened(true)} {...rest} />;
 }
 
 export function StateView({ Icon, title, children, actions }) {

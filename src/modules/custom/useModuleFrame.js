@@ -87,7 +87,8 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       b.dispose();
       bridge.current = null;
     };
-  }, [id, info.name, info.version, slot.entry, attempt, latest]);
+    // (base: another package may have the same version.)
+  }, [id, info.name, info.version, info.base, slot.entry, attempt, latest]);
 
   // Changes after the first message; the first values went with hello.
   const seen = useRef({ tokens, context });
