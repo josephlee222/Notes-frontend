@@ -53,16 +53,20 @@ export default function Trash() {
   const selecting = selected.size > 0;
   const clearSel = () => setSelected(new Set());
   useBackToClose(selecting, clearSel);
-  useEffect(() => {
-    if (!selecting) return;
-    const onKey = (e) => e.key === 'Escape' && clearSel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selecting]);
 
   const shown = useMemo(() => searchNotes(notes || [], q), [notes, q]);
   const selectScope = useSelectScope(selecting, selected, shown);
   const keepFocus = useKeepFocus(shown);
+  const leaveSel = useLatest(() => {
+    keepFocus([...selected][0]);
+    clearSel();
+  });
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e) => e.key === 'Escape' && leaveSel.current();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting, leaveSel]);
 
   const toggle = (id) =>
     setSelected((s) => {
@@ -113,6 +117,7 @@ export default function Trash() {
         <MenuItem
           onClick={() => {
             setMenuEl(null);
+            keepFocus(shown[0]?.id);
             setSelected(new Set(shown.map((n) => n.id)));
           }}
         >
@@ -144,10 +149,10 @@ export default function Trash() {
           {selecting ? (
             <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
               <Toolbar>
-                <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={clearSel}>
+                <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
                   <Close />
                 </IconButton>
-                <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+                <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
                   {txn(selected.size, '{n} <w>selected</w>', '{n} <w>selected</w>', {
                     w: (c) => (
                       <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>

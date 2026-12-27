@@ -258,7 +258,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
       else el.addEventListener('transitionend', done, { once: true });
     } else {
       setDx(0, true);
-      el?.addEventListener('transitionend', endSwipe, { once: true });
+      if (reducedMotion() || !el) endSwipe();
+      else el.addEventListener('transitionend', endSwipe, { once: true });
     }
     // swallow the click that follows a drag
     const stop = (ev) => {

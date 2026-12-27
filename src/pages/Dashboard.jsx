@@ -47,7 +47,7 @@ function StatTile({ label, value, sub }) {
       <Typography variant="body2" color="textSecondary">
         {label}
       </Typography>
-      <Typography variant="h4" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
+      <Typography variant="h4" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
       {sub && (

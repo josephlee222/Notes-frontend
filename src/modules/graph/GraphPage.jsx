@@ -17,6 +17,8 @@ import { buildGraph } from '../../graph';
 import { noteColor } from '../../notes';
 import { useEnterClass, useMotionNav } from '../../motion';
 import { useBackToClose } from '../../backstack';
+import { focusPage } from '../../motion/focus';
+import { isEscape } from '../../keys';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../../labels';
 import { useResetOn } from '../../useReset';
 import { finder } from '../../fold';
@@ -99,8 +101,22 @@ export default function Graph() {
     return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff');
   };
 
+  // The keyboard goes on from the note on the map when the field or the button that it was on goes.
+  const toDot = (id) => document.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true });
+  const onKeyDown = (e) => {
+    if (!isEscape(e) || (!finding && !sel)) return;
+    e.preventDefault();
+    if (finding) {
+      focusPage();
+      setFinding(false);
+    } else {
+      toDot(sel.id);
+      setSelected(null);
+    }
+  };
+
   return (
-    <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
+    <Box onKeyDown={onKeyDown} sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <TopBar title={t('Graph')}>
         {(linked || showUnlinked) && (
           <Tooltip title={t('Find a note')}>
@@ -178,6 +194,7 @@ export default function Graph() {
               if (!n) return;
               setSelected(n.id);
               map.current.fit(n.id);
+              toDot(n.id);
               setFinding(false);
             }}
             renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Find a note')} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, 'aria-label': t('Find a note') } }} />}
@@ -186,7 +203,7 @@ export default function Graph() {
       )}
       <Box sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
         {colorBy === 'label' && (linked || showUnlinked) && (
-          <Stack direction="row" aria-label={t('Legend')} sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
+          <Stack direction="row" role="group" aria-label={t('Legend')} sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
             {[...labelHues.values(), { name: t('Other'), hue: dark ? theme.palette.grey[700] : theme.palette.grey[400] }].map((l) => (
               <Box key={l.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '16px', bgcolor: alpha(theme.palette.background.paper, 0.9), boxShadow: 1, typography: 'caption', color: 'text.primary' }}>
                 <Box className="own-colour" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: l.hue }} />
@@ -237,14 +254,14 @@ export default function Graph() {
                   {sel.degree ? tn(sel.degree, 'Linked with {n} note', 'Linked with {n} notes') : t('No links yet')}
                 </Typography>
               </Box>
-              <IconButton size="small" aria-label={t('Close')} onClick={() => setSelected(null)} sx={{ mt: -0.5, mr: -0.5 }}>
+              <IconButton size="small" aria-label={t('Close')} onClick={() => (toDot(sel.id), setSelected(null))} sx={{ mt: -0.5, mr: -0.5 }}>
                 <Close fontSize="small" />
               </IconButton>
             </Stack>
             {near?.size > 0 && (
               <Stack direction="row" sx={{ gap: 1, mt: 1.5, overflowX: 'auto', pb: 0.5 }}>
                 {[...near].slice(0, 12).map((id) => (
-                  <Chip key={id} variant="outlined" label={nodeById.get(id)?.title} onClick={() => (setSelected(id), map.current.fit(id))} sx={{ flexShrink: 0, maxWidth: 200 }} />
+                  <Chip key={id} variant="outlined" label={nodeById.get(id)?.title} onClick={() => (toDot(id), setSelected(id), map.current.fit(id))} sx={{ flexShrink: 0, maxWidth: 200 }} />
                 ))}
               </Stack>
             )}

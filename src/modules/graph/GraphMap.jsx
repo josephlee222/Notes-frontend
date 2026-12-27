@@ -27,6 +27,7 @@ const Dot = memo(function Dot({ id, title, degree, fill, name, fontSize, state }
       role="button"
       tabIndex={0}
       aria-label={tn(degree, '{title}, {n} link', '{title}, {n} links', { title })}
+      aria-pressed={state === 'selected'}
       style={{ cursor: 'pointer', opacity: state === 'dim' ? 0.25 : 1, transition: transition('opacity', DUR.short3) }}
     >
       {/* A larger invisible target makes small dots easy to tap. */}
