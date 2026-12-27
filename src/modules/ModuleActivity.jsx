@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Chip, Dialog, DialogContent, IconButton, Skeleton, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material';
-import Close from '@mui/icons-material/Close';
+import { Alert, Box, Button, Chip, IconButton, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
@@ -10,6 +9,8 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import HistoryToggleOffRounded from '@mui/icons-material/HistoryToggleOffRounded';
 import { Api } from '../api';
+import FullScreenDialog from '../components/FullScreenDialog';
+import { usePhone } from '../components/usePhone';
 import { aside, msg, num, sentences, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { useLoad } from '../useReset';
@@ -61,7 +62,7 @@ function Row({ row }) {
 
 /** What a custom module did through the app: the last 7 days in numbers and its newest calls, without note titles. */
 export default function ModuleActivity({ open, onClose, module }) {
-  const phone = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
   const load = () => Api.moduleAudit(module.id).then((audit) => ({ of: module.id, ...audit }));
   const { data: loaded, error, reload } = useLoad(open && !!module, load, [module?.id]);
   // What was loaded stays while the dialog closes, but never shows under another module's name.
@@ -76,128 +77,118 @@ export default function ModuleActivity({ open, onClose, module }) {
   const most = week.methods[0]?.count || 1;
 
   return (
-    <Dialog
+    <FullScreenDialog
       open={open}
       onClose={onClose}
-      fullScreen={phone}
-      fullWidth
-      maxWidth="sm"
-      aria-labelledby="module-activity-title"
-      slotProps={{ paper: { sx: phone ? {} : { borderRadius: '28px', height: 'min(720px, calc(100% - 64px))' } } }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: phone ? 'calc(12px + env(safe-area-inset-top))' : 2, pb: 1 }}>
-        <Typography id="module-activity-title" variant="h6" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
-          {t('{name} activity', { name: module?.name || '' })}
-        </Typography>
+      title={t('{name} activity', { name: module?.name || '' })}
+      tools={
         <Tooltip title={t('Refresh')}>
           <span>
-            <IconButton aria-label={t('Refresh')} onClick={reload} disabled={!data && !error}>
+            <IconButton color="inherit" aria-label={t('Refresh')} onClick={reload} disabled={!data && !error}>
               <RefreshRounded />
             </IconButton>
           </span>
         </Tooltip>
-        <IconButton aria-label={t('Close')} onClick={onClose}>
-          <Close />
-        </IconButton>
-      </Box>
-      <DialogContent sx={{ pt: 0, px: 3, pb: 3 }} data-testid="module-activity">
-        {error && (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={reload}>
-                {t('Try again')}
-              </Button>
-            }
-          >
-            {error}
-          </Alert>
-        )}
-        {!data && !error && (
-          <Stack spacing={1.5} aria-label={t('Loading')} aria-busy="true">
-            <Skeleton variant="rounded" height={104} sx={{ borderRadius: '16px' }} />
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} variant="rounded" height={40} sx={{ borderRadius: '8px' }} />
+      }
+      paperSx={phone ? undefined : { height: 'min(720px, calc(100% - 64px))' }}
+      data-testid="module-activity"
+    >
+      {error && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={reload}>
+              {t('Try again')}
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      )}
+      {!data && !error && (
+        <Stack spacing={1.5} aria-label={t('Loading')} aria-busy="true">
+          <Skeleton variant="rounded" height={104} sx={{ borderRadius: '16px' }} />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} variant="rounded" height={40} sx={{ borderRadius: '8px' }} />
+          ))}
+        </Stack>
+      )}
+      {data && !calls.length && (
+        <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', pt: 6, gap: 1, ...rowsIn }}>
+          <HistoryToggleOffRounded sx={{ fontSize: 48 }} />
+          <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>{t('No calls yet')}</Typography>
+          <Typography variant="body2">{t('What {name} reads and changes for people is listed here once someone uses it.', { name: module?.name || '' })}</Typography>
+        </Stack>
+      )}
+      {data && calls.length > 0 && (
+        <Box sx={rowsIn}>
+          <Box component="section" aria-label={t('Last 7 days')} sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
+            <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
+            <Typography variant="body2" color="textSecondary">
+              {week.total
+                ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
+                : t('No calls')}
+            </Typography>
+            {week.methods.length > 0 && (
+              <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1.5, display: 'grid', gap: 1 }}>
+                {week.methods.map((m) => (
+                  <Box component="li" key={m.method}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                      <Typography variant="caption">{methodWord(m.method)}</Typography>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {m.problems > 0 ? aside(num(m.count), problemCount(m.problems)) : num(m.count)}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.selected', overflow: 'hidden' }} aria-hidden>
+                      <Box
+                        sx={{
+                          height: '100%',
+                          borderRadius: 2,
+                          bgcolor: 'primary.main',
+                          transformOrigin: 'left',
+                          transform: `scaleX(${Math.max(m.count / most, 0.01)})`,
+                          transition: transition('transform', DUR.medium2, EASE.emphasized),
+                        }}
+                      />
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
+          <Stack direction="row" spacing={1} role="group" aria-label={t('Show', { ctx: 'filter' })} sx={{ mt: 2.5 }}>
+            {Object.keys(FILTERS).map((k) => (
+              <Chip
+                key={k}
+                label={t(FILTER_WORDS[k])}
+                clickable
+                disabled={!counts[k]}
+                color={shown === k ? 'primary' : 'default'}
+                variant={shown === k ? 'filled' : 'outlined'}
+                aria-pressed={shown === k}
+                onClick={() => setFilter(k)}
+              />
             ))}
           </Stack>
-        )}
-        {data && !calls.length && (
-          <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', pt: 6, gap: 1, ...rowsIn }}>
-            <HistoryToggleOffRounded sx={{ fontSize: 48 }} />
-            <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>{t('No calls yet')}</Typography>
-            <Typography variant="body2">{t('What {name} reads and changes for people is listed here once someone uses it.', { name: module?.name || '' })}</Typography>
-          </Stack>
-        )}
-        {data && calls.length > 0 && (
-          <Box sx={rowsIn}>
-            <Box component="section" aria-label={t('Last 7 days')} sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
-              <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
-              <Typography variant="body2" color="textSecondary">
-                {week.total
-                  ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
-                  : t('No calls')}
-              </Typography>
-              {week.methods.length > 0 && (
-                <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1.5, display: 'grid', gap: 1 }}>
-                  {week.methods.map((m) => (
-                    <Box component="li" key={m.method}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                        <Typography variant="caption">{methodWord(m.method)}</Typography>
-                        <Typography variant="caption" color="textSecondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {m.problems > 0 ? aside(num(m.count), problemCount(m.problems)) : num(m.count)}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ mt: 0.5, height: 4, borderRadius: 2, bgcolor: 'action.selected', overflow: 'hidden' }} aria-hidden>
-                        <Box
-                          sx={{
-                            height: '100%',
-                            borderRadius: 2,
-                            bgcolor: 'primary.main',
-                            transformOrigin: 'left',
-                            transform: `scaleX(${Math.max(m.count / most, 0.01)})`,
-                            transition: transition('transform', DUR.medium2, EASE.emphasized),
-                          }}
-                        />
-                      </Box>
-                    </Box>
+          <Box key={shown} sx={{ mt: 1, ...rowsIn }}>
+            {days.map((d) => (
+              <Box component="section" key={d.ago} aria-label={d.day} sx={{ mt: 1.5 }}>
+                <Typography variant="caption" color="textSecondary" component="h3" sx={{ fontWeight: 600 }}>
+                  {d.day}
+                </Typography>
+                <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, '& > li + li': { borderTop: 1, borderColor: 'divider' } }}>
+                  {d.rows.map((r) => (
+                    <Row key={r.key} row={r} />
                   ))}
                 </Box>
-              )}
-            </Box>
-            <Stack direction="row" spacing={1} role="group" aria-label={t('Show', { ctx: 'filter' })} sx={{ mt: 2.5 }}>
-              {Object.keys(FILTERS).map((k) => (
-                <Chip
-                  key={k}
-                  label={t(FILTER_WORDS[k])}
-                  clickable
-                  disabled={!counts[k]}
-                  color={shown === k ? 'primary' : 'default'}
-                  variant={shown === k ? 'filled' : 'outlined'}
-                  aria-pressed={shown === k}
-                  onClick={() => setFilter(k)}
-                />
-              ))}
-            </Stack>
-            <Box key={shown} sx={{ mt: 1, ...rowsIn }}>
-              {days.map((d) => (
-                <Box component="section" key={d.ago} aria-label={d.day} sx={{ mt: 1.5 }}>
-                  <Typography variant="caption" color="textSecondary" component="h3" sx={{ fontWeight: 600 }}>
-                    {d.day}
-                  </Typography>
-                  <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, '& > li + li': { borderTop: 1, borderColor: 'divider' } }}>
-                    {d.rows.map((r) => (
-                      <Row key={r.key} row={r} />
-                    ))}
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-            <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 2 }}>
-              {sentences(calls.length >= 200 && t('The newest 200 calls.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
-            </Typography>
+              </Box>
+            ))}
           </Box>
-        )}
-      </DialogContent>
-    </Dialog>
+          <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 2 }}>
+            {sentences(calls.length >= 200 && t('The newest 200 calls.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
+          </Typography>
+        </Box>
+      )}
+    </FullScreenDialog>
   );
 }

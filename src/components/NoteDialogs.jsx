@@ -18,7 +18,6 @@ import {
   Tab,
   Tabs,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import IosShare from '@mui/icons-material/IosShare';
@@ -27,6 +26,9 @@ import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
+import FullScreenDialog from './FullScreenDialog';
+import { usePhone } from './usePhone';
+import { useBackToClose } from '../backstack';
 import { Api } from '../api';
 import Markdown from './Markdown';
 import { plainNote } from '../markdown/plain';
@@ -60,7 +62,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const [tags, setTags] = useState([]);
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set());
-  const full = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
   useResetOn([open, note], () => {
     if (!open) return;
     const own = dedupeLabels(note?.tags);
@@ -105,13 +107,21 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   // A closed parent still says how many of its sub-labels are on the note.
   const inside = (node) => tags.filter((tag) => labelKey(tag).startsWith(node.key + '/')).length;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full} slotProps={{ paper: { sx: { height: full ? undefined : 'min(720px, calc(100% - 64px))' } } }}>
-      <DialogTitle sx={{ pb: 1 }}>{t('Labels')}</DialogTitle>
-      <Box sx={{ px: 2, pb: 1 }}>
+    <FullScreenDialog
+      open={open}
+      onClose={onClose}
+      title={t('Labels')}
+      action={{ label: t('Save'), onClick: () => onSave({ tags: typed ? add(typed) : tags, folder: null }) }}
+      closeText={t('Cancel')}
+      maxWidth="xs"
+      paperSx={phone ? undefined : { height: 'min(720px, calc(100% - 64px))' }}
+      bare
+    >
+      <Box sx={{ px: 2, pt: phone ? 1.5 : 0, pb: 1 }}>
         <TextField
           fullWidth
           size="small"
-          autoFocus={!full}
+          autoFocus={!phone}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -149,7 +159,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           </Box>
         )}
       </Box>
-      <DialogContent dividers sx={{ px: 1, py: 0.5 }}>
+      <DialogContent dividers sx={{ px: 1, py: 0.5, ...(phone && { borderBottom: 0, pb: 'calc(8px + env(safe-area-inset-bottom))' }) }}>
         <List dense disablePadding aria-label={t('All labels')}>
           {canCreate && (
             <ListItemButton onClick={create} sx={{ borderRadius: '22px', minHeight: 44 }}>
@@ -205,15 +215,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           )}
         </List>
       </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onClose}>
-          {t('Cancel')}
-        </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: typed ? add(typed) : tags, folder: null })}>
-          {t('Save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </FullScreenDialog>
   );
 }
 
@@ -426,7 +428,6 @@ async function readable(versions) {
 }
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
-  const fullScreen = useMediaQuery('(max-width:600px)');
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
   const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
@@ -442,87 +443,79 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
     opts,
   );
 
+  // From a version, the arrow and the back gesture lead to the list again.
+  const toList = () => setSel(null);
+  useBackToClose(open && !!sel, toList);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-      <DialogTitle>{sel ? dateTime(sel.created_at) : t('Version history')}</DialogTitle>
-      <DialogContent dividers>
-        {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
-        {!error && !versions && (
-          <Box aria-busy="true">
-            {[0, 1, 2, 3].map((i) => (
-              <Box key={i} sx={{ py: 1, px: 2 }}>
-                <Skeleton variant="text" sx={{ width: '45%' }} />
-                <Skeleton variant="text" sx={{ width: '80%' }} />
-              </Box>
-            ))}
-          </Box>
-        )}
-        {versions && !sel && versions.length === 0 && (
-          <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
-            <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="textPrimary">
-              {t('No earlier versions yet')}
-            </Typography>
-            <Typography variant="body2" sx={{ maxWidth: 320 }}>
-              {t('A version is saved as you edit, so you can look back or restore one here later.')}
-            </Typography>
-          </Stack>
-        )}
-        {versions && !sel && versions.length > 0 && (
-          <List disablePadding>
-            {versions.map((v) => (
-              <ListItemButton key={v.id} onClick={() => setSel(v)}>
-                <ListItemText
-                  primary={
-                    <>
-                      {dateTime(v.created_at)}
-                      {v.source && (
-                        <Chip
-                          size="small"
-                          label={
-                            v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
-                              ? t('Before Notes tidied the formatting')
-                              : v.source.startsWith('Live: ')
-                                ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
-                                : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
-                          }
-                          sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
-                        />
-                      )}
-                    </>
-                  }
-                  secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
-                  slotProps={{ secondary: { noWrap: true } }}
-                />
-              </ListItemButton>
-            ))}
-          </List>
-        )}
-        {sel && (
-          <>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-              {sel.title || t('Untitled')}
-            </Typography>
-            {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
-          </>
-        )}
-      </DialogContent>
-      <DialogActions>
-        {sel ? (
-          <>
-            <Button color="inherit" onClick={() => setSel(null)}>
-              {t('Back')}
-            </Button>
-            <Button variant="contained" disabled={!whole} onClick={() => onRestore(whole)}>
-              {t('Restore this version')}
-            </Button>
-          </>
-        ) : (
-          <Button color="inherit" onClick={onClose}>
-            {t('Close')}
-          </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+    <FullScreenDialog
+      open={open}
+      onClose={onClose}
+      title={sel ? dateTime(sel.created_at) : t('Version history')}
+      back={sel && toList}
+      action={sel && { label: t('Restore this version'), short: t('Restore'), disabled: !whole, onClick: () => onRestore(whole) }}
+      closeText={sel ? t('Back') : t('Close')}
+      dividers
+    >
+      {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
+      {!error && !versions && (
+        <Box aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <Box key={i} sx={{ py: 1, px: 2 }}>
+              <Skeleton variant="text" sx={{ width: '45%' }} />
+              <Skeleton variant="text" sx={{ width: '80%' }} />
+            </Box>
+          ))}
+        </Box>
+      )}
+      {versions && !sel && versions.length === 0 && (
+        <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
+          <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
+          <Typography variant="h6" color="textPrimary">
+            {t('No earlier versions yet')}
+          </Typography>
+          <Typography variant="body2" sx={{ maxWidth: 320 }}>
+            {t('A version is saved as you edit, so you can look back or restore one here later.')}
+          </Typography>
+        </Stack>
+      )}
+      {versions && !sel && versions.length > 0 && (
+        <List disablePadding sx={{ mx: -2 }}>
+          {versions.map((v) => (
+            <ListItemButton key={v.id} onClick={() => setSel(v)}>
+              <ListItemText
+                primary={
+                  <>
+                    {dateTime(v.created_at)}
+                    {v.source && (
+                      <Chip
+                        size="small"
+                        label={
+                          v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
+                            ? t('Before Notes tidied the formatting')
+                            : v.source.startsWith('Live: ')
+                              ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
+                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                        }
+                        sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
+                      />
+                    )}
+                  </>
+                }
+                secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
+                slotProps={{ secondary: { noWrap: true } }}
+              />
+            </ListItemButton>
+          ))}
+        </List>
+      )}
+      {sel && (
+        <>
+          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+            {sel.title || t('Untitled')}
+          </Typography>
+          {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
+        </>
+      )}
+    </FullScreenDialog>
   );
 }

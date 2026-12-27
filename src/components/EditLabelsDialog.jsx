@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
-  AppBar,
   Box,
   Button,
   ButtonBase,
@@ -20,12 +19,9 @@ import {
   Menu,
   MenuItem,
   TextField,
-  Toolbar,
   Tooltip,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
-import Close from '@mui/icons-material/Close';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import SortRounded from '@mui/icons-material/SortRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -39,6 +35,8 @@ import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import DriveFileMoveOutlined from '@mui/icons-material/DriveFileMoveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import { addLabel, isUnder, labelKey, LABEL_MAX, movedLabel, typedLabel } from '../notes';
+import FullScreenDialog from './FullScreenDialog';
+import { usePhone } from './usePhone';
 import { useNotes } from '../hooks';
 import { ancestorsOf, flatten, getLabelPrefs, isPinned, LABEL_COLORS, setLabelPrefs, togglePin, useLabelPrefs, useLabelTree } from '../labels';
 import { keyBefore } from '../labelNow';
@@ -313,7 +311,8 @@ function MoveDialog({ node, rows, onClose, onMove }) {
   );
 }
 
-function EditLabels({ full, titleId, changes, say, onClose }) {
+function EditLabels({ changes, say }) {
+  const noteId = useId();
   const notes = useNotes();
   const sort = useLabelPrefs('sort');
   const tree = useLabelTree(notes);
@@ -326,7 +325,6 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
   const [focus, setFocus] = useState(null);
   const [menu, setMenu] = useState(null);
   const [moving, setMoving] = useState(null);
-  const [sortMenu, setSortMenu] = useState(null);
   const [dragging, setDragging] = useState(null);
   const dragRef = useRef(null);
   const [overTop, setOverTop] = useState(false);
@@ -391,56 +389,9 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
     say(had ? t('You already have the label {label}', { label: shownLabel(had.path) }) : t('Created {label}', { label: shownLabel(path) }));
   };
 
-  const sortName = t(SORTS.find(([v]) => v === sort)[1]);
-  const sortButton = (
-    <Button
-      color="inherit"
-      size="small"
-      startIcon={<SortRounded />}
-      onClick={(e) => setSortMenu(e.currentTarget)}
-      aria-haspopup="menu"
-      aria-label={t('Sort labels, now {order}', { order: sortName })}
-      sx={{ minHeight: 40, px: 1.5, fontWeight: 500 }}
-    >
-      {sortName}
-    </Button>
-  );
   return (
     <>
-      {full ? (
-        <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
-          <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label={t('Close')} onClick={onClose}>
-              <Close />
-            </IconButton>
-            <Typography id={titleId} variant="h6" component="h2" sx={{ ml: 1, flex: 1 }}>
-              {t('Edit labels')}
-            </Typography>
-            {sortButton}
-          </Toolbar>
-        </AppBar>
-      ) : (
-        <DialogTitle id={titleId} sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
-          <Box sx={{ flex: 1 }}>{t('Edit labels')}</Box>
-          {sortButton}
-        </DialogTitle>
-      )}
-      <Menu anchorEl={sortMenu} open={!!sortMenu} onClose={() => setSortMenu(null)} slotProps={{ list: { dense: true, 'aria-label': t('Sort labels') } }}>
-        {SORTS.map(([v, l]) => (
-          <MenuItem
-            key={v}
-            selected={sort === v}
-            onClick={() => {
-              setLabelPrefs({ sort: v });
-              setSortMenu(null);
-            }}
-          >
-            <ListItemIcon>{sort === v && <Check fontSize="small" />}</ListItemIcon>
-            {t(l)}
-          </MenuItem>
-        ))}
-      </Menu>
-      <Box sx={{ px: 2, pt: full ? 2 : 0, pb: 1 }}>
+      <Box sx={{ px: 2, pb: 1 }}>
         <Box
           component="form"
           onSubmit={(e) => {
@@ -455,7 +406,7 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
             onChange={(e) => setName(e.target.value)}
             placeholder={t('New label')}
             sx={{ flex: 1 }}
-            inputProps={{ 'aria-label': t('New label name'), 'aria-describedby': `${titleId}-new`, enterKeyHint: 'done', maxLength: LABEL_MAX }}
+            inputProps={{ 'aria-label': t('New label name'), 'aria-describedby': noteId, enterKeyHint: 'done', maxLength: LABEL_MAX }}
           />
           {name.trim() && (
             <Button type="submit" variant="contained" size="small" sx={{ minHeight: 36 }}>
@@ -463,11 +414,11 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
             </Button>
           )}
         </Box>
-        <Typography id={`${titleId}-new`} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
+        <Typography id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
           {labelNote(name) || t('Type "/" to nest, for example Work/Projects.')}
         </Typography>
       </Box>
-      <Box component="ul" ref={list} sx={{ m: 0, px: 1, pb: 2 }}>
+      <Box component="ul" ref={list} sx={{ m: 0, px: 1 }}>
         {dragging && dragging.depth > 0 && (
           <Box
             component="li"
@@ -521,23 +472,51 @@ function EditLabels({ full, titleId, changes, say, onClose }) {
           </Typography>
         )}
       </Box>
-      {!full && (
-        <DialogActions>
-          <Typography variant="caption" color="textSecondary" sx={{ flex: 1, px: 1.5 }}>
-            {t('Tap a name to rename it. Drag a label onto another to nest it.')}
-          </Typography>
-          <Button onClick={onClose}>{t('Done')}</Button>
-        </DialogActions>
-      )}
       <RowMenu at={menu} onClose={() => setMenu(null)} onEdit={edit} onMove={setMoving} onDelete={remove} onColors={(at) => setMenu({ ...at, colors: true })} />
       <MoveDialog key={moving?.key} node={moving} rows={flatten(tree.roots, sort)} onClose={() => setMoving(null)} onMove={(node, parent) => moveInto(node, parent, true)} />
     </>
   );
 }
 
+/** The order of the labels, here and in the menu. */
+function SortButton() {
+  const sort = useLabelPrefs('sort');
+  const [anchor, setAnchor] = useState(null);
+  const name = t(SORTS.find(([v]) => v === sort)[1]);
+  return (
+    <>
+      <Button
+        color="inherit"
+        size="small"
+        startIcon={<SortRounded />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        aria-haspopup="menu"
+        aria-label={t('Sort labels, now {order}', { order: name })}
+        sx={{ flexShrink: 0, minHeight: 40, px: 1.5, fontWeight: 500 }}
+      >
+        {name}
+      </Button>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} slotProps={{ list: { dense: true, 'aria-label': t('Sort labels') } }}>
+        {SORTS.map(([v, l]) => (
+          <MenuItem
+            key={v}
+            selected={sort === v}
+            onClick={() => {
+              setLabelPrefs({ sort: v });
+              setAnchor(null);
+            }}
+          >
+            <ListItemIcon>{sort === v && <Check fontSize="small" />}</ListItemIcon>
+            {t(l)}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
 export default function EditLabelsDialog({ open, onClose }) {
-  const full = useMediaQuery('(max-width:599px)');
-  const titleId = useId();
+  const phone = usePhone();
   const { toast } = useShell();
   // What was done is said here, where Undo is within reach of the keyboard, and goes on in the page when this closes.
   const [message, setMessage] = useState(null);
@@ -551,18 +530,24 @@ export default function EditLabelsDialog({ open, onClose }) {
   const changes = useLabelChanges(open, say);
   return (
     <>
-      <Dialog
+      <FullScreenDialog
         open={open}
         onClose={close}
-        fullWidth
-        maxWidth="sm"
-        fullScreen={full}
-        aria-labelledby={titleId}
-        slotProps={{ paper: { sx: (t) => ({ bgcolor: full ? 'background.default' : 'background.paper', backgroundImage: 'none', ...(full ? {} : { borderRadius: '28px' }), ...(t.palette.mode === 'dark' && !full ? { bgcolor: '#262626' } : {}) }) } }}
+        title={t('Edit labels')}
+        tools={<SortButton />}
+        others={
+          !phone && (
+            <Typography variant="caption" color="textSecondary" component="p" sx={{ px: 1.5 }}>
+              {t('Tap a name to rename it. Drag a label onto another to nest it.')}
+            </Typography>
+          )
+        }
+        closeText={t('Done')}
+        contentSx={{ px: 0 }}
       >
-        <EditLabels full={full} titleId={titleId} changes={changes} say={say} onClose={close} />
+        <EditLabels changes={changes} say={say} />
         <Toast msg={message} onClose={() => setMessage(null)} />
-      </Dialog>
+      </FullScreenDialog>
       {/* Beside the dialog, not in it: leaving a field with Done can close it before what is asked shows. */}
       <LabelQuestions question={changes.question} />
     </>

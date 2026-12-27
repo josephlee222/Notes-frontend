@@ -36,6 +36,7 @@ import { AdminCards } from '../components/AiCards';
 import BackupCard, { BackupWarning } from '../components/BackupCard';
 import { useBackups } from '../components/useBackups';
 import { useLoad } from '../useReset';
+import { atEnd } from '../components/edges';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
 const BAR = { light: '#c77700', dark: '#c98500' };
@@ -379,7 +380,7 @@ function McpCard() {
           )}
         </>
       )}
-      <Menu anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
+      <Menu {...atEnd} anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
         <MenuItem
           sx={{ color: 'error.main' }}
           onClick={() => {

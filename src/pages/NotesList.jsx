@@ -54,6 +54,7 @@ import { useSelectScope } from '../components/selectScope';
 import { estimateCard, searchText } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useHideOnScroll } from './notes/useHideOnScroll';
+import { atEnd } from '../components/edges';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes({ animate: true });
@@ -233,7 +234,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           <SortIcon />
         </IconButton>
       </Tooltip>
-      <Menu anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
+      <Menu {...atEnd} anchorEl={sortEl} open={!!sortEl} onClose={() => setSortEl(null)}>
         {[
           ['updated', t('Last edited')],
           ['created', t('Date created')],
@@ -343,6 +344,8 @@ export default function NotesList({ pane = false, activeId = null }) {
         display: 'flex',
         alignItems: 'center',
         pt: 'env(safe-area-inset-top)',
+        pl: 'var(--edge-l)',
+        pr: 'var(--edge-r)',
         bgcolor: 'primaryContainer.main',
         color: 'primaryContainer.contrastText',
         opacity: selecting ? 1 : 0,
@@ -400,7 +403,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         <IconButton color="inherit" edge="end" aria-label={t('More actions')} onClick={(e) => setMenuEl(e.currentTarget)}>
           <MoreVert />
         </IconButton>
-        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
           <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('color'); }}>
             <ListItemIcon><PaletteOutlined /></ListItemIcon>
             {t('Colour')}
@@ -568,7 +571,7 @@ function NewNoteFab({ fabRef, pane, away, onClick }) {
         onClick={onClick}
         sx={{
           position: pane ? 'sticky' : 'fixed',
-          ...(pane ? { float: 'right', mr: 2.5, mb: 2.5, bottom: 20 } : { right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }),
+          ...(pane ? { float: 'right', mr: 2.5, mb: 2.5, bottom: 20 } : { right: 'calc(20px + var(--edge-r))', bottom: 'calc(20px + env(safe-area-inset-bottom))' }),
           width: 64,
           height: 64,
           transform: away ? 'translateY(calc(100% + 40px)) scale(0.6)' : 'none',

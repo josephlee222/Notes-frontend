@@ -17,7 +17,6 @@ import { lazyDialog } from '../lazyDialog';
 const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 import LabelsSection from './LabelsSection';
 import { isHere, navIcon, navItemsFor, useNewNote } from './navItems';
-import { RAIL_WIDTH } from './NavRail';
 import { num, t, tn } from '../i18n';
 
 const MENU_WIDTH = 300;
@@ -30,7 +29,7 @@ const railSx = {
   // No elevation tint in dark mode: the panel is a surface colour.
   backgroundImage: 'none',
   boxShadow: 'none',
-  ...expandSx({ keep: RAIL_WIDTH, open: { bgcolor: 'surface.scrolled' } }),
+  ...expandSx({ keep: 'var(--rail-w)', open: { bgcolor: 'surface.scrolled' } }),
 };
 
 /**
@@ -102,7 +101,7 @@ export default function NavMenu({ open, onClose, rail }) {
         slots={rail ? { transition: Expand } : undefined}
         slotProps={{ paper: { sx: rail ? railSx : { bgcolor: 'surface.scrolled', backgroundImage: 'none' } } }}
       >
-        <Box sx={{ width: MENU_WIDTH, maxWidth: '100vw', p: 1.5, pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label={t('Menu')}>
+        <Box sx={{ width: `calc(${MENU_WIDTH}px + var(--edge-l))`, maxWidth: '100vw', p: 1.5, pl: 'calc(12px + var(--edge-l))', pb: 'calc(12px + env(safe-area-inset-bottom))', pt: rail ? 'calc(8px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))' }} role="navigation" aria-label={t('Menu')}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48, ...(rail ? { ml: 0.5 } : { px: 2, pt: 1.5, pb: 0.5 }) }}>
             {/* Sits exactly over the rail's menu button, so the same spot opens and closes the menu. */}
             {rail && (

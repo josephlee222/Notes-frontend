@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert,
-  AppBar,
   Avatar,
   Box,
   Button,
-  IconButton,
   List,
   ListItemAvatar,
   ListItemButton,
@@ -17,11 +15,8 @@ import {
   RadioGroup,
   Stack,
   TextField,
-  Toolbar,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
-import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
@@ -66,6 +61,7 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import FullScreenDialog from '../components/FullScreenDialog';
 import StorageBar from '../components/StorageBar';
 import { useMotionNav } from '../motion';
 import FeatureSettings from '../modules/FeatureSettings';
@@ -115,43 +111,25 @@ function JobRow({ kind, secondary, ...row }) {
   );
 }
 
-// A settings sub-page: full screen on phones, a dialog on larger screens.
-function SubPage({ open, title, onClose, children, actions, small }) {
-  const phone = useMediaQuery('(max-width:599px)');
-  const full = phone && !small;
+const PW_FORM = 'pw-form';
+
+// A settings sub-page: full screen on phones, a dialog on larger screens. `small`: only a few choices, a dialog on phones too.
+function SubPage({ open, title, onClose, children, action, small }) {
+  if (!small)
+    return (
+      <FullScreenDialog open={open} onClose={onClose} back={onClose} title={title} maxWidth="xs" action={action} closeText={action ? t('Cancel') : t('Close')}>
+        {children}
+      </FullScreenDialog>
+    );
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="xs"
-      fullScreen={full}
-      // Full-screen sub-pages use the app background, not the lighter elevated dialog surface of dark mode.
-      slotProps={full ? { paper: { sx: { bgcolor: 'background.default', backgroundImage: 'none' } } } : undefined}
-    >
-      {full ? (
-        <AppBar position="sticky">
-          <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onClose}>
-              <ArrowBack />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ ml: 1, flex: 1 }}>
-              {title}
-            </Typography>
-          </Toolbar>
-        </AppBar>
-      ) : (
-        <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{title}</DialogTitle>
-      )}
-      <DialogContent sx={full ? { pt: 2 } : undefined}>{children}</DialogContent>
-      {(actions || !full) && (
-        <DialogActions>
-          <Button color="inherit" onClick={onClose}>
-            {actions ? t('Cancel') : t('Close')}
-          </Button>
-          {actions}
-        </DialogActions>
-      )}
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent>{children}</DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={onClose}>
+          {t('Close')}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -520,13 +498,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           open={page === 'password'}
           title={t('Change password')}
           onClose={() => setPage('account')}
-          actions={
-            <Button type="submit" form="pw-form" variant="contained" disabled={!online}>
-              {t('Change password')}
-            </Button>
-          }
+          action={{ label: t('Change password'), short: t('Save'), form: PW_FORM, disabled: !online }}
         >
-          <Stack spacing={2} component="form" id="pw-form" onSubmit={async (e) => { if (await changePw(e)) setPage('account'); }} sx={{ pt: 1 }}>
+          <Stack spacing={2} component="form" id={PW_FORM} onSubmit={async (e) => { if (await changePw(e)) setPage('account'); }} sx={{ pt: 1 }}>
             {pwError && <Alert severity="error">{pwError}</Alert>}
             <TextField label={t('Current password')} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
             <TextField label={t('New password')} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />

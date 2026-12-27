@@ -20,6 +20,7 @@ import { searchText } from '../components/noteCardParts';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
+import { atEnd } from '../components/edges';
 
 const DAY = 24 * 3600e3;
 const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
@@ -82,7 +83,7 @@ export default function Trash() {
           <MoreVert />
         </IconButton>
       </Tooltip>
-      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+      <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
         <MenuItem
           onClick={() => {
             setMenuEl(null);

@@ -10,3 +10,15 @@
 /* While an on-screen keyboard covers the page without resizing it (iOS, see keyboardInset.js), add
    that much room below so the end of a note can still scroll up above the keyboard. */
 body { padding-bottom: var(--kb-inset, 0px); }
+
+/* What the camera and the round corners take of the sides of a phone held sideways. Whatever stands at the edge of the
+   screen leaves it free; what has something beside it at that edge (the rail, the note beside the list) sets it to 0.
+   --rail-w: the navigation rail, 80px beside the camera. */
+:root {
+  --edge-l: env(safe-area-inset-left, 0px);
+  --edge-r: env(safe-area-inset-right, 0px);
+  --rail-w: calc(80px + env(safe-area-inset-left, 0px));
+}
+/* Bars and pages reach the very edge, and what is in them stays clear of it. */
+.MuiAppBar-root, [data-page-body] { padding-left: var(--edge-l); padding-right: var(--edge-r); }
+.MuiDialog-paper:not(.MuiDialog-paperFullScreen) { --edge-l: 0px; --edge-r: 0px; }

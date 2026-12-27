@@ -46,13 +46,18 @@ export function ColorDot({ color, size = 10, className }) {
   return <Box component="span" className={className} sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, display: 'inline-block', flexShrink: 0 }} />;
 }
 
+const sideways = (e) => {
+  const next = { ArrowRight: 'nextElementSibling', ArrowLeft: 'previousElementSibling' }[e.key];
+  if (next) document.activeElement[next]?.focus();
+};
+
 // Pin and colour, from a long-press or right-click on a label, and in Edit labels.
 export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
   const prefs = useLabelPrefs();
   const pinned = path && isPinned(path, prefs.pinned);
   const current = path ? prefs.colors[labelKey(path)] : null;
   return (
-    <Menu anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? t('Options for {label}', { label: path.split('/').join(' › ') }) : undefined } }}>
+    <Menu variant={colorsOnly ? 'selectedMenu' : 'menu'} anchorEl={anchor} open={!!anchor} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': path ? t('Options for {label}', { label: path.split('/').join(' › ') }) : undefined } }}>
       {!colorsOnly && (
         <MenuItem
           onClick={() => {
@@ -69,41 +74,31 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
       <Typography variant="caption" color="textSecondary" sx={{ px: 2, pt: 1, display: 'block' }}>
         {t('Colour')}
       </Typography>
-      <Box role="radiogroup" aria-label={t('Label colour')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 36px)', gap: 0.5, px: 1.5, pb: 1 }}>
-        <Tooltip title={t('No colour')}>
-          <IconButton
-            size="small"
-            role="radio"
-            aria-checked={!current}
-            aria-label={t('No colour')}
-            onClick={() => {
-              setLabelColor(path, null);
-              onClose();
-            }}
-            sx={{ minWidth: 36, minHeight: 36, border: 1, borderColor: !current ? 'text.primary' : 'divider' }}
-          >
-            <Close sx={{ fontSize: 16 }} />
-          </IconButton>
-        </Tooltip>
-        {Object.entries(LABEL_COLORS).map(([name, hex]) => (
-          <Tooltip key={name} title={t(COLOR_NAMES[name])}>
-            <IconButton
-              size="small"
-              role="radio"
-              aria-checked={current === name}
-              aria-label={t(COLOR_NAMES[name])}
-              onClick={() => {
-                setLabelColor(path, name);
-                onClose();
-              }}
-              sx={{ minWidth: 36, minHeight: 36 }}
-            >
-              <Box sx={{ width: 22, height: 22, borderRadius: '50%', bgcolor: hex, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                {current === name && <Check sx={{ fontSize: 16 }} />}
-              </Box>
-            </IconButton>
-          </Tooltip>
-        ))}
+      {/* Part of the menu for the keyboard: up and down go on through the colours, and so do left and right. */}
+      <Box role="group" aria-label={t('Label colour')} onKeyDown={sideways} sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 40px)', gap: 0.25, px: 1.5, pb: 1 }}>
+        {[null, ...Object.keys(LABEL_COLORS)].map((name) => {
+          const on = (current || null) === name;
+          const label = name ? t(COLOR_NAMES[name]) : t('No colour');
+          return (
+            <Tooltip key={name} title={label}>
+              <MenuItem
+                role="menuitemradio"
+                aria-checked={on}
+                aria-label={label}
+                selected={on}
+                onClick={() => {
+                  setLabelColor(path, name);
+                  onClose();
+                }}
+                sx={{ width: 40, height: 40, minHeight: 40, p: 0, justifyContent: 'center', borderRadius: '50%' }}
+              >
+                <Box sx={{ width: 24, height: 24, borderRadius: '50%', bgcolor: LABEL_COLORS[name], border: name ? 0 : 1, borderColor: 'text.secondary', display: 'grid', placeItems: 'center', color: name ? '#fff' : 'inherit', ...(on && { outline: '2px solid', outlineColor: 'text.primary', outlineOffset: 2 }) }}>
+                  {name ? on && <Check sx={{ fontSize: 16 }} /> : <Close sx={{ fontSize: 16 }} />}
+                </Box>
+              </MenuItem>
+            </Tooltip>
+          );
+        })}
       </Box>
       {onEdit && <Divider />}
       {onEdit && (

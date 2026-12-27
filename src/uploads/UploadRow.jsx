@@ -12,6 +12,7 @@ import { formatSize } from '../components/attachments';
 import { useShell } from '../components/shell';
 import { num, t } from '../i18n';
 import { fileOfUpload, isActive, removeUpload, retryUpload, STUCK } from './queue';
+import { atEnd } from '../components/edges';
 
 function timeLeft(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
@@ -198,7 +199,7 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
           </Button>
         </Box>
       )}
-      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+      <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
         <MenuItem onClick={then(save)}>
           <ListItemIcon>
             <FileDownloadOutlined />

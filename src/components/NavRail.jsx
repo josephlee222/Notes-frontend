@@ -16,7 +16,7 @@ import { t, tn } from '../i18n';
 // Fetched when first opened.
 const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 
-export const RAIL_WIDTH = 80;
+// (The rail's width is --rail-w, in viewport.css.)
 export const PANEL_WIDTH = 300;
 // From this width the Labels panel docks beside the rail and pushes the page over, so the list
 // stays in view as you pick labels. It stays open until closed, also after a reload.
@@ -55,7 +55,7 @@ export default function NavRail({ onMenu, menuOpen }) {
     if (!hasLabels && isDocked()) setDocked(false);
   }, [hasLabels]);
   const panel = (
-    <Box role="navigation" aria-label={t('Labels')} sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))' }}>
+    <Box role="navigation" aria-label={t('Labels')} sx={{ p: 1.5, pt: 'calc(12px + env(safe-area-inset-top))', pb: 'calc(12px + env(safe-area-inset-bottom))' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 2, pr: 0.5, py: 0.5 }}>
         <Typography variant="h6" sx={{ flex: 1, fontWeight: 600 }}>
           {t('Labels')}
@@ -180,7 +180,8 @@ export default function NavRail({ onMenu, menuOpen }) {
         bottom: 0,
         // Home screen app: size by the whole screen, not by the bottom of the viewport (see viewport.css).
         '@media (display-mode: standalone)': { bottom: 'auto', height: 'var(--app-h)' },
-        width: RAIL_WIDTH,
+        width: 'var(--rail-w)',
+        pl: 'var(--edge-l)',
         zIndex: 1100,
         // Stays still while pages change (see motion.css).
         viewTransitionName: 'rail',
@@ -228,7 +229,7 @@ export default function NavRail({ onMenu, menuOpen }) {
             id="labels-panel"
             sx={{
               position: 'fixed',
-              left: RAIL_WIDTH,
+              left: 'var(--rail-w)',
               top: 0,
               bottom: 0,
               '@media (display-mode: standalone)': { bottom: 'auto', height: 'var(--app-h)' },
@@ -250,9 +251,9 @@ export default function NavRail({ onMenu, menuOpen }) {
           onClose={() => setLabels(false)}
           // The panel and its dimmed backdrop start right of the rail, so the rail stays usable,
           // and the panel unfolds from the rail's edge rather than sliding in across it.
-          sx={{ left: RAIL_WIDTH, '& .MuiDrawer-paper': { left: RAIL_WIDTH, width: 320, maxWidth: `calc(100vw - ${RAIL_WIDTH}px)`, pt: 'env(safe-area-inset-top)' } }}
+          sx={{ left: 'var(--rail-w)', '& .MuiDrawer-paper': { left: 'var(--rail-w)', width: 320, maxWidth: 'calc(100vw - var(--rail-w))' } }}
           slots={{ transition: Expand }}
-          slotProps={{ backdrop: { sx: { left: RAIL_WIDTH } }, paper: { sx: expandSx() } }}
+          slotProps={{ backdrop: { sx: { left: 'var(--rail-w)' } }, paper: { sx: expandSx() } }}
         >
           {panel}
         </Drawer>

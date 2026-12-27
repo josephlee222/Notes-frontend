@@ -14,6 +14,7 @@ import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
 import { initial } from '../../people';
 import { isEscape } from '../../keys';
+import { atEnd } from '../../components/edges';
 
 export function ErrorDetails({ text }) {
   const [open, setOpen] = useState(false);
@@ -52,7 +53,8 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
         position: 'sticky',
         top: 0,
         zIndex: 1100,
-        px: 1.5,
+        pl: 'calc(12px + var(--edge-l))',
+        pr: 'calc(12px + var(--edge-r))',
         pt: 'calc(8px + env(safe-area-inset-top))',
         pb: 1,
         bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
@@ -138,8 +140,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           anchorEl={accountEl}
           open={!!accountEl}
           onClose={() => setAccountEl(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          {...atEnd}
           slotProps={{ paper: { sx: { minWidth: 240, borderRadius: '16px' } } }}
         >
           <Box sx={{ px: 2, py: 1.25 }}>

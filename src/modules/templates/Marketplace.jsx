@@ -7,10 +7,6 @@ import {
   CardActionArea,
   CardContent,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   InputAdornment,
   Skeleton,
@@ -19,7 +15,6 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
@@ -27,6 +22,7 @@ import Check from '@mui/icons-material/Check';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import FullScreenDialog from '../../components/FullScreenDialog';
 import TopBar from '../../components/TopBar';
 import Markdown from '../../components/Markdown';
 import PreviewLines from '../../components/PreviewLines';
@@ -60,7 +56,6 @@ export default function Marketplace({ embedded = false }) {
   const { toast } = useShell();
   const online = useOnline();
   const theme = useTheme();
-  const full = useMediaQuery('(max-width:600px)');
   const [tab, setTab] = useState('browse');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
@@ -203,43 +198,40 @@ export default function Marketplace({ embedded = false }) {
         )}
       </Box>
 
-      <Dialog open={!!open} onClose={() => setOpen(null)} fullWidth maxWidth="sm" fullScreen={full}>
-        <DialogTitle>
-          {open?.title}
-          <Typography variant="body2" color="textSecondary">
-            {open?.author_name ? `${t('by {name}', { name: open.author_name })} · ` : ''}
-            {tn(open?.installs || 0, '{n} install', '{n} installs')}
+      <FullScreenDialog
+        open={!!open}
+        onClose={() => setOpen(null)}
+        title={open?.title}
+        subtitle={open && `${open.author_name ? `${t('by {name}', { name: open.author_name })} · ` : ''}${tn(open.installs || 0, '{n} install', '{n} installs')}`}
+        action={{ label: t('Get template'), short: t('Get'), startIcon: <DownloadOutlined />, disabled: busy || !online, onClick: () => install(open) }}
+        others={
+          open && (
+            <>
+              {!open.mine && (
+                <IconButton aria-label={t('Report template')} onClick={() => report(open)}>
+                  <FlagOutlined />
+                </IconButton>
+              )}
+              {(open.mine || user?.is_admin) && (
+                <Button color="error" onClick={() => remove(open)}>
+                  {t(open.mine ? 'Unpublish' : 'Remove')}
+                </Button>
+              )}
+            </>
+          )
+        }
+        closeText={t('Close')}
+        dividers
+      >
+        {open?.description && (
+          <Typography color="textSecondary" sx={{ mb: 2 }}>
+            {open.description}
           </Typography>
-        </DialogTitle>
-        <DialogContent dividers>
-          {open?.description && (
-            <Typography color="textSecondary" sx={{ mb: 2 }}>
-              {open.description}
-            </Typography>
-          )}
-          <Box sx={{ p: 2, borderRadius: '12px', bgcolor: open?.color ? noteColor(open.color, theme.palette.mode) : 'action.hover' }}>
-            <Markdown>{open?.content || ''}</Markdown>
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          {open && (open.mine || user?.is_admin) && (
-            <Button color="error" onClick={() => remove(open)} sx={{ mr: 'auto' }}>
-              {t(open.mine ? 'Unpublish' : 'Remove')}
-            </Button>
-          )}
-          {open && !open.mine && (
-            <IconButton aria-label={t('Report template')} onClick={() => report(open)} sx={{ mr: 'auto' }}>
-              <FlagOutlined />
-            </IconButton>
-          )}
-          <Button color="inherit" onClick={() => setOpen(null)}>
-            {t('Close')}
-          </Button>
-          <Button variant="contained" startIcon={<DownloadOutlined />} disabled={busy || !online} onClick={() => install(open)}>
-            {t('Get template')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        )}
+        <Box sx={{ p: 2, borderRadius: '12px', bgcolor: open?.color ? noteColor(open.color, theme.palette.mode) : 'action.hover' }}>
+          <Markdown>{open?.content || ''}</Markdown>
+        </Box>
+      </FullScreenDialog>
     </>
   );
 }
