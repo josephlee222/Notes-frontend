@@ -2,25 +2,30 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import LockOutlined from '@mui/icons-material/LockOutlined';
 import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import PdfPage from './pdf/PdfPage';
 import { usePdf } from './pdf/pdfDoc';
-import PdfViewer from './pdf/PdfViewer';
 import FileButton from './FileButton';
 import { extOf, attachmentsIn, nameText } from './attachments';
 import FileIcon from './FileIcon';
+import { loadPdfViewer, useShell } from './shell';
 import { t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 
 const FileMenu = lazyDialog(() => import('./FileMenu'));
 
 function FirstPage({ url, onPages, onError }) {
-  const { pdf, error } = usePdf(url);
+  const { pdf, error, ask } = usePdf(url);
   useEffect(() => {
-    if (pdf) onPages(pdf.numPages);
+    loadPdfViewer().catch(() => {}); // for a tap on it
+  }, []);
+  useEffect(() => {
+    if (pdf) onPages(tn(pdf.numPages, '{n} page', '{n} pages'));
+    if (ask) onPages(t('Password needed'));
     if (error) onError();
-  }, [pdf, error, onPages, onError]);
-  if (!pdf) return <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />;
+  }, [pdf, error, ask, onPages, onError]);
+  if (!pdf) return <Box component="span" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{ask ? <LockOutlined sx={{ fontSize: 40, color: 'text.secondary' }} /> : <CircularProgress size={24} />}</Box>;
   return (
     <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
       <Box component="span" sx={{ boxShadow: 1 }}>
@@ -57,23 +62,23 @@ const BUTTON = { width: 40, height: 40 };
 // A file in a note: name, type and size, a download button and, for PDFs, a preview of the first page. Where the note can
 // be changed (onRename and onRemove, see FileMenu) one button has a menu with all of it instead.
 export default function Attachment({ href, title, children, compact = false, onRename, onRemove }) {
-  const [viewer, setViewer] = useState(false);
-  const [pages, setPages] = useState(null);
+  // (The viewer is in the shell: turning a phone can build the note anew, beside the list, and it is to stay open then.)
+  const { openPdf } = useShell();
+  const [pages, setPages] = useState(null); // in words
   const ext = extOf(href);
   const pdf = ext === 'pdf';
   const label = (typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : '') || t('Attachment');
   const name = String(label).replace(/^📎\s*/, '');
   const size = (/^attachment\s+(.+)$/.exec(title || '') || [])[1];
-  const meta = [ext.toUpperCase(), pages ? tn(pages, '{n} page', '{n} pages') : null, size].filter(Boolean).join(' · ');
+  const meta = [ext.toUpperCase(), pages, size].filter(Boolean).join(' · ');
   const openIt = (e) => {
     if (compact) return; // in note previews, a tap opens the note
     e.preventDefault();
     e.stopPropagation();
-    if (pdf) setViewer(true);
+    if (pdf) openPdf(href, name);
     else window.open(`${href}?download=1`, '_blank', 'noopener');
   };
   return (
-    <>
     <Box
       component="span"
       className="attachment"
@@ -108,7 +113,7 @@ export default function Attachment({ href, title, children, compact = false, onR
             {meta}
           </Typography>
         </Box>
-        {onRemove && <FileButton file={{ name, href }} onOpen={() => setViewer(true)} onRename={onRename} onRemove={onRemove} sx={{ mr: -1 }} />}
+        {onRemove && <FileButton file={{ name, href }} onOpen={() => openPdf(href, name)} onRename={onRename} onRemove={onRemove} sx={{ mr: -1 }} />}
         {pdf && !compact && !onRemove && (
           <Tooltip title={t('Open')}>
             <IconButton sx={BUTTON} aria-label={t('Open {name}', { name })} onClick={openIt}>
@@ -125,8 +130,6 @@ export default function Attachment({ href, title, children, compact = false, onR
         )}
       </Box>
     </Box>
-    {pdf && <PdfViewer open={viewer} onClose={() => setViewer(false)} url={href} name={name} />}
-    </>
   );
 }
 
