@@ -14,10 +14,12 @@ import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
+import { headingLook } from '../markdown/headingLook';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
 import { remarkBrTags } from '../markdown/brTags';
+import { rehypeBoxNames } from '../markdown/boxNames';
 import { lazyPart } from '../lazyPart';
 import { BlockBoundary } from './ErrorBoundary';
 import { t } from '../i18n';
@@ -145,6 +147,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
   const cb = useLatest({ onToggleTask, onWikiLink });
   const toggles = !!onToggleTask;
+  const links = !!onWikiLink;
   const components = useMemo(() => {
   const media = {
     img({ src, alt, node: _node, ...props }) {
@@ -163,6 +166,8 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     a({ href, children: kids, node, ...props }) {
       if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
+        // Where a link can't open its note (the trash, History, a public link), its words are plain text.
+        if (!links) return <span>{kids}</span>;
         return (
           <WikiLink title={decodeURIComponent(href.slice(5))} onOpen={(t) => cb.current.onWikiLink?.(t)}>
             {kids}
@@ -226,7 +231,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles, cb, on, drawn, moduleBlocks]);
+  }, [imageWidth, linkImages, toggles, links, cb, on, drawn, moduleBlocks]);
   return (
     <Box
       ref={rootRef}
@@ -258,6 +263,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         '& table': { borderCollapse: 'collapse', width: '100%', display: 'block', overflowX: 'auto' },
         '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5 },
         '& h1, & h2, & h3': { lineHeight: 1.25 },
+        ...headingLook,
         '& a.wiki-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark, fontWeight: 500, textDecoration: 'none', borderBottom: '1px solid currentColor' },
         '& a.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
         '& .katex-display': { overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
@@ -290,6 +296,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         remarkPlugins={[...GFM, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
         rehypePlugins={[
           [rehypeSanitize, SCHEMA],
+          rehypeBoxNames,
           ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),
           ...(ex.math ? [[ex.math.rehypeKatex, KATEX]] : []),
         ]}

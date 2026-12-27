@@ -4,7 +4,7 @@ import { Box, Button, ButtonBase, Collapse, Divider } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { composing } from '../composition';
-import { isComposing, isEnter } from '../keys';
+import { isComposing, isEnter, letterOf } from '../keys';
 import { changeEnd } from '../merge';
 import { chevronTransition, Flip } from '../motion';
 import { usePref } from '../prefs';
@@ -344,7 +344,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     const [above, below] = [items[part[n - 1]], items[part[n + 1]]];
     const { selectionStart: start, selectionEnd: end } = el;
     const [first, last] = [end === 0, start === el.value.length];
-    const oneLine = el.clientHeight < 60;
+    const oneLine = el.clientHeight - 20 < 1.5 * parseFloat(getComputedStyle(el).lineHeight); // (20: its padding)
     const go = (to, at) => to && put(to.key, Math.min(at, to.text.length));
     const modified = e.ctrlKey || e.metaKey || e.altKey;
     let done = true;
@@ -369,7 +369,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
 
   // Undo works here also when the caret is nowhere, as after a press on a cross.
   useWindowListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
+    const k = letterOf(e);
     if (readOnly || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y') || isComposing(e)) return;
     const elsewhere = e.target.closest?.('input, textarea, [contenteditable], .MuiModal-root');
     if (elsewhere && !box.current.contains(elsewhere)) return;

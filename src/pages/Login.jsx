@@ -7,11 +7,15 @@ import { LanguageButton } from '../components/LanguagePicker';
 import { NAME_MAX } from '../config';
 import { t } from '../i18n';
 
+// Another language draws the app anew. What was typed stays, but never the passwords.
+const EMPTY = { mode: 'login', username: '', display_name: '' };
+let typed = EMPTY;
+
 export default function Login({ reason }) {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(typed.mode);
   const [allowReg, setAllowReg] = useState(true);
-  const [form, setForm] = useState({ username: '', password: '', confirm: '', display_name: '' });
+  const [form, setForm] = useState({ username: typed.username, password: '', confirm: '', display_name: typed.display_name });
   const [error, setError] = useState('');
   const [expired] = useState(() => sessionStorage.getItem('notes.sessionExpired') === '1');
   const [busy, setBusy] = useState(false);
@@ -21,6 +25,10 @@ export default function Login({ reason }) {
       .then((c) => setAllowReg(c?.allow_registration !== false))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    typed = { mode, username: form.username, display_name: form.display_name };
+  }, [mode, form]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -35,6 +43,7 @@ export default function Login({ reason }) {
     try {
       if (mode === 'login') await login(form.username.trim(), form.password);
       else await register(form.username.trim(), form.password, form.display_name.trim() || undefined);
+      typed = EMPTY;
     } catch (err) {
       if (err !== NOT_NOW) setError(err.status === 0 ? t('You are offline. Connect to the internet to sign in.') : err.message);
     } finally {
@@ -44,6 +53,7 @@ export default function Login({ reason }) {
 
   return (
     <Box
+      component="main"
       sx={{
         minHeight: '100dvh',
         display: 'flex',
@@ -61,15 +71,15 @@ export default function Login({ reason }) {
           <Box sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
             <EditNoteRounded fontSize="large" />
           </Box>
-          <Typography sx={{ fontWeight: 600 }} variant="h5">
+          <Typography component="h1" sx={{ fontWeight: 600 }} variant="h5">
             Cloud Notepad
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color={reason ? 'textPrimary' : 'textSecondary'} sx={{ textAlign: 'center', textWrap: 'balance' }}>
             {reason || t('Your notes, everywhere. Even offline.')}
           </Typography>
         </Stack>
         {allowReg && (
-          <Tabs value={mode} onChange={(_, v) => setMode(v)} variant="fullWidth" sx={{ mb: 2 }}>
+          <Tabs value={mode} onChange={(_, v) => (setMode(v), setError(''))} variant="fullWidth" sx={{ mb: 2 }}>
             <Tab value="login" label={t('Sign in')} />
             <Tab value="register" label={t('Create account')} />
           </Tabs>
@@ -99,7 +109,7 @@ export default function Login({ reason }) {
               {busy ? t('Please wait…') : mode === 'login' ? t('Sign in') : t('Create account')}
             </Button>
             {mode === 'login' && (
-              <Typography variant="body2" color="text.secondary" align="center">
+              <Typography variant="body2" color="textSecondary" align="center">
                 {t('Forgot your password? Ask your admin to reset it.')}
               </Typography>
             )}

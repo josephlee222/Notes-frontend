@@ -1,8 +1,10 @@
+import './install'; // (first: the browser says early that the app can be installed)
 import './backstack';
 import './motion/motion.css';
 import './viewport.css';
 import { installOverlayScrollbars } from './overlayScrollbars';
 import { installKeyboardInset } from './keyboardInset';
+import { installFocusRing } from './focusRing';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/600.css';
@@ -12,9 +14,11 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { storageReady } from './db';
 import { startLanguage, useLanguage } from './i18n';
+import { signInReady } from './signIn';
 
 installOverlayScrollbars();
 installKeyboardInset();
+installFocusRing();
 
 // Another language draws the whole app anew, so nothing keeps text in the old one.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -34,6 +38,7 @@ const noStorage = async (e) => {
 
 (async () => {
   await startLanguage();
+  await signInReady;
   root.render(
     <StrictMode>
       <Root />

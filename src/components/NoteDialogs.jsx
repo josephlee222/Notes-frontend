@@ -18,7 +18,6 @@ import {
   Tab,
   Tabs,
   Typography,
-  useMediaQuery,
 } from '@mui/material';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import IosShare from '@mui/icons-material/IosShare';
@@ -27,6 +26,9 @@ import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
+import FullScreenDialog from './FullScreenDialog';
+import { usePhone } from './usePhone';
+import { useBackToClose } from '../backstack';
 import { Api } from '../api';
 import Markdown from './Markdown';
 import { plainNote } from '../markdown/plain';
@@ -35,7 +37,7 @@ import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
 import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
-import { ancestorsOf, colorOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
+import { ancestorsOf, colorOf, flatten, LABEL_COLORS, labelFinder, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { labelNote } from './labelNote';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -47,6 +49,7 @@ import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
 import { dateTime, formatDate } from '../format';
 import { isEnter } from '../keys';
+import { picture } from './picture';
 import { listOf, num, t } from '../i18n';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useLoad, useResetOn } from '../useReset';
@@ -60,7 +63,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const [tags, setTags] = useState([]);
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set());
-  const full = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
   useResetOn([open, note], () => {
     if (!open) return;
     const own = dedupeLabels(note?.tags);
@@ -73,12 +76,13 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const noRoom = tags.length >= LABELS_MAX;
   const add = (name) => (noRoom ? tags : addLabel(tags, name));
   const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : add(name));
-  const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
+  const query = q.trim();
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
     if (!query) return null;
     const keep = new Set();
-    for (const n of tree.byKey.values()) if (typedLabel(n.key).includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
+    const finds = labelFinder(query);
+    for (const n of tree.byKey.values()) if (finds(n.key)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
     return keep;
   }, [tree, query]);
   const rows = flatten(
@@ -105,13 +109,21 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   // A closed parent still says how many of its sub-labels are on the note.
   const inside = (node) => tags.filter((tag) => labelKey(tag).startsWith(node.key + '/')).length;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" fullScreen={full} slotProps={{ paper: { sx: { height: full ? undefined : 'min(720px, calc(100% - 64px))' } } }}>
-      <DialogTitle sx={{ pb: 1 }}>{t('Labels')}</DialogTitle>
-      <Box sx={{ px: 2, pb: 1 }}>
+    <FullScreenDialog
+      open={open}
+      onClose={onClose}
+      title={t('Labels')}
+      action={{ label: t('Save'), onClick: () => onSave({ tags: typed ? add(typed) : tags, folder: null }) }}
+      closeText={t('Cancel')}
+      maxWidth="xs"
+      paperSx={phone ? undefined : { height: 720 }}
+      bare
+    >
+      <Box sx={{ px: 2, pt: phone ? 1.5 : 0, pb: 1 }}>
         <TextField
           fullWidth
           size="small"
-          autoFocus={!full}
+          autoFocus={!phone}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -122,11 +134,11 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           }}
           placeholder={t('Search or create a label')}
           helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : labelNote(q) || t('Use "/" to nest, for example Work/Projects')}
-          slotProps={{ htmlInput: { maxLength: LABEL_MAX }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
+          slotProps={{ htmlInput: { maxLength: LABEL_MAX, 'aria-label': t('Search or create a label') }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
               {t('On this note')}
             </Typography>
             <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }}>
@@ -149,8 +161,8 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           </Box>
         )}
       </Box>
-      <DialogContent dividers sx={{ px: 1, py: 0.5 }}>
-        <List dense disablePadding aria-label={t('All labels')}>
+      <DialogContent dividers sx={{ px: 1, py: 0.5, ...(phone && { borderBottom: 0, pb: 'calc(8px + env(safe-area-inset-bottom))' }) }}>
+        <List component="div" role="group" dense disablePadding aria-label={t('All labels')}>
           {canCreate && (
             <ListItemButton onClick={create} sx={{ borderRadius: '22px', minHeight: 44 }}>
               <ListItemIcon sx={{ minWidth: 40, pl: 0.5 }}>
@@ -166,7 +178,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             const within = !open && kids ? inside(node) : 0;
             const checked = has(node.path);
             return (
-              <Box key={node.key} component="li" {...foldProps(node.key)} sx={{ position: 'relative', display: 'flex', alignItems: 'center', listStyle: 'none', pl: node.depth * 1.75 }}>
+              <Box key={node.key} {...foldProps(node.key)} sx={{ position: 'relative', display: 'flex', alignItems: 'center', pl: node.depth * 1.75 }}>
                 {Array.from({ length: node.depth }, (_, d) => (
                   <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 16 + d * 14, width: '1px', bgcolor: 'divider' }} />
                 ))}
@@ -193,27 +205,19 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
                     sx={{ minWidth: 0, my: 0 }}
                     slotProps={{ primary: { sx: { overflowWrap: 'anywhere', fontWeight: checked ? 600 : 400 } }, secondary: { sx: { color: 'primary.main', fontWeight: 500 } } }}
                   />
-                  <Checkbox edge="end" checked={checked} tabIndex={-1} disableRipple slotProps={{ input: { 'aria-hidden': true } }} sx={{ p: 1 }} />
+                  <Checkbox edge="end" checked={checked} {...picture} sx={{ p: 1 }} />
                 </ListItemButton>
               </Box>
             );
           })}
           {!rows.length && !canCreate && (
-            <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
+            <Typography color="textSecondary" sx={{ px: 2, py: 2 }}>
               {query ? t('No labels match.') : t('No labels yet. Type a name to create one.')}
             </Typography>
           )}
         </List>
       </DialogContent>
-      <DialogActions>
-        <Button color="inherit" onClick={onClose}>
-          {t('Cancel')}
-        </Button>
-        <Button variant="contained" onClick={() => onSave({ tags: typed ? add(typed) : tags, folder: null })}>
-          {t('Save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </FullScreenDialog>
   );
 }
 
@@ -323,7 +327,7 @@ export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeop
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
-      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { px: { xs: 0.5, sm: 2 } } }}>
         <Tab value="people" label={t('People')} icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
         <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
@@ -383,10 +387,10 @@ function LinkPanel({ note, onShareId }) {
 
   return (
     <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {url ? t('Anyone with this link can read this note. It stays up to date as you edit.') : t('Create a public read-only link, or send the text with another app.')}
       </Typography>
-      {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
+      {url && <TextField value={url} slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': t('Public link') } }} onFocus={(e) => e.target.select()} fullWidth />}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         {url ? (
           <>
@@ -426,7 +430,6 @@ async function readable(versions) {
 }
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
-  const fullScreen = useMediaQuery('(max-width:600px)');
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
   const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
@@ -442,87 +445,79 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
     opts,
   );
 
+  // From a version, the arrow and the back gesture lead to the list again.
+  const toList = () => setSel(null);
+  useBackToClose(open && !!sel, toList);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
-      <DialogTitle>{sel ? dateTime(sel.created_at) : t('Version history')}</DialogTitle>
-      <DialogContent dividers>
-        {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
-        {!error && !versions && (
-          <Box aria-busy="true">
-            {[0, 1, 2, 3].map((i) => (
-              <Box key={i} sx={{ py: 1, px: 2 }}>
-                <Skeleton variant="text" sx={{ width: '45%' }} />
-                <Skeleton variant="text" sx={{ width: '80%' }} />
-              </Box>
-            ))}
-          </Box>
-        )}
-        {versions && !sel && versions.length === 0 && (
-          <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
-            <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="text.primary">
-              {t('No earlier versions yet')}
-            </Typography>
-            <Typography variant="body2" sx={{ maxWidth: 320 }}>
-              {t('A version is saved as you edit, so you can look back or restore one here later.')}
-            </Typography>
-          </Stack>
-        )}
-        {versions && !sel && versions.length > 0 && (
-          <List disablePadding>
-            {versions.map((v) => (
-              <ListItemButton key={v.id} onClick={() => setSel(v)}>
-                <ListItemText
-                  primary={
-                    <>
-                      {dateTime(v.created_at)}
-                      {v.source && (
-                        <Chip
-                          size="small"
-                          label={
-                            v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
-                              ? t('Before Notes tidied the formatting')
-                              : v.source.startsWith('Live: ')
-                                ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
-                                : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
-                          }
-                          sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
-                        />
-                      )}
-                    </>
-                  }
-                  secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
-                  slotProps={{ secondary: { noWrap: true } }}
-                />
-              </ListItemButton>
-            ))}
-          </List>
-        )}
-        {sel && (
-          <>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
-              {sel.title || t('Untitled')}
-            </Typography>
-            {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
-          </>
-        )}
-      </DialogContent>
-      <DialogActions>
-        {sel ? (
-          <>
-            <Button color="inherit" onClick={() => setSel(null)}>
-              {t('Back')}
-            </Button>
-            <Button variant="contained" disabled={!whole} onClick={() => onRestore(whole)}>
-              {t('Restore this version')}
-            </Button>
-          </>
-        ) : (
-          <Button color="inherit" onClick={onClose}>
-            {t('Close')}
-          </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+    <FullScreenDialog
+      open={open}
+      onClose={onClose}
+      title={sel ? dateTime(sel.created_at) : t('Version history')}
+      back={sel && toList}
+      action={sel && { label: t('Restore this version'), short: t('Restore'), disabled: !whole, onClick: () => onRestore(whole) }}
+      closeText={sel ? t('Back') : t('Close')}
+      dividers
+    >
+      {(error || noText) && <Alert severity="warning">{error || noText}</Alert>}
+      {!error && !versions && (
+        <Box aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <Box key={i} sx={{ py: 1, px: 2 }}>
+              <Skeleton variant="text" sx={{ width: '45%' }} />
+              <Skeleton variant="text" sx={{ width: '80%' }} />
+            </Box>
+          ))}
+        </Box>
+      )}
+      {versions && !sel && versions.length === 0 && (
+        <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
+          <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
+          <Typography variant="h6" color="textPrimary">
+            {t('No earlier versions yet')}
+          </Typography>
+          <Typography variant="body2" sx={{ maxWidth: 320 }}>
+            {t('A version is saved as you edit, so you can look back or restore one here later.')}
+          </Typography>
+        </Stack>
+      )}
+      {versions && !sel && versions.length > 0 && (
+        <List component="div" disablePadding sx={{ mx: -2 }}>
+          {versions.map((v) => (
+            <ListItemButton key={v.id} onClick={() => setSel(v)}>
+              <ListItemText
+                primary={
+                  <>
+                    {dateTime(v.created_at)}
+                    {v.source && (
+                      <Chip
+                        size="small"
+                        label={
+                          v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
+                            ? t('Before Notes tidied the formatting')
+                            : v.source.startsWith('Live: ')
+                              ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
+                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                        }
+                        sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
+                      />
+                    )}
+                  </>
+                }
+                secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
+                slotProps={{ secondary: { noWrap: true } }}
+              />
+            </ListItemButton>
+          ))}
+        </List>
+      )}
+      {sel && (
+        <>
+          <Typography variant="h6" component="h3" sx={{ fontWeight: 600, mb: 1 }}>
+            {sel.title || t('Untitled')}
+          </Typography>
+          {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}
+        </>
+      )}
+    </FullScreenDialog>
   );
 }

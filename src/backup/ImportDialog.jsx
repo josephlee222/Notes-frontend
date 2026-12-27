@@ -72,7 +72,7 @@ export default function ImportDialog({ open, onClose, said }) {
       <Stack spacing={2}>
         {r.error && <Alert severity="error">{r.notes || r.files ? failed('import', r.error) : r.error}</Alert>}
         {(r.error || r.cancelled) && (
-          <Typography color="textSecondary">
+          <Typography>
             {sentences(
               r.left > 0 && tn(r.left, "{n} note hasn't been added yet.", "{n} notes haven't been added yet."),
               t('Import the same files again to go on: notes you already have are skipped.'),

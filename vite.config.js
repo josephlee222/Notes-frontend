@@ -36,8 +36,11 @@ const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
 const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage))\\.jsx|${LOCALE.source}`);
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
-// Parts of MUI that the first page doesn't use: a file of their own, loaded with the first page that needs one of them.
-const LATER_MUI = /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|AlertTitle)[\\/]/;
+// Parts of MUI that the notes list doesn't use, in two files of their own: what the sign-in page needs (a first visit waits
+// for it, so nothing more), and the rest, loaded with the first page that needs one of them.
+const SIGN_IN_MUI = /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Alert|Tabs?|TabScrollButton|TextField|Select|NativeSelect|(Filled|Outlined)?Input|InputLabel|Form(Control(Label)?|Group|HelperText|Label)|Radio(Group)?)[\\/]/;
+const LATER_MUI =
+  /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|SwipeableDrawer|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|AlertTitle)[\\/]/;
 
 /**
  * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its
@@ -121,6 +124,31 @@ function chunkLists() {
   };
 }
 
+// The sign-in page is a chunk of its own, known to the browser only once the start-up code runs. Its files are written
+// into index.html, whose first script asks for them right away when nobody is signed in.
+function signInFiles() {
+  return {
+    name: 'sign-in-files',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+        const page = chunks.find((c) => /[\\/]src[\\/]pages[\\/]Login\.jsx$/.test(c.facadeModuleId || ''));
+        if (!page || !html.includes('data-sign-in=""')) throw new Error('index.html: no place for the files of the sign-in page, or no such page');
+        const files = new Set();
+        const add = (file) => {
+          if (files.has(file) || html.includes(file)) return; // (what is in the page already comes anyway)
+          files.add(file);
+          bundle[file].imports.forEach(add);
+        };
+        add(page.fileName);
+        return html.replace('data-sign-in=""', `data-sign-in="${[...files].map((f) => `/${f}`).join(' ')}"`);
+      },
+    },
+  };
+}
+
 // The installed app's own texts, for browsers that read `*_localized` members (Chrome and Edge 148 and later;
 // others use the English ones). They follow the browser's language, not the one chosen in the app. The region
 // tags are for browsers that match tags as they are written.
@@ -141,9 +169,10 @@ export default defineConfig({
             // long-lived file: an app update then re-downloads just the app's own code.
             {
               name: 'vendor',
-              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id),
+              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id) && !SIGN_IN_MUI.test(id) && !/[\\/]mermaid[\\/]/.test(id), // (Mermaid has a stylis of its own)
               priority: 20,
             },
+            { name: 'vendor-forms', test: SIGN_IN_MUI, priority: 10 },
             { name: 'vendor-more', test: LATER_MUI, priority: 10 },
           ],
         },
@@ -153,9 +182,11 @@ export default defineConfig({
   plugins: [
     react(),
     chunkLists(),
+    signInFiles(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeManifestIcons: false, // (see forInstalling below)
       manifest: {
         lang: 'en',
         name: 'Cloud Notepad',
@@ -206,9 +237,10 @@ export default defineConfig({
         globIgnores: ['**/node_modules/**', '.vite/**'],
         manifestTransforms: [
           async (entries) => {
-            const seen = new Set(); // icons come from both the glob and the web manifest
+            const forInstalling = /^(pwa-512x512|maskable\S*|shortcut-\w+)\.\w+$/; // icons the browser itself fetches, to install the app
+            const seen = new Set(); // some icons come from both the glob and includeAssets
             const manifest = entries.filter(({ url }) => {
-              if (seen.has(url) || moduleFiles.has(url) || /^module-chunks\.json$/.test(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
+              if (seen.has(url) || forInstalling.test(url) || moduleFiles.has(url) || /^module-chunks\.json$/.test(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
               seen.add(url);
               return true;
             });

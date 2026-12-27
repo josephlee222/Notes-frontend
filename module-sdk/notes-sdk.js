@@ -177,7 +177,8 @@ export async function connect() {
 }
 
 export const notes = {
-  /** { query?, label?, nested?, archived? (false; null for all), limit? (20, up to 200), offset? } -> { notes, total }.
+  /** { query?, label?, nested?, archived? (false; null for all), templates?, limit? (20, up to 200), offset? } ->
+   *  { notes, total }. templates: also the person's note templates (`note.template` says which ones they are).
    *  nested: also notes with a label under this one ("Board" finds "Board/Done"). Notes come with an excerpt, not
    *  their whole text, and with what a list shows of them: tasks ({ done, total } checklist items, or null), due (the
    *  earliest date of an open item, "2026-12-30"), reminder_at (null while Reminders is off) and image (the address of

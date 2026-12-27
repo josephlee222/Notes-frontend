@@ -9,11 +9,14 @@ import MenuIcon from '@mui/icons-material/Menu';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import { useColumns } from '../../components/masonryLayout';
 import { useScrolled } from '../../components/useScrolled';
 import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
 import { initial } from '../../people';
 import { isEscape } from '../../keys';
+import { focusPage } from '../../motion/focus';
+import { atEnd } from '../../components/edges';
 
 export function ErrorDetails({ text }) {
   const [open, setOpen] = useState(false);
@@ -28,10 +31,11 @@ export function ErrorDetails({ text }) {
   );
 }
 
-export function SkeletonGrid() {
+export function SkeletonGrid({ columns }) {
+  const room = useColumns();
   const heights = [120, 180, 90, 150, 110, 160];
   return (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
+    <Box sx={{ columnCount: columns || room, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
       {heights.map((h, i) => (
         <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
       ))}
@@ -40,7 +44,7 @@ export function SkeletonGrid() {
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, overlay, covered }) {
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, onTab, overlay, covered }) {
   const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -48,11 +52,13 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
   return (
     <Box
       component="header"
+      role="none"
       sx={{
         position: 'sticky',
         top: 0,
         zIndex: 1100,
-        px: 1.5,
+        pl: 'calc(12px + var(--edge-l))',
+        pr: 'calc(12px + var(--edge-r))',
         pt: 'calc(8px + env(safe-area-inset-top))',
         pb: 1,
         bgcolor: scrolled ? 'surface.scrolled' : 'surface.main',
@@ -63,6 +69,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
       <Box
         role="search"
         inert={covered}
+        onBlur={() => onFocusChange?.(false)}
         sx={{
           display: 'flex',
           alignItems: 'center',
@@ -71,7 +78,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           bgcolor: 'surface.search',
           pl: 0.5,
           pr: 0.5,
-          maxWidth: 1200 - 24,
+          maxWidth: { md: 720 }, // (on a tablet it is as wide as the cards)
           mx: 'auto',
         }}
       >
@@ -106,19 +113,26 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onKeyDown={(e) => {
             // While an input method is composing, Escape cancels the word, not the search.
             if (isEscape(e)) {
-              setQ('');
-              e.currentTarget.querySelector('input')?.blur();
+              e.stopPropagation(); // (it would close the note beside the list as well)
+              // The first one clears what was typed, the next one leaves the field.
+              if (q) setQ('');
+              else focusPage();
             }
+            if (e.key === 'Tab') onTab?.(e);
           }}
           onFocus={() => onFocusChange?.(true)}
-          // A short delay lets a tap on a filter chip land before the row hides.
-          onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
           placeholder={title ? t('Search') : t('Search your notes')}
-          sx={{ flex: 1, minWidth: 56, fontSize: 16, ml: 0.5 }}
+          sx={{ flex: 1, minWidth: 56, fontSize: 'max(16px, 1rem)', ml: 0.5 }}
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
-          <IconButton aria-label={t('Clear search')} onClick={() => setQ('')}>
+          <IconButton
+            aria-label={t('Clear search')}
+            onClick={(e) => {
+              setQ('');
+              if (!e.detail) inputRef.current?.focus(); // pressed with the keyboard, and the button goes
+            }}
+          >
             <Close />
           </IconButton>
         ) : (
@@ -138,15 +152,14 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           anchorEl={accountEl}
           open={!!accountEl}
           onClose={() => setAccountEl(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          {...atEnd}
           slotProps={{ paper: { sx: { minWidth: 240, borderRadius: '16px' } } }}
         >
           <Box sx={{ px: 2, py: 1.25 }}>
             <Typography sx={{ fontWeight: 600 }} noWrap>
               {user?.display_name || user?.username}
             </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Typography variant="body2" color="textSecondary" noWrap>
               @{user?.username}
             </Typography>
           </Box>

@@ -36,6 +36,7 @@ import { AdminCards } from '../components/AiCards';
 import BackupCard, { BackupWarning } from '../components/BackupCard';
 import { useBackups } from '../components/useBackups';
 import { useLoad } from '../useReset';
+import { atEnd } from '../components/edges';
 
 // Validated single-series bar colours (contrast >= 3:1 on each surface).
 const BAR = { light: '#c77700', dark: '#c98500' };
@@ -43,14 +44,14 @@ const BAR = { light: '#c77700', dark: '#c98500' };
 function StatTile({ label, value, sub }) {
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: '16px' }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {label}
       </Typography>
-      <Typography variant="h4" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
+      <Typography variant="h4" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
       {sub && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           {sub}
         </Typography>
       )}
@@ -79,9 +80,10 @@ function BarChart({ title, data: all, unit, counted }) {
     return () => ro.disconnect();
   }, [table]);
   const H = 180;
-  const pad = { l: 32, r: 8, t: 12, b: 26 };
   const max = Math.max(1, ...data.map((d) => d.count));
   const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
+  // Room on the left for the longest number, like "1,484" (an import makes many notes in one day).
+  const pad = { l: Math.max(32, 10 + num(niceMax).length * 7), r: 8, t: 12, b: 26 };
   const n = data.length || 1;
   const slot = (W - pad.l - pad.r) / n;
   const bw = Math.max(2, Math.min(days <= 7 ? 40 : 18, slot - 2)); // 2px surface gap between bars
@@ -94,14 +96,14 @@ function BarChart({ title, data: all, unit, counted }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: '16px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5, mb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5, mb: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
           {title}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
+        <Typography variant="body2">
           {t('{total} in {days} days', { total: num(total), days })}
         </Typography>
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
+        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
           <ToggleButton value={7}>{t('{n}d', { n: 7 })}</ToggleButton>
           <ToggleButton value={30}>{t('{n}d', { n: 30 })}</ToggleButton>
         </ToggleButtonGroup>
@@ -187,7 +189,7 @@ function BarChart({ title, data: all, unit, counted }) {
                 borderRadius: '8px',
               }}
             >
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
                 {shortDate(data[hover].date)}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -267,14 +269,14 @@ function McpCard() {
       {!m && !err && <Skeleton variant="text" sx={{ width: '60%' }} />}
       {m && (
         <>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {tn(m.calls_24h, '{n} call in the last 24 hours · {week} in 7 days', '{n} calls in the last 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
             {m.server_url}
           </Typography>
           {!m.env_enabled && (
-            <Typography variant="body2" color="text.secondary">{t('Turned off with MCP_ENABLED on the server.')}</Typography>
+            <Typography variant="body2" color="textSecondary">{t('Turned off with MCP_ENABLED on the server.')}</Typography>
           )}
           {m.errors_24h != null && (
             <>
@@ -302,13 +304,14 @@ function McpCard() {
             <Box sx={{ mt: 1.5 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Tools')}</Typography>
               <Box sx={{ overflowX: 'auto' }}>
-                <Table size="small" aria-label={t('Tool calls in the last 24 hours')}>
+                {/* (Chinese and Japanese heads would break between any two characters.) */}
+                <Table size="small" aria-label={t('Tool calls in the last 24 hours')} sx={{ '& th': { whiteSpace: 'nowrap' }, '& :is(th, td) + *': { pl: { xs: 0.5, sm: 2 } } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ pl: 0 }}>{t('Tool')}</TableCell>
                       <TableCell align="right">{t('Calls')}</TableCell>
                       <TableCell align="right">{t('Errors')}</TableCell>
-                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{t('Avg')}</TableCell>
+                      <TableCell align="right" sx={{ pr: { xs: 0, sm: 2 } }}>{t('Avg')}</TableCell>
                       <TableCell align="right" sx={{ pr: 0, display: { xs: 'none', sm: 'table-cell' } }}>{t('Max')}</TableCell>
                     </TableRow>
                   </TableHead>
@@ -375,11 +378,11 @@ function McpCard() {
               ))}
             </List>
           ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
           )}
         </>
       )}
-      <Menu anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
+      <Menu {...atEnd} anchorEl={rowMenu?.el} open={!!rowMenu} onClose={() => setRowMenu(null)}>
         <MenuItem
           sx={{ color: 'error.main' }}
           onClick={() => {
@@ -473,7 +476,7 @@ function ActivityCard() {
           <ActivityRow key={i} a={a} />
         ))}
         {items && !items.length && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t('No activity yet.')}
           </Typography>
         )}

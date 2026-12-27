@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Alert,
+  AlertTitle,
   Box,
   Button,
   Card,
@@ -21,7 +23,9 @@ import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
 import { num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
-import { DUR, EASE } from '../motion';
+import { DUR, EASE, Morph, reducedMotion, TIMING } from '../motion';
+import InstallQuestion from './InstallQuestion';
+import { isQuestion } from './installQuestions';
 import PolicyPicker from './PolicyPicker';
 import { permissionShort, slotText } from './custom/words';
 
@@ -42,41 +46,84 @@ function ModuleIcon({ info }) {
   return <ExtensionOutlined sx={{ color: 'text.secondary' }} />;
 }
 
+// What went wrong with a zip, where the button is that was used for it, and in view.
+function Problem({ problem, onClose, sx }) {
+  const box = useRef(null);
+  useEffect(() => {
+    // Once the card has grown to hold it (see Morph): until then there is nothing to scroll to.
+    const show = setTimeout(() => box.current.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), TIMING.fold.enter);
+    return () => clearTimeout(show);
+  }, [problem]);
+  return (
+    <Alert ref={box} severity="error" onClose={onClose} sx={{ borderRadius: '12px', overflowWrap: 'anywhere', scrollMargin: '16px', ...sx }}>
+      {problem.title && <AlertTitle sx={{ fontSize: 'inherit', fontWeight: 600, mb: 0.25 }}>{problem.title}</AlertTitle>}
+      {problem.text}
+    </Alert>
+  );
+}
+
+// The answers that are about the file itself: not a module, or one with a mistake in it.
+const FAULTY = [400, 413, 422];
+const TOP = 'install'; // the button above the list, among the ids of the modules
+
 /**
  * Admin › Features › Custom modules: install a module from its zip, update it (a newer version from a zip),
  * go back after an update, see what it did (Activity) and how
  * its webhook is doing, remove it, and set its policy like a built-in module. A
  * new module starts off.
+ *   change(null, request)   sends something the server answers with the new list (see changeQueue.js)
  */
-export default function CustomModulesAdmin({ list, setRows, change, saving, toast }) {
+export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
   const picker = useRef(null);
-  const [busy, setBusy] = useState(null); // 'install' | module id
-  const [error, setError] = useState('');
-  const [removing, setRemoving] = useState(null);
-  // The module whose activity shows; it stays while the dialog closes.
+  const target = useRef(TOP); // whose button opened the picker: TOP or a module's id
+  const button = useRef(null); // that button
+  const [busy, setBusy] = useState(null); // { at, zip } while something is on its way: a zip, or another change of a module
+  const [problem, setProblem] = useState(null); // { at, title, text }: what went wrong, under the button that was used
+  const [asking, setAsking] = useState(null); // see InstallQuestion, and { at, file } to send it again
+  // The module each window is about; it stays while the window closes.
+  const [removing, setRemoving] = useState({ open: false, module: null });
   const [activity, setActivity] = useState({ open: false, module: null });
   const [webhook, setWebhook] = useState({ open: false, module: null });
 
-  const install = async (file) => {
+  const gone = removing.module;
+  const closeRemoving = () => setRemoving((r) => ({ ...r, open: false }));
+
+  const sending = (at) => busy?.zip && busy.at === at;
+  const pick = (at) => (e) => {
+    target.current = at;
+    button.current = e.currentTarget;
+    picker.current.click();
+  };
+  const install = async (file, at, sure = false) => {
     if (!file) return;
-    setError('');
-    setBusy('install');
+    setProblem(null);
+    setBusy({ at, zip: true });
+    let installed, failed;
     try {
-      const r = await Api.installModule(file);
-      setRows(r.modules);
-      const m = r.modules.find((x) => x.id === r.installed.id);
-      const what = { name: m?.name || r.installed.id, version: r.installed.version };
+      const modules = await change(null, async () => {
+        const r = await Api.installModule(file, { id: at === TOP ? null : at, sure });
+        installed = r.installed;
+        return r.modules;
+      });
+      const m = modules.find((x) => x.id === installed.id);
+      const what = { name: m?.name || installed.id, version: installed.version };
       toast(m?.policy === 'off' ? t('{name} {version} installed. Choose who can use it below.', what) : t('{name} {version} installed', what));
     } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(null);
+      failed = e;
     }
+    // The buttons were off meanwhile, so the keyboard goes back to where it was (and after the question too, which may
+    // still be fading).
+    flushSync(() => setBusy(null));
+    if (document.activeElement.matches('body, [role=dialog] *')) button.current?.focus({ preventScroll: true });
+    if (!failed) return;
+    if (isQuestion(failed) && !sure) setAsking({ ...failed.data, open: true, at, file, on: list.find((m) => m.id === at)?.name });
+    else setProblem({ at, title: FAULTY.includes(failed.status) && t("This file can't be installed"), text: failed.message });
   };
   const act = async (m, run, done) => {
-    setBusy(m.id);
+    setProblem(null);
+    setBusy({ at: m.id });
     try {
-      setRows(await run());
+      await change(null, run);
       toast(done);
     } catch (e) {
       toast(e.message);
@@ -93,9 +140,9 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
         </Typography>
         <Button
           variant="outlined"
-          startIcon={busy === 'install' ? <CircularProgress size={18} /> : <UploadFileOutlined />}
+          startIcon={sending(TOP) ? <CircularProgress size={18} /> : <UploadFileOutlined />}
           disabled={!!busy}
-          onClick={() => picker.current?.click()}
+          onClick={pick(TOP)}
           sx={{ borderRadius: '99px', textTransform: 'none' }}
         >
           {t('Install module')}
@@ -107,22 +154,18 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           hidden
           data-testid="module-file"
           onChange={(e) => {
-            install(e.target.files?.[0]);
+            install(e.target.files?.[0], target.current);
             e.target.value = '';
           }}
         />
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and asks each person before it uses their notes. Install only modules you trust: one that can read notes could also pass them on.")}
       </Typography>
-      {error && (
-        <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, ...enterSx }}>
-          {error}
-        </Alert>
-      )}
+      {problem?.at === TOP && <Problem problem={problem} onClose={() => setProblem(null)} sx={{ mb: 2, ...enterSx }} />}
       <Stack spacing={1.5}>
         {list.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
+          <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
             {t('No custom modules installed.')}
           </Typography>
         )}
@@ -130,7 +173,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           const info = m.custom;
           const date = formatDate(new Date(info.installed_at), { day: 'numeric', month: 'short', year: 'numeric' });
           return (
-            <Card key={m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2, ...enterSx }} data-module={m.id}>
+            <Card key={m.id} component={Morph} on={problem?.at === m.id} variant="outlined" sx={{ borderRadius: '16px', p: 2, ...enterSx }} data-module={m.id}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
                 <Box sx={{ pt: 0.25 }}>
                   <ModuleIcon key={info.base + (info.icon || '')} info={info} />
@@ -139,11 +182,11 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   <Typography sx={{ fontWeight: 600 }} noWrap>
                     {m.name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" component="div">
+                  <Typography variant="caption" color="textSecondary" component="div">
                     {t('Version {version}', { version: info.version })} · {formatBytes(info.size)} ·{' '}
                     {info.installed_by ? t('installed {date} by {name}', { date, name: info.installed_by }) : t('installed {date}', { date })}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" component="div">
+                  <Typography variant="caption" color="textSecondary" component="div">
                     {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
                     {info.saved?.people > 0 && ` · ${tn(info.saved.people, 'keeps {size} for {n} person', 'keeps {size} for {n} people', { size: formatBytes(info.saved.bytes) })}`}
                   </Typography>
@@ -170,10 +213,10 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
               </Box>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+              <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>
-              <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
+              <PolicyPicker policy={m.policy} name={m.name} disabled={busy?.at === m.id} onChange={(v) => setPolicy(m, v)} />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0.5, sm: 1 }, mt: 1.5, mx: -1, '& .MuiButton-root': { px: 1, minWidth: 0 } }}>
                 <Button size="small" startIcon={<HistoryRounded />} onClick={() => setActivity({ open: true, module: m })} sx={{ textTransform: 'none' }}>
                   {t('Activity')}
@@ -183,7 +226,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                     {t('Webhook')}
                   </Button>
                 )}
-                <Button size="small" startIcon={<UploadFileOutlined />} disabled={!!busy} onClick={() => picker.current?.click()} sx={{ textTransform: 'none' }}>
+                <Button size="small" startIcon={sending(m.id) ? <CircularProgress size={18} /> : <UploadFileOutlined />} disabled={!!busy} onClick={pick(m.id)} sx={{ textTransform: 'none' }}>
                   {t(info.files_missing ? 'Install again' : 'Update')}
                 </Button>
                 {info.can_undo && (
@@ -191,46 +234,56 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                     {t('Undo update')}
                   </Button>
                 )}
-                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none', ml: 'auto' }}>
+                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving({ open: true, module: m })} sx={{ textTransform: 'none', ml: 'auto' }}>
                   {t('Remove')}
                 </Button>
               </Box>
+              {problem?.at === m.id && <Problem problem={problem} onClose={() => setProblem(null)} sx={{ mt: 1.5 }} />}
             </Card>
           );
         })}
       </Stack>
+      <InstallQuestion
+        asking={asking}
+        onClose={() => setAsking((a) => ({ ...a, open: false }))}
+        onYes={() => {
+          if (!asking.open) return; // the second click of a double one
+          setAsking((a) => ({ ...a, open: false }));
+          install(asking.file, asking.at, true);
+        }}
+      />
       <ModuleWebhook open={webhook.open} module={webhook.module} onClose={() => setWebhook((w) => ({ ...w, open: false }))} />
       <ModuleActivity open={activity.open} module={activity.module} onClose={() => setActivity((a) => ({ ...a, open: false }))} />
-      <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Remove {name}?', { name: removing?.name || '' })}</DialogTitle>
+      <Dialog open={removing.open} onClose={closeRemoving} fullWidth maxWidth="xs">
+        <DialogTitle>{t('Remove {name}?', { name: gone?.name || '' })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
-            {removing?.custom.saved?.people > 0
+          <Typography color="textSecondary">
+            {gone?.custom.saved?.people > 0
               ? tn(
-                  removing.custom.saved.people,
+                  gone.custom.saved.people,
                   "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} person ({size}) is deleted. Notes stay as they are.",
                   "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} people ({size}) is deleted. Notes stay as they are.",
-                  { size: formatBytes(removing.custom.saved.bytes) },
+                  { size: formatBytes(gone.custom.saved.bytes) },
                 )
               : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
-          {removing?.custom.saved?.people > 0 && (
-            <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+          {gone?.custom.saved?.people > 0 && (
+            <Typography color="textSecondary" sx={{ mt: 1.5 }}>
               {t('To hide it and keep what it saved, set it to Off instead.')}
             </Typography>
           )}
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setRemoving(null)}>
+          <Button color="inherit" onClick={closeRemoving}>
             {t('Cancel')}
           </Button>
           <Button
             color="error"
             variant="contained"
             onClick={() => {
-              const m = removing;
-              setRemoving(null);
-              act(m, () => Api.removeModule(m.id), t('{name} removed', { name: m.name }));
+              if (!removing.open) return; // the second click of a double one
+              closeRemoving();
+              act(gone, () => Api.removeModule(gone.id), t('{name} removed', { name: gone.name }));
             }}
           >
             {t('Remove')}

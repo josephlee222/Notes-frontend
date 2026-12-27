@@ -165,10 +165,21 @@ const wordsMeet = (old, m, t) => (!old ? null : holds(m, t) ? m : holds(t, m) ? 
 
 function linesMeet(old, m, t) {
   if (old?.length === 1 && m.length === 1 && t.length === 1 && !holds(m, t) && !holds(t, m)) {
-    const line = mergeLine(old[0], m[0], t[0]);
+    const line = mergeLine(old[0], m[0], t[0]) ?? typedOn(old[0], m[0], t[0]);
     if (line !== null) return [line];
   }
   return both(m, t);
+}
+
+// The line of the side that is further, when both put something in at the same place and one of the two is how the other
+// begins: the same typing, seen earlier and later. (Right before a word it is one word with that, which mergeLine can't
+// tell apart: "very ni" and "very" in front of "cold" make "very nicold" and "verycold".)
+function typedOn(base, m, t) {
+  const [p, s] = ends(base, m);
+  const [q, r] = ends(base, t);
+  if (p !== q || s !== r || p + s < base.length) return null;
+  const [a, b] = [m, t].map((x) => x.slice(p, x.length - s));
+  return a.startsWith(b) ? m : b.startsWith(a) ? t : null;
 }
 
 // One line both sides changed: their changes together, or null when they touch.

@@ -2,7 +2,8 @@
 // Pack a module folder into the zip an admin installs (Admin › Features › Install module).
 //   node module-sdk/pack.mjs module-sdk/examples/kanban            -> kanban-<version>.zip in the current folder
 //   node module-sdk/pack.mjs <folder> <out.zip>
-// The newest notes-sdk.js is put in the package (next to module.json), so pages import './notes-sdk.js'.
+// The newest notes-sdk.js is put in the package (next to module.json), so pages import './notes-sdk.js'. Before that it
+// says what the server would refuse (no zip then) and what would install but not work (rules.mjs).
 // No dependencies: a small zip writer on node:zlib.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -10,30 +11,41 @@ import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
+import { check, LIMITS } from './rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [dir, outArg] = process.argv.slice(2);
-if (!dir) {
-  console.error('Usage: node module-sdk/pack.mjs <module folder> [out.zip]');
+/** Say what is in the way, and stop without a zip. */
+function stop(...lines) {
+  console.error(lines.join('\n'));
   process.exit(1);
 }
+if (!dir) stop('Usage: node module-sdk/pack.mjs <module folder> [out.zip]');
 const root = resolve(dir);
-const manifest = JSON.parse(readFileSync(join(root, 'module.json'), 'utf8'));
-for (const key of ['id', 'name', 'version', 'hostApi']) {
-  if (manifest[key] == null) throw new Error(`module.json needs "${key}"`);
-}
+if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) stop(`There is no folder ${root}`);
 
-const SKIP = new Set(['.DS_Store', 'node_modules', '.git']);
+// Not part of a module, whatever the folder is also used for: notes about it, hidden files, tests, earlier packages.
+const quiet = (name) => name === 'node_modules' || name === '.git' || name === '.DS_Store' || /\.zip$|\.test\.m?js$/.test(name);
+const leftOut = [];
 const files = new Map();
 (function walk(d) {
   for (const name of readdirSync(d).sort()) {
-    if (SKIP.has(name) || name.endsWith('.zip') || name.endsWith('.test.js')) continue;
+    if (quiet(name)) continue;
     const p = join(d, name);
-    if (statSync(p).isDirectory()) walk(p);
-    else files.set(relative(root, p).split(sep).join('/'), readFileSync(p));
+    const path = relative(root, p).split(sep).join('/');
+    if (name.startsWith('.') || /\.md$/i.test(name)) leftOut.push(path);
+    else if (statSync(p).isDirectory()) walk(p);
+    else files.set(path, readFileSync(p));
   }
 })(root);
 files.set('notes-sdk.js', readFileSync(join(here, 'notes-sdk.js')));
+
+const { errors, warnings } = check(files);
+const bullets = (lines) => lines.map((line) => `  - ${line}`);
+if (leftOut.length) console.log(`Left out: ${leftOut.join(', ')}`);
+if (warnings.length) console.warn([`These won't work in the app:`, ...bullets(warnings)].join('\n'));
+if (errors.length) stop(`Not packed. First put this right:`, ...bullets(errors));
+const manifest = JSON.parse(new TextDecoder().decode(files.get('module.json')));
 
 // Zip: local headers + data, then the central directory. Fixed date (1 Jan 2026) so the same files give the same zip.
 const DOS_TIME = 0;
@@ -84,6 +96,8 @@ end.writeUInt16LE(files.size, 8);
 end.writeUInt16LE(files.size, 10);
 end.writeUInt32LE(cenSize, 12);
 end.writeUInt32LE(offset, 16);
+const zip = Buffer.concat([...locals, ...centrals, end]);
+if (zip.length > LIMITS.zipMB * 1024 * 1024) stop(`Not packed: the zip is ${(zip.length / 1024 / 1024).toFixed(1)} MB, and a package may be up to ${LIMITS.zipMB} MB`);
 const out = resolve(outArg || `${manifest.id}-${manifest.version}.zip`);
-writeFileSync(out, Buffer.concat([...locals, ...centrals, end]));
-console.log(`${basename(out)}: ${files.size} files, ${(statSync(out).size / 1024).toFixed(1)} KB`);
+writeFileSync(out, zip);
+console.log(`${basename(out)}: ${files.size} files, ${(zip.length / 1024).toFixed(1)} KB`);

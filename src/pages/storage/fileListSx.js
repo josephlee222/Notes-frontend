@@ -62,7 +62,7 @@ export const fileListSx = {
     bgcolor: 'transparent',
     color: 'text.primary',
     font: 'inherit',
-    fontSize: 14,
+    fontSize: '0.875rem',
     textAlign: 'start',
     '& svg': { fontSize: 18, color: 'text.secondary' },
     '& span': ONE_LINE,

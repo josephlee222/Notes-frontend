@@ -17,7 +17,7 @@ vi.mock('../db', () => ({
   changeNotes: async (ids, fn) => ids.forEach((id) => ((n) => n && rows.set(id, n))(fn(rows.get(id)))),
 }));
 vi.mock('../session', () => ({ onSignOut: () => {}, accountChanged: () => false, sessionEpoch: () => 0, sessionSignal: () => new AbortController().signal, signingOut: () => false }));
-vi.mock('../live', () => ({ liveCovers: () => false, liveUnsent: () => false }));
+vi.mock('../liveSessions', () => ({ liveCovers: () => false, liveUnsent: () => false }));
 let key; // whether locked notes are open
 let hasPin; // whether the account has one
 vi.mock('../lock', () => ({

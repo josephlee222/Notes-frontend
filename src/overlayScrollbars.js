@@ -4,14 +4,15 @@
 // area scrolls or the pointer moves over it, fades after a moment, and can be dragged.
 // Phones and tablets keep their own scrollbars, which already overlay the content.
 
-const FINE = '(hover: hover) and (pointer: fine)';
+/** A media query: the person has a mouse or a trackpad. */
+export const MOUSE = '(hover: hover) and (pointer: fine)';
 const HIDE_AFTER = 900;
 const MIN_THUMB = 32;
 
 function css() {
   const s = document.createElement('style');
   s.textContent = `
-@media ${FINE} {
+@media ${MOUSE} {
   html, body, * { scrollbar-width: none; }
   *::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent; }
 }
@@ -166,7 +167,7 @@ function show(el, axis) {
 }
 
 export function installOverlayScrollbars() {
-  if (typeof window === 'undefined' || !window.matchMedia?.(FINE).matches) return;
+  if (typeof window === 'undefined' || !window.matchMedia?.(MOUSE).matches) return;
   css();
   let frame = 0;
   const pending = new Set();

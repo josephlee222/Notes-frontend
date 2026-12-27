@@ -2,6 +2,7 @@ import { attachmentsIn } from './attachments';
 import { imageSize } from '../media';
 import { getPref } from '../prefs';
 import { hasCjk } from '../cjk';
+import { findIn, fold, searchTerms } from '../fold';
 import { language } from '../i18n';
 import { plainNote } from '../markdown/plain';
 import { previewLines } from '../preview';
@@ -12,20 +13,29 @@ import { previewLines } from '../preview';
 // While searching, start the preview a line before the first line that matches.
 export function matchLines(lines, q) {
   if (!q) return lines;
-  const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const i = lines.findIndex((l) => terms.some((t) => l.text?.toLowerCase().includes(t) || l.due?.includes(t)));
+  const terms = searchTerms(q);
+  const i = lines.findIndex((l) => {
+    l.folded ??= fold(l.text || ''); // (the lines of a note are kept as long as the note)
+    return terms.some((t) => l.folded.includes(t) || l.due?.includes(t));
+  });
   const from = i > 1 ? i - 1 : 0;
   return lines.slice(from, from + 8).filter((l, k, a) => !(l.type === 'gap' && (k === 0 || k === a.length - 1)));
 }
 
-// When searching, show the part of the line around the first match. Chinese and Japanese characters are
-// twice as wide, so half as many fit before it.
+/** The part of a line around the first match. Chinese and Japanese characters are twice as wide, so half as many fit
+ *  before it. */
 export function snippet(text, q) {
-  if (!q) return text;
-  const first = q.split(/\s+/).filter(Boolean)[0];
-  const i = first ? text.toLowerCase().indexOf(first.toLowerCase()) : -1;
+  const i = q ? (findIn(text, searchTerms(q))[0]?.[0] ?? -1) : -1;
   const before = hasCjk(text) ? 20 : 40;
   return i > before * 1.5 ? '…' + text.slice(i - before) : text;
+}
+
+/** The part of the text in a note's pictures around the search's first word, when the note itself doesn't have it. */
+export function inPictures(note, q) {
+  const [first] = searchTerms(q);
+  const at = first && note.ocr_text ? findIn(note.ocr_text, [first])[0]?.[0] : undefined;
+  if (at === undefined || fold(`${note.title}\n${note.content}`).includes(first)) return null;
+  return (at > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, at - 30), at + 60);
 }
 
 export function firstImage(md) {
@@ -35,17 +45,40 @@ export function firstImage(md) {
   return null;
 }
 
-// The lowercase text search looks through, built once per version of a note: what people read, and the Markdown
-// (so the addresses behind links are found too).
+// The text search looks through, folded (src/fold.js) and built once per version of a note: what people read, and the
+// Markdown (so the addresses behind links are found too).
 const haystacks = new WeakMap();
 export function searchText(n) {
   let h = haystacks.get(n);
   if (h == null) {
     const text = n.locked ? '' : `${n.content}\n${plainNote(n.content)}\n${n.ocr_text || ''}`;
-    h = `${n.title}\n${(n.tags || []).join(' ')}\n${text}`.toLowerCase();
+    h = fold(`${n.title}\n${(n.tags || []).join(' ')}\n${text}`);
     haystacks.set(n, h);
   }
   return h;
+}
+
+/** The notes a search finds: those with all of its words. */
+export function searchNotes(notes, q) {
+  const terms = searchTerms(q);
+  if (!terms.length) return notes;
+  return notes.filter((n) => {
+    const text = searchText(n);
+    return terms.every((term) => text.includes(term));
+  });
+}
+
+/** Builds that text of all notes ahead, a little at a time, so the first letter typed doesn't wait for it. Returns a
+ *  function that stops it. */
+export function readySearch(notes) {
+  let i = 0;
+  let timer = 0;
+  const some = () => {
+    for (const end = performance.now() + 6; i < notes.length && performance.now() < end; i++) searchText(notes[i]);
+    if (i < notes.length) timer = setTimeout(some, 4);
+  };
+  timer = setTimeout(some, 4);
+  return () => clearTimeout(timer);
 }
 
 // What a card shows from a note's text, worked out once per version of the note (notes are replaced,
@@ -64,21 +97,40 @@ export function cardParts(note, q, tickedToBottom) {
   return { img: p.img, files: p.files, lines: matchLines(p[key], q) };
 }
 
-// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn).
-// A picture counts by its shape, at a typical column width.
+/** A title that goes on for longer is cut off. */
+export const TITLE_LINES = 4;
+
+// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn), at the usual
+// width of a card's text: two columns on a phone, cards about 280 px wide elsewhere.
 const estimates = new WeakMap();
 export function estimateCard(note) {
-  let h = estimates.get(note);
-  if (h == null) estimates.set(note, (h = measureCard(note)));
-  return h;
+  const room = globalThis.innerWidth < 600 ? 150 : 250;
+  let e = estimates.get(note);
+  if (e?.room !== room) estimates.set(note, (e = { room, h: measureCard(note, room) }));
+  return e.h;
 }
-function measureCard(note) {
-  const { img, lines, files } = cardParts(note, '', getPref('tickedToBottom'));
-  let h = 32 + (note.title ? 26 : 0) + lines.length * 21;
+// How many lines a text takes with letters about `size` px wide (Chinese and Japanese ones are twice as wide), up to max.
+const rows = (text, size, room, max) => Math.min(max, Math.ceil((text.length * size * (hasCjk(text) ? 2 : 1)) / room) || 1);
+const LINE = 20;
+const HEIGHT = {
+  gap: () => 6,
+  heading: () => LINE,
+  bullet: (l, room) => LINE * rows(l.text, 6.8, room - 14, 2),
+  text: (l, room) => LINE * rows(l.text, 6.8, room, 3),
+  task: (l, room) => LINE * rows(l.text + (l.due ? ' '.repeat(16) : ''), 6.8, room - 24, 9) + 2,
+};
+function measureCard(note, room) {
+  const { img, lines } = cardParts(note, '', getPref('tickedToBottom'));
+  let h = 34 + 28; // the edges, and the row with the date
+  if (note.title) h += 21 * rows(note.title, 8.4, room, TITLE_LINES);
+  if (lines.length) h += lines.reduce((sum, l) => sum + HEIGHT[l.type](l, room), 4);
+  if (note.locked) h += 24;
+  if (note.permission && note.permission !== 'owner') h += 24;
   if (img) {
     const size = imageSize(img, note.image_sizes);
-    h += size ? Math.min(400, (220 * size[1]) / size[0]) : 160;
+    h += Math.min(180, size ? ((room + 34) * size[1]) / size[0] : 160);
   }
-  if ((note.tags || []).length || note.reminder_at || files) h += 30;
+  const chips = [...(note.reminder_at ? [14] : []), ...(note.tags || []).slice(0, 3).map((l) => l.length)];
+  if (chips.length) h += 4 + 28 * Math.ceil(chips.reduce((w, n) => w + n * 6.5 + 40, 0) / (room + 20));
   return h;
 }

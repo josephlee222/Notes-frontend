@@ -11,7 +11,7 @@ import { hasCjk } from '../cjk';
 import { t } from '../i18n';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
-import { useModuleSwitch } from './useModules';
+import { useModuleSwitch } from './useModuleSwitch';
 import { CustomIcon } from './custom/info';
 
 // Shown instead of a module's page when someone opens it (a bookmark, an old link, another device)
@@ -64,12 +64,12 @@ export default function ModuleOffPage({ id }) {
           {t('{name} is turned off', { name })}
         </Typography>
         {summary && (
-          <Typography color="text.secondary" sx={{ mt: 1 }}>
+          <Typography color="textSecondary" sx={{ mt: 1 }}>
             {summary}
           </Typography>
         )}
         {why && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, fontWeight: 500 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5, fontWeight: 500 }}>
             {why}
           </Typography>
         )}
@@ -91,7 +91,7 @@ export default function ModuleOffPage({ id }) {
           </Button>
         </Box>
         {canTurnOn && !online && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+          <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1.5 }}>
             {t('Connect to the internet to turn it on.')}
           </Typography>
         )}

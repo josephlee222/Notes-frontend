@@ -1,6 +1,5 @@
-import { AppBar, Box, Button, Card, CardActionArea, Dialog, DialogActions, DialogTitle, IconButton, Toolbar, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Card, CardActionArea, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import Close from '@mui/icons-material/Close';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
@@ -8,7 +7,9 @@ import { BUILT_IN_TEMPLATES } from '../templates';
 import { noteColor } from '../notes';
 import { useModule } from '../modules/useModules';
 import { t } from '../i18n';
+import FullScreenDialog from './FullScreenDialog';
 import Markdown from './Markdown';
+import { usePhone } from './usePhone';
 
 export function TemplateCard({ template, onClick }) {
   const theme = useTheme();
@@ -22,10 +23,13 @@ export function TemplateCard({ template, onClick }) {
         <Box
           aria-hidden
           sx={{
-            maxHeight: 132,
+            maxHeight: '8.25rem',
             overflow: 'hidden',
+            // (a tick box stands a little to the left of the text, and would be cut off)
+            ml: -0.5,
+            pl: 0.5,
             pointerEvents: 'none',
-            fontSize: 13,
+            fontSize: '0.8125rem',
             color: 'text.secondary',
             maskImage: 'linear-gradient(#000 70%, transparent)',
             '& h1, & h2, & h3': { fontSize: 14, my: 0.5 },
@@ -44,15 +48,15 @@ export default function TemplatePicker({ open, onClose, onPick }) {
   const market = useModule('marketplace');
   const mine = (useNotes({ templates: true }) || []).filter((tpl) => tpl.title || tpl.content);
   const nav = useNavigate();
-  const full = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
   const pick = (tpl) => onPick({ title: tpl.title, content: tpl.content, tags: tpl.tags, color: tpl.color });
   const section = (label, list) =>
     list.length > 0 && (
       <>
-        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', px: 0.5 }}>
+        <Typography variant="overline" color="textSecondary" sx={{ display: 'block', px: 0.5 }}>
           {label}
         </Typography>
-        <Box sx={{ columnCount: { xs: 2, sm: 2 }, columnGap: 1.5 }}>
+        <Box sx={{ columnCount: 2, columnWidth: '8.25rem', columnGap: 1.5 }}>
           {list.map((tpl) => (
             <TemplateCard key={tpl.id} template={tpl} onClick={() => pick(tpl)} />
           ))}
@@ -63,43 +67,15 @@ export default function TemplatePicker({ open, onClose, onPick }) {
     onClose();
     nav('/templates?tab=browse');
   };
+  const toMarket = market && (
+    <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
+      {phone ? t('Browse') : t('Browse marketplace')}
+    </Button>
+  );
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={full}>
-      {full ? (
-        <AppBar position="sticky">
-          <Toolbar>
-            <IconButton edge="start" color="inherit" aria-label={t('Close')} onClick={onClose}>
-              <Close />
-            </IconButton>
-            <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
-              {t('Start from a template')}
-            </Typography>
-            {market && (
-              <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse}>
-                {t('Browse')}
-              </Button>
-            )}
-          </Toolbar>
-        </AppBar>
-      ) : (
-        <DialogTitle>{t('Start from a template')}</DialogTitle>
-      )}
-      <Box sx={{ px: 2, pb: 2, overflowY: 'auto' }}>
-        {section(t('Your templates'), mine)}
-        {section(t('Built in'), BUILT_IN_TEMPLATES)}
-      </Box>
-      {!full && (
-        <DialogActions>
-          {market && (
-            <Button color="inherit" startIcon={<StorefrontOutlined />} onClick={browse} sx={{ mr: 'auto' }}>
-              {t('Browse marketplace')}
-            </Button>
-          )}
-          <Button color="inherit" onClick={onClose}>
-            {t('Close')}
-          </Button>
-        </DialogActions>
-      )}
-    </Dialog>
+    <FullScreenDialog open={open} onClose={onClose} title={t('Start from a template')} tools={phone && toMarket} others={!phone && toMarket} closeText={t('Close')} contentSx={{ px: 2 }}>
+      {section(t('Your templates'), mine)}
+      {section(t('Built in'), BUILT_IN_TEMPLATES)}
+    </FullScreenDialog>
   );
 }

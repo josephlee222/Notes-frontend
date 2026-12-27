@@ -32,7 +32,7 @@ export const appUpdate = {
       return;
     }
     const check = setInterval(async () => {
-      if (inUse()) return;
+      if (!asked && inUse()) return; // (Reload may be tapped in this window too)
       clearInterval(check);
       await saveNow();
       window.location.reload();

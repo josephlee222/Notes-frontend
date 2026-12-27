@@ -6,6 +6,7 @@
 // close the overlay, hiding the popstate from React Router. When an overlay is closed some other
 // way, its entry is left in place and marked dead; going back through a dead entry is skipped.
 import { useEffect } from 'react';
+import { cameTo, leave, overlaysUnder, wrote } from './trail';
 import { useLatest } from './useLatest';
 
 const stack = []; // { id, close, viaBack }
@@ -16,12 +17,17 @@ let page = { state: history.state, href: location.href }; // the page the router
 
 const newId = () => `${Date.now().toString(36)}-${++seq}`;
 
+const entryNow = () => ({ key: history.state?.key, overlay: history.state?.__overlay, path: location.pathname, search: location.search });
+wrote(entryNow());
+
 for (const m of ['pushState', 'replaceState']) {
   const orig = history[m].bind(history);
   history[m] = (state, ...rest) => {
+    if (m === 'pushState' && !state?.__overlay) leave();
     orig(state, ...rest);
     last = history.state;
     if (!last?.__overlay) page = { state: last, href: location.href };
+    wrote(entryNow(), m === 'pushState');
   };
 }
 
@@ -54,15 +60,17 @@ window.addEventListener('popstate', (e) => {
   const prev = last;
   last = history.state;
   const curId = history.state?.__overlay;
-  const top = stack[stack.length - 1];
-  if (top && top.id !== curId) {
+  cameTo(entryNow());
+  // Overlays opened after this entry close. Those before it stay: the search of the list, while going back from one of
+  // the notes opened from it to another.
+  const before = overlaysUnder();
+  const closing = stack.splice(stack.findLastIndex((s) => before.has(s.id)) + 1).reverse();
+  for (const s of closing) {
+    s.viaBack = true;
+    s.close();
+  }
+  if (closing.length && history.state?.idx === page.state?.idx) {
     e.stopImmediatePropagation();
-    const keep = stack.findIndex((s) => s.id === curId);
-    const closing = stack.splice(keep + 1).reverse();
-    for (const s of closing) {
-      s.viaBack = true;
-      s.close();
-    }
     // The page was given another address while the overlay was open: this entry still has the one before.
     if (location.href !== page.href) history.replaceState({ ...page.state, __overlay: curId }, '', page.href);
     return;
@@ -78,6 +86,7 @@ window.addEventListener('popstate', (e) => {
       return;
     }
   }
+  leave();
   page = { state: history.state, href: location.href };
 });
 
@@ -94,31 +103,54 @@ export function useBackToClose(isOpen, onClose) {
 }
 
 // Every MUI Modal (Dialog, Drawer, Menu, Popover, Select) is a direct child of <body> while open.
+const modals = new Map(); // element -> entry
+const waiting = new Set();
+const CLOSED = 500; // ms: by then a window that closes is gone
+
+/** Whether a dialog, menu, drawer or sheet is open. */
+export const modalOpen = () => modals.size > 0;
+
+/** Calls fn once none is open (now, if none is); returns a function that calls it off. */
+export function afterModals(fn) {
+  if (!modalOpen()) return fn(), () => {};
+  waiting.add(fn);
+  return () => waiting.delete(fn);
+}
+
 function watchModals() {
-  const entries = new Map(); // element -> entry
   const isOpen = (el) => el.isConnected && el.classList.contains('MuiModal-root') && !el.classList.contains('MuiModal-hidden');
   const classWatch = new MutationObserver(() => sync());
+  const watch = (el) => {
+    const entry = open(() => {
+      // MUI closes the topmost modal on Escape, through its own onClose.
+      const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      // The field that has the focus may have taken the key for itself (a label that is being renamed). The window is
+      // still there then, and the next Back is for it again, not for the page behind it.
+      setTimeout(() => modals.get(el) === entry && isOpen(el) && [...modals.keys()].pop() === el && watch(el), CLOSED);
+    });
+    modals.set(el, entry);
+  };
   const sync = () => {
     for (const el of document.body.children) {
-      if (!entries.has(el) && isOpen(el)) {
-        const entry = open(() => {
-          // MUI closes the topmost modal on Escape, through its own onClose.
-          const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
-          target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-        });
-        entries.set(el, entry);
+      if (!modals.has(el) && isOpen(el)) {
+        watch(el);
         // It is in front, so screen readers must get to it. MUI leaves it hidden from them when a menu or sheet that was
         // closing is gone in the same moment.
         el.removeAttribute('aria-hidden');
         classWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
       }
     }
-    for (const [el, entry] of entries) {
+    for (const [el, entry] of modals) {
       if (!isOpen(el)) {
-        entries.delete(el);
+        modals.delete(el);
         if (!entry.viaBack) closedElsewhere(entry);
       }
     }
+    if (modalOpen()) return;
+    const now = [...waiting];
+    waiting.clear();
+    now.forEach((fn) => fn());
   };
   new MutationObserver(sync).observe(document.body, { childList: true });
   sync();

@@ -54,8 +54,12 @@ export function buildGraph(notes, { includeArchived = false, label = null } = {}
   return { nodes, edges: edges.filter((e) => ids.has(e.s) && ids.has(e.t)) };
 }
 
+/** Which notes there are and how they are linked, as text: while it stays the same, so does the layout. */
+export const shapeOf = ({ nodes, edges }) => `${nodes.map((n) => n.id).sort()}|${edges.map((e) => [e.s, e.t].sort()).sort()}`;
+
 // Positions survive leaving and reopening the graph, so it doesn't re-settle every time.
 const cache = new Map();
+let last = { layout: '', alpha: 0 }; // what was laid out last, and how much there still was to do
 const hash = (s) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -72,7 +76,10 @@ export const nodeRadius = (deg) => 6 + Math.min(6, Math.sqrt(deg) * 2);
 // Room each node needs: its dot plus about half its label (labels sit under the dot).
 const room = (n) => Math.max(nodeRadius(n.degree) + 10, Math.min(64, Math.min(28, textWidth(n.title)) * 3.4 + 6));
 
-/** A small force simulation. Call step() once per frame until it returns false. */
+/**
+ * A small force simulation. Call step() once per frame until it returns false. Notes keep the places they had: one that
+ * is new starts beside a note it is linked with, and the others only make room for it.
+ */
 export function simulation(nodes, edges, { tall = false, labelScale = 1, compact = false } = {}) {
   // Computers pull separate groups closer together, so they don't settle in the corners.
   const pull = compact ? 2.6 : 1.2;
@@ -80,21 +87,31 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1, compact
   // On tall screens pull harder sideways so the layout fills the height instead of the width.
   const gx = tall ? 1.8 : 1;
   const gy = tall ? 0.6 : 1;
+  const known = nodes.filter((n) => cache.has(n.id)).length;
+  const beside = new Map(); // a new note -> the place of one it is linked with
+  if (known) {
+    for (const { s, t } of edges) {
+      if (cache.has(s) && !cache.has(t)) beside.set(t, cache.get(s));
+      if (cache.has(t) && !cache.has(s)) beside.set(s, cache.get(t));
+    }
+  }
   const pts = nodes.map((n, i) => {
     const c = cache.get(n.id);
     const rm = room(n) * labelScale;
     if (c) return { id: n.id, x: c.x, y: c.y, vx: 0, vy: 0, rm };
     const a = hash(n.id) * Math.PI * 2;
-    const r = 40 + Math.sqrt(i + 1) * 30;
-    return { id: n.id, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, rm };
+    const from = beside.get(n.id);
+    const r = from ? 60 : 40 + Math.sqrt(i + 1) * 30;
+    return { id: n.id, x: (from?.x || 0) + Math.cos(a) * r, y: (from?.y || 0) + Math.sin(a) * r, vx: 0, vy: 0, rm };
   });
   const index = new Map(pts.map((p, i) => [p.id, i]));
   const links = edges.map((e) => [index.get(e.s), index.get(e.t)]).filter(([a, b]) => a != null && b != null);
-  const allCached = nodes.length > 0 && nodes.every((n) => cache.has(n.id));
-  let alpha = allCached ? 0.08 : 1;
+  // The same layout goes on where it was: at its end there is nothing to do. Otherwise the more is new, the more moves.
+  const layout = `${shapeOf({ nodes, edges })}|${tall}|${labelScale}|${compact}`;
+  let alpha = known < nodes.length ? Math.max(0.3, 1 - known / nodes.length) : layout === last.layout ? last.alpha : Math.max(0.15, last.alpha);
   const step = () => {
-    if (alpha < 0.01) return false;
     const n = pts.length;
+    if (alpha < 0.01 || !n) return false; // (no notes: they are still being read)
     // Repulsion between every pair (fine for a few hundred notes).
     for (let i = 0; i < n; i++) {
       const a = pts[i];
@@ -159,6 +176,7 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1, compact
       p.vy *= 0.55;
     }
     alpha *= 0.978;
+    last = { layout, alpha };
     for (const p of pts) cache.set(p.id, { x: p.x, y: p.y });
     return true;
   };
@@ -166,4 +184,7 @@ export function simulation(nodes, edges, { tall = false, labelScale = 1, compact
 }
 
 // Sign-out: layouts are per account.
-onSignOut('graph', () => cache.clear());
+onSignOut('graph', () => {
+  cache.clear();
+  last = { layout: '', alpha: 0 };
+});

@@ -1,6 +1,6 @@
 // What is typed while the checklist goes and another editor comes (see onListGone in Editor.jsx).
 import { expect, it } from 'vitest';
-import { keepKeys } from './keepKeys';
+import { keepKeys, keepKeysFor, keysFor } from './keepKeys';
 
 const LIST = {};
 const PAGE = {};
@@ -28,4 +28,12 @@ it('keeps what is typed until the next field has the focus, and the page gets no
   expect(type(NEXT, ['w'])).toEqual([]);
   expect(stop()).toBe('jumps no');
   expect(type(PAGE, ['n'])).toEqual([]);
+});
+
+it('keeps them for the page of the note that is about to open, and no longer once it is left', () => {
+  keepKeysFor('new');
+  expect(type(PAGE, ['n', 'n', 'o'])).toEqual(['n', 'n', 'o']); // (an N would make one more note)
+  expect(keysFor('other')).toBe(null);
+  expect(type(PAGE, ['Escape', 'n'])).toEqual([]);
+  expect(keysFor('new')()).toBe('nno');
 });

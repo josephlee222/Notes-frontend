@@ -9,7 +9,8 @@ import { placeInColumns } from './masonryLayout';
 /**
  * items: what to lay out, in reading order. estimate(item): its likely height in px.
  * renderItem(item, index): the element for one item (keyed). start: index of items[0] in a longer
- * list that is split over several grids (pinned, others), for useProgressiveCount.
+ * list that is split over several grids (pinned, others), for useProgressiveCount. from, heightOf(id): what comes
+ * before `from` isn't drawn yet and only keeps its place (`gaps` there).
  */
 const COLUMN = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' };
 // With skipOffscreen, cards off screen skip rendering (content-visibility), so a long list lays out only
@@ -25,17 +26,21 @@ const SKIPPING = {
   '& > .masonry-free': { contentVisibility: 'visible' },
 };
 
-export default function Masonry({ items, columns, estimate, renderItem, start = 0, gap = 1.5, skipOffscreen = false, sx, ...rest }) {
+export default function Masonry({ items, columns, estimate, renderItem, start = 0, from = 0, heightOf, gap = 1.5, skipOffscreen = false, sx, ...rest }) {
   const cols = useMemo(() => placeInColumns(items, columns, estimate), [items, columns, estimate]);
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap, ...sx }} {...rest}>
       {cols.map((col, i) => (
         <Box key={i} sx={skipOffscreen ? SKIPPING : COLUMN}>
-          {col.map(({ item, index }) => (
-            <div key={item.id ?? index} data-masonry-index={start + index} style={skipOffscreen ? { containIntrinsicSize: `auto ${Math.round(estimate(item))}px` } : undefined}>
-              {renderItem(item, start + index)}
-            </div>
-          ))}
+          {col.map(({ item, index }) => {
+            const drawn = start + index >= from;
+            const style = !drawn ? { height: heightOf?.(item.id) ?? estimate(item) + 12 } : skipOffscreen ? { containIntrinsicSize: `auto ${Math.round(estimate(item))}px` } : undefined;
+            return (
+              <div key={item.id ?? index} data-masonry-index={start + index} data-glide={item.id} style={style}>
+                {drawn && renderItem(item, start + index)}
+              </div>
+            );
+          })}
         </Box>
       ))}
     </Box>

@@ -23,6 +23,7 @@ import { LinkClicks } from './plugins/links';
 import { RawEdit } from './plugins/rawEdit';
 import { isListOn } from './lists';
 import { useWideMath } from '../markdown/wideMath';
+import { closes } from './linkPicker';
 import { t } from '../i18n';
 
 const NO_CONTEXT = {};
@@ -367,6 +368,11 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const b = bridgeRef.current;
       return [b.posToOffset(state.doc, state.selection.from), b.posToOffset(state.doc, state.selection.to)];
     },
+    /** Whether the caret, or where it would be, is on the screen. */
+    inSight() {
+      const { top, bottom } = editor.view.coordsAtPos(editor.state.selection.head);
+      return bottom > 0 && top < window.innerHeight;
+    },
     select(start, end = start, { focus = true, scroll = true } = {}) {
       if (!ready()) return;
       const b = bridgeRef.current;
@@ -376,8 +382,8 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const to = Math.min(b.offsetToPos(doc, end), size);
       let tr = goInside(editor.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))));
       if (scroll) tr = tr.scrollIntoView();
+      if (focus) editor.view.focus(); // (first: only a caret in the text is scrolled to)
       editor.view.dispatch(tr);
-      if (focus) editor.view.focus();
     },
     selectedText() {
       if (!ready()) return '';
@@ -470,7 +476,7 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const start = Math.max(from - count, editor.state.selection.$from.start());
       // A "]]" typed after the caret already belongs to the link.
       const after = editor.state.doc.textBetween(from, Math.min(from + 2, editor.state.selection.$from.end()));
-      const end = after === ']]' ? from + 2 : from;
+      const end = closes(after) ? from + 2 : from;
       editor.view.dispatch(editor.state.tr.replaceWith(start, end, node).scrollIntoView());
       editor.view.focus();
     },

@@ -26,8 +26,8 @@ export function putDue(text, due) {
 
 const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const todayKey = () => localDay(new Date());
-export const dayOffset = (n) => {
-  const d = new Date();
+export const dayOffset = (n, from = new Date()) => {
+  const d = new Date(from);
   d.setDate(d.getDate() + n);
   return localDay(d);
 };

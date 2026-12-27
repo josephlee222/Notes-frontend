@@ -1,30 +1,45 @@
 import { useEffect, useState } from 'react';
 import { AppBar, Box, Button, CircularProgress, Toolbar, Typography } from '@mui/material';
+import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
+import LinkOff from '@mui/icons-material/LinkOff';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { useParams } from 'react-router-dom';
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import { dateTime } from '../format';
 import { t } from '../i18n';
+import EmptyState from '../components/EmptyState';
+
+// Why there is nothing to read behind a link, and what can be done about it.
+const why = (e) =>
+  e.status === 404
+    ? { icon: LinkOff, title: t('This note is no longer shared'), text: t('Its owner stopped sharing it or deleted it. Ask them for a new link.') }
+    : { icon: CloudOffOutlined, title: e.status === 0 ? t("You're offline") : t("Couldn't open this note"), text: e.status === 0 ? t('Connect to the internet and try again.') : e.message };
 
 export default function SharedNote() {
   const { shareId } = useParams();
   const [note, setNote] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     Api.shared(shareId)
       .then((n) => {
         setNote(n);
         document.title = `${n.title || t('Shared note')} · Cloud Notepad`;
       })
-      .catch((e) => setError(e.status === 404 ? t('This note is no longer shared.') : e.status === 0 ? t('You are offline.') : e.message));
-  }, [shareId]);
+      .catch(setError);
+  }, [shareId, tries]);
+  const retry = () => {
+    setError(null);
+    setTries((n) => n + 1);
+  };
   return (
     <Box sx={{ minHeight: '100dvh', bgcolor: 'background.paper' }}>
       <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
         <Toolbar>
           <EditNoteRounded sx={{ color: 'primary.main', mr: 1.5 }} />
-          <Typography variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
+          {/* The page's heading, until the note brings its own. */}
+          <Typography component={note ? 'div' : 'h1'} variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
             {t('Shared note')}
           </Typography>
           <Button variant="contained" size="small" href="/">
@@ -32,15 +47,23 @@ export default function SharedNote() {
           </Button>
         </Toolbar>
       </AppBar>
-      <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
+      <Box component="main" sx={{ maxWidth: 860, mx: 'auto', py: 3, pl: 'calc(20px + var(--edge-l))', pr: 'calc(20px + var(--edge-r))' }}>
         {!note && !error && <CircularProgress />}
-        {error && <Typography color="text.secondary">{error}</Typography>}
+        {error && (
+          <EmptyState {...why(error)} role="alert">
+            {error.status !== 404 && (
+              <Button variant="contained" onClick={retry} sx={{ mt: 1 }}>
+                {t('Try again')}
+              </Button>
+            )}
+          </EmptyState>
+        )}
         {note && (
           <>
-            <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
+            <Typography component="h1" variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
               {note.title || t('Untitled')}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
               {note.author_name ? `${t('By {name}', { name: note.author_name })} · ` : ''}
               {t('Updated {date}', { date: dateTime(note.updated_at) })}
             </Typography>

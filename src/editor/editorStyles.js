@@ -1,5 +1,7 @@
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
+import { headingLook } from '../markdown/headingLook';
 import { wideMathSx } from '../markdown/wideMath';
+import { focus } from '../theme';
 
 // Looks of the WYSIWYG editor's content, matching the note preview (components/Markdown.jsx).
 export const editorSx = (t) => {
@@ -14,18 +16,17 @@ export const editorSx = (t) => {
       // A tap below the last line goes to the end of the text, also in a note longer than the screen: the editor reaches
       // into the empty space that the page leaves there.
       '&[contenteditable="true"]': { minHeight: 'calc(40vh + 56px)', pb: '56px', mb: '-56px' },
-      fontSize: 16,
+      fontSize: '1rem',
       lineHeight: 1.65,
       wordBreak: 'break-word',
+      lineBreak: 'strict', // as everywhere (theme.js); browsers have a rule of their own for what can be edited
       caretColor: t.palette.text.primary,
       WebkitTapHighlightColor: 'transparent',
       '& > :first-child': { mt: 0 },
       '& p': { my: 0, minHeight: '1.65em' },
       '& p + p, & p + ul, & ul + p, & p + ol, & ol + p': { mt: '0.6em' },
       '& h1, & h2, & h3, & h4, & h5, & h6': { lineHeight: 1.25, mt: '1em', mb: '0.4em', fontWeight: 600 },
-      '& h1': { fontSize: '1.75em' },
-      '& h2': { fontSize: '1.4em' },
-      '& h3': { fontSize: '1.2em' },
+      ...headingLook,
       '& h4, & h5, & h6': { fontSize: '1em' },
       '& a': { color: accent },
       ...listLook,
@@ -74,7 +75,7 @@ export const editorSx = (t) => {
       '& .pic-node .pic': { borderRadius: '8px' },
       // Its menu button shows while the picture is pointed at, selected (a tap does that) or reached by keyboard.
       '& .pic-menu': { position: 'absolute', top: 4, right: 4, opacity: 0, pointerEvents: 'none', transition: 'opacity var(--dur-short4) var(--ease-standard)' },
-      '& .pic-menu button, & .pic-menu button:hover': { bgcolor: 'rgba(0,0,0,.55)', color: '#fff' },
+      '& .pic-menu button, & .pic-menu button:hover': { bgcolor: 'rgba(0,0,0,.55)', color: '#fff', '--focus': focus('#fff') },
       '& .pic-node:is(.is-selected, :hover, :focus-within) .pic-menu, & .pic-menu:has([aria-expanded=true])': { opacity: 1, pointerEvents: 'auto' },
       '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre, & .is-selected.code-node--diagram': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
       '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
@@ -101,7 +102,7 @@ export const editorSx = (t) => {
       '& .plain-file-node a': { color: accent },
       '& .is-selected.plain-file-node': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },
       '& .code-node': { position: 'relative' },
-      '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: 12, color: 'text.secondary', userSelect: 'none', zIndex: 1 },
+      '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: '0.75rem', color: 'text.secondary', userSelect: 'none', zIndex: 1 },
       '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },
       '& .code-node--diagram pre': { m: 0, borderRadius: '0 0 8px 8px' },
       '& .is-selected.code-node--module > .module-block': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },

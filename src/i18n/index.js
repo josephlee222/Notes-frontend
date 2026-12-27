@@ -72,7 +72,9 @@ export const sentences = (...all) => all.filter(Boolean).reduce((text, next) => 
 // Texts the server sends (errors mostly) are English; the ones people can meet are listed in serverTexts.js.
 // Those with values in them are found by pattern.
 let patterns = null;
-/** A server's message in the app's language, or as it came when it has no translation. */
+const known = (value) => (typeof texts[value] === 'string' && texts[value]) || value;
+/** A server's message in the app's language, or as it came when it has no translation. A name in it that is one of the
+ *  app's own (a feature: "Template marketplace is turned off for this account") is translated too. */
 export function serverText(text) {
   if (!text || !texts) return text;
   const found = texts[msg(text, 'server')];
@@ -88,7 +90,7 @@ export function serverText(text) {
     });
   for (const { re, names, key } of patterns) {
     const m = re.exec(text);
-    if (m) return fill(lookUp(key), Object.fromEntries(names.map((name, i) => [name, m[i + 1]])));
+    if (m) return fill(lookUp(key), Object.fromEntries(names.map((name, i) => [name, known(m[i + 1])])));
   }
   return text;
 }
@@ -117,6 +119,9 @@ let numbers = null;
  */
 export const locale = () =>
   (formats ||= [new Intl.DateTimeFormat().resolvedOptions().locale, ...(globalThis.navigator?.languages || [])].find((tag) => matchLanguage(tag) === lang) || lang);
+let collator = null;
+/** Compares two names for sorting, the way the language orders them and with numbers by their value: 2 comes before 10. */
+export const compareText = (a, b) => (collator ||= new Intl.Collator(locale(), { numeric: true })).compare(a || '', b || '');
 /** A number written the way the language does: 12,345. */
 export const num = (n) => (typeof n === 'number' ? (numbers ||= new Intl.NumberFormat(locale())).format(n) : n);
 
@@ -140,6 +145,7 @@ function setLanguage(id, found) {
   plural = null;
   formats = null;
   numbers = null;
+  collator = null;
   patterns = null;
   document.documentElement.lang = id;
   tellServiceWorker();

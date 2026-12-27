@@ -24,7 +24,7 @@ export default function CustomModulePage() {
   return (
     <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <TopBar title={slot.title || info.name} />
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'env(safe-area-inset-bottom)' }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'env(safe-area-inset-bottom)', mr: 'var(--edge-r)' }}>
         <ModuleView key={id} module={module} onCancel={() => nav('/')} />
       </Box>
     </Box>

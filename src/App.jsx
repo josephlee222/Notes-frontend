@@ -1,7 +1,7 @@
 import { memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { afterTransition, browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
   Backdrop,
   Button,
@@ -17,11 +17,10 @@ import { buildTheme } from './theme';
 import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
-import { loadMakeFile, ShellContext } from './components/shell';
+import { loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
-import Login from './pages/Login';
 import NotesList from './pages/NotesList';
-import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH } from './components/NavRail';
+import NavRail, { DOCK_QUERY, PANEL_WIDTH } from './components/NavRail';
 import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
@@ -61,35 +60,40 @@ const EditorLab = lazyPart(() => import('./pages/EditorLab'));
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
 const MakeFile = lazyDialog(loadMakeFile);
+const PdfViewer = lazyDialog(loadPdfViewer);
 import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
+import SearchBack from './components/SearchBack';
 import { FROM_TRASH, listNotes, updateNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
-import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
-import { createNote } from './notes';
 import { onWrittenInTrash, subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import Toast from './components/Toast';
+import { aboveBar, besideRail } from './components/edges';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
+import { Login } from './signIn';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { countFiles, SHOW_FILES, useFileCount } from './uploads/store';
 import { useLatest } from './useLatest';
+import { modalOpen } from './backstack';
+import { isComposing, letterOf } from './keys';
+import { followPage } from './motion/focus';
+import { PAGE_TITLE } from './usePageTitle';
+import { useNewNote } from './components/navItems';
+import SkipLink from './components/SkipLink';
+import { TroubleSign } from './components/SyncIndicator';
+import ConnectionNews from './components/ConnectionNews';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls. A page to `keep` isn't
-// built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it.
+// built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it or in a note.
 const MaybeScrollHost = ({ on, keep, children }) => (on || keep ? <ScrollHost on={on}>{children}</ScrollHost> : children);
-
-function EditorKeyed() {
-  const { id } = useParams();
-  return <Editor key={id} />;
-}
 
 // Where the notes list is while it is hidden: the list it was showing last (home until it has shown).
 const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' };
@@ -155,11 +159,15 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
       ref.current?.animate([{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.medium1, easing: EASE.emphasizedDecelerate });
     }
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const width = split ? { width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', position: 'relative' } : { flex: 1, minWidth: 0 };
+  const width = split ? { width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', position: 'relative', '--edge-r': '0px' } : { flex: 1, minWidth: 0 };
   return (
     <Box
       ref={ref}
       id={!shown ? undefined : split ? 'list-pane' : rail ? 'page-scroll' : undefined}
+      // The page's main area while it is alone on the screen. Beside a note, that is the note.
+      role={!shown ? undefined : split ? 'region' : 'main'}
+      aria-label={shown && split ? t('Notes') : undefined}
+      aria-labelledby={shown && !split ? PAGE_TITLE : undefined}
       sx={rail ? { ...width, height: '100%', overflow: 'hidden' } : undefined}
       style={shown ? undefined : !keep ? GONE : rail ? HIDDEN_RAIL : HIDDEN}
     >
@@ -178,7 +186,6 @@ function Shell({ themePref, setThemePref }) {
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
   const medium = useMediaQuery('(min-width:600px)');
   const wide = useMediaQuery(SPLIT_QUERY);
-  const coarse = useMediaQuery('(pointer: coarse)');
   const publicPage = loc.pathname.startsWith('/s/') || loc.pathname.startsWith('/u/');
   // An AI app's OAuth consent page: sign in first if needed, then show only the consent screen.
   const oauthPage = loc.pathname === '/oauth/authorize';
@@ -186,7 +193,8 @@ function Shell({ themePref, setThemePref }) {
   // The docked Labels panel (computers) takes its width from the page, beside the rail.
   const dock = useMediaQuery(DOCK_QUERY);
   const labelsDocked = useLabelsPanel();
-  const leftEdge = rail ? RAIL_WIDTH + (dock && labelsDocked ? PANEL_WIDTH : 0) : 0;
+  const leftEdge = rail && (dock && labelsDocked ? { ml: `calc(var(--rail-w) + ${PANEL_WIDTH}px)`, '--edge-l': '0px' } : { ml: 'var(--rail-w)', '--edge-l': '0px' });
+  const taken = rail ? 80 + (dock && labelsDocked ? PANEL_WIDTH : 0) : 0; // (without what a camera takes beside the rail)
   // With no note open, the list fills the screen as a grid; opening a note brings in the editor beside a narrower list.
   const split = !!user && wide && loc.pathname.startsWith('/note/');
   // The notes list stays mounted (see ListLayer): shown on its own page and beside an open note.
@@ -199,7 +207,7 @@ function Shell({ themePref, setThemePref }) {
   // Pages reached with the system back button get a simple enter animation.
   const popAnim = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
   // Back and forward through history pick their transition from how each path is laid out.
-  useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
+  useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/'), beforeLeaving: saveNow }), [user, wide]);
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
   const signedIn = !!user;
   const isAdmin = !!user?.is_admin;
@@ -230,14 +238,25 @@ function Shell({ themePref, setThemePref }) {
   useLayoutEffect(() => {
     notifyLocationChanged(navType === 'POP');
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The keyboard and screen readers go along to the new page (motion/focus.js). Another label or view is one too.
+  const query = new URLSearchParams(loc.search);
+  const place = onList ? `/?${query.get('tag') || query.get('view') || ''}` : loc.pathname;
+  const placeWas = useRef(place);
+  useEffect(() => {
+    const from = placeWas.current;
+    placeWas.current = place;
+    return from === place ? undefined : followPage(from);
+  }, [place]);
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirmLogout, setConfirmLogout] = useState(null); // { notes, files } that aren't on the server
   const [showFiles, setShowFiles] = useState(false);
   const [making, setMaking] = useState(null); // { kind, noteId, on }: a recording or drawing for a note (MakeFile.jsx)
+  const [pdf, setPdf] = useState({ open: false }); // { url, name, open }: the PDF that is being read
   const [path, setPath] = useState(loc.pathname);
   if (path !== loc.pathname) {
     setPath(loc.pathname);
+    setPdf({ ...pdf, open: false });
     if (making?.on && path === `/note/${making.noteId}`) setMaking({ ...making, on: false }); // its note was left
   }
   const {
@@ -351,21 +370,22 @@ function Shell({ themePref, setThemePref }) {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [uid, navigate]);
 
-  // Global keyboard shortcuts (ignored while typing in a field).
+  // Global keyboard shortcuts (ignored while typing in a field, and while a menu or dialog has the keyboard).
+  const newNote = useLatest(useNewNote());
   useEffect(() => {
     if (!user) return;
-    const onKey = async (e) => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || isComposing(e) || modalOpen()) return;
       const t = e.target;
       const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       const mod = e.ctrlKey || e.metaKey;
-      if ((mod && e.key.toLowerCase() === 'k' && !e.shiftKey) || (!typing && e.key === '/')) {
+      if ((mod && letterOf(e) === 'k' && !e.shiftKey) || (!typing && e.key === '/')) {
         e.preventDefault();
         navigate('/?search=1');
         window.dispatchEvent(new Event('notes:search'));
-      } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
+      } else if ((!typing && !mod && !e.altKey && letterOf(e) === 'n') || (e.altKey && e.code === 'KeyN')) {
         e.preventDefault();
-        const n = await createNote();
-        navigate(`/note/${n.id}`, { state: { isNew: true } });
+        newNote.current();
       } else if (!typing && e.key === '?') {
         e.preventDefault();
         setHelp(true);
@@ -373,35 +393,43 @@ function Shell({ themePref, setThemePref }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [user, navigate]);
+  }, [user, navigate, newNote]);
 
+  // Whoever signs in next begins at their notes, not at the page that was left (someone's settings, or a note of theirs).
+  const signOut = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
   const requestLogout = async (force) => {
-    if (force === true) return logout();
+    if (force === true) return signOut();
     await saveNow();
     await sync();
     // Not on the server, or not even stored on this device because that failed.
     const notes = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]).size;
     const files = await countFiles();
     if (notes || files) setConfirmLogout({ notes, files });
-    else logout();
+    else signOut();
   };
   const logoutRef = useLatest(requestLogout);
 
   const shell = useMemo(
     () => ({
       openDrawer: () => setDrawer(true),
+      trouble: <TroubleSign />, // for every bar (from here, so that their pages needn't bring it)
       toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
       makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
+      openPdf: (url, name) => setPdf({ url, name, open: true }),
       rail,
+      taken, // what the rail and the docked Labels panel take from the page's width
       logout: () => logoutRef.current(),
     }),
-    [rail, logoutRef],
+    [rail, taken, logoutRef],
   );
 
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
+        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Suspense fallback={null}><Login reason={t('Sign in to connect an AI app to your notes.')} /></Suspense>
       ) : publicPage ? (
         <PageBoundary resetKey={loc.pathname} home={!!user}>
         <Routes>
@@ -410,12 +438,15 @@ function Shell({ themePref, setThemePref }) {
         </Routes>
         </PageBoundary>
       ) : !user ? (
-        <Login />
+        <PageBoundary home={false}><Suspense fallback={null}><Login /></Suspense></PageBoundary>
       ) : (
         <>
+          <SkipLink>{onList ? t('Skip to notes') : loc.pathname.startsWith('/note/') ? t('Skip to note') : t('Skip to the page')}</SkipLink>
+          <ConnectionNews />
+          <SearchBack beside={split} />
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
-          <Box id="app-main" sx={{ ml: `${leftEdge}px` }}>
+          <Box id="app-main" sx={leftEdge || undefined}>
             <PaneContext.Provider value={split}>
               {/* With the rail, the list (or the list and the editor side by side) fills the window height and
                   each page scrolls in its own body (see Page.jsx); on phones the window scrolls. */}
@@ -423,71 +454,49 @@ function Shell({ themePref, setThemePref }) {
                 {/* The narrow pane beside a note and the full grid are separate lists: re-laying one list from
                     four columns to one costs more than building the other's first screenful. */}
                 <ListLayer key={split ? 'pane' : 'grid'} shown={listShown} keep={loc.pathname.startsWith('/note/')} split={split} rail={rail} location={listShown ? loc : listLoc} activeId={split ? loc.pathname.slice(6) : null} pop={popAnim && loc.key !== 'default'} />
-                {split ? (
-                  <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
-                    <ScrollHost>
-                      <PageBoundary resetKey={loc.pathname}>
+                {/* One place for both: turning a tablet, or making a window wider, brings the list in beside an open
+                    note without building the note anew (its place, its undo steps and an open panel would go). */}
+                {!onList && (
+                  <Box
+                    key={loc.pathname}
+                    role="main"
+                    aria-labelledby={PAGE_TITLE}
+                    id={split ? 'editor-pane' : rail ? 'page-scroll' : undefined}
+                    className={!split && popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+                    sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden', ...(split && { position: 'relative', viewTransitionName: 'detail' }) } : undefined}
+                  >
+                    <MaybeScrollHost on={rail} keep={/^\/(note|m)\//.test(loc.pathname)}>
+                      <PageBoundary>
                       <Routes>
-                        <Route path="/note/:id" element={<EditorKeyed />} />
+                        <Route path="/note/:id" element={<Editor />} />
+                        <Route path="/admin" element={<AdminHub />} />
+                        <Route path="/trash" element={<Trash />} />
+                        {MODULE_ROUTES.map(({ path, Page, redirect, module }) => (
+                          <Route
+                            key={path}
+                            path={path}
+                            element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
+                          />
+                        ))}
+                        <Route path="/m/:id/*" element={<CustomModulePage />} />
+                        <Route path="/new" element={<NewNote />} />
+                        <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
+                        <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
                         <Route
-                          path="*"
-                          element={
-                            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
-                              <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
-                              <Typography>{coarse ? t('Select a note, or tap + to write a new one') : t('Select a note, or press N to write a new one')}</Typography>
-                              {!coarse && (
-                                <Button color="inherit" size="small" onClick={() => setHelp(true)}>
-                                  {t('Keyboard shortcuts')}
-                                </Button>
-                              )}
-                            </Box>
-                          }
+                          path="/settings"
+                          element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
                         />
+                        <Route path="/settings/storage" element={<StoragePage />} />
+                        {['reminders', 'archive', 'shared'].map((v) => (
+                          <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
+                        ))}
+                        <Route path="/login" element={<Navigate to="/" replace />} />
+                        <Route path="/signup" element={<Navigate to="/" replace />} />
+                        <Route path="*" element={<NotFound />} />
                       </Routes>
                       </PageBoundary>
-                    </ScrollHost>
+                    </MaybeScrollHost>
                   </Box>
-                ) : (
-                  !onList && (
-                    <Box
-                      key={loc.pathname}
-                      id={rail ? 'page-scroll' : undefined}
-                      className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-                      sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
-                    >
-                      <MaybeScrollHost on={rail} keep={loc.pathname.startsWith('/m/')}>
-                        <PageBoundary>
-                        <Routes>
-                          <Route path="/note/:id" element={<Editor />} />
-                          <Route path="/admin" element={<AdminHub />} />
-                          <Route path="/trash" element={<Trash />} />
-                          {MODULE_ROUTES.map(({ path, Page, redirect, module }) => (
-                            <Route
-                              key={path}
-                              path={path}
-                              element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
-                            />
-                          ))}
-                          <Route path="/m/:id/*" element={<CustomModulePage />} />
-                          <Route path="/new" element={<NewNote />} />
-                          <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
-                          <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
-                          <Route
-                            path="/settings"
-                            element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
-                          />
-                          <Route path="/settings/storage" element={<StoragePage />} />
-                          {['reminders', 'archive', 'shared'].map((v) => (
-                            <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
-                          ))}
-                          <Route path="/login" element={<Navigate to="/" replace />} />
-                          <Route path="/signup" element={<Navigate to="/" replace />} />
-                          <Route path="*" element={<NotFound />} />
-                        </Routes>
-                        </PageBoundary>
-                      </MaybeScrollHost>
-                    </Box>
-                  )
                 )}
               </Box>
             </PaneContext.Provider>
@@ -498,12 +507,13 @@ function Shell({ themePref, setThemePref }) {
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
-      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
-          already stays where it is.) */}
-      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
+      <PdfViewer {...pdf} onClose={() => setPdf((p) => ({ ...p, open: false }))} />
+      {/* It stays until it is answered, so it leaves the + button and a note's bar free. On a phone it waits while something is
+          typed, as it would lie over that. */}
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}
+        sx={{ bottom: aboveBar(), ...besideRail(rail), 'body:has(:is([contenteditable=true], textarea):focus) &': { display: { xs: 'none', sm: 'flex' } } }}
         action={
           <Button
             color="primary"
@@ -516,6 +526,9 @@ function Shell({ themePref, setThemePref }) {
           </Button>
         }
       />
+      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
+          already stays where it is.) */}
+      <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <UnsentNotesDialog
         open={!!confirmLogout}
         title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with files waiting?')}
@@ -546,7 +559,7 @@ function Shell({ themePref, setThemePref }) {
         }}
         onContinue={() => {
           setConfirmLogout(null);
-          logout();
+          signOut();
         }}
       />
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>
@@ -570,9 +583,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
-    // The Android status bar blends into the surface-coloured top bar.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#f5f5f5');
-  }, [mode]);
+    // The Android status bar blends into the surface-coloured top bar. index.html has its colour for each theme of the device.
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+      m.content = (themePref === 'system' ? m.media.includes('dark') : mode === 'dark') ? '#212121' : '#f5f5f5';
+    }
+  }, [mode, themePref]);
 
   return (
     <ThemeProvider theme={theme}>

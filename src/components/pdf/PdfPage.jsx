@@ -65,5 +65,5 @@ export default memo(function PdfPage({ pdf, n, width, ratio = 1.294, draw = true
     };
   }, [pdf, n, draw]);
 
-  return <canvas ref={ref} data-page={n} style={{ width, height: width * r, display: 'block', background: '#fff' }} aria-label={t('Page {n}', { n })} />;
+  return <canvas ref={ref} role="img" data-page={n} style={{ width, height: width * r, display: 'block', background: '#fff' }} aria-label={t('Page {n}', { n })} />;
 });

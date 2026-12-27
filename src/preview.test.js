@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardParts, searchText } from './components/noteCardParts';
+import { fold } from './fold';
 import { plainNote } from './markdown/plain';
 import { oneLine, previewLines } from './preview';
 
@@ -38,7 +39,7 @@ describe('previewLines', () => {
 describe('search', () => {
   const note = { title: 'T', tags: ['Food'], content: 'size 3\\*4 costs \\$5\n**重要：**必ず [our hotel](https://e.com/a_b)\n- [ ] pay 📅 2026-12-26' };
   it('looks through what people read and what links lead to', () => {
-    for (const term of ['3*4', '$5', '重要：必ず', 'e.com/a_b', '3\\*4', 'food', '2026-12-26']) expect(searchText(note), term).toContain(term);
+    for (const term of ['3*4', '$5', '重要：必ず', 'e.com/a_b', '3\\*4', 'food', '2026-12-26']) expect(searchText(note), term).toContain(fold(term));
     expect(searchText({ ...note, locked: true })).not.toContain('5');
   });
 

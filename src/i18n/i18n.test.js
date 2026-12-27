@@ -87,7 +87,7 @@ describe('t() and friends', () => {
   it('translates, by context, count and server message, and falls back to English', async () => {
     const { t, tn, serverText, language } = await load({
       Open: '開く', 'Open||status': '未完了', '{n} notes': '{n} 件のノート', '{n} days': { one: '1日', other: '{n}日間' },
-      'Too long: at most {n} characters||server': '長すぎます（{n}文字まで）', 'Not found||server': '見つかりません', Empty: '',
+      'Too long: at most {n} characters||server': '長すぎます（{n}文字まで）', '{name} needs {other}||server': '「{name}」には「{other}」が必要です', Templates: 'テンプレート', 'Not found||server': '見つかりません', Empty: '',
     });
     expect(language()).toBe('ja');
     expect([t('Open'), t('Open', { ctx: 'status' })]).toEqual(['開く', '未完了']);
@@ -98,6 +98,8 @@ describe('t() and friends', () => {
     expect(serverText('Not found')).toBe('見つかりません');
     expect(serverText('Too long: at most 2,000 characters')).toBe('長すぎます（2,000文字まで）');
     expect(serverText('Something new')).toBe('Something new');
+    // A feature's name in it is a text of the app too; the name of a module somebody made isn't.
+    expect(serverText('Kanban needs Templates')).toBe('「Kanban」には「テンプレート」が必要です');
   });
 
   it('puts elements into text', async () => {

@@ -1,6 +1,6 @@
 import { Api, ApiError, getToken } from './api';
 import * as db from './db';
-import { liveCovers, liveUnsent } from './live';
+import { liveCovers, liveUnsent } from './liveSessions';
 import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
 import { reconcile, settled } from './lockedText';
@@ -99,7 +99,7 @@ const textEdited = (n) =>
 // The settings in the server's answer to a note that was sent as n, with those changed here since then (now) on top.
 const answered = (n, now, stored) => {
   const theirs = { ...settingsOf(stored), deleted_at: stored.deleted_at };
-  return { ...theirs, ...carry(theirs, n, now), base_settings: settingsOf(stored), sync_error: undefined };
+  return { ...theirs, ...carry(theirs, n, now), base_settings: settingsOf(stored), sync_error: undefined, permission: stored.permission || now.permission };
 };
 
 // Stores the server's answer to a note that was sent (n, as it was then). If it was edited again meanwhile, those
@@ -187,6 +187,10 @@ async function pushNote(n, guard) {
   }
 }
 
+// A new note that was left empty before it went up: there is nothing to delete on the server. (sent_hashes tells of texts
+// it was sent, also when the answer got lost. Without HTTPS there are none.)
+const neverSent = (n) => !n.permission && !n.sent_hashes && !n.title && !n.content && !n.encrypted && !!crypto.subtle;
+
 // Resolves to the note when what was written in it here turns out to be in Trash with it, see onWrittenInTrash.
 async function send(n, guard) {
   if (n.permission === 'view') {
@@ -200,10 +204,12 @@ async function send(n, guard) {
     return;
   }
   if (n.purge) {
-    await Api.purgeNote(n.id, !!n.deleted).catch((e) => {
-      if (e.status !== 404 && e.status !== 403) throw e;
-    });
-    guard();
+    if (!neverSent(n)) {
+      await Api.purgeNote(n.id, !!n.deleted).catch((e) => {
+        if (e.status !== 404 && e.status !== 403) throw e;
+      });
+      guard();
+    }
     await db.deleteNoteLocal(n.id);
     return;
   }
@@ -430,8 +436,10 @@ async function runSync() {
     if (changes.length) serverListeners.forEach((fn) => fn(changes));
   } catch (e) {
     if (e === SIGNED_OUT || epoch !== sessionEpoch()) return;
+    // Shown as the details of "Something went wrong on the server", so the number says more than the same words again.
+    const error = e.status >= 500 ? t('Request failed ({status})', { status: e.status }) : e.message;
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
-    set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error: e.message });
+    set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error });
   } finally {
     if (epoch === sessionEpoch()) {
       emitNotesChanged();

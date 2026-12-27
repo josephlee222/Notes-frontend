@@ -1,10 +1,17 @@
 import { alpha } from '@mui/material/styles';
 import { DUR, EASE, transition } from '../../motion';
 import { flashSx } from '../flashSx';
+import { struck } from '../../markdown/listLook';
 
 // With a mouse there is room for less: the handle shows in the margin and the cross at the end, for the row it is on.
 const MOUSE = '@media (hover: hover) and (pointer: fine)';
+// A row of one line: 44 px, or more where the browser's text is set larger. What stands beside the text has this height
+// too, and is with that in the middle of its first line.
+const ROW = 'calc(20px + 1.5em)';
 const { '@keyframes line-flash': flashFrames, ...flash } = flashSx;
+
+// The ring around what the keyboard is on (see focusVisible in theme.js), in the round shape that a press shows too.
+const ring = { opacity: 1, backgroundColor: 'transparent', outline: '2px solid var(--focus)', outlineOffset: '-2px' };
 
 /**
  * How a checklist looks. In one place for the whole list, with class names in the rows: styling each row's parts by
@@ -15,17 +22,19 @@ export const listSx = (t) => ({
   '&&': { mx: '-20px' }, // (twice, to win over the Stack it stands in)
   containerType: 'inline-size', // a date stands beside the text where there is room
   '--indent': '24px',
-  '& .cl-list': { position: 'relative' },
+  // (Never under 16 px: an iPhone would zoom in on the field.)
+  '& .cl-list': { position: 'relative', fontSize: 'max(16px, 1rem)' },
   '& .cl-row': {
     position: 'relative',
     display: 'flex',
     alignItems: 'flex-start',
-    minHeight: 44,
+    minHeight: ROW,
     scrollMargin: '72px', // clear of the bars above and below on phones
     marginLeft: 'calc(var(--level, 0) * var(--indent))',
-    // Rows far off the screen cost nothing until they come near.
-    contentVisibility: 'auto',
-    containIntrinsicSize: 'auto 44px',
+    // Rows far off the screen cost nothing until they come near. Not in Safari (the one that knows hanging-punctuation):
+    // there a row that goes back to `auto`, as when someone else's caret leaves it, sends the caret of the row being typed
+    // in to its start, and once in a while a row stays blank.
+    '@supports not (hanging-punctuation: first)': { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' },
     [MOUSE]: { pl: '11px', pr: '10px' },
   },
   // (Someone's name stands above their caret, outside the row.)
@@ -34,19 +43,19 @@ export const listSx = (t) => ({
   '@keyframes line-flash': flashFrames,
 
   '& button': { font: 'inherit', color: 'inherit', background: 'none', border: 0, margin: 0, padding: 0, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' },
-  '& .cl-box svg, & .cl-button svg': { display: 'block', width: 24, height: 24, fill: 'currentColor' },
+  '& .cl-box svg, & .cl-button svg': { display: 'block', width: '1.5em', height: '1.5em', fill: 'currentColor' },
   '& .cl-button': {
     position: 'relative',
     flex: 'none',
     display: 'grid',
     placeItems: 'center',
     width: 40,
-    height: 44,
+    height: ROW,
     color: t.palette.text.secondary,
     userSelect: 'none',
     '&::before': { content: '""', position: 'absolute', width: 36, height: 36, borderRadius: '50%', backgroundColor: 'currentColor', opacity: 0, transition: transition('opacity', DUR.short3, EASE.linear) },
     '&:active::before': { opacity: 0.12 },
-    '&:focus-visible': { outline: 'none', '&::before': { opacity: 0.16 } },
+    '&:focus-visible': { outline: 'none', '&::before': ring },
     '& svg': { width: 20, height: 20 },
     [MOUSE]: {
       opacity: 0,
@@ -69,15 +78,15 @@ export const listSx = (t) => ({
     position: 'relative',
     display: 'grid',
     placeItems: 'center',
-    width: 42,
-    height: 44,
+    width: 'calc(18px + 1.5em)',
+    height: ROW,
     color: t.palette.text.secondary,
     '& > *': { gridArea: '1 / 1' },
     '& input': { width: '100%', height: '100%', margin: 0, opacity: 0, zIndex: 1, cursor: 'pointer', '&:disabled': { cursor: 'default' } },
     '&::before': { content: '""', gridArea: '1 / 1', width: 38, height: 38, borderRadius: '50%', backgroundColor: 'currentColor', opacity: 0, transition: transition('opacity', DUR.short3, EASE.linear) },
     '&:hover::before': { [MOUSE]: { opacity: 0.05 } },
     '&:active::before': { opacity: 0.12 },
-    '&:has(:focus-visible)::before': { opacity: 0.16 },
+    '&:has(:focus-visible)::before': ring,
     '&:has(:disabled)': { color: t.palette.text.disabled, '&::before': { opacity: 0 } },
     // The tick grows in as the box fills.
     '& svg:last-of-type': { color: t.palette.primary.main, opacity: 0, transform: 'scale(0.6)', transition: `${transition('opacity', DUR.short2, EASE.linear)}, ${transition('transform', DUR.short4, EASE.emphasizedDecelerate)}` },
@@ -92,7 +101,7 @@ export const listSx = (t) => ({
     display: 'block',
     boxSizing: 'border-box',
     width: '100%',
-    minHeight: 44,
+    minHeight: ROW,
     margin: 0,
     padding: '10px 0',
     border: 0,
@@ -100,8 +109,7 @@ export const listSx = (t) => ({
     background: 'none',
     color: 'inherit',
     font: 'inherit',
-    fontSize: 16,
-    lineHeight: '24px',
+    lineHeight: 1.5,
     letterSpacing: 'inherit',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
@@ -112,7 +120,7 @@ export const listSx = (t) => ({
     '& code': { lineHeight: 1 }, // (or it makes its line higher)
   },
   // (On the field itself: Firefox doesn't pass the line on to it.)
-  '& .cl-done .cl-text': { textDecoration: 'line-through', color: t.palette.text.secondary },
+  '& .cl-done .cl-text': { ...struck, color: t.palette.text.secondary },
 
   '& .cl-due': {
     flex: 'none',
@@ -120,12 +128,12 @@ export const listSx = (t) => ({
     height: 40,
     marginTop: '-15px',
     '&:disabled': { cursor: 'inherit' },
-    '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: '-6px', borderRadius: '12px' },
+    '&:focus-visible': { outlineOffset: '-6px', borderRadius: '12px' },
     '& > span': { mx: 0, backgroundColor: 'transparent' },
   },
   '@container (min-width: 520px)': {
     '& .cl-main': { flexDirection: 'row', gap: '8px' },
-    '& .cl-due': { marginTop: '2px' },
+    '& .cl-due': { marginTop: 'calc(0.75em - 10px)' },
   },
 
   '& .cl-reading .cl-row': { pl: '11px', pr: '20px' },

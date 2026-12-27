@@ -57,8 +57,11 @@ html[data-vt='close']::view-transition-old(*.note) { animation: 90ms var(--ease-
 html[data-vt='open']::view-transition-new(*.note),
 html[data-vt='close']::view-transition-new(*.note) { animation: 200ms var(--ease-emphasized-decelerate) 90ms both vt-fade-in; }
 html[data-vt='list']::view-transition-group(*.note) { animation-duration: var(--dur-medium2); }
-html[data-vt='list']::view-transition-old(*.note) { animation: var(--dur-short2) linear both vt-fade-out; }
-html[data-vt='list']::view-transition-new(*.note) { animation: var(--dur-short4) linear both vt-fade-in; }
+/* What is there before and after only moves; what comes or goes fades. */
+html[data-vt='list']::view-transition-old(*.note) { animation: none; opacity: 0; }
+html[data-vt='list']::view-transition-new(*.note) { animation: none; }
+html[data-vt='list']::view-transition-old(*.note):only-child { animation: var(--dur-short3) linear both vt-fade-out; opacity: 1; }
+html[data-vt='list']::view-transition-new(*.note):only-child { animation: var(--dur-short4) linear both vt-fade-in; }
 html[data-vt='list']::view-transition-old(root),
 html[data-vt='list']::view-transition-new(root) { animation: none; }
 
@@ -125,6 +128,6 @@ html[data-vt='panel']::view-transition-old(labels-panel) { animation: var(--dur-
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
-  .anim-pop-enter, .anim-fade-in, .anim-rise-in, .anim-pop-in, .anim-drop-in, .rail-enter { animation: none !important; }
+  .anim-pop-enter, .anim-fade-in, .anim-rise-in, .rail-enter { animation: none !important; }
   .rail-leave { display: none; }
 }

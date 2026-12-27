@@ -10,6 +10,7 @@ import { useLatest } from './useLatest';
 
 const AuthContext = createContext(null);
 const USER_KEY = 'notes.user';
+const STALE_GAP = 3000; // see refresh()
 
 /** What login() and register() reject with when the person decided not to go on. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -29,7 +30,7 @@ export function AuthProvider({ children }) {
   useEffect(() => void setAccount(uid), [uid]);
   useEffect(() => lockChanged(user), [user]);
 
-  const changes = useRef(0); // how often the user was changed here
+  const changes = useRef(0); // how often the user was changed here, or asked for
   const saveUser = useCallback((u) => {
     changes.current++;
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
@@ -74,32 +75,44 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => expire());
   }, [expire]);
 
+  /** Asks the server for the account. An answer from before a change made here, such as a new PIN, would undo that; one
+   *  to an earlier question counts as old too. */
+  const refreshUser = useCallback(async () => {
+    const asked = ++changes.current;
+    const res = await Api.me();
+    if (getToken() && asked === changes.current) saveUser(res.user || res);
+  }, [saveUser]);
+
   // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
   // again (at most once a minute), so an admin's change to the feature modules shows up without a reload,
-  // and so does a module the server just refused.
+  // and so does a module the server just refused (every few seconds at most, or it could ask without end; a refusal
+  // right after an answer is looked into a moment later). After something was changed from here it always asks: an
+  // admin may switch on a module right after installing it.
   useEffect(() => {
     let last = 0;
-    const refresh = (force) => {
-      if (!getToken() || !navigator.onLine || Date.now() - last < (force ? 3000 : 60_000)) return;
+    let later;
+    const refresh = (gap) => {
+      if (!getToken() || !navigator.onLine) return;
+      const wait = last + gap - Date.now();
+      if (wait > 0 && gap !== STALE_GAP) return;
+      clearTimeout(later);
+      if (wait > 0) return void (later = setTimeout(refresh, wait, 0));
       last = Date.now();
-      const asked = changes.current;
-      Api.me()
-        // (An answer from before a change made here, such as a new PIN, would undo that.)
-        .then((res) => getToken() && asked === changes.current && saveUser(res.user || res))
-        .catch((e) => {
-          if (e.status === 401) expire();
-        });
+      // (A 401 is up to api.js, which asks once more before it ends the session: another window may just have signed out
+      // other devices, while this question was still on its way with the token from before.)
+      refreshUser().catch(() => {});
     };
-    refresh(true);
-    const onVisible = () => document.visibilityState === 'visible' && refresh();
-    const onStale = () => refresh(true);
+    refresh(0);
+    const onVisible = () => document.visibilityState === 'visible' && refresh(60_000);
+    const onStale = (e) => refresh(e.detail === 'changed' ? 0 : STALE_GAP);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(MODULES_STALE, onStale);
     return () => {
+      clearTimeout(later);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(MODULES_STALE, onStale);
     };
-  }, [saveUser, expire]);
+  }, [refreshUser]);
 
   // Another window signed out, or in as someone else (all windows share the sign-in): this one follows, before
   // anything in it is saved to the wrong account. A window that was asleep finds out when it is shown again.
@@ -158,12 +171,13 @@ export function AuthProvider({ children }) {
       user,
       setUser: saveUser,
       updateUser,
+      refreshUser,
       login: async (u, p) => finishAuth(await Api.login(u, p)),
       register: async (u, p, d) => finishAuth(await Api.register(u, p, d)),
       logout,
       signingOut,
     }),
-    [user, saveUser, updateUser, finishAuth, logout, signingOut],
+    [user, saveUser, updateUser, refreshUser, finishAuth, logout, signingOut],
   );
 
   return (

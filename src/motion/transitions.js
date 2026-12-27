@@ -11,7 +11,7 @@ import { flushSync } from 'react-dom';
  *   pane-switch             list-detail: only the editor pane fades through to another note
  *   panel                   a side panel opening beside the page (the docked Labels panel)
  *   language                the whole app drawn again in another language: a plain cross-fade
- *   list                    cards moving inside a list (insert, remove, reorder)
+ *   list                    rows moving inside a list (the notes list has something calmer of its own, see glide.js)
  *
  * Only elements that take part get a view-transition-name, and only for that transition, so the
  * browser never snapshots dozens of cards it doesn't move. Static names exist for three elements
@@ -35,6 +35,7 @@ export const scrollerOf = (el) => {
 // Longest wait for the new page before the browser takes its picture, so a slow page can't hang a tap.
 const MAX_WAIT = 400;
 const MAX_HOLD = 300;
+const MAX_SAVE = 150;
 
 let active = 0;
 export const transitionActive = () => active > 0;
@@ -69,11 +70,13 @@ if (typeof window !== 'undefined') {
 }
 function restoreScroll(key) {
   const s = scrolls.get(key);
-  if (!s) return;
   if (s.window != null) window.scrollTo(0, s.window);
   const body = pageBody();
   if (s.page != null && body) body.scrollTop = s.page;
 }
+
+/** The page at this entry of the history (its key) starts at the top the next time. */
+export const forgetScroll = (key) => scrolls.delete(key);
 
 function startAtTop() {
   if (window.scrollY) window.scrollTo(0, 0);
@@ -85,9 +88,10 @@ function startAtTop() {
 export function notifyLocationChanged(pop = false) {
   const from = current.path;
   current = here();
-  if (pop) restoreScroll(current.key);
+  if (pop && scrolls.has(current.key)) restoreScroll(current.key);
   // A new page starts at the top; without this a note opened from a scrolled list kept the list's
-  // offset (or the bottom, when the note is shorter). In the split layout the list keeps its place.
+  // offset (or the bottom, when the note is shorter), and a list that was never scrolled that of the
+  // note closed over it. In the split layout the list keeps its place.
   else if (current.path !== from && !isSplit(current.path) && !isSplit(from)) startAtTop();
   const r = pendingLocation;
   pendingLocation = null;
@@ -123,6 +127,11 @@ const settled = () =>
         setTimeout(releaseWaiters, Math.max(0, holdUntil - performance.now()));
       })
     : Promise.resolve();
+
+// What is done before the page is left: text that was just typed gets stored, so that the list it goes back to has it in
+// its first frame. (Never waited for long: it gets stored after that just as well.)
+let beforeLeaving = async () => {};
+const readyToLeave = () => Promise.race([beforeLeaving(), new Promise((resolve) => setTimeout(resolve, MAX_SAVE))]);
 
 // ---- Shared elements ----
 
@@ -190,14 +199,16 @@ export function navTransition(kind, navigate, opts = {}) {
       new Promise((resolve) => {
         // The old page has been captured: its names are no longer needed, and the new page reuses them.
         clearNames();
-        pendingLocation = () =>
-          settled().then(() => {
-            if (opts.note != null && toRole) setName(findNote(opts.note, toRole), 'shared-note', 'note');
-            resolve();
-          });
-        navigate();
-        // Never hang if the route didn't change; a page that asked for a longer hold still gets it.
-        setTimeout(() => settled().then(resolve), MAX_WAIT);
+        readyToLeave().then(() => {
+          pendingLocation = () =>
+            settled().then(() => {
+              if (opts.note != null && toRole) setName(findNote(opts.note, toRole), 'shared-note', 'note');
+              resolve();
+            });
+          navigate();
+          // Never hang if the route didn't change; a page that asked for a longer hold still gets it.
+          setTimeout(() => settled().then(resolve), MAX_WAIT);
+        });
       }),
   );
 }
@@ -214,7 +225,7 @@ function nameCards() {
   }
 }
 
-/** Animate a synchronous React state change in a list of cards (insert, remove, reorder). */
+/** Animate a synchronous React state change in a list of rows (insert, remove, reorder). */
 export function listTransition(update) {
   if (!canTransition() || active || document.visibilityState !== 'visible') {
     update();
@@ -247,10 +258,11 @@ export function layoutTransition(kind, update, names = []) {
 
 // ---- System back and forward ----
 
-// The app tells us how a path is laid out (list and editor side by side or not), see App.
+// The app tells us how a path is laid out (list and editor side by side or not) and how to store what is typed, see App.
 let isSplit = () => false;
 export function configureTransitions(opts) {
   if (opts.isSplit) isSplit = opts.isSplit;
+  if (opts.beforeLeaving) beforeLeaving = opts.beforeLeaving;
 }
 
 const noteId = (path) => (path.startsWith('/note/') ? decodeURIComponent(path.slice(6)) : null);
@@ -276,24 +288,28 @@ export const browserAnimatedLastPop = () => uaTransition;
 
 // The back gesture and browser buttons get the same motion as the on-screen Back button. This listener
 // runs after backstack.js (overlays) and before React Router: it holds the pop, starts the transition
-// once the old page is captured, then hands the same pop to the router.
+// once the old page is captured, then hands the same pop to the router. Without a transition, going back from a note
+// still waits for its text to be stored.
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', (e) => {
     if (replayed.has(e)) return;
     uaTransition = !!e.hasUAVisualTransition;
     const to = location.pathname;
-    if (uaTransition || !canTransition() || active || to === current.path) return;
+    if (uaTransition || active || to === current.path) return;
+    const replay = () => {
+      const again = new PopStateEvent('popstate', { state: history.state });
+      replayed.add(again);
+      window.dispatchEvent(again);
+    };
+    if (!canTransition()) {
+      if (!noteId(current.path)) return;
+      e.stopImmediatePropagation();
+      readyToLeave().then(replay);
+      return;
+    }
     const idx = history.state?.idx ?? 0;
     const { kind, opts } = kindFor(current.path, to, idx < current.idx);
     e.stopImmediatePropagation();
-    navTransition(
-      kind,
-      () => {
-        const again = new PopStateEvent('popstate', { state: history.state });
-        replayed.add(again);
-        window.dispatchEvent(again);
-      },
-      opts,
-    );
+    navTransition(kind, replay, opts);
   });
 }

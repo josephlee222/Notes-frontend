@@ -5,15 +5,37 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#f5f5f5" />
+    <!-- For people who go by their device's theme; one that was chosen in Settings puts its colour in both (below, and in App.jsx). -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#212121" />
     <meta name="description" content="A simple cloud notepad with Markdown, images and offline support." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Cloud Notepad</title>
+    <!-- The first frame in the chosen theme, before the app is there, and the sign-in page's files (the build writes their
+         names here) asked for at once when nobody is signed in, not only when the app's code has come (src/lazyPart.jsx looks after
+         those that fail). nginx.conf lets exactly this text run (its sha256; `npm test` compares them), and Cloudflare
+         is told to leave it as it is. -->
+    <script data-cfasync="false" data-sign-in="">
+      try {
+        const theme = localStorage.getItem('notes.theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+          for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = theme === 'dark' ? '#212121' : '#f5f5f5';
+        }
+        if (!localStorage.getItem('notes.token') && !/^\/[su]\//.test(location.pathname)) {
+          for (const href of document.currentScript.dataset.signIn.split(' ').filter(Boolean)) {
+            document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'script', crossOrigin: '', href, onerror: (e) => (e.target.dataset.failed = '') }));
+          }
+        }
+      } catch {} // no storage: as the device is
+    </script>
     <style>
       html, body { margin: 0; background: #f5f5f5; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
       @media (prefers-color-scheme: dark) { html, body { background: #1c1c1c; } }
+      [data-theme=light], [data-theme=light] body { background: #f5f5f5; }
+      [data-theme=dark], [data-theme=dark] body { background: #1c1c1c; }
     </style>
   </head>
   <body>

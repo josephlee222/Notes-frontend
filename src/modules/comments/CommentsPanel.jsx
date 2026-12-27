@@ -1,7 +1,7 @@
 // Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
 import { colorFor, initials } from '../../people';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, Link, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import Close from '@mui/icons-material/Close';
 import SendRounded from '@mui/icons-material/SendRounded';
@@ -15,16 +15,35 @@ import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRound
 import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
 import { Api } from '../../api';
 import { useOnline } from '../../hooks';
+import Ask from '../../components/Ask';
 import { useShell } from '../../components/shell';
 import NotePanel from '../../components/NotePanel';
 import { dateTime, dateOnly, formatDate } from '../../format';
 import { num, t } from '../../i18n';
 import { isEnter } from '../../keys';
-import { chevronTransition } from '../../motion';
+import { addressesIn } from '../../markdown/addresses';
+import { chevronTransition, Flip } from '../../motion';
 import { personColor } from '../../people';
+import { onSignOut } from '../../session';
 import { useResetOn } from '../../useReset';
+import { keepCount } from './count';
 
 const POLL_MS = 10000;
+// Comments that were begun: what was typed is still there when the panel is closed, or another note opened, before sending.
+const begun = new Map(); // note id -> text
+onSignOut('comments', () => begun.clear());
+const ids = (list) => list.map((c) => c.id).join();
+
+// A comment is plain text, but the web and mail addresses in it open.
+const withLinks = (text) => {
+  const out = [];
+  let at = 0;
+  for (const { start, end, href } of addressesIn(text)) {
+    out.push(text.slice(at, start), <Link key={start} href={href} color="inherit" {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}>{text.slice(start, end)}</Link>);
+    at = end;
+  }
+  return [...out, text.slice(at)];
+};
 
 const quoteOf = (anchor) => {
   if (!anchor) return null;
@@ -57,7 +76,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   const quote = quoteOf(c.anchor);
   const hasMenu = c.can_edit || c.can_resolve || c.can_delete;
   return (
-    <Box component="li" sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
+    <Box component="li" data-flip={c.id} sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
       <Avatar sx={{ width: 32, height: 32, fontSize: 13, fontWeight: 600, ...(c.mine ? { bgcolor: 'accent.main', color: 'accent.contrastText' } : c.user_id != null ? { bgcolor: colorFor(c.user_id), color: '#fff' } : personColor(c.username, theme.palette.mode)) }}>
         {initials(c.display_name || c.username)}
       </Avatar>
@@ -66,7 +85,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
             {c.mine ? t('You') : name}
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
+          <Typography variant="caption" color="textSecondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
             {timeAgo(c.created_at)}
           </Typography>
           {c.resolved && <Chip size="small" label={t('Resolved')} icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
@@ -87,7 +106,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
               fullWidth
               value={text}
               onChange={(e) => setText(e.target.value)}
-              sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 15 }}
+              sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: '0.9375rem' }}
               inputProps={{ 'aria-label': t('Edit comment'), maxLength: 5000 }}
             />
             <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1, mt: 0.5 }}>
@@ -100,8 +119,8 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
             </Stack>
           </Box>
         ) : (
-          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 15, lineHeight: 1.5 }}>
-            {c.body}
+          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.9375rem', lineHeight: 1.5 }}>
+            {withLinks(c.body)}
           </Typography>
         )}
       </Box>
@@ -138,16 +157,20 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   );
 }
 
-export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, onCount, inline = false }) {
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, inline = false }) {
   const theme = useTheme();
   const online = useOnline();
   const { toast } = useShell();
   const [comments, setComments] = useState(null);
   const [error, setError] = useState('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => begun.get(noteId) || '');
+  useEffect(() => {
+    begun.set(noteId, text);
+  }, [noteId, text]);
   const [quote, setQuote] = useState(null);
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
+  const [deleting, setDeleting] = useState(null); // the comment "Delete this comment?" is about
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -168,16 +191,15 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           const incoming = r.comments || [];
           const full = !since;
           since = r.server_time || null;
-          setComments((list) => {
-            let next = full ? [] : [...(list || [])];
-            for (const c of incoming) {
-              next = next.filter((x) => x.id !== c.id);
-              if (!c.deleted) next.push(c);
-            }
-            next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-            onCount?.(next.length);
-            return next;
-          });
+          if (full || incoming.length)
+            setComments((list) => {
+              let next = full ? [] : [...(list || [])];
+              for (const c of incoming) {
+                next = next.filter((x) => x.id !== c.id);
+                if (!c.deleted) next.push(c);
+              }
+              return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+            });
           setError('');
         })
         .catch((e) => alive && setError(e.status === 409 ? t('Locked notes cannot have comments.') : e.status === 0 ? '' : e.message));
@@ -189,8 +211,17 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       clearInterval(timer);
       window.removeEventListener('online', load);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, noteId]);
+
+  const open_ = (comments || []).filter((c) => !c.resolved);
+  const resolved = (comments || []).filter((c) => c.resolved);
+  const total = comments?.length;
+  useEffect(() => {
+    if (total !== undefined) keepCount(noteId, open_.length, total).catch(() => {});
+  }, [noteId, open_.length, total]);
+
+  // The row a menu belonged to goes, or is drawn anew in the other list: the focus stays among the comments.
+  const keepFocus = () => requestAnimationFrame(() => document.activeElement === document.body && listRef.current?.focus({ preventScroll: true }));
 
   const replace = (c) => setComments((list) => (list || []).map((x) => (x.id === c.id ? c : x)));
   const send = async () => {
@@ -199,12 +230,11 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     setSending(true);
     try {
       const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
-      setComments((list) => {
-        const next = [...(list || []), c];
-        onCount?.(next.length);
-        return next;
-      });
-      setText('');
+      setComments((list) => [...(list || []), c]);
+      // (Only what was sent goes: the next one may have been begun while the server took its time.)
+      const rest = (now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+      setText(rest);
+      begun.set(noteId, rest(begun.get(noteId) || '')); // (the panel may be closed by now)
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
     } catch (e) {
@@ -222,10 +252,11 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       return false;
     }
   };
-  const resolve = async (c, resolved) => {
+  const resolve = async (c, done) => {
     try {
-      replace(await Api.updateComment(noteId, c.id, { resolved }));
-      toast(t(resolved ? 'Comment resolved' : 'Comment reopened'));
+      replace(await Api.updateComment(noteId, c.id, { resolved: done }));
+      keepFocus();
+      toast(t(done ? 'Comment resolved' : 'Comment reopened'));
     } catch (e) {
       toast(e.message);
     }
@@ -233,26 +264,22 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const remove = async (c) => {
     try {
       await Api.deleteComment(noteId, c.id);
-      setComments((list) => {
-        const next = (list || []).filter((x) => x.id !== c.id);
-        onCount?.(next.length);
-        return next;
-      });
+      setComments((list) => (list || []).filter((x) => x.id !== c.id));
+      keepFocus();
       toast(t('Comment deleted'));
     } catch (e) {
       toast(e.message);
     }
   };
 
-  const open_ = (comments || []).filter((c) => !c.resolved);
-  const resolved = (comments || []).filter((c) => c.resolved);
-  const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={remove} />;
+  const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={setDeleting} />;
 
   return (
-    <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={comments?.length ? t('Comments ({n})', { n: num(comments.length) }) : t('Comments')}>
-      <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: 2.5 }}>
+    <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={open_.length ? t('Comments ({n})', { n: num(open_.length) }) : t('Comments')}>
+      <Box ref={listRef} tabIndex={-1} sx={{ flex: 1, overflowY: 'auto', px: 2.5, outline: 'none' }}>
+        <Flip box={listRef} on={`${ids(open_)}|${ids(resolved)}`} />
         {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
-        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="text.secondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
+        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="textSecondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
         {comments && !comments.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', mt: 5, gap: 1 }}>
             <ChatBubbleOutlineRounded sx={{ fontSize: 48, color: 'primary.main' }} />
@@ -279,7 +306,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
         {quote && (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1, pl: 1 }}>
             <FormatQuoteRounded fontSize="small" sx={{ color: 'primary.main' }} />
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
+            <Typography variant="body2" color="textSecondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
               {quote}
             </Typography>
             <IconButton size="small" aria-label={t('Remove quote')} onClick={() => setQuote(null)}>
@@ -304,7 +331,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
               }
             }}
             inputProps={{ 'aria-label': t('Add a comment'), maxLength: 5000, enterKeyHint: 'enter' }}
-            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 16 }}
+            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 'max(16px, 1rem)' }}
           />
           <Tooltip title={t('Send')}>
             <span>
@@ -315,6 +342,14 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           </Tooltip>
         </Stack>
       </Box>
+      <Ask open={!!deleting} title={t('Delete this comment?')} text={t("This can't be undone.")} onClose={() => setDeleting(null)}>
+        <Button color="inherit" onClick={() => setDeleting(null)}>
+          {t('Cancel')}
+        </Button>
+        <Button color="error" onClick={() => (setDeleting(null), remove(deleting))}>
+          {t('Delete')}
+        </Button>
+      </Ask>
     </NotePanel>
   );
 }

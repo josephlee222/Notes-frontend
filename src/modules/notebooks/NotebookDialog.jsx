@@ -1,10 +1,10 @@
 // Publish a label as a public, read-only notebook, or change or unpublish one.
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
-import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import { Api } from '../../api';
+import FullScreenDialog from '../../components/FullScreenDialog';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { useAuth } from '../../AuthContext';
@@ -17,7 +17,6 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const { toast } = useShell();
   const { user } = useAuth();
   const online = useOnline();
-  const full = useMediaQuery('(max-width:599px)');
   const [nb, setNb] = useState(notebook || null);
   const [form, setForm] = useState({ title: '', description: '', slug: '' });
   const [taken, setTaken] = useState([]); // the addresses of this person's notebooks
@@ -117,81 +116,67 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const changed = nb && (body.title !== nb.title || body.description !== (nb.description || '') || (body.slug && body.slug !== nb.slug));
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={full}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <PublicOutlined sx={{ color: 'primary.main' }} />
-        {t(nb ? 'Public notebook' : 'Publish as a notebook')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
-          <Typography variant="body2" color="text.secondary">
-            {nb
-              ? t('Anyone with the link can read the notes labelled "{label}". Archived, locked and trashed notes stay private.', { label: shownLabel })
-              : t('Publish the notes labelled "{label}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.', { label: shownLabel })}
-          </Typography>
-          {!online && <Alert severity="info">{t('Connect to the internet to publish or change notebooks.')}</Alert>}
-          {error && <Alert severity="error">{error}</Alert>}
-          {nb && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.5, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
-              <Typography variant="body2" noWrap title={liveUrl} sx={{ flex: 1, minWidth: 0, fontWeight: 500 }}>
-                {liveUrl.replace(/^https?:\/\//, '')}
-              </Typography>
-              <Tooltip title={t('Copy link')}>
-                <IconButton color="inherit" aria-label={t('Copy link')} onClick={copy}>
-                  <ContentCopyRounded />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('Open')}>
-                <IconButton color="inherit" aria-label={t('Open notebook')} href={liveUrl} target="_blank" rel="noopener">
-                  <OpenInNewRounded />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          )}
-          <TextField label={t('Title')} value={form.title} onChange={set('title')} disabled={loading} slotProps={{ htmlInput: { maxLength: 120 } }} />
-          <TextField label={t('Description (optional)')} value={form.description} onChange={set('description')} multiline minRows={2} disabled={loading} slotProps={{ htmlInput: { maxLength: 500 } }} />
-          <TextField
-            label={t('Web address')}
-            value={form.slug}
-            onChange={(e) => setAddress(e.target.value, isComposing(e))}
-            onCompositionEnd={(e) => setAddress(e.target.value)}
-            placeholder={address}
-            disabled={loading}
-            helperText={
-              <>
-                <Box component="span" sx={{ display: 'block', overflowWrap: 'anywhere', color: 'text.primary' }}>
-                  {shownBase}
-                  <b>{address}</b>
-                </Box>
-                {t(nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes')}
-              </>
-            }
-            slotProps={{ htmlInput: { maxLength: ADDRESS_MAX, autoCapitalize: 'none', spellCheck: false } }}
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-        {nb && (
-          <Button color="error" onClick={unpublish} disabled={busy || !online} sx={{ mr: 'auto' }}>
+    <FullScreenDialog
+      open={open}
+      onClose={onClose}
+      title={t(nb ? 'Public notebook' : 'Publish as a notebook')}
+      action={nb ? changed && { label: t('Save'), onClick: save, disabled: busy || !online } : { label: t('Publish'), onClick: publish, disabled: busy || !online || loading }}
+      others={
+        nb && (
+          <Button color="error" onClick={unpublish} disabled={busy || !online}>
             {t('Unpublish')}
           </Button>
+        )
+      }
+      // With unsaved edits the choice is Cancel or Save; once saved, it's Done.
+      closeText={t(nb && !changed ? 'Done' : 'Cancel')}
+    >
+      <Stack spacing={2} sx={{ pt: 0.5 }}>
+        <Typography variant="body2" color="textSecondary">
+          {nb
+            ? t('Anyone with the link can read the notes labelled "{label}". Archived, locked and trashed notes stay private.', { label: shownLabel })
+            : t('Publish the notes labelled "{label}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.', { label: shownLabel })}
+        </Typography>
+        {!online && <Alert severity="info">{t('Connect to the internet to publish or change notebooks.')}</Alert>}
+        {error && <Alert severity="error">{error}</Alert>}
+        {nb && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.5, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
+            <Typography variant="body2" noWrap title={liveUrl} sx={{ flex: 1, minWidth: 0, fontWeight: 500 }}>
+              {liveUrl.replace(/^https?:\/\//, '')}
+            </Typography>
+            <Tooltip title={t('Copy link')}>
+              <IconButton color="inherit" aria-label={t('Copy link')} onClick={copy}>
+                <ContentCopyRounded />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title={t('Open')}>
+              <IconButton color="inherit" aria-label={t('Open notebook')} href={liveUrl} target="_blank" rel="noopener">
+                <OpenInNewRounded />
+              </IconButton>
+            </Tooltip>
+          </Box>
         )}
-        <Button color="inherit" onClick={onClose}>
-          {/* With unsaved edits the choice is Cancel or Save; once saved, it's Done. */}
-          {t(nb && !changed ? 'Done' : 'Cancel')}
-        </Button>
-        {nb ? (
-          changed && (
-            <Button variant="contained" onClick={save} disabled={busy || !online}>
-              {t('Save')}
-            </Button>
-          )
-        ) : (
-          <Button variant="contained" onClick={publish} disabled={busy || !online || loading}>
-            {t('Publish')}
-          </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+        <TextField label={t('Title')} value={form.title} onChange={set('title')} disabled={loading} slotProps={{ htmlInput: { maxLength: 120 } }} />
+        <TextField label={t('Description (optional)')} value={form.description} onChange={set('description')} multiline minRows={2} disabled={loading} slotProps={{ htmlInput: { maxLength: 500 } }} />
+        <TextField
+          label={t('Web address')}
+          value={form.slug}
+          onChange={(e) => setAddress(e.target.value, isComposing(e))}
+          onCompositionEnd={(e) => setAddress(e.target.value)}
+          placeholder={address}
+          disabled={loading}
+          helperText={
+            <>
+              <Box component="span" sx={{ display: 'block', overflowWrap: 'anywhere', color: 'text.primary' }}>
+                {shownBase}
+                <b>{address}</b>
+              </Box>
+              {t(nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes')}
+            </>
+          }
+          slotProps={{ htmlInput: { maxLength: ADDRESS_MAX, autoCapitalize: 'none', spellCheck: false } }}
+        />
+      </Stack>
+    </FullScreenDialog>
   );
 }

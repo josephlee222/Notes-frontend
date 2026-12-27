@@ -4,11 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import Marketplace from './Marketplace';
 import { useModule } from '../useModules';
 import Markdown from '../../components/Markdown';
-import { Box, Button, Card, CardActionArea, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Fab, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Card, CardActionArea, CardActions, CardContent, Fab, Stack, Typography } from '@mui/material';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
-import { Api } from '../../api';
-import { useShell } from '../../components/shell';
-import { CATEGORIES } from '../../templateCategories';
 import { useTheme } from '@mui/material/styles';
 import Add from '@mui/icons-material/Add';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
@@ -18,8 +15,11 @@ import { useNotes } from '../../hooks';
 import { createNote, noteColor } from '../../notes';
 import { noteVtProps, useMotionNav } from '../../motion';
 import Page from '../../components/Page';
-import { categoryName } from './categories';
+import EmptyState from '../../components/EmptyState';
+import { lazyDialog } from '../../lazyDialog';
 import { t } from '../../i18n';
+
+const PublishTemplate = lazyDialog(() => import('../../components/PublishTemplate'));
 
 export default function Templates() {
   const templates = useNotes({ templates: true });
@@ -28,19 +28,8 @@ export default function Templates() {
   const market = useModule('marketplace');
   const tab = market && params.get('tab') === 'browse' ? 'browse' : 'mine';
   const theme = useTheme();
-  const { toast } = useShell();
-  const [pub, setPub] = useState(null);
-  const [form, setForm] = useState({ title: '', description: '', category: 'other' });
-  const publish = async () => {
-    try {
-      // Without its labels: the dialog doesn't show them, and how people sort their notes is private.
-      await Api.publish({ ...form, content: pub.content, color: pub.color || null });
-      toast(t('Published to the marketplace'));
-      setPub(null);
-    } catch (e) {
-      toast(e.status === 0 ? t('Publishing needs an internet connection') : e.message);
-    }
-  };
+  // The template that is being published: { open, tpl, n }, a new window each time.
+  const [pub, setPub] = useState({ open: false, tpl: null, n: 0 });
   const motionNav = useMotionNav();
   const open = (n) => motionNav.openNote(n);
   return (
@@ -62,15 +51,11 @@ export default function Templates() {
       ) : (
       <>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 760, mx: 'auto' }}>
-        <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ px: 1, py: 1 }}>
           {t('Templates are starting points for new notes. Start a new note and pick one under the title.')}
         </Typography>
         {templates?.length === 0 && (
-          <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
-            <DashboardCustomizeOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography>{t('No templates of your own yet')}</Typography>
-            <Typography variant="body2">{t('Create one here, or use "Save as template" in a note\'s menu.')}</Typography>
-          </Stack>
+          <EmptyState icon={DashboardCustomizeOutlined} good title={t('No templates of your own yet')} text={t('Create one here, or use "Save as template" in a note\'s menu.')} sx={{ mt: 8 }} />
         )}
         <Stack spacing={1.5}>
           {(templates || [])
@@ -88,7 +73,8 @@ export default function Templates() {
                     </Typography>
                     <Box
                       aria-hidden
-                      sx={{ maxHeight: 110, overflow: 'hidden', fontSize: 13, color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
+                      // (ml and pl: a tick box stands a little to the left of the text, and would be cut off)
+                      sx={{ ml: -0.5, pl: 0.5, maxHeight: '6.875rem', overflow: 'hidden', fontSize: '0.8125rem', color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
                     >
                       <Markdown imageWidth={320} linkImages={false}>{tpl.content || ''}</Markdown>
                     </Box>
@@ -99,10 +85,7 @@ export default function Templates() {
                     size="small"
                     color="inherit"
                     startIcon={<StorefrontOutlined />}
-                    onClick={() => {
-                      setForm({ title: tpl.title || '', description: '', category: 'other' });
-                      setPub(tpl);
-                    }}
+                    onClick={() => setPub((p) => ({ open: true, tpl, n: p.n + 1 }))}
                   >
                     {t('Publish')}
                   </Button>
@@ -111,45 +94,20 @@ export default function Templates() {
             ))}
         </Stack>
       </Box>
-      <Dialog open={!!pub} onClose={() => setPub(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Publish to the marketplace')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              {t('Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.')}
-            </Typography>
-            <TextField label={t('Title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-            <TextField label={t('Description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
-            <TextField select label={t('Category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-              {CATEGORIES.map((c) => (
-                <MenuItem key={c} value={c} sx={{ textTransform: 'capitalize' }}>
-                  {categoryName(c)}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setPub(null)}>
-            {t('Cancel')}
-          </Button>
-          <Button variant="contained" disabled={!form.title.trim()} onClick={publish}>
-            {t('Publish')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {pub.tpl && <PublishTemplate key={pub.n} template={pub.tpl} open={pub.open} onClose={() => setPub((p) => ({ ...p, open: false }))} />}
       <Portal>
+      {/* With its words: on computers the rail has a + too, for a new note. */}
       <Fab
+        variant="extended"
         color="primary"
-        aria-label={t('New template')}
         onClick={async (e) => {
           const from = e.currentTarget;
           const n = await createNote({ is_template: true });
           motionNav.openNote(n, { from, state: { isNew: true } });
         }}
-        sx={{ position: 'fixed', right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))', width: 64, height: 64 }}
+        sx={{ position: 'fixed', right: 'calc(20px + var(--edge-r))', bottom: 'calc(20px + env(safe-area-inset-bottom))' }}
       >
-        <Add fontSize="large" />
+        <Add sx={{ mr: 1 }} /> {t('New template')}
       </Fab>
       </Portal>
       </>

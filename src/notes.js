@@ -1,7 +1,7 @@
 import * as db from './db';
 import { emitNotesChanged, newNote, scheduleSync } from './sync';
 import { byEdited, carry, edit, labelKey } from './noteFields';
-import { locale } from './i18n';
+import { compareText } from './i18n';
 
 export { labelKey };
 
@@ -119,12 +119,10 @@ const LISTS = {
     visible(all)
       .filter((n) => n.deleted && owns(n))
       .sort((a, b) => (b.deleted_at || b.updated_at).localeCompare(a.deleted_at || a.updated_at)),
-  templates: (all) => {
-    const lang = locale();
-    return visible(all)
+  templates: (all) =>
+    visible(all)
       .filter((n) => !n.deleted && n.is_template)
-      .sort((a, b) => (a.title || '').localeCompare(b.title || '', lang));
-  },
+      .sort((a, b) => compareText(a.title, b.title)),
 };
 
 export const listNotes = () => db.derived('notes', LISTS.notes);

@@ -21,6 +21,7 @@ import { api } from './api';
 import { b64, unb64 } from './base64';
 import { changeEnd, lineEdits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
+import { liveUnsent, sessions } from './liveSessions';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
 const REMOTE = 'remote'; // changes that came from the server
@@ -30,16 +31,28 @@ const SEND_MAX = 200000; // bytes of updates in one exchange; the rest goes in t
 const WORD_WAIT = 50; // how soon to look again if the keyboard has finished its word
 const GIVE_UP_AFTER = 5; // errors in a row on the server or here, as opposed to no connection
 const REFUSED = [400, 403, 404, 409, 413];
-const sessions = new Map(); // note id -> open LiveSession
 
-// True while a live session that has joined holds this note's text: its edits reach the server as live
-// updates (queued while offline), so normal sync leaves title/content out of its PUT. Before the session
-// joins, or after it ends, sync sends the text with its base so the server merges it.
-export const liveCovers = (id) => !!sessions.get(id)?.joined;
-/** True while such a session has edits the server hasn't answered yet. */
-export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
+/** Sends what was typed in a note's live session at once. Resolves when the server has it, or after `max` ms. */
+export async function sendLive(id, max) {
+  const until = Date.now() + max;
+  if (liveUnsent(id)) sessions.get(id).kick(0);
+  while (liveUnsent(id) && !sessions.get(id).failures && Date.now() < until) await new Promise((r) => setTimeout(r, 15));
+}
 
 const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
+
+// Text goes right behind the letter before it. Yjs by itself puts it behind deleted text that comes next, too: when someone
+// takes back what they wrote at the end of a line, and brings it back while another person writes on there, it would come
+// up in the middle of that person's word.
+function insert(tr, type, at, text) {
+  const { item: id } = Y.createRelativePositionFromTypeIndex(type, at, -1);
+  const { doc } = tr;
+  const before = id && Y.getItem(doc.store, id);
+  if (!before?.right?.deleted || before.id.clock + before.length - 1 !== id.clock) return type.insert(at, text);
+  const next = before.right;
+  new Y.Item(Y.createID(doc.clientID, Y.getState(doc.store, doc.clientID)), before, before.lastId, next, next.id, type, null, new Y.ContentString(text)).integrate(tr, 0);
+  type._searchMarker = []; // where its letters are is worked out anew, as after a change by others
+}
 
 /**
  * One open note's live session. It keeps the shared document twice:
@@ -174,7 +187,7 @@ export class LiveSession {
         for (let at = 0, to; at < added.length; at = to) {
           to = at + LONG;
           if (/[\ud800-\udbff]/.test(added[to - 1] || '')) to--; // not between the halves of an emoji
-          this.doc.transact(() => type.insert(start + at, added.slice(at, to)), origin);
+          this.doc.transact((tr) => insert(tr, type, start + at, added.slice(at, to)), origin);
         }
       }
     }

@@ -22,7 +22,7 @@ const TYPING = 200;
 
 // How tall a block was the last time it was drawn, so the note doesn't move when it is drawn again.
 const heights = new Map();
-const heightKey = ({ id, info, slot }, code) => `${id}@${info.version}:${slot.language}:${window.innerWidth}:${code}`;
+const heightKey = ({ info, slot }, code) => `${info.base}:${slot.language}:${window.innerWidth}:${code}`;
 function remember(key, height) {
   heights.delete(key);
   heights.set(key, height);
@@ -149,7 +149,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
               ...(drawn ? { position: 'relative', ...(open ? { boxSizing: 'content-box', borderTop: 1, borderColor: 'divider' } : {}) } : { position: 'absolute', insetInline: 0, top: 0, pointerEvents: 'none' }),
             }}
           >
-            <BlockFrame key={`${info.version}:${round}`} renderer={renderer} code={text} onHeight={onHeight} onPhase={onPhase} onChange={onChange} />
+            <BlockFrame key={`${info.base}:${round}`} renderer={renderer} code={text} onHeight={onHeight} onPhase={onPhase} onChange={onChange} />
           </Box>
         )}
       </Morph>
@@ -224,7 +224,7 @@ function takes(change, { code, was }) {
 function Note({ text, action, onAction }) {
   return (
     <Box contentEditable={false} data-own-events="" sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, py: 0.5, borderTop: 1, borderColor: 'divider', userSelect: 'none' }}>
-      <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>
         {text}
       </Typography>
       <Button size="small" onClick={onAction} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, textTransform: 'none', borderRadius: '99px' }}>

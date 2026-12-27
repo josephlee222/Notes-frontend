@@ -4,6 +4,7 @@ import {
   Badge,
   Box,
   Button,
+  ButtonBase,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -44,7 +45,7 @@ import { changeNote, noteNow } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote } from '../notes';
-import { MountOnOpen, noteVtProps, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { MountOnOpen, noteVtProps, SPLIT_QUERY, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
@@ -62,9 +63,10 @@ import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog } from '../components/MediaDialogs';
+import { finder } from '../fold';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
-import { isComposing, isEnter, isEscape } from '../keys';
+import { isComposing, isEnter, isEscape, letterOf } from '../keys';
 import { MOD } from '../shortcuts';
 import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
@@ -78,6 +80,7 @@ import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useContentModules } from '../modules/content';
 import { useNotes, useOnline, useUnreachable } from '../hooks';
+import { afterModals } from '../backstack';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
@@ -97,7 +100,6 @@ import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
 import UploadProgress from '../uploads/UploadProgress';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
-import InsertSheet from '../components/InsertSheet';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
@@ -107,10 +109,11 @@ import { useShowText } from './note/useShowText';
 import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
-import { keepKeys } from './note/keepKeys';
+import { keepKeys, keepKeysFor, keysFor } from './note/keepKeys';
 import { endSpacesLeftOut, withEndSpaces } from './note/endSpaces';
 import { useSourceEdit } from './note/sourceEdit';
 import { takesFiles } from '../editor/clipboard/takesFiles';
+import { linkAt, picksOnEnter, withLink } from '../editor/linkPicker';
 import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
@@ -118,12 +121,16 @@ import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
 import { lazyPart } from '../lazyPart';
 import ErrorBoundary, { DialogBoundary, Trouble } from '../components/ErrorBoundary';
+import { atEnd } from '../components/edges';
 
 // The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
 const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
 // Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
 const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
+// The + button's menu, fetched ahead so that it opens at once.
+const InsertSheet = lazyDialog(() => import('../components/InsertSheet'));
+InsertSheet.preload().catch(() => {});
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
 // chosen in Settings it starts loading as soon as this page does. (Once it is there it is drawn at once: a checklist can go
@@ -133,6 +140,7 @@ if (getPref('editor') === 'rich') WysiwygEditor.preload().catch(() => {});
 // So is the checklist editor. It is fetched at once: pressing Checklist while writing draws it within that tap, which is what
 // keeps a phone's keyboard open.
 const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
+const TrashedNote = lazyPart(() => import('./notes/TrashedNote'));
 ChecklistEditor.preload().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
@@ -143,7 +151,8 @@ const besideNote = { panel: null };
 const keep = (ref, sel) => {
   ref.current = sel;
 };
-const WIKI_BEFORE = /\[\[([^\]\n|]{0,40})$/;
+// The title, and what shows other people's carets over it.
+const TITLE_SX = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' };
 const LINE_BLOCKS = { '## ': ['heading', 2], '- ': ['bulletList'], '- [ ] ': ['taskList'], '1. ': ['orderedList'], '> ': ['blockquote'] };
 
 // Lower-case text per note object (notes are replaced, never edited in place), for backlink search.
@@ -153,6 +162,9 @@ const lowerContent = (n) => {
   if (c === undefined) lowered.set(n, (c = n.content.toLowerCase()));
   return c;
 };
+
+// Any comments, also resolved ones. (A copy of a note from before comment_total has only the other number.)
+const hasComments = (n) => (n.comment_total ?? n.comment_count) > 0;
 
 // What locking a shared note takes away: { names, count, link }, as toggleLock finds them.
 function lockEnds({ names, count, link }) {
@@ -170,7 +182,7 @@ export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  const { toast, makeFile } = useShell();
+  const { toast, makeFile, trouble: syncTrouble } = useShell();
   const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
@@ -184,6 +196,7 @@ export default function Editor() {
     if (!open) return;
     const el = textRef.current;
     const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
+    if (caret) keepKeysFor(copy);
     go({ replace: true, state: { caret } });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
@@ -221,8 +234,9 @@ export default function Editor() {
   // the text. Going over to the checklist then would take the text from under the caret; it opens as one the next time.
   const [textMode, setTextMode] = useState(false);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
-  // in a copy (onCopy).
-  const carry = useRef(loc.state?.caret || null);
+  // in a copy (onCopy), and what was typed while a new note opened.
+  const [keysWait] = useState(() => !!keysFor(id));
+  const carry = useRef(loc.state?.caret || (keysWait && [0, 0]));
   const typedAhead = useRef(null); // see keepKeys
   // Someone else put a line or a picture in the checklist being written in: the text goes on where the caret was.
   const onListGone = useCallback(
@@ -245,10 +259,15 @@ export default function Editor() {
     change({ content: text });
     return [at, at];
   };
+  // Where the caret went without the page and the focus going there, as it wasn't on the screen before either: the end of a long
+  // note that is only read, say.
+  const unseen = useRef(null);
   const switchSource = () => {
     const el = textRef.current;
     const inField = el && (el === document.activeElement || !selRef.current);
-    carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    const seen = richEd()?.inSight();
+    const sel = (carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current);
+    unseen.current = (seen ?? `${sel}` !== `${unseen.current}`) ? null : sel;
     doc.catchUp();
     setSuggest(null);
     setTrouble(null);
@@ -292,7 +311,7 @@ export default function Editor() {
   const others = useNotes();
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
-  const sideComments = useMediaQuery('(min-width:840px)');
+  const sideComments = useMediaQuery(SPLIT_QUERY);
   const besides = sideComments && dialog === 'module' ? modulePanel : null;
   useEffect(() => {
     besideNote.panel = besides;
@@ -319,7 +338,8 @@ export default function Editor() {
   const contained = useContained();
   const motionNav = useMotionNav();
   // Back to the list: the editor shrinks into the note's card (phones) or the pane slides away.
-  const closeNote = () => motionNav.closeNote(id, location.search);
+  // (With a menu or window still on its way out, going back would only be taken for closing that one.)
+  const closeNote = () => afterModals(() => motionNav.closeNote(id, location.search));
   // The body's entry animation plays when it swaps (rich text <-> Markdown source), not while
   // the whole page is arriving in a transition.
   const firstEnter = useEnterClass(true);
@@ -328,9 +348,9 @@ export default function Editor() {
   const enter = (cls) => (swap.on || firstEnter ? cls : undefined);
   // Wide editors (about 900px of their own, beside the list when in a pane) get more tools in the bar.
   const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
-  const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
+  const [suggest, setSuggest] = useState(null); // { query, wide, rich } while typing [[... (editor/linkPicker.js)
   const [tableEdit, setTableEdit] = useState(null);
-  const [insertOpen, setInsertOpen] = useState(false);
+  const [inserting, setInserting] = useState(null); // { open, el, from }: see InsertSheet
   // Focus the checklist when it appears because of the Checklist button (not when a note opens): true, or where in the
   // text ({ start, end }).
   const [clFocus, setClFocus] = useState(false);
@@ -346,15 +366,17 @@ export default function Editor() {
     const sel = carry.current;
     if (!sel) return;
     const goOn = (put) => {
-      const typed = typedAhead.current?.();
+      const typed = (typedAhead.current || keysFor(id))?.();
       typedAhead.current = null;
+      keepKeysFor(null, null);
       if (typed) put(typed);
     };
     if (rich) {
       if (!richEditor) return;
       carry.current = null;
       const r = richRef.current;
-      r?.select(sel[0], sel[1]);
+      const seen = sel !== unseen.current;
+      r?.select(sel[0], sel[1], { focus: seen, scroll: seen });
       const space = !typedAhead.current && sel[0] === sel[1] && r && endSpacesLeftOut(latest.current.content, sel[0], r.textBefore());
       if (space) r.putSpaces(space);
       goOn((typed) => r?.insertText(typed));
@@ -364,8 +386,8 @@ export default function Editor() {
     requestAnimationFrame(() => {
       const el = textRef.current;
       if (!el) return;
-      el.focus();
       el.setSelectionRange(sel[0], sel[1]);
+      if (sel !== unseen.current) el.focus(); // (after that: the browser brings the caret into view as it is then)
       keep(selRef, sel);
       goOn(source.insert);
     });
@@ -453,14 +475,14 @@ export default function Editor() {
     if (!note.locked) {
       // Locking ends sharing (the server removes everyone and the link), so say who loses access first.
       const sharing = !!note.share_id || note.collaborator_count > 0;
-      if (!confirmedLock && (sharing || note.comment_count > 0)) {
+      if (!confirmedLock && (sharing || hasComments(note))) {
         let names = [];
         try {
           if (sharing) names = ((await Api.collaborators(id)).collaborators || []).map((c) => c.display_name || c.username);
         } catch {
           /* offline: warn without names */
         }
-        setLockWarning({ open: true, sharing, names, link: !!note.share_id, count: note.collaborator_count || names.length, comments: note.comment_count > 0 });
+        setLockWarning({ open: true, sharing, names, link: !!note.share_id, count: note.collaborator_count || names.length, comments: hasComments(note) });
         return;
       }
       // The sharing warning comes first, so nobody sets up a PIN for a lock they then cancel.
@@ -562,16 +584,12 @@ export default function Editor() {
       return (t && (c.includes(`[[${t}]]`) || c.includes(`[[${t}|`))) || c.includes(`[[${id}`);
     });
   }, [others, encrypted, title, id, settled]);
-  const updateSuggest = (value, caret) => {
-    const before = value.slice(0, caret);
-    const m = /\[\[([^\]\n|]{0,40})$/.exec(before);
-    setSuggest(m ? { query: m[1], start: caret - m[1].length } : null);
-  };
+  const updateSuggest = (value, caret) => setSuggest(linkAt(value.slice(0, caret)));
   // In the rich editor the picker follows the text before the caret on its line.
   const updateSuggestRich = () => {
     const rd = richEd();
-    const m = rd ? WIKI_BEFORE.exec(rd.textBefore()) : null;
-    setSuggest((prev) => (m ? (prev?.rich && prev.query === m[1] ? prev : { query: m[1], rich: true }) : null));
+    const link = rd ? linkAt(rd.textBefore()) : null;
+    setSuggest((prev) => link && (prev?.rich && prev.query === link.query && prev.wide === link.wide ? prev : { ...link, rich: true }));
   };
   const pickSuggestion = (t) => {
     const rd = richEd();
@@ -582,24 +600,22 @@ export default function Editor() {
     }
     const c = latest.current.content;
     const caret = textRef.current?.selectionStart ?? c.length;
-    const pos = suggest.start + t.length + 2;
-    source.setText(c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, ''), [pos, pos]);
+    const [text, pos] = withLink(c, caret, suggest, t);
+    source.setText(text, [pos, pos]);
     setSuggest(null);
   };
-  const suggestions = suggest
-    ? (others || [])
-        .filter((n) => n.id !== id && !isLocked(n) && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
-        .slice(0, 8)
-    : [];
+  const finds = suggest && finder(suggest.query);
+  const suggestions = suggest ? (others || []).filter((n) => n.id !== id && !isLocked(n) && n.title && finds(n.title)).slice(0, 8) : [];
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
   const onSuggestKey = (e) => {
     if (!suggest || isComposing(e)) return false;
-    if (suggestions.length && (isEnter(e) || e.key === 'Tab')) {
+    if (suggestions.length && picksOnEnter(suggest) && (isEnter(e) || e.key === 'Tab')) {
       e.preventDefault();
       pickSuggestion(suggestions[0].title);
       return true;
     }
     if (isEscape(e)) {
+      e.stopPropagation(); // only the list: the note would take it as leaving the text
       setSuggest(null);
       return true;
     }
@@ -698,21 +714,24 @@ export default function Editor() {
   };
   // The keys for that in the title and the rich text (the other editors see to their own). True when it was dealt with.
   const liveUndoKey = (e) => {
-    const k = e.key.toLowerCase();
+    const k = letterOf(e);
     return (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'z' || k === 'y') && !isComposing(e) && !!liveRef.current?.undo(e.shiftKey || k === 'y');
   };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
-    if (isEscape(e) && !dialog && !menuEl && !suggest) {
+    const k = letterOf(e);
+    const beside = sideComments && (dialog === 'comments' || dialog === 'module'); // they stay open while people write
+    if (isEscape(e) && (!dialog || beside) && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
+      if (document.querySelector('#list-pane [data-selecting]')) return; // it ends the selection in the list beside it
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
-        ae.blur(); // first Esc leaves the text field, the next one closes the note
+        ae.blur(); // first Esc leaves the text field, the next one closes the panel beside the note, or the note
         return;
       }
       e.preventDefault();
+      if (beside && document.querySelector('#beside-note')) return setDialog(null); // (a locked note doesn't show a module's panel)
       flush().then(closeNote);
     } else if (mod && !e.shiftKey && k === 's') {
       e.preventDefault();
@@ -791,6 +810,7 @@ export default function Editor() {
   }, [flash]);
 
   const doDelete = async () => {
+    setConfirmDelete(false); // (first: a note is left once no window is open)
     doc.discard();
     await deleteNote(id);
     toast(t('Moved to trash'), { label: t('Undo'), onClick: () => restoreNote(id) });
@@ -798,35 +818,35 @@ export default function Editor() {
   };
 
   useTransitionHold(!note && !missing);
+  if (missing === 'trash')
+    return (
+      <Page header={<TopBar heading={t('Note in trash')} back onBack={closeNote} />}>
+        <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 2 }}>
+          <Suspense fallback={null}>
+            <TrashedNote id={id} onRestore={() => restoreNote(id)} />
+          </Suspense>
+        </Box>
+      </Page>
+    );
   if (missing) {
     const [head, body] = {
       offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
-      trash: () => [t('This note is in Trash'), t('Restore it to read or edit it.')],
       theirs: () => [t('The owner moved this note to Trash'), t('It comes back here if they restore it.')],
       gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
     }[missing]();
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar heading={head} back onBack={closeNote} />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
           <Typography variant="h6">{head}</Typography>
           <Typography variant="body2">{body}</Typography>
-          <Stack direction="row" spacing={1}>
-            <Button color={missing === 'trash' ? 'inherit' : 'primary'} onClick={() => nav('/', { replace: true })}>
-              {t('Go to notes')}
-            </Button>
-            {missing === 'trash' && (
-              <Button variant="contained" onClick={() => restoreNote(id)}>
-                {t('Restore')}
-              </Button>
-            )}
-          </Stack>
+          <Button onClick={() => nav('/', { replace: true })}>{t('Go to notes')}</Button>
         </Stack>
       </Page>
     );
   }
   if (!note)
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar back onBack={closeNote} />}>
         <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, pt: 3 }}>
           <Skeleton variant="text" sx={{ fontSize: 32, width: '60%' }} />
           {[90, 75, 85, 40].map((w, i) => (
@@ -840,7 +860,7 @@ export default function Editor() {
     // Locked on another device with a PIN that was changed or removed since.
     const old = doc.noKey ? unlocked : !hasPin(user) && hasOldPin(user);
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar heading={t('Locked note')} back onBack={closeNote}>{syncTrouble}</TopBar>}>
         {unlocked && !old ? (
           // (Opening it takes a moment: a spinner would only flash.)
           <Box sx={{ p: 4, textAlign: 'center', '@keyframes lockWait': { from: { opacity: 0 } }, animation: 'lockWait 200ms linear 400ms backwards' }}>
@@ -855,10 +875,10 @@ export default function Editor() {
 
   const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
-  const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
+  const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || hasComments(note));
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
   // The windows for recordings and drawings are fetched while the insert sheet is open, so they come up at once.
-  if (insertOpen && contentOn.media) loadMakeFile().catch(() => {});
+  if (inserting?.open && contentOn.media) loadMakeFile().catch(() => {});
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -946,9 +966,10 @@ export default function Editor() {
       {t('Edit Markdown source')}
     </Button>
   );
+  const stopInserting = () => setInserting((i) => i && { ...i, open: false });
   const closeDialogs = () => {
     setDialog(null);
-    setInsertOpen(false);
+    stopInserting();
     setTableEdit(null);
     setLinkEdit(null);
     setModuleAction(null);
@@ -956,7 +977,7 @@ export default function Editor() {
     setConfirmDelete(false);
   };
   // Until an editor's code arrives (a moment, the first time), the note shows formatted.
-  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>;
+  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false} onWikiLink={openWiki}>{content}</Markdown> : null}</Box>;
   const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
     { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
@@ -969,11 +990,11 @@ export default function Editor() {
       : []),
     { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
     { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink },
-    { id: 'note-link', label: t('Link to note'), icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
+    { id: 'note-link', label: t('Link to note'), keys: `${MOD}+Shift+K`, icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
     { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), ...notInTable },
     { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), ...notInTable },
-    { id: 'strike', label: t('Strikethrough'), icon: <StrikethroughS />, run: strike },
-    { id: 'code', label: t('Code'), icon: <Code />, run: code },
+    { id: 'strike', label: t('Strikethrough'), keys: rich && `${MOD}+Shift+S`, icon: <StrikethroughS />, run: strike },
+    { id: 'code', label: t('Code'), keys: 'Ctrl+`', icon: <Code />, run: code },
     ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock'), ...notInTable }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
@@ -1001,14 +1022,12 @@ export default function Editor() {
     >
       <Page
         header={
-          <TopBar title="" back onBack={closeNote} bg={tint || "background.paper"}>
+          <TopBar heading={isLocked(note) ? t('Locked note') : title || t('Untitled')} back onBack={closeNote} bg={tint || "background.paper"}>
             {(!online || unreachable) && (
               <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
-                <Box
-                  role="status"
-                  tabIndex={0}
+                <ButtonBase
                   onClick={() => (online ? sync() : toast(t("You're offline. Changes are saved on this device and will sync later.")))}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, whiteSpace: 'nowrap', bgcolor: alpha(theme.palette.text.primary, 0.06), '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
                   <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
@@ -1017,7 +1036,7 @@ export default function Editor() {
                   <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
                     {t('Saved on this device')}
                   </Box>
-                </Box>
+                </ButtonBase>
               </Tooltip>
             )}
             {editors.length > 0 && (
@@ -1094,7 +1113,8 @@ export default function Editor() {
               onTextMode={leaveChecklist}
               history={steps || history}
               onHistory={takeBack}
-              onInsert={() => setInsertOpen(true)}
+              inserting={!!inserting?.open}
+              onInsert={(e) => setInserting({ open: true, el: e.currentTarget, from: document.activeElement })}
               suggest={suggest}
               suggestions={suggestions}
               onPick={pickSuggestion}
@@ -1103,7 +1123,7 @@ export default function Editor() {
           )
         }
       >
-        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
           {/* Grouped: organise, share, custom modules, history and lock, archive and trash. */}
           {[
             [
@@ -1157,7 +1177,7 @@ export default function Editor() {
               <ListItemIcon>{icon}</ListItemIcon>
               {label}
               {module && !online && (
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', pl: 2 }}>
+                <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', pl: 2 }}>
                   {t('Needs internet')}
                 </Typography>
               )}
@@ -1226,7 +1246,7 @@ export default function Editor() {
             >
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
-                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
+                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={TITLE_SX} />
               ))}
               <InputBase
                 inputRef={titleRef}
@@ -1241,7 +1261,7 @@ export default function Editor() {
                     startWriting();
                   }
                 }}
-                sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
+                sx={{ ...TITLE_SX, p: 0, '& textarea': GROW_SX }}
                 onPaste={pasteTitle}
                 readOnly={readOnly}
                 inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1, maxLength: TITLE_MAX }}
@@ -1284,7 +1304,7 @@ export default function Editor() {
                     }}
                     placeholder={readOnly ? '' : t('Start writing…')}
                     readOnly={readOnly}
-                    autoFocus={!!loc.state?.isNew}
+                    autoFocus={!!loc.state?.isNew && !keysWait}
                     context={richContext}
                     cursors={contentCursors}
                     flash={flash}
@@ -1310,7 +1330,9 @@ export default function Editor() {
                 }}
                 onKeyDown={(e) => onSuggestKey(e) || source.onKeyDown(e)}
                 onSelect={(e) => {
-                  keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
+                  const { value, selectionStart: from, selectionEnd: to } = e.target;
+                  keep(selRef, [from, to]);
+                  updateSuggest(from === to ? value : '', from); // (it is for the link the caret is in)
                 }}
                 onPaste={(e) => {
                   if (takesFiles(e.clipboardData)) {
@@ -1327,7 +1349,7 @@ export default function Editor() {
                 minRows={12}
                 cursors={contentCursors}
                 flash={flash}
-                autoFocus={!!loc.state?.isNew}
+                autoFocus={!!loc.state?.isNew && !keysWait}
                 inputProps={{ 'aria-label': t('Note content'), spellCheck: true }}
               />
               )}
@@ -1337,7 +1359,7 @@ export default function Editor() {
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-              <Typography variant="overline" color="text.secondary">
+              <Typography variant="overline" color="textSecondary">
                 {t('Linked from')}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
@@ -1360,7 +1382,7 @@ export default function Editor() {
       </Page>
 
       <DialogBoundary onClose={closeDialogs}>
-      <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
+      <InsertSheet open={!!inserting?.open} onClose={stopInserting} at={inserting} items={insertItems} />
       <LinkDialog
         open={!!linkEdit}
         initial={linkEdit}
@@ -1457,7 +1479,6 @@ export default function Editor() {
         onClose={() => setDialog(null)}
         noteId={id}
         quote={commentQuote}
-        onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
       />
       </MountOnOpen>
       <ModulePanel open={dialog === 'module' && !sideComments && !note.locked} item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />
@@ -1483,7 +1504,7 @@ export default function Editor() {
       <Dialog open={!!lockWarning?.open} onClose={closeLockWarning} maxWidth="xs">
         <DialogTitle>{lockWarning?.sharing ? t('Lock this shared note?') : t('Lock this note?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {sentences(
               lockWarning?.sharing && lockEnds(lockWarning),
               t('Only you will be able to open it, and its version history is cleared.'),
@@ -1510,7 +1531,7 @@ export default function Editor() {
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <DialogTitle>{t('Move this note to trash?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">{t('You can restore it from Trash for 30 days.')}</Typography>
+          <Typography color="textSecondary">{t('You can restore it from Trash for 30 days.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)} color="inherit">
@@ -1531,8 +1552,7 @@ export default function Editor() {
           onClose={() => setDialog(null)}
           noteId={id}
           quote={commentQuote}
-          onCount={(n) => setNote((x) => (x && x.comment_count !== n ? { ...x, comment_count: n } : x))}
-        />
+          />
       )}
       {besides && !note.locked && !note.encrypted && settled && (
         <ModulePanel inline open item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />

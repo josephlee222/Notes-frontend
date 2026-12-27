@@ -16,6 +16,7 @@ const groupSx = {
   '& .MuiToggleButton-root': {
     textTransform: 'none',
     py: 0.625,
+    textWrap: 'balance', // (Chinese on a small phone: 一律 / 開啟, not 一律開 / 啟)
     fontWeight: 500,
     color: 'text.primary',
     borderColor: 'divider',
@@ -41,7 +42,7 @@ export default function PolicyPicker({ policy, name, disabled, onChange }) {
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
+      <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
         {t(current.help)}
       </Typography>
     </>

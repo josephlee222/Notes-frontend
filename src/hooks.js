@@ -1,9 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { listNotes, listNow, listTemplates, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
-import { listTransition } from './motion';
 
-const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}`).join(',');
 const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
 
 /**
@@ -47,24 +45,14 @@ export function usePaused() {
  * list shown again after being kept hidden behind a note (see App's ListLayer), has the latest notes
  * in its first frame: the card a closing note shrinks into already shows the edit, and nothing
  * flashes while loading. null until the device's notes have been read once.
- * animate: notes added, removed or reordered by a change move to their places (listTransition).
  */
-export function useNotes({ trash = false, templates = false, animate = false } = {}) {
+export function useNotes({ trash = false, templates = false } = {}) {
   const kind = trash ? 'trash' : templates ? 'templates' : 'notes';
   const paused = useContext(NotesPausedContext);
   const subscribe = useCallback(
     (notify) => {
       let alive = true;
-      let last = sig(listNow(kind));
-      const changed = () =>
-        LOAD[kind]().then((n) => {
-          if (!alive || paused?.current) return;
-          const s = sig(n);
-          // Animate only when notes were added, removed or reordered.
-          if (animate && last !== sig(undefined) && s !== last) listTransition(notify);
-          else notify();
-          last = s;
-        });
+      const changed = () => LOAD[kind]().then(() => alive && !paused?.current && notify());
       if (listNow(kind) === undefined) changed(); // the device's notes aren't in memory yet: read them
       const off = onNotesChanged(changed);
       return () => {
@@ -72,7 +60,7 @@ export function useNotes({ trash = false, templates = false, animate = false } =
         off();
       };
     },
-    [kind, animate, paused],
+    [kind, paused],
   );
   return useSyncExternalStore(subscribe, () => listNow(kind) ?? null);
 }

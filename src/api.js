@@ -1,5 +1,5 @@
 import { API_BASE, MAX_UPLOAD_MB } from './config';
-import { sessionSignal } from './session';
+import { accountChanged, sessionSignal } from './session';
 import { rememberSize } from './media';
 import { serverText, t, tn } from './i18n';
 
@@ -52,6 +52,9 @@ const GATEWAY = new Set([502, 503, 504]);
 const REPEATABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
 // A connection can also just go quiet (a phone that changes networks). An upload nothing was heard of for this long is lost.
 const UPLOAD_QUIET = 90_000;
+// What a failed request says: the server's own words for what it refuses, or `other` when it gave none. When it broke down,
+// or the proxy in front of it answers instead, its words are for whoever looks after it.
+const problem = (status, data, other) => (status >= 500 ? t('Something went wrong on the server. Try again.') : serverText(data?.error) || other);
 const pause = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
 
 export async function api(path, { method = 'GET', body, form, auth = true, cache, retry } = {}) {
@@ -110,17 +113,24 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     if (res.status === 403 && (data?.code === 'module_disabled' || data?.code === 'consent_needed')) {
       window.dispatchEvent(new Event(MODULES_STALE));
     }
-    throw new ApiError(serverText(data?.error) || t('Request failed ({status})', { status: res.status }), res.status, data);
+    throw new ApiError(problem(res.status, data, t('Request failed ({status})', { status: res.status })), res.status, data);
   }
-  // A password change or "sign out other devices" returns a fresh token for this device.
-  if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
+  if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) {
+    // A fresh token for this device: after a password change or "sign out other devices" always, and with the account
+    // when the old one is a week old. It is kept only while the sign-in it is for is still there: another window may have
+    // signed out meanwhile, or in as someone else, and a renewed one must not replace what came after it.
+    const now = getToken();
+    if (method === 'GET' ? now === token : now && !accountChanged()) setToken(data.token);
+    delete data.token; // (it isn't part of the account, which stays on the device in notes.user)
+  }
   return data;
 }
 
-/** Fired when the server says a module is off, so AuthContext refreshes the user's module list. */
+/** Fired when the server says a module is off, so AuthContext refreshes the user's module list. (detail 'changed': it was
+ *  changed from here.) */
 export const MODULES_STALE = 'notes:modules-stale';
 // "Allow AI apps" is the AI apps module: after changing it (or connecting, which turns it on), refresh the list.
-const modulesChanged = (r) => (window.dispatchEvent(new Event(MODULES_STALE)), r);
+const modulesChanged = (r) => (window.dispatchEvent(new CustomEvent(MODULES_STALE, { detail: 'changed' })), r);
 
 export const Api = {
   config: () => api('/api/config', { auth: false }),
@@ -172,8 +182,6 @@ export const Api = {
   addCollaborator: (id, username, permission) =>
     api(`/api/notes/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: { username, permission } }),
   removeCollaborator: (id, userId) => api(`/api/notes/${encodeURIComponent(id)}/collaborators/${userId}`, { method: 'DELETE' }),
-  leavePresence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'DELETE' }),
-  presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST', retry: true }),
   getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
   stats: () => api('/api/admin/stats'),
   activity: (limit = 10, offset = 0) => api(`/api/admin/activity?limit=${limit}&offset=${offset}`),
@@ -181,17 +189,25 @@ export const Api = {
     api(`/api/marketplace?${new URLSearchParams({ q, category, sort, page: String(page), per_page: '30' })}`),
   myListings: () => api('/api/marketplace/mine'),
   publish: (body) => api('/api/marketplace', { method: 'POST', body }),
-  updateListing: (id, body) => api(`/api/marketplace/${id}`, { method: 'PUT', body }),
   unpublish: (id) => api(`/api/marketplace/${id}`, { method: 'DELETE' }),
   install: (id) => api(`/api/marketplace/${id}/install`, { method: 'POST' }),
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
+  // For admins: templates that people reported, or hidden ones, with the reports ({ reason, created_at }).
+  adminTemplates: ({ reported = false, hidden = false, page = 1, perPage = 30 } = {}) =>
+    api(`/api/admin/marketplace?${new URLSearchParams({ ...(reported ? { reported: '1' } : {}), hidden: hidden ? '1' : '0', page: String(page), per_page: String(perPage) })}`),
+  moderateTemplate: (id, body) => api(`/api/admin/marketplace/${id}`, { method: 'PATCH', body }),
+  deleteTemplate: (id) => api(`/api/admin/marketplace/${id}`, { method: 'DELETE' }),
   modules: () => api('/api/modules'),
   setModule: (id, enabled) => api(`/api/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { enabled } }),
   adminModules: () => api('/api/admin/modules'),
   setModulePolicy: (id, policy) => api(`/api/admin/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { policy } }),
-  // Custom modules (Admin › Features): install or update from a zip, go back to the previous version, remove.
-  installModule: (file) => {
+  // Custom modules (Admin › Features): install or update from a zip, go back to the previous version, remove. An update
+  // says for which module it is. When the zip holds another one, or no newer version, the answer is a question (409, see
+  // InstallQuestion.jsx), and `sure` is the yes to it.
+  installModule: (file, { id, sure } = {}) => {
     const form = new FormData();
+    if (id) form.append('for', id);
+    if (sure) form.append('sure', '1');
     form.append('file', file);
     return api('/api/admin/modules/packages', { method: 'POST', form }).then(modulesChanged);
   },
@@ -253,7 +269,7 @@ export const Api = {
         } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Your storage is full') : t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
         else {
           if (xhr.status === 401 && token) verifySession();
-          reject(new ApiError(serverText(data?.error) || t('Upload failed ({status})', { status: xhr.status }), xhr.status));
+          reject(new ApiError(problem(xhr.status, data, t('Upload failed ({status})', { status: xhr.status })), xhr.status));
         }
       };
       sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });

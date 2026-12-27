@@ -13,7 +13,7 @@ import Check from '@mui/icons-material/Check';
 import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import { NOTE_COLORS, noteColor } from '../notes';
-import { ancestorsOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
+import { ancestorsOf, flatten, LABEL_COLORS, labelFinder, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useModule } from '../modules/useModules';
@@ -46,11 +46,12 @@ function LabelTree({ notes, found, value, onPick }) {
   const tree = useLabelTree(notes, undefined, counts);
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set(ancestorsOf(value?.toLowerCase())));
-  const query = q.trim().toLowerCase();
+  const query = q.trim();
   const keep = useMemo(() => {
     if (!query) return null;
     const k = new Set();
-    for (const n of tree.byKey.values()) if (n.key.includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((x) => k.add(x));
+    const finds = labelFinder(query);
+    for (const n of tree.byKey.values()) if (finds(n.key)) [n.key, ...ancestorsOf(n.key)].forEach((x) => k.add(x));
     return k;
   }, [tree, query]);
   const rows = flatten(tree.roots, sort, (n) => (keep ? true : openKeys.has(n.key))).filter((n) => !keep || keep.has(n.key));
@@ -62,12 +63,12 @@ function LabelTree({ notes, found, value, onPick }) {
   };
   return (
     <>
-      <Box sx={{ m: 1, px: 1.5, height: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
+      <Box sx={{ m: 1, px: 1.5, minHeight: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} />
+        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Find a label') }} />
       </Box>
-      <Box role="listbox" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
-        <ListItemButton selected={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
+      <Box role="group" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
+        <ListItemButton selected={!value} aria-pressed={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
           <ListItemText primary={t('Any label')} />
         </ListItemButton>
         {rows.map((n) => {
@@ -77,6 +78,7 @@ function LabelTree({ notes, found, value, onPick }) {
             <Box key={n.key} {...foldProps(n.key)} sx={{ position: 'relative' }}>
               <ListItemButton
                 selected={value?.toLowerCase() === n.key}
+                aria-pressed={value?.toLowerCase() === n.key}
                 onClick={() => onPick(n.path)}
                 title={n.path.split('/').join(' › ')}
                 sx={{ borderRadius: '20px', minHeight: 40, py: 0.25, pl: 4.5 + n.depth * 1.75, pr: 1.5, gap: 1 }}
@@ -85,7 +87,7 @@ function LabelTree({ notes, found, value, onPick }) {
                   {own ? <ColorDot color={own} size={12} /> : <LabelOutlined sx={{ fontSize: 18 }} />}
                 </Box>
                 <ListItemText primary={n.leaf} sx={{ my: 0, minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                <Typography variant="caption" color="textSecondary" sx={{ ml: 1 }}>
                   {num(n.total || '')}
                 </Typography>
               </ListItemButton>
@@ -95,7 +97,7 @@ function LabelTree({ notes, found, value, onPick }) {
                   aria-label={isOpen ? t('Collapse {name}', { name: n.leaf }) : t('Expand {name}', { name: n.leaf })}
                   aria-expanded={isOpen}
                   onClick={() => flip(n.key)}
-                  sx={{ position: 'absolute', top: 4, left: 4 + n.depth * 14, color: 'text.secondary' }}
+                  sx={{ position: 'absolute', top: 0, bottom: 0, my: 'auto', left: 4 + n.depth * 14, color: 'text.secondary' }}
                 >
                   <ChevronRight sx={{ fontSize: 20, transform: isOpen ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
                 </IconButton>
@@ -104,7 +106,7 @@ function LabelTree({ notes, found, value, onPick }) {
           );
         })}
         {!rows.length && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ px: 2, py: 1.5 }}>
             {query ? t('No labels match.') : t('No labels yet.')}
           </Typography>
         )}
@@ -128,7 +130,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
   };
   const set = (patch) => onChange({ ...value, ...patch });
   const on = (active) => (active ? { '&&, &&:hover, &&.Mui-focusVisible': { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderColor: 'transparent' }, '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } } : {});
-  const chip = { flexShrink: 0, height: 32, borderRadius: '8px' };
+  const chip = { flexShrink: 0 };
   const keep = (e) => e.preventDefault(); // keep focus (and the keyboard) in the search field
   // The chips scroll sideways on narrow screens; the right edge fades while there are more.
   const rowRef = useRef(null);
@@ -175,7 +177,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
             onDelete={open('label')}
             onClick={open('label')}
             onMouseDown={keep}
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             sx={{ ...chip, maxWidth: 220, ...on(!!value.label) }}
           />
         )}
@@ -209,7 +211,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
           />
         ))}
       </Box>
-      <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+      <Typography variant="body2" color="textSecondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
         {tn(count, '{n} note', '{n} notes')}
       </Typography>
       <Popover
@@ -217,7 +219,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
         open={menu?.kind === 'label'}
         onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
+        slotProps={{ paper: { 'aria-label': t('Filter by label'), sx: { width: 300, maxWidth: 'calc(100vw - 24px)', maxHeight: 420, borderRadius: '16px', display: 'flex', flexDirection: 'column' } } }}
       >
         <LabelTree
           notes={notes}
@@ -249,7 +251,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
             }}
           >
             <ListItemIcon sx={{ minWidth: 32 }}>
-              <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: noteColor(c, theme.palette.mode), border: 1, borderColor: 'divider' }} />
+              <Box className="own-colour" sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: noteColor(c, theme.palette.mode), border: 1, borderColor: 'divider' }} />
             </ListItemIcon>
             <ListItemText primary={t(COLOR_LABELS[c] || c)} />
           </MenuItem>

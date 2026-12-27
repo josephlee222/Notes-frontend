@@ -4,10 +4,14 @@ import { alpha } from '@mui/material/styles';
 import GrowTextarea from './GrowTextarea';
 import { GROW_SX } from './growSx';
 import { flashSx } from './flashSx';
+import { struck } from '../markdown/listLook';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
 const STROKE = '0.45px currentColor';
+// WebKit goes on with a stroke after the text that has one: all text it draws later, on the whole page, gets a line of no
+// width in its own colour, which is as wide as a pixel, and looks bold. So that line is one that can't be seen.
+const NO_STROKE = { WebkitTextStrokeColor: 'transparent' };
 
 function inline(text, key) {
   const out = [];
@@ -172,17 +176,20 @@ export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
       {head <= anchor && caretAt === a && caret}
       {b > a && <span style={{ background: `${color}40` }}>{value.slice(a, b)}</span>}
       {head > anchor && caret}
+      {/* The rest of the word, which takes the caret along when it goes on in the next line. */}
+      {/^\S{0,99}/.exec(value.slice(b, b + 99))[0]}
     </Box>
   );
 }
 
 const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, minRows, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
-  const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
+  // (The same for the field and what lies over and under it. Never under 16 px: an iPhone would zoom in on the field.)
+  const text = { fontSize: 'max(16px, 1rem)', lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
     <Box sx={{ position: 'relative' }}>
       {/* On phones the page itself scrolls, under the bar and the tools: the browser keeps the line being typed clear of them. */}
-      <GlobalStyles styles={{ html: { scrollPadding: '64px 0 calc(68px + env(safe-area-inset-bottom))' } }} />
+      <GlobalStyles styles={{ html: { scrollPadding: '64px 0 calc(68px + env(safe-area-inset-bottom))', ...NO_STROKE } }} />
       {on && (
         <Box
           aria-hidden
@@ -207,7 +214,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
             '& .md-h2': { WebkitTextStroke: '0.8px currentColor', textDecoration: 'underline', textDecorationColor: alpha(t.palette.primary.main, 0.55), textDecorationThickness: '2px', textUnderlineOffset: '5px', textDecorationSkipInk: 'none' },
             '& .md-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark },
             '& .md-code, & .md-code-line': { bgcolor: t.palette.mode === 'dark' ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)', borderRadius: '3px' },
-            '& .md-done': { color: 'text.secondary', textDecoration: 'line-through' },
+            '& .md-done': { color: 'text.secondary', ...struck },
             '& .md-due': { color: 'text.secondary', bgcolor: alpha(t.palette.primary.main, 0.16), borderRadius: '6px', boxShadow: `0 0 0 2px ${alpha(t.palette.primary.main, 0.16)}` },
           })}
         >

@@ -33,7 +33,8 @@ const Expand = forwardRef(function Expand(
       onExited={() => onExited?.(nodeRef.current)}
       {...other}
     >
-      {(state) => cloneElement(children, { ref: handleRef, 'data-expand': state })}
+      {/* (The rest has what the focus trap needs to bring the focus back to the button afterwards.) */}
+      {(state, { ownerState: _ownerState, ...rest }) => cloneElement(children, { ...rest, ref: handleRef, 'data-expand': state })}
     </Transition>
   );
 });

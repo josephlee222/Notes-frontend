@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   Button,
   Dialog,
@@ -19,12 +19,13 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
+import { SwitchRow } from '../components/SwitchRow';
 import { formatBytes } from '../format';
-import { commas, t, tn } from '../i18n';
+import { commas, sentences, t, tn } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
-import { useModuleSwitch } from './useModules';
+import { useModuleChange, useModuleSwitch } from './useModuleSwitch';
 import { CustomIcon } from './custom/info';
 import { permissionShort } from './custom/words';
 
@@ -33,9 +34,10 @@ import { permissionShort } from './custom/words';
  * the app and from AI apps; the notes it works with stay, so turning it back on loses nothing.
  */
 export default function FeatureSettings({ online }) {
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
   const { toast } = useShell();
   const setModule = useModuleSwitch();
+  const change = useModuleChange();
   // { id, deps, open }: waiting for "Turn off". Kept after closing so the dialog keeps its text while it fades.
   const [confirm, setConfirm] = useState(null);
   const closeConfirm = () => setConfirm((c) => c && { ...c, open: false });
@@ -48,22 +50,27 @@ export default function FeatureSettings({ online }) {
   const custom = all.filter((m) => m.custom);
   const label = (id) => all.find((m) => m.id === id)?.custom?.name || nameOf(id);
 
+  // Several in a row: what is said about the ones that worked mustn't take the place of what is said about one that didn't.
+  const run = useRef({ left: 0, failed: false });
   const apply = async (id, on) => {
     const bringing = on ? missingDeps(list, id) : [];
-    try {
-      await setModule(id, on);
-    } catch (e) {
-      toast(e.message || t("Couldn't change that. Try again."));
-      return;
-    }
     const name = label(id);
-    const done = !on
-      ? t('{name} turned off', { name })
-      : bringing.length
-        ? t('{name} turned on, with {others}', { name, others: names(bringing) })
-        : t('{name} turned on', { name });
-    // Undo puts back just this switch; modules it brought along or took with it follow the server's rules.
-    toast(done, { label: t('Undo'), onClick: () => setModule(id, !on).catch((e) => toast(e.message)) });
+    const { current: row } = run;
+    row.left++;
+    const error = await setModule(id, on).then(() => null, (e) => e);
+    row.left--;
+    row.failed ||= !!error;
+    if (error) toast(sentences(on ? t('{name} is still off.', { name }) : t('{name} is still on.', { name }), error.message));
+    else if (!row.failed) {
+      const done = !on
+        ? t('{name} turned off', { name })
+        : bringing.length
+          ? t('{name} turned on, with {others}', { name, others: names(bringing) })
+          : t('{name} turned on', { name });
+      // Undo puts back just this switch; modules it brought along or took with it follow the server's rules.
+      toast(done, { label: t('Undo'), onClick: () => setModule(id, !on).catch((e) => toast(e.message)) });
+    }
+    if (!row.left) row.failed = false;
   };
 
   const flip = (m) => {
@@ -76,8 +83,7 @@ export default function FeatureSettings({ online }) {
 
   const takeBack = async (m) => {
     try {
-      const next = await Api.moduleConsent(m.id, false);
-      updateUser((u) => ({ ...u, modules: next }));
+      await change(null, () => Api.moduleConsent(m.id, false));
       toast(t('Access taken back. {name} will ask again when you open it.', { name: m.custom.name }));
     } catch (e) {
       toast(e.message || t("Couldn't change that. Try again."));
@@ -87,8 +93,7 @@ export default function FeatureSettings({ online }) {
   const clearData = async (m) => {
     closeClearing();
     try {
-      const next = await Api.deleteModuleData(m.id);
-      updateUser((u) => ({ ...u, modules: next }));
+      await change(null, () => Api.deleteModuleData(m.id));
       toast(t('Deleted what {name} saved', { name: m.custom.name }));
     } catch (e) {
       toast(e.message || t("Couldn't delete that. Try again."));
@@ -97,26 +102,26 @@ export default function FeatureSettings({ online }) {
 
   if (!all.length) {
     return (
-      <Typography color="text.secondary" sx={{ pt: 1 }}>
+      <Typography color="textSecondary" sx={{ pt: 1 }}>
         {online ? t('This server has no features to switch.') : t('Connect to the internet to see your features.')}
       </Typography>
     );
   }
   return (
     <>
-      <Typography variant="body2" color="text.secondary" sx={{ pt: 1, pb: 1 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ pt: 1, pb: 1 }}>
         {t(
           "Turn off what you don't use. It disappears from the menu, the note menu and AI apps. Your notes stay as they are, so turning a feature back on brings everything back.",
         )}
       </Typography>
       {!online && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600 }}>
           {t('Connect to the internet to change these.')}
         </Typography>
       )}
-      <List sx={{ mx: -3 }}>
+      <List component="div" sx={{ mx: -3 }}>
         {featureGroups(list).flatMap((g) => [
-          <ListSubheader key={`h-${g.id}`} disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
+          <ListSubheader key={`h-${g.id}`} component="h3" disableSticky sx={{ m: 0, px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
             {g.label}
           </ListSubheader>,
           ...g.rows.map((m) => {
@@ -126,9 +131,30 @@ export default function FeatureSettings({ online }) {
             // While it is off, say what notes show instead (content modules).
             const summary = !m.enabled && man?.offText ? man.offText : man?.summary;
             return (
-              <ListItemButton
+              <SwitchRow
                 key={m.id}
-                onClick={() => flip(m)}
+                icon={<Icon />}
+                iconSx={{
+                  mt: 1,
+                  color: m.enabled ? 'text.primary' : 'text.disabled',
+                  transition: transition('color', DUR.short4, EASE.standard),
+                }}
+                title={nameOf(m.id)}
+                hint={
+                  (summary || why) && (
+                    <>
+                      {summary && t(summary)}
+                      {why && (
+                        <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
+                          {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
+                          {why}
+                        </Typography>
+                      )}
+                    </>
+                  )
+                }
+                checked={m.enabled}
+                onChange={() => flip(m)}
                 disabled={!online || m.locked}
                 sx={{
                   minHeight: 64,
@@ -139,45 +165,12 @@ export default function FeatureSettings({ online }) {
                   // Locked rows stay readable: only the switch looks disabled.
                   '&.Mui-disabled': { opacity: 1 },
                 }}
-              >
-                <ListItemIcon
-                  sx={{
-                    mt: 1,
-                    color: m.enabled ? 'text.primary' : 'text.disabled',
-                    transition: transition('color', DUR.short4, EASE.standard),
-                  }}
-                >
-                  <Icon />
-                </ListItemIcon>
-                <ListItemText
-                  primary={nameOf(m.id)}
-                  secondary={
-                    <>
-                      {summary && t(summary)}
-                      {why && (
-                        <Typography component="span" variant="caption" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontWeight: 600, color: 'text.secondary' }}>
-                          {m.locked && <LockOutlined sx={{ fontSize: 14 }} />}
-                          {why}
-                        </Typography>
-                      )}
-                    </>
-                  }
-                  slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
-                />
-                <Switch
-                  edge="end"
-                  checked={m.enabled}
-                  disabled={!online || m.locked}
-                  tabIndex={-1}
-                  sx={{ mt: 0.5, flexShrink: 0 }}
-                  slotProps={{ input: { 'aria-label': nameOf(m.id) } }}
-                />
-              </ListItemButton>
+              />
             );
           }),
         ])}
         {custom.length > 0 && (
-          <ListSubheader disableSticky sx={{ px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
+          <ListSubheader component="h3" disableSticky sx={{ m: 0, px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
             {t('Added by your admin')}
           </ListSubheader>
         )}
@@ -241,18 +234,16 @@ export default function FeatureSettings({ online }) {
   );
 }
 
-/** A small action inside a row that is itself a button (the row's switch). */
+/** A small action inside a row where a tap elsewhere switches. */
 function RowAction({ onClick, disabled, children }) {
   return (
     <Button
-      component="span"
       size="small"
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      onKeyDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       sx={{ minWidth: 0, minHeight: 28, px: 1, py: 0, ml: -1, fontSize: 12, borderRadius: 99 }}
     >
@@ -264,13 +255,18 @@ function RowAction({ onClick, disabled, children }) {
 const LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: 0.5, color: 'text.secondary' };
 
 /** A custom module: its switch, what the person allowed it to do (with a way to take that back), and what it
- *  keeps for them (with a way to delete it). */
+ *  keeps for them (with a way to delete it). It holds buttons, so here the switch itself is the control: a tap
+ *  elsewhere on the row works too, but the keyboard and screen readers only meet the switch. */
 function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
+  const id = useId();
   const info = m.custom;
   const why = reasonText(m);
   const granted = info.granted || [];
   return (
     <ListItemButton
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={`${id}-name`}
       onClick={onFlip}
       disabled={!online || m.locked}
       data-module={m.id}
@@ -283,7 +279,7 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
         primary={info.name}
         secondary={
           <>
-            {info.summary}
+            <span id={`${id}-summary`}>{info.summary}</span>
             {granted.length > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
                 {t('Allowed: {list}', { list: commas(granted.map(permissionShort)) })}
@@ -308,9 +304,16 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
             )}
           </>
         }
-        slotProps={{ secondary: { component: 'span', sx: { display: 'block' } } }}
+        slotProps={{ primary: { id: `${id}-name` }, secondary: { component: 'span', sx: { display: 'block' } } }}
       />
-      <Switch edge="end" checked={m.enabled} disabled={!online || m.locked} tabIndex={-1} sx={{ mt: 0.5, flexShrink: 0 }} slotProps={{ input: { 'aria-label': info.name } }} />
+      <Switch
+        edge="end"
+        checked={m.enabled}
+        disabled={!online || m.locked}
+        onChange={onFlip}
+        sx={{ mt: 0.5, flexShrink: 0 }}
+        slotProps={{ root: { onClick: (e) => e.stopPropagation() }, input: { 'aria-label': info.name, 'aria-describedby': `${id}-summary` } }}
+      />
     </ListItemButton>
   );
 }

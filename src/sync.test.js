@@ -24,7 +24,7 @@ vi.mock('./db', () => ({
   setMeta: async (k, v) => meta.set(k, v),
 }));
 const live = { covers: false, unsent: false }; // a live session of every note
-vi.mock('./live', () => ({ liveCovers: () => live.covers, liveUnsent: () => live.covers && live.unsent }));
+vi.mock('./liveSessions', () => ({ liveCovers: () => live.covers, liveUnsent: () => live.covers && live.unsent }));
 vi.mock('./lock', () => ({}));
 let otherAccount = false;
 vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
@@ -32,11 +32,12 @@ vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () 
 const put = vi.fn();
 const mine = vi.fn();
 const get = vi.fn();
+const purge = vi.fn();
 let remote = [];
 vi.mock('./api', async (orig) => ({
   ...(await orig()),
   getToken: () => 't',
-  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), getNote: (id) => get(id), purgeNote: async () => {}, listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
+  Api: { putNote: (n) => put(n), patchMine: (id, b) => mine(id, b), getNote: (id) => get(id), purgeNote: (id) => purge(id), listNotes: async () => ({ notes: remote, server_time: '2026-12-12T00:00:00Z' }) },
 }));
 
 const { copyOf, keepCopy, newNote, sync, subscribeSync, onServerChanges, onWrittenInTrash } = await import('./sync');
@@ -50,6 +51,7 @@ beforeEach(() => {
   store.clear();
   meta.clear();
   put.mockReset();
+  purge.mockReset().mockResolvedValue(undefined);
   get.mockReset().mockRejectedValue(new Error('404'));
   otherAccount = false;
   Object.assign(live, { covers: false, unsent: false });
@@ -294,6 +296,31 @@ describe('the text an edit is sent with', () => {
     });
     await sync();
     expect(store.get('a')).toMatchObject({ purge: true, dirty: true });
+  });
+
+  it('asks the server to delete a note only if it may have got it', async () => {
+    const empty = newNote({ id: 'a' });
+    store.set('a', { ...empty, purge: true });
+    await sync();
+    expect(purge).not.toHaveBeenCalled();
+    expect(store.has('a')).toBe(false);
+    // Left empty while it was on its way.
+    store.set('a', empty);
+    put.mockImplementationOnce(async (p) => {
+      store.set('a', { ...store.get('a'), purge: true });
+      return { ...p, permission: 'owner' };
+    });
+    await sync();
+    await sync();
+    expect(purge).toHaveBeenCalledWith('a');
+    // Sent, and the answer got lost.
+    purge.mockClear();
+    store.set('a', empty);
+    put.mockRejectedValueOnce(new ApiError('Failed to fetch', 0));
+    await sync();
+    store.set('a', { ...store.get('a'), purge: true });
+    await sync();
+    expect(purge).toHaveBeenCalledWith('a');
   });
 
   it('syncs where the browser gives no crypto.subtle (a server without HTTPS)', async () => {
