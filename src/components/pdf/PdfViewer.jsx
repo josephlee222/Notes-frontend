@@ -197,7 +197,7 @@ function Viewer({ url, name, onPage }) {
         {ask ? (
           <PdfPassword ask={ask} />
         ) : err ? (
-          <Typography color="textSecondary" sx={{ mt: 4, textAlign: 'center' }}>
+          <Typography role="alert" color="textSecondary" sx={{ mt: 4, textAlign: 'center' }}>
             {navigator.onLine ? t("Couldn't open this PDF.") : t("Couldn't open this PDF while offline.")}
           </Typography>
         ) : !ready ? (
