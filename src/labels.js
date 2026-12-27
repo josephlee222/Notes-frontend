@@ -1,9 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { api } from './api';
+import { finder } from './fold';
 import { accountChanged, onSignOut } from './session';
 import { editedAt, moveLabels } from './noteFields';
 import { dedupeLabels, labelKey, untouched } from './notes';
-import { locale, msg } from './i18n';
+import { compareText, msg } from './i18n';
 
 // ---------- Label tree ----------
 const listed = (n) => !n.archived && !untouched(n);
@@ -49,8 +50,7 @@ export function buildLabelTree(notes, extra = [], counts = listed) {
 }
 
 export function sortNodes(list, sort) {
-  const lang = locale();
-  const az = (a, b) => a.leaf.localeCompare(b.leaf, lang, { sensitivity: 'base', numeric: true });
+  const az = (a, b) => compareText(a.leaf, b.leaf);
   const cmp = sort === 'used' ? (a, b) => b.total - a.total || az(a, b) : sort === 'recent' ? (a, b) => (b.last > a.last ? 1 : b.last < a.last ? -1 : az(a, b)) : az;
   return [...list].sort(cmp);
 }
@@ -65,6 +65,9 @@ export function flatten(roots, sort, isOpen = () => true) {
   sortNodes(roots, sort).forEach(walk);
   return out;
 }
+
+/** Tests the paths of labels against what was typed to find one: "work/cl" and "work › cl" find Work/Clients. */
+export const labelFinder = (query) => finder(query.replace(/\s*[/／›]\s*/g, '/'));
 
 export const ancestorsOf = (key) => {
   const parts = (key || '').split('/');

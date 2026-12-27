@@ -18,6 +18,7 @@ import { DUR, EASE, transition, useEnterClass, useMotionNav } from '../../motion
 import { useBackToClose } from '../../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../../labels';
 import { useResetOn } from '../../useReset';
+import { finder } from '../../fold';
 import { num, t, tn } from '../../i18n';
 
 const radius = nodeRadius;
@@ -402,6 +403,10 @@ export default function Graph() {
             options={shown.nodes}
             getOptionLabel={(n) => n.title}
             getOptionKey={(n) => n.id}
+            filterOptions={(all, { inputValue }) => {
+              const finds = finder(inputValue);
+              return all.filter((n) => finds(n.title));
+            }}
             onChange={(_, n) => {
               if (!n) return;
               touched.current = false;

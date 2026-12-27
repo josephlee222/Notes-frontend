@@ -9,6 +9,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import { useColumns } from '../../components/masonryLayout';
 import { useScrolled } from '../../components/useScrolled';
 import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
@@ -28,10 +29,11 @@ export function ErrorDetails({ text }) {
   );
 }
 
-export function SkeletonGrid() {
+export function SkeletonGrid({ columns }) {
+  const room = useColumns();
   const heights = [120, 180, 90, 150, 110, 160];
   return (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
+    <Box sx={{ columnCount: columns || room, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
       {heights.map((h, i) => (
         <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
       ))}
@@ -71,7 +73,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           bgcolor: 'surface.search',
           pl: 0.5,
           pr: 0.5,
-          maxWidth: 1200 - 24,
+          maxWidth: { md: 720 }, // (on a tablet it is as wide as the cards)
           mx: 'auto',
         }}
       >

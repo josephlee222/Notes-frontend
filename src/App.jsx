@@ -67,6 +67,7 @@ const MakeFile = lazyDialog(loadMakeFile);
 import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
+import SearchBack from './components/SearchBack';
 import { FROM_TRASH, listNotes, updateNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
@@ -202,7 +203,7 @@ function Shell({ themePref, setThemePref }) {
   // Pages reached with the system back button get a simple enter animation.
   const popAnim = navType === 'POP' && !transitionActive() && !browserAnimatedLastPop();
   // Back and forward through history pick their transition from how each path is laid out.
-  useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/') }), [user, wide]);
+  useEffect(() => configureTransitions({ isSplit: (path) => !!user && wide && path.startsWith('/note/'), beforeLeaving: saveNow }), [user, wide]);
   // Lazy pages are fetched ahead while the app is idle, so a transition to them never captures a blank page.
   const signedIn = !!user;
   const isAdmin = !!user?.is_admin;
@@ -396,9 +397,10 @@ function Shell({ themePref, setThemePref }) {
       toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
       makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
       rail,
+      leftEdge, // what the rail and the docked Labels panel take from the page's width
       logout: () => logoutRef.current(),
     }),
-    [rail, logoutRef],
+    [rail, leftEdge, logoutRef],
   );
 
   return (
@@ -416,6 +418,7 @@ function Shell({ themePref, setThemePref }) {
         <PageBoundary home={false}><Suspense fallback={null}><Login /></Suspense></PageBoundary>
       ) : (
         <>
+          <SearchBack beside={split} />
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
           <Box id="app-main" sx={{ ml: `${leftEdge}px` }}>

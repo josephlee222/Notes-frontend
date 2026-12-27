@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePref } from '../prefs';
 import { Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
@@ -11,14 +11,14 @@ import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
-import { DUR, EASE, navTransition, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { DUR, EASE, Glide, GLIDE_BOX, navTransition, scrollerOf, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
 import { addLabel, createNote, hasLabel, labelKey, NOTE_COLORS, toTrash, untouched, updateNote, updateNotes } from '../notes';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
-import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
+import { NotesPausedContext, useNotes, useOnline, usePaused, useSyncState } from '../hooks';
 import { getMeta } from '../db';
-import { locale, t, tn, txn } from '../i18n';
+import { compareText, sentences, t, tn, txn } from '../i18n';
 import { sync } from '../sync';
 import Refresh from '@mui/icons-material/Refresh';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -30,7 +30,7 @@ import SortIcon from '@mui/icons-material/Sort';
 import Check from '@mui/icons-material/Check';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Masonry from '../components/Masonry';
-import { useProgressiveCount } from '../components/masonryLayout';
+import { CARDS_MAX, useColumns, useProgressiveCount } from '../components/masonryLayout';
 import { useServerTold } from '../labels';
 import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
@@ -40,6 +40,8 @@ import { useAuth } from '../AuthContext';
 import { moduleOn } from '../modules/state';
 import { toggleTask } from '../markdown/text';
 import { useBackToClose } from '../backstack';
+import { wentBack } from '../trail';
+import { clearSearch, placeOf, setSearch, useSearch } from '../searchState';
 import { Api } from '../api';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
@@ -48,15 +50,15 @@ import SelectAll from '@mui/icons-material/SelectAll';
 const NotebookDialog = lazyDialog(() => import('../modules/notebooks/NotebookDialog'));
 const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((m) => ({ default: m.LabelsDialog })));
 const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((m) => ({ default: m.ColorDialog })));
-import { useLoad } from '../useReset';
+import { useLoad, useResetOn } from '../useReset';
 import NoteCard from '../components/NoteCard';
 import { useSelectScope } from '../components/selectScope';
-import { estimateCard, searchText } from '../components/noteCardParts';
+import { estimateCard, readySearch, searchNotes } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useHideOnScroll } from './notes/useHideOnScroll';
 
 export default function NotesList({ pane = false, activeId = null }) {
-  const notes = useNotes({ animate: true });
+  const notes = useNotes();
   // Coming back from a note, the card it shrinks into must be on screen before the picture is taken.
   useTransitionHold(!notes);
   const motionNav = useMotionNav();
@@ -64,13 +66,18 @@ export default function NotesList({ pane = false, activeId = null }) {
   const fabHidden = useHideOnScroll();
   const fabRef = useRef(null);
   const nav = useNavigate();
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  // Taking the label out of the search field leaves what is typed next to it (onClearTitle).
+  const keepSearch = !!useLocation().state?.keepSearch && !wentBack();
+  const place = placeOf(params);
+  const { q, filters } = useSearch(place, keepSearch);
+  const setQ = (q) => setSearch({ q });
+  const setFilters = (filters) => setSearch({ filters });
   // Results follow the query a moment behind the field, so typing never waits for the cards to redraw.
-  const sq = useDeferredValue(q);
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const later = useDeferredValue(q);
+  const sq = q && later;
   const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
-  const [params] = useSearchParams();
   const tag = useLabelNow(params.get('tag'));
   const view = params.get('view');
   const { rail } = useShell();
@@ -91,7 +98,32 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [sortEl, setSortEl] = useState(null);
   const [selected, setSelected] = useState(() => new Set());
   const [bulkDialog, setBulkDialog] = useState(null);
-  const selecting = selected.size > 0;
+  // What the search finds, before the label filter: its menu says how many of these each label has.
+  const found = useMemo(() => {
+    if (!notes) return [];
+    let list = notes.filter((n) => !untouched(n));
+    const s = sq.trim();
+    // Search looks everywhere, including the archive. Otherwise the archive has its own view.
+    if (!s) list = list.filter((n) => (reminders ? inReminders(n) : archiveView ? n.archived : !n.archived));
+    if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
+    if (sort === 'title') list = [...list].sort((a, b) => compareText(a.title, b.title));
+    else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    if (tag) list = list.filter((n) => hasLabel(n, tag));
+    if (reminders)
+      list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
+    const others = { ...filters, label: null };
+    if (hasFilters(others)) list = list.filter((n) => matchesFilters(n, others, hasLabel));
+    return s ? searchNotes(list, s) : list;
+  }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
+  const label = useKeptLabel(filters.label);
+  const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
+  // Only what is on screen is selected: another label or view starts without a selection, and a note that left the
+  // list (trashed on another device, say) isn't counted.
+  const clearSel = () => setSelected((s) => (s.size ? new Set() : s));
+  useResetOn([place], clearSel);
+  const picked = useMemo(() => (selected.size ? filtered.filter((n) => selected.has(n.id)) : []), [filtered, selected]);
+  const selecting = picked.length > 0;
+  if (notes && selected.size && !selecting) clearSel();
   // One-time tip about multi-select, shown once a few notes exist.
   const [tipSeen, setTipSeen] = useState(() => localStorage.getItem('notes.tip.longpress') === '1');
   const dismissTip = () => setTipSeen(true);
@@ -110,7 +142,6 @@ export default function NotesList({ pane = false, activeId = null }) {
     });
   // A long press only ever selects, so a repeated trigger from one hold can't deselect.
   const addSel = (id) => setSelected((s) => (s.has(id) ? s : new Set(s).add(id)));
-  const clearSel = () => setSelected(new Set());
   useBackToClose(selecting, clearSel);
   useEffect(() => {
     if (!selecting) return;
@@ -119,34 +150,11 @@ export default function NotesList({ pane = false, activeId = null }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting]);
 
-  // What the search finds, before the label filter: its menu says how many of these each label has.
-  const found = useMemo(() => {
-    if (!notes) return [];
-    let list = notes.filter((n) => !untouched(n));
-    const s = sq.trim().toLowerCase();
-    // Search looks everywhere, including the archive. Otherwise the archive has its own view.
-    if (!s) list = list.filter((n) => (reminders ? inReminders(n) : archiveView ? n.archived : !n.archived));
-    if (sharedView) list = list.filter((n) => n.permission && n.permission !== 'owner');
-    if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', locale()));
-    else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-    if (tag) list = list.filter((n) => hasLabel(n, tag));
-    if (reminders)
-      list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
-    const others = { ...filters, label: null };
-    if (hasFilters(others)) list = list.filter((n) => matchesFilters(n, others, hasLabel));
-    if (!s) return list;
-    const terms = s.split(/\s+/).filter(Boolean);
-    return list.filter((n) => {
-      const hay = searchText(n);
-      return terms.every((t) => hay.includes(t));
-    });
-  }, [notes, sq, tag, reminders, archiveView, sharedView, sort, filters]);
-  const label = useKeptLabel(filters.label);
-  const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
   const chosen = { ...filters, label };
   const filtering = !!sq.trim() || hasFilters(chosen);
-  // The filter row shows while searching: the field focused, a query typed or a filter set.
-  const showFilters = !selecting && (filtering || searchFocus || filterMenu);
+  // The filter row shows while searching: the field focused, a query typed or a filter set. (Also while notes are being
+  // selected then: the list would jump up under the finger.)
+  const showFilters = filtering || filterMenu || (searchFocus && !selecting);
 
   const total = notes ? notes.filter((n) => !untouched(n)).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -164,8 +172,8 @@ export default function NotesList({ pane = false, activeId = null }) {
       : ['error', 'offline', 'unreachable'].includes(syncState.status) || syncSummary.kind === 'offline'
         ? 'failed'
         : 'loading';
-  const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
-  const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
+  const [pinned, others] = useMemo(() => (archiveView ? [[], filtered] : [filtered.filter((n) => n.pinned), filtered.filter((n) => !n.pinned)]), [filtered, archiveView]);
+  const cards = useMemo(() => [...pinned, ...others], [pinned, others]);
 
   const newNote = async (fromTemplate) => {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
@@ -177,22 +185,23 @@ export default function NotesList({ pane = false, activeId = null }) {
   // Phones: the card grows into the editor. Wide screens: the note opens beside the list, keeping its label or view.
   const open = (n) => motionNav.openNote(n, { search: location.search });
   const searchRef = useRef(null);
-  useBackToClose(!!q || hasFilters(filters), () => {
-    setQ('');
-    setFilters(NO_FILTERS);
-    searchRef.current?.blur();
-  });
   useEffect(() => {
     const onSearch = () => requestAnimationFrame(() => searchRef.current?.focus());
-    if (new URLSearchParams(location.search).get('search') === '1') onSearch();
+    if (new URLSearchParams(location.search).get('search') === '1' && !wentBack()) onSearch();
     window.addEventListener('notes:search', onSearch);
-    return () => window.removeEventListener('notes:search', onSearch);
+    return () => {
+      window.removeEventListener('notes:search', onSearch);
+      // Gone for another page, not for the list that shows beside a note: the next visit starts without the search.
+      if (location.pathname !== '/' && !location.pathname.startsWith('/note/')) clearSearch();
+    };
   }, []);
+  useEffect(() => (searchFocus && notes ? readySearch(notes) : undefined), [searchFocus, notes]);
 
-  // Changes the settings of notes (patch: see updateNotes), and says so with Undo. `say(count)` is what the toast says.
+  // Changes the settings of notes (patch: see updateNotes), and says so with Undo. `say(count, kept)` is what the toast
+  // says: how many were changed, and how many the patch wasn't for.
   const organise = async (list, patch, say) => {
     const { count, undo } = await updateNotes(list.map((n) => n.id), patch);
-    toast(say(count), count > 0 && { label: t('Undo'), onClick: undo });
+    toast(say(count, list.length - count), count > 0 && { label: t('Undo'), onClick: undo });
   };
   const inArchive = (archived) => (archived ? { archived, pinned: false } : { archived });
   const onSwipe = (n, action) => {
@@ -201,12 +210,16 @@ export default function NotesList({ pane = false, activeId = null }) {
   };
 
   // Pin, archive, colour and labels are each person's own, so shared notes take part too (trash skips them).
-  const selNotes = () => filtered.filter((n) => selected.has(n.id));
   const bulk = async (patch, say) => {
-    await organise(selNotes(), patch, say);
-    clearSel();
+    clearSel(); // (at once: what is selected from here on is for the next time)
+    await organise(picked, patch, say);
   };
-  const allPinned = selecting && selNotes().every((n) => n.pinned);
+  const trashed = (count, kept) => {
+    if (!count) return t('Only the owner can move a shared note to trash');
+    if (!kept) return tn(count, 'Moved {n} note to trash', 'Moved {n} notes to trash');
+    return sentences(tn(count, 'Moved {n} note to trash.', 'Moved {n} notes to trash.'), tn(kept, '{n} shared note was kept.', '{n} shared notes were kept.'));
+  };
+  const allPinned = selecting && picked.every((n) => n.pinned);
   // Labels can be published as a public notebook.
   const [notebookOpen, setNotebookOpen] = useState(false);
   const canPublish = moduleOn(user, 'notebooks');
@@ -293,13 +306,39 @@ export default function NotesList({ pane = false, activeId = null }) {
 
   // Cards read in rows (newest across the top) and arrive in batches: the first screenful at once,
   // the rest while the browser is idle (see Masonry).
-  const sm = useMediaQuery((t) => t.breakpoints.up('sm'));
-  const md = useMediaQuery((t) => t.breakpoints.up('md'));
+  const room = useColumns();
+  const columns = pane ? 1 : room;
   // Where opening a note narrows the list (side by side), cards always render; see Masonry.
   const wide = useMediaQuery(SPLIT_QUERY);
-  const columns = pane ? 1 : md ? 4 : sm ? 3 : 2;
-  const activeIndex = !activeId ? -1 : pinned.some((n) => n.id === activeId) ? pinned.findIndex((n) => n.id === activeId) : pinned.length + others.findIndex((n) => n.id === activeId);
-  const [shown, gridRef] = useProgressiveCount(pinned.length + others.length, { atLeast: activeIndex });
+  const activeIndex = activeId ? cards.findIndex((n) => n.id === activeId) : -1;
+  // What the list is of. When that changes it is another list, and starts at the top (App puts back where it was when
+  // the Back button brought it up).
+  const scope = JSON.stringify([place, sq.trim(), chosen, sort]);
+  const [shown, gridRef, from, heightOf] = useProgressiveCount(cards.length, {
+    initial: Math.max(40, columns * Math.ceil(window.innerHeight / 140)),
+    atLeast: activeIndex,
+    gaps: true,
+    revisit: !pane,
+    scope,
+  });
+  const lastScope = useRef(scope);
+  useLayoutEffect(() => {
+    if (lastScope.current === scope) return;
+    lastScope.current = scope;
+    scrollerOf(gridRef.current).scrollTop = 0;
+  }, [scope, gridRef]);
+  // Beside a note, its card is in view when the list comes up and when another note opens. Only then: a note that goes to
+  // the top because someone writes in it isn't followed there.
+  const inView = useRef(null);
+  useLayoutEffect(() => {
+    if (!pane || activeIndex < 0 || inView.current === activeId) return;
+    inView.current = activeId;
+    const card = gridRef.current.querySelector(`[data-masonry-index="${activeIndex}"]`);
+    const body = scrollerOf(card);
+    const [c, b] = [card.getBoundingClientRect(), body.getBoundingClientRect()];
+    if (c.top < b.top || c.bottom > b.bottom) body.scrollTop += c.top - b.top - Math.max(0, (b.height - c.height) / 2);
+  });
+  const paused = useContext(NotesPausedContext);
   const renderCard = (n) => (
     <NoteCard
       key={n.id}
@@ -319,15 +358,15 @@ export default function NotesList({ pane = false, activeId = null }) {
   // `start`: where this grid's notes begin in pinned + others, so batches count across both.
   const grid = (list, start = 0) => {
     const items = list.slice(0, Math.max(0, shown - start));
-    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} /> : null;
+    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} from={from} heightOf={heightOf} /> : null;
   };
 
   // The contextual bar fades in over the search bar (Material 3 contextual top app bar). It covers
   // the search bar instead of replacing it, so the list doesn't move, and stays mounted once used so
   // it can fade out too; while fading out it keeps the last count.
   const [selBar, setSelBar] = useState({ selecting, used: false, count: 0 });
-  if (selBar.selecting !== selecting || (selecting && selBar.count !== selected.size))
-    setSelBar({ selecting, used: selBar.used || selecting, count: selecting ? selected.size : selBar.count });
+  if (selBar.selecting !== selecting || (selecting && selBar.count !== picked.length))
+    setSelBar({ selecting, used: selBar.used || selecting, count: selecting ? picked.length : selBar.count });
   const selectScope = useSelectScope(selecting, selected, shown);
   const tipEnter = useEnterClass('anim-fade-in');
   const selectionBar = selBar.used && (
@@ -392,7 +431,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           <IconButton
             color="inherit"
             aria-label={t('Delete selected')}
-            onClick={() => bulk(toTrash, (count) => (count ? tn(count, 'Moved to trash {n} note', 'Moved to trash {n} notes') : t('Only the owner can move a shared note to trash')))}
+            onClick={() => bulk(toTrash, trashed)}
           >
             <DeleteOutlined />
           </IconButton>
@@ -430,7 +469,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               user={user}
               onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
               title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? t('Shared', { ctx: 'place' }) : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
-              onClearTitle={() => navTransition('fade', () => nav('/'))}
+              onClearTitle={() => navTransition('fade', () => nav('/', { state: { keepSearch: true } }))}
               onFocusChange={setSearchFocus}
               overlay={selectionBar}
               covered={selecting}
@@ -459,7 +498,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         }}
       />
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
-      <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
+      <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: CARDS_MAX, mx: 'auto' }}>
         {showFilters && (
           <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
@@ -500,7 +539,7 @@ export default function NotesList({ pane = false, activeId = null }) {
                   : t('No notes here yet.')}
           </Typography>
         )}
-        {(!notes || (total === 0 && firstSync === 'loading')) && <SkeletonGrid />}
+        {(!notes || (total === 0 && firstSync === 'loading')) && <SkeletonGrid columns={columns} />}
         {notes && total === 0 && firstSync === 'failed' && (
           <Stack spacing={1} role="alert" sx={{ alignItems: 'center', textAlign: 'center', mt: 12, px: 2, color: 'text.secondary' }}>
             <CloudOffOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
@@ -532,15 +571,16 @@ export default function NotesList({ pane = false, activeId = null }) {
             {t('No notes match “{query}”', { query: sq })}
           </Typography>
         )}
-        <div ref={gridRef}>
+        <Glide box={gridRef} items={cards} scope={`${scope} ${columns}`} from={from} paused={paused} />
+        <div ref={gridRef} style={GLIDE_BOX}>
         {pinned.length > 0 && (
           <>
-            <Typography variant="overline" color="textSecondary" sx={{ px: 1 }}>
+            <Typography variant="overline" color="textSecondary" data-glide="pinned" sx={{ display: 'block', px: 1 }}>
               {t('Pinned')}
             </Typography>
             {grid(pinned)}
             {others.length > 0 && (
-              <Typography variant="overline" color="textSecondary" sx={{ px: 1 }}>
+              <Typography variant="overline" color="textSecondary" data-glide="others" sx={{ display: 'block', px: 1 }}>
                 {t('Others')}
               </Typography>
             )}

@@ -40,7 +40,7 @@ import DriveFileMoveOutlined from '@mui/icons-material/DriveFileMoveOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import { addLabel, isUnder, labelKey, LABEL_MAX, movedLabel, typedLabel } from '../notes';
 import { useNotes } from '../hooks';
-import { ancestorsOf, flatten, getLabelPrefs, isPinned, LABEL_COLORS, setLabelPrefs, togglePin, useLabelPrefs, useLabelTree } from '../labels';
+import { ancestorsOf, flatten, getLabelPrefs, isPinned, LABEL_COLORS, labelFinder, setLabelPrefs, togglePin, useLabelPrefs, useLabelTree } from '../labels';
 import { keyBefore } from '../labelNow';
 import { useLatest } from '../useLatest';
 import { ColorDot, LabelMenu } from './LabelsSection';
@@ -283,7 +283,8 @@ function MoveDialog({ node, rows, onClose, onMove }) {
   const [q, setQ] = useState('');
   if (!node) return null;
   const targets = rows.filter((r) => r.key !== node.key && !r.key.startsWith(`${node.key}/`) && r.key !== node.parent?.key);
-  const shown = targets.filter((r) => r.path.toLowerCase().includes(q.trim().toLowerCase()));
+  const finds = labelFinder(q);
+  const shown = targets.filter((r) => finds(r.path));
   const go = (parent) => {
     onClose();
     onMove(node, parent);

@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '@mui/material';
 import { usePane } from '../components/pane';
+import { placeOf } from '../searchState';
+import { stepsBackTo } from '../trail';
 import { navTransition } from './transitions';
 
 // From this width the list and the editor sit side by side (Material 3 expanded window class).
@@ -23,14 +25,18 @@ export function useMotionNav() {
       // `note` is the note or just its id.
       openNote(note, { from, state, search = '' } = {}) {
         const id = note.id || note;
-        const go = () => nav(`/note/${id}${wide ? search : ''}`, { state });
+        // (search=1 only says where the caret goes when the list comes up.)
+        const go = () => nav(`/note/${id}${wide ? search.replace(/([?&])search=1(&|$)/, '$1').replace(/[?&]$/, '') : ''}`, { state });
         if (pane || (wide && location.pathname.startsWith('/note/'))) navTransition('pane-switch', go);
         else if (wide) navTransition('pane-open', go);
         else navTransition('open', go, { note: id, from });
       },
       closeNote(id, search = '') {
-        if (pane) navTransition('pane-close', () => nav(`/${search}`));
-        else navTransition('close', () => back(), { note: id });
+        if (!pane) return navTransition('close', () => back(), { note: id });
+        // Back to where the list was, past the notes opened from it since: it comes up as it was left, and the history
+        // doesn't grow. A note that was opened from elsewhere gives its place to the list.
+        const steps = stepsBackTo((e) => e.path === '/' && placeOf(e.search) === placeOf(search), (e) => e.path.startsWith('/note/'));
+        navTransition('pane-close', () => (steps ? nav(-steps) : nav(`/${search}`, { replace: true })));
       },
       go(to, kind = 'fade', options) {
         navTransition(kind, () => nav(to, options));
