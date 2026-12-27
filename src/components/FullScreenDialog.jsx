@@ -18,11 +18,17 @@ const placeSx = {
 // (Its colour goes on under the keyboard, which may have round corners. What is behind it isn't darkened: a light page
 // coming in over a light page would go through grey.)
 const pageSx = { '& .MuiBackdrop-root': { bgcolor: 'transparent' }, '& .MuiDialog-container': placeSx, '& .MuiDialog-paper': { boxShadow: (theme) => `0 50vh ${theme.palette.background.default}` } };
-// A dialog keeps clear of the camera of a phone held sideways, where there is also little height to give away. With a
-// keyboard open as well there is no room for all three parts of it: then it scrolls as a whole, and the field stays in sight.
+// A dialog keeps clear of the camera of a phone held sideways, where there is also little height to give away. What scrolls
+// in it keeps enough of it for a field, above a keyboard too: where the rest leaves less, the dialog scrolls as a whole,
+// behind its buttons.
 const dialogSx = {
   '& .MuiDialog-container': { ...placeSx, pl: 'var(--edge-l)', pr: 'var(--edge-r)' },
-  '@media (max-height: 480px)': { '& .MuiDialog-container': { pb: 'env(safe-area-inset-bottom)' }, '& .MuiDialog-paper': { '--_dialogMargin': '8px' }, '& .MuiDialogContent-root': { minHeight: 88 } },
+  '@media (max-height: 480px)': {
+    '& .MuiDialog-container': { pb: 'env(safe-area-inset-bottom)' },
+    '& .MuiDialog-paper': { '--_dialogMargin': '8px', scrollPadding: '0 0 64px' },
+    '& .MuiDialogContent-root': { minHeight: 88 },
+    '& .MuiDialogActions-root': { position: 'sticky', bottom: 0, zIndex: 1, background: 'inherit' },
+  },
 };
 
 /**

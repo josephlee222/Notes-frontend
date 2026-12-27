@@ -7,7 +7,6 @@ import {
   CardActionArea,
   CardContent,
   Chip,
-  IconButton,
   InputAdornment,
   Skeleton,
   Stack,
@@ -202,9 +201,9 @@ export default function Marketplace({ embedded = false }) {
           open && (
             <>
               {!open.mine && (
-                <IconButton aria-label={t('Report template')} onClick={() => setReporting(true)}>
-                  <FlagOutlined />
-                </IconButton>
+                <Button color="inherit" startIcon={<FlagOutlined />} onClick={() => setReporting(true)}>
+                  {t('Report template')}
+                </Button>
               )}
               {(open.mine || user?.is_admin) && (
                 <Button color="error" onClick={() => remove(open)}>
