@@ -1,0 +1,17 @@
+{
+  "id": "mood-garden",
+  "name": "Mood garden",
+  "version": "1.0.0",
+  "hostApi": 2,
+  "summary": "Say how your day was with one tap, and something grows for it in a garden you can look back on",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "permissions": [
+    "storage"
+  ],
+  "slots": [
+    {
+      "type": "page"
+    }
+  ]
+}

@@ -1,0 +1,409 @@
+/* The garden: sky, hills and plants (land.js, plants.js, garden.js). By day in the light theme, by night in the dark one. */
+:root {
+  --sky-top: var(--notes-background);
+  --sky-middle: #e9f0ee;
+  --sky-low: #fdf0d2;
+  --sun: #ffc64a;
+  --sun-glow: rgba(255, 200, 80, 0.42);
+  --cloud: #ffffff;
+  --far: #dbe3cd;
+  --near: #c8d6ad;
+  --crown: #a5bd87;
+  --crown-lit: #b7cc99;
+  --trunk: #a58b6c;
+  --wall: #fbf4e6;
+  --wall-dark: #ecdfc8;
+  --roof: #c9805f;
+  --window: #ffd880;
+  --hill-0: #b9cd93;
+  --hill-1: #a8c181;
+  --hill-2: #97b571;
+  --hill-3: #87a963;
+  --hill-4: #799d58;
+  --hill-5: #6c914f;
+  --crest: rgba(255, 255, 240, 0.5);
+  --grass: rgba(72, 112, 52, 0.42);
+  --leaf: #4f8440;
+  --leaf-lit: #6fa256;
+  --stem: #497a3b;
+  --under: rgba(30, 50, 15, 0.2);
+  --ink: #1d2f10;
+  --soil: #7d5a3e;
+  --soil-lit: #9a7352;
+}
+[data-theme='dark'] {
+  --sky-middle: #232c3a;
+  --sky-low: #45496a;
+  --sun: #f3ecd2;
+  --sun-glow: rgba(214, 222, 255, 0.16);
+  --cloud: #56607c;
+  --far: #333d53;
+  --near: #2d3a47;
+  --crown: #2b3f41;
+  --crown-lit: #34494a;
+  --trunk: #2a302f;
+  --wall: #565a68;
+  --wall-dark: #454957;
+  --roof: #3b3440;
+  --window: #ffc44d;
+  --hill-0: #35493f;
+  --hill-1: #30443a;
+  --hill-2: #2b3e34;
+  --hill-3: #27382f;
+  --hill-4: #23332a;
+  --hill-5: #1f2e26;
+  --crest: rgba(190, 215, 220, 0.2);
+  --grass: rgba(120, 165, 130, 0.3);
+  --leaf: #3e7046;
+  --leaf-lit: #588c58;
+  --stem: #41744a;
+  --under: rgba(0, 0, 0, 0.3);
+  --ink: #dfe9dc;
+  --soil: #5b4433;
+  --soil-lit: #745943;
+}
+
+.garden {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(var(--sky-top), var(--sky-middle) calc(var(--sky) * 0.45), var(--sky-low) var(--sky));
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.garden svg {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ---- The sky ---- */
+.sky {
+  position: absolute;
+  inset: 0;
+  height: var(--sky);
+}
+.sky > * {
+  position: absolute;
+}
+.sun {
+  left: 74%;
+  top: calc(var(--sky) * 0.3);
+  width: calc(var(--sky) * 0.32);
+  max-width: 64px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 40px 18px var(--sun-glow);
+}
+[data-theme='dark'] .sun {
+  background: radial-gradient(circle at 30% 34%, rgba(0, 0, 0, 0.07) 0 12%, transparent 13%), radial-gradient(circle at 62% 60%, rgba(0, 0, 0, 0.06) 0 16%, transparent 17%), radial-gradient(circle at 66% 26%, rgba(0, 0, 0, 0.05) 0 8%, transparent 9%), var(--sun);
+}
+.cloud {
+  width: var(--w);
+  height: calc(var(--w) * 0.34);
+  opacity: 0.85;
+}
+.cloud path {
+  fill: var(--cloud);
+}
+[data-theme='dark'] .cloud {
+  opacity: 0.35;
+}
+.star {
+  display: none;
+  border-radius: 50%;
+  background: #fff;
+}
+[data-theme='dark'] .star {
+  display: block;
+}
+.distance {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.far {
+  fill: var(--far);
+}
+.near {
+  fill: var(--near);
+}
+.crown {
+  fill: var(--crown);
+}
+.crown-lit {
+  fill: var(--crown-lit);
+}
+.trunk {
+  fill: none;
+  stroke: var(--trunk);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.wall {
+  fill: var(--wall);
+}
+.wall-dark {
+  fill: var(--wall-dark);
+}
+.roof,
+.chimney,
+.door {
+  fill: var(--roof);
+}
+.window {
+  fill: var(--window);
+}
+[data-theme='dark'] .window {
+  filter: drop-shadow(0 0 3px var(--window));
+}
+.bars {
+  fill: none;
+  stroke: var(--roof);
+  stroke-width: 0.7;
+}
+
+/* ---- The hills and the days on them ---- */
+.week {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.hill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ground {
+  fill: var(--hill);
+}
+.crest {
+  fill: none;
+  stroke: var(--crest);
+  stroke-width: 1.5;
+}
+.grass {
+  fill: var(--grass);
+}
+.day {
+  position: absolute;
+  width: var(--column);
+  height: var(--row);
+  margin-left: calc(var(--column) / -2);
+  /* It stands on its place in the garden, with the number under it. */
+  margin-top: calc(var(--row) * -1 + 20px);
+}
+.spot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.spot:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.date {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+  transform: translateX(-50%);
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.later .date {
+  opacity: 0.5;
+}
+.is-today .date {
+  background: var(--notes-accent);
+  color: var(--notes-on-accent);
+  font-weight: 700;
+}
+.selected .date {
+  background: var(--ink);
+  color: var(--hill-0);
+}
+[data-theme='dark'] .selected .date {
+  color: var(--hill-5);
+}
+.selected.is-today .date {
+  background: var(--notes-accent);
+  color: var(--notes-on-accent);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.plant {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  width: calc(72px * var(--scale));
+  height: calc(90px * var(--scale));
+  margin-left: calc(-36px * var(--scale));
+  margin-bottom: calc(-6px * var(--scale));
+  transform-origin: 50% 93.33%; /* where it stands (plants.js BOX) */
+}
+.shadow {
+  fill: var(--under);
+}
+.reach {
+  fill: none;
+  pointer-events: all;
+}
+.plant .bloom {
+  transform-origin: 0 0;
+}
+.weekdays {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(5px + var(--covered, 0px));
+  left: var(--edge);
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+  opacity: 0.75;
+}
+.plus {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  width: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  font-size: 16px;
+  line-height: 22px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity var(--notes-short) linear;
+}
+.selected .plus,
+.spot:focus-visible .plus {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .spot:hover .plus {
+    opacity: 1;
+  }
+}
+.soil {
+  fill: var(--soil);
+}
+.soil-lit {
+  fill: var(--soil-lit);
+}
+/* Today's place, waiting for its plant. */
+.glow {
+  fill: #ffe98a;
+  fill-opacity: 0.6;
+  transform-origin: 0 0;
+  animation: glow 2.4s var(--notes-ease) 5;
+}
+.planting .glow {
+  display: none;
+}
+@keyframes glow {
+  0%,
+  100% {
+    transform: scale(0.85);
+  }
+  50% {
+    transform: scale(1.3);
+    fill-opacity: 0.25;
+  }
+}
+/* The one whose card is open stands in a pool of light. */
+.selected .shadow {
+  fill: #fff6d0;
+  fill-opacity: 0.8;
+}
+
+/* ---- Animals ---- */
+.visitor {
+  position: absolute;
+  z-index: 1;
+  width: calc(32px * var(--animal, 0.95));
+  height: calc(36px * var(--animal, 0.95));
+  margin: calc(-30px * var(--animal, 0.95)) 0 0 calc(-16px * var(--animal, 0.95));
+}
+.hill ~ .visitor {
+  z-index: 0;
+}
+.rabbit {
+  z-index: 0;
+}
+.butterfly {
+  z-index: 2;
+}
+.butterfly .wing {
+  transform-origin: 0 0;
+}
+.flying .wing {
+  animation: flap 0.22s ease-in-out infinite alternate;
+}
+@keyframes flap {
+  to {
+    transform: scaleX(0.35);
+  }
+}
+.cloud {
+  animation: drift 26s ease-out var(--delay) backwards;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-46px);
+  }
+}
+.shades {
+  position: absolute;
+}
+
+/* ---- Planting ---- */
+.seed {
+  position: fixed;
+  z-index: 10;
+  width: 9px;
+  height: 13px;
+  margin: -6px 0 0 -4.5px;
+  border-radius: 60% 60% 50% 50% / 75% 75% 40% 40%;
+  background: linear-gradient(100deg, #a3754d, #6d4a2f);
+  pointer-events: none;
+}
+.crumb {
+  position: fixed;
+  z-index: 10;
+  width: 5px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--soil);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow,
+  .cloud,
+  .flying .wing {
+    animation: none;
+  }
+}
