@@ -1,6 +1,7 @@
 import { alpha } from '@mui/material/styles';
 import { DUR, EASE, transition } from '../../motion';
 import { flashSx } from '../flashSx';
+import { struck } from '../../markdown/listLook';
 
 // With a mouse there is room for less: the handle shows in the margin and the cross at the end, for the row it is on.
 const MOUSE = '@media (hover: hover) and (pointer: fine)';
@@ -119,7 +120,7 @@ export const listSx = (t) => ({
     '& code': { lineHeight: 1 }, // (or it makes its line higher)
   },
   // (On the field itself: Firefox doesn't pass the line on to it.)
-  '& .cl-done .cl-text': { textDecoration: 'line-through', color: t.palette.text.secondary },
+  '& .cl-done .cl-text': { ...struck, color: t.palette.text.secondary },
 
   '& .cl-due': {
     flex: 'none',

@@ -33,5 +33,7 @@ export const listLook = {
   '& ul, & ol': { pl: '1.6em', my: '0.4em' },
   '& li ul, & li ol': { my: 0 },
 };
+/** The line through what is done. Thinner in colour than the words: on cards, where all text is grey, it would make them stand out. */
+export const struck = { textDecoration: 'line-through', textDecorationColor: 'color-mix(in srgb, currentColor 50%, transparent)' };
 /** The text of a ticked item. (What is done is never late: its own date loses the colour that DueChip gives it.) */
-export const tickedLook = { color: 'text.secondary', textDecoration: 'line-through', '& > .due, & > :not(ul, ol) .due': { color: 'inherit', borderColor: 'divider' } };
+export const tickedLook = { color: 'text.secondary', ...struck, '& > .due, & > :not(ul, ol) .due': { color: 'inherit', borderColor: 'divider' } };

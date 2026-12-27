@@ -2,6 +2,7 @@
 import { Box, Typography } from '@mui/material';
 import CheckBox from '@mui/icons-material/CheckBox';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
+import { struck } from '../markdown/listLook';
 import { previewLines } from '../preview';
 import { DueChip } from './DueChip';
 
@@ -21,7 +22,7 @@ export default function PreviewLines({ md, max = 6, short = false }) {
           <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
             {l.checked ? <CheckBox sx={{ fontSize: '1.125rem', mt: '1px', color: 'primary.main' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem', mt: '1px' }} />}
             <Box component="span" sx={{ flex: 1, minWidth: 0, ...(short ? { display: 'flex' } : {}) }}>
-              <Box component="span" sx={{ ...cut(0), ...(l.checked ? { textDecoration: 'line-through' } : {}) }}>
+              <Box component="span" sx={{ ...cut(0), ...(l.checked ? struck : {}) }}>
                 {l.text}
               </Box>{' '}
               {l.due && <DueChip date={l.due} done={l.checked} />}

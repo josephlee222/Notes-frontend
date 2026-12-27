@@ -33,6 +33,7 @@ import { useModule } from '../modules/useModules';
 import ErrorBoundary from './ErrorBoundary';
 import { lazyPart } from '../lazyPart';
 import { MOUSE } from '../overlayScrollbars';
+import { struck } from '../markdown/listLook';
 
 // The buttons a mouse or the keyboard finds on a card: fetched the first time they are needed.
 const CardTools = lazyPart(() => import('./CardTools'));
@@ -391,7 +392,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                       {l.checked ? <CheckBox sx={{ fontSize: '1.125rem' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem' }} />}
                     </Box>
                     <Box component="span" sx={DUE_TEXT}>
-                      <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
+                      <span style={l.checked ? struck : undefined}>
                         <Highlight text={l.text} q={q} />
                       </span>{' '}
                       {l.due && <DueChip date={l.due} done={l.checked} />}

@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import GrowTextarea from './GrowTextarea';
 import { GROW_SX } from './growSx';
 import { flashSx } from './flashSx';
+import { struck } from '../markdown/listLook';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
@@ -213,7 +214,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
             '& .md-h2': { WebkitTextStroke: '0.8px currentColor', textDecoration: 'underline', textDecorationColor: alpha(t.palette.primary.main, 0.55), textDecorationThickness: '2px', textUnderlineOffset: '5px', textDecorationSkipInk: 'none' },
             '& .md-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark },
             '& .md-code, & .md-code-line': { bgcolor: t.palette.mode === 'dark' ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)', borderRadius: '3px' },
-            '& .md-done': { color: 'text.secondary', textDecoration: 'line-through' },
+            '& .md-done': { color: 'text.secondary', ...struck },
             '& .md-due': { color: 'text.secondary', bgcolor: alpha(t.palette.primary.main, 0.16), borderRadius: '6px', boxShadow: `0 0 0 2px ${alpha(t.palette.primary.main, 0.16)}` },
           })}
         >

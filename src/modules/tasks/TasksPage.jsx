@@ -52,6 +52,7 @@ import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
 import { atEnd } from '../../components/edges';
+import { struck } from '../../markdown/listLook';
 
 // The day keys group() compares against, worked out once per render rather than once per task.
 const groupDays = (today) => ({ today: dayOffset(0, today), tomorrow: dayOffset(1, today), week: dayOffset(7, today) });
@@ -116,7 +117,7 @@ const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen, onDue, on
             lineHeight: 1.4,
             overflowWrap: 'anywhere',
             color: done ? 'text.secondary' : 'text.primary',
-            textDecoration: done ? 'line-through' : 'none',
+            ...(done && struck),
           }}
         >
           {task.text ? <InlineMarkdown>{task.text}</InlineMarkdown> : t('Untitled task')}

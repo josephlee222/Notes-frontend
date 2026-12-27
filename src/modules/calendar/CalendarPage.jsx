@@ -21,6 +21,7 @@ import InlineMarkdown from '../../components/InlineMarkdown';
 import { useShell } from '../../components/shell';
 import Page from '../../components/Page';
 import { formatDate, timeOf } from '../../format';
+import { struck } from '../../markdown/listLook';
 import { commas, num, t, tn } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
 import { dayByKey } from './gridKeys';
@@ -175,7 +176,7 @@ export default function Calendar() {
           sx={{ mt: 0.25 }}
         />
         <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
-          <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
+          <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { ...struck, color: 'text.secondary' } : {}) }}>
             <InlineMarkdown>{task.text}</InlineMarkdown>
           </Typography>
           <Typography variant="caption" color="textSecondary" noWrap component="div">
