@@ -7,7 +7,7 @@ import AlarmOnOutlined from '@mui/icons-material/AlarmOnOutlined';
 import Check from '@mui/icons-material/Check';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
-import { dateTime, friendlyDate, reminderTime } from '../format';
+import { dateTime, friendlyDate, inParts, reminderTime } from '../format';
 import { commas, num, t, tn, tx } from '../i18n';
 import { noteColor } from '../notes';
 import { editedAt } from '../noteFields';
@@ -45,7 +45,10 @@ const LABELS_SHOWN = 3;
 const pathOf = (label) => label.split('/').join(' › ');
 const metaChip = { fontSize: '0.75rem', borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: '0.875rem', ml: '6px' } };
 // (On two lines rather than without its end.)
-const reminderChip = { ...metaChip, height: 'auto', minHeight: '1.5rem', '& .MuiChip-label': { whiteSpace: 'normal' } };
+const reminderChip = { ...metaChip, height: 'auto', minHeight: '1.5rem', '& .MuiChip-label': { whiteSpace: 'normal', wordBreak: 'keep-all' } };
+// The text of a task, with its due date: on two lines rather than without its end, but first it may reach into the room
+// around the card's text. (At 320 px "Wednesday" doesn't fit without that.)
+const DUE_TEXT = { flex: 1, minWidth: 0, '& .due': { width: 'max-content', maxWidth: 'calc(100% + 10px)', whiteSpace: 'normal', wordBreak: 'keep-all', '@media (max-width:339px)': { px: '4px' } } };
 const passedChip = { ...reminderChip, color: 'text.secondary' };
 
 // The round select mark on a card's corner. It is drawn with pseudo-elements that appear once
@@ -387,7 +390,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                     >
                       {l.checked ? <CheckBox sx={{ fontSize: '1.125rem' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem' }} />}
                     </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, '& .due': { maxWidth: 'calc(100% - 4px)', whiteSpace: 'normal' } }}>
+                    <Box component="span" sx={DUE_TEXT}>
                       <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
                         <Highlight text={l.text} q={q} />
                       </span>{' '}
@@ -437,7 +440,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                   size="small"
                   variant="outlined"
                   icon={rang ? <AlarmOnOutlined /> : <AlarmOutlined />}
-                  label={reminderTime(rings, today) || t('Reminder')}
+                  label={inParts(reminderTime(rings, today)) || t('Reminder')}
                   title={rang ? t('{date} (passed)', { date: dateTime(note.reminder_at) }) : dateTime(note.reminder_at)}
                   sx={rang ? passedChip : reminderChip}
                 />

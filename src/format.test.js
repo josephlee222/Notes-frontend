@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reminderTime, shorten } from './format';
+import { inParts, reminderTime, shorten } from './format';
 
 describe('shorten', () => {
   it('leaves a text that fits alone', () => {
@@ -34,4 +34,12 @@ describe('reminderTime', () => {
     expect(text(2027, 0, 2, 9, 5)).toMatch(/2027/);
     expect(reminderTime(new Date('soon'), now)).toBe('');
   });
+});
+
+it('a date in Japanese or Chinese breaks after the year and before the weekday', () => {
+  const parts = (s) => inParts(s).split('\u200b');
+  expect(parts('2027年1月5日(火)')).toEqual(['2027年', '1月5日', '(火)']);
+  expect(parts('12月23日週三')).toEqual(['12月23日', '週三']);
+  expect(parts('2025年11月22日')).toEqual(['2025年', '11月22日']);
+  for (const whole of ['日曜日', '明日 15:19', 'Mon, 22 Dec 2025', '']) expect(inParts(whole)).toBe(whole);
 });
