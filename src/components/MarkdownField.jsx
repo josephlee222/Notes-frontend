@@ -8,6 +8,9 @@ import { flashSx } from './flashSx';
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
 const STROKE = '0.45px currentColor';
+// WebKit goes on with a stroke after the text that has one: all text it draws later, on the whole page, gets a line of no
+// width in its own colour, which is as wide as a pixel, and looks bold. So that line is one that can't be seen.
+const NO_STROKE = { WebkitTextStrokeColor: 'transparent' };
 
 function inline(text, key) {
   const out = [];
@@ -185,7 +188,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
   return (
     <Box sx={{ position: 'relative' }}>
       {/* On phones the page itself scrolls, under the bar and the tools: the browser keeps the line being typed clear of them. */}
-      <GlobalStyles styles={{ html: { scrollPadding: '64px 0 calc(68px + env(safe-area-inset-bottom))' } }} />
+      <GlobalStyles styles={{ html: { scrollPadding: '64px 0 calc(68px + env(safe-area-inset-bottom))', ...NO_STROKE } }} />
       {on && (
         <Box
           aria-hidden

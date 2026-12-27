@@ -146,6 +146,8 @@ const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
 // note, each of which mounts this page anew.
 const besideNote = { panel: null };
+// What is typed while the page goes over to a copy (onCopy), which mounts it anew: { id, typed }, see keepKeys.
+let onTheWay = null;
 // The Markdown field's last selection, kept for inserts after it loses focus.
 const keep = (ref, sel) => {
   ref.current = sel;
@@ -195,6 +197,7 @@ export default function Editor() {
     if (!open) return;
     const el = textRef.current;
     const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
+    onTheWay = caret && { id: copy, typed: keepKeys() };
     go({ replace: true, state: { caret } });
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
@@ -256,10 +259,15 @@ export default function Editor() {
     change({ content: text });
     return [at, at];
   };
+  // Where the caret went without the page and the focus going there, as it wasn't on the screen before either: the end of a long
+  // note that is only read, say.
+  const unseen = useRef(null);
   const switchSource = () => {
     const el = textRef.current;
     const inField = el && (el === document.activeElement || !selRef.current);
-    carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    const seen = richEd()?.inSight();
+    const sel = (carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current);
+    unseen.current = (seen ?? `${sel}` !== `${unseen.current}`) ? null : sel;
     doc.catchUp();
     setSuggest(null);
     setTrouble(null);
@@ -357,15 +365,17 @@ export default function Editor() {
     const sel = carry.current;
     if (!sel) return;
     const goOn = (put) => {
-      const typed = typedAhead.current?.();
+      const typed = (typedAhead.current || (onTheWay?.id === id ? onTheWay.typed : null))?.();
       typedAhead.current = null;
+      onTheWay = null;
       if (typed) put(typed);
     };
     if (rich) {
       if (!richEditor) return;
       carry.current = null;
       const r = richRef.current;
-      r?.select(sel[0], sel[1]);
+      const seen = sel !== unseen.current;
+      r?.select(sel[0], sel[1], { focus: seen, scroll: seen });
       const space = !typedAhead.current && sel[0] === sel[1] && r && endSpacesLeftOut(latest.current.content, sel[0], r.textBefore());
       if (space) r.putSpaces(space);
       goOn((typed) => r?.insertText(typed));
@@ -375,8 +385,8 @@ export default function Editor() {
     requestAnimationFrame(() => {
       const el = textRef.current;
       if (!el) return;
-      el.focus();
       el.setSelectionRange(sel[0], sel[1]);
+      if (sel !== unseen.current) el.focus(); // (after that: the browser brings the caret into view as it is then)
       keep(selRef, sel);
       goOn(source.insert);
     });

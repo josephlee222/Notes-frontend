@@ -99,7 +99,7 @@ const textEdited = (n) =>
 // The settings in the server's answer to a note that was sent as n, with those changed here since then (now) on top.
 const answered = (n, now, stored) => {
   const theirs = { ...settingsOf(stored), deleted_at: stored.deleted_at };
-  return { ...theirs, ...carry(theirs, n, now), base_settings: settingsOf(stored), sync_error: undefined };
+  return { ...theirs, ...carry(theirs, n, now), base_settings: settingsOf(stored), sync_error: undefined, permission: stored.permission || now.permission };
 };
 
 // Stores the server's answer to a note that was sent (n, as it was then). If it was edited again meanwhile, those
@@ -187,6 +187,10 @@ async function pushNote(n, guard) {
   }
 }
 
+// A new note that was left empty before it went up: there is nothing to delete on the server. (sent_hashes tells of texts
+// it was sent, also when the answer got lost. Without HTTPS there are none.)
+const neverSent = (n) => !n.permission && !n.sent_hashes && !n.title && !n.content && !n.encrypted && !!crypto.subtle;
+
 // Resolves to the note when what was written in it here turns out to be in Trash with it, see onWrittenInTrash.
 async function send(n, guard) {
   if (n.permission === 'view') {
@@ -200,10 +204,12 @@ async function send(n, guard) {
     return;
   }
   if (n.purge) {
-    await Api.purgeNote(n.id, !!n.deleted).catch((e) => {
-      if (e.status !== 404 && e.status !== 403) throw e;
-    });
-    guard();
+    if (!neverSent(n)) {
+      await Api.purgeNote(n.id, !!n.deleted).catch((e) => {
+        if (e.status !== 404 && e.status !== 403) throw e;
+      });
+      guard();
+    }
     await db.deleteNoteLocal(n.id);
     return;
   }
