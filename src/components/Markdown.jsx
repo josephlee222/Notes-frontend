@@ -22,7 +22,6 @@ import { lazyPart } from '../lazyPart';
 import { BlockBoundary } from './ErrorBoundary';
 import { t } from '../i18n';
 
-// Flip the "[ ]" / "[x]" marker of the task list item that starts at `offset`.
 const Mermaid = lazyPart(() => import('../modules/diagrams/Mermaid'));
 
 // Plugins loaded the first time a note needs them: highlighting for code blocks, and KaTeX for formulas

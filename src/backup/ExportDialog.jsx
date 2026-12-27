@@ -135,7 +135,7 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
           </Alert>
         )}
         <Typography variant="body2" color="textSecondary">
-          {t("Comments, earlier versions and notes in Trash aren't included.")}
+          {t("Comments, earlier versions, notes in Trash and what modules have saved aren't included.")}
         </Typography>
         {job?.error && <Alert severity="error">{failed('export', job.error.message)}</Alert>}
       </Stack>

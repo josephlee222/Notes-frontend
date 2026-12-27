@@ -53,7 +53,7 @@
   "All your notes in one zip, as Markdown files. You can import it here again, or open it in Obsidian and other apps.": "把所有笔记存为 Markdown 文件，放进一个 zip。之后可以重新导入到这里，也可以在 Obsidian 等应用中打开。",
   "Include pictures and files": "包含图片和文件",
   "{n} locked notes will be left out.": "将不包含 {n} 条锁定的笔记。",
-  "Comments, earlier versions and notes in Trash aren't included.": "不包含评论、早期版本和回收站中的笔记。",
+  "Comments, earlier versions, notes in Trash and what modules have saved aren't included.": "不包含评论、早期版本、回收站中的笔记和模块保存的数据。",
   "Cancel": "取消",
   "Export": "导出",
   "Choose a folder": "选择文件夹",

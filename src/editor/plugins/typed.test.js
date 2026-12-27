@@ -41,6 +41,13 @@ describe('a box typed at the start of a line', () => {
   });
 });
 
+test('a note link typed after another bracket leaves that one out', () => {
+  expect(typed('', '[[Plans]]').doc.toString()).toBe('doc(paragraph(wikiLink))');
+  const { doc } = typed('', '[[[Plans]]]');
+  expect(doc.firstChild.child(1).attrs.target).toBe('Plans');
+  expect(doc.textContent.replace(/Plans/, '')).toBe('[]');
+});
+
 describe('a link typed as Markdown', () => {
   const link = (note) => {
     const out = [];

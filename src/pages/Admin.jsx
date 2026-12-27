@@ -29,6 +29,7 @@ import PersonAddAlt1 from '@mui/icons-material/PersonAddAlt1';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Refresh from '@mui/icons-material/Refresh';
 import { Navigate } from 'react-router-dom';
+import StorageBar from '../components/StorageBar';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
 import { NAME_MAX } from '../config';
@@ -38,7 +39,7 @@ import { useShell } from '../components/shell';
 import { formatBytes, dateOnly } from '../format';
 import { t } from '../i18n';
 import { initial } from '../people';
-import { InputAdornment, LinearProgress, Skeleton } from '@mui/material';
+import { InputAdornment, Skeleton } from '@mui/material';
 import { useLoad } from '../useReset';
 
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
@@ -155,14 +156,7 @@ export default function Admin({ embedded = false }) {
                         {u.storage_quota != null
                           ? t('{used} of {quota}', { used: formatBytes(u.storage_used || 0), quota: formatBytes(u.storage_quota) })
                           : t('{used} used · No limit', { used: formatBytes(u.storage_used || 0) })}
-                        {u.storage_quota != null && (
-                          <LinearProgress
-                            component="span"
-                            variant="determinate"
-                            value={Math.min(100, ((u.storage_used || 0) / Math.max(u.storage_quota, 1)) * 100)}
-                            sx={{ display: 'block', mt: 0.5, maxWidth: 220, borderRadius: '4px' }}
-                          />
-                        )}
+                        <StorageBar user={u} height={4} sx={{ mt: 0.5, maxWidth: 220 }} />
                       </>
                     }
                   />
