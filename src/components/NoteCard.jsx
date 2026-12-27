@@ -93,6 +93,8 @@ const FACTS = {
   typography: 'caption',
   '& > span': { display: 'inline-flex', alignItems: 'center', gap: '2px', whiteSpace: 'nowrap' },
   '& svg': { fontSize: '0.9375rem' },
+  // "not synced" comes and goes with every change: it takes the room that is left, and never makes the card taller.
+  '& > .unsent': { display: 'block', flex: '1 1 0', minWidth: 0, ml: -1, overflow: 'hidden', textOverflow: 'ellipsis' },
   // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both: from
   // this width on cards are at least 240 px wide (see columnsFor).
   [ROOMY]: { pr: '88px' },
@@ -442,14 +444,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             </Box>
           )}
           <Box sx={done ? FACTS_DONE : FACTS}>
-            <span>
-              {caption ?? (
-                <>
-                  {friendlyDate(editedAt(note))}
-                  {note.dirty ? ` · ${t('not synced')}` : ''}
-                </>
-              )}
-            </span>
+            <span>{caption ?? friendlyDate(editedAt(note))}</span>
             {files > 0 && (
               <Mark name={tn(files, '{n} file', '{n} files')} n={files > 1 && files}>
                 <AttachFileRounded sx={{ transform: 'rotate(45deg)' }} />
@@ -475,6 +470,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                 <ArchiveOutlined />
               </Mark>
             )}
+            {note.dirty && !caption && <span className="unsent">{`\u00a0· ${t('not synced')}`}</span>}
           </Box>
         </CardContent>
       </CardActionArea>
