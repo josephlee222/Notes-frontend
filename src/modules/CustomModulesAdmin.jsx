@@ -80,10 +80,13 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
   const [busy, setBusy] = useState(null); // { at, zip } while something is on its way: a zip, or another change of a module
   const [problem, setProblem] = useState(null); // { at, title, text }: what went wrong, under the button that was used
   const [asking, setAsking] = useState(null); // see InstallQuestion, and { at, file } to send it again
-  const [removing, setRemoving] = useState(null);
-  // The module whose activity shows; it stays while the dialog closes.
+  // The module each window is about; it stays while the window closes.
+  const [removing, setRemoving] = useState({ open: false, module: null });
   const [activity, setActivity] = useState({ open: false, module: null });
   const [webhook, setWebhook] = useState({ open: false, module: null });
+
+  const gone = removing.module;
+  const closeRemoving = () => setRemoving((r) => ({ ...r, open: false }));
 
   const sending = (at) => busy?.zip && busy.at === at;
   const pick = (at) => (e) => {
@@ -108,9 +111,10 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
     } catch (e) {
       failed = e;
     }
-    // The buttons were off meanwhile, so the keyboard goes back to where it was (and after the question too).
+    // The buttons were off meanwhile, so the keyboard goes back to where it was (and after the question too, which may
+    // still be fading).
     flushSync(() => setBusy(null));
-    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+    if (document.activeElement.matches('body, [role=dialog] *')) button.current?.focus({ preventScroll: true });
     if (!failed) return;
     if (isQuestion(failed) && !sure) setAsking({ ...failed.data, open: true, at, file, on: list.find((m) => m.id === at)?.name });
     else setProblem({ at, title: FAULTY.includes(failed.status) && t("This file can't be installed"), text: failed.message });
@@ -230,7 +234,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                     {t('Undo update')}
                   </Button>
                 )}
-                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving(m)} sx={{ textTransform: 'none', ml: 'auto' }}>
+                <Button size="small" color="error" disabled={!!busy} onClick={() => setRemoving({ open: true, module: m })} sx={{ textTransform: 'none', ml: 'auto' }}>
                   {t('Remove')}
                 </Button>
               </Box>
@@ -243,42 +247,43 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
         asking={asking}
         onClose={() => setAsking((a) => ({ ...a, open: false }))}
         onYes={() => {
+          if (!asking.open) return; // the second click of a double one
           setAsking((a) => ({ ...a, open: false }));
           install(asking.file, asking.at, true);
         }}
       />
       <ModuleWebhook open={webhook.open} module={webhook.module} onClose={() => setWebhook((w) => ({ ...w, open: false }))} />
       <ModuleActivity open={activity.open} module={activity.module} onClose={() => setActivity((a) => ({ ...a, open: false }))} />
-      <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Remove {name}?', { name: removing?.name || '' })}</DialogTitle>
+      <Dialog open={removing.open} onClose={closeRemoving} fullWidth maxWidth="xs">
+        <DialogTitle>{t('Remove {name}?', { name: gone?.name || '' })}</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
-            {removing?.custom.saved?.people > 0
+            {gone?.custom.saved?.people > 0
               ? tn(
-                  removing.custom.saved.people,
+                  gone.custom.saved.people,
                   "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} person ({size}) is deleted. Notes stay as they are.",
                   "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} people ({size}) is deleted. Notes stay as they are.",
-                  { size: formatBytes(removing.custom.saved.bytes) },
+                  { size: formatBytes(gone.custom.saved.bytes) },
                 )
               : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
-          {removing?.custom.saved?.people > 0 && (
+          {gone?.custom.saved?.people > 0 && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
               {t('To hide it and keep what it saved, set it to Off instead.')}
             </Typography>
           )}
         </DialogContent>
         <DialogActions>
-          <Button color="inherit" onClick={() => setRemoving(null)}>
+          <Button color="inherit" onClick={closeRemoving}>
             {t('Cancel')}
           </Button>
           <Button
             color="error"
             variant="contained"
             onClick={() => {
-              const m = removing;
-              setRemoving(null);
-              act(m, () => Api.removeModule(m.id), t('{name} removed', { name: m.name }));
+              if (!removing.open) return; // the second click of a double one
+              closeRemoving();
+              act(gone, () => Api.removeModule(gone.id), t('{name} removed', { name: gone.name }));
             }}
           >
             {t('Remove')}

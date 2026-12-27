@@ -10,6 +10,7 @@ import { useLatest } from './useLatest';
 
 const AuthContext = createContext(null);
 const USER_KEY = 'notes.user';
+const STALE_GAP = 3000; // see refresh()
 
 /** What login() and register() reject with when the person decided not to go on. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -84,12 +85,18 @@ export function AuthProvider({ children }) {
 
   // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
   // again (at most once a minute), so an admin's change to the feature modules shows up without a reload,
-  // and so does a module the server just refused (every few seconds at most, or it could ask without end). After
-  // something was changed from here it always asks: an admin may switch on a module right after installing it.
+  // and so does a module the server just refused (every few seconds at most, or it could ask without end; a refusal
+  // right after an answer is looked into a moment later). After something was changed from here it always asks: an
+  // admin may switch on a module right after installing it.
   useEffect(() => {
     let last = 0;
+    let later;
     const refresh = (gap) => {
-      if (!getToken() || !navigator.onLine || Date.now() - last < gap) return;
+      if (!getToken() || !navigator.onLine) return;
+      const wait = last + gap - Date.now();
+      if (wait > 0 && gap !== STALE_GAP) return;
+      clearTimeout(later);
+      if (wait > 0) return void (later = setTimeout(refresh, wait, 0));
       last = Date.now();
       refreshUser().catch((e) => {
         if (e.status === 401) expire();
@@ -97,10 +104,11 @@ export function AuthProvider({ children }) {
     };
     refresh(0);
     const onVisible = () => document.visibilityState === 'visible' && refresh(60_000);
-    const onStale = (e) => refresh(e.detail === 'changed' ? 0 : 3000);
+    const onStale = (e) => refresh(e.detail === 'changed' ? 0 : STALE_GAP);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(MODULES_STALE, onStale);
     return () => {
+      clearTimeout(later);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(MODULES_STALE, onStale);
     };

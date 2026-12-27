@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
-import { Api } from '../../api';
+import { Api, MODULES_STALE } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useMotionNav } from '../../motion';
@@ -60,7 +60,11 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       features: (now.user?.modules || []).filter((m) => m.enabled && !m.custom).map((m) => m.id),
       call: async (method, params) => {
         await latest.current.before?.(method, params);
-        const answer = await Api.moduleCall(id, method, params);
+        const answer = await Api.moduleCall(id, method, params).catch((e) => {
+          // An admin removed the module while it was open here: the app follows, as when it was turned off (api.js).
+          if (e.code === 'no_module') window.dispatchEvent(new Event(MODULES_STALE));
+          throw e;
+        });
         if (isWrite(method)) {
           // The change is on the server: bring it to this device's notes too.
           if (latest.current.after) latest.current.after(method, params, answer?.result);

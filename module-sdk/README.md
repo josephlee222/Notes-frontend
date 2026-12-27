@@ -298,7 +298,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `reminders_off` | The person has Reminders off |
 | `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
-| `module_disabled` | The module was turned off meanwhile |
+| `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method`, `-32601` | This version of Notes doesn't know the call |
 | `-32600` | The call to `ui` or `block` got something it can't use |
 | `network` | The server can't be reached |
