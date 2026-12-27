@@ -15,8 +15,9 @@ const placeSx = {
   height: 'calc(var(--page-h) - var(--kb-inset, 0px) - var(--kb-top, 0px))',
   mt: 'var(--kb-top, 0px)',
 };
-// (Its colour goes on under the keyboard, which may have round corners.)
-const pageSx = { '& .MuiDialog-container': placeSx, '& .MuiDialog-paper': { boxShadow: (theme) => `0 50vh ${theme.palette.background.default}` } };
+// (Its colour goes on under the keyboard, which may have round corners. What is behind it isn't darkened: a light page
+// coming in over a light page would go through grey.)
+const pageSx = { '& .MuiBackdrop-root': { bgcolor: 'transparent' }, '& .MuiDialog-container': placeSx, '& .MuiDialog-paper': { boxShadow: (theme) => `0 50vh ${theme.palette.background.default}` } };
 // A dialog keeps clear of the camera of a phone held sideways, where there is also little height to give away.
 const dialogSx = {
   '& .MuiDialog-container': { ...placeSx, pl: 'var(--edge-l)', pr: 'var(--edge-r)' },
