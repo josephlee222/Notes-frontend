@@ -79,6 +79,8 @@ const WRAP = {
 const TITLE = { fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', display: '-webkit-box', WebkitLineClamp: TITLE_LINES, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 const PIN = { position: 'absolute', top: 5, right: 5, fontSize: 16, color: 'primary.main', transform: 'rotate(45deg)' };
 
+const ROOMY = `@media ${MOUSE} and (min-width:880px)`;
+const AWAY = { transition: transition('opacity', DUR.short3, EASE.linear), '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 } };
 // The last row: when the note was written in, and small marks for what else there is to know about it.
 const FACTS = {
   display: 'flex',
@@ -91,11 +93,20 @@ const FACTS = {
   typography: 'caption',
   '& > span': { display: 'inline-flex', alignItems: 'center', gap: '2px', whiteSpace: 'nowrap' },
   '& svg': { fontSize: '0.9375rem' },
-  // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both.
-  [`@media ${MOUSE} and (min-width:600px)`]: { pr: '88px' },
-  [`@media ${MOUSE} and (max-width:599px)`]: { transition: transition('opacity', DUR.short3, EASE.linear), '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 } },
+  // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both: from
+  // this width on cards are at least 240 px wide (see columnsFor).
+  [ROOMY]: { pr: '88px' },
+  [`@media ${MOUSE} and (max-width:879px)`]: AWAY,
 };
-const FACTS_DONE = { ...FACTS, pr: '64px', [`@media ${MOUSE} and (min-width:600px)`]: { pr: '152px' }, [`@media ${MOUSE} and (max-width:599px)`]: {} };
+// "Done" always shows there: next to the date, or on a line below it where they don't fit side by side.
+const DONE_WIDTH = '30px + 1.9rem'; // (its picture and its word)
+const FACTS_DONE = {
+  '&::after': { content: '""', width: `calc(${DONE_WIDTH})`, height: 20 }, // (before what the media queries change)
+  ...FACTS,
+  [ROOMY]: { '&::after': { width: `calc(88px + ${DONE_WIDTH})` } },
+  [`@media ${MOUSE} and (max-width:879px)`]: {}, // (under 600 px the other buttons stay away, see CardTools)
+  [`@media ${MOUSE} and (min-width:600px) and (max-width:879px)`]: AWAY,
+};
 function Mark({ name, n, children }) {
   return (
     <span role="img" aria-label={name} title={name}>
