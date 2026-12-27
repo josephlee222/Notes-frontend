@@ -28,8 +28,10 @@ function look(box) {
   const scroller = scrollerOf(box);
   const top = topOf(scroller);
   const all = partsOf(box);
+  const place = box.querySelector('[data-masonry-index]');
   return {
     scroller,
+    padding: place && getComputedStyle(place).padding, // of the box around a card
     seen: new Map(all.filter((p) => near(p.r)).map((p) => [p.key, { ...p, column: p.el.parentElement, swiped: swiped(p.el) }])),
     above: all.filter((p) => p.r.bottom <= top).sort((a, b) => b.r.bottom - a.r.bottom).slice(0, 5),
   };
@@ -52,8 +54,9 @@ function shiftAbove(above, now) {
 }
 
 // A card that has left the page is put back for a moment, where it was, to fade out.
-function fadeOut(box, { el, r, column }) {
+function fadeOut(box, { el, r, column }, padding) {
   const b = box.getBoundingClientRect();
+  if (el.dataset.masonryIndex) el.style.padding = padding;
   Object.assign(el.style, { position: 'absolute', zIndex: -1, margin: 0, pointerEvents: 'none', left: `${r.left - b.left}px`, top: `${r.top - b.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   el.inert = true;
   for (const a of ['data-glide', 'data-masonry-index']) el.removeAttribute(a);
@@ -62,7 +65,7 @@ function fadeOut(box, { el, r, column }) {
   el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short3, easing: EASE.linear, fill: 'forwards' }).finished.catch(() => {}).finally(() => el.remove());
 }
 
-function play(box, { scroller, seen, above }) {
+function play(box, { scroller, padding, seen, above }) {
   for (const a of moving.values()) a.cancel(); // (where they were on their way is in `seen`)
   const now = new Map(partsOf(box).map((p) => [p.key, p]));
   const scrolled = scrollBy(scroller, shiftAbove(above, now));
@@ -81,7 +84,7 @@ function play(box, { scroller, seen, above }) {
     if (isNear) move(el, [{ transform: from }, { transform: 'none' }], { duration: DUR.medium2, easing: EASE.emphasized });
     else move(el, [{ transform: from, opacity: 1 }, { transform: from, opacity: 0 }], { duration: DUR.short3, easing: EASE.linear });
   }
-  for (const p of seen.values()) if (!now.has(p.key) && !p.swiped) fadeOut(box, p);
+  for (const p of seen.values()) if (!now.has(p.key) && !p.swiped) fadeOut(box, p, padding);
 }
 
 // Whether every card stays where it is. (Pins and reminders put them under other headings, even in the same order.)

@@ -280,7 +280,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     setTimeout(() => el?.removeEventListener('click', stop, { capture: true }), 50);
   };
 
-  // Drawn from the first time a mouse or the focus is on the card; CSS shows and hides them from then on.
+  // Drawn from the first time a mouse or the focus is on the card; CSS shows and hides them from then on. (onPointerOver,
+  // as React misses the "enter" of a card that came up under a mouse that stands still.)
   const [tools, setTools] = useState(false);
   const wake = onAction && !tools ? (e) => e.pointerType !== 'touch' && matchMedia(MOUSE).matches && setTools(true) : undefined;
 
@@ -292,7 +293,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
   const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
   return (
-    <Box ref={wrapRef} className="note-card" data-selected={selected ? '' : undefined} onPointerEnter={wake} onFocus={wake} sx={WRAP}>
+    <Box ref={wrapRef} className="note-card" data-selected={selected ? '' : undefined} onPointerOver={wake} onFocus={wake} sx={WRAP}>
       {side !== 0 && (
         <Box
           aria-hidden
