@@ -76,7 +76,7 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
       {...dialog}
     >
       {phone || bar ? (
-        <AppBar position="static" component="div" sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
+        <AppBar position="static" component="div" className={scrolled ? 'scrolled' : undefined} sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
           <Toolbar sx={{ columnGap: 0.5, '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 } }}>
             <IconButton edge="start" color="inherit" aria-label={back ? t('Back') : t('Close')} onClick={back || onClose}>
               {back ? <ArrowBack /> : <Close />}

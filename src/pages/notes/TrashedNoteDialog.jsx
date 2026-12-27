@@ -20,7 +20,7 @@ export default function TrashedNoteDialog({ open, note, left, onClose, onRestore
       title={t('Note in trash')}
       subtitle={left}
       maxWidth="md"
-      paperSx={{ bgcolor: paper, ...(!phone && { maxWidth: 760 }), '& .MuiAppBar-root': { bgcolor: 'transparent' } }}
+      paperSx={{ bgcolor: paper, ...(!phone && { maxWidth: 760 }), '& .MuiAppBar-root': { bgcolor: 'transparent' }, '& .scrolled': { boxShadow: (theme) => `0 1px 0 ${theme.palette.divider}` } }}
     >
       <DialogContent sx={{ px: { xs: 2.5, sm: 4 }, pt: '4px !important', pb: 3 }}>
         <Box sx={{ minHeight: { sm: 120 } }}>{note && <TrashedNote key={note.id} id={note.id} />}</Box>

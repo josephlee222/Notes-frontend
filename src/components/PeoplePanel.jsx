@@ -126,6 +126,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
               <Avatar sx={{ bgcolor: 'grey.500', width: 32, height: 32, fontSize: 14 }}>{initial(c.display_name || c.username)}</Avatar>
             </ListItemAvatar>
             <ListItemText
+              sx={{ overflowWrap: 'anywhere' }}
               primary={c.user_id === user.id ? t('{name} (you)', { name: c.display_name || c.username }) : c.display_name || c.username}
               secondary={`@${c.username} · ${c.permission === 'view' ? t('can view') : t('can edit')}`}
             />
