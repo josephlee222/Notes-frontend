@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The app's side of the messages, as far as a code block's text goes.
 let sdk;
 let hears;
+const does = {}; // what the page listens to besides that
 const sent = [];
 const host = { postMessage: (msg) => sent.push(msg) };
 const tell = (data) => hears({ source: host, data: { jsonrpc: '2.0', ...data } });
@@ -11,7 +12,7 @@ const answer = (i, error) => tell({ id: sent[i].id, ...(error ? { error: { messa
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => type === 'message' && (hears = fn) });
+  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)) });
   sent.length = 0;
   vi.resetModules();
   sdk = await import('./notes-sdk.js');
@@ -127,6 +128,20 @@ describe('the app bar', () => {
     press(1, 'search', { text: 'a', n: 1 });
     expect(last().search).toEqual({ value: 'a', placeholder: 'Search', seen: 1 });
   });
+  it('doesn’t say that the page has seen it before the page answers, when something else changes in the bar', async () => {
+    await hello({ hostApi: 2, bar: true });
+    let text = '';
+    const show = () => sdk.bar.set({ title: 'Board', search: { value: text, onInput: (now) => (text = now) } });
+    show();
+    press(1, 'search', { text: 'ab', n: 2 });
+    page.scrollTop = 40;
+    scrolls();
+    sdk.bar.cover('clear', () => {})();
+    expect(sent).toHaveLength(4);
+    expect(last().search).toMatchObject({ value: '', seen: 0 });
+    show();
+    expect(last().search).toMatchObject({ value: 'ab', seen: 2 });
+  });
   it('is another colour above a page that is scrolled', async () => {
     await hello({ hostApi: 2, bar: true });
     scrolls(); // (nothing in the bar yet)
@@ -142,14 +157,48 @@ describe('the app bar', () => {
     sdk.bar.set({ title: 'Board' });
     const dialog = sdk.bar.cover('dim', () => run('dialog'));
     const menu = sdk.bar.cover('clear', () => run('menu'));
-    expect(last().cover).toBe('dim');
+    expect(last()).toMatchObject({ cover: 'dim', covers: 2 });
     press(2, 'cover');
     menu();
     menu();
+    expect(last().covers).toBe(1);
     press(2, 'cover');
     dialog();
-    expect(last().cover).toBe(undefined);
+    expect([last().cover, last().covers]).toEqual([undefined, undefined]);
     press(2, 'cover');
     expect(run.mock.calls.flat()).toEqual(['menu', 'dialog']);
+  });
+  it('has the back button close what lies over the page before it goes back', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Deck', depth: 1, back: () => run('back') });
+    const close = sdk.bar.cover('dim', () => (run('dialog'), close()));
+    press(1, 'back'); // (from before the dialog, too)
+    press(1, 'back');
+    expect(run.mock.calls.flat()).toEqual(['dialog', 'back']);
+  });
+  it('says when the page was used last', async () => {
+    await hello({ hostApi: 2, bar: true });
+    sdk.bar.set({ title: 'Board' });
+    expect(last().usedAt).toBe(0);
+    const from = Date.now();
+    does.pointerdown();
+    sdk.bar.cover('dim', () => {});
+    expect(last().usedAt).toBeGreaterThanOrEqual(from);
+  });
+  it('is covered without anything else in it', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const close = sdk.bar.cover('dim', () => {});
+    expect(last()).toMatchObject({ rev: 1, cover: 'dim', covers: 1 });
+    close();
+    expect(last().cover).toBe(undefined);
+  });
+  it('is sent again when the page says hello again', async () => {
+    await hello({ hostApi: 2, bar: true });
+    sdk.bar.set({ title: 'Board' });
+    const again = sdk.connect();
+    tell({ id: sent.at(-1).id, result: { bar: true } });
+    await again;
+    expect(sent.filter((m) => m.method === 'bar.set').map((m) => m.params.title)).toEqual(['Board', 'Board']);
   });
 });

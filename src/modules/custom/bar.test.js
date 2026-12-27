@@ -25,6 +25,8 @@ describe('what a module puts in the app bar', () => {
       progress: undefined,
       scrolled: false,
       cover: undefined,
+      covers: 0,
+      usedAt: 0,
     });
     const { actions, menu, search, progress, cover } = cleanBar({
       rev: 2,
@@ -43,20 +45,35 @@ describe('what a module puts in the app bar', () => {
   });
   it('is refused with a sentence that says what is wrong', () => {
     expect(wrong({})).toBe(null);
-    expect(wrong({ title: ' ' })).toMatch(/the title must be a text/);
     expect(wrong({ title: { toString: () => 'x' } })).toMatch(/the title/);
     expect(wrong({ rev: '1' })).toMatch(/rev/);
     expect(wrong({ depth: -1 })).toMatch(/depth/);
-    expect(wrong({ depth: 1e9 })).toMatch(/depth/);
+    expect(wrong({ depth: 1.5 })).toMatch(/depth/);
     expect(wrong({ progress: NaN })).toMatch(/progress/);
     expect(wrong({ menu: 'x' })).toMatch(/a menu must be a list/);
     expect(wrong({ menu: [null] })).toMatch(/an item of a menu/);
+    expect(wrong({ menu: new Array(1) })).toMatch(/an item of a menu/);
+    expect(wrong({ actions: new Array(1) })).toMatch(/an action/);
+    expect(wrong({ menu: [{ label: 5 }] })).toMatch(/the label of an item/);
     expect(wrong({ menu: [{ label: 'x', icon: 'url(#a)' }] })).toMatch(/outline of an icon/);
     expect(wrong({ actions: [{ id: 'a', label: 'A', icon: '<path>' }] })).toMatch(/outline of an icon/);
     expect(wrong({ actions: [{ id: 'a', icon: ICON }] })).toMatch(/the label of an action/);
     expect(wrong({ actions: [1, 2].map(() => ({ id: 'a', icon: ICON, label: 'A' })) })).toMatch(/same id/);
-    expect(wrong({ actions: Array.from({ length: 7 }, (_, i) => ({ id: `${i}`, icon: ICON, label: 'A' })) })).toMatch(/more than 6/);
     expect(() => cleanBar(undefined)).toThrow(TypeError);
+  });
+  it('is cut where it is too long', () => {
+    const many = (length, each) => Array.from({ length }, (_, i) => each(`${i}`));
+    const bar = cleanBar({ rev: 1, title: 'a'.repeat(900), depth: 1e9, menu: many(301, (label) => ({ label })), actions: many(7, (id) => ({ id, icon: ICON, label: 'A' })), cover: 'clear', covers: 99 });
+    expect([bar.title.length, bar.depth, bar.menu.length, bar.actions.length, bar.covers]).toEqual([200, 20, 300, 6, 20]);
+  });
+  it('may do without words that a note doesn’t have', () => {
+    const bar = cleanBar({ rev: 1, title: null, menu: [{ label: '' }, {}], search: { value: '' } });
+    expect([bar.title, bar.menu[0].label, bar.menu[1].label, bar.search.placeholder]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(cleanBar({ rev: 1, title: ' ' }).title).toBe(undefined);
+  });
+  it('is covered as often as it says, and once when it doesn’t', () => {
+    const covers = (more) => cleanBar({ rev: 1, ...more }).covers;
+    expect([covers({}), covers({ covers: 3 }), covers({ cover: 'dim' }), covers({ cover: 'dim', covers: 2 }), covers({ cover: 'dim', covers: -1 }), covers({ cover: 'x', covers: 2 })]).toEqual([0, 0, 1, 2, 1, 0]);
   });
 });
 

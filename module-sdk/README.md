@@ -253,7 +253,7 @@ notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'upda
 
 A page has the app's bar above it. `bar.set()` puts the page's title, its search and its buttons there. The app draws them in
 its own look, with room for a finger, the names on hover and the animations, and as they fit: on a phone the search is a
-button that opens over the bar, and buttons without a place go into a menu.
+button that opens over the title, and buttons without a place go into a menu.
 
 ```js
 import { bar, connect } from './notes-sdk.js';
@@ -275,16 +275,17 @@ await connect();
 draw();
 ```
 
-Call it with everything that is in the bar whenever you draw: when nothing changed, nothing is sent.
+Call it with everything that is in the bar whenever you draw: when nothing changed, nothing is sent. Only what you use has to
+be there; without a title the bar has your module's name.
 
 | | |
 | --- | --- |
 | `title` | What is on screen, like the name of a board. It is also the name of the browser's tab |
 | `subtitle` | A line under it |
 | `menu`, `menuLabel` | A menu that opens from the title, and its name for screen readers |
-| `search` | `{ value, placeholder, onInput(text) }`. Keep the text `onInput` gives you and hand it back as `value` |
-| `actions` | Up to 6 buttons, the most important first: `{ id, icon, label, onPress }`, or with a `menu` instead of `onPress`. `badge` is a number on it, `on` says that it is switched on, `disabled` that it can't be used. With `stay` the keyboard stays on the button afterwards, for one that is pressed again and again; otherwise it goes to your page |
-| `depth`, `back` | How far the page is from your first one, which is 0. From 1 on there is a back arrow, and the back button of the phone or the browser does the same: `back()` has to go one page back |
+| `search` | `{ value, placeholder, onInput(text) }`. Keep the text `onInput` gives you and hand it back as `value`. Until you do, the field keeps what is typed, so you may wait for an answer from the server first |
+| `actions` | Up to 6 buttons, the most important first: `{ id, icon, label, onPress }`, or with a `menu` instead of `onPress`. `badge` is a number on it, `on` says that it is switched on, `disabled` that it can't be used. With `stay` the keyboard stays on the button afterwards, for one that is pressed again and again (then don't call `focus()` in `onPress`); otherwise it goes to your page |
+| `depth`, `back` | How far the page is from your first one, which is 0. From 1 on there is a back arrow, and the back button of the phone or the browser does the same: `back()` has to go one page back, or ask something first in a dialog with `bar.cover()`. When nothing at all comes of it, pressing again leaves your module |
 | `progress` | 0 to 1: a thin line along the bottom of the bar |
 | `scroller` | The element that scrolls your page, when it isn't the page itself. The bar has another colour above what is scrolled |
 
@@ -292,11 +293,18 @@ An item of a menu is `{ label, onPick, icon, hint, checked, danger, disabled, st
 `stay` the menu stays open), `{ heading }` or `{ divider: true }`. Items and actions that are null or false are left out, so
 `isMine && { … }` works.
 
+The bar shows 6 actions, 300 items of a menu and 20 levels, and leaves out what is over that. An item without a label, like a
+note that has no title, is "Untitled". Something of the wrong kind, an `icon` that isn't an outline for example, leaves the whole
+bar as it was, and the browser's console says what it is.
+
+`onPress`, `onPick` and `onInput` come as a message, not as a click in your page. What a browser allows only after a click, like
+choosing a file, does nothing there (in Chrome). Open a dialog of your own from `onPress`, with the real button in it.
+
 `bar.search()` puts the cursor in the search, for a `/` key in your page. The app does that by itself while the keyboard is
 on the app.
 
 **While you show a menu or a dialog,** the bar is outside of your page and could still be used. `bar.cover()` covers it, and
-the back button then closes what you show:
+a press on it or the back button then closes what you show, the one on top first when there are several:
 
 ```js
 const uncover = bar.cover('dim', () => dialog.close()); // 'dim' under a backdrop of rgba(0, 0, 0, 0.4), else 'clear'
@@ -447,7 +455,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.3.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-<version>.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would

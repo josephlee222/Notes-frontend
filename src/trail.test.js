@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { beforeLeaving, cameTo, leave, overlaysUnder, stepsBackTo, wentBack, wrote } from './trail';
+import { beforeLeaving, cameTo, leave, overlaysUnder, stepsBackTo, usableOnTop, wentBack, wrote } from './trail';
 
 const page = (key, path = '/', search = '') => ({ key, overlay: undefined, path, search });
 const over = (entry, overlay) => ({ ...entry, overlay });
@@ -51,6 +51,23 @@ describe('the trail of the history', () => {
     expect([...overlaysUnder()]).toEqual([undefined, 'search']);
     cameTo(page('l'));
     expect([...overlaysUnder()]).toEqual([undefined]);
+  });
+
+  it('finds the lowest entry that can serve again: with nothing over it that is still open, or another page', () => {
+    const shut = new Set(['a', 'c', 'd']);
+    const usable = () => usableOnTop((id) => shut.has(id));
+    wrote(page('l'), false);
+    expect(usable()).toBe(undefined);
+    for (const id of ['a', 'b', 'c', 'd']) wrote(over(page('l'), id), true);
+    expect(usable()).toBe('c');
+    shut.add('b');
+    expect(usable()).toBe('a');
+    shut.delete('d');
+    expect(usable()).toBe(undefined);
+    cameTo(over(page('l'), 'b')); // (what is ahead doesn't count)
+    expect(usable()).toBe('a');
+    wrote(page('n', '/note/n'), true);
+    expect(usable()).toBe(undefined);
   });
 
   it('tells Back from a page that was opened', () => {

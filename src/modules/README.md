@@ -138,8 +138,10 @@ storage or sign-in.
 - `ModuleBar.jsx`: the app bar above it. The module says what is in it (`bar.set` in the SDK), `bar.js` lets through only
   words, outlines of icons and what is on or off, and the app draws that: the title with a menu, a search, buttons with
   "More" for those without a place, a back arrow, a thin line of progress. What was pressed goes back as `host.bar`. Every
-  level the module is deep, and every menu or dialog it shows, has an entry in the history (`src/backstack.js`), so the back
-  button closes that first. `TopBar` has `face`, `over`, `inert` and `tinted` for it. While a window of the app is open,
+  level the module is deep, and every menu or dialog it shows, has an entry in the history, and there is one to spare
+  (`useBackSteps.js` says why), so the back button closes that first. A module that doesn't answer can always be left:
+  pressing the arrow or the back button again goes without it. `TopBar` has `face`, `over`, `inert`, `under` and
+  `tinted` for all this. While a window of the app is open,
   frames under it get no taps (`src/viewport.css`): Chrome on Android gave them some of those on the window.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the

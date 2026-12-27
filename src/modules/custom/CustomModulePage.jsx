@@ -27,7 +27,7 @@ function Page({ id, info, slot }) {
   const [bar, setBar] = useState(null); // what the module has in the app bar
   return (
     <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <ModuleBar name={slot.title || info.name} bar={bar} />
+      <ModuleBar name={slot.title || info.name} bar={bar} onLeave={() => nav('/')} />
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'env(safe-area-inset-bottom)', mr: 'var(--edge-r)' }}>
         <ModuleView module={module} ui={{ bar: setBar }} onCancel={() => nav('/')} />
       </Box>

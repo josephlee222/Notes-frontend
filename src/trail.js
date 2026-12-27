@@ -26,6 +26,13 @@ export const wentBack = () => back;
 /** The ids of the overlays whose entries lie under what shows, or are what shows. */
 export const overlaysUnder = () => new Set(trail.slice(0, at + 1).map((e) => e.overlay));
 
+/** The lowest of the overlays on top, with only such ones over it, that `usable` is true for: its entry can serve again. */
+export function usableOnTop(usable) {
+  let id;
+  for (let i = at; i >= 0 && trail[i].overlay && usable(trail[i].overlay); i--) id = trail[i].overlay;
+  return id;
+}
+
 /** How many steps back the last page is that `stop` is true for, going past those that `past` is true for: 0 when
  *  another page comes first. */
 export function stepsBackTo(stop, past) {

@@ -171,8 +171,13 @@ export async function connect() {
   if (hello.theme) applyTheme(hello.theme);
   shown = hello.context || {};
   if (hello.bar) {
+    if (!bar.here) {
+      document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
+      for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => (usedAt = Date.now()), true);
+    }
     document.documentElement.dataset.appBar = '';
-    document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
+    barLook = null; // (the app starts afresh when a page says hello)
+    if (barGiven) sendBar();
   }
   const type = hello.slot?.type;
   // After the caller's own first drawing, which runs when this promise resolves.
@@ -262,15 +267,17 @@ export const labels = {
 let barGiven = null; // what bar.set() was given last
 let barLook = null; // what the app was told of it
 let barRev = 0;
-let barSeen = 0; // the number of the last text that came from the search
+let barHeard = 0; // the number of the last text that came from the search
+let barSeen = 0; // the same, of the one that barGiven was made with
 const barRuns = new Map(); // rev -> what each part of the bar does, by its name. The last few: a press may still be on its way.
 const covers = []; // what lies over the page, { look, onPress }, the one on top last
+let usedAt = 0; // when the page was pressed or typed in last: the app can't see that, and its back button needs it
 
 const isScrolled = () => (barGiven.scroller || document.scrollingElement).scrollTop > 4;
 
 function sendBar() {
   const { title, subtitle, depth, back, menu, menuLabel, search, actions, progress } = barGiven;
-  const runs = new Map([['back', back], ['search', search?.onInput], ['cover', covers.at(-1)?.onPress]]);
+  const runs = new Map([['back', back], ['search', search?.onInput]]);
   const items = (list, name) =>
     list?.filter(Boolean).map(({ onPick, ...item }, i) => {
       runs.set(`${name}/${i}`, onPick);
@@ -289,21 +296,23 @@ function sendBar() {
     }),
     progress,
     scrolled: isScrolled(),
-    cover: covers.length ? (covers.some((c) => c.look === 'dim') ? 'dim' : 'clear') : undefined,
+    ...(covers.length && { cover: covers.some((c) => c.look === 'dim') ? 'dim' : 'clear', covers: covers.length }),
   };
   if (JSON.stringify(look) !== JSON.stringify(barLook)) {
     barLook = look;
     barRuns.delete(++barRev - 20);
-    request('bar.set', { rev: barRev, ...look }).catch((e) => console.warn(e.message));
+    request('bar.set', { rev: barRev, usedAt, ...look }).catch((e) => console.warn(e.message));
   }
   barRuns.set(barRev, runs);
 }
 
 function pressed({ rev, id, value }) {
+  // What lies over the page goes first, also for the back button.
+  if (id === 'cover' || (id === 'back' && covers.length)) return covers.at(-1)?.onPress?.();
   // (What a menu or a button does is what it did when it was pressed. The way back is from where the page is now.)
   const run = barRuns.get(id.includes('/') ? rev : barRev)?.get(id);
-  if (id === 'search') barSeen = value.n;
-  run?.(value?.text);
+  if (id === 'search') barHeard = value.n;
+  return run?.(value?.text);
 }
 
 /**
@@ -318,12 +327,12 @@ export const bar = {
   },
   /**
    * What is in the bar. Call it whenever something of it changes, with all of it; when nothing did, nothing is sent.
-   *   title       what is on screen, like the name of the board. subtitle: a line under it.
+   *   title       what is on screen, like the name of the board (your module's name without it). subtitle: a line under it.
    *   depth       0 for your first page, 1 for one that was opened from there, and so on. From 1 on the bar has a back arrow, and
-   *               the back button of a phone or a browser does the same: back() must go one page back.
+   *               the back button of a phone or a browser does the same: back() must go one page back, or ask first (cover).
    *   menu        items of a menu that opens from the title; menuLabel: its name for screen readers.
    *   search      { value, placeholder, onInput(text) }: a search field. value is what is typed there now: keep what onInput
-   *               gives you, and give it back.
+   *               gives you, and give it back. The field keeps what is typed until you do.
    *   actions     buttons, the most important first (at most 6; what has no room goes into a menu):
    *               { id, icon, label, onPress, menu?, badge?, on?, disabled?, stay? }. icon is the outline of a 24 x 24 icon, the
    *               `d` of an SVG path; badge a number or a few letters on it; on: it is switched on. Afterwards the
@@ -333,10 +342,13 @@ export const bar = {
    *               what is scrolled.
    * An item of a menu: { label, onPick, icon?, hint?, checked?, danger?, disabled?, stay? } (stay: the menu stays open), or
    * { heading }, or { divider: true }. Buttons and items that are null or false are left out.
+   * All these functions run on a message, not on a click in your page: what a browser allows only after a click (choosing a
+   * file) needs a button in your page, in a dialog that you open from onPress, say.
    */
   set: (what) => {
     if (!bar.here) return;
     barGiven = what;
+    barSeen = barHeard;
     sendBar();
   },
   /** Put the cursor in the search (for a key like "/" in your page). */
@@ -348,13 +360,18 @@ export const bar = {
    */
   cover: (look, onPress) => {
     const mine = { look, onPress };
+    const tell = () => {
+      if (!bar.here) return;
+      barGiven ??= {}; // (a page that is happy with its name in the bar)
+      sendBar();
+    };
     covers.push(mine);
-    if (barGiven) sendBar();
+    tell();
     return () => {
       const at = covers.indexOf(mine);
       if (at < 0) return;
       covers.splice(at, 1);
-      if (barGiven) sendBar();
+      tell();
     };
   },
 };

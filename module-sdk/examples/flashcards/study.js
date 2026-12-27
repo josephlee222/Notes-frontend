@@ -227,7 +227,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     actions.className = `actions grades${practice ? ' two' : ''}`;
     actions.replaceChildren(...buttons);
     // (Screen readers say the button, and the answer as what describes it.)
-    actions.querySelector('.suggested').focus({ preventScroll: true });
+    focus(actions.querySelector('.suggested'));
   }
   const hint = (key) => el('kbd', { 'aria-hidden': 'true' }, key);
   const settled = (e) => !e.detail || performance.now() - since > SETTLE; // (detail is 0 for keys and screen readers)
@@ -321,15 +321,19 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     prepare();
     drawCard();
     drawActions();
-    card.focus({ preventScroll: true });
+    focus(card);
     toEntry();
     if (optionsNow().aloud === 'both') speak();
     if (!reduced()) card.animate([{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN, delay: 40, fill: 'backwards' });
   }
 
+  /** (Not while the keyboard is on Undo in the app bar, for the next one: it would be taken away from there.) */
+  function focus(e) {
+    if (document.hasFocus()) e.focus({ preventScroll: true });
+  }
   /** Back to the field, where there is one: a card to type is answered from the keyboard. */
   function toEntry() {
-    if (way === 'type' && !shown && !done) entry.focus({ preventScroll: true });
+    if (way === 'type' && !shown && !done) focus(entry);
   }
 
   /** Go on after the last screen. */

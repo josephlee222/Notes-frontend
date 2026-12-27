@@ -16,14 +16,45 @@ import { t } from '../i18n';
 // `heading` names a page that has no title in its bar: a note, which shows its title itself.
 // The bar of a page that is in a frame of its own (modules/custom/ModuleBar.jsx): `face` stands in the place of the title
 // (`title` is then only the name of the browser's tab), `tinted` says that something scrolled which the bar can't see,
-// `inert` that nothing in the bar can be used now, and `over` lies over it.
-export default function TopBar({ title, heading, face, tinted, inert, over, back, onBack, children, bg }) {
+// `over` lies over it, `inert` says that nothing under that can be used now, and `under` the same of all but the children.
+export default function TopBar({ title, heading, face, tinted, inert, under, over, back, onBack, children, bg }) {
   const nav = useNavigate();
   const motionNav = useMotionNav();
   usePageTitle(title);
   const { openDrawer, rail, trouble } = useShell();
   const pane = usePane();
   const scrolled = useScrolled() || tinted;
+  const start = (
+    <>
+      {back && pane ? (
+        <IconButton edge="start" color="inherit" aria-label={t('Close note')} onClick={onBack || (() => nav(`/${location.search}`))}>
+          <Close />
+        </IconButton>
+      ) : back ? (
+        <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onBack || (() => motionNav.back(back === 'axis' ? 'back' : 'close'))}>
+          <ArrowBack />
+        </IconButton>
+      ) : rail ? null : (
+        <IconButton edge="start" color="inherit" aria-label={t('Open menu')} onClick={openDrawer}>
+          <MenuIcon />
+        </IconButton>
+      )}
+      {title ? (
+        <>
+          {face || (
+            <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
+              {title}
+            </Typography>
+          )}
+          {trouble}
+        </>
+      ) : (
+        <Box sx={{ flex: 1 }}>
+          <PageHeading>{heading}</PageHeading>
+        </Box>
+      )}
+    </>
+  );
   return (
     <AppBar
       role="none" // the page's own bar, not the banner of the whole site
@@ -36,33 +67,7 @@ export default function TopBar({ title, heading, face, tinted, inert, over, back
       }}
     >
       <Toolbar inert={inert}>
-        {back && pane ? (
-          <IconButton edge="start" color="inherit" aria-label={t('Close note')} onClick={onBack || (() => nav(`/${location.search}`))}>
-            <Close />
-          </IconButton>
-        ) : back ? (
-          <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onBack || (() => motionNav.back(back === 'axis' ? 'back' : 'close'))}>
-            <ArrowBack />
-          </IconButton>
-        ) : rail ? null : (
-          <IconButton edge="start" color="inherit" aria-label={t('Open menu')} onClick={openDrawer}>
-            <MenuIcon />
-          </IconButton>
-        )}
-        {title ? (
-          <>
-            {face || (
-              <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
-                {title}
-              </Typography>
-            )}
-            {trouble}
-          </>
-        ) : (
-          <Box sx={{ flex: 1 }}>
-            <PageHeading>{heading}</PageHeading>
-          </Box>
-        )}
+        {face ? <Box inert={under} sx={{ display: 'contents' }}>{start}</Box> : start}
         {children}
       </Toolbar>
       {over}

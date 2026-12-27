@@ -54,6 +54,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     const now = latest.current;
     const el = frame.current;
     let bar = null;
+    let page = 0; // goes up when another page says hello in the same frame: a module may reload itself, or have several
     let finds = 0; // goes up when the module asks for the search
     // (While Firefox handles a key press it doesn't move the focus into a frame: then right after it.)
     const focus = () => {
@@ -62,7 +63,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     };
     const showBar = (what) => {
       bar = what;
-      latest.current.ui.bar({ ...what, find: finds, press: (n, value) => b.press(what.rev, n, value), focus });
+      latest.current.ui.bar({ ...what, page, find: finds, press: (n, value) => b.press(what.rev, n, value), focus });
     };
     const b = connectModule({
       frame: el,
@@ -100,7 +101,11 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         },
         draft: (text, whole) => latest.current.ui?.draft?.(text, whole),
       },
-      onHello: () => setPhase('ready'),
+      onHello: () => {
+        page++;
+        if (bar) latest.current.ui.bar((bar = null));
+        setPhase('ready');
+      },
     });
     bridge.current = b;
     return () => {
