@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, block, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -74,6 +74,7 @@ window.addEventListener('message', (e) => {
     shown = next;
     contextListeners.forEach((fn) => fn(shown));
   }
+  if (m.method === 'host.bar' && m.params) pressed(m.params);
   if (m.method === 'notes.changed' && m.params) changeListeners.forEach((fn) => fn(m.params.changes || []));
 });
 
@@ -169,6 +170,10 @@ export async function connect() {
   const hello = await request('host.hello', {}, 15_000);
   if (hello.theme) applyTheme(hello.theme);
   shown = hello.context || {};
+  if (hello.bar) {
+    document.documentElement.dataset.appBar = '';
+    document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
+  }
   const type = hello.slot?.type;
   // After the caller's own first drawing, which runs when this promise resolves.
   if (type === 'codeblock') setTimeout(fitHeight);
@@ -250,6 +255,108 @@ export const labels = {
   list: () => request('labels.list').then((r) => r.labels),
   /** Rename a label on all the person's notes, with the labels under it. -> how many notes changed. Needs notes.write. */
   rename: (from, to) => request('labels.rename', { from, to }).then((r) => r.changed),
+};
+
+// ---- The app bar -----------------------------------------------------------------------------------------------------
+
+let barGiven = null; // what bar.set() was given last
+let barLook = null; // what the app was told of it
+let barRev = 0;
+let barSeen = 0; // the number of the last text that came from the search
+const barRuns = new Map(); // rev -> what each part of the bar does, by its name. The last few: a press may still be on its way.
+const covers = []; // what lies over the page, { look, onPress }, the one on top last
+
+const isScrolled = () => (barGiven.scroller || document.scrollingElement).scrollTop > 4;
+
+function sendBar() {
+  const { title, subtitle, depth, back, menu, menuLabel, search, actions, progress } = barGiven;
+  const runs = new Map([['back', back], ['search', search?.onInput], ['cover', covers.at(-1)?.onPress]]);
+  const items = (list, name) =>
+    list?.filter(Boolean).map(({ onPick, ...item }, i) => {
+      runs.set(`${name}/${i}`, onPick);
+      return item;
+    });
+  const look = {
+    title,
+    subtitle,
+    depth,
+    menu: items(menu, 'menu'),
+    menuLabel,
+    search: search ? { value: search.value || '', placeholder: search.placeholder, seen: barSeen } : undefined,
+    actions: actions?.filter(Boolean).map(({ onPress, menu: list, ...action }) => {
+      runs.set(`action/${action.id}`, onPress);
+      return { ...action, menu: items(list, `action/${action.id}`) };
+    }),
+    progress,
+    scrolled: isScrolled(),
+    cover: covers.length ? (covers.some((c) => c.look === 'dim') ? 'dim' : 'clear') : undefined,
+  };
+  if (JSON.stringify(look) !== JSON.stringify(barLook)) {
+    barLook = look;
+    barRuns.delete(++barRev - 20);
+    request('bar.set', { rev: barRev, ...look }).catch((e) => console.warn(e.message));
+  }
+  barRuns.set(barRev, runs);
+}
+
+function pressed({ rev, id, value }) {
+  // (What a menu or a button does is what it did when it was pressed. The way back is from where the page is now.)
+  const run = barRuns.get(id.includes('/') ? rev : barRev)?.get(id);
+  if (id === 'search') barSeen = value.n;
+  run?.(value?.text);
+}
+
+/**
+ * The app bar, for a page ("page" slot): put your title, search and buttons there instead of in a bar of your own under it.
+ * The app draws them in its own look, as they fit on a phone, a tablet or a computer. An older app has no bar for modules:
+ * `bar.here` is false then, and all of this does nothing, so keep a bar in your page for that. (`<html data-app-bar>` says
+ * the same to your CSS.) Known after connect().
+ */
+export const bar = {
+  get here() {
+    return 'appBar' in document.documentElement.dataset;
+  },
+  /**
+   * What is in the bar. Call it whenever something of it changes, with all of it; when nothing did, nothing is sent.
+   *   title       what is on screen, like the name of the board. subtitle: a line under it.
+   *   depth       0 for your first page, 1 for one that was opened from there, and so on. From 1 on the bar has a back arrow, and
+   *               the back button of a phone or a browser does the same: back() must go one page back.
+   *   menu        items of a menu that opens from the title; menuLabel: its name for screen readers.
+   *   search      { value, placeholder, onInput(text) }: a search field. value is what is typed there now: keep what onInput
+   *               gives you, and give it back.
+   *   actions     buttons, the most important first (at most 6; what has no room goes into a menu):
+   *               { id, icon, label, onPress, menu?, badge?, on?, disabled?, stay? }. icon is the outline of a 24 x 24 icon, the
+   *               `d` of an SVG path; badge a number or a few letters on it; on: it is switched on. Afterwards the
+   *               keyboard is on your page, or still on the button with `stay` (one that is pressed again and again).
+   *   progress    0 to 1: a thin line along the bottom.
+   *   scroller    the element that scrolls your page, when it isn't the page itself: the bar has another colour above
+   *               what is scrolled.
+   * An item of a menu: { label, onPick, icon?, hint?, checked?, danger?, disabled?, stay? } (stay: the menu stays open), or
+   * { heading }, or { divider: true }. Buttons and items that are null or false are left out.
+   */
+  set: (what) => {
+    if (!bar.here) return;
+    barGiven = what;
+    sendBar();
+  },
+  /** Put the cursor in the search (for a key like "/" in your page). */
+  search: () => (bar.here ? request('bar.search').catch(() => {}) : undefined),
+  /**
+   * Your page shows a menu or a dialog: call this, or the bar above it can still be used. look: 'dim' (the app darkens the
+   * bar like your backdrop, rgba(0, 0, 0, 0.4)) or 'clear'. onPress runs when the bar or the back button is pressed: close it
+   * there. Returns a function that ends it.
+   */
+  cover: (look, onPress) => {
+    const mine = { look, onPress };
+    covers.push(mine);
+    if (barGiven) sendBar();
+    return () => {
+      const at = covers.indexOf(mine);
+      if (at < 0) return;
+      covers.splice(at, 1);
+      if (barGiven) sendBar();
+    };
+  },
 };
 
 /** The code block this frame draws ("codeblock" slot). */

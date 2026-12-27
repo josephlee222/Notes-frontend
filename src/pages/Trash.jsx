@@ -10,7 +10,7 @@ import SelectAll from '@mui/icons-material/SelectAll';
 import { useNavigate } from 'react-router-dom';
 import { lazyDialog } from '../lazyDialog';
 import { useNotes } from '../hooks';
-import { t, tn, txn } from '../i18n';
+import { t, tn } from '../i18n';
 import { FROM_TRASH, purgeNotes, updateNotes } from '../notes';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
@@ -26,6 +26,7 @@ import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useKeepFocus } from './notes/useKeepFocus';
 import Page from '../components/Page';
+import SelectedCount from '../components/SelectedCount';
 import { atEnd } from '../components/edges';
 import PageHeading from '../components/PageHeading';
 import { useLatest } from '../useLatest';
@@ -37,6 +38,8 @@ const DAY = 24 * 3600e3;
 const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
 
 const daysText = (n) => tn(daysLeft(n), '{n} day left', '{n} days left');
+
+const BAR_BUTTON = { ml: { xs: 0, sm: 0.5 }, px: { xs: 1, sm: 2.5 }, fontWeight: 600, flexShrink: 0, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } };
 
 // Trash uses the same search bar and cards as the other views. Tapping a card opens the note to read, a long press or
 // right-click selects it; Restore and Delete forever act on the selection or the open note, and Empty trash is in the menu.
@@ -155,25 +158,17 @@ export default function Trash() {
         <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
           <Close />
         </IconButton>
-        <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-          {txn(selected.size, '{n} <w>selected</w>', '{n} <w>selected</w>', {
-            w: (c) => (
-              <Box component="span" sx={{ '@media (max-width:419px)': { display: 'none' } }}>
-                {c}
-              </Box>
-            ),
-          })}
-        </Typography>
+        <SelectedCount n={selected.size} />
         <Tooltip title={t('Select all')}>
           <IconButton color="inherit" aria-label={t('Select all')} onClick={() => setSelected(new Set(shown.map((n) => n.id)))}>
             <SelectAll />
           </IconButton>
         </Tooltip>
-        {/* Words, not two similar bin icons. */}
-        <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={() => restore([...selected])} sx={{ ml: 0.5, fontWeight: 600, flexShrink: 0, '@media (max-width:359px)': { px: 1, '& .MuiButton-startIcon': { display: 'none' } } }}>
+        {/* Words, not two similar bin icons, which only take room on a phone. */}
+        <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={() => restore([...selected])} sx={BAR_BUTTON}>
           {t('Restore')}
         </Button>
-        <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm([...selected])} sx={{ ml: 0.5, fontWeight: 600, flexShrink: 0, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } }, '@media (max-width:359px)': { px: 1, mr: -1 } }}>
+        <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm([...selected])} sx={{ ...BAR_BUTTON, mr: { xs: -1, sm: 0 } }}>
           {t('Delete forever')}
         </Button>
       </Toolbar>

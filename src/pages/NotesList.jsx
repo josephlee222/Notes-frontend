@@ -19,7 +19,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
 import { NotesPausedContext, useNotes, useOnline, usePaused, useSyncState } from '../hooks';
 import { getMeta } from '../db';
-import { compareText, sentences, t, tn, txn } from '../i18n';
+import { compareText, sentences, t, tn } from '../i18n';
 import { sync } from '../sync';
 import Refresh from '@mui/icons-material/Refresh';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -35,6 +35,7 @@ import { CARDS_MAX, useColumns, useProgressiveCount } from '../components/masonr
 import { useServerTold } from '../labels';
 import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
+import SelectedCount from '../components/SelectedCount';
 import PageHeading from '../components/PageHeading';
 import { useNewNote } from '../components/navItems';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
@@ -445,15 +446,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={() => leaveSel.current()}>
           <Close />
         </IconButton>
-        <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-          {txn(selBar.count, '{n} <w>selected</w>', '{n} <w>selected</w>', {
-            w: (c) => (
-              <Box component="span" sx={{ '@media (max-width:359px)': { display: 'none' }, '#list-pane &': { display: 'none' } }}>
-                {c}
-              </Box>
-            ),
-          })}
-        </Typography>
+        <SelectedCount n={selBar.count} />
         {!archiveView && (
           <Tooltip title={allPinned ? t('Unpin') : t('Pin')}>
             <IconButton

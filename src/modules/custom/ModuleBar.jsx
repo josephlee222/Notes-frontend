@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Box, ButtonBase, Divider, IconButton, InputBase, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, SvgIcon, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import Check from '@mui/icons-material/Check';
+import Close from '@mui/icons-material/Close';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import MoreVert from '@mui/icons-material/MoreVert';
+import SearchIcon from '@mui/icons-material/Search';
+import TopBar from '../../components/TopBar';
+import { atEnd } from '../../components/edges';
+import { useShell } from '../../components/shell';
+import { modalOpen, useBackToClose } from '../../backstack';
+import { aside, t } from '../../i18n';
+import { isComposing, isEnter, isEscape } from '../../keys';
+import { DUR, EASE, transition } from '../../motion';
+import { usedLast } from '../../motion/focus';
+import { useLatest } from '../../useLatest';
+import { useResetOn } from '../../useReset';
+import { PAGE_TITLE } from '../../usePageTitle';
+import { shareOut } from './bar';
+
+// The app bar of a module's page. Until the module says what it has there (bar.js), and for modules that say nothing, it
+// shows the module's name like any other page.
+
+const STILL_HERE = 500; // ms: a module that hasn't gone back by then stays where it is
+const NOTHING = { depth: 0, actions: [] };
+
+const enter = (slide) => `${DUR.medium1}ms ${EASE.emphasizedDecelerate} backwards vt-fade-in${slide ? `, ${DUR.medium1}ms ${EASE.emphasizedDecelerate} backwards ${slide}` : ''}`;
+const still = { '@media (prefers-reduced-motion: reduce)': { animation: 'none', transition: 'none' } };
+// The menu button turns into the arrow, and back.
+const TURN = { '@keyframes bar-turn': { from: { rotate: '-90deg' } }, '@keyframes bar-turn-back': { from: { rotate: '90deg' } } };
+const quiet = { color: 'text.secondary' };
+const Icon = ({ path, ...rest }) => (
+  <SvgIcon {...rest}>
+    <path d={path} />
+  </SvgIcon>
+);
+
+/**
+ * One step back for the back button of the phone or the browser, for as long as it is there. The module does the going
+ * back. When it stays where it was (it closed a menu of its own, say), the step is there again.
+ */
+function Step({ onBack }) {
+  const [here, setHere] = useState(true);
+  useBackToClose(here, () => {
+    setHere(false);
+    onBack();
+  });
+  useEffect(() => {
+    if (here) return undefined;
+    const id = setTimeout(() => setHere(true), STILL_HERE);
+    return () => clearTimeout(id);
+  }, [here]);
+  return null;
+}
+
+/** The title, in the place of the one TopBar draws: with a menu, or a line under it. */
+function Face({ bar, name, menuOpen, onMenu, inset }) {
+  const { title = name, subtitle, menu, menuLabel, depth } = bar;
+  // Deeper into the module it comes from the right, and on the way back from the left.
+  const [at, setAt] = useState({ title, depth, n: 0, animation: 'none' });
+  if (at.title !== title || at.depth !== depth) {
+    setAt({ title, depth, n: at.n + 1, animation: enter(depth > at.depth ? 'vt-slide-from-right' : depth < at.depth ? 'vt-slide-from-left' : '') });
+  }
+  const text = { fontWeight: 500, lineHeight: subtitle ? 1.3 : undefined };
+  return (
+    <Box key={at.n} sx={{ flex: 1, minWidth: 0, ml: inset, animation: at.animation, ...still }}>
+      {menu ? (
+        <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ ...text, display: 'flex' }}>
+          <ButtonBase
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            title={menuLabel}
+            onClick={onMenu}
+            data-testid="module-bar-menu"
+            sx={{ font: 'inherit', minWidth: 0, minHeight: 40, borderRadius: '20px', pl: 1.5, pr: 0.75, ml: -1.5, transition: transition('background-color', DUR.short3, EASE.linear), '@media (hover: hover)': { '&:hover': { bgcolor: 'action.hover' } } }}
+          >
+            <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {title}
+            </Box>
+            <ExpandMore sx={{ ...quiet, ml: 0.25, transform: menuOpen ? 'rotate(180deg)' : 'none', transition: transition('transform', DUR.short4, EASE.standard) }} />
+          </ButtonBase>
+        </Typography>
+      ) : (
+        <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={text} noWrap>
+          {title}
+        </Typography>
+      )}
+      {subtitle && (
+        <Typography variant="body2" color="textSecondary" sx={{ lineHeight: 1.3 }} noWrap>
+          {subtitle}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+function Action({ action, open, onPress }) {
+  const { label, icon, badge, on, menu, disabled } = action;
+  return (
+    <Tooltip title={disabled ? '' : label}>
+      <IconButton
+        color="inherit"
+        aria-label={badge ? aside(label, badge) : label}
+        aria-pressed={menu || on == null ? undefined : on}
+        aria-haspopup={menu ? 'menu' : undefined}
+        aria-expanded={menu ? open : undefined}
+        disabled={disabled}
+        onClick={onPress}
+        data-testid={`module-bar-${action.id}`}
+        sx={{
+          transition: `${transition(['background-color', 'color'], DUR.short4, EASE.linear)}`,
+          // (40 of the 48 px, as large as the round spot behind the others when they are pressed)
+          ...(on ? { color: 'primaryContainer.contrastText', '&::before': { content: '""', position: 'absolute', inset: 4, borderRadius: '50%', bgcolor: 'primaryContainer.main' } } : {}),
+        }}
+      >
+        <Icon path={icon} sx={{ position: 'relative' }} />
+        {badge && (
+          <Box
+            component="span"
+            aria-hidden
+            className="anim-pop-in"
+            sx={{ position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, px: 0.5, borderRadius: '9px', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 11, fontWeight: 600, lineHeight: '18px', textAlign: 'center' }}
+          >
+            {badge}
+          </Box>
+        )}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
+/** What is in a menu. onPick(which one) */
+const menuItems = (items, onPick) => {
+  const inset = items.some((i) => i.icon || i.checked != null); // (the words of all start at one line)
+  return items.map((i, n) =>
+    i.divider ? (
+      <Divider key={n} component="li" />
+    ) : i.heading ? (
+      <ListSubheader key={n} role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent', position: 'static' }}>
+        {i.heading}
+      </ListSubheader>
+    ) : (
+      <MenuItem
+        key={n}
+        role={i.checked == null ? 'menuitem' : 'menuitemcheckbox'}
+        aria-checked={i.checked}
+        disabled={i.disabled}
+        onClick={() => onPick(n)}
+        sx={{ minHeight: { xs: 48, sm: 40 }, ...(i.danger ? { color: 'error.main', '& .MuiListItemIcon-root': { color: 'inherit' } } : {}) }}
+      >
+        {inset && <ListItemIcon>{i.icon ? <Icon path={i.icon} fontSize="small" /> : i.checked && <Check fontSize="small" />}</ListItemIcon>}
+        <ListItemText disableTypography sx={{ m: 0, overflowWrap: 'anywhere' }}>
+          {i.label}
+        </ListItemText>
+        {i.hint && (
+          <Typography variant="body2" color="textSecondary" sx={{ ml: 2 }}>
+            {i.hint}
+          </Typography>
+        )}
+        {i.icon && i.checked && <Check fontSize="small" sx={{ ml: 1 }} />}
+      </MenuItem>
+    ),
+  );
+};
+
+/** The search: a field in the bar, or on a phone one that takes the whole bar for as long as it is open. */
+function Search({ search, value, type, inputRef, wide, open, onOpen, onClose, onEnter }) {
+  const shut = !wide && !open;
+  return (
+    <Box
+      role="search"
+      inert={shut}
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        bgcolor: 'surface.search',
+        ...(wide
+          ? { flex: '0 1 320px', minWidth: 160, height: 44, ml: 1, mr: 0.5, borderRadius: '22px', animation: enter(), transition: transition('box-shadow', DUR.short3, EASE.linear), '&:focus-within': { boxShadow: (th) => `inset 0 0 0 2px ${th.palette.primary.main}` } }
+          : {
+              position: 'absolute',
+              top: 'calc(4px + env(safe-area-inset-top))',
+              bottom: 4,
+              left: 'calc(8px + var(--edge-l))',
+              right: 'calc(8px + var(--edge-r))',
+              borderRadius: '28px',
+              opacity: shut ? 0 : 1,
+              // It grows out of its button, at the end of the bar.
+              clipPath: shut ? 'inset(0 0 0 70% round 28px)' : 'inset(0 0 0 0 round 28px)',
+              transition: `${transition('clip-path', shut ? DUR.short4 : DUR.medium1, EASE.emphasized)}, ${transition('opacity', DUR.short3, EASE.linear)}`,
+              pointerEvents: shut ? 'none' : 'auto',
+            }),
+        ...still,
+      }}
+    >
+      {wide ? (
+        <SearchIcon sx={{ ...quiet, ml: 1.5, mr: 1 }} />
+      ) : (
+        <IconButton aria-label={t('Close search')} onClick={onClose}>
+          <ArrowBack />
+        </IconButton>
+      )}
+      <InputBase
+        inputRef={inputRef}
+        value={value}
+        onChange={(e) => type(e.target.value)}
+        onFocus={onOpen}
+        onKeyDown={(e) => {
+          if (isEnter(e)) onEnter();
+          else if (!isEscape(e)) return;
+          else if (value) type('');
+          else onClose();
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        placeholder={search.placeholder}
+        sx={{ flex: 1, minWidth: 0, fontSize: 'max(16px, 1rem)' }}
+        inputProps={{ 'aria-label': search.placeholder, type: 'text', enterKeyHint: 'search', autoComplete: 'off', 'data-testid': 'module-bar-search' }}
+      />
+      {value && (
+        <IconButton
+          size={wide ? 'small' : 'medium'}
+          aria-label={t('Clear search')}
+          onClick={() => {
+            type('');
+            inputRef.current?.focus();
+          }}
+          sx={{ mr: wide ? 0.25 : 0 }}
+        >
+          <Close fontSize={wide ? 'small' : 'medium'} />
+        </IconButton>
+      )}
+    </Box>
+  );
+}
+
+/** name: the module's own; bar: what it has in the app bar, or null (see useModuleFrame). */
+export default function ModuleBar({ name, bar }) {
+  const wide = useMediaQuery((th) => th.breakpoints.up('sm'));
+  const { rail } = useShell();
+  const now = bar || NOTHING;
+  const { depth, search, actions, menu, progress, cover } = now;
+
+  // The keys are for the module again: here they would press the same button once more, or start a new note. Not on a
+  // phone: that would bring up its keyboard again for a field that was used last in there.
+  const toModule = () => {
+    if (usedLast() === 'touch' || (usedLast() === 'typing' && matchMedia('(hover: none)').matches)) document.activeElement?.blur?.();
+    else bar?.focus();
+  };
+
+  // What is typed goes to the module, which has the last word on what the field says; but not before it has seen it all.
+  const [typed, setTyped] = useState({ text: '', n: 0 });
+  useResetOn([!bar], () => setTyped({ text: '', n: 0 }));
+  const text = !search ? '' : search.seen >= typed.n ? search.value : typed.text;
+  const type = (next) => {
+    const n = typed.n + 1;
+    setTyped({ text: next, n });
+    bar.press('search', { text: next, n });
+  };
+  const field = useRef(null);
+  const [opened, setOpened] = useState(false);
+  const searching = !!search && !wide && (opened || !!text); // (a search that is on is never out of sight)
+  const openSearch = () => {
+    // (At once: phones bring up the keyboard only for a field that gets the focus in the same moment as the press.)
+    flushSync(() => setOpened(true));
+    field.current?.focus(); // (nothing happens where the module has no search)
+    field.current?.select();
+  };
+  const closeSearch = () => {
+    if (text) type('');
+    setOpened(false);
+    toModule();
+  };
+  useBackToClose(searching, closeSearch);
+
+  // { id: 'menu', 'more' or 'action/<id>', el: its button }. It stays while the menu closes.
+  const [at, setAt] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useResetOn([!bar, depth, !menu, actions.map((a) => a.id).join()], () => setMenuOpen(false)); // (its button may be gone)
+  const openMenu = (id, el) => {
+    setAt({ id, el });
+    setMenuOpen(true);
+  };
+  const run = (id, stay) => {
+    // (First: a dialog that the module opens now takes the focus.)
+    if (!(stay && usedLast() === 'keys')) toModule();
+    bar.press(id);
+  };
+  const press = (a, el) => (a.menu ? openMenu(`action/${a.id}`, el) : run(`action/${a.id}`, a.stay));
+
+  const room = wide ? 5 : 3 - (search ? 1 : 0);
+  const searchBox = search && <Search search={search} value={text} type={type} inputRef={field} wide={wide} open={searching} onOpen={() => setOpened(!wide)} onClose={closeSearch} onEnter={toModule} />;
+  const [shown, more] = shareOut(actions, room);
+  const given = at?.id === 'menu' ? menu : actions.find((a) => `action/${a.id}` === at?.id)?.menu;
+  const items = at?.id === 'more' ? more.map((a) => ({ label: a.label, icon: a.icon, hint: a.badge, checked: a.menu ? undefined : a.on, disabled: a.disabled })) : given;
+  const pick = (n) => {
+    if (items[n].stay) {
+      bar.press(`${at.id}/${n}`);
+      return;
+    }
+    // Closed first, as an open menu keeps the focus to itself.
+    flushSync(() => setMenuOpen(false));
+    if (at.id === 'more') press(more[n], at.el);
+    else run(`${at.id}/${n}`);
+  };
+  const isOpen = (id) => menuOpen && at?.id === id;
+
+  // "/" goes to the module's search rather than to the search of all notes, wherever in the app the focus is. (In the
+  // frame the module hears the key itself, and asks for its search.)
+  const find = now.find || 0;
+  const go = useLatest(openSearch);
+  const found = useRef(find);
+  useEffect(() => {
+    if (find > found.current) go.current();
+    found.current = find;
+  }, [find, go]);
+  const searches = !!search;
+  useEffect(() => {
+    if (!searches) return undefined;
+    const onKey = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || isComposing(e) || modalOpen() || e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault(); // (App.jsx leaves it alone then)
+      go.current();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [searches, go]);
+
+  const back = () => {
+    toModule();
+    bar.press('back');
+  };
+  const [moved, setMoved] = useState(false); // (the first time it is there, the button just is)
+  if (depth && !moved) setMoved(true);
+
+  return (
+    <Box sx={{ display: 'contents', ...TURN, '& .MuiIconButton-edgeStart svg': moved ? { animation: enter(depth ? 'bar-turn' : 'bar-turn-back'), ...still } : undefined }}>
+      {Array.from({ length: depth }, (_, n) => (
+        <Step key={n} onBack={() => bar.press('back')} />
+      ))}
+      {cover && <Step onBack={() => bar.press('cover')} />}
+      <TopBar
+        title={bar && bar.title !== name ? `${bar.title} - ${name}` : name}
+        face={<Face bar={now} name={name} menuOpen={isOpen('menu')} onMenu={(e) => openMenu('menu', e.currentTarget)} inset={depth || !rail ? 1 : 0} />}
+        tinted={now.scrolled}
+        inert={!!cover || searching}
+        back={depth > 0}
+        onBack={back}
+        over={
+          <>
+            {!wide && searchBox}
+            <Progress value={progress} />
+            {/* While the module has a menu or a dialog open, a press on the bar closes that, and nothing else. */}
+            <Box
+              onClick={() => bar?.press('cover')}
+              data-testid="module-bar-cover"
+              sx={{ position: 'absolute', inset: 0, zIndex: 2, bgcolor: 'rgba(0,0,0,.4)', opacity: cover === 'dim' ? 1 : 0, pointerEvents: cover ? 'auto' : 'none', transition: transition('opacity', DUR.short4, EASE.linear), ...still }}
+            />
+          </>
+        }
+      >
+        {wide && searchBox}
+        <Box key={depth} sx={{ display: 'flex', flex: 'none', mr: -1.5, animation: bar ? enter() : 'none', ...still }}>
+          {search && !wide && (
+            <IconButton color="inherit" aria-label={search.placeholder} onClick={openSearch} data-testid="module-bar-find">
+              <SearchIcon />
+            </IconButton>
+          )}
+          {shown.map((a) => (
+            <Action key={a.id} action={a} open={isOpen(`action/${a.id}`)} onPress={(e) => press(a, e.currentTarget)} />
+          ))}
+          {more.length > 0 && (
+            <Tooltip title={t('More actions')}>
+              <IconButton color="inherit" aria-label={t('More actions')} aria-haspopup="menu" aria-expanded={isOpen('more')} onClick={(e) => openMenu('more', e.currentTarget)} data-testid="module-bar-more">
+                <MoreVert />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
+      </TopBar>
+      {at && (
+        <Menu
+          key={at.id}
+          anchorEl={at.el}
+          open={menuOpen && !!items?.length}
+          disableRestoreFocus
+          onClose={(e) => {
+            flushSync(() => setMenuOpen(false));
+            if (e?.type === 'keydown') at.el.focus();
+            else toModule();
+          }}
+          {...(at.id === 'menu' ? {} : atEnd)}
+          slotProps={{
+            paper: { sx: { minWidth: 220, maxWidth: 'min(360px, calc(100vw - 32px))', borderRadius: '16px' } },
+            list: { 'aria-label': at.id === 'menu' ? now.menuLabel || now.title : at.id === 'more' ? t('More actions') : actions.find((a) => `action/${a.id}` === at.id)?.label },
+          }}
+        >
+          {menuItems(items || [], pick)}
+        </Menu>
+      )}
+    </Box>
+  );
+}
+
+/** How far the module is, as a thin line along the bottom of the bar. */
+function Progress({ value }) {
+  const on = value != null;
+  return (
+    <Box
+      role={on ? 'progressbar' : undefined}
+      aria-label={on ? t('Progress') : undefined}
+      aria-valuenow={on ? Math.round(value * 100) : undefined}
+      sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, overflow: 'hidden', bgcolor: 'action.hover', opacity: on ? 1 : 0, transition: transition('opacity', DUR.short4, EASE.linear), pointerEvents: 'none', ...still }}
+    >
+      <Box sx={{ height: '100%', bgcolor: 'primary.main', borderRadius: '0 2px 2px 0', transformOrigin: 'left', transform: `scaleX(${value || 0})`, transition: transition('transform', DUR.medium2, EASE.standard), ...still }} />
+    </Box>
+  );
+}

@@ -19,10 +19,11 @@ const COLUMN = { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'co
 // screen once, then from its last real size ("auto"), which is why the grid's width must not change
 // (the list beside a note on wide screens is narrower, so it doesn't skip). Skipping rendering clips
 // each card to its box, so the box reaches 6 px past the card's top-left corner for the selection
-// check that sits there, and a card being swiped sideways turns it off (.masonry-free, set by NoteCard).
+// check that sits there and 2 px past its right side for the line around a selected card, and a card
+// being swiped sideways turns it off (.masonry-free, set by NoteCard).
 const SKIPPING = {
   ...COLUMN,
-  '& > [data-masonry-index]': { contentVisibility: 'auto', pt: '6px', pl: '6px', mt: '-6px', ml: '-6px' },
+  '& > [data-masonry-index]': { contentVisibility: 'auto', pt: '6px', pl: '6px', pr: '2px', mt: '-6px', ml: '-6px', mr: '-2px' },
   '& > .masonry-free': { contentVisibility: 'visible' },
 };
 

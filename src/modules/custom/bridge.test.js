@@ -333,6 +333,40 @@ describe('module slots inside notes', () => {
   });
 });
 
+describe('the app bar', () => {
+  const what = { rev: 3, title: 'Board', actions: [{ id: 'a', icon: 'M1 1h2z', label: 'A' }] };
+  it('is there for a page, which then hears so', async () => {
+    const t = setup();
+    await t.send(req(1, 'host.hello'));
+    await t.send(req(2, 'bar.set', what));
+    expect(t.sent[0].msg.result.bar).toBe(undefined);
+    expect(t.sent[1].msg.error.data.code).toBe('no_bar');
+
+    const bar = vi.fn();
+    const p = setup({ ui: { bar, barSearch: vi.fn() } });
+    await p.send(req(1, 'host.hello'));
+    await p.send(req(2, 'bar.set', what));
+    expect(p.sent[0].msg.result.bar).toBe(true);
+    expect(bar).toHaveBeenCalledWith(expect.objectContaining({ rev: 3, title: 'Board', depth: 0 }));
+  });
+  it('shows nothing that is wrong, and says why', async () => {
+    const bar = vi.fn();
+    const t = setup({ ui: { bar } });
+    await t.send(req(1, 'bar.set', { ...what, title: 5 }));
+    expect(bar).not.toHaveBeenCalled();
+    expect(t.sent[0].msg.error).toMatchObject({ code: -32600, message: expect.stringMatching(/title/) });
+  });
+  it('tells the module what was pressed or typed', () => {
+    const t = setup();
+    t.b.press(3, 'action/a');
+    t.b.press(3, 'search', { text: '', n: 2 });
+    expect(t.sent.map((m) => m.msg)).toEqual([
+      { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'action/a' } },
+      { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'search', value: { text: '', n: 2 } } },
+    ]);
+  });
+});
+
 it('knows which of a module’s calls are about the open note', () => {
   expect(isAbout('a', 'notes.update', { id: 'a' })).toBe(true);
   expect(isAbout('a', 'notes.update', { id: 'b' })).toBe(false);

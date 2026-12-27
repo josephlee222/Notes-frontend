@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figures, shades } from './stats.js';
+import { figures, shades } from './figures.js';
 
 const at = (d, h = 12) => new Date(2026, 0, d, h).getTime() / 1000; // (10 January 2026 is a Saturday)
 

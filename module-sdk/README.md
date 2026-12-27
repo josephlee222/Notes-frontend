@@ -175,10 +175,13 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
 
 | `type` | Where | Needs | Its page gets (`context()`) |
 | --- | --- | --- | --- |
-| `page` | The menu and rail, at `/m/<id>` | `title` optional | `{}` |
+| `page` | The menu and rail, at `/m/<id>`, under the app bar | `title` optional | `{}` |
 | `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language, editable }` |
 | `panel` | The note's menu; opens beside the note, or as a sheet on phones | `title` | `{ note: { id, permission, updated_at } }` |
 | `note_action` | The note's menu; runs on the open note | `title` | `{ note: { id, permission, updated_at } }` |
+
+**Pages.** The app draws its bar above your page, with your module's name in it. Put your own title, search and buttons
+there too, instead of in a second bar under it: see [The app bar](#the-app-bar).
 
 **Code blocks.** The block is drawn wherever a note is read or edited, for people who have the module on; it
 follows the reader's modules, not the note owner's. The note keeps its plain code, and shows it while the module
@@ -222,7 +225,7 @@ Panels and actions aren't offered on locked notes.
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, block, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -233,6 +236,7 @@ await notes.create({ title: 'New card', tags: ['Board/To do'], reminder_at: '202
 await notes.list({ label: 'Board', nested: true, limit: 200 }); // with everything under Board/
 await notes.updateMany(ids, { add_labels: ['Board/Done'], remove_labels: ['Board/Doing'] }); // one change, up to 200 notes
 await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with the labels under it
+bar.set({ title: 'Work', actions: [{ id: 'filter', icon, label: 'Filter', onPress: openFilter }] }); // a page's title and buttons
 ui.toast('Saved');
 ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
@@ -244,6 +248,64 @@ await storage.set('view', { sort: 'title' }); // kept on the server for this per
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
+
+### The app bar
+
+A page has the app's bar above it. `bar.set()` puts the page's title, its search and its buttons there. The app draws them in
+its own look, with room for a finger, the names on hover and the animations, and as they fit: on a phone the search is a
+button that opens over the bar, and buttons without a place go into a menu.
+
+```js
+import { bar, connect } from './notes-sdk.js';
+
+const ADD = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z'; // the outline of an icon, 24 by 24: the `d` of an SVG path
+let text = '';
+
+function draw() {
+  drawList(text);
+  bar.set({
+    title: board.name,
+    menu: boards.map((b) => ({ label: b.name, checked: b === board, onPick: () => open(b) })), // opens from the title
+    search: { value: text, placeholder: 'Search this board', onInput: (now) => ((text = now), draw()) },
+    actions: [{ id: 'add', icon: ADD, label: 'New card', onPress: addCard }],
+  });
+}
+
+await connect();
+draw();
+```
+
+Call it with everything that is in the bar whenever you draw: when nothing changed, nothing is sent.
+
+| | |
+| --- | --- |
+| `title` | What is on screen, like the name of a board. It is also the name of the browser's tab |
+| `subtitle` | A line under it |
+| `menu`, `menuLabel` | A menu that opens from the title, and its name for screen readers |
+| `search` | `{ value, placeholder, onInput(text) }`. Keep the text `onInput` gives you and hand it back as `value` |
+| `actions` | Up to 6 buttons, the most important first: `{ id, icon, label, onPress }`, or with a `menu` instead of `onPress`. `badge` is a number on it, `on` says that it is switched on, `disabled` that it can't be used. With `stay` the keyboard stays on the button afterwards, for one that is pressed again and again; otherwise it goes to your page |
+| `depth`, `back` | How far the page is from your first one, which is 0. From 1 on there is a back arrow, and the back button of the phone or the browser does the same: `back()` has to go one page back |
+| `progress` | 0 to 1: a thin line along the bottom of the bar |
+| `scroller` | The element that scrolls your page, when it isn't the page itself. The bar has another colour above what is scrolled |
+
+An item of a menu is `{ label, onPick, icon, hint, checked, danger, disabled, stay }` (only the first two are needed; with
+`stay` the menu stays open), `{ heading }` or `{ divider: true }`. Items and actions that are null or false are left out, so
+`isMine && { … }` works.
+
+`bar.search()` puts the cursor in the search, for a `/` key in your page. The app does that by itself while the keyboard is
+on the app.
+
+**While you show a menu or a dialog,** the bar is outside of your page and could still be used. `bar.cover()` covers it, and
+the back button then closes what you show:
+
+```js
+const uncover = bar.cover('dim', () => dialog.close()); // 'dim' under a backdrop of rgba(0, 0, 0, 0.4), else 'clear'
+dialog.addEventListener('close', uncover);
+```
+
+**Older versions of the app** have no bar for modules. `bar.here` is false there and everything above does nothing, so keep a
+small bar in your page for them, or don't mind that it is missing. `<html>` has `data-app-bar` when there is one, for your
+CSS: `[data-app-bar] .my-bar { display: none; }`. Both are known once `connect()` is done.
 
 ### What a note holds
 
@@ -305,7 +367,8 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method`, `-32601` | This version of Notes doesn't know the call |
-| `-32600` | The call to `ui` or `block` got something it can't use |
+| `no_bar` | Only a page has the app bar |
+| `-32600` | The call to `ui`, `block` or `bar` got something it can't use (`bar.set` says what in the console) |
 | `network` | The server can't be reached |
 | `timeout` | No answer came in time. The change may still have been made |
 | `http_<status>` | Anything else: `http_404` for a note that is gone or no longer shared, `http_400` for a value that isn't right (the message says which) |
@@ -420,6 +483,7 @@ Where to look, for a module of your own:
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
 | `changes.js` | Changes to a code block's text, made again on the newer text when someone else was faster; what was typed is never dropped |
 | `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
+| `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
 | `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
 | `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |
 
@@ -464,6 +528,7 @@ runs them):
 | `answers.js`, `kana.js`, `maths.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings; numbers and sums, so 12.5 is 12.50 |
 | `changes.js` | Changes to the code block's text, the same file as in the Kanban example |
 | `import.js` | Cards out of text, CSV and Anki's text files |
+| `figures.js` | The numbers of the statistics |
 | `speech.js` | Which language a text is in and which of the device's voices reads it aloud |
 | `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |
 
@@ -472,7 +537,7 @@ These draw, and are shared by the page, the panel and the block:
 | File | What it draws |
 | --- | --- |
 | `study.js` | A sitting: another way to answer goes in here |
-| `home.js`, `deck.js`, `stats.js` | The three pages. `app.js` goes from one to another; a page is `{ node, draw, title, leave }` |
+| `home.js`, `deck.js`, `stats.js` | The three pages. `app.js` goes from one to another; a page is `{ node, draw, bar, back, leave }`, where `bar()` is what it has in the app bar |
 | `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
 | `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
 | `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |

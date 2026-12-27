@@ -67,3 +67,89 @@ it('asks the app to scroll, whatever it answers', async () => {
   answer(sent.length - 1, 'whatever');
   expect(await done).toBe(undefined);
 });
+
+describe('the app bar', () => {
+  const page = { scrollTop: 0 };
+  let scrolls;
+  beforeEach(async () => {
+    page.scrollTop = 0;
+    const root = { dataset: {}, style: { setProperty: () => {} } };
+    vi.stubGlobal('document', { documentElement: root, scrollingElement: page, addEventListener: (type, fn) => type === 'scroll' && (scrolls = fn) });
+  });
+  const hello = async (result) => {
+    const done = sdk.connect();
+    tell({ id: sent.at(-1).id, result });
+    await done;
+    sent.length = 0;
+  };
+  const press = (rev, id, value) => tell({ method: 'host.bar', params: { rev, id, value } });
+  const last = () => sent.at(-1).params;
+
+  it('does nothing in an app that has none for modules', async () => {
+    await hello({ hostApi: 2, slot: { type: 'page' } });
+    expect(sdk.bar.here).toBe(false);
+    sdk.bar.set({ title: 'Board' });
+    sdk.bar.search();
+    sdk.bar.cover('dim', () => {})();
+    expect(sent).toEqual([]);
+  });
+  it('gets what is on screen, without the functions, and only when it changed', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    const look = (n) => ({ title: 'Board', back: () => run(`back ${n}`), actions: [null, { id: 'a', icon: 'M1 1z', label: 'A', onPress: () => run(`a ${n}`) }], menu: [false, { label: 'X', onPick: () => run(`x ${n}`) }] });
+    sdk.bar.set(look(1));
+    expect(sent).toHaveLength(1);
+    expect(last()).toMatchObject({ rev: 1, title: 'Board', scrolled: false, actions: [{ id: 'a', icon: 'M1 1z', label: 'A' }], menu: [{ label: 'X' }] });
+    expect(JSON.stringify(sent)).toBe(JSON.stringify(structuredClone(sent)));
+    sdk.bar.set(look(2));
+    expect(sent).toHaveLength(1);
+    press(1, 'action/a');
+    press(1, 'menu/0');
+    press(1, 'back');
+    press(1, 'menu/7');
+    expect(run.mock.calls.flat()).toEqual(['a 2', 'x 2', 'back 2']);
+  });
+  it('does what a menu said when it was pressed, but goes back from where the page is now', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Deck', depth: 1, back: () => run('leave'), menu: [{ label: 'One', onPick: () => run('one') }] });
+    sdk.bar.set({ title: 'Home', menu: [{ label: 'Two', onPick: () => run('two') }] });
+    press(1, 'menu/0');
+    press(1, 'back');
+    expect(run.mock.calls.flat()).toEqual(['one']);
+  });
+  it('keeps what is typed until the page has seen it', async () => {
+    await hello({ hostApi: 2, bar: true });
+    let text = '';
+    const show = () => sdk.bar.set({ title: 'Board', search: { value: text, placeholder: 'Search', onInput: (now) => ((text = now), show()) } });
+    show();
+    expect(last().search).toEqual({ value: '', placeholder: 'Search', seen: 0 });
+    press(1, 'search', { text: 'a', n: 1 });
+    expect(last().search).toEqual({ value: 'a', placeholder: 'Search', seen: 1 });
+  });
+  it('is another colour above a page that is scrolled', async () => {
+    await hello({ hostApi: 2, bar: true });
+    scrolls(); // (nothing in the bar yet)
+    sdk.bar.set({ title: 'Deck' });
+    page.scrollTop = 40;
+    scrolls();
+    scrolls();
+    expect(sent.map((m) => m.params.scrolled)).toEqual([false, true]);
+  });
+  it('is covered as long as a menu or a dialog is open, one over the other too', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Board' });
+    const dialog = sdk.bar.cover('dim', () => run('dialog'));
+    const menu = sdk.bar.cover('clear', () => run('menu'));
+    expect(last().cover).toBe('dim');
+    press(2, 'cover');
+    menu();
+    menu();
+    press(2, 'cover');
+    dialog();
+    expect(last().cover).toBe(undefined);
+    press(2, 'cover');
+    expect(run.mock.calls.flat()).toEqual(['menu', 'dialog']);
+  });
+});

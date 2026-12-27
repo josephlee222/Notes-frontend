@@ -14,13 +14,16 @@ import { t } from '../i18n';
 // `back` shows a back arrow (or a close button in the editor pane); `onBack` replaces what it does,
 // so a page can pick its own transition back (the editor shrinks into its card).
 // `heading` names a page that has no title in its bar: a note, which shows its title itself.
-export default function TopBar({ title, heading, back, onBack, children, bg }) {
+// The bar of a page that is in a frame of its own (modules/custom/ModuleBar.jsx): `face` stands in the place of the title
+// (`title` is then only the name of the browser's tab), `tinted` says that something scrolled which the bar can't see,
+// `inert` that nothing in the bar can be used now, and `over` lies over it.
+export default function TopBar({ title, heading, face, tinted, inert, over, back, onBack, children, bg }) {
   const nav = useNavigate();
   const motionNav = useMotionNav();
   usePageTitle(title);
   const { openDrawer, rail, trouble } = useShell();
   const pane = usePane();
-  const scrolled = useScrolled();
+  const scrolled = useScrolled() || tinted;
   return (
     <AppBar
       role="none" // the page's own bar, not the banner of the whole site
@@ -32,7 +35,7 @@ export default function TopBar({ title, heading, back, onBack, children, bg }) {
         ...(bg && scrolled ? { boxShadow: '0 1px 0 rgba(0,0,0,.08)' } : {}),
       }}
     >
-      <Toolbar>
+      <Toolbar inert={inert}>
         {back && pane ? (
           <IconButton edge="start" color="inherit" aria-label={t('Close note')} onClick={onBack || (() => nav(`/${location.search}`))}>
             <Close />
@@ -48,9 +51,11 @@ export default function TopBar({ title, heading, back, onBack, children, bg }) {
         )}
         {title ? (
           <>
-            <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
-              {title}
-            </Typography>
+            {face || (
+              <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
+                {title}
+              </Typography>
+            )}
             {trouble}
           </>
         ) : (
@@ -60,6 +65,7 @@ export default function TopBar({ title, heading, back, onBack, children, bg }) {
         )}
         {children}
       </Toolbar>
+      {over}
     </AppBar>
   );
 }

@@ -2,9 +2,10 @@
 import { addCards } from './cards.js';
 import { openCard } from './cardform.js';
 import { createCardList, groups } from './cardlist.js';
-import { el, icon } from './dom.js';
+import { el, icon, outlined } from './dom.js';
 import { cardsForm } from './form.js';
 import { chip, iconButton, meter, spinner, todo } from './parts.js';
+import { bar } from './notes-sdk.js';
 import { deckSettings } from './settings.js';
 import { openMenu, snack } from './ui.js';
 import { list, noneLeft, t, tn, trouble } from './words.js';
@@ -63,15 +64,22 @@ export function createDeck(ctx, { id, topic }) {
   }
 
   const back = () => ctx.go(topic === undefined ? { name: 'home' } : { name: 'deck', id }, -1);
+  const title = () => (topic === undefined ? name() : (topic ?? t('Other cards')));
+  const buttons = (d) => [
+    { id: 'note', icon: 'note', label: t('Open note'), onPress: () => ctx.openNote(id) },
+    d?.asks && d.cards.length > 0 && { id: 'settings', icon: 'settings', label: t('How to study this deck'), onPress: () => deckSettings(store, d) },
+  ];
+  // (All of it is in the app bar where there is one. The heading stays, for people who hear the page.)
   const head = (d) =>
-    el(
-      'header',
-      { class: 'head' },
-      iconButton('back', t('Back'), back, { 'data-key': 'back' }),
-      el('div', { class: 'head-text' }, topic !== undefined && el('p', null, name()), el('h1', { tabIndex: -1 }, topic === undefined ? name() : topic ?? t('Other cards'))),
-      iconButton('note', t('Open note'), () => ctx.openNote(id), { 'data-key': 'note' }),
-      d.asks && d.cards.length > 0 && iconButton('settings', t('How to study this deck'), () => deckSettings(store, d), { 'data-key': 'settings' }),
-    );
+    bar.here
+      ? el('h1', { class: 'sr', tabIndex: -1 }, title())
+      : el(
+          'header',
+          { class: 'head' },
+          iconButton('back', t('Back'), back, { 'data-key': 'back' }),
+          el('div', { class: 'head-text' }, topic !== undefined && el('p', null, name()), el('h1', { tabIndex: -1 }, title())),
+          buttons(d).filter(Boolean).map((b) => iconButton(b.icon, b.label, b.onPress, { 'data-key': b.id })),
+        );
 
   // ---- How far it is ----
 
@@ -194,9 +202,8 @@ export function createDeck(ctx, { id, topic }) {
   return {
     node,
     draw,
-    get title() {
-      return name();
-    },
+    back,
+    bar: () => ({ title: title(), subtitle: topic === undefined ? '' : name(), depth: topic === undefined ? 1 : 2, actions: outlined(buttons(deck())) }),
     leave() {
       left = true;
       cards.stop();

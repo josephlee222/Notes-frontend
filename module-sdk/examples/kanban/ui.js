@@ -2,6 +2,7 @@
 // a sheet from the bottom on narrow screens.
 import { animate, h, icon, isEnter, isEscape } from './dom.js';
 import { t } from './i18n.js';
+import { bar as appBar } from './notes-sdk.js';
 
 // ---- Menus -----------------------------------------------------------------------------------------------------------
 
@@ -106,6 +107,7 @@ export function openMenu(anchor, items, { label, point } = {}) {
   function close({ focus = true } = {}) {
     if (!menu) return;
     menu = null;
+    uncover();
     removeEventListener('resize', place);
     anchor?.setAttribute?.('aria-expanded', 'false');
     scrim.style.pointerEvents = 'none';
@@ -133,6 +135,7 @@ export function openMenu(anchor, items, { label, point } = {}) {
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
   addEventListener('resize', place); // (the keyboard of a phone goes when a menu opens)
   menu = { close };
+  const uncover = appBar.cover(sheet ? 'dim' : 'clear', () => close());
   anchor?.setAttribute?.('aria-expanded', 'true');
   document.body.append(scrim, root);
   draw();
@@ -154,6 +157,7 @@ export function dialog({ title, body = [], actions, ready }) {
     const finish = (value) => {
       if (over || value === undefined) return;
       over = true;
+      uncover();
       const gone = animate(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
       const end = () => (root.close(), root.remove());
       if (gone) gone.finished.then(end, end);
@@ -170,6 +174,7 @@ export function dialog({ title, body = [], actions, ready }) {
     root.addEventListener('pointerdown', (e) => e.target === root && finish(null));
     document.body.append(root);
     root.showModal();
+    const uncover = appBar.cover('dim', () => finish(null));
     ready?.((on) => (buttons[actions.indexOf(primary)].disabled = !on));
     root.querySelector('[data-focus]')?.focus();
     root.querySelector('input[data-focus]')?.select?.();

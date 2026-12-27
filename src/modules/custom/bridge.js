@@ -7,12 +7,15 @@
 //                                                            { id, error: { code, message, data: { code } } }
 //   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }       when the theme changes
 //                   { jsonrpc: '2.0', method: 'host.context', params: context }   when what the slot shows changes
+//                   { jsonrpc: '2.0', method: 'host.bar', params: { rev, id, value? } }   when something of the module's in the
+//                                                   app bar was pressed or typed in (see bar.js)
 //                   { jsonrpc: '2.0', method: 'notes.changed', params: { changes: [{ id, type, updated_at }] } }
 //                                                   with the events permission, when the person's notes change
 //
 // Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, the app's
 // features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
-// their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), block.update (a code block's new text), block.draft (what is being
+// their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
+// bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), and the server methods (notes.*, labels.* and storage.*, listed
 // below), which need the permission the person agreed to and are checked again by the server.
 //
@@ -22,6 +25,7 @@
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 import { language } from '../../i18n';
+import { cleanBar } from './bar';
 
 export const HOST_API = 2;
 
@@ -85,10 +89,11 @@ const MAX_CODE = 100_000;
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate, resize?, reveal?, close?, update?, draft? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
+ * navigate, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
- * the { code, was } to change the block with that in it (or null). features: ids of the app's own features this person
- * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the
+ * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
+ * barSearch() goes to its search: the module hears that it can use them. features: ids of the app's own features this person
+ * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
 export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
@@ -101,7 +106,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     __proto__: null,
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features, ...(ui.bar ? { bar: true } : {}) };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -134,6 +139,21 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     },
     'ui.close': () => {
       ui.close?.();
+      return null;
+    },
+    'bar.set': (given) => {
+      if (!ui.bar) throw rpcError(APP_ERROR, 'There is no app bar here', { code: 'no_bar' });
+      let clean;
+      try {
+        clean = cleanBar(given);
+      } catch (e) {
+        throw rpcError(INVALID, e.message);
+      }
+      ui.bar(clean);
+      return null;
+    },
+    'bar.search': () => {
+      ui.barSearch?.();
       return null;
     },
     // was: the text the module worked from, so a change made meanwhile (typing, someone else) isn't lost.
@@ -205,6 +225,10 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     },
     changed(changes) {
       if (state.granted.includes('events')) post({ method: 'notes.changed', params: { changes } });
+    },
+    /** Something of the module's in the app bar was pressed (id: which), or typed in (value: the text). */
+    press(rev, id, value) {
+      post({ method: 'host.bar', params: { rev, id, ...(value === undefined ? {} : { value }) } });
     },
     dispose() {
       target.removeEventListener('message', onMessage);
