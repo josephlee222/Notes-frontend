@@ -936,7 +936,7 @@
   "Replace secret": "シークレットを再発行",
   "Replace the secret?": "シークレットを再発行しますか?",
   "The old one stops working at once. The receiving server turns messages away until it has the new one; they are tried again for about 9 hours.": "古いシークレットはすぐに使えなくなります。受信側のサーバーは、新しいシークレットを設定するまでメッセージを拒否します。その間、メッセージは約9時間再送されます。",
-  "Replace": "再発行",
+  "Replace": "置き換える",
   "The setting for {name} didn't change.": "「{name}」の設定は変わっていません。",
   "Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.": "ユーザーが使える機能を選びます。その範囲内で、各ユーザーが「設定 › 機能」で機能を切り替えられます。",
   "Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are.": "機能をオフにすると、アプリとAIアプリに表示されなくなります。全員のノートはそのまま残ります。",

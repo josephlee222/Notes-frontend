@@ -936,7 +936,7 @@
   "Replace secret": "更換密鑰",
   "Replace the secret?": "要更換密鑰嗎？",
   "The old one stops working at once. The receiving server turns messages away until it has the new one; they are tried again for about 9 hours.": "舊密鑰會立即失效。接收訊息的伺服器在換上新密鑰前會拒收訊息，這些訊息會持續重試約 9 小時。",
-  "Replace": "更換",
+  "Replace": "取代",
   "The setting for {name} didn't change.": "「{name}」的設定沒有變更。",
   "Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.": "選擇大家可以使用哪些功能。在你設定的範圍內，每個人都可以到「設定 › 功能」自行開關功能。",
   "Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are.": "關閉功能後，應用程式和 AI 應用程式中都不會再顯示該功能，所有人的筆記則會維持原樣。",

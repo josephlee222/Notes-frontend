@@ -9,7 +9,7 @@ import { DUR, EASE, transition, useMotionNav } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent, noteMenuItems } from './info';
 import { Consent } from './ModuleView';
-import { useModuleFrame } from './useModuleFrame';
+import { SPINNER_DELAY, useModuleFrame } from './useModuleFrame';
 import { useNoteHost } from './useNoteHost';
 
 /**
@@ -96,9 +96,12 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
     }),
     [onHeight, finish, motionNav],
   );
-  const { phase, slow, frameKey, frameRef, frameProps } = useModuleFrame({ module: item, ui, needsHello: true, ...note });
+  const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: item, ui, needsHello: true, ...note });
   // 'ready' only means it said hello: it is still working until it shows something or closes.
-  useEffect(() => onSlow(slow), [slow, onSlow]);
+  useEffect(() => {
+    const spin = setTimeout(() => onSlow(true), SPINNER_DELAY);
+    return () => clearTimeout(spin);
+  }, [onSlow]);
   useEffect(() => {
     if (phase !== 'failed') return;
     toast(t("{name} didn't answer. Try again.", { name: item.info.name }));

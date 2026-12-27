@@ -198,7 +198,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
               });
             }}
           >
-            {t('Replace')}
+            {t('Replace secret')}
           </Button>
         </DialogActions>
       </Dialog>

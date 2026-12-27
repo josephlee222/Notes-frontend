@@ -95,14 +95,14 @@ function BarChart({ title, data: all, unit, counted }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: '16px' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5, mb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5, mb: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
           {title}
         </Typography>
-        <Typography variant="body2" sx={{ mr: 1 }}>
+        <Typography variant="body2">
           {t('{total} in {days} days', { total: num(total), days })}
         </Typography>
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
+        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
           <ToggleButton value={7}>{t('{n}d', { n: 7 })}</ToggleButton>
           <ToggleButton value={30}>{t('{n}d', { n: 30 })}</ToggleButton>
         </ToggleButtonGroup>
