@@ -120,4 +120,16 @@ describe('changes on their way to the server', () => {
     await Promise.all(said);
     expect(calls).toHaveLength(1);
   });
+
+  it('asks once more a little later when there was no answer: an install may still be under way', async () => {
+    vi.useFakeTimers();
+    const lost = queue(view, null, () => Promise.reject(Object.assign(new Error('Network unavailable'), { status: 0 })));
+    await expect(lost).rejects.toThrow('Network');
+    await vi.advanceTimersByTimeAsync(1000);
+    truth = [...truth, { id: 'new', on: true }];
+    expect(text(shown)).toBe('111');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(text(shown)).toBe('1111');
+    vi.useRealTimers();
+  });
 });
