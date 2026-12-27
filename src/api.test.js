@@ -52,6 +52,20 @@ describe('api retries', () => {
   });
 });
 
+describe('what a failed request says', () => {
+  const said = async (status, body) => {
+    fetch.mockImplementation(async () => reply(status, body));
+    return (await api('/api/notes/x').catch((e) => e)).message;
+  };
+
+  it("the server's own words for what it refuses, and the same words for everything it broke down on", async () => {
+    expect(await said(403, { error: 'Only the owner can do that' })).toBe('Only the owner can do that');
+    expect(await said(418)).toBe('Request failed (418)');
+    for (const [status, body] of [[500, { error: 'Internal server error' }], [502, 'Bad gateway'], [503, { error: 'database is locked' }], [504]])
+      expect(await said(status, body)).toBe('Something went wrong on the server. Try again.');
+  });
+});
+
 describe('a new token for this device', () => {
   const TOKEN = 'notes.token';
   // What is kept when `meanwhile` happens between the question and its answer.
@@ -148,5 +162,8 @@ describe('uploads', () => {
     const refused = Api.upload(new Blob(['x']));
     request.answer(413, '{"error":"Storage quota exceeded"}');
     await expect(refused).rejects.toMatchObject({ status: 413, message: 'Your storage is full' });
+    const broken = Api.upload(new Blob(['x']));
+    request.answer(500, '{"error":"Internal server error"}');
+    await expect(broken).rejects.toMatchObject({ status: 500, message: 'Something went wrong on the server. Try again.' });
   });
 });

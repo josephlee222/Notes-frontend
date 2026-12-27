@@ -52,6 +52,9 @@ const GATEWAY = new Set([502, 503, 504]);
 const REPEATABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
 // A connection can also just go quiet (a phone that changes networks). An upload nothing was heard of for this long is lost.
 const UPLOAD_QUIET = 90_000;
+// What a failed request says: the server's own words for what it refuses, or `other` when it gave none. When it broke down,
+// or the proxy in front of it answers instead, its words are for whoever looks after it.
+const problem = (status, data, other) => (status >= 500 ? t('Something went wrong on the server. Try again.') : serverText(data?.error) || other);
 const pause = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
 
 export async function api(path, { method = 'GET', body, form, auth = true, cache, retry } = {}) {
@@ -110,7 +113,7 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     if (res.status === 403 && (data?.code === 'module_disabled' || data?.code === 'consent_needed')) {
       window.dispatchEvent(new Event(MODULES_STALE));
     }
-    throw new ApiError(serverText(data?.error) || t('Request failed ({status})', { status: res.status }), res.status, data);
+    throw new ApiError(problem(res.status, data, t('Request failed ({status})', { status: res.status })), res.status, data);
   }
   if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) {
     // A fresh token for this device: after a password change or "sign out other devices" always, and with the account
@@ -259,7 +262,7 @@ export const Api = {
         } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Your storage is full') : t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
         else {
           if (xhr.status === 401 && token) verifySession();
-          reject(new ApiError(serverText(data?.error) || t('Upload failed ({status})', { status: xhr.status }), xhr.status));
+          reject(new ApiError(problem(xhr.status, data, t('Upload failed ({status})', { status: xhr.status })), xhr.status));
         }
       };
       sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });

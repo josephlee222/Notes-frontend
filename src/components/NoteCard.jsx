@@ -394,7 +394,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             </Stack>
           )}
           {note.permission && note.permission !== 'owner' && (
-            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5 }}>
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5, textAutospace: 'normal' }}>
               {note.owner_name ? t('Shared by {name}', { name: note.owner_name }) : t('Shared')}
               {note.permission === 'view' ? ` · ${t('view only')}` : ''}
             </Typography>
