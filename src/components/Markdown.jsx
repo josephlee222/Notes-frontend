@@ -147,6 +147,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   // re-rendered, e.g. when a menu opens or closes, and pictures would blink while reloading.
   const cb = useLatest({ onToggleTask, onWikiLink });
   const toggles = !!onToggleTask;
+  const links = !!onWikiLink;
   const components = useMemo(() => {
   const media = {
     img({ src, alt, node: _node, ...props }) {
@@ -165,6 +166,8 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
     a({ href, children: kids, node, ...props }) {
       if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
+        // Where a link can't open its note (the trash, History, a public link), its words are plain text.
+        if (!links) return <span>{kids}</span>;
         return (
           <WikiLink title={decodeURIComponent(href.slice(5))} onOpen={(t) => cb.current.onWikiLink?.(t)}>
             {kids}
@@ -228,7 +231,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles, cb, on, drawn, moduleBlocks]);
+  }, [imageWidth, linkImages, toggles, links, cb, on, drawn, moduleBlocks]);
   return (
     <Box
       ref={rootRef}
