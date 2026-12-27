@@ -1392,7 +1392,7 @@
   "Title A to Z": "標題（A 到 Z）",
   "Selected notes": "選取的筆記",
   "Clear selection": "取消選取",
-  "{n} <w>selected</w>": "<w>已選取</w> {n} 則",
+  "{n} <w>selected</w>": "<w>已選</w> {n} 則",
   "Unpin selected": "取消置頂選取的筆記",
   "Pin selected": "置頂選取的筆記",
   "Unpinned {n} notes": "已取消置頂 {n} 則筆記",

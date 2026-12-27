@@ -303,13 +303,14 @@ function McpCard() {
             <Box sx={{ mt: 1.5 }}>
               <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Tools')}</Typography>
               <Box sx={{ overflowX: 'auto' }}>
-                <Table size="small" aria-label={t('Tool calls in the last 24 hours')}>
+                {/* (Chinese and Japanese heads would break between any two characters.) */}
+                <Table size="small" aria-label={t('Tool calls in the last 24 hours')} sx={{ '& th': { whiteSpace: 'nowrap' }, '& :is(th, td) + *': { pl: { xs: 0.5, sm: 2 } } }}>
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ pl: 0 }}>{t('Tool')}</TableCell>
                       <TableCell align="right">{t('Calls')}</TableCell>
                       <TableCell align="right">{t('Errors')}</TableCell>
-                      <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{t('Avg')}</TableCell>
+                      <TableCell align="right" sx={{ pr: { xs: 0, sm: 2 } }}>{t('Avg')}</TableCell>
                       <TableCell align="right" sx={{ pr: 0, display: { xs: 'none', sm: 'table-cell' } }}>{t('Max')}</TableCell>
                     </TableRow>
                   </TableHead>
