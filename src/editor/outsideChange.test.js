@@ -32,6 +32,20 @@ test.each([
   expect(outsideChange(state, bridge, md, md, true)).toBe(null);
 });
 
+test('right after a space, the caret goes along with a line that changes while others come in above it', () => {
+  const bridge = new MarkdownBridge();
+  // (A version was restored, and that is taken back.)
+  const [was, md] = ['one\n\ntwo', 'one\n\n![](https://x.org/p.png)\n\n- milk\n- eggs\n\ntwo and all that came before'];
+  const doc = bridge.load(was);
+  let state = EditorState.create({ doc, selection: TextSelection.atEnd(doc) });
+  state = state.apply(state.tr.insertText(' '));
+  bridge.toMarkdown(state.doc);
+  state = state.apply(outsideChange(state, bridge, was, md, true));
+  bridge.adopt(state.doc);
+  expect(state.selection.$head.parent.textContent.trimEnd()).toBe('two and all that came before');
+  expect(bridge.toMarkdown(state.doc)).toBe(md);
+});
+
 // Someone types (`^` is their caret), someone else changes the same block, and they type on: what they had typed must
 // not go because Markdown has no way to say it yet (a space at the end of a cell, an empty new line, half an address).
 const table = '| Task | Who |\n| --- | --- |\n| milk^ | Ben |\n| eggs | Ana |';

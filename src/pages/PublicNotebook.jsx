@@ -13,6 +13,7 @@ import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'rea
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import PreviewLines from '../components/PreviewLines';
+import { oneLine } from '../preview';
 import { getToken } from '../api';
 import { useLoad } from '../useReset';
 import { formatDate } from '../format';
@@ -232,7 +233,7 @@ function NoteCard({ n, to }) {
           ) : (
             n.excerpt && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
-                {n.excerpt.replace(/<[^>]*>?/g, '').replace(/[#*_`>[\]]+/g, '').replace(/\s+/g, ' ').trim()}
+                {n.excerpt}
               </Typography>
             )
           )}
@@ -526,7 +527,7 @@ function NotePage({ username, slug, noteId }) {
   const { data: list } = usePublic(() => Api.publicNotebook(username, slug), [username, slug]);
   const note = data?.note;
   useEffect(() => {
-    if (note) setMeta(note.title || t('Untitled'), (note.content || '').replace(/[#>*_`~|[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160));
+    if (note) setMeta(note.title || t('Untitled'), oneLine(note.content).slice(0, 160));
     (document.getElementById('pub-scroll') || window).scrollTo(0, 0);
   }, [note, data]);
   const find = (t) => (list?.notes || []).find((n) => n.id === t || (n.title || '').trim().toLowerCase() === t.trim().toLowerCase());

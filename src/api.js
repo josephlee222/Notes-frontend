@@ -50,6 +50,8 @@ function verifySession() {
 // opt in with retry: true when sending them twice does no harm (signing in, live-editing exchanges).
 const GATEWAY = new Set([502, 503, 504]);
 const REPEATABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+// A connection can also just go quiet (a phone that changes networks). An upload nothing was heard of for this long is lost.
+const UPLOAD_QUIET = 90_000;
 const pause = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
 
 export async function api(path, { method = 'GET', body, form, auth = true, cache, retry } = {}) {
@@ -222,7 +224,20 @@ export const Api = {
       xhr.open('POST', `${API_BASE}/api/uploads${kind === 'file' ? '?kind=file' : ''}`);
       const token = getToken();
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total, e.loaded, e.total);
+      let why = t('Signed out');
+      let quiet = null;
+      const alive = () => {
+        clearTimeout(quiet);
+        quiet = setTimeout(() => {
+          why = t("Couldn't reach the server");
+          xhr.abort();
+        }, UPLOAD_QUIET);
+      };
+      xhr.onloadend = () => clearTimeout(quiet);
+      xhr.upload.onprogress = (e) => {
+        alive();
+        if (e.lengthComputable) onProgress?.(e.loaded / e.total, e.loaded, e.total);
+      };
       xhr.onerror = () => reject(new ApiError(navigator.onLine ? t("Couldn't reach the server") : t('Network unavailable'), 0));
       xhr.onload = () => {
         let data = null;
@@ -232,7 +247,8 @@ export const Api = {
           /* not JSON */
         }
         if (xhr.status >= 200 && xhr.status < 300) {
-          rememberSize(data?.url, data?.width, data?.height); // so the new picture holds its space at once
+          if (!data?.url) return reject(new ApiError(t("Couldn't reach the server"), 0)); // someone else's answer: a hotel's sign-in page
+          rememberSize(data.url, data.width, data.height); // so the new picture holds its space at once
           resolve(data);
         } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Your storage is full') : t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
         else {
@@ -240,7 +256,6 @@ export const Api = {
           reject(new ApiError(serverText(data?.error) || t('Upload failed ({status})', { status: xhr.status }), xhr.status));
         }
       };
-      let why = t('Signed out');
       sessionSignal().addEventListener('abort', () => xhr.abort(), { once: true });
       if (signal?.aborted) why = t('Cancelled');
       signal?.addEventListener('abort', () => { why = t('Cancelled'); xhr.abort(); }, { once: true });
@@ -249,8 +264,12 @@ export const Api = {
         xhr.onabort();
         return;
       }
+      alive();
       xhr.send(form);
     }),
+  // Everything this person uploaded with where the server sees it used, and deleting files for good (Settings › Storage).
+  uploads: () => api('/api/uploads?uses=1'),
+  deleteUploads: (ids) => api('/api/uploads/delete', { method: 'POST', body: { ids }, retry: true }),
   listUsers: () => api('/api/admin/users'),
   createUser: (body) => api('/api/admin/users', { method: 'POST', body }),
   updateUser: (id, body) => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),

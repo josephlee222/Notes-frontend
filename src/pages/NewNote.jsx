@@ -1,10 +1,7 @@
-import { attachmentMarkdown } from '../components/attachments';
 import { useEffect, useRef } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createNote } from '../notes';
-import { shrinkPhoto } from '../uploads/shrink';
-import { Api } from '../api';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
 import { t } from '../i18n';
@@ -29,7 +26,7 @@ async function readShared(id) {
 export default function NewNote() {
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const { toast } = useShell();
+  const { toast, makeFile } = useShell();
   const { user } = useAuth();
   const userRef = useRef(user);
   const started = useRef(false);
@@ -41,11 +38,10 @@ export default function NewNote() {
       const type = params.get('type');
       const sharedId = params.get('shared');
       let init = {};
-      let openDialog = null;
+      let files = [];
       // Voice notes, and shared recordings or PDFs, only while their module is on.
       const on = contentModules(userRef.current);
       if (type === 'checklist') init = { content: '- [ ] ' };
-      if (type === 'voice' && on.media) openDialog = 'voice';
       if (sharedId) {
         const s = await readShared(sharedId).catch(() => null);
         if (s) {
@@ -57,30 +53,19 @@ export default function NewNote() {
           }
           if (s.text) parts.push(s.text);
           if (s.url && !(s.text || '').includes(s.url)) parts.push(s.url);
-          const media = s.files.filter((f) =>
+          files = s.files.filter((f) =>
             f.type === 'application/pdf' ? on.attachments : f.type.startsWith('audio/') ? on.media : f.type.startsWith('image/'),
           );
-          for (const f of media) {
-            if (!navigator.onLine) {
-              toast(t('Shared images need an internet connection to upload'));
-              break;
-            }
-            try {
-              const pdf = f.type === 'application/pdf';
-              const r = await Api.upload(pdf ? f : await shrinkPhoto(f), pdf ? 'file' : undefined);
-              const alt = f.name.replace(/\.[^.]+$/, '');
-              parts.push(pdf ? attachmentMarkdown(r, f) : f.type.startsWith('audio/') ? `![🎤 ${alt}](${r.url})` : `![${alt}](${r.url})`);
-            } catch (e) {
-              toast(t('Upload failed: {error}', { error: e.message }));
-            }
-          }
           init = { title, content: parts.join('\n\n') };
         }
       }
       const n = await createNote(init);
-      nav(`/note/${n.id}`, { replace: true, state: { isNew: true, openDialog } });
+      // They are kept, sent and put in the note as files added in the editor are.
+      if (files.length) (await import('../uploads/queue')).addUploads(n.id, files, { notify: toast });
+      nav(`/note/${n.id}`, { replace: true, state: { isNew: true } });
+      if (type === 'voice' && on.media) makeFile(n.id, 'voice');
     })();
-  }, [params, nav, toast]);
+  }, [params, nav, toast, makeFile]);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 16, gap: 2 }}>

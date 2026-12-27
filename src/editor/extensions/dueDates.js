@@ -11,7 +11,7 @@ const DueDate = Node.create({
   atom: true,
   selectable: true,
   addAttributes: () => ({ date: { default: '' }, raw: { default: null } }),
-  parseHTML: () => [{ tag: 'span[data-due]', getAttrs: (el) => ({ date: el.dataset.due, raw: null }) }],
+  parseHTML: () => [{ tag: 'span[data-due]', getAttrs: (el) => ({ date: el.dataset.due, raw: /^(?:📅\s*|due:\s*)[\d-]+$/.exec(el.getAttribute('raw'))?.[0] || null }) }],
   renderHTML: ({ node, HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-due': node.attrs.date, class: 'md-due' }), `📅 ${node.attrs.date}`],
   renderText: ({ node }) => dueText(node.attrs),
   // "📅 2026-12-24" becomes a chip once a space is typed after it.

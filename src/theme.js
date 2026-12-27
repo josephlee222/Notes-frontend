@@ -1,4 +1,4 @@
-import { createTheme } from '@mui/material/styles';
+import { alpha, createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
 import { language, LANGUAGES, t } from './i18n';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
@@ -114,6 +114,8 @@ export function buildTheme(mode, reduced = false) {
         },
       },
       MuiTooltip: { defaultProps: touch ? { disableHoverListener: true, disableFocusListener: true, enterTouchDelay: 500, leaveTouchDelay: 1200 } : {} },
+      // The empty part is grey: in a pale tone of the bar's own colour an empty bar looked like a full one.
+      MuiLinearProgress: { styleOverrides: { root: ({ theme: t }) => ({ backgroundColor: alpha(t.palette.text.primary, dark ? 0.16 : 0.1) }), bar: { borderRadius: 'inherit' } } },
       // MUI's own words. The theme is made again when the language changes.
       MuiAutocomplete: { defaultProps: { openText: t('Open'), closeText: t('Close'), clearText: t('Clear'), noOptionsText: t('No options') } },
       MuiAlert: { defaultProps: { closeText: t('Close') } },

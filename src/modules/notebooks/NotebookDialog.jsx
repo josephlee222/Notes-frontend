@@ -24,9 +24,9 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const lbl = nb?.label || label;
-  const leaf = (lbl || '').split('/').pop();
-  const shownLabel = (lbl || '').split('/').join(' › ');
+  const lbl = nb?.label || label || ''; // (none while it is closed in Settings)
+  const leaf = lbl.split('/').pop();
+  const shownLabel = lbl.split('/').join(' › ');
 
   // Find an existing notebook for this label.
   const fill = (n) => {

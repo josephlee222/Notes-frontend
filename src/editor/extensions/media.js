@@ -1,8 +1,16 @@
 import Image from '@tiptap/extension-image';
 import { Node, mergeAttributes } from '@tiptap/core';
 
+// Notes can come from other people, and so can what is pasted: only web and same-site addresses become pictures and
+// file cards.
+export const SAFE_URL = /^(https?:\/\/|\/(?!\/))/i;
+
 // Pictures, voice notes (![🎤 name](url)) and file attachments ([📎 name](url "attachment 1.2 MB")).
 // Pictures sit inline, as in Markdown; the note's own layout puts one per line.
+const Picture = Image.extend({
+  parseHTML: () => [{ tag: 'img[src]', getAttrs: (el) => SAFE_URL.test(el.getAttribute('src')) && null }],
+});
+
 const Attachment = Node.create({
   name: 'attachment',
   group: 'inline',
@@ -10,7 +18,8 @@ const Attachment = Node.create({
   atom: true,
   selectable: true,
   addAttributes: () => ({ href: { default: '' }, name: { default: '' }, title: { default: null } }),
-  parseHTML: () => [{ tag: 'a[data-attachment]', getAttrs: (el) => ({ href: el.getAttribute('href'), name: el.textContent.replace(/^📎\s*/, ''), title: el.getAttribute('title') }) }],
+  // (`priority`: before the rule for links, or a card that is cut and pasted comes back as one.)
+  parseHTML: () => [{ tag: 'a[data-attachment]', priority: 60, getAttrs: (el) => SAFE_URL.test(el.getAttribute('href') || '') && ({ href: el.getAttribute('href'), name: el.textContent.replace(/^📎\s*/, ''), title: el.getAttribute('title') }) }],
   renderHTML: ({ node, HTMLAttributes }) => [
     'a',
     mergeAttributes(HTMLAttributes, { 'data-attachment': '', class: 'md-attachment', href: node.attrs.href, title: node.attrs.title, target: '_blank', rel: 'noopener' }),
@@ -18,9 +27,6 @@ const Attachment = Node.create({
   ],
   renderText: ({ node }) => `📎 ${node.attrs.name}`,
 });
-
-// Notes can come from other people: only web and same-site addresses become pictures and file cards.
-const SAFE_URL = /^(https?:\/\/|\/(?!\/))/i;
 
 const isAttachmentLink = (node) => {
   if (!SAFE_URL.test(node.url || '')) return false;
@@ -30,7 +36,7 @@ const isAttachmentLink = (node) => {
 
 export default {
   name: 'media',
-  extensions: [Image.configure({ inline: true, allowBase64: false }), Attachment],
+  extensions: [Picture.configure({ inline: true, allowBase64: false }), Attachment],
   inline: {
     image: (node, _ctx, marks) => (!SAFE_URL.test(node.url || '') ? undefined : [{ type: 'image', attrs: { src: node.url, alt: node.alt ?? null, title: node.title ?? null }, marks }]),
     link(node, _ctx, marks) {
@@ -39,7 +45,7 @@ export default {
     },
   },
   toMdast: {
-    image: (node) => ({ type: 'image', url: node.attrs.src || '', alt: node.attrs.alt || '', title: node.attrs.title || null }),
+    image: (node) => ({ type: 'image', url: node.attrs.src || '', alt: (node.attrs.alt || '').replace(/\s*\n\s*/g, ' '), title: node.attrs.title || null }),
     attachment: (node) => ({
       type: 'link',
       url: node.attrs.href,

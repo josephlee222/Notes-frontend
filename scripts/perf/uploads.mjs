@@ -1,5 +1,6 @@
 // Upload checks: photos are made smaller (and stay upright) before they are sent, files picked together
-// land in the note in the order picked, uploads go on after the note is closed, and Cancel works.
+// land in the note in the order picked, uploads go on after the note is closed, Cancel works, and a file
+// the server can't take yet waits on the device, also when the app is opened anew.
 // Test files are made on the fly (a generated photo, random bytes): nothing from real notes.
 //   PERF_APP=... PERF_API=... PERF_USER=... PERF_PASSWORD=... node scripts/perf/uploads.mjs [engine] [phone|desktop] [shots-dir]
 //   ... node scripts/perf/uploads.mjs bench <old app url> [shots-dir]   time a photo upload on a throttled link (Chromium)
@@ -58,7 +59,9 @@ const bytes = (n, name, mimeType = 'application/zip') => ({ name, mimeType, buff
 function watchUploads(page) {
   const seen = []; // upload bodies Playwright can see (not in WebKit)
   const hold = new Map(); // file name -> ms
+  const net = { seen, hold, down: false }; // down: the server answers 503
   page.route('**/api/uploads*', async (route) => {
+    if (net.down) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
     const req = route.request();
     const body = req.postDataBuffer();
     const name = /filename="([^"]+)"/.exec(body?.toString('latin1') || '')?.[1];
@@ -67,7 +70,7 @@ function watchUploads(page) {
     if (ms) await sleep(ms);
     await route.continue();
   });
-  return { seen, hold };
+  return net;
 }
 
 async function openNewNote(page, title) {
@@ -216,6 +219,20 @@ await page.waitForFunction(() => document.querySelectorAll('.wysiwyg img').lengt
 const orig = await stored('original');
 check(orig && orig.size === photo.buffer.length, 'setting off sends the original');
 await page.evaluate(() => localStorage.removeItem('notes.pref.shrinkPhotos'));
+
+// 6. A file the server can't take yet waits on the device, and goes in by itself after the app is opened anew.
+n = await openNewNote(page, 'Upload: later');
+made.push(n.id);
+net.down = true;
+await page.locator('input[type=file]:not([accept])').setInputFiles(bytes(200_000, 'later.zip'));
+await card.getByRole('button', { name: 'later.zip, file options' }).waitFor();
+if (shots) await page.screenshot({ path: `${shots}/${eng}-${profile}-waiting.png` });
+check((await content(n.id)) === 'Uploads go below.', 'a file that waits is not in the text');
+net.down = false;
+await page.reload();
+const later = await waitFor(async () => (await content(n.id)).includes('later.zip'));
+await page.waitForTimeout(1500);
+check(later && (await content(n.id)).split('later.zip').length === 2, 'a file that waited goes in once, after a reload');
 
 for (const id of made) await ana('DELETE', `/notes/${id}`).catch(() => {});
 await b.close();

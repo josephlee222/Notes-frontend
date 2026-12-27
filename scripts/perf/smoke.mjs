@@ -136,8 +136,9 @@ if (contextOptions(engine).serviceWorkers === 'allow') {
   check('offlineMaths', await page.waitForSelector('.wysiwyg .katex', { timeout: 15000 }).then(() => true, () => false));
   await page.evaluate(() => localStorage.setItem('notes.pref.editor', '"markdown"'));
   await visit('/settings', 'text=/Appearance|Theme/i');
-  const exp = page.getByText('Export notes');
-  check('offlineExport', await Promise.all([page.waitForEvent('download', { timeout: 15000 }), exp.first().click()]).then(() => true, () => false));
+  await page.getByText('Export notes').first().click();
+  const start = page.getByRole('dialog').getByRole('button', { name: 'Export', exact: true });
+  check('offlineExport', await Promise.all([page.waitForEvent('download', { timeout: 30000 }), start.click()]).then(() => true, () => false));
   await ctx.setOffline(false);
 }
 await browser.close();

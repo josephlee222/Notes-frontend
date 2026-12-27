@@ -12,5 +12,5 @@ export function defineModule(manifest) {
   return Object.freeze({ ...DEFAULTS, ...manifest });
 }
 
-// The groups modules are listed under (Settings › Features, in a later phase), in order.
+// The groups modules are listed under in Settings › Features, in order.
 export const CATEGORIES = ['organise', 'explore', 'together', 'content', 'ai'];

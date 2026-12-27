@@ -1,6 +1,6 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
+import { GFM } from '../../markdown/gfm';
 import remarkMath from '../../markdown/remarkMath';
 import remarkBreaks from 'remark-breaks';
 import { remarkLazyLines } from '../../markdown/lazyLines';
@@ -8,7 +8,9 @@ import { UNSUPPORTED } from './errors';
 
 // Markdown -> editor document. Uses the same remark plugins as the note preview, so the editor reads a
 // note exactly the way the preview shows it.
-const processor = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkLazyLines).use(remarkBreaks);
+const processor = unified().use(remarkParse).use(GFM).use(remarkMath).use(remarkLazyLines).use(remarkBreaks);
+
+const BOM = '\ufeff';
 
 export function mdast(md) {
   return processor.runSync(processor.parse(md), md);
@@ -86,6 +88,8 @@ export function makeParser(schema, features) {
             // A newline left in text (from &#10;) is a line break.
             n.value.split('\n').forEach((part, i) => {
               if (i) out.push({ type: 'hardBreak', marks });
+              // An indent someone typed (see marks.js) is spaces again.
+              if (!marks.length && (!out.length || out.at(-1).type === 'hardBreak')) part = part.replace(/^\u00a0{2,}/, (s) => ' '.repeat(s.length));
               if (part) out.push(...splitText(part, marks));
             });
             continue;
@@ -131,6 +135,12 @@ export function makeParser(schema, features) {
 
   // Returns the document's top-level blocks with their source, plus the text before and after them.
   return function parse(md) {
+    // (A mark that some Windows programs put before the text of a file isn't counted by the Markdown reader: every
+    // block would start and end one letter off.)
+    if (md.startsWith(BOM)) {
+      const rest = parse(md.slice(1));
+      return { ...rest, lead: BOM + rest.lead };
+    }
     const tree = mdast(md);
     const segs = segment(md, tree);
     const blocks = segs.map((s, i) => ({

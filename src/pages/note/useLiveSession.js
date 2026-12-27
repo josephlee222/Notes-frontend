@@ -22,8 +22,9 @@ const textOf = (n) => ({ title: n.title || '', content: n.content || '' });
  * queue in the shared document and merge when back online.
  *
  * `doc` is useNoteDoc's result; `fields` gives the title and Markdown fields, the checklist (see plainCaret) and the
- * rich editor (`richEd()` returns it when it shows this note). Returns the other people here, their cursors, and
- * `down`: true while the server doesn't answer.
+ * rich editor (`richEd()` returns it when it shows this note). Returns the other people here, their cursors, `down`: true
+ * while the server doesn't answer, and `steps`: { undo, redo }, whether undo() has something typed here to take back or to
+ * bring back (null while no session runs).
  *
  * While the session runs, and until its last text is stored, flush() saves the text with the session's base (what the
  * server has of it, `liveRef.current.base()`), so that ordinary sync can take over whenever the session ends.
@@ -34,6 +35,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
   const [peers, setPeers] = useState([]);
   const [liveCursors, setLiveCursors] = useState([]);
   const [down, setDown] = useState(false);
+  const [steps, setSteps] = useState(null);
   const titleCursors = useMemo(() => liveCursors.filter((c) => c.field === 'title'), [liveCursors]);
   const contentCursors = useMemo(() => liveCursors.filter((c) => c.field === 'content'), [liveCursors]);
 
@@ -89,6 +91,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         setPeers(sameOr(p));
         setLiveCursors(sameOr(s.peerCursors()));
       },
+      onHistory: (now) => setSteps((was) => (was?.undo === now.undo && was.redo === now.redo ? was : now)),
       onStatus: (status) => {
         if (status !== 'live') {
           downTimer ||= setTimeout(() => setDown((isDown = true)), DOWN_AFTER);
@@ -105,6 +108,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         const l = latest.current;
         clearTimeout(downTimer);
         setDown(false);
+        setSteps(null);
         setPeers([]);
         setLiveCursors([]);
         // Stored again even when it was: the note's base has moved on since. But not when a sync has already heard that
@@ -121,6 +125,8 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
         if (s.peers.length) setLiveCursors(sameOr(s.peerCursors()));
       },
       setCursor: (sel) => s.setCursor(sel),
+      // What the undo below can take back and bring back: { undo, redo }, or null while there is no session.
+      history: () => (s.joined && !s.stopped && !s.readOnly ? { undo: s.history.canUndo(), redo: s.history.canRedo() } : null),
       // For the plain fields. True when it was dealt with here.
       undo: (redo) => {
         if (!s.joined || s.stopped || s.readOnly) return false;
@@ -152,6 +158,7 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
       clearTimeout(downTimer);
       s.stop();
       setDown(false);
+      setSteps(null);
       setPeers([]);
       setLiveCursors([]);
     };
@@ -161,5 +168,5 @@ export function useLiveSession({ id, enabled, doc, fields, userId }) {
 
   // One entry per other person, however many tabs they have open.
   const editors = Object.values(peers.filter((p) => p.user_id !== userId).reduce((acc, p) => ({ ...acc, [p.user_id]: acc[p.user_id] || p }), {}));
-  return down ? { editors: NOBODY, titleCursors: NOBODY, contentCursors: NOBODY, down } : { editors, titleCursors, contentCursors, down };
+  return down ? { editors: NOBODY, titleCursors: NOBODY, contentCursors: NOBODY, down, steps } : { editors, titleCursors, contentCursors, down, steps };
 }

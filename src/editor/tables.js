@@ -82,3 +82,22 @@ export function sliceForCell(slice, schema) {
   const lines = cellLines(slice.content, schema);
   return lines.length ? new Slice(Fragment.from(lines), 1, 1) : Slice.empty;
 }
+
+/** Cells about to go into a table from its row `row` on: only the first row of a table is its header. */
+export function headerCells(slice, row) {
+  const { schema } = slice.content.firstChild?.type || {};
+  const fix = (fragment, from) =>
+    Fragment.from(
+      fragment.content.map((n, i) => {
+        const role = n.type.spec.tableRole;
+        if (role === 'table') return n.copy(fix(n.content, from));
+        if (role === 'row') return n.copy(Fragment.from(n.content.content.map((c) => cell(c, from + i))));
+        return /cell/.test(role) ? cell(n, from) : n;
+      }),
+    );
+  const cell = (c, at) => {
+    const type = at ? schema.nodes.tableCell : schema.nodes.tableHeader;
+    return c.type === type ? c : type.create(c.attrs, c.content);
+  };
+  return new Slice(fix(slice.content, row), slice.openStart, slice.openEnd);
+}

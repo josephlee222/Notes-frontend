@@ -6,11 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // Files the service worker precaches, so the app opens and works offline. Filled in once the bundle is
 // written: the start-up code plus everything it can load on demand from the app's own pages and features
-// (src/) and backups (jszip), except modules' own files (below). Mermaid's diagram types and PDF previews
-// stay out too: they are large and rarely used, so they're cached the first time they're opened instead
-// (see runtimeCaching).
+// (src/), except modules' own files (below). Mermaid's diagram types and PDF previews stay out too: they are
+// large and rarely used, so they're cached the first time they're opened instead (see runtimeCaching).
 const offlineChunks = new Set();
-const OFFLINE_LIBS = /node_modules[\\/](jszip|workbox-window)[\\/]/;
+const OFFLINE_LIBS = /node_modules[\\/]workbox-window[\\/]/;
 
 // Modules' own files: chunks of src/modules/<id>/ (see moduleChunks) and of the libraries below. They stay
 // out of the precache and are cached for people who have the module on (src/modules/warm.js), listed in
@@ -29,11 +28,12 @@ const moduleFiles = new Set(); // every file in module-chunks.json, left out of 
 const moduleOfId = (id) =>
   id.match(/[\\/]src[\\/]modules[\\/]([^\\/]+)[\\/]/)?.[1] || Object.keys(MODULE_LIBS).find((m) => MODULE_LIBS[m].test(id)) || null;
 
-// Pages left out: the editor test page; Admin, which only admins open (App fetches it ahead for them while idle, so it
-// is still cached for them, in lazy-chunks); and the page that connects an AI app. Neither works without the server.
+// Pages left out: the editor test page, the page that connects an AI app, public notebooks, Admin and Storage. None of
+// them works without the server. (App fetches Storage ahead while idle, and Admin for admins, so they are cached all the same, in
+// lazy-chunks, but nobody waits for them when the app is installed.)
 // Language files are cached for the people who use them (public/push-sw.js), listed in locales.json.
 const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
-const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent))\\.jsx|${LOCALE.source}`);
+const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage))\\.jsx|${LOCALE.source}`);
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
 // Parts of MUI that the first page doesn't use: a file of their own, loaded with the first page that needs one of them.
@@ -247,8 +247,21 @@ export default defineConfig({
             options: { cacheName: 'fonts', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 365 } },
           },
           {
-            // Uploaded images and files (PDF previews), so they still show offline once seen.
-            urlPattern: ({ url }) => url.pathname.startsWith('/uploads/'),
+            // Uploaded pictures, so they still show offline once seen. Asked for in a way that lets the app read them
+            // too: an export takes them from here when there is no connection.
+            urlPattern: ({ url, request }) => request.destination === 'image' && /^\/uploads\/[\w-]{36}\.\w+$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'note-images',
+              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [200] },
+              fetchOptions: { mode: 'cors', credentials: 'omit' },
+            },
+          },
+          {
+            // The same for files (PDF previews). An export fetches all files with ?download, which aren't kept: they
+            // would push out the ones that were seen.
+            urlPattern: ({ url }) => url.pathname.startsWith('/uploads/') && !url.searchParams.has('download'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'note-images',

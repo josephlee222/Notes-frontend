@@ -125,8 +125,8 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
             showCode
               ? { opacity: 1, transition: transition('opacity', DUR.short4, EASE.standard) }
               : {
-                  // Under the drawing, not hidden: the caret can still move into the code (which opens it), and
-                  // screen readers and copying get the text.
+                  // Under the drawing, not hidden: a link from Tasks can still put the caret in the code (which opens
+                  // it), and screen readers and copying get the text.
                   position: 'absolute',
                   inset: 0,
                   overflow: 'hidden',

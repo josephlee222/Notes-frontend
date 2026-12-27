@@ -12,6 +12,12 @@ export function formatBytes(n) {
   return `${num(v < 10 && i > 0 ? Number(v.toFixed(1)) : Math.round(v))} ${units[i]}`;
 }
 
+/** How much of their storage a person uses, in words. */
+export function storageText({ storage_used: used, storage_quota: quota }) {
+  if (quota == null) return t('{used} used · No limit', { used: formatBytes(used || 0) });
+  return t('{used} of {quota} used', { used: formatBytes(used || 0), quota: formatBytes(quota) });
+}
+
 /** At most max letters of a text, with "…" where something was left out. */
 export function shorten(text, max) {
   const letters = [...text];

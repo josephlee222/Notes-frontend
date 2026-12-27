@@ -1,3 +1,4 @@
+import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
 import { wideMathSx } from '../markdown/wideMath';
 
 // Looks of the WYSIWYG editor's content, matching the note preview (components/Markdown.jsx).
@@ -10,6 +11,9 @@ export const editorSx = (t) => {
     '& .wysiwyg': {
       outline: 'none',
       minHeight: '40vh',
+      // A tap below the last line goes to the end of the text, also in a note longer than the screen: the editor reaches
+      // into the empty space that the page leaves there.
+      '&[contenteditable="true"]': { minHeight: 'calc(40vh + 56px)', pb: '56px', mb: '-56px' },
       fontSize: 16,
       lineHeight: 1.65,
       wordBreak: 'break-word',
@@ -24,21 +28,30 @@ export const editorSx = (t) => {
       '& h3': { fontSize: '1.2em' },
       '& h4, & h5, & h6': { fontSize: '1em' },
       '& a': { color: accent },
-      '& ul, & ol': { pl: '1.6em', my: '0.4em' },
+      ...listLook,
       '& li > p': { my: 0 },
-      '& li ul, & li ol': { my: 0 },
-      '& ul[data-type="taskList"]': { listStyle: 'none', pl: '0.25em' },
-      '& ul[data-type="taskList"] > li': { display: 'flex', alignItems: 'flex-start', gap: '8px' },
-      '& ul[data-type="taskList"] > li > label': { flex: 'none', userSelect: 'none', mt: '0.22em' },
-      '& ul[data-type="taskList"] > li > div': { flex: 1, minWidth: 0 },
-      '& ul[data-type="taskList"] > li input': { width: 18, height: 18, m: 0, accentColor: t.palette.primary.main, cursor: 'pointer' },
-      '& ul[data-type="taskList"] > li[data-checked="true"] > div': { color: 'text.secondary', textDecoration: 'line-through' },
+      '& li[data-checked]': { position: 'relative' },
+      '& ul > li[data-checked]': { listStyle: 'none' },
+      '& li[data-checked] > label': { ...boxPlace, display: 'flex', userSelect: 'none' },
+      // The place to tap goes up to the text, and never over the box of the next line: on touch screens, where it is
+      // higher than a line, the lines are further apart.
+      '& li[data-checked] > label::before': { content: '""', position: 'absolute', inset: '0 -4px 0 -12px' },
+      '& li[data-checked] > label > input': { ...boxLook(t), position: 'relative', cursor: 'pointer' },
+      '& li[data-checked] > label > input:focus-visible': { outline: `2px solid ${t.palette.primary.main}` },
+      '& li[data-checked="true"] > div > p:first-of-type': tickedLook,
+      '& ol > li[data-checked] > label': boxAfterNumber,
+      '& ol > li[data-checked] > div': textAfterNumber,
+      '@media (pointer: coarse)': {
+        '& li[data-checked] > label': { mt: '7px' },
+        '& li[data-checked] > label::before': { top: -8, bottom: -8 },
+        '& li[data-checked] > div > p:first-of-type, & :is(ul, ol):has(> li[data-checked]) > li > p:first-of-type': { py: '7px' },
+      },
       '& blockquote': { m: 0, my: '0.6em', pl: 2, borderLeft: `4px solid ${t.palette.primary.main}`, color: 'text.secondary' },
       '& pre': { p: 1.5, my: '0.6em', borderRadius: '8px', overflowX: 'auto', bgcolor: dark ? 'grey.900' : 'grey.200', whiteSpace: 'pre' },
       '& code': { fontFamily: 'ui-monospace, "Roboto Mono", monospace', fontSize: '0.9em' },
       '& :not(pre) > code': { px: 0.5, borderRadius: '4px', bgcolor: dark ? 'grey.800' : 'grey.200' },
       '& hr': { border: 0, borderTop: `1px solid ${t.palette.divider}`, my: 2 },
-      '& hr.ProseMirror-selectednode': { borderTopColor: t.palette.primary.main },
+      '& hr.ProseMirror-selectednode': { borderTopColor: t.palette.primary.main, boxShadow: `0 0 0 1px ${t.palette.primary.main}` },
       '& table': { borderCollapse: 'collapse', width: '100%', my: '0.6em', tableLayout: 'auto' },
       '& .tableWrapper': { overflowX: 'auto' },
       '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5, verticalAlign: 'top', minWidth: 48 },
@@ -57,12 +70,17 @@ export const editorSx = (t) => {
       '& .ProseMirror-selectednode:is(.md-wiki, .md-due, .md-attachment, .md-math, .md-raw, .md-math-block)': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: '1px' },
       '& .md-wiki.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
       // Node views (editor/views): pictures, voice notes, files, maths, code and diagrams.
-      '& .pic-node': { display: 'inline-block', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .pic-node': { display: 'inline-block', position: 'relative', maxWidth: '100%', verticalAlign: 'bottom', borderRadius: '8px', my: 0.5, transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .pic-node .pic': { borderRadius: '8px' },
-      '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
+      // Its menu button shows while the picture is pointed at, selected (a tap does that) or reached by keyboard.
+      '& .pic-menu': { position: 'absolute', top: 4, right: 4, opacity: 0, pointerEvents: 'none', transition: 'opacity var(--dur-short4) var(--ease-standard)' },
+      '& .pic-menu button, & .pic-menu button:hover': { bgcolor: 'rgba(0,0,0,.55)', color: '#fff' },
+      '& .pic-node:is(.is-selected, :hover, :focus-within) .pic-menu, & .pic-menu:has([aria-expanded=true])': { opacity: 1, pointerEvents: 'auto' },
+      '& .is-selected.pic-node, & .is-selected.voice-note, & .is-selected.attachment-node > .attachment, & .is-selected.math-node, & .is-selected.raw-node > pre, & .is-selected.code-node--diagram': { boxShadow: `0 0 0 2px ${t.palette.primary.main}`, borderRadius: '8px' },
       '& .voice-note': { display: 'flex', flexDirection: 'column', gap: 0.5, my: 0.5, p: 1.5, borderRadius: '12px', bgcolor: dark ? 'grey.800' : 'grey.100', maxWidth: 520 },
       '& .voice-note audio': { width: '100%' },
-      '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
+      '& .voice-top': { display: 'flex', alignItems: 'center', justifyContent: 'space-between', m: '-8px -8px -4px 0' },
+      '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary, minWidth: 0, overflowWrap: 'anywhere' },
       '& .attachment-node': { display: 'block' },
       '& .attachment-node > .attachment': { my: 0.5 },
       // A card that fills its line doesn't need the empty line ProseMirror keeps after an inline node.
@@ -73,7 +91,7 @@ export const editorSx = (t) => {
       '& p.card-line > .react-renderer': { display: 'block' },
       '& .due-node': { display: 'inline-block' },
       '& .math-node': { cursor: 'pointer', borderRadius: '4px', transition: 'box-shadow var(--dur-short4) var(--ease-standard), background-color var(--dur-short4) var(--ease-standard)' },
-      '& .voice-note, & .attachment-node > .attachment, & .raw-node > pre': { transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
+      '& .voice-note, & .attachment-node > .attachment, & .raw-node > pre, & .code-node--diagram, & .code-node--module > .module-block': { transition: 'box-shadow var(--dur-short4) var(--ease-standard)' },
       '& .math-node--block': { display: 'block', my: '0.6em', overflowX: 'auto', overflowY: 'hidden', py: 0.5 },
       '& .math-node:hover': { bgcolor: dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.04)' },
       // A module that is off (src/modules/content.js): formulas show as typed, files and recordings as plain links.
@@ -86,7 +104,8 @@ export const editorSx = (t) => {
       '& .code-lang': { position: 'absolute', top: 4, right: 8, fontSize: 12, color: 'text.secondary', userSelect: 'none', zIndex: 1 },
       '& .code-node--diagram': { my: '0.6em', pt: 3.5, borderRadius: '8px', border: `1px solid ${t.palette.divider}` },
       '& .code-node--diagram pre': { m: 0, borderRadius: '0 0 8px 8px' },
-      '& .raw-node > pre': { cursor: 'pointer' },
+      '& .is-selected.code-node--module > .module-block': { boxShadow: `0 0 0 2px ${t.palette.primary.main}` },
+      '&[contenteditable="true"] .md-raw': { cursor: 'pointer' },
       // Live editing: other people's carets and selections.
       '& .live-caret': { position: 'relative', borderLeft: '2px solid', ml: '-1px', mr: '-1px', pointerEvents: 'none' },
       '& .live-name': {
