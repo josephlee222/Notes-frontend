@@ -1,8 +1,8 @@
 // Draws the plants. Each is a picture in SVG that stands on 0,0 and grows up from there, about 76 high at most, drawn from
 // a seed, so no two days have the same one. Only text comes out of here: nothing in it is ever typed by a person.
 //
-// A plant is made of a part that sways (`stem`) and what opens last (`bloom`), which garden.css moves. Greens are variables, darker at
-// night; flowers keep their colours.
+// garden.js moves them: the whole picture sways, and what is in a `bloom` opens last. Greens are variables, darker at night;
+// flowers keep their colours.
 import { between, pick, random } from './random.js';
 
 const n = (x) => Math.round(x * 10) / 10;

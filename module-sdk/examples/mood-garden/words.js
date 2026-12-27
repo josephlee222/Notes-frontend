@@ -23,7 +23,8 @@ export const tn = (n, one, other) => fill(texts?.[other] || (n === 1 ? one : oth
 /** What belongs to one thing, one after the other: "Today, Sunday 27 December". What is empty is left out. */
 export const together = (...parts) => parts.filter(Boolean).join({ ja: '、', 'zh-Hans': '，', 'zh-Hant': '，' }[lang] || ', ');
 
-const write = (day, format) => new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, format).format(dateOf(day));
+// (English as the browser writes it: 27 December or December 27.)
+const write = (day, format) => new Intl.DateTimeFormat((lang === 'en' && navigator.languages?.find((l) => /^en\b/i.test(l))) || lang, format).format(dateOf(day));
 /** "Sunday 27 December", with the year when that isn't `year`. */
 export const dayName = (day, year) => write(day, { weekday: 'long', day: 'numeric', month: 'long', ...(day.slice(0, 4) !== year && { year: 'numeric' }) });
 /** "December 2026" */
@@ -31,7 +32,7 @@ export const monthName = (month) => write(month, { month: 'long', year: 'numeric
 /** "Dec" */
 export const monthShort = (month) => write(month, { month: 'short' });
 /** "December". (The long name in Chinese is 十二月, which nobody writes beside 27日.) */
-export const monthLong = (month) => write(month, { month: lang === 'en' ? 'long' : 'short' });
+export const monthLong = (month) => write(month, { month: lang.startsWith('zh') ? 'short' : 'long' });
 /** "2026", or "2026年" */
 export const yearName = (year) => write(`${year}-06`, { year: 'numeric' });
 /** Monday (0) to Sunday (6): "M" as narrow, "Mon" as short, "Monday" as long. */

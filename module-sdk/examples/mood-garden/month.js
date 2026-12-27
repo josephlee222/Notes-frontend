@@ -1,7 +1,7 @@
 // The first page: the garden of a month, the card of a day, and what the month was like.
 import { addMonths, monthOf, monthsBefore, yearOf } from './days.js';
 import { createDayCard } from './day.js';
-import { el, ICONS, picture, place, rise } from './dom.js';
+import { el, ICONS, picture, place, reduced, rise, say } from './dom.js';
 import { tally } from './figures.js';
 import { createGarden, plantPicture } from './garden.js';
 import { MOODS, moodOf } from './moods.js';
@@ -34,6 +34,7 @@ export function createMonthPage({ store, go, today, openYear }) {
       if (selected === day) return void garden.fly();
       selected = day;
       draw();
+      say(card.about);
     },
     onTurn: turn,
   });
@@ -55,24 +56,27 @@ export function createMonthPage({ store, go, today, openYear }) {
       const was = store.get(day);
       if (!was) return;
       if (was.words !== words) store.set(day, { words }, { soon });
-      else if (!soon) store.flush();
     },
-    onRemove(day) {
+    onLeave: () => store.flush(),
+    onRemove(day, keys) {
       const back = store.remove(day);
       draw();
-      card.focus();
-      snack(t('Taken out of the garden'), () => {
+      const undo = snack(t('Taken out of the garden'), () => {
         back();
         if (monthOf(day) === month) selected = day;
         draw();
         garden.grow(day);
+        if (selected === day) card.focus();
       });
+      // (With the keyboard the way there would take longer than it stays.)
+      if (keys) undo.focus();
+      else card.focus();
     },
   });
   const memory = el('div', { class: 'memory-place' });
   const below = el('div', { class: 'below' });
   const side = el('div', { class: 'side' });
-  const node = el('div', { class: 'month-page' }, garden.node, side);
+  const node = el('div', { class: 'month-page', role: 'group', tabindex: '-1' }, garden.node, side);
 
   const canTurn = (way) => way < 0 || month < monthOf(today());
   /** Go to the next month (1) or the one before (-1). Says whether there is one. */
@@ -114,7 +118,7 @@ export function createMonthPage({ store, go, today, openYear }) {
       if (!entry || (n === 1 && !entry.words)) continue;
       return el(
         'button',
-        { class: 'card memory', type: 'button', onclick: () => show(monthOf(day), -1, day) },
+        { class: 'card memory', type: 'button', onclick: () => goTo(day) },
         el('span', { class: 'pot' }, plantPicture(entry.mood, day)),
         el('span', { class: 'memory-text' }, el('small', null, together(label, dayName(day, yearOf(today())))), el('span', null, entry.words || t(moodOf(entry.mood).day))),
       );
@@ -136,7 +140,7 @@ export function createMonthPage({ store, go, today, openYear }) {
         'section',
         { class: 'card' },
         el('h2', null, t('Visitors')),
-        el('p', { class: 'when' }, next && !past ? tn(next.left, 'Someone new comes after {n} more day', 'Someone new comes after {n} more days') : next ? t('The more days are planted, the more of them come') : t('Everyone is here')),
+        el('p', { class: 'when' }, next && !past ? tn(next.left, 'Someone new comes after {n} more planted day', 'Someone new comes after {n} more planted days') : next ? t('The more days are planted, the more of them come') : t('Everyone is here')),
         el(
           'ul',
           { class: 'visitors' },
@@ -158,17 +162,20 @@ export function createMonthPage({ store, go, today, openYear }) {
               el(
                 'li',
                 null,
-                el('button', { type: 'button', onclick: () => pick(d.day) }, el('span', { class: 'pot' }, plantPicture(d.mood, d.day)), el('span', { class: 'spoken-text' }, el('small', null, dayName(d.day, yearOf(today()))), el('span', null, d.words))),
+                el('button', { type: 'button', onclick: () => goTo(d.day) }, el('span', { class: 'pot' }, plantPicture(d.mood, d.day)), el('span', { class: 'spoken-text' }, el('small', null, dayName(d.day, yearOf(today()))), el('span', null, d.words))),
               ),
             ),
           ),
         ),
     ];
   }
-  function pick(day) {
-    selected = day;
-    draw();
-    scrollTo({ top: 0, behavior: 'smooth' });
+  /** Show the day of one of the cards. */
+  function goTo(day) {
+    if (monthOf(day) === month) {
+      selected = day;
+      draw();
+    } else show(monthOf(day), -1, day);
+    scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
     card.focus();
   }
 
@@ -182,7 +189,9 @@ export function createMonthPage({ store, go, today, openYear }) {
     if (selected) card.draw({ day: selected, today: now, entry: store.get(selected), ready, first: go.loaded && !store.months.length });
     const other = turned;
     turned = 0;
-    const is = JSON.stringify([month, selected, ready, now, days, go.loaded, selected && [store.ready(addMonths(monthOf(selected), -1)), store.ready(addMonths(monthOf(selected), -12))]]);
+    // (Without the words of the open day: no card says them, and they change with every letter.)
+    const said = days.map((d) => (d.day === selected ? { ...d, words: '' } : d));
+    const is = JSON.stringify([month, selected, ready, now, said, go.loaded, selected && [store.ready(addMonths(monthOf(selected), -1)), store.ready(addMonths(monthOf(selected), -12))]]);
     if (is !== cards) {
       cards = is;
       const seen = ready ? recall() : null;
@@ -197,8 +206,8 @@ export function createMonthPage({ store, go, today, openYear }) {
   return {
     node,
     draw,
-    get typing() {
-      return card.typing;
+    get busy() {
+      return card.busy;
     },
     get month() {
       return month;
@@ -214,14 +223,15 @@ export function createMonthPage({ store, go, today, openYear }) {
       card.node.querySelector('textarea').blur();
     },
     bar() {
-      const now = month !== monthOf(today()) && { id: 'today', icon: ICONS.today, label: t('Today'), onPress: () => show(monthOf(today()), 1) };
+      const tell = () => say(monthName(month));
+      const now = month !== monthOf(today()) && { id: 'today', icon: ICONS.today, label: t('Today'), onPress: () => (show(monthOf(today()), 1), tell()) };
       const actions = [
-        { id: 'before', icon: ICONS.before, label: t('Previous month'), stay: true, onPress: () => turn(-1) },
-        { id: 'after', icon: ICONS.after, label: t('Next month'), stay: true, disabled: !canTurn(1), onPress: () => turn(1) },
+        { id: 'before', icon: ICONS.before, label: t('Previous month'), stay: true, onPress: () => turn(-1) && tell() },
+        { id: 'after', icon: ICONS.after, label: t('Next month'), stay: true, disabled: !canTurn(1), onPress: () => turn(1) && tell() },
         { id: 'year', icon: ICONS.year, label: t('The whole year'), onPress: () => openYear(yearOf(month)) },
       ];
       // It comes and goes, so it is where it moves none of the others; a phone puts the last ones in a menu.
-      return { title: monthName(month), depth: 0, actions: innerWidth < 600 ? [...actions, now] : [now, ...actions] };
+      return { title: monthName(month), depth: 0, actions: innerWidth < 480 ? [...actions, now] : [now, ...actions] };
     },
   };
 }

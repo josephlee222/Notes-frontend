@@ -22,7 +22,7 @@ export function measure(width, height, weeks, seed, covered = 0) {
   const sky = Math.max(70, height * 0.2);
   const row = (height - sky - foot) / weeks;
   // (The tallest plant ends below the number of the day behind it.)
-  const scale = Math.max(0.4, Math.min(column / 58, (row - 17) / 76, 1.6));
+  const scale = Math.max(0.34, Math.min(column / 58, (row - 17) / 76, 1.6));
   const high = Math.min(7, row * 0.1);
   const [start, slope, waves] = [r() * 6.3, between(r, -0.5, 0.5), between(r, 0.7, 1.05)];
   const crest = (week, x) => {
@@ -30,7 +30,9 @@ export function measure(width, height, weeks, seed, covered = 0) {
     // The hills lie alike, so none of them hides the numbers of the one behind it.
     return sky + week * row + Math.sin(start + at * 6.3 * waves + week * 0.55) * high + (at - 0.5) * slope * high * 2;
   };
-  return { width, height, weeks, edge, column, sky, row, scale, crest, root: (week, x) => crest(week, x) + row * 0.6, middle: (weekday) => edge + column * (weekday + 0.5) };
+  // (With so much hill below that the number under it isn't cut off by the next one.)
+  const root = (week, x) => crest(week, x) + Math.min(row * 0.6, row - 25);
+  return { width, height, weeks, edge, column, sky, row, scale, crest, root, middle: (weekday) => edge + column * (weekday + 0.5) };
 }
 
 /** A soft line through points. */
@@ -74,7 +76,7 @@ export function hill(land, week, top, deep, seed) {
   );
 }
 /** The shade of the hills: light at the top, darker down where the next one starts. Once for the whole garden. */
-export const SHADE = '<defs><linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="110"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>';
+export const SHADE = '<defs><linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="110"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".06"/></linearGradient></defs>';
 
 const tree = (x, y, size, r) => {
   const w = between(r, 7, 9) * size;

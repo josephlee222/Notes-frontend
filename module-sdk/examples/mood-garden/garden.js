@@ -1,6 +1,6 @@
 // The garden of a month: a place for every day, on a hill for every week, with a plant on the days that have one. Days are
 // buttons in a grid, like a calendar: the arrow keys go from one to another.
-import { dayIn, isLate, weeksOf } from './days.js';
+import { addDays, dayIn, isLate, weeksOf } from './days.js';
 import { animate, el, picture, reduced } from './dom.js';
 import { distance, hill, measure, SHADE, stars } from './land.js';
 import { moodOf } from './moods.js';
@@ -12,6 +12,7 @@ import { dayName, t, together, weekdayName } from './words.js';
 const HILLS = 6; // shades of green, from the back to the front (garden.css)
 const ABOVE = 16; // how far a hill's picture begins over its own edge
 const SWIPE = 44; // px sideways that go to another month
+const PLANTING = 1400; // ms from a tap until its plant has grown
 const HOME = 'home'; // the seed of what is far away: that is the same all year
 
 // A little sign beside a plant whose day has words.
@@ -32,11 +33,15 @@ export function createGarden({ onPick, onTurn }) {
   const sky = el('div', { class: 'sky', 'aria-hidden': 'true' });
   const shade = picture({ width: 0, height: 0 }, SHADE, 'shades');
   const node = el('div', { class: 'garden' }, shade, sky, land);
-  let shown = null; // what draw() was given last
+  let asked = null; // what draw() was given last
+  let shown = null; // what is drawn: the same, unless there was no room for it (the page wasn't on screen)
   let size = null; // [width, height] of what is drawn
   let map = null; // where everything is (land.js measure)
-  let spots = new Map(); // day -> { node, button, later, plant, is }: `is` says what is drawn there
+  let skyFor = ''; // the size that the sky was drawn for
+  let spots = new Map(); // day -> { node, button, later, plant, is, mood }: `is` says what is drawn there; mood: 0 without a plant
   let animals = new Map(); // id -> node
+  let animal = 1; // how big they are
+  let seat = null; // the butterfly's plant: { day, mood }
   let at = null; // the day the Tab key goes to
 
   // ---- Building --------------------------------------------------------------------------------------------------------
@@ -57,11 +62,15 @@ export function createGarden({ onPick, onTurn }) {
     const { month } = shown;
     const [width, height] = size;
     const weeks = weeksOf(month);
+    seat = null;
     map = measure(width, height, weeks.length, month, parseFloat(getComputedStyle(node).getPropertyValue('--covered')) || 0);
     for (const [name, value] of Object.entries({ sky: map.sky, row: map.row, column: map.column, edge: map.edge })) node.style.setProperty(`--${name}`, `${value.toFixed(2)}px`);
     node.style.setProperty('--scale', map.scale.toFixed(3));
-    node.style.setProperty('--animal', Math.min(1.5, Math.max(0.9, map.scale * 1.15)).toFixed(3));
-    buildSky();
+    animal = Math.min(1.5, Math.max(0.9, map.scale * 1.15));
+    node.style.setProperty('--animal', animal.toFixed(3));
+    // (The same all year: another month leaves its clouds where they are.)
+    if (skyFor !== `${size}`) buildSky();
+    skyFor = `${size}`;
     spots = new Map();
     animals = new Map();
     land.setAttribute('aria-label', shown.label);
@@ -85,8 +94,8 @@ export function createGarden({ onPick, onTurn }) {
     const later = day > shown.today;
     const date = el('span', { class: 'date' }, String(dayIn(day)));
     const spot = later ? el('div', { class: 'spot' }, date) : el('button', { class: 'spot', type: 'button', tabindex: '-1', 'data-day': day }, date);
-    const cell = el('div', { class: `day${later ? ' later' : ''}`, role: 'gridcell', style: { left: `${x.toFixed(1)}px`, top: `${(map.root(week, x) - top).toFixed(1)}px` } }, spot);
-    spots.set(day, { node: cell, button: spot, later, plant: null, is: null });
+    const cell = el('div', { class: `day${later ? ' later' : ''}`, role: 'gridcell', 'aria-colindex': String(weekday + 1), style: { left: `${x.toFixed(1)}px`, top: `${(map.root(week, x) - top).toFixed(1)}px` } }, spot);
+    spots.set(day, { node: cell, button: spot, later, plant: null, is: null, mood: 0 });
     return cell;
   }
 
@@ -103,42 +112,51 @@ export function createGarden({ onPick, onTurn }) {
     else spot.button.removeAttribute('aria-current');
     const is = !shown.ready ? 'waiting' : entry ? `${entry.mood}${entry.words ? ' words' : ''}` : isToday ? 'soil' : 'empty';
     if (spot.is === is) return;
+    const old = spot.plant;
+    // A plant that goes, or makes room for another, sinks into the ground.
+    if (spot.mood && spot.mood !== entry?.mood) animate(old, [{ transform: 'none' }, { transform: 'scale(0.7, 0)' }], { duration: 220 }).then(() => old.remove());
+    else old?.remove();
     spot.is = is;
-    spot.plant?.remove();
+    spot.mood = entry?.mood || 0;
     spot.plant = entry ? plantPicture(entry.mood, day, { words: !!entry.words }) : is === 'soil' ? picture(BOX, SOIL, 'plant bed') : is === 'empty' ? el('span', { class: 'plus', 'aria-hidden': 'true' }, '+') : null;
     if (spot.plant) spot.button.prepend(spot.plant);
     spot.button.setAttribute(
       'aria-label',
-      together(isToday && !isLate(Date.now()) && t('Today'), dayName(day, today.slice(0, 4)), entry ? t(moodOf(entry.mood).name) : t('nothing planted'), entry?.words && t('with words')),
+      together(isToday && !isLate(Date.now()) && t('Today'), dayName(day, today.slice(0, 4)), entry ? t(moodOf(entry.mood).name) : shown.ready && t('nothing planted'), entry?.words && t('with words')),
     );
   }
 
   function drawVisitors({ arrive }) {
     const here = shown.ready ? visitorsFor(shown.count) : [];
-    for (const [id, animal] of animals) {
+    for (const [id, gone] of animals) {
       if (here.some((v) => v.id === id)) continue;
-      animal.remove();
+      gone.remove();
       animals.delete(id);
     }
     const weeks = land.querySelectorAll('.week');
     for (const v of here) {
-      if (animals.has(v.id)) continue;
-      const animal = picture(VISITOR_BOX, v.drawing, `visitor ${v.id}`);
-      animals.set(v.id, animal);
+      if (animals.has(v.id)) {
+        // The plant that it sat on is another one now, or gone.
+        if (!v.at && seat && spots.get(seat.day)?.mood !== seat.mood) fly();
+        continue;
+      }
+      const guest = picture(VISITOR_BOX, v.drawing, `visitor ${v.id}`);
+      animals.set(v.id, guest);
       if (!v.at) {
-        land.append(animal);
-        fly(animal, arrive);
+        land.append(guest);
+        fly(guest, arrive);
         continue;
       }
       const week = Math.round(v.at.hill * (weeks.length - 1));
       // Between two days, where no plant is in its way.
       const x = map.edge + map.column * Math.round(1 + v.at.x * 5);
       const y = map.crest(week, x) - (map.sky + week * map.row - ABOVE);
-      animal.style.left = `${x.toFixed(1)}px`;
-      animal.style.top = `${(y + (v.at.behind ? -1 : 4)).toFixed(1)}px`;
-      if (v.at.behind) weeks[week].prepend(animal);
-      else weeks[week].querySelector('.hill').after(animal);
-      if (arrive) animate(animal, v.at.behind ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ transform: 'translateX(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 1200 });
+      guest.style.left = `${x.toFixed(1)}px`;
+      guest.style.top = `${(y + (v.at.behind ? -1 : 4)).toFixed(1)}px`;
+      if (v.at.behind) weeks[week].prepend(guest);
+      else weeks[week].querySelector('.hill').after(guest);
+      // It comes when the plant that it comes for has grown.
+      if (arrive) animate(guest, v.at.behind ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ transform: 'translateX(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 1200, delay: PLANTING, fill: 'backwards' });
     }
   }
 
@@ -146,13 +164,15 @@ export function createGarden({ onPick, onTurn }) {
   function fly(butterfly = animals.get('butterfly'), from = false) {
     if (!butterfly) return;
     const r = random(Date.now() % 1e9);
-    const planted = [...spots].filter(([, s]) => s.plant && /^[2-5]/.test(s.is));
+    const planted = [...spots].filter(([, s]) => s.mood);
     if (!planted.length) return;
-    // (On a sunflower it would hide the number of the day behind it.)
-    const low = planted.filter(([, s]) => s.is[0] !== '5' || s.node.parentNode === land.firstChild);
-    const [day] = pick(r, low.length ? low : planted);
-    const box = spots.get(day).node;
-    const [x, y] = [box.offsetLeft + box.offsetWidth / 2 + 7, box.parentNode.offsetTop + box.offsetTop + box.offsetHeight - 20 - (HEIGHT[moodOf(shown.get(day).mood).plant] - 6) * map.scale];
+    const high = (s) => (HEIGHT[moodOf(s.mood).plant] - 6) * map.scale;
+    // Where it doesn't hide the number of the day behind it.
+    const free = planted.filter(([day, s]) => !spots.has(addDays(day, -7)) || high(s) + 18 * animal < map.row - 20);
+    const [day, spot] = pick(r, free.length ? free : planted);
+    seat = { day, mood: spot.mood };
+    const box = spot.node;
+    const [x, y] = [box.offsetLeft + box.offsetWidth / 2 + 7, box.parentNode.offsetTop + box.offsetTop + box.offsetHeight - 20 - high(spot)];
     const was = [parseFloat(butterfly.style.left) || (from ? -30 : x), parseFloat(butterfly.style.top) || (from ? map.sky : y)];
     butterfly.style.left = `${x.toFixed(1)}px`;
     butterfly.style.top = `${y.toFixed(1)}px`;
@@ -167,13 +187,13 @@ export function createGarden({ onPick, onTurn }) {
     });
     const time = Math.min(5200, 1400 + far * 9);
     butterfly.classList.add('flying');
-    animate(butterfly, path, { duration: time, easing: 'linear' }).then(() => butterfly.classList.remove('flying'));
+    animate(butterfly, path, { duration: time, easing: 'linear', delay: from ? PLANTING : 0, fill: 'backwards' }).then(() => butterfly.classList.remove('flying'));
   }
 
   // ---- Motion ----------------------------------------------------------------------------------------------------------
 
   const sway = (picture, delay = 0, much = 1) => animate(picture, [0, 3.2, -2.4, 1.4, -0.6, 0].map((deg) => ({ transform: `rotate(${deg * much}deg)` })), { duration: 1700, delay, easing: 'ease-in-out' });
-  const plants = () => [...spots.values()].filter((s) => s.plant && s.is !== 'empty');
+  const plants = () => [...spots.values()].filter((s) => s.mood || s.is === 'soil');
   const leftOf = (s) => parseFloat(s.node.style.left);
 
   /** All plants come up, from one side to the other, and a breeze goes over them. */
@@ -202,8 +222,8 @@ export function createGarden({ onPick, onTurn }) {
       const seed = el('div', { class: 'seed', 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } });
       document.body.append(seed);
       const [dx, dy] = [from.left + from.width / 2 - x, from.top + from.height / 2 - y];
-      const high = Math.min(dy, 0) - 70;
-      // Up and over: sideways evenly, up and down like something thrown.
+      const high = Math.min(dy, 0) - 70 - Math.max(dy, 0) * 0.4;
+      // Up and over, and down into the soil from above: sideways evenly, up and down like something thrown.
       const arc = Array.from({ length: 13 }, (_, i) => {
         const p = i / 12;
         return { transform: `translate(${(dx * (1 - p)).toFixed(1)}px, ${(dy * (1 - p) + 4 * high * p * (1 - p)).toFixed(1)}px) rotate(${p * 540}deg) scale(${1.3 - 0.4 * p})` };
@@ -235,7 +255,7 @@ export function createGarden({ onPick, onTurn }) {
     const day = e.target.closest?.('button.spot')?.dataset.day;
     if (!day || Date.now() - swiped < 400) return;
     const s = spots.get(day);
-    if (s.plant && s.is !== 'empty' && s.is !== 'soil') sway(s.plant, 0, 1.6);
+    if (s.mood) sway(s.plant, 0, 1.6);
     onPick(day);
   });
   if (matchMedia('(hover: hover)').matches) {
@@ -243,7 +263,7 @@ export function createGarden({ onPick, onTurn }) {
       const button = e.target.closest?.('button.spot');
       if (e.pointerType !== 'mouse' || !button || button.contains(e.relatedTarget)) return;
       const s = spots.get(button.dataset.day);
-      if (s?.plant && s.is !== 'empty' && s.is !== 'soil') sway(s.plant);
+      if (s?.mood) sway(s.plant);
     });
   }
 
@@ -260,18 +280,18 @@ export function createGarden({ onPick, onTurn }) {
     const to = { ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - 7, ArrowDown: i + 7, Home: 0, End: days.length - 1 }[e.key];
     if (to == null) return;
     e.preventDefault();
-    if (days[to]) focus(days[to]);
+    if (days[to]) focus(days[to], false); // (zoomed in, it may be out of view)
   });
   function tabTo(day) {
     if (at) spots.get(at)?.button.setAttribute('tabindex', '-1');
     at = day;
     if (day) spots.get(day)?.button.setAttribute('tabindex', '0');
   }
-  function focus(day = at) {
+  function focus(day = at, still = true) {
     const button = spots.get(day)?.button;
     if (!button) return;
     tabTo(day);
-    button.focus({ preventScroll: true });
+    button.focus({ preventScroll: still });
   }
 
   // A finger that goes sideways takes the land along, and past a point it goes to the other month.
@@ -315,10 +335,11 @@ export function createGarden({ onPick, onTurn }) {
      * have a plant. way: 1 or -1 when it comes after or before the month that was there; arrive: a new visitor came just now.
      */
     draw(next, { way = 0, arrive = false } = {}) {
-      const before = shown;
-      shown = next;
+      asked = next;
       const { clientWidth: width, clientHeight: height } = node;
       if (!width || !height) return;
+      const before = shown;
+      shown = next;
       const other = before?.month !== next.month || !size;
       const built = other || before.today !== next.today || size[0] !== width || size[1] !== height;
       const focused = built && land.contains(document.activeElement);
@@ -338,9 +359,9 @@ export function createGarden({ onPick, onTurn }) {
   };
   let waiting = 0;
   new ResizeObserver(() => {
-    if (!shown || (size && size[0] === node.clientWidth && size[1] === node.clientHeight)) return;
+    if (!asked || (size && size[0] === node.clientWidth && size[1] === node.clientHeight)) return;
     cancelAnimationFrame(waiting);
-    waiting = requestAnimationFrame(() => garden.draw(shown));
+    waiting = requestAnimationFrame(() => garden.draw(asked));
   }).observe(node);
   return garden;
 }

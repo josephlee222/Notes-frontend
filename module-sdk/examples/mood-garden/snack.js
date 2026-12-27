@@ -1,15 +1,20 @@
 // The message at the bottom, with a way to undo what it tells of.
-import { animate, el } from './dom.js';
+import { animate, el, say } from './dom.js';
 import { t } from './words.js';
 
 let bar = null;
 let timer = 0;
 
+/** Gives the button that undoes, if there is one. */
 export function snack(text, onUndo) {
   hideSnack();
-  const mine = (bar = el('div', { class: 'snack', role: 'status' }, el('span', null, text), onUndo && el('button', { type: 'button', onclick: () => (hideSnack(), onUndo()) }, t('Undo'))));
+  const undo = onUndo && el('button', { type: 'button', onclick: () => (hideSnack(), onUndo()) }, t('Undo'));
+  const mine = (bar = el('div', { class: 'snack' }, el('span', null, text), undo));
   document.body.append(mine);
-  animate(mine, [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 200 });
+  say(text);
+  // From the edge that it is at (page.css).
+  const from = mine.offsetTop < innerHeight / 2 ? -16 : 16;
+  animate(mine, [{ opacity: 0, transform: `translate(-50%, ${from}px)` }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 200 });
   const wait = () => {
     clearTimeout(timer);
     timer = setTimeout(() => bar === mine && hideSnack(), onUndo ? 7000 : 4500);
@@ -20,6 +25,7 @@ export function snack(text, onUndo) {
   mine.addEventListener('pointerleave', wait);
   mine.addEventListener('focusout', wait);
   wait();
+  return undo;
 }
 export function hideSnack() {
   if (!bar) return;

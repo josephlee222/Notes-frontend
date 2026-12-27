@@ -20,13 +20,14 @@ const FRESH_FOR = 5_000;
 
 const [MOOD, WORDS, AT] = [0, 1, 2];
 
-/** Days as they were kept, without what isn't one. (An older or newer version of this module may have written it.) */
+/** Days as they were kept, without what isn't one. A mood that isn't known here stays: a newer version of this module may have
+ *  put it there, and saving the month from here must not lose that day. */
 function clean(stored) {
   const out = {};
   for (const [day, entry] of Object.entries(stored?.d || {})) {
     if (!/^([1-9]|[12]\d|3[01])$/.test(day) || !Array.isArray(entry)) continue;
     const [mood, words, at] = entry;
-    if (mood !== 0 && !moodOf(mood)) continue;
+    if (!Number.isInteger(mood) || mood < 0) continue;
     out[day] = [mood, typeof words === 'string' ? words : '', Number.isFinite(at) ? at : 0];
   }
   return out;
@@ -46,28 +47,34 @@ function createMonth({ storage, key, wait, clock, onState }) {
   let edits = 0;
   let sent = 0;
   let read = 0;
+  let mine = {}; // day -> { mood?, words? }: what was changed here and isn't saved yet
   const month = {
     days: null, // null until it was read
     stamp: null, // the server's updated_at for it; null when nothing is kept
+    saves: 0, // how often it was saved from here
     /** Not saved yet. */
     get pending() {
       return edits !== sent;
     },
-    /** Get what the server has, unless that is what is here. `stamp`: its updated_at there now, or null. */
-    async sync(stamp) {
+    /** Get what the server has, unless that is what is here. `stamp`: its updated_at there now, or null. `early`: a promise of
+     *  the month, asked for before that was known. */
+    async sync(stamp, early = null) {
       if (month.days && month.stamp === stamp) return;
-      if (stamp) month.days = merge(month.days || {}, clean(await storage.get(key, null)));
-      else month.days = month.pending ? month.days : {}; // (nothing there any more: the person deleted it in the settings)
+      take(stamp ? await (early || storage.get(key, null)) : null);
       month.stamp = stamp;
-      read = clock();
+      if (early) read = 0; // (it may be older than its stamp)
     },
-    change(day, mood, words) {
-      const before = month.days?.[day]?.[AT] || 0;
-      month.days = { ...month.days, [day]: [mood, words, Math.max(clock(), before + 1)] };
+    /** Change the mood of a day, its words, or both. */
+    change(day, given) {
+      const [mood, words, at] = month.days?.[day] || [0, '', 0];
+      month.days = { ...month.days, [day]: [given.mood ?? mood, given.words ?? words, Math.max(clock(), at + 1)] };
+      mine[day] = { ...mine[day], ...given };
       edits++;
     },
     /** Save it, now or in `ms`. Resolves once that was tried; a failure is tried again by itself. */
     later(ms) {
+      // (What waits already goes when its time comes, however much is added: else nothing is sent while someone writes on.)
+      if (timer && ms && !tries) return;
       clearTimeout(timer);
       timer = wait(() => month.flush(), ms);
     },
@@ -80,19 +87,32 @@ function createMonth({ storage, key, wait, clock, onState }) {
       await running;
     },
   };
+  /** Put what the server has together with what was changed here. Only ever with the answer in hand: what is done while one
+   *  waits for it would be lost. */
+  function take(stored) {
+    const theirs = clean(stored);
+    // (Nothing there: the person deleted it in the settings. Then only what is new here is left.)
+    const ours = stored ? month.days || {} : Object.fromEntries(Object.keys(mine).map((day) => [day, month.days[day]]));
+    const all = merge(ours, theirs);
+    // Someone who only changed the mood here didn't mean the words that another device has by now, and the other way round.
+    for (const [day, own] of Object.entries(mine)) {
+      const there = theirs[day];
+      if (there?.[MOOD] && all[day] !== there) all[day] = [own.mood ?? there[MOOD], own.words ?? there[WORDS], all[day][AT]];
+    }
+    month.days = all;
+    read = clock();
+  }
   async function save() {
     try {
-      if (clock() - read > FRESH_FOR || tries) {
-        month.days = merge(month.days, clean(await storage.get(key, null)));
-        read = clock();
-      }
-      const upTo = edits; // (more may come meanwhile)
+      if (Math.abs(clock() - read) > FRESH_FOR || tries) take(await storage.get(key, null));
+      const upTo = edits; // (more may come meanwhile, with a timer of its own)
       month.stamp = (await storage.set(key, { v: 1, d: month.days })).updated_at;
+      month.saves++;
       read = clock();
       sent = upTo;
       tries = 0;
+      if (!month.pending) mine = {};
       running = null;
-      if (month.pending) month.later(0);
       onState();
     } catch (e) {
       running = null;
@@ -130,6 +150,24 @@ export function createStore({ storage, onChange = () => {}, onState = () => {}, 
     return months.get(name);
   };
 
+  async function openAll(names, early = {}) {
+    const rest = names.filter((name) => !months.get(name)?.days || months.get(name).stamp !== (stamps?.get(name) ?? null));
+    let error = null;
+    await Promise.all(
+      Array.from({ length: Math.min(AT_ONCE, rest.length) }, async () => {
+        for (let name; (name = rest.shift()); ) {
+          try {
+            await of(name).sync(stamps?.get(name) ?? null, early[name]);
+            onChange();
+          } catch (e) {
+            error = e;
+          }
+        }
+      }),
+    );
+    if (error) throw error;
+  }
+
   const store = {
     /** Why something isn't saved yet, or null. */
     get problem() {
@@ -143,7 +181,7 @@ export function createStore({ storage, onChange = () => {}, onState = () => {}, 
     /** What is known of a day: { mood, words }, or null when nothing grows there. */
     get(day) {
       const entry = months.get(monthOf(day))?.days?.[dayIn(day)];
-      return entry?.[MOOD] ? { mood: entry[MOOD], words: entry[WORDS] } : null;
+      return moodOf(entry?.[MOOD]) ? { mood: entry[MOOD], words: entry[WORDS] } : null;
     },
     /** All planted days of a month that was read, in order: [{ day, mood, words }]. */
     daysIn(name) {
@@ -151,48 +189,35 @@ export function createStore({ storage, onChange = () => {}, onState = () => {}, 
       return Object.keys(days)
         .map(Number)
         .sort((a, b) => a - b)
-        .filter((d) => days[d][MOOD])
+        .filter((d) => moodOf(days[d][MOOD]))
         .map((d) => ({ day: `${name}-${String(d).padStart(2, '0')}`, mood: days[d][MOOD], words: days[d][WORDS] }));
     },
     /** The months that have something, the oldest first. */
     get months() {
       const all = new Set([...(stamps || [])].filter(([, stamp]) => stamp).map(([name]) => name));
-      for (const [name, month] of months) if (month.days && Object.values(month.days).some((e) => e[MOOD])) all.add(name);
+      for (const [name, month] of months) if (month.days && Object.values(month.days).some((e) => moodOf(e[MOOD]))) all.add(name);
       return [...all].sort();
     },
 
-    /** Look what the server has, and read again the months here that are different there. */
-    async refresh() {
+    /** Look what the server has, and read again the months here that are different there. `first`: a month to read as well, at
+     *  the same time, as that is what one waits for. */
+    async refresh(first = null) {
+      const early = first && !months.get(first)?.days ? storage.get(PREFIX + first, null) : null;
+      early?.catch(() => {}); // (sync() below says so, if it comes to that)
+      const saves = new Map([...months].map(([name, month]) => [name, month.saves]));
       const { items } = await storage.list(PREFIX);
       stamps = new Map(items.map((i) => [i.key.slice(PREFIX.length), i.updated_at]));
-      await store.open([...months.keys()]);
+      // (What was saved while the list was on its way may not be in it.)
+      for (const [name, month] of months) if (month.saves !== (saves.get(name) || 0)) stamps.set(name, month.stamp);
+      await openAll([...new Set([...months.keys(), ...(first ? [first] : [])])], { [first]: early });
     },
     /** Read these months, unless they are here. */
-    async open(names) {
-      const rest = names.filter((name) => !months.get(name)?.days || months.get(name).stamp !== (stamps?.get(name) ?? null));
-      let error = null;
-      let changed = false;
-      await Promise.all(
-        Array.from({ length: Math.min(AT_ONCE, rest.length) }, async () => {
-          for (let name; (name = rest.shift()); ) {
-            try {
-              await of(name).sync(stamps?.get(name) ?? null);
-              changed = true;
-            } catch (e) {
-              error = e;
-            }
-          }
-        }),
-      );
-      if (changed) onChange();
-      if (error) throw error;
-    },
+    open: (names) => openAll(names),
 
     /** Plant something, or change what is there: { mood?, words? }. Words may wait a moment before they are sent. */
     set(day, { mood, words }, { soon = 0 } = {}) {
-      const was = store.get(day) || { mood: 0, words: '' };
       const month = of(monthOf(day));
-      month.change(dayIn(day), mood ?? was.mood, [...(words ?? was.words)].slice(0, MOST_WORDS).join(''));
+      month.change(dayIn(day), { ...(mood != null && { mood }), ...(words != null && { words: [...words].slice(0, MOST_WORDS).join('') }) });
       month.later(soon);
       onChange();
     },

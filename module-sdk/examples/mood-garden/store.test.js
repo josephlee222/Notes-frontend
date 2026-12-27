@@ -7,13 +7,15 @@ function world() {
   let now = 1_000_000;
   let stamp = 0;
   const later = [];
-  const server = { fail: null, calls: [], before: null };
+  const server = { fail: null, calls: [], before: null, after: null };
   const storage = (name) => {
     const call = async (method, key, run) => {
       server.calls.push(`${name} ${method} ${key}`);
       await server.before?.(method, key);
       if (server.fail) throw Object.assign(new Error('no'), { code: server.fail });
-      return run();
+      const answer = run();
+      await server.after?.(method, key);
+      return answer;
     };
     return {
       list: (prefix) => call('list', prefix, () => ({ items: [...kept].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, updated_at: v.at })) })),
@@ -65,7 +67,7 @@ describe('a garden', () => {
     expect(b.months).toEqual(['2026-12']);
   });
 
-  it('sends words when typing pauses, all in one go', async () => {
+  it('sends words soon after they are typed, many letters at a time', async () => {
     const w = world();
     const a = w.device('a');
     await a.refresh();
@@ -81,6 +83,14 @@ describe('a garden', () => {
     expect(w.server.calls.filter((c) => c.includes('set'))).toHaveLength(2);
     expect(w.kept.get('m:2026-12').value.d['27'][1]).toBe('A walk');
     expect(a.pending).toBe(false);
+    // Someone who writes on without a pause doesn't have to stop for it.
+    let words = '';
+    for (let i = 0; i < 60; i++) {
+      a.set('2026-12-27', { words: (words += 'x') }, { soon: 600 });
+      await w.tick(100);
+    }
+    expect(w.kept.get('m:2026-12').value.d['27'][1].length).toBeGreaterThan(50);
+    expect(w.server.calls.filter((c) => c.includes('set')).length).toBeLessThan(15);
   });
 
   it('adds up what two devices did in the same month', async () => {
@@ -103,6 +113,23 @@ describe('a garden', () => {
     await w.tick(10_000);
     await a.refresh();
     expect(a.get('2026-12-26')).toBe(null);
+  });
+
+  it('changes only what was changed here, when another device wrote in that day meanwhile', async () => {
+    const w = world();
+    const [a, b] = [w.device('a'), w.device('b')];
+    for (const s of [a, b]) await s.refresh('2026-12');
+    a.set('2026-12-27', { mood: 2 });
+    a.set('2026-12-27', { words: 'A long text' });
+    await w.tick(60_000);
+    expect(b.get('2026-12-27')).toBe(null); // (it hasn't looked since)
+    b.set('2026-12-27', { mood: 5 });
+    await w.tick(1000);
+    expect(b.get('2026-12-27')).toEqual({ mood: 5, words: 'A long text' });
+    await w.tick(60_000);
+    a.set('2026-12-27', { words: 'A longer text' });
+    await w.tick(1000);
+    expect(w.kept.get('m:2026-12').value.d['27'].slice(0, 2)).toEqual([5, 'A longer text']);
   });
 
   it('puts back what was taken out', async () => {
@@ -164,6 +191,60 @@ describe('a garden', () => {
     expect(a.pending).toBe(false);
   });
 
+  it('keeps a change made while a month is being read', async () => {
+    const w = world();
+    const a = w.device('a');
+    await a.refresh();
+    a.set('2026-12-01', { mood: 3 });
+    await w.tick(60_000);
+    let once = true;
+    w.server.before = (method) => {
+      if (method !== 'get' || !once) return;
+      once = false;
+      a.set('2026-12-26', { mood: 2 });
+      a.set('2026-12-27', { mood: 1 });
+    };
+    a.set('2026-12-27', { mood: 5 });
+    await w.tick(1000);
+    expect(once).toBe(false);
+    expect(Object.entries(w.kept.get('m:2026-12').value.d).map(([day, [mood]]) => [day, mood])).toEqual([['1', 3], ['26', 2], ['27', 1]]);
+    expect([a.pending, a.get('2026-12-26').mood, a.get('2026-12-27').mood]).toEqual([false, 2, 1]);
+  });
+
+  it('is not misled by a list from before something was saved', async () => {
+    const w = world();
+    const a = w.device('a');
+    await a.refresh();
+    let answer;
+    w.server.after = (method) => method === 'list' && new Promise((go) => (answer = go));
+    const looking = a.refresh();
+    await w.tick();
+    a.set('2026-12-27', { mood: 4 });
+    await w.tick(1000);
+    expect([w.kept.size, a.pending]).toEqual([1, false]);
+    answer();
+    await looking;
+    expect(a.get('2026-12-27')?.mood).toBe(4);
+  });
+
+  it('asks for the first month together with the list', async () => {
+    const w = world();
+    const a = w.device('a');
+    await a.refresh('2026-12');
+    a.set('2026-12-27', { mood: 4 });
+    await w.tick(1000);
+    const b = w.device('b');
+    w.server.calls = [];
+    const looking = b.refresh('2026-12');
+    expect(w.server.calls).toEqual(['b get m:2026-12', 'b list m:']);
+    await looking;
+    expect([w.server.calls.length, b.get('2026-12-27').mood]).toEqual([2, 4]);
+    // That copy may be older than what the list says, so it is read again before it is written over.
+    b.set('2026-12-26', { mood: 1 });
+    await w.tick(1000);
+    expect(w.server.calls.slice(2)).toEqual(['b get m:2026-12', 'b set m:2026-12']);
+  });
+
   it('forgets a month that was deleted in the settings', async () => {
     const w = world();
     const a = w.device('a');
@@ -173,15 +254,26 @@ describe('a garden', () => {
     w.kept.clear();
     await a.refresh();
     expect([a.get('2026-12-27'), a.months]).toEqual([null, []]);
+    // Also when the next tap is the first to hear of it.
+    a.set('2026-12-27', { mood: 4 });
+    await w.tick(60_000);
+    w.kept.clear();
+    a.set('2026-12-26', { mood: 2 });
+    await w.tick(1000);
+    expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['26']);
   });
 
   it('leaves out what it cannot read', async () => {
     const w = world();
-    w.kept.set('m:2026-12', { at: 's0', value: { v: 1, d: { 1: [9, 'x', 1], 2: 'no', 3: [4, 7, 'a'], 40: [3, '', 1], 5: [5, 'ok', 5] } } });
+    w.kept.set('m:2026-12', { at: 's0', value: { v: 1, d: { 1: [9, 'x', 1], 2: 'no', 4: ['great', '', 1], 3: [4, 7, 'a'], 40: [3, '', 1], 5: [5, 'ok', 5] } } });
     const a = w.device('a');
     await a.refresh();
     await a.open(['2026-12']);
     expect(a.daysIn('2026-12')).toEqual([{ day: '2026-12-03', mood: 4, words: '' }, { day: '2026-12-05', mood: 5, words: 'ok' }]);
+    // A mood of a newer version isn't shown, but it isn't lost either.
+    a.set('2026-12-06', { mood: 3 });
+    await w.tick(1000);
+    expect(w.kept.get('m:2026-12').value.d['1']).toEqual([9, 'x', 1]);
   });
 
   it('keeps words short enough, without cutting an emoji in two', () => {

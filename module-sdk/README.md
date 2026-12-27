@@ -619,3 +619,35 @@ And these draw:
 | `chart.js` | The chart, as SVG, with a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
 | `calc.js`, `panel.js` | The calculation block and the side panel |
 | `dom.js`, `ui.js`, `i18n.js`, `texts-*.js` | Making elements, menus and motion, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |
+
+## Example: Mood garden
+
+`examples/mood-garden` is a diary of one tap a day. Say how a day was, and a plant grows for it: mushrooms for a rough one,
+bluebells, daisies, a tulip, and a sunflower for a great one. A month is a garden with a hill for each week, a year is twelve
+small ones, and the more days have a plant, the more animals come. It is day there in the light theme and night in the dark
+one.
+
+It is the example for a module that has nothing to do with notes: one page and one permission, `storage`. It can't read
+notes, and what a person says of their days is in none of them, where sharing a note could show it to others.
+
+A day ends at four in the morning, as in Flashcards. The arrow keys go from day to day, Page Up and Page Down from month to
+month, and a finger can pull the garden aside. The title and the buttons are in the app bar (`bar.set`), so it needs a
+version of Notes that has it.
+
+What is kept with `storage`: a value for each month, `m:2026-12`, with `[mood, words, when]` for each of its days. Of two
+devices that changed the same day, the later change counts, and a month is read again before an old copy of it is written over.
+The plants aren't kept: each follows from its mood and its date, so it looks the same everywhere, and the animals follow from
+the number of days.
+
+| File | What it does |
+| --- | --- |
+| `moods.js` | The five moods, and the plant of each. |
+| `plants.js`, `visitors.js`, `land.js` | The drawings, as SVG made from numbers: a plant from its date (`random.js`), the animals and when they come, the hills of a month for any size. The colours of the land are in `garden.css`, by day and by night |
+| `garden.js` | The garden on the page: a button for each day, growing, swaying, the butterfly, keys and swipes |
+| `store.js` | Reading and saving months: at once on screen, tried again until it is saved, two devices put together |
+| `days.js`, `figures.js` | Days, weeks and months without time zones, and counting them |
+| `month.js`, `day.js`, `year.js` | The month with its cards, the card of a day, and the year |
+| `app.js` | Starts, reads, changes pages and says what is wrong |
+| `words.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+
+A new animal is one more entry in `VISITORS`, a new language one more list in `texts.js`.

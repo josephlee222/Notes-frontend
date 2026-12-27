@@ -1,6 +1,6 @@
 // The Mood garden page: reads the person's days and shows a month (month.js) or a year (year.js) of them.
 import { monthOf, today as dayAt } from './days.js';
-import { el, oncePerFrame, rise } from './dom.js';
+import { el, oncePerFrame, rise, say } from './dom.js';
 import { createMonthPage } from './month.js';
 import { bar, connect, storage } from './notes-sdk.js';
 import { hideSnack } from './snack.js';
@@ -18,14 +18,20 @@ let page = null; // the one on screen
 let failed = null; // why the days couldn't be read
 let again = 0;
 let tries = 0;
+let wanted = []; // the months that were asked for last: read as soon as anything can be
 
 /** What the pages need from here. */
 const go = {
   /** Whether what the server has was seen: before that, an empty garden may only be one that isn't here yet. */
   loaded: false,
-  bar: () => bar.set({ ...page.bar(), back: () => open(month, -1) }),
+  bar() {
+    const has = page.bar();
+    page.node.setAttribute('aria-label', has.title);
+    bar.set({ ...has, back: () => open(month, -1) });
+  },
   /** Read these months, unless they are here. */
   read(names) {
+    wanted = names;
     if (go.loaded) store.open(names).catch(retry);
   },
 };
@@ -40,7 +46,11 @@ function open(next, way) {
   root.replaceChildren(notice, page.node);
   scrollTo(0, 0);
   draw();
-  if (way) rise(page.node);
+  if (!way) return;
+  rise(page.node);
+  // What was pressed is gone; the keys go on from here. (Without the focus, as after a touch, a frame may not take it.)
+  if (document.hasFocus()) page.node.focus({ preventScroll: true });
+  else say(page.bar().title);
 }
 
 function draw() {
@@ -61,9 +71,9 @@ function retry(e) {
 async function load() {
   clearTimeout(again);
   try {
-    await store.refresh();
+    await store.refresh(month.month);
     go.loaded = true;
-    await store.open([...new Set([monthOf(day), month.month])]);
+    await store.open([...new Set([monthOf(day), month.month, ...wanted])]);
     failed = null;
     tries = 0;
     drawSoon();
@@ -105,9 +115,12 @@ connect()
       }
     });
     addEventListener('pagehide', () => store.flush());
-    addEventListener('online', load);
+    addEventListener('online', () => {
+      store.flush();
+      load();
+    });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.repeat && page === year) open(month, -1);
+      if (e.key === 'Escape' && !e.repeat && page !== month) open(month, -1);
     });
     setInterval(newDay, 30_000);
     return load();
@@ -118,10 +131,10 @@ connect()
 function newDay() {
   const now = dayAt(Date.now());
   // (Not under the hands of someone who is writing: it comes when they are done.)
-  if (now === day || month.typing) return;
+  if (now === day || page?.busy) return;
   const before = day;
   day = now;
   if (go.loaded) store.open([monthOf(day)]).catch(retry);
   month.newDay(before);
-  if (page === year) year.draw();
+  if (page !== month) page.draw();
 }

@@ -29,11 +29,14 @@ describe('the texts', () => {
   }
   it('speak the app’s language, or English', () => {
     vi.stubGlobal('document', { documentElement: {} });
+    vi.stubGlobal('navigator', { languages: ['zh-CN', 'en-GB', 'en'] });
     setLanguage('ja');
-    expect([t('Great'), tn(1, '{n} day', '{n} days'), monthName('2026-12'), yearName('2026'), weekdayName(0, 'long')]).toEqual(['最高', '1日', '2026年12月', '2026年', '月曜日']);
+    expect([t('Great'), tn(1, '{n} day', '{n} days'), monthName('2026-12'), yearName('2026'), weekdayName(0, 'long')]).toEqual(['最高', '1日分', '2026年12月', '2026年', '月曜日']);
     setLanguage('de');
     expect([t('Great'), tn(1, '{n} day', '{n} days'), tn(1200, '{n} day', '{n} days'), monthName('2026-12'), dayName('2026-12-27', '2026'), weekdayName(6, 'short')]).toEqual(['Great', '1 day', '1,200 days', 'December 2026', 'Sunday 27 December', 'Sun']);
     expect(dayName('2025-12-27', '2026')).toContain('2025');
+    vi.stubGlobal('navigator', { languages: ['en-US'] });
+    expect(dayName('2026-12-27', '2026')).toBe('Sunday, December 27');
     expect(trouble({ code: 'storage_full' }, 'no')).toContain('no room');
     expect(trouble(new Error('x'), 'no')).toBe('no');
   });

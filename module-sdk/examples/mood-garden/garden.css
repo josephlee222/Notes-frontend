@@ -27,7 +27,7 @@
   --leaf-lit: #6fa256;
   --stem: #497a3b;
   --under: rgba(30, 50, 15, 0.2);
-  --ink: #1d2f10;
+  --ink: #0b1405;
   --soil: #7d5a3e;
   --soil-lit: #9a7352;
 }
@@ -67,8 +67,9 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(var(--sky-top), var(--sky-middle) calc(var(--sky) * 0.45), var(--sky-low) var(--sky));
-  touch-action: pan-y;
+  /* (The green shows beside and under the land while that moves.) */
+  background: linear-gradient(var(--sky-top), var(--sky-middle) calc(var(--sky) * 0.45), var(--sky-low) var(--sky), var(--hill-0) calc(var(--sky) + 8px), var(--hill-5));
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -166,6 +167,10 @@
 }
 
 /* ---- The hills and the days on them ---- */
+.land {
+  position: absolute;
+  inset: 0;
+}
 .week {
   position: absolute;
   left: 0;
@@ -209,7 +214,7 @@
   font: inherit;
   cursor: pointer;
   pointer-events: auto;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .spot:focus-visible {
   outline: 2px solid var(--ink);
@@ -231,7 +236,7 @@
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
 .later .date {
-  opacity: 0.5;
+  opacity: 0.7;
 }
 .is-today .date {
   background: var(--notes-accent);
@@ -283,7 +288,6 @@
   font-weight: 500;
   line-height: 14px;
   text-align: center;
-  opacity: 0.75;
 }
 .plus {
   position: absolute;
@@ -343,16 +347,9 @@
 /* ---- Animals ---- */
 .visitor {
   position: absolute;
-  z-index: 1;
   width: calc(32px * var(--animal, 0.95));
   height: calc(36px * var(--animal, 0.95));
   margin: calc(-30px * var(--animal, 0.95)) 0 0 calc(-16px * var(--animal, 0.95));
-}
-.hill ~ .visitor {
-  z-index: 0;
-}
-.rabbit {
-  z-index: 0;
 }
 .butterfly {
   z-index: 2;

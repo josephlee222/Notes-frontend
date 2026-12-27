@@ -69,5 +69,12 @@ export function oncePerFrame(fn) {
   };
 }
 
+/** Tell a screen reader what happened, where nothing else on the page would. */
+export function say(text) {
+  const line = document.getElementById('say');
+  line.textContent = '';
+  requestAnimationFrame(() => (line.textContent = text)); // (the same words twice are news too)
+}
+
 /** Whether a key press belongs to an input method (Japanese, Chinese, Korean). */
 export const isComposing = (e) => e.isComposing || e.keyCode === 229;

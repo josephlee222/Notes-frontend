@@ -9,10 +9,11 @@ export function tally(days) {
   return out;
 }
 
-/** Monday to Sunday: { days, mean } each; the mean mood, or null without a day. */
+/** Monday to Sunday: { days, mean } each. The mean is a place in MOODS, from 1 on (a mood's id is only its name), or null
+ *  without a day. */
 export function weekdays(days) {
   const all = Array.from({ length: 7 }, () => []);
-  for (const { day, mood } of days) all[weekdayOf(day)].push(mood);
+  for (const { day, mood } of days) all[weekdayOf(day)].push(MOODS.findIndex((m) => m.id === mood) + 1);
   return all.map((moods) => ({ days: moods.length, mean: moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null }));
 }
 
