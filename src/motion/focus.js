@@ -56,7 +56,7 @@ export function focusPage() {
   watch = new MutationObserver((_, me) => {
     if (el.isConnected) return;
     me.disconnect();
-    // (Not when the whole page is gone: followPage knows better where to go from there.)
+    // (Only on this page: when the page itself went, followPage knows where to go, such as to the card of a closed note.)
     if (main.isConnected && document.activeElement === document.body) focusPage();
   });
   watch.observe(main, { childList: true, subtree: true });

@@ -723,6 +723,7 @@ export default function Editor() {
     const k = letterOf(e);
     if (isEscape(e) && !dialog && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
+      if (document.querySelector('#list-pane [data-selecting]')) return; // it ends the selection in the list beside it
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
         ae.blur(); // first Esc leaves the text field, the next one closes the note

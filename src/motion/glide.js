@@ -91,6 +91,21 @@ function play(box, { scroller, padding, seen, above }) {
 const PLACE = ['id', 'pinned', 'reminder_at'];
 const sameCards = (a, b) => a === b || (a.length === b.length && a.every((n, i) => PLACE.every((k) => n[k] === b[i][k])));
 
+// The first card on the screen, and where it is. (first: by its place in the list, else the first one there is.)
+function firstShowing(box, byIndex) {
+  const scroller = scrollerOf(box);
+  const top = topOf(scroller);
+  const showing = partsOf(box).filter((p) => p.r.bottom > top && p.r.top < innerHeight && p.el.dataset.masonryIndex);
+  if (byIndex) showing.sort((a, b) => a.el.dataset.masonryIndex - b.el.dataset.masonryIndex);
+  return showing[0] && scroller.scrollTop ? { first: showing[0] } : null;
+}
+function putBack(box, first) {
+  const now = box.querySelector(`[data-glide="${CSS.escape(first.key)}"]`);
+  if (now) scrollBy(scrollerOf(box), now.getBoundingClientRect().top - first.r.top);
+}
+
+let leaving = null; // while one list takes the place of another: { scope, first } of the one that goes
+
 /** (The cards that fade out are behind the others, but not behind the page.) */
 export const GLIDE_BOX = { position: 'relative', isolation: 'isolate' };
 
@@ -111,19 +126,26 @@ export class Glide extends Component {
     const recolumned = columns !== prev.columns;
     if (!recolumned && !sameCards(prev.items, items)) return look(box.current);
     if (!recolumned && from === prev.from) return null;
-    const scroller = scrollerOf(box.current);
-    const top = topOf(scroller);
-    const showing = partsOf(box.current).filter((p) => p.r.bottom > top && p.r.top < innerHeight && p.el.dataset.masonryIndex);
-    const first = recolumned ? showing.sort((a, b) => a.el.dataset.masonryIndex - b.el.dataset.masonryIndex)[0] : showing[0];
-    return first && scroller.scrollTop ? { scroller, first } : null;
+    return firstShowing(box.current, recolumned);
   }
 
   componentDidUpdate(_prev, _state, was) {
     const box = this.props.box.current;
-    if (was?.first) {
-      const now = box.querySelector(`[data-glide="${CSS.escape(was.first.key)}"]`);
-      if (now) scrollBy(was.scroller, now.getBoundingClientRect().top - was.first.r.top);
-    } else if (was) play(box, was);
+    if (was?.first) putBack(box, was.first);
+    else if (was) play(box, was);
+  }
+
+  // Turning a phone builds the list anew, as the rail comes or goes: the new one starts where this one was.
+  componentWillUnmount() {
+    const { box, scope, paused } = this.props;
+    if (!box.current || paused?.current) return;
+    leaving = { scope, ...firstShowing(box.current, true) };
+    queueMicrotask(() => (leaving = null));
+  }
+
+  componentDidMount() {
+    const was = leaving;
+    if (was?.first && was.scope === this.props.scope) queueMicrotask(() => putBack(this.props.box.current, was.first)); // (the ref comes after this)
   }
 
   render() {
