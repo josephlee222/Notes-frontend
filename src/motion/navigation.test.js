@@ -5,6 +5,8 @@ vi.mock('react', () => ({ useMemo: (fn) => fn() }));
 const nav = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => nav }));
 vi.mock('@mui/material', () => ({ useMediaQuery: () => false }));
+let menus = null; // what waits for the menus to be gone, while there are some
+vi.mock('../backstack', () => ({ afterModals: (fn) => (menus ? menus.push(fn) : fn()) }));
 vi.mock('../components/pane', () => ({ usePane: () => null }));
 vi.mock('../searchState', () => ({ placeOf: (s) => s }));
 vi.mock('../trail', () => ({ stepsBackTo: () => 0 }));
@@ -39,4 +41,14 @@ it('does not close a note that was left while its text was being stored', () => 
   at('/', 'four');
   useMotionNav().closeNote('a');
   expect(nav).not.toHaveBeenCalled();
+});
+
+it('closes a note once the menu it was archived from is gone: going back would close that one only', () => {
+  at('/note/a', 'five');
+  menus = [];
+  useMotionNav().closeNote('a');
+  expect(nav).not.toHaveBeenCalled();
+  menus.forEach((fn) => fn());
+  menus = null;
+  expect(nav.mock.calls).toEqual([[-1]]);
 });

@@ -805,6 +805,7 @@ export default function Editor() {
   }, [flash]);
 
   const doDelete = async () => {
+    setConfirmDelete(false); // (first: a note is left once no window is open)
     doc.discard();
     await deleteNote(id);
     toast(t('Moved to trash'), { label: t('Undo'), onClick: () => restoreNote(id) });

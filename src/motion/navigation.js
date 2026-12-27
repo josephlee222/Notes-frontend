@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '@mui/material';
+import { afterModals } from '../backstack';
 import { usePane } from '../components/pane';
 import { placeOf } from '../searchState';
 import { stepsBackTo } from '../trail';
@@ -44,7 +45,8 @@ export function useMotionNav() {
         else if (wide) navTransition('pane-open', go);
         else navTransition('open', go, { note: id, from });
       },
-      closeNote(id, search = '') {
+      // (With a menu or window still on its way out, going back would only be taken for closing that one.)
+      closeNote: (id, search = '') => afterModals(() => {
         // (It may have been left already, while its text was being stored.)
         if (!location.pathname.includes(encodeURIComponent(id)) || !leaves()) return;
         if (!pane) {
@@ -55,7 +57,7 @@ export function useMotionNav() {
         // doesn't grow. A note that was opened from elsewhere gives its place to the list.
         const steps = stepsBackTo((e) => e.path === '/' && placeOf(e.search) === placeOf(search), (e) => e.path.startsWith('/note/'));
         navTransition('pane-close', () => (steps ? nav(-steps) : nav(`/${search}`, { replace: true })));
-      },
+      }),
       go(to, kind = 'fade', options) {
         navTransition(kind, () => nav(to, options));
       },
