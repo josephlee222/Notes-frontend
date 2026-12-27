@@ -182,8 +182,6 @@ export const Api = {
   addCollaborator: (id, username, permission) =>
     api(`/api/notes/${encodeURIComponent(id)}/collaborators`, { method: 'POST', body: { username, permission } }),
   removeCollaborator: (id, userId) => api(`/api/notes/${encodeURIComponent(id)}/collaborators/${userId}`, { method: 'DELETE' }),
-  leavePresence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'DELETE' }),
-  presence: (id) => api(`/api/notes/${encodeURIComponent(id)}/presence`, { method: 'POST', retry: true }),
   getNote: (id) => api(`/api/notes/${encodeURIComponent(id)}`),
   stats: () => api('/api/admin/stats'),
   activity: (limit = 10, offset = 0) => api(`/api/admin/activity?limit=${limit}&offset=${offset}`),
@@ -191,7 +189,6 @@ export const Api = {
     api(`/api/marketplace?${new URLSearchParams({ q, category, sort, page: String(page), per_page: '30' })}`),
   myListings: () => api('/api/marketplace/mine'),
   publish: (body) => api('/api/marketplace', { method: 'POST', body }),
-  updateListing: (id, body) => api(`/api/marketplace/${id}`, { method: 'PUT', body }),
   unpublish: (id) => api(`/api/marketplace/${id}`, { method: 'DELETE' }),
   install: (id) => api(`/api/marketplace/${id}/install`, { method: 'POST' }),
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),

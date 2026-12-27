@@ -45,9 +45,6 @@ function forget() {
   version++;
 }
 
-/** Goes up whenever any note on this device changes. */
-export const notesVersion = () => version;
-
 /** A value computed from all notes, recomputed only after a change. */
 const derivedCache = new Map();
 export async function derived(key, compute) {
