@@ -117,9 +117,10 @@ export default function Admin({ embedded = false }) {
                     </Avatar>
                   </ListItemAvatar>
                   <ListItemText
+                    sx={{ overflowWrap: 'anywhere' }}
                     primary={
                       <Stack sx={{ alignItems: 'center', flexWrap: 'wrap' }} direction="row" spacing={1}>
-                        <span>{u.display_name || u.username}</span>
+                        <Box component="span" sx={{ minWidth: 0 }}>{u.display_name || u.username}</Box>
                         {u.is_admin && <Chip size="small" label={t('Admin')} color="primary" />}
                         {u.is_active === false && <Chip size="small" label={t('Disabled')} />}
                         {u.id === user.id && <Chip size="small" variant="outlined" label={t('You')} />}

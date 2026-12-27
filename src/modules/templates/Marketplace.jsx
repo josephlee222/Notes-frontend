@@ -148,7 +148,7 @@ export default function Marketplace({ embedded = false }) {
           {(items || []).map((tpl) => (
             <Card key={tpl.id} sx={tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
               <CardActionArea onClick={() => setOpen(tpl)} sx={{ height: '100%', display: 'flex' }}>
-                <CardContent sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column' }}>
+                <CardContent sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', overflowWrap: 'anywhere' }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                     {tpl.title}
                   </Typography>
@@ -218,7 +218,7 @@ export default function Marketplace({ embedded = false }) {
         dividers
       >
         {open?.description && (
-          <Typography color="textSecondary" sx={{ mb: 2 }}>
+          <Typography color="textSecondary" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
             {open.description}
           </Typography>
         )}
