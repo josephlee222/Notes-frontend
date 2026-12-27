@@ -1,11 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppBar, Box, ButtonBase, CircularProgress, Dialog, IconButton, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Box, ButtonBase, CircularProgress, IconButton, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
+import FullScreenDialog from '../FullScreenDialog';
+import { usePhone } from '../usePhone';
 import PdfPage from './PdfPage';
+import PdfPassword from './PdfPassword';
 import drawQueue from './drawQueue';
 import { pageRatios, usePdf } from './pdfDoc';
 import usePinchZoom from './usePinchZoom';
@@ -18,24 +20,41 @@ const GAP = 16; // px between pages at 100%; scales with the zoom so the layout 
 const NEAR = 600; // px above and below the screen in which pages are drawn before they come into view
 const PIXELS = 24e6; // for all of the drawn pages together: about 100 MB
 
-// Full-screen (phones) or large dialog PDF viewer: pages fit the width at 100%; zoom with
+// Full-screen (phones, also held sideways) or large dialog PDF viewer: pages fit the width at 100%; zoom with
 // the buttons, two-finger pinch, double tap, or Ctrl + wheel / trackpad pinch.
 export default function PdfViewer({ open, onClose, url, name }) {
-  const phone = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
+  const low = useMediaQuery('(max-height: 480px)');
+  const page = phone || low;
+  const [at, setAt] = useState(null); // { page, total }
   return (
-    <Dialog
+    <FullScreenDialog
       open={open}
       onClose={onClose}
-      // The dialog is portalled, but React still bubbles its events to the note around the
-      // attachment, where a tap means "start editing here" and would unmount the viewer.
-      onClick={(e) => e.stopPropagation()}
-      fullScreen={phone}
-      fullWidth
+      page={page}
+      bar
+      bare
+      title={name}
+      subtitle={at && <span aria-live="polite">{t('Page {page} of {total}', { page: num(at.page), total: num(at.total) })}</span>}
+      tools={
+        <>
+          <Tooltip title={t('Open in browser')}>
+            <IconButton color="inherit" component="a" href={url} target="_blank" rel="noopener" aria-label={t('Open in browser')}>
+              <OpenInNewRounded />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t('Download')}>
+            <IconButton color="inherit" edge="end" component="a" href={`${url}?download=1`} aria-label={t('Download')}>
+              <FileDownloadOutlined />
+            </IconButton>
+          </Tooltip>
+        </>
+      }
       maxWidth="lg"
-      slotProps={{ paper: { sx: { height: phone ? '100%' : '90vh', overflow: 'hidden', bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4') } } }}
+      paperSx={{ overflow: 'hidden', bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4'), ...(page ? { '--below': 'env(safe-area-inset-bottom)' } : { height: '90vh' }) }}
     >
-      <Viewer key={url} url={url} name={name} onClose={onClose} />
-    </Dialog>
+      <Viewer key={url} url={url} name={name} onPage={setAt} />
+    </FullScreenDialog>
   );
 }
 
@@ -74,14 +93,15 @@ const Pages = memo(function Pages({ pdf, ratios, width, gap, height, scroller, i
   );
 });
 
-function Viewer({ url, name, onClose }) {
-  const { pdf, error } = usePdf(url);
+function Viewer({ url, name, onPage }) {
+  const { pdf, error, ask } = usePdf(url);
   const [ratios, setRatios] = useState(null);
   const [failed, setFailed] = useState(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
   const inView = useRef(1); // the same, for the drawing
+  const place = useRef(null); // what is at a third of the screen: the page { i }, and how far down it
   const box = useRef(null);
   const inner = useRef(null);
   const err = error || failed;
@@ -107,7 +127,7 @@ function Viewer({ url, name, onClose }) {
   // Fit width: the scroll area's width less its padding, at most a comfortable reading width.
   useEffect(() => {
     const el = box.current;
-    const ro = new ResizeObserver(() => setSize({ width: Math.min(el.clientWidth - 32, 900), height: el.clientHeight }));
+    const ro = new ResizeObserver(([{ contentRect }]) => setSize({ width: Math.min(contentRect.width, 900), height: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -118,6 +138,11 @@ function Viewer({ url, name, onClose }) {
     const next = dir > 0 ? STEPS.find((z) => z > zoom + 0.01) : [...STEPS].reverse().find((z) => z < zoom - 0.01);
     if (next) zoomTo(next);
   };
+
+  const total = pdf?.numPages;
+  useEffect(() => {
+    onPage(total ? { page, total } : null);
+  }, [onPage, page, total]);
 
   // Which page is in view, for the "Page 3 of 12" line: the last one that starts above a third of the screen.
   const onScroll = () => {
@@ -131,40 +156,24 @@ function Viewer({ url, name, onClose }) {
       if (pages[mid].getBoundingClientRect().top <= line) lo = mid;
       else hi = mid - 1;
     }
+    // (Not while the phone is being turned: this can be heard after the height has changed, and before the pages have.)
+    if (el.clientHeight === size.height) {
+      const r = pages[lo].getBoundingClientRect();
+      place.current = { i: lo, down: (line - r.top) / r.height };
+    }
     inView.current = lo + 1;
     setPage(lo + 1);
   };
+  // It stays there when the pages get another width: the phone was turned, or the window made smaller.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const r = place.current && inner.current?.firstChild.children[place.current.i].getBoundingClientRect();
+    if (r) el.scrollTop += r.top + place.current.down * r.height - (el.getBoundingClientRect().top + el.clientHeight / 3);
+  }, [size]);
 
   const pageWidth = size.width * zoom;
   return (
     <>
-      <AppBar position="static" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper', zIndex: 1 }}>
-        <Toolbar>
-          <IconButton edge="start" aria-label={t('Close')} onClick={onClose}>
-            <CloseRounded />
-          </IconButton>
-          <Box sx={{ ml: 1, flex: 1, minWidth: 0 }}>
-            <Typography noWrap sx={{ fontWeight: 600 }}>
-              {name}
-            </Typography>
-            {pdf && (
-              <Typography variant="caption" color="textSecondary" aria-live="polite">
-                {t('Page {page} of {total}', { page: num(page), total: num(pdf.numPages) })}
-              </Typography>
-            )}
-          </Box>
-          <Tooltip title={t('Open in browser')}>
-            <IconButton component="a" href={url} target="_blank" rel="noopener" aria-label={t('Open in browser')}>
-              <OpenInNewRounded />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={t('Download')}>
-            <IconButton edge="end" component="a" href={`${url}?download=1`} aria-label={t('Download')}>
-              <FileDownloadOutlined />
-            </IconButton>
-          </Tooltip>
-        </Toolbar>
-      </AppBar>
       <Box
         ref={scroller}
         role="region"
@@ -174,7 +183,9 @@ function Viewer({ url, name, onClose }) {
         sx={{
           flex: 1,
           overflow: 'auto',
-          p: 2,
+          py: 2,
+          pl: 'max(16px, var(--edge-l))',
+          pr: 'max(16px, var(--edge-r))',
           // We handle pinch ourselves; the browser keeps one-finger scrolling and its momentum.
           touchAction: 'pan-x pan-y',
           overscrollBehavior: 'contain',
@@ -183,7 +194,9 @@ function Viewer({ url, name, onClose }) {
           '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
         }}
       >
-        {err ? (
+        {ask ? (
+          <PdfPassword ask={ask} />
+        ) : err ? (
           <Typography color="textSecondary" sx={{ mt: 4, textAlign: 'center' }}>
             {navigator.onLine ? t("Couldn't open this PDF.") : t("Couldn't open this PDF while offline.")}
           </Typography>
@@ -198,7 +211,7 @@ function Viewer({ url, name, onClose }) {
             <Box ref={inner} sx={{ mx: 'auto' }} style={{ width: pageWidth }}>
               <Pages pdf={pdf} ratios={ratios} width={pageWidth} gap={GAP * zoom} height={size.height} scroller={box} inView={inView} />
             </Box>
-            <Box sx={{ height: 72 }} />
+            <Box sx={{ height: 'calc(72px + var(--below, 0px))' }} />
           </>
         )}
       </Box>
@@ -207,7 +220,7 @@ function Viewer({ url, name, onClose }) {
           role="group"
           aria-label={t('Zoom')}
           onMouseDown={(e) => e.preventDefault()} // the pages keep the focus, and with it Page Down and the arrows
-          sx={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, py: 0.25, borderRadius: 99, bgcolor: 'background.paper', boxShadow: 4 }}
+          sx={{ position: 'absolute', bottom: 'calc(16px + var(--below, 0px))', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, py: 0.25, borderRadius: 99, bgcolor: 'background.paper', boxShadow: 4 }}
         >
           <Tooltip title={t('Zoom out')}>
             <span>
@@ -216,7 +229,7 @@ function Viewer({ url, name, onClose }) {
               </IconButton>
             </span>
           </Tooltip>
-          <ButtonBase onClick={() => zoomTo(1)} aria-label={t('Reset zoom')} sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <ButtonBase onClick={() => zoomTo(1)} aria-label={`${Math.round(zoom * 100)}% · ${t('Reset zoom')}`} sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(zoom * 100)}%
           </ButtonBase>
           <Tooltip title={t('Zoom in')}>

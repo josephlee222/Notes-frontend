@@ -1,23 +1,24 @@
 import { useCallback, useRef, useState } from 'react';
-import { AppBar, Box, Button, ButtonBase, Dialog, IconButton, Slider, Stack, Toolbar, Tooltip, Typography } from '@mui/material';
-import Close from '@mui/icons-material/Close';
+import { Box, Button, IconButton, Slider, Stack, Tooltip } from '@mui/material';
 import Undo from '@mui/icons-material/Undo';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
 import AutoFixNormal from '@mui/icons-material/AutoFixNormal';
 import { msg, t } from '../i18n';
 import { COLOR_NAMES } from '../labels';
 import Ask from './Ask';
+import ColorDots from './ColorDots';
+import FullScreenDialog from './FullScreenDialog';
 import { fit, paint, paintAll, toPng, visible } from './drawing';
 import { useUnsavedWork } from './useUnsavedWork';
 
 const PENS = [
-  ['#212121', msg('Black')],
-  ['#ffb300', msg('Yellow')],
-  ['#e53935', COLOR_NAMES.red],
-  ['#1e88e5', COLOR_NAMES.blue],
-  ['#43a047', COLOR_NAMES.green],
-  ['#8e24aa', COLOR_NAMES.purple],
-];
+  { id: '#212121', name: msg('Black') },
+  { id: '#ffb300', name: msg('Yellow') },
+  { id: '#e53935', name: COLOR_NAMES.red },
+  { id: '#1e88e5', name: COLOR_NAMES.blue },
+  { id: '#43a047', name: COLOR_NAMES.green },
+  { id: '#8e24aa', name: COLOR_NAMES.purple },
+].map((pen) => ({ ...pen, css: pen.id }));
 const density = () => window.devicePixelRatio || 1;
 
 /** A sheet to draw on. onSave(file) gets the drawing as a picture. */
@@ -32,7 +33,7 @@ export default function DrawingDialog({ open, onClose, onSave }) {
   const view = useRef({ width: 1, height: 1, scale: 1 });
   const frame = useRef(0);
   const saving = useRef(false);
-  const [color, setColor] = useState(PENS[0][0]);
+  const [color, setColor] = useState(PENS[0].id);
   const [size, setSize] = useState(4);
   const [eraser, setEraser] = useState(false);
   const [done, setDone] = useState({ steps: 0, strokes: 0 }); // what can be undone, and what is on the paper
@@ -160,45 +161,21 @@ export default function DrawingDialog({ open, onClose, onSave }) {
     },
   });
 
-  const pen = (c, name) => {
-    const on = !eraser && color === c;
-    return (
-      <Tooltip key={c} title={t(name)}>
-        <ButtonBase
-          aria-label={t(name)}
-          aria-pressed={on}
-          onClick={() => {
-            setColor(c);
-            setEraser(false);
-          }}
-          sx={{ width: 40, height: 40, borderRadius: '50%', '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}
-        >
-          <Box component="span" className="own-colour" sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: c, border: '1px solid', borderColor: 'action.disabled', outline: on ? '3px solid' : 'none', outlineColor: (theme) => theme.palette.primary.main, outlineOffset: 2 }} />
-        </ButtonBase>
-      </Tooltip>
-    );
+  const pick = (c) => {
+    setColor(c);
+    setEraser(false);
   };
 
   return (
     <>
-      <Dialog
+      <FullScreenDialog
+        page
+        bare
         open={open}
         onClose={leave}
-        fullScreen
-        onKeyDown={(e) => {
-          if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || !done.steps || current.current) return;
-          e.preventDefault();
-          undo();
-        }}
-      >
-        <AppBar position="static">
-          <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={leave} aria-label={t('Close drawing')}>
-              <Close />
-            </IconButton>
-            <Typography variant="h6" noWrap sx={{ flex: 1, ml: 1 }}>
-              {t('Drawing')}
-            </Typography>
+        title={t('Drawing')}
+        tools={
+          <>
             <Tooltip title={t('Undo')}>
               <span>
                 <IconButton color="inherit" aria-label={t('Undo')} disabled={!done.steps} onClick={undo}>
@@ -213,18 +190,20 @@ export default function DrawingDialog({ open, onClose, onSave }) {
                 </IconButton>
               </span>
             </Tooltip>
-            <Button variant="contained" onClick={save} disabled={!done.strokes} sx={{ ml: 1 }}>
-              {t('Add')}
-            </Button>
-          </Toolbar>
-        </AppBar>
+          </>
+        }
+        action={{ label: t('Add'), onClick: save, disabled: !done.strokes }}
+        onKeyDown={(e) => {
+          if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || !done.steps || current.current) return;
+          e.preventDefault();
+          undo();
+        }}
+      >
         <Box ref={observe} sx={{ flex: 1, minHeight: 0, position: 'relative', touchAction: 'none', bgcolor: '#fff', overflow: 'hidden' }}>
           <canvas ref={canvas} role="img" aria-label={t('Drawing')} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ display: 'block', touchAction: 'none', cursor: 'crosshair' }} />
         </Box>
-        <Stack direction="row" sx={{ alignItems: 'center', px: 1.5, py: 1, pb: 'calc(8px + env(safe-area-inset-bottom))', borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', columnGap: 0.5 }}>
-          <Box role="group" aria-label={t('Pen colour')} sx={{ display: 'flex', gap: 0.5 }}>
-            {PENS.map(([c, name]) => pen(c, name))}
-          </Box>
+        <Stack direction="row" sx={{ alignItems: 'center', pt: 1, pb: 'calc(8px + env(safe-area-inset-bottom))', pl: 'calc(12px + var(--edge-l))', pr: 'calc(12px + var(--edge-r))', borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', columnGap: 0.5 }}>
+          <ColorDots label={t('Pen colour')} colors={PENS} value={eraser ? null : color} onPick={pick} />
           <Tooltip title={t('Eraser')}>
             <IconButton aria-label={t('Eraser')} aria-pressed={eraser} onClick={() => setEraser(!eraser)} color={eraser ? 'primary' : 'default'}>
               <AutoFixNormal />
@@ -232,7 +211,7 @@ export default function DrawingDialog({ open, onClose, onSave }) {
           </Tooltip>
           <Slider value={size} min={1} max={20} onChange={(_, v) => setSize(v)} aria-label={t('Pen size')} sx={{ flex: 1, minWidth: 100, maxWidth: 360, mx: 1.5 }} />
         </Stack>
-      </Dialog>
+      </FullScreenDialog>
       <Ask open={open && asking} title={t('Discard this drawing?')} text={t("It isn't in the note yet.")} onClose={() => setAsking(false)}>
         <Button color="inherit" onClick={finish}>
           {t('Discard')}

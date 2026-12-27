@@ -41,6 +41,7 @@ import { t } from '../i18n';
 import { initial } from '../people';
 import { InputAdornment, Skeleton } from '@mui/material';
 import { useLoad } from '../useReset';
+import { atEnd } from '../components/edges';
 
 const emptyForm = { username: '', display_name: '', password: '', is_admin: false, quota_mb: '100' };
 const toBytes = (mb) => (String(mb).trim() === '' ? null : Math.round(Number(mb) * 1024 * 1024));
@@ -172,7 +173,7 @@ export default function Admin({ embedded = false }) {
         )}
       </Box>
 
-      <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
+      <Menu {...atEnd} anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
         {m && [
           <MenuItem
             key="admin"
@@ -239,7 +240,7 @@ export default function Admin({ embedded = false }) {
           setFormError('');
           setCreateOpen(true);
         }}
-        sx={{ position: 'fixed', right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }}
+        sx={{ position: 'fixed', right: 'calc(20px + var(--edge-r))', bottom: 'calc(20px + env(safe-area-inset-bottom))' }}
       >
         <PersonAddAlt1 sx={{ mr: 1 }} /> {t('New user')}
       </Fab>

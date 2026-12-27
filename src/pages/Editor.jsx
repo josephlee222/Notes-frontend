@@ -44,7 +44,7 @@ import { changeNote, noteNow } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
 import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote } from '../notes';
-import { MountOnOpen, noteVtProps, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
+import { MountOnOpen, noteVtProps, SPLIT_QUERY, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import HubOutlined from '@mui/icons-material/HubOutlined';
@@ -97,7 +97,6 @@ import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
 import UploadProgress from '../uploads/UploadProgress';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
-import InsertSheet from '../components/InsertSheet';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
@@ -118,12 +117,16 @@ import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
 import { lazyPart } from '../lazyPart';
 import ErrorBoundary, { DialogBoundary, Trouble } from '../components/ErrorBoundary';
+import { atEnd } from '../components/edges';
 
 // The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
 const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
 // Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
 const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
+// The + button's menu, fetched ahead so that it opens at once.
+const InsertSheet = lazyDialog(() => import('../components/InsertSheet'));
+InsertSheet.preload().catch(() => {});
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
 // chosen in Settings it starts loading as soon as this page does. (Once it is there it is drawn at once: a checklist can go
@@ -294,7 +297,7 @@ export default function Editor() {
   const others = useNotes();
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
-  const sideComments = useMediaQuery('(min-width:840px)');
+  const sideComments = useMediaQuery(SPLIT_QUERY);
   const besides = sideComments && dialog === 'module' ? modulePanel : null;
   useEffect(() => {
     besideNote.panel = besides;
@@ -332,7 +335,7 @@ export default function Editor() {
   const wideBar = useMediaQuery(pane ? '(min-width:1360px)' : '(min-width:900px)');
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
-  const [insertOpen, setInsertOpen] = useState(false);
+  const [inserting, setInserting] = useState(null); // { open, el, from }: see InsertSheet
   // Focus the checklist when it appears because of the Checklist button (not when a note opens): true, or where in the
   // text ({ start, end }).
   const [clFocus, setClFocus] = useState(false);
@@ -860,7 +863,7 @@ export default function Editor() {
   const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
   // The windows for recordings and drawings are fetched while the insert sheet is open, so they come up at once.
-  if (insertOpen && contentOn.media) loadMakeFile().catch(() => {});
+  if (inserting?.open && contentOn.media) loadMakeFile().catch(() => {});
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -948,9 +951,10 @@ export default function Editor() {
       {t('Edit Markdown source')}
     </Button>
   );
+  const stopInserting = () => setInserting((i) => i && { ...i, open: false });
   const closeDialogs = () => {
     setDialog(null);
-    setInsertOpen(false);
+    stopInserting();
     setTableEdit(null);
     setLinkEdit(null);
     setModuleAction(null);
@@ -971,11 +975,11 @@ export default function Editor() {
       : []),
     { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
     { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink },
-    { id: 'note-link', label: t('Link to note'), icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
+    { id: 'note-link', label: t('Link to note'), keys: `${MOD}+Shift+K`, icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
     { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), ...notInTable },
     { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), ...notInTable },
-    { id: 'strike', label: t('Strikethrough'), icon: <StrikethroughS />, run: strike },
-    { id: 'code', label: t('Code'), icon: <Code />, run: code },
+    { id: 'strike', label: t('Strikethrough'), keys: rich && `${MOD}+Shift+S`, icon: <StrikethroughS />, run: strike },
+    { id: 'code', label: t('Code'), keys: 'Ctrl+`', icon: <Code />, run: code },
     ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock'), ...notInTable }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
@@ -1096,7 +1100,8 @@ export default function Editor() {
               onTextMode={leaveChecklist}
               history={steps || history}
               onHistory={takeBack}
-              onInsert={() => setInsertOpen(true)}
+              inserting={!!inserting?.open}
+              onInsert={(e) => setInserting({ open: true, el: e.currentTarget, from: document.activeElement })}
               suggest={suggest}
               suggestions={suggestions}
               onPick={pickSuggestion}
@@ -1105,7 +1110,7 @@ export default function Editor() {
           )
         }
       >
-        <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+        <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
           {/* Grouped: organise, share, custom modules, history and lock, archive and trash. */}
           {[
             [
@@ -1362,7 +1367,7 @@ export default function Editor() {
       </Page>
 
       <DialogBoundary onClose={closeDialogs}>
-      <InsertSheet open={insertOpen} onClose={() => setInsertOpen(false)} items={insertItems} />
+      <InsertSheet open={!!inserting?.open} onClose={stopInserting} at={inserting} items={insertItems} />
       <LinkDialog
         open={!!linkEdit}
         initial={linkEdit}

@@ -123,7 +123,7 @@ function Shell({ back, title, children, wide }) {
         </Toolbar>
       </AppBar>
       <Box id={wide ? 'pub-scroll' : undefined} sx={wide ? { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' } : { display: 'contents' }}>
-      <Box component="main" sx={{ maxWidth: wide ? 1160 : 820, mx: 'auto', px: { xs: 2, sm: 3 }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
+      <Box component="main" sx={{ maxWidth: wide ? 1160 : 820, mx: 'auto', pl: { xs: 2, sm: 'calc(24px + var(--edge-l))' }, pr: { xs: 2, sm: 'calc(24px + var(--edge-r))' }, py: 3, pb: 'calc(32px + env(safe-area-inset-bottom))' }}>
         {children}
       </Box>
       <Box component="footer" sx={{ textAlign: 'center', pb: 'calc(24px + env(safe-area-inset-bottom))', typography: 'caption', color: 'text.secondary' }}>

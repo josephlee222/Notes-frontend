@@ -4,8 +4,10 @@ import { useMediaQuery } from '@mui/material';
 import { usePane } from '../components/pane';
 import { navTransition } from './transitions';
 
-// From this width the list and the editor sit side by side (Material 3 expanded window class).
-export const SPLIT_QUERY = '(min-width:840px)';
+// From this width the list and the editor sit side by side (Material 3 expanded window class), but not on a phone held
+// sideways: next to its camera that leaves the note less room than upright. (The screen's own height is asked for, as
+// a keyboard makes the window low too.)
+export const SPLIT_QUERY = '(min-width:840px) and (min-device-width:500px) and (min-device-height:500px)';
 
 /**
  * Navigation with the right motion for where you are, so pages don't pick transition kinds themselves.

@@ -57,3 +57,39 @@ test('nobody waits any more before pdf.js itself is there: nothing is downloaded
   await expect(a.doc).rejects.toThrow();
   expect(tasks).toHaveLength(0);
 });
+
+test('a file with a password asks everyone who shows it, again after a wrong one, and is open for all once it is right', async () => {
+  let unlock;
+  const tried = [];
+  const locked = async () => ({
+    getDocument: ({ url }) => {
+      tasks.push({ destroy: vi.fn(), promise: new Promise((r) => (unlock = () => r({ url }))) });
+      return tasks.at(-1);
+    },
+  });
+  const card = takePdf('/locked.pdf', locked);
+  const asked = [];
+  card.onPassword((ask) => asked.push(ask.wrong));
+  await vi.advanceTimersByTimeAsync(0);
+  const give = (password) => {
+    tried.push(password);
+    if (password === 'kitten42') unlock();
+    else tasks[0].onPassword(give, 2);
+  };
+  tasks[0].onPassword(give, 1);
+  const viewer = takePdf('/locked.pdf', locked);
+  let ask;
+  const forget = viewer.onPassword((a) => (ask = a)); // it comes later, and hears of it at once
+  expect(ask.wrong).toBe(false);
+  ask.give('nope');
+  expect(ask.wrong).toBe(true);
+  expect(asked).toEqual([false, true]);
+  forget();
+  ask.give('kitten42');
+  expect(await viewer.doc).toBe(await card.doc);
+  expect(tried).toEqual(['nope', 'kitten42']);
+  await vi.advanceTimersByTimeAsync(0);
+  const later = vi.fn();
+  takePdf('/locked.pdf', locked).onPassword(later);
+  expect(later).not.toHaveBeenCalled(); // it is open by now
+});

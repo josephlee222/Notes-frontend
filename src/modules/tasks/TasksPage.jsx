@@ -48,6 +48,7 @@ import Page from '../../components/Page';
 import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
+import { atEnd } from '../../components/edges';
 
 // The day keys group() compares against, worked out once per render rather than once per task.
 const groupDays = () => ({ today: todayKey(), tomorrow: dayOffset(1), week: dayOffset(7) });
@@ -148,7 +149,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           <MoreVert />
         </IconButton>
       )}
-      <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+      <Menu {...atEnd} anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
         <MenuItem
           onClick={() => {
             flushSync(() => setMenu(null)); // (closing gives the focus back to the button, which would end the picking)
@@ -315,7 +316,7 @@ export default function Tasks() {
         </TopBar>
       }
     >
-      <Menu anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
+      <Menu {...atEnd} anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
           {t('Leave out notes with these labels, such as shopping or packing lists.')}
         </Typography>

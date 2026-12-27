@@ -32,7 +32,7 @@ export default function SharedNote() {
           </Button>
         </Toolbar>
       </AppBar>
-      <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
+      <Box sx={{ maxWidth: 860, mx: 'auto', py: 3, pl: 'calc(20px + var(--edge-l))', pr: 'calc(20px + var(--edge-r))' }}>
         {!note && !error && <CircularProgress />}
         {error && <Typography>{error}</Typography>}
         {note && (

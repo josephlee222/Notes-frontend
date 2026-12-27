@@ -147,7 +147,7 @@ export default function Templates() {
           const n = await createNote({ is_template: true });
           motionNav.openNote(n, { from, state: { isNew: true } });
         }}
-        sx={{ position: 'fixed', right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))', width: 64, height: 64 }}
+        sx={{ position: 'fixed', right: 'calc(20px + var(--edge-r))', bottom: 'calc(20px + env(safe-area-inset-bottom))', width: 64, height: 64 }}
       >
         <Add fontSize="large" />
       </Fab>

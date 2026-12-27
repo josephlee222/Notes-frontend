@@ -18,10 +18,10 @@ import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
 import { getToken } from './api';
 import { AuthProvider, useAuth } from './AuthContext';
-import { loadMakeFile, ShellContext } from './components/shell';
+import { loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
 import NotesList from './pages/NotesList';
-import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH } from './components/NavRail';
+import NavRail, { DOCK_QUERY, PANEL_WIDTH } from './components/NavRail';
 import { useLabelsPanel } from './components/labelsPanel';
 import NotFound from './pages/NotFound';
 import NewNote from './pages/NewNote';
@@ -64,6 +64,7 @@ if (!getToken()) Login.preload().catch(() => {});
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
 const MakeFile = lazyDialog(loadMakeFile);
+const PdfViewer = lazyDialog(loadPdfViewer);
 import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
@@ -79,6 +80,7 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import Toast from './components/Toast';
+import { besideRail } from './components/edges';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
@@ -158,7 +160,7 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
       ref.current?.animate([{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'none' }], { duration: DUR.medium1, easing: EASE.emphasizedDecelerate });
     }
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
-  const width = split ? { width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', position: 'relative' } : { flex: 1, minWidth: 0 };
+  const width = split ? { width: { xs: 360, lg: 420 }, flexShrink: 0, borderRight: 1, borderColor: 'divider', position: 'relative', '--edge-r': '0px' } : { flex: 1, minWidth: 0 };
   return (
     <Box
       ref={ref}
@@ -189,7 +191,7 @@ function Shell({ themePref, setThemePref }) {
   // The docked Labels panel (computers) takes its width from the page, beside the rail.
   const dock = useMediaQuery(DOCK_QUERY);
   const labelsDocked = useLabelsPanel();
-  const leftEdge = rail ? RAIL_WIDTH + (dock && labelsDocked ? PANEL_WIDTH : 0) : 0;
+  const leftEdge = rail && (dock && labelsDocked ? { ml: `calc(var(--rail-w) + ${PANEL_WIDTH}px)`, '--edge-l': '0px' } : { ml: 'var(--rail-w)', '--edge-l': '0px' });
   // With no note open, the list fills the screen as a grid; opening a note brings in the editor beside a narrower list.
   const split = !!user && wide && loc.pathname.startsWith('/note/');
   // The notes list stays mounted (see ListLayer): shown on its own page and beside an open note.
@@ -238,9 +240,11 @@ function Shell({ themePref, setThemePref }) {
   const [confirmLogout, setConfirmLogout] = useState(null); // { notes, files } that aren't on the server
   const [showFiles, setShowFiles] = useState(false);
   const [making, setMaking] = useState(null); // { kind, noteId, on }: a recording or drawing for a note (MakeFile.jsx)
+  const [pdf, setPdf] = useState({ open: false }); // { url, name, open }: the PDF that is being read
   const [path, setPath] = useState(loc.pathname);
   if (path !== loc.pathname) {
     setPath(loc.pathname);
+    setPdf({ ...pdf, open: false });
     if (making?.on && path === `/note/${making.noteId}`) setMaking({ ...making, on: false }); // its note was left
   }
   const {
@@ -395,6 +399,7 @@ function Shell({ themePref, setThemePref }) {
       openDrawer: () => setDrawer(true),
       toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
       makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
+      openPdf: (url, name) => setPdf({ url, name, open: true }),
       rail,
       logout: () => logoutRef.current(),
     }),
@@ -418,7 +423,7 @@ function Shell({ themePref, setThemePref }) {
         <>
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
-          <Box id="app-main" sx={{ ml: `${leftEdge}px` }}>
+          <Box id="app-main" sx={leftEdge || undefined}>
             <PaneContext.Provider value={split}>
               {/* With the rail, the list (or the list and the editor side by side) fills the window height and
                   each page scrolls in its own body (see Page.jsx); on phones the window scrolls. */}
@@ -501,12 +506,14 @@ function Shell({ themePref, setThemePref }) {
           <NavMenu open={drawer} onClose={() => setDrawer(false)} rail={rail} />
         </>
       )}
+      <PdfViewer {...pdf} onClose={() => setPdf((p) => ({ ...p, open: false }))} />
       {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
           already stays where it is.) */}
       <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}
+        sx={besideRail(rail)}
         action={
           <Button
             color="primary"

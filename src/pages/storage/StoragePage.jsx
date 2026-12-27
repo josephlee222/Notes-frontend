@@ -27,6 +27,7 @@ import DeleteFiles from './DeleteFiles';
 import { fileListSx } from './fileListSx';
 import FileRow from './FileRow';
 import { useFiles } from './useFiles';
+import { atEnd } from '../../components/edges';
 
 const sizeOf = (files) => files.reduce((sum, f) => sum + f.size, 0);
 const SORTS = {
@@ -116,7 +117,7 @@ function SortMenu({ sort, onSort }) {
           <SortIcon />
         </IconButton>
       </Tooltip>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+      <Menu {...atEnd} anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
         {[
           ['size', t('Largest first')],
           ['new', t('Newest first')],

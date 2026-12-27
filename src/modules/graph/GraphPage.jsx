@@ -19,6 +19,7 @@ import { useBackToClose } from '../../backstack';
 import { getLabelPrefs, LABEL_COLORS, useLabelPrefs } from '../../labels';
 import { useResetOn } from '../../useReset';
 import { num, t, tn } from '../../i18n';
+import { atEnd } from '../../components/edges';
 
 const radius = nodeRadius;
 // Colour by label: the three most used top-level labels get categorical hues (blue, orange,
@@ -353,7 +354,7 @@ export default function Graph() {
           </IconButton>
         </Tooltip>
       </TopBar>
-      <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
+      <Menu {...atEnd} anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
         <MenuItem
           onClick={() => {
             localStorage.setItem('notes.graph.unlinked', showUnlinked ? '0' : '1');
@@ -540,7 +541,7 @@ export default function Graph() {
           </svg>
         )}
         {(linked || showUnlinked) && !sel && (
-          <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 16, bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+          <Stack spacing={1} className={controlsEnter} sx={{ position: 'absolute', right: 'calc(16px + var(--edge-r))', bottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
             <MapButton label={t('Zoom in')} onClick={() => zoomBy(1.4)}>
               <Add />
             </MapButton>
@@ -556,7 +557,7 @@ export default function Graph() {
           <Paper
             elevation={4}
             className="anim-rise-in"
-            sx={{ position: 'absolute', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom))', maxWidth: 560, mx: 'auto', p: 2, borderRadius: '20px' }}
+            sx={{ position: 'absolute', left: 12, right: 'calc(12px + var(--edge-r))', bottom: 'calc(12px + env(safe-area-inset-bottom))', maxWidth: 560, mx: 'auto', p: 2, borderRadius: '20px' }}
           >
             <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 1 }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
