@@ -5,9 +5,97 @@ the app. An admin installs a module's zip in **Admin › Features › Install mo
 chooses who gets it; people turn it on in **Settings › Features** and agree to what it asks for the
 first time they open it. Install only modules you trust: one that can read notes could also pass them on (see below).
 
+## Your first module
+
+A page in the menu that lists the notes you changed last. You need this repository and Node 22.2 or newer; there is nothing
+to install. The finished folder is `examples/hello`.
+
+In the folder of this repository, make a folder `hello` with three files. `module.json` says what the module is, what it
+asks for and where it shows:
+
+```json
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "hostApi": 2,
+  "summary": "The notes you changed last",
+  "permissions": ["notes.read"],
+  "slots": [{ "type": "page" }]
+}
+```
+
+`index.html` is the page. Styles may be in it, scripts may not (see [below](#what-doesnt-work-in-the-sandbox)):
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hello</title>
+    <style>
+      body { max-width: 560px; margin: 0 auto; padding: 16px; color: var(--notes-text); font: 16px/1.5 var(--notes-font); }
+      h1 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
+      button { width: 100%; margin-bottom: 8px; padding: 14px 16px; border: 0; border-radius: var(--notes-radius); background: var(--notes-paper); color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+      button:hover { background: var(--notes-primary-container); color: var(--notes-on-primary-container); }
+    </style>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <h1 id="title"></h1>
+    <div id="list"></div>
+  </body>
+</html>
+```
+
+`app.js` does the work:
+
+```js
+import { connect, notes, ui } from './notes-sdk.js';
+
+const title = document.querySelector('#title');
+const list = document.querySelector('#list');
+
+function row(note) {
+  const button = document.createElement('button');
+  button.textContent = note.locked ? 'Locked note' : note.title || note.excerpt || 'Untitled';
+  button.addEventListener('click', () => ui.openNote(note.id));
+  return button;
+}
+
+await connect(); // says hello to the app, which then shows this page in its own colours
+try {
+  const { notes: latest } = await notes.list({ limit: 5 });
+  title.textContent = latest.length ? 'Your latest notes' : 'No notes yet';
+  list.append(...latest.map(row));
+} catch (error) {
+  title.textContent = error.message;
+}
+```
+
+Then pack it. The script checks the folder first and says what is wrong with it:
+
+```sh
+node module-sdk/pack.mjs hello    # -> hello-1.0.0.zip
+```
+
+As an admin, open **Admin › Features**, press **Install module** and pick the zip. A new module starts off: choose **Always
+on** under its name. **Hello** is in the menu now (the button with three lines). Open it and press **Allow**.
+
+After a change, raise `version` in `module.json`, pack again and use **Update** on the module's card. People get it when
+they come back to the app or reload it. While you are trying things out you can keep the version: the app then asks whether
+the new file should take the place of the one that is installed.
+
+**If the page stays empty**, or a code block goes on showing its code, your script never got as far as `connect()`. Open the
+browser's developer tools (F12) and look at the Console. It is nearly always a script written in the page, a file name with a
+typo in it, or an error in `app.js` before `connect()`.
+
 ## How a module runs
 
-- Its files are served from their own origin (`notes-ext.cat2.link/<id>/<version>/`), never from the app's.
+- Its files are served from their own origin (`notes-ext.cat2.link/<id>/<version>/<package>/`), never from the app's.
+  Each package has an address of its own, so browsers may keep its files and still never mix up two of them. Use
+  relative addresses in your pages.
 - The app shows its page in a frame with `sandbox="allow-scripts allow-forms"` and no `allow-same-origin`,
   so the page has no origin of its own: no cookies, `localStorage`, IndexedDB or service worker, and it can't
   see another module's data or the person's sign-in.
@@ -18,12 +106,37 @@ first time they open it. Install only modules you trust: one that can read notes
   read, it can get out one way or another (over WebRTC, which browsers don't let a page switch off yet, or by writing
   it into a note). So the app tells admins and people the same as this page: use only modules you trust.
 - Anything to do with notes goes through the app (`notes-sdk.js`), which checks the permissions the person
-  agreed to; the server checks them again, limits the rate (240 calls and 30 changes a minute) and logs
+  agreed to; the server checks them again, limits the rate (see [Limits](#limits)) and logs
   every call for the admin. Text changes are saved as a version named "<module> (module)" in History.
 - Modules open only while online. Offline, the app says so instead of showing the page, and code blocks show
   their code.
 - Every call for a person's notes is listed for the admin in **Admin › Features › Activity** (what kind of call,
   for whom, how it ended; never titles or text).
+
+## What doesn't work in the sandbox
+
+Most of these fail without a word on the page; the browser's console says more.
+
+| This does nothing | Do this |
+| --- | --- |
+| Scripts in the page: `<script>…</script>`, `onclick="…"`, `javascript:` links; and `eval()` | Put them in a .js file, and use `addEventListener` |
+| Scripts, styles and fonts from another website (a CDN) | Put a copy in the folder. A build tool must write relative addresses (Vite: `base: './'`) |
+| `alert()`, `confirm()`, `prompt()`, `print()` | `ui.toast()`, or a `<dialog>` in your page |
+| Links to websites, `window.open()`, downloads | Nothing opens or saves a file from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
+| Sending a form (`<form action>`) | Take the `submit` event, call `preventDefault()` and do the work in your script |
+| Cookies, `localStorage`, IndexedDB, service workers | [`storage`](#storage), which is on the server |
+| `fetch()` and pictures from hosts that aren't in `network` | List the host; people are asked about it |
+| Camera, microphone, location, full screen | There is no way to ask for them |
+| `navigator.clipboard.writeText()` in Chrome and Edge | After a press, `document.execCommand('copy')` on a selected text field works everywhere |
+| `new Worker('./worker.js')` | Start it from a blob, see below |
+
+WebAssembly runs: `WebAssembly.instantiateStreaming(fetch('./engine.wasm'))`. A worker has to be started from a blob, and
+one that isn't a module works in every browser:
+
+```js
+const file = new URL('./worker.js', import.meta.url).href;
+const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.stringify(file)})`], { type: 'text/javascript' })));
+```
 
 ## module.json
 
@@ -43,7 +156,8 @@ first time they open it. Install only modules you trust: one that can read notes
 ```
 
 - `id`: 3 to 32 lower case letters, digits and dashes; not a built-in module's id. `version`: semver;
-  installing a higher version updates the module (the admin can undo once).
+  installing a higher version updates the module (the admin can undo once). For the same version or a lower one the
+  app asks first.
 - `hostApi`: the version of the app's side you need. Say 2 for `notes.updateMany`, `labels.rename`, `block.update`,
   `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
@@ -124,19 +238,71 @@ const view = await storage.get('view', { sort: 'date' }); // the second value wh
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
-Notes in a list come with what a list shows of them: `excerpt`, `tasks` (`{ done, total }` checklist items, or null),
-`due` (the earliest date of an open item), `reminder_at`, `image` (the address of the first picture, which loads only
-when it was uploaded to Notes), `color`, `tags`, `pinned`, `permission`, `shared` and `updated_at`. `reminder_at` is
-always null while the person has Reminders off (`connect()` says so in `features`),
-and setting it then is refused.
+### What a note holds
+
+| Field | |
+| --- | --- |
+| `id` | |
+| `title` | Text, or null for a locked note |
+| `content` | The whole text, in Markdown: only from `notes.get`, `create`, `update` and `change` |
+| `excerpt` | The first 200 characters as plain text: only in lists |
+| `image` | The address of the first picture, or null: only in lists. It loads when it was uploaded to Notes, or its host is in `network` |
+| `tasks`, `due` | `{ done, total }` checklist items, or null; and the earliest date of an open one ("2026-12-30"), or null |
+| `tags`, `color`, `pinned`, `archived` | How this person has organised the note. `color` is one of the names below, or null |
+| `reminder_at` | When they are reminded of it, or null. Always null while they have Reminders off (`connect()` says so in `features`), and setting it then is refused |
+| `updated_at`, `edited_at`, `created_at` | When it last changed in any way (for `updatedAt`), when its text did, and when it was made; ISO times in UTC |
+| `permission`, `shared` | `owner`, `edit` or `view`; and whether it belongs to someone else |
+| `locked` | The note is encrypted: it has no title, text, `tasks`, `due` or `reminder_at`, and modules can't open or change it |
+| `template` | It is a note template. Lists leave those out, unless you send `templates: true` |
+
+On a note shared to view (`permission: 'view'`) you can still change `tags`, `color`, `pinned`, `archived` and
+`reminder_at`: those are each person's own. Only `title` and `content` are refused.
+
+`label` in `notes.list` finds exactly that label; with `nested: true` also the ones under it. `query` looks in titles and
+texts.
+
+**Colours**: `red`, `amber`, `green`, `teal`, `blue`, `purple`, `grey`, or null for none. The server keeps any other name, and
+the app shows no colour for it.
 
 `notes.updateMany` adds and removes labels rather than replacing them, so it needs no `updatedAt` and never undoes what
 was changed elsewhere. It says which notes it couldn't change in `failed`. Prefer it to many `notes.update` calls: it
 counts as one of the 30 changes a minute.
 
-Errors are `NotesError`s with a `code`: `consent_needed`, `not_declared`, `conflict` (with `err.data.note`),
-`locked`, `read_only`, `rate_limited`, `storage_full` (with `err.data.used` and `limit`), `module_disabled`,
-`timeout`.
+### Limits
+
+| What | How much |
+| --- | --- |
+| Calls | 240 a minute for each person, counted by each process of the server on its own: with two of them (the default) up to 480 get through. Plan for 240 |
+| Changes to notes | 30 a minute and 1,000 a day for each person. `notes.updateMany` counts as one |
+| `notes.list` | 20 notes unless you ask for more, 200 at most; go on with `offset` |
+| `notes.updateMany` | 200 notes |
+| `storage` | 1 MB and 1,000 keys for each person; keys up to 128 characters |
+| A code block | 100,000 characters |
+| `ui.toast` | 200 characters |
+| Waiting | A call that has no answer after 30 seconds fails with `timeout` |
+
+### Error codes
+
+A call that fails throws a `NotesError` with a `message` for people and a `code`:
+
+| `code` | Why |
+| --- | --- |
+| `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
+| `not_declared` | Your `module.json` doesn't ask for the permission |
+| `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did |
+| `locked` | The note is locked |
+| `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
+| `reminders_off` | The person has Reminders off |
+| `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
+| `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
+| `module_disabled` | The module was turned off meanwhile |
+| `unknown_method`, `-32601` | This version of Notes doesn't know the call |
+| `-32600` | The call to `ui` or `block` got something it can't use |
+| `network` | The server can't be reached |
+| `timeout` | No answer came in time. The change may still have been made |
+| `http_<status>` | Anything else: `http_404` for a note that is gone or no longer shared, `http_400` for a value that isn't right (the message says which) |
+
+### The look
 
 `connect()` applies the app's theme as CSS variables on `<html>` (`--notes-primary`, `--notes-background`,
 `--notes-paper`, `--notes-text`, `--notes-text-muted`, `--notes-divider`, `--notes-hover`, `--notes-font`,
@@ -213,9 +379,12 @@ remember each `webhook-id` for a day.
 node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.2.zip
 ```
 
-The script adds the current `notes-sdk.js` to the package. Packages may hold .html, .js, .mjs, .css, .json,
-.svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to 10 MB zipped, 25 MB unpacked
-and 500 files.
+The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would
+refuse there is no zip, and mistakes that would install and then do nothing (a script in a page, a file that isn't there) are
+listed. Hidden files and .md files are left out, and so are tests (`*.test.js`), `node_modules` and earlier zips.
+
+Packages may hold .html, .js, .mjs, .css, .json, .svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to
+10 MB zipped, 25 MB unpacked and 500 files.
 
 ## Example: Kanban
 
