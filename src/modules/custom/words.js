@@ -8,6 +8,7 @@ const PERMISSION_WORDS = {
   'notes.write': { short: msg('Change notes'), long: msg('Create notes, and change their text, labels, colour, pins and reminders or archive them. Text changes are kept in History') },
   'labels.read': { short: msg('See labels'), long: msg('See the names of your labels') },
   storage: { short: msg('Keep its own data'), long: msg('Keep its own settings and data on this server') },
+  uploads: { short: msg('Add pictures'), long: msg('Add pictures to your files on this server. They count towards your storage') },
   events: { short: msg('Know when notes change'), long: msg('Be told which notes are created, changed or deleted while it is open') },
 };
 /** webhooks:<ids|note>:<host>: what goes to the module's own server, and where (hook_permission in the backend). */

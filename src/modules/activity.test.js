@@ -62,6 +62,13 @@ describe('module activity', () => {
     expect(outcomeWord('denied')).toMatch(/permission/);
   });
 
+  it('has no problem with a save that another device was faster with', () => {
+    expect(FILTERS.problems(call({ method: 'storage.set', outcome: 'conflict' }))).toBe(false);
+    expect(outcomeWord('conflict', 'storage.set')).toMatch(/Another device/);
+    expect(outcomeWord('conflict', 'notes.update')).toMatch(/note had changed/);
+    expect(weekSummary([{ method: 'storage.set', outcome: 'conflict', count: 4 }])).toMatchObject({ total: 4, writes: 0, problems: 0 });
+  });
+
   it('counts only changes to notes as changes', () => {
     const w = weekSummary([
       { method: 'storage.set', outcome: 'ok', count: 5 },

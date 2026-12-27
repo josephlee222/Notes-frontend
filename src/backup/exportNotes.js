@@ -106,14 +106,3 @@ export async function exportNotes({ withFiles = true, signal, onProgress = () =>
   await zip.add(INFO, `${JSON.stringify(info, null, 2)}\n`, new Date());
   return { blob: zip.blob(), notes: notes.length, files: paths.size, locked: locked.length, unsent, noFile, tooMuch, max: ZIP_MAX };
 }
-
-/** Hands a file to the person: the browser saves it, or asks where. */
-export function saveFile(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}

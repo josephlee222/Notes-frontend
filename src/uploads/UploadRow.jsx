@@ -11,6 +11,7 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import { formatSize } from '../components/attachments';
 import { useShell } from '../components/shell';
 import { num, t } from '../i18n';
+import { saveFile } from '../saveFile';
 import { fileOfUpload, isActive, removeUpload, retryUpload, STUCK } from './queue';
 import { atEnd } from '../components/edges';
 
@@ -87,16 +88,6 @@ function Lead({ job }) {
   );
 }
 
-function saveToDevice(file) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-}
-
 /**
  * One file on its way into a note: how far it is, or what keeps it and what can be done about it. `state`, `sent` and
  * `tries` are the job's own (it is changed in place, so they are what says that there is something new to draw).
@@ -115,7 +106,7 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
     const undo = removeUpload(id);
     toast(t('Removed {name}', { name }), { label: t('Undo'), onClick: undo });
   };
-  const save = () => fileOfUpload(id).then(saveToDevice, (e) => toast(e.message));
+  const save = () => fileOfUpload(id).then((file) => saveFile(file, file.name), (e) => toast(e.message));
   const retry = () => retryUpload(id);
   const then = (fn) => () => {
     setMenuEl(null);

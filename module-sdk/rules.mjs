@@ -6,7 +6,7 @@ import { posix } from 'node:path';
 export const LIMITS = { zipMB: 10, unpackedMB: 25, files: 500, path: 200 };
 const FILE_TYPES = ['.html', '.js', '.mjs', '.css', '.json', '.map', '.txt', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.woff2', '.wasm'];
 const HOST_APIS = [1, 2];
-const PERMISSIONS = ['notes.read', 'notes.write', 'labels.read', 'storage', 'events', 'webhooks'];
+const PERMISSIONS = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'webhooks'];
 const SLOTS = ['page', 'settings', 'panel', 'codeblock', 'note_action', 'command'];
 const EVENTS = ['note.created', 'note.updated', 'note.deleted'];
 // Ids of the app's own modules, and ones it keeps for itself.

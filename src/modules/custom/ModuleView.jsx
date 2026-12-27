@@ -8,6 +8,7 @@ import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
+import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import { Api } from '../../api';
@@ -30,6 +31,7 @@ const PERMISSION_ICONS = {
   'notes.write': EditNoteOutlined,
   'labels.read': LabelOutlined,
   storage: StorageOutlined,
+  uploads: AddPhotoAlternateOutlined,
   events: NotificationsActiveOutlined,
   webhooks: SendOutlined,
   network: PublicOutlined,

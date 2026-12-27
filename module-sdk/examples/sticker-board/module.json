@@ -1,0 +1,18 @@
+{
+  "id": "sticker-board",
+  "name": "Sticker board",
+  "version": "1.0.0",
+  "hostApi": 2,
+  "summary": "Drag stickers, photos, words and your own drawings around a board as big as you like",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "permissions": [
+    "storage",
+    "uploads"
+  ],
+  "slots": [
+    {
+      "type": "page"
+    }
+  ]
+}

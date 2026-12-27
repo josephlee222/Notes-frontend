@@ -17,6 +17,7 @@ const METHOD_WORDS = {
   'storage.list': msg('Listed its saved data'),
   'storage.set': msg('Saved its data'),
   'storage.delete': msg('Deleted some of its data'),
+  'uploads.add': msg('Added a picture'),
   webhook: msg('Sent a change to its server'),
 };
 export const methodWord = (m) => t(METHOD_WORDS[m] || m);
@@ -27,8 +28,15 @@ const OUTCOME_WORDS = {
   conflict: msg('Not saved, the note had changed'),
   error: msg('Failed'),
 };
+/** A save that another device was faster with. The module puts both together and saves again, so nothing is wrong. */
+const isMeanwhile = (o, method) => o === 'conflict' && method === 'storage.set';
+export const isProblem = (o, method) => o !== 'ok' && !isMeanwhile(o, method);
 /** Why a call didn't go through, or '' when it did. */
-export const outcomeWord = (o, method) => (o === 'ok' ? '' : method === 'webhook' ? t('Not received, given up') : t(OUTCOME_WORDS[o] || o));
+export function outcomeWord(o, method) {
+  if (o === 'ok') return '';
+  if (isMeanwhile(o, method)) return t('Another device had saved first');
+  return method === 'webhook' ? t('Not received, given up') : t(OUTCOME_WORDS[o] || o);
+}
 
 /** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first.
  *  writes: changes to notes. */
@@ -40,10 +48,10 @@ export function weekSummary(week = [], isWrite = (m) => /^(notes\.(create|update
     const m = by.get(method);
     m.count += count;
     out.total += count;
-    if (outcome !== 'ok') {
+    if (isProblem(outcome, method)) {
       m.problems += count;
       out.problems += count;
-    } else if (isWrite(method)) out.writes += count;
+    } else if (outcome === 'ok' && isWrite(method)) out.writes += count;
   }
   out.methods = [...by.values()].sort((a, b) => b.count - a.count || a.method.localeCompare(b.method));
   return out;
@@ -52,7 +60,7 @@ export function weekSummary(week = [], isWrite = (m) => /^(notes\.(create|update
 export const FILTERS = {
   all: () => true,
   changes: (c) => c.kind === 'write' && c.outcome === 'ok',
-  problems: (c) => c.outcome !== 'ok',
+  problems: (c) => isProblem(c.outcome, c.method),
 };
 
 const GAP = 5 * 60_000;
