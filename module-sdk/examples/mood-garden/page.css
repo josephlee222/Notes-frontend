@@ -1,0 +1,595 @@
+/* The page around the garden. Colours, font, radius and timing come from the app (notes-sdk.js applyTheme); these are
+   fallbacks. */
+:root {
+  --notes-background: #f5f5f5;
+  --notes-paper: #fff;
+  --notes-text: rgba(0, 0, 0, 0.87);
+  --notes-text-muted: rgba(0, 0, 0, 0.6);
+  --notes-divider: rgba(0, 0, 0, 0.12);
+  --notes-hover: rgba(0, 0, 0, 0.04);
+  --notes-primary: #8a5a00;
+  --notes-accent: #ffb300;
+  --notes-on-accent: #1f1a00;
+  --notes-primary-container: #ffe082;
+  --notes-on-primary-container: #261900;
+  --notes-font: system-ui, sans-serif;
+  --notes-radius: 16px;
+  --notes-ease: cubic-bezier(0.2, 0, 0, 1);
+  --notes-short: 200ms;
+  --notes-medium: 300ms;
+  --field: rgba(0, 0, 0, 0.045);
+}
+[data-theme='dark'] {
+  --field: rgba(255, 255, 255, 0.06);
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--notes-background);
+  /* (A scrollbar that takes room would else change the garden's width when the cards come.) */
+  scrollbar-gutter: stable;
+}
+body {
+  margin: 0;
+  color: var(--notes-text);
+  font: 14px/1.45 var(--notes-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+[hidden] {
+  display: none !important;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+button:focus-visible {
+  outline: 2px solid var(--notes-primary);
+  outline-offset: 2px;
+}
+.message {
+  padding: 48px 24px;
+  text-align: center;
+}
+.notice {
+  position: fixed;
+  z-index: 5;
+  top: 8px;
+  right: 16px;
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.notice p {
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+  font-weight: 500;
+}
+
+/* ---- The month: the garden, and the cards under it, or beside it where there is room ---- */
+.month-page,
+.year-page {
+  outline: none; /* (it takes the focus when it opens, so the keys go on from there) */
+}
+.month-page {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.garden {
+  --covered: 18px; /* by the card under it */
+  height: var(--garden, 480px);
+}
+.side,
+.below,
+.year-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.side {
+  position: relative;
+  z-index: 1;
+  max-width: 640px;
+  margin: -18px auto 0;
+  padding: 0 12px 24px;
+}
+.card {
+  padding: 16px;
+  border: 0;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+}
+.card h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  outline: none;
+}
+.when,
+.hint,
+.quiet p {
+  color: var(--notes-text-muted);
+}
+.hint {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.memory-place:empty {
+  display: none;
+}
+
+/* ---- A day ---- */
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--notes-text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--notes-short) linear;
+}
+.moods {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 10px -8px 0;
+}
+.mood {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--notes-short) linear, opacity var(--notes-short) linear;
+}
+.mood:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mood .name {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+/* A plant in a place of its own, standing at the bottom of it. */
+.pot {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 58px;
+}
+.pot .plant {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 46.4px;
+  height: 58px;
+  margin: 0 0 0 -23.2px;
+  overflow: visible;
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+.pot .shadow {
+  fill: var(--notes-divider);
+}
+.pot .reach {
+  display: none;
+}
+@media (hover: hover) {
+  .mood:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--notes-hover);
+  }
+  .mood:hover:not(:disabled) .plant {
+    transform: scale(1.1);
+  }
+  .icon-button:hover {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
+}
+.mood:active:not(:disabled) .plant {
+  transform: scale(0.9);
+}
+.mood[aria-pressed='true'] {
+  background: var(--notes-primary-container);
+  color: var(--notes-on-primary-container);
+}
+.chosen .mood[aria-pressed='false'] {
+  opacity: 0.62;
+}
+.chosen .mood[aria-pressed='false']:focus-visible {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .chosen .mood[aria-pressed='false']:hover {
+    opacity: 1;
+  }
+}
+/* The field for words opens under the moods once something is planted. */
+.about {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--notes-medium) var(--notes-ease), opacity var(--notes-medium) linear;
+}
+.about.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.about-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.field {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  max-height: 220px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--field);
+  outline: none;
+  /* (iPhones zoom in on smaller text.) */
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  transition: box-shadow var(--notes-short) linear;
+}
+.field:focus {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.field::placeholder {
+  color: var(--notes-text-muted);
+  opacity: 1;
+}
+
+/* ---- What the month was like ---- */
+.bouquet {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 12px;
+  text-align: center;
+}
+.bouquet li {
+  display: grid;
+  justify-items: center;
+}
+.bouquet strong {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.bouquet li > span:not(.pot) {
+  max-width: 100%;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.bouquet .none .pot {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.bouquet .none strong {
+  color: var(--notes-text-muted);
+  font-weight: 500;
+}
+.week-days .pot {
+  width: 40px;
+}
+.week-days .best > span:not(.pot) {
+  color: var(--notes-text);
+  font-weight: 700;
+}
+.visitors {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.visitors li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.visitors span {
+  margin: 0 -8px; /* (a long name may use the room beside a short one) */
+}
+.animal {
+  display: block;
+  width: 34px;
+  height: 38px;
+}
+.visitors .none .animal {
+  filter: brightness(0);
+  opacity: 0.16;
+}
+[data-theme='dark'] .visitors .none .animal {
+  filter: brightness(0) invert(1);
+}
+.memory,
+.spoken button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+}
+.memory {
+  padding: 10px 16px 10px 12px;
+}
+.memory small,
+.spoken small {
+  display: block;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.memory-text,
+.spoken-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.memory-text > span,
+.spoken-text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.memory .pot,
+.spoken .pot {
+  width: 40px;
+  height: 46px;
+}
+.memory .pot .plant,
+.spoken .pot .plant {
+  width: 36.8px;
+  height: 46px;
+  margin-left: -18.4px;
+}
+.spoken {
+  margin: 8px -8px -8px;
+}
+.spoken button {
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+}
+@media (hover: hover) {
+  .spoken button:hover,
+  .memory:hover {
+    background: linear-gradient(var(--notes-hover), var(--notes-hover)) var(--notes-paper);
+  }
+}
+
+/* ---- The year ---- */
+.year-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 8px 12px 24px;
+}
+.months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.small {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--notes-radius);
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 1px var(--notes-divider);
+  cursor: pointer;
+  transition: box-shadow var(--notes-short) linear, transform var(--notes-short) var(--notes-ease);
+}
+.small-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.small-head strong {
+  font-weight: 600;
+}
+.small-head span {
+  color: var(--notes-text-muted);
+  font-size: 12px;
+}
+.small.now {
+  box-shadow: 0 0 0 2px var(--notes-accent);
+}
+.small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.small-garden {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: linear-gradient(var(--sky-middle), var(--sky-low) 26%);
+}
+.small-garden path[stroke] {
+  fill: none;
+}
+@media (hover: hover) {
+  .small:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+}
+.year-cards {
+  margin-top: 12px;
+}
+
+/* ---- The message at the bottom ---- */
+.snack {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translate(-50%, 0);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 48px;
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: #322f28;
+  color: #f6f0e4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+[data-theme='dark'] .snack {
+  background: #e8e4dc;
+  color: #1d1b16;
+}
+.snack button {
+  flex: none;
+  min-height: 36px;
+  margin-right: -8px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: #ffd75e;
+  font-weight: 600;
+  cursor: pointer;
+}
+[data-theme='dark'] .snack button {
+  color: #6b4700;
+}
+.snack button:focus-visible {
+  outline-color: currentColor;
+}
+
+/* Over the sky where the cards are under the garden: at the bottom it would lie on the words. */
+@media (max-width: 599px), (max-width: 839px) and (min-height: 481px) {
+  .snack {
+    top: calc(12px + var(--notice, 0px)); /* (under what the notice says) */
+    bottom: auto;
+  }
+}
+
+/* ---- Beside each other: computers, tablets on their side, and phones on their side ---- */
+@media (min-width: 840px), (min-width: 600px) and (max-height: 480px) {
+  .month-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    align-items: start;
+    gap: 16px;
+    padding: 8px 16px 16px;
+  }
+  .month-page .garden {
+    --covered: 0px;
+    position: sticky;
+    /* (Higher than the window, it goes along until its foot is there.) */
+    top: min(8px, calc(100vh - var(--garden) - 8px));
+    border-radius: 24px;
+  }
+  .side {
+    margin: 0;
+    padding: 0;
+  }
+  .year-page {
+    padding: 8px 16px 24px;
+  }
+  .months {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .year-cards {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+
+/* Contrast themes take shadows and grounds away: draw the edges instead. */
+@media (forced-colors: active) {
+  .card,
+  .small,
+  .snack,
+  .field {
+    border: 1px solid;
+  }
+  .mood[aria-pressed='true'],
+  .small.now {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .mood[aria-pressed='true']:focus-visible,
+  .small.now:focus-visible {
+    outline: 4px double Highlight;
+  }
+  .field:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .garden,
+  .small-garden {
+    forced-color-adjust: none;
+  }
+}
