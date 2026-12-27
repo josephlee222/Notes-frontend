@@ -299,14 +299,14 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
     <>
       {pinned.length > 0 && (
         <>
-          <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
+          <ListSubheader component="div" sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
             {t('Pinned', { ctx: 'label' })}
           </ListSubheader>
           {pinned.map((n) => row(n, { keyPrefix: 'pin:', depth: 0, onToggle: null }))}
         </>
       )}
       {!inPanel ? (
-        <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px', display: 'flex', alignItems: 'center', pr: 1 }} disableSticky>
+        <ListSubheader component="div" sx={{ bgcolor: 'transparent', lineHeight: '36px', display: 'flex', alignItems: 'center', pr: 1 }} disableSticky>
           <Box sx={{ flex: 1 }}>{t('Labels')}</Box>
           {tree.size > 0 && (
             <Button size="small" onClick={onEdit} sx={{ minHeight: 32, px: 1.5 }}>
@@ -316,7 +316,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
         </ListSubheader>
       ) : (
         pinned.length > 0 && (
-          <ListSubheader sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
+          <ListSubheader component="div" sx={{ bgcolor: 'transparent', lineHeight: '36px' }} disableSticky>
             {t('All labels')}
           </ListSubheader>
         )

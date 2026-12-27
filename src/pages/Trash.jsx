@@ -22,6 +22,7 @@ import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
 import { atEnd } from '../components/edges';
+import PageHeading from '../components/PageHeading';
 
 const DAY = 24 * 3600e3;
 const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
@@ -161,6 +162,7 @@ export default function Trash() {
         </>
       }
     >
+      <PageHeading>{t('Trash')}</PageHeading>
       <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
         {notes?.length > 0 && (
           <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1.5 }}>

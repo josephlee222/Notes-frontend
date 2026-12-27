@@ -4,6 +4,7 @@ import {
   Badge,
   Box,
   Button,
+  ButtonBase,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -175,7 +176,7 @@ export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  const { toast, makeFile } = useShell();
+  const { toast, makeFile, trouble: syncTrouble } = useShell();
   const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
@@ -811,7 +812,7 @@ export default function Editor() {
       gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
     }[missing]();
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar heading={head} back onBack={closeNote} />}>
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
           <Typography variant="h6">{head}</Typography>
           <Typography variant="body2">{body}</Typography>
@@ -831,7 +832,7 @@ export default function Editor() {
   }
   if (!note)
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar back onBack={closeNote} />}>
         <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, pt: 3 }}>
           <Skeleton variant="text" sx={{ fontSize: 32, width: '60%' }} />
           {[90, 75, 85, 40].map((w, i) => (
@@ -845,7 +846,7 @@ export default function Editor() {
     // Locked on another device with a PIN that was changed or removed since.
     const old = doc.noKey ? unlocked : !hasPin(user) && hasOldPin(user);
     return (
-      <Page header={<TopBar title="" back onBack={closeNote} />}>
+      <Page header={<TopBar heading={t('Locked note')} back onBack={closeNote}>{syncTrouble}</TopBar>}>
         {unlocked && !old ? (
           // (Opening it takes a moment: a spinner would only flash.)
           <Box sx={{ p: 4, textAlign: 'center', '@keyframes lockWait': { from: { opacity: 0 } }, animation: 'lockWait 200ms linear 400ms backwards' }}>
@@ -1007,14 +1008,12 @@ export default function Editor() {
     >
       <Page
         header={
-          <TopBar title="" back onBack={closeNote} bg={tint || "background.paper"}>
+          <TopBar heading={isLocked(note) ? t('Locked note') : title || t('Untitled')} back onBack={closeNote} bg={tint || "background.paper"}>
             {(!online || unreachable) && (
               <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
-                <Box
-                  role="status"
-                  tabIndex={0}
+                <ButtonBase
                   onClick={() => (online ? sync() : toast(t("You're offline. Changes are saved on this device and will sync later.")))}
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, py: 0.5, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: alpha(theme.palette.text.primary, 0.06), cursor: 'default' }}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, whiteSpace: 'nowrap', bgcolor: alpha(theme.palette.text.primary, 0.06), '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
                   <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
@@ -1023,7 +1022,7 @@ export default function Editor() {
                   <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
                     {t('Saved on this device')}
                   </Box>
-                </Box>
+                </ButtonBase>
               </Tooltip>
             )}
             {editors.length > 0 && (

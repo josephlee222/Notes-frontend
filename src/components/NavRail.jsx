@@ -74,7 +74,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           <Close />
         </IconButton>
       </Box>
-      <List>
+      <List component="div">
         <LabelsSection
           inPanel
           reserve={180}
@@ -255,7 +255,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           // and the panel unfolds from the rail's edge rather than sliding in across it.
           sx={{ left: 'var(--rail-w)', '& .MuiDrawer-paper': { left: 'var(--rail-w)', width: 320, maxWidth: 'calc(100vw - var(--rail-w))' } }}
           slots={{ transition: Expand }}
-          slotProps={{ backdrop: { sx: { left: 'var(--rail-w)' } }, paper: { sx: expandSx() } }}
+          slotProps={{ backdrop: { sx: { left: 'var(--rail-w)' } }, paper: { 'aria-label': t('Labels'), sx: expandSx() } }}
         >
           {panel}
         </Drawer>

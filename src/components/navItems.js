@@ -80,16 +80,16 @@ export function isHere(loc, item) {
   return true;
 }
 
-/** New note, from the rail or the menu. Inside a label it starts with that label. */
+/** New note, from the rail, the menu, the + button (`from`: it grows into the note) or a key. Inside a label it starts with that label. */
 export function useNewNote() {
   const loc = useLocation();
   const wide = useMediaQuery(SPLIT_QUERY);
   const { openNote } = useMotionNav();
-  return async () => {
+  return async ({ from } = {}) => {
     const tag = new URLSearchParams(loc.search).get('tag');
     const n = await createNote(tag ? { tags: addLabel([], tag) } : {});
     // Two-pane layout: keep the list's view or label beside the new note.
     const keep = wide && (loc.pathname === '/' || loc.pathname.startsWith('/note/')) ? loc.search : '';
-    openNote(n, { search: keep, state: { isNew: true } });
+    openNote(n, { search: keep, from, state: { isNew: true } });
   };
 }

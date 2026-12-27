@@ -1,7 +1,9 @@
-import { Box, ListItemText, Switch } from '@mui/material';
+import { useId } from 'react';
+import { Box, ListItemButton, ListItemIcon, ListItemText, Switch } from '@mui/material';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { t } from '../i18n';
 import { SCOPE_TEXT } from './aiApps';
+import { picture } from './picture';
 
 // A permission the app always gets: a tick and words, not a greyed-out switch.
 function AlwaysIncluded() {
@@ -13,20 +15,45 @@ function AlwaysIncluded() {
   );
 }
 
-/** A line of text with a switch at its end; a tap anywhere on it switches. Without onChange it is always on. */
-export function SwitchRow({ title, hint, checked, onChange, disabled }) {
-  return (
-    <Box
-      component={onChange ? 'label' : 'div'}
-      sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 48, py: hint ? 0.75 : 0, cursor: onChange && !disabled ? 'pointer' : 'default' }}
-    >
-      <ListItemText primary={title} secondary={hint} sx={{ my: 0, minWidth: 0 }} />
-      {onChange ? (
-        <Switch edge="end" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} slotProps={{ input: { 'aria-label': title } }} />
-      ) : (
+// Among other text: the row's highlight goes a little beyond the text beside it (also in a Stack, which clears margins).
+const AMONG_TEXT = { '&&': { mx: -1.5 }, px: 1.5, py: 0, gap: 2, minHeight: 48, borderRadius: '12px' };
+
+/**
+ * A line of text with a switch at its end; a tap anywhere on it switches. The whole row is the one control that the
+ * keyboard reaches and a screen reader reads: its title, on or off, then the hint. Without onChange it is always on.
+ */
+export function SwitchRow({ title, hint, icon, iconSx, checked, onChange, disabled, sx = AMONG_TEXT }) {
+  const id = useId();
+  const words = (
+    <ListItemText
+      primary={title}
+      secondary={hint}
+      slotProps={{ primary: { id: `${id}-title` }, secondary: { id: `${id}-hint`, component: 'span', sx: { display: 'block' } } }}
+      sx={{ minWidth: 0 }}
+    />
+  );
+  if (!onChange) {
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 48 }}>
+        {words}
         <AlwaysIncluded />
-      )}
-    </Box>
+      </Box>
+    );
+  }
+  return (
+    <ListItemButton
+      role="switch"
+      aria-checked={!!checked}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      onClick={() => onChange(!checked)}
+      disabled={disabled}
+      sx={sx}
+    >
+      {icon && <ListItemIcon sx={iconSx}>{icon}</ListItemIcon>}
+      {words}
+      <Switch edge="end" checked={!!checked} disabled={disabled} sx={{ flexShrink: 0 }} {...picture} />
+    </ListItemButton>
   );
 }
 

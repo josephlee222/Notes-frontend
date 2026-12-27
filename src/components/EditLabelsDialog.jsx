@@ -291,7 +291,7 @@ function MoveDialog({ node, rows, onClose, onMove }) {
       <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Move "{name}"', { name: node.leaf })}</DialogTitle>
       <DialogContent sx={{ px: 1.5, pb: 0 }}>
         {targets.length > 8 && <TextField size="small" fullWidth placeholder={t('Find a label')} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1, px: 1 }} slotProps={{ htmlInput: { 'aria-label': t('Find a label') } }} />}
-        <List dense>
+        <List component="div" dense>
           {node.depth > 0 && (
             <ListItemButton onClick={() => go(null)} sx={{ borderRadius: '12px' }}>
               <ListItemText primary={t('Top level')} secondary={t('Not nested in another label')} />

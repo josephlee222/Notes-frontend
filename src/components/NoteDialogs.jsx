@@ -49,6 +49,7 @@ import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
 import { dateTime, formatDate } from '../format';
 import { isEnter } from '../keys';
+import { picture } from './picture';
 import { listOf, num, t } from '../i18n';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useLoad, useResetOn } from '../useReset';
@@ -160,7 +161,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         )}
       </Box>
       <DialogContent dividers sx={{ px: 1, py: 0.5, ...(phone && { borderBottom: 0, pb: 'calc(8px + env(safe-area-inset-bottom))' }) }}>
-        <List dense disablePadding aria-label={t('All labels')}>
+        <List component="div" role="group" dense disablePadding aria-label={t('All labels')}>
           {canCreate && (
             <ListItemButton onClick={create} sx={{ borderRadius: '22px', minHeight: 44 }}>
               <ListItemIcon sx={{ minWidth: 40, pl: 0.5 }}>
@@ -176,7 +177,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             const within = !open && kids ? inside(node) : 0;
             const checked = has(node.path);
             return (
-              <Box key={node.key} component="li" {...foldProps(node.key)} sx={{ position: 'relative', display: 'flex', alignItems: 'center', listStyle: 'none', pl: node.depth * 1.75 }}>
+              <Box key={node.key} {...foldProps(node.key)} sx={{ position: 'relative', display: 'flex', alignItems: 'center', pl: node.depth * 1.75 }}>
                 {Array.from({ length: node.depth }, (_, d) => (
                   <Box key={d} aria-hidden sx={{ position: 'absolute', top: 0, bottom: 0, left: 16 + d * 14, width: '1px', bgcolor: 'divider' }} />
                 ))}
@@ -203,7 +204,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
                     sx={{ minWidth: 0, my: 0 }}
                     slotProps={{ primary: { sx: { overflowWrap: 'anywhere', fontWeight: checked ? 600 : 400 } }, secondary: { sx: { color: 'primary.main', fontWeight: 500 } } }}
                   />
-                  <Checkbox edge="end" checked={checked} tabIndex={-1} disableRipple slotProps={{ input: { 'aria-hidden': true } }} sx={{ p: 1 }} />
+                  <Checkbox edge="end" checked={checked} {...picture} sx={{ p: 1 }} />
                 </ListItemButton>
               </Box>
             );
@@ -388,7 +389,7 @@ function LinkPanel({ note, onShareId }) {
       <Typography variant="body2" color="textSecondary">
         {url ? t('Anyone with this link can read this note. It stays up to date as you edit.') : t('Create a public read-only link, or send the text with another app.')}
       </Typography>
-      {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
+      {url && <TextField value={url} slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': t('Public link') } }} onFocus={(e) => e.target.select()} fullWidth />}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         {url ? (
           <>

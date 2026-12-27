@@ -74,7 +74,6 @@ import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
 import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
-import { createNote } from './notes';
 import { onWrittenInTrash, subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
@@ -86,6 +85,13 @@ import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
 import { countFiles, SHOW_FILES, useFileCount } from './uploads/store';
 import { useLatest } from './useLatest';
+import { modalOpen } from './backstack';
+import { followPage } from './motion/focus';
+import { PAGE_TITLE } from './usePageTitle';
+import { useNewNote } from './components/navItems';
+import SkipLink from './components/SkipLink';
+import { TroubleSign } from './components/SyncIndicator';
+import ConnectionNews from './components/ConnectionNews';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls. A page to `keep` isn't
 // built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it.
@@ -165,6 +171,10 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
     <Box
       ref={ref}
       id={!shown ? undefined : split ? 'list-pane' : rail ? 'page-scroll' : undefined}
+      // The page's main area while it is alone on the screen. Beside a note, that is the note.
+      role={!shown ? undefined : split ? 'region' : 'main'}
+      aria-label={shown && split ? t('Notes') : undefined}
+      aria-labelledby={shown && !split ? PAGE_TITLE : undefined}
       sx={rail ? { ...width, height: '100%', overflow: 'hidden' } : undefined}
       style={shown ? undefined : !keep ? GONE : rail ? HIDDEN_RAIL : HIDDEN}
     >
@@ -235,6 +245,15 @@ function Shell({ themePref, setThemePref }) {
   useLayoutEffect(() => {
     notifyLocationChanged(navType === 'POP');
   }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The keyboard and screen readers go along to the new page (motion/focus.js). Another label or view is one too.
+  const query = new URLSearchParams(loc.search);
+  const place = onList ? `/?${query.get('tag') || query.get('view') || ''}` : loc.pathname;
+  const placeWas = useRef(place);
+  useEffect(() => {
+    const from = placeWas.current;
+    placeWas.current = place;
+    return from === place ? undefined : followPage(from);
+  }, [place]);
   const [drawer, setDrawer] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirmLogout, setConfirmLogout] = useState(null); // { notes, files } that aren't on the server
@@ -358,10 +377,12 @@ function Shell({ themePref, setThemePref }) {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [uid, navigate]);
 
-  // Global keyboard shortcuts (ignored while typing in a field).
+  // Global keyboard shortcuts (ignored while typing in a field, and while a menu or dialog has the keyboard).
+  const newNote = useLatest(useNewNote());
   useEffect(() => {
     if (!user) return;
-    const onKey = async (e) => {
+    const onKey = (e) => {
+      if (e.defaultPrevented || modalOpen()) return;
       const t = e.target;
       const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       const mod = e.ctrlKey || e.metaKey;
@@ -371,8 +392,7 @@ function Shell({ themePref, setThemePref }) {
         window.dispatchEvent(new Event('notes:search'));
       } else if ((!typing && !mod && !e.altKey && e.key.toLowerCase() === 'n') || (e.altKey && e.code === 'KeyN')) {
         e.preventDefault();
-        const n = await createNote();
-        navigate(`/note/${n.id}`, { state: { isNew: true } });
+        newNote.current();
       } else if (!typing && e.key === '?') {
         e.preventDefault();
         setHelp(true);
@@ -380,7 +400,7 @@ function Shell({ themePref, setThemePref }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [user, navigate]);
+  }, [user, navigate, newNote]);
 
   const requestLogout = async (force) => {
     if (force === true) return logout();
@@ -397,6 +417,7 @@ function Shell({ themePref, setThemePref }) {
   const shell = useMemo(
     () => ({
       openDrawer: () => setDrawer(true),
+      trouble: <TroubleSign />, // for every bar (from here, so that their pages needn't bring it)
       toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
       makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
       openPdf: (url, name) => setPdf({ url, name, open: true }),
@@ -421,6 +442,8 @@ function Shell({ themePref, setThemePref }) {
         <PageBoundary home={false}><Suspense fallback={null}><Login /></Suspense></PageBoundary>
       ) : (
         <>
+          <SkipLink>{onList ? t('Skip to notes') : loc.pathname.startsWith('/note/') ? t('Skip to note') : t('Skip to the page')}</SkipLink>
+          <ConnectionNews />
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
           {/* Moves over when the Labels panel docks; NavRail animates that with a view transition. */}
           <Box id="app-main" sx={leftEdge || undefined}>
@@ -432,7 +455,7 @@ function Shell({ themePref, setThemePref }) {
                     four columns to one costs more than building the other's first screenful. */}
                 <ListLayer key={split ? 'pane' : 'grid'} shown={listShown} keep={loc.pathname.startsWith('/note/')} split={split} rail={rail} location={listShown ? loc : listLoc} activeId={split ? loc.pathname.slice(6) : null} pop={popAnim && loc.key !== 'default'} />
                 {split ? (
-                  <Box sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
+                  <Box role="main" aria-labelledby={PAGE_TITLE} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
                     <ScrollHost>
                       <PageBoundary resetKey={loc.pathname}>
                       <Routes>
@@ -459,6 +482,8 @@ function Shell({ themePref, setThemePref }) {
                   !onList && (
                     <Box
                       key={loc.pathname}
+                      role="main"
+                      aria-labelledby={PAGE_TITLE}
                       id={rail ? 'page-scroll' : undefined}
                       className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
                       sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}

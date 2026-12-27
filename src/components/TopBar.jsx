@@ -1,4 +1,4 @@
-import { AppBar, IconButton, Toolbar, Typography } from '@mui/material';
+import { AppBar, Box, IconButton, Toolbar, Typography } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import { useNavigate } from 'react-router-dom';
@@ -7,17 +7,22 @@ import { navTransition } from '../motion';
 import { usePane } from './pane';
 import Close from '@mui/icons-material/Close';
 import { useScrolled } from './useScrolled';
+import PageHeading from './PageHeading';
+import { PAGE_TITLE, usePageTitle } from '../usePageTitle';
 import { t } from '../i18n';
 
 // `back` shows a back arrow (or a close button in the editor pane); `onBack` replaces what it does,
 // so a page can pick its own transition back (the editor shrinks into its card).
-export default function TopBar({ title, back, onBack, children, bg }) {
+// `heading` names a page that has no title in its bar: a note, which shows its title itself.
+export default function TopBar({ title, heading, back, onBack, children, bg }) {
   const nav = useNavigate();
-  const { openDrawer, rail } = useShell();
+  usePageTitle(title);
+  const { openDrawer, rail, trouble } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
   return (
     <AppBar
+      role="none" // the page's own bar, not the banner of the whole site
       position="sticky"
       sx={{
         pt: 'env(safe-area-inset-top)',
@@ -40,9 +45,18 @@ export default function TopBar({ title, back, onBack, children, bg }) {
             <MenuIcon />
           </IconButton>
         )}
-        <Typography variant="h6" sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
-          {title}
-        </Typography>
+        {title ? (
+          <>
+            <Typography variant="h6" component="h1" id={PAGE_TITLE} sx={{ flex: 1, ml: back || !rail ? 1 : 0, fontWeight: 500 }} noWrap>
+              {title}
+            </Typography>
+            {trouble}
+          </>
+        ) : (
+          <Box sx={{ flex: 1 }}>
+            <PageHeading>{heading}</PageHeading>
+          </Box>
+        )}
         {children}
       </Toolbar>
     </AppBar>

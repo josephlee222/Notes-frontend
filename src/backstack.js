@@ -94,31 +94,47 @@ export function useBackToClose(isOpen, onClose) {
 }
 
 // Every MUI Modal (Dialog, Drawer, Menu, Popover, Select) is a direct child of <body> while open.
+const modals = new Map(); // element -> entry
+const waiting = new Set();
+
+/** Whether a dialog, menu, drawer or sheet is open. */
+export const modalOpen = () => modals.size > 0;
+
+/** Calls fn once none is open (now, if none is); returns a function that calls it off. */
+export function afterModals(fn) {
+  if (!modalOpen()) return fn(), () => {};
+  waiting.add(fn);
+  return () => waiting.delete(fn);
+}
+
 function watchModals() {
-  const entries = new Map(); // element -> entry
   const isOpen = (el) => el.isConnected && el.classList.contains('MuiModal-root') && !el.classList.contains('MuiModal-hidden');
   const classWatch = new MutationObserver(() => sync());
   const sync = () => {
     for (const el of document.body.children) {
-      if (!entries.has(el) && isOpen(el)) {
+      if (!modals.has(el) && isOpen(el)) {
         const entry = open(() => {
           // MUI closes the topmost modal on Escape, through its own onClose.
           const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
           target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
         });
-        entries.set(el, entry);
+        modals.set(el, entry);
         // It is in front, so screen readers must get to it. MUI leaves it hidden from them when a menu or sheet that was
         // closing is gone in the same moment.
         el.removeAttribute('aria-hidden');
         classWatch.observe(el, { attributes: true, attributeFilter: ['class'] });
       }
     }
-    for (const [el, entry] of entries) {
+    for (const [el, entry] of modals) {
       if (!isOpen(el)) {
-        entries.delete(el);
+        modals.delete(el);
         if (!entry.viaBack) closedElsewhere(entry);
       }
     }
+    if (modalOpen()) return;
+    const now = [...waiting];
+    waiting.clear();
+    now.forEach((fn) => fn());
   };
   new MutationObserver(sync).observe(document.body, { childList: true });
   sync();

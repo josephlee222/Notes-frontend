@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { Children, useId, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useToday } from '../../useLatest';
 import { Box, ButtonBase, Card, Checkbox, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -22,6 +23,7 @@ import Page from '../../components/Page';
 import { formatDate, timeOf } from '../../format';
 import { num, t } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
+import { dayByKey } from './gridKeys';
 
 // A note shows on the day it was last edited or the day it was created.
 const whenOf = (n, by) => (by === 'edited' ? editedAt(n) : n.created_at);
@@ -34,6 +36,16 @@ function linkedDay(value) {
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return d.getMonth() === Number(m[2]) - 1 ? d : null; // rejects 2026-02-31
 }
+
+// A calendar grid's rows are weeks: seven cells each, for screen readers only (they take no place in the layout).
+const inWeeks = (cells) => {
+  const all = Children.toArray(cells);
+  return Array.from({ length: all.length / 7 }, (_, i) => (
+    <Box key={i} role="row" sx={{ display: 'contents' }}>
+      {all.slice(i * 7, i * 7 + 7)}
+    </Box>
+  ));
+};
 
 export default function Calendar() {
   const notes = useNotes();
@@ -101,6 +113,23 @@ export default function Calendar() {
   }, [month]);
 
   const today = useToday();
+  const monthId = useId();
+  // The month is one stop for the Tab key: the chosen day, or while that isn't shown today or the 1st. The arrow keys
+  // choose another day, and turn the page where the month ends.
+  const inCells = (d) => cells.find((c) => sameDay(c, d));
+  const stop = inCells(day) || inCells(today) || month;
+  const onKeyDown = (e) => {
+    const from = cells[e.target.dataset.cell];
+    const to = from && dayByKey(e, from);
+    if (!to) return;
+    e.preventDefault();
+    const grid = e.currentTarget;
+    flushSync(() => {
+      setDay(to);
+      setMonth(new Date(to.getFullYear(), to.getMonth(), 1));
+    });
+    grid.querySelector('[tabindex="0"]')?.focus();
+  };
   const sel = index.get(dayKey(day)) || { notes: [], reminders: [], tasks: [] };
   const motionNav = useMotionNav();
   // The item grows into its note.
@@ -175,7 +204,7 @@ export default function Calendar() {
   );
   const dayPanel = (
     <>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: side ? 0 : 3, mb: 1 }}>
+        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600, mt: side ? 0 : 3, mb: 1 }}>
           {formatDate(day, { weekday: 'long', month: 'long', day: 'numeric' })}
         </Typography>
         <Stack spacing={1}>
@@ -188,7 +217,7 @@ export default function Calendar() {
         </Stack>
         {upcoming.length > 0 && (
           <>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
+            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
               {t('Upcoming reminders')}
             </Typography>
             <Stack spacing={1}>
@@ -238,7 +267,7 @@ export default function Calendar() {
           <IconButton aria-label={t('Previous month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
             <ChevronLeft />
           </IconButton>
-          <Typography variant="h6" sx={{ flex: roomy ? 'none' : 1, minWidth: roomy ? 190 : 0, textAlign: 'center', fontWeight: 600 }}>
+          <Typography id={monthId} component="h2" variant="h6" aria-live="polite" sx={{ flex: roomy ? 'none' : 1, minWidth: roomy ? 190 : 0, textAlign: 'center', fontWeight: 600 }}>
             {formatDate(month, { month: 'long', year: 'numeric' })}
           </Typography>
           <IconButton aria-label={t('Next month')} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
@@ -257,25 +286,37 @@ export default function Calendar() {
             ...(side ? { gridTemplateRows: `auto repeat(${cells.length / 7}, calc(clamp(84px, (var(--app-h) - 240px) / ${cells.length / 7}, 160px) + 6 * (1rem - 16px)))` } : roomy ? { gridAutoRows: 'minmax(92px, auto)', gridTemplateRows: 'auto' } : {}),
           }}
           role="grid"
-          aria-label={t('Month')}
+          aria-labelledby={monthId}
+          onKeyDown={onKeyDown}
         >
-          {weekdays.map((w) => (
-            <Typography key={w} variant="caption" color="textSecondary" align="center" sx={{ py: 0.5 }}>
+          {inWeeks(weekdays.map((w) => (
+            <Typography key={w} role="columnheader" variant="caption" color="textSecondary" align="center" sx={{ py: 0.5 }}>
               {w}
             </Typography>
-          ))}
-          {cells.map((d) => {
+          )))}
+          {inWeeks(cells.map((d, i) => {
             const e = index.get(dayKey(d));
             const inMonth = d.getMonth() === month.getMonth();
             const isSel = sameDay(d, day);
             const isToday = sameDay(d, today);
             const openTasks = (e?.tasks || []).filter((t) => !t.done);
-            const label = t('{date}: {notes} notes, {reminders} reminders, {tasks} tasks due', {
-              date: formatDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
-              notes: num(e?.notes.length || 0),
-              reminders: num(e?.reminders.length || 0),
-              tasks: num(openTasks.length),
-            });
+            const date = formatDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            const cell = {
+              role: 'gridcell',
+              'data-cell': i,
+              tabIndex: sameDay(d, stop) ? 0 : -1,
+              'aria-selected': isSel,
+              'aria-current': isToday ? 'date' : undefined,
+              'aria-label': e
+                ? t('{date}: {notes} notes, {reminders} reminders, {tasks} tasks due', {
+                    date,
+                    notes: num(e.notes.length),
+                    reminders: num(e.reminders.length),
+                    tasks: num(openTasks.length),
+                  })
+                : date,
+              onClick: () => setDay(d),
+            };
             if (roomy) {
               const items = [...openTasks.map((task) => ({ task })), ...(e?.reminders || []).map((n) => ({ n, r: true })), ...(e?.notes || []).map((n) => ({ n, r: false }))];
               const shown = items.slice(0, perCell);
@@ -283,9 +324,7 @@ export default function Calendar() {
               return (
                 <ButtonBase
                   key={d.toISOString()}
-                  onClick={() => setDay(d)}
-                  aria-label={label}
-                  aria-selected={isSel}
+                  {...cell}
                   sx={(theme) => ({
                     minWidth: 0,
                     borderRadius: '12px',
@@ -323,7 +362,7 @@ export default function Calendar() {
                     {d.getDate()}
                   </Box>
                   {shown.map(({ n, r, task }) => (
-                    <Stack key={task ? task.key : (r ? 'r' : 'n') + n.id} direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Stack key={task ? task.key : (r ? 'r' : 'n') + n.id} aria-hidden direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
                       {task ? (
                         <Box sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '2px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary' }} />
                       ) : (
@@ -335,7 +374,7 @@ export default function Calendar() {
                     </Stack>
                   ))}
                   {more > 0 && (
-                    <Typography component="span" sx={{ fontSize: '0.6875rem', color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
+                    <Typography component="span" aria-hidden sx={{ fontSize: '0.6875rem', color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
                       {t('+{n} more', { n: num(more) })}
                     </Typography>
                   )}
@@ -345,9 +384,7 @@ export default function Calendar() {
             return (
               <ButtonBase
                 key={d.toISOString()}
-                onClick={() => setDay(d)}
-                aria-label={label}
-                aria-selected={isSel}
+                {...cell}
                 sx={{
                   aspectRatio: '1',
                   borderRadius: '12px',
@@ -369,7 +406,7 @@ export default function Calendar() {
                 </Stack>
               </ButtonBase>
             );
-          })}
+          }))}
         </Box>
         <Stack direction="row" spacing={2} sx={{ mt: 1, justifyContent: 'center' }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>

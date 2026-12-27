@@ -7,11 +7,7 @@ import {
   Box,
   Chip,
   Collapse,
-  List,
-  ListItemButton,
-  ListItemText,
   Stack,
-  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -24,6 +20,7 @@ import { Api } from '../api';
 import { formatBytes } from '../format';
 import { msg, num, t, tn } from '../i18n';
 import { useCardsAvailable } from './aiCardsState';
+import { SwitchRow } from './SwitchRow';
 
 // A miniature of the two cards, drawn with the app's own colours, so people see what they're turning on.
 function Mini({ title, children }) {
@@ -101,15 +98,14 @@ export function CardsSetting({ s, setS, online, toast }) {
   };
   return (
     <Box>
-      <List disablePadding sx={{ mx: -3 }}>
-        <ListItemButton onClick={toggle} disabled={busy || !online || !s.enabled} sx={{ px: 3, minHeight: 64 }}>
-          <ListItemText
-            primary={t('Interactive cards')}
-            secondary={s.views_enabled ? t('Apps that can show cards show your notes as cards') : t('Off: apps answer with text only')}
-          />
-          <Switch edge="end" checked={!!s.views_enabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Interactive cards') } }} />
-        </ListItemButton>
-      </List>
+      <SwitchRow
+        title={t('Interactive cards')}
+        hint={s.views_enabled ? t('Apps that can show cards show your notes as cards') : t('Off: apps answer with text only')}
+        checked={s.views_enabled}
+        onChange={toggle}
+        disabled={busy || !online || !s.enabled}
+        sx={{ mx: -3, px: 3, minHeight: 64 }}
+      />
       <Collapse in={!!s.views_enabled} timeout="auto">
         <Stack spacing={1} sx={{ pt: 0.5 }}>
           <CardsPreview />
@@ -165,15 +161,14 @@ export function GrantCards({ grant, online, toast, onChange }) {
   // In a Box: Stack zeroes its children's margins, which would undo the full-bleed row.
   return (
     <Box>
-    <List disablePadding sx={{ mx: -3 }}>
-      <ListItemButton onClick={toggle} disabled={busy || !online} sx={{ px: 3, minHeight: 64 }}>
-        <ListItemText
-          primary={t('Show interactive cards')}
-          secondary={grant.ui_capable == null ? t("It hasn't said yet whether it can show cards") : on ? t('Notes, tasks and agenda show as cards') : t('Text only')}
-        />
-        <Switch edge="end" checked={on} tabIndex={-1} slotProps={{ input: { 'aria-label': t('Show interactive cards') } }} />
-      </ListItemButton>
-    </List>
+      <SwitchRow
+        title={t('Show interactive cards')}
+        hint={grant.ui_capable == null ? t("It hasn't said yet whether it can show cards") : on ? t('Notes, tasks and agenda show as cards') : t('Text only')}
+        checked={on}
+        onChange={toggle}
+        disabled={busy || !online}
+        sx={{ mx: -3, px: 3, minHeight: 64 }}
+      />
     </Box>
   );
 }

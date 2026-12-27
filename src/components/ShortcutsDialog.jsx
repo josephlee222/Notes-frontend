@@ -6,7 +6,8 @@ export default function ShortcutsDialog({ open, onClose }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
-      <DialogContent>
+      {/* (Focusable, so that the arrow keys can scroll it on small screens.) */}
+      <DialogContent tabIndex={0}>
         <Table size="small" sx={{ '& td:first-of-type': { pl: 0 }, '& td:last-of-type': { pr: 0 } }}>
           <TableBody>
             {SHORTCUTS.map(([keys, does]) => (
