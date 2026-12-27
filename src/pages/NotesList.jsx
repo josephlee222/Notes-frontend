@@ -70,6 +70,7 @@ import ReminderGroups from './notes/ReminderGroups';
 import { useReminderGroups } from './notes/reminders';
 import { useKeepFocus } from './notes/useKeepFocus';
 import { useLatest, useToday } from '../useLatest';
+import { isEscape } from '../keys';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes();
@@ -203,7 +204,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   });
   useEffect(() => {
     if (!selecting) return;
-    const onKey = (e) => e.key === 'Escape' && leaveSel.current();
+    const onKey = (e) => isEscape(e) && leaveSel.current(); // (not one that drops a word in the labels window)
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting, leaveSel]);

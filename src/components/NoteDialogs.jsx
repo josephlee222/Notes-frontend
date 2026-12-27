@@ -327,7 +327,7 @@ export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeop
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
-      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { px: { xs: 0.5, sm: 2 } } }}>
         <Tab value="people" label={t('People')} icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
         <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>

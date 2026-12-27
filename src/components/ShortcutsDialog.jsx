@@ -17,7 +17,7 @@ export default function ShortcutsDialog({ open, onClose }) {
                     {keys.reduce((key, other) => t('{key} or {other}', { key, other }))}
                   </Box>
                 </TableCell>
-                <TableCell>{t(does)}</TableCell>
+                <TableCell sx={{ pl: { xs: 0, sm: 2 } }}>{t(does)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

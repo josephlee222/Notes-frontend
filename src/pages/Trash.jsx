@@ -30,6 +30,7 @@ import Page from '../components/Page';
 import { atEnd } from '../components/edges';
 import PageHeading from '../components/PageHeading';
 import { useLatest } from '../useLatest';
+import { isEscape } from '../keys';
 
 const TrashedNoteDialog = lazyDialog(() => import('./notes/TrashedNoteDialog'));
 
@@ -64,7 +65,7 @@ export default function Trash() {
   });
   useEffect(() => {
     if (!selecting) return;
-    const onKey = (e) => e.key === 'Escape' && leaveSel.current();
+    const onKey = (e) => isEscape(e) && leaveSel.current();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting, leaveSel]);

@@ -15,8 +15,9 @@ import { useLoad } from '../useReset';
 // One "Admin" destination with Dashboard, Users, Features and Marketplace tabs.
 const TABS = ['dashboard', 'users', 'features', 'marketplace'];
 
-// As wide as their words on a phone, and to be scrolled where these are long; four of the same width where there is room.
-const TABS_SX = { maxWidth: 560, mx: 'auto', width: '100%', '& .MuiTab-root': { minWidth: 0, px: { xs: 0.75, sm: 2 }, flex: { xs: '1 0 auto', sm: '1 0 0' } } };
+// As wide as their words on a phone, and to be scrolled where these are long; four of the same width where there is room,
+// but never narrower than their words (マーケットプレイス with the number of reports).
+const TABS_SX = { maxWidth: 560, mx: 'auto', width: '100%', '& .MuiTab-root': { minWidth: { xs: 0, sm: 'max-content' }, px: { xs: 0.75, sm: 2 }, flex: { xs: '1 0 auto', sm: '1 0 0' } } };
 
 // The tab's name, with how many templates people reported.
 function MarketplaceLabel({ count }) {
