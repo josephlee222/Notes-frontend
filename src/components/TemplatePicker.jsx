@@ -22,10 +22,10 @@ export function TemplateCard({ template, onClick }) {
         <Box
           aria-hidden
           sx={{
-            maxHeight: 132,
+            maxHeight: '8.25rem',
             overflow: 'hidden',
             pointerEvents: 'none',
-            fontSize: 13,
+            fontSize: '0.8125rem',
             color: 'text.secondary',
             maskImage: 'linear-gradient(#000 70%, transparent)',
             '& h1, & h2, & h3': { fontSize: 14, my: 0.5 },
@@ -52,7 +52,7 @@ export default function TemplatePicker({ open, onClose, onPick }) {
         <Typography variant="overline" color="textSecondary" sx={{ display: 'block', px: 0.5 }}>
           {label}
         </Typography>
-        <Box sx={{ columnCount: { xs: 2, sm: 2 }, columnGap: 1.5 }}>
+        <Box sx={{ columnCount: 2, columnWidth: '8.25rem', columnGap: 1.5 }}>
           {list.map((tpl) => (
             <TemplateCard key={tpl.id} template={tpl} onClick={() => pick(tpl)} />
           ))}

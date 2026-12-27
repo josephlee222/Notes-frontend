@@ -50,6 +50,7 @@ const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((
 const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((m) => ({ default: m.ColorDialog })));
 import { useLoad } from '../useReset';
 import NoteCard from '../components/NoteCard';
+import { columnsForText } from '../textScale';
 import { useSelectScope } from '../components/selectScope';
 import { estimateCard, searchText } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
@@ -297,7 +298,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   const md = useMediaQuery((t) => t.breakpoints.up('md'));
   // Where opening a note narrows the list (side by side), cards always render; see Masonry.
   const wide = useMediaQuery(SPLIT_QUERY);
-  const columns = pane ? 1 : md ? 4 : sm ? 3 : 2;
+  const columns = pane ? 1 : columnsForText(md ? 4 : sm ? 3 : 2);
   const activeIndex = !activeId ? -1 : pinned.some((n) => n.id === activeId) ? pinned.findIndex((n) => n.id === activeId) : pinned.length + others.findIndex((n) => n.id === activeId);
   const [shown, gridRef] = useProgressiveCount(pinned.length + others.length, { atLeast: activeIndex });
   const renderCard = (n) => (

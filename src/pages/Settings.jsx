@@ -89,7 +89,8 @@ function Header({ children }) {
 
 function Row({ icon, primary, secondary, onClick, end, disabled }) {
   return (
-    <ListItemButton onClick={onClick} disabled={disabled} sx={{ borderRadius: 0, minHeight: 56, py: 1.25, px: 2 }}>
+    // (When it can't be used, the line under it says why, and has to be readable.)
+    <ListItemButton onClick={onClick} disabled={disabled} sx={{ borderRadius: 0, minHeight: 56, py: 1.25, px: 2, '&.Mui-disabled': { opacity: 1, '& .MuiListItemIcon-root, & .MuiListItemText-primary': { opacity: 0.38 } } }}>
       <ListItemIcon>{icon}</ListItemIcon>
       <ListItemText primary={primary} secondary={secondary} />
       {end}
@@ -306,7 +307,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
                 {initial(user?.display_name || user?.username)}
               </Avatar>
             </ListItemAvatar>
-            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: 18 } } }} />
+            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: '1.125rem' } } }} />
             <ChevronRight color="action" />
           </ListItemButton>
 
@@ -553,7 +554,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           </DialogActions>
         </Dialog>
 
-        <Typography variant="caption" color="textDisabled" align="center" sx={{ display: 'block', mt: 3 }}>
+        <Typography variant="caption" color="textSecondary" align="center" sx={{ display: 'block', mt: 3 }}>
           Cloud Notepad · API {API_ORIGIN}
         </Typography>
       </Box>

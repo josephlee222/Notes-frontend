@@ -43,7 +43,7 @@ const tagLink = (path) => `/?tag=${encodeURIComponent(path)}`;
 
 // Passes className on, so a Chip's icon spacing (.MuiChip-icon) applies when the dot is its icon.
 export function ColorDot({ color, size = 10, className }) {
-  return <Box component="span" className={className} sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, display: 'inline-block', flexShrink: 0 }} />;
+  return <Box component="span" className={className ? `own-colour ${className}` : 'own-colour'} sx={{ width: size, height: size, borderRadius: '50%', bgcolor: color, display: 'inline-block', flexShrink: 0 }} />;
 }
 
 // Pin and colour, from a long-press or right-click on a label, and in Edit labels.
@@ -327,9 +327,9 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
         )
       )}
       {tree.size > FIND_FROM && (
-        <Box sx={{ mx: 1, mb: 0.5, px: 1.5, height: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
+        <Box sx={{ mx: 1, mb: 0.5, px: 1.5, minHeight: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
           <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => isEscape(e) && setQ('')} />
+          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => isEscape(e) && setQ('')} />
           {q && (
             <IconButton size="small" aria-label={t('Clear')} onClick={() => setQ('')} sx={{ minWidth: 32, minHeight: 32 }}>
               <Close sx={{ fontSize: 18 }} />

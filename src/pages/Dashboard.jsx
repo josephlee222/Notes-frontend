@@ -98,7 +98,7 @@ function BarChart({ title, data: all, unit, counted }) {
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
           {title}
         </Typography>
-        <Typography variant="body2" color="textSecondary" sx={{ mr: 1 }}>
+        <Typography variant="body2" sx={{ mr: 1 }}>
           {t('{total} in {days} days', { total: num(total), days })}
         </Typography>
         <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
@@ -270,7 +270,7 @@ function McpCard() {
           <Typography variant="body2" color="textSecondary">
             {tn(m.calls_24h, '{n} call in the last 24 hours · {week} in 7 days', '{n} calls in the last 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
-          <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
             {m.server_url}
           </Typography>
           {!m.env_enabled && (

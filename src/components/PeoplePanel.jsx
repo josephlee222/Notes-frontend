@@ -101,7 +101,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
         </Stack>
       )}
       {!isOwner && (
-        <Typography variant="body2" color="textSecondary">
+        <Typography variant="body2">
           {note.permission === 'view'
             ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '?' })
             : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '?' })}

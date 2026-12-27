@@ -66,7 +66,7 @@ function CopyField({ label, value, toast, mono = true, sx }) {
       slotProps={{
         input: {
           readOnly: true,
-          sx: mono ? { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14 } : undefined,
+          sx: mono ? { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem' } : undefined,
           endAdornment: (
             <InputAdornment position="end">
               <IconButton aria-label={t('Copy {name}', { name: label })} onClick={() => copy(value, toast)} edge="end">
@@ -92,7 +92,7 @@ function CommandBox({ label, value, toast }) {
       <Box sx={{ position: 'relative', border: 1, borderColor: 'divider', borderRadius: '16px', py: 1.75, pl: 1.75, pr: 6.5 }}>
         <Box
           component="code"
-          sx={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14, lineHeight: 1.6, overflowX: 'auto', userSelect: 'all' }}
+          sx={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem', lineHeight: 1.6, overflowX: 'auto', userSelect: 'all' }}
         >
           {value.split(' ').map((w, i) => (
             <span key={i}>

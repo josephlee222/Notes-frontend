@@ -114,6 +114,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           width: '100%',
           py: compact ? 0.25 : 0.5,
           borderRadius: '16px',
+          '--focus-offset': '-2px', // (the rail cuts off what is outside)
           '&:hover .rail-pill::after, &.Mui-focusVisible .rail-pill::after': { opacity: 1 },
         }}
       >
@@ -154,7 +155,8 @@ export default function NavRail({ onMenu, menuOpen }) {
           )}
         </Box>
         {!compact && (
-          <Typography variant="caption" aria-hidden sx={{ fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
+          // (The rail keeps its width when the browser's text is larger, so its words only grow a little. The menu's grow in full.)
+          <Typography variant="caption" aria-hidden sx={{ fontSize: 'min(0.75rem, 14px)', fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
             {d.short ? t(d.short) : name}
           </Typography>
         )}

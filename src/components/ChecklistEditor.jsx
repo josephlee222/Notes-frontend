@@ -344,7 +344,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
     const [above, below] = [items[part[n - 1]], items[part[n + 1]]];
     const { selectionStart: start, selectionEnd: end } = el;
     const [first, last] = [end === 0, start === el.value.length];
-    const oneLine = el.clientHeight < 60;
+    const oneLine = el.clientHeight - 20 < 1.5 * parseFloat(getComputedStyle(el).lineHeight); // (20: its padding)
     const go = (to, at) => to && put(to.key, Math.min(at, to.text.length));
     const modified = e.ctrlKey || e.metaKey || e.altKey;
     let done = true;

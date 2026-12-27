@@ -28,7 +28,7 @@ export default function RailItemsPicker({ user }) {
           const disabled = fixed || (!on && full);
           return (
             <ListItemButton key={i.id} onClick={() => toggle(i.id)} disabled={disabled} sx={{ minHeight: 52, borderRadius: '12px', '&.Mui-disabled': { opacity: fixed ? 1 : 0.5 } }}>
-              <ListItemIcon sx={{ minWidth: 44, color: on ? 'text.primary' : 'text.secondary' }}>{navIcon(i)}</ListItemIcon>
+              <ListItemIcon sx={{ minWidth: '2.75rem', color: on ? 'text.primary' : 'text.secondary' }}>{navIcon(i)}</ListItemIcon>
               <ListItemText primary={t(i.label)} secondary={fixed ? t('Always on the rail') : null} />
               <Checkbox edge="end" checked={on} disabled={disabled} tabIndex={-1} slotProps={{ input: { 'aria-label': t('{name} on the rail', { name: t(i.label) }) } }} />
             </ListItemButton>

@@ -12,6 +12,8 @@ export function ColorDialog({ open, value, onClose, onSave, colors, mode }) {
             <Box key={k || 'none'} sx={{ textAlign: 'center' }}>
               <Box
                 role="button"
+                className="own-colour"
+                aria-pressed={(value || null) === k}
                 aria-label={k ? t(COLOR_NAMES[k]) : t('No colour')}
                 onClick={() => onSave(k)}
                 sx={{

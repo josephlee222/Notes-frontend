@@ -1,11 +1,11 @@
-/* Syntax colours for highlighted code, light and dark */
-.hljs-comment, .hljs-quote { color: #6a737d; font-style: italic; }
+/* Syntax colours for highlighted code, light and dark: 4.5:1 or more on a code block (theme.test.js) */
+.hljs-comment, .hljs-quote { color: #5d666f; font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: #b5179e; }
-.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute { color: #2a7d2e; }
-.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable, .hljs-template-variable { color: #b35c00; }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute { color: #257028; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable, .hljs-template-variable { color: #a05000; }
 .hljs-title, .hljs-section, .hljs-function .hljs-title, .hljs-title.function_ { color: #1f5fbf; }
 .hljs-built_in, .hljs-class .hljs-title, .hljs-title.class_ { color: #7a4bbf; }
-.hljs-attr, .hljs-name, .hljs-tag { color: #1f7a8c; }
+.hljs-attr, .hljs-name, .hljs-tag { color: #1f7284; }
 .hljs-deletion { color: #c62828; }
 .hljs-meta { color: #616161; }
 .hljs-emphasis { font-style: italic; }

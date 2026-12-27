@@ -74,7 +74,7 @@ function Ask({ info, request }) {
       <Typography variant="h5" component="h1" align="center" sx={{ fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'balance' }}>
         {tx('{name} wants to use your notes', { name: <bdi title={info.client_name}>{shortName(info.client_name)}</bdi> })}
       </Typography>
-      <Typography align="center" color="textSecondary" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
+      <Typography align="center" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
         {tx('Signed in as {name}', { name: <b>@{user?.username}</b> })}
       </Typography>
 

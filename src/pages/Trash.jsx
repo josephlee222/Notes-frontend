@@ -17,6 +17,7 @@ import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
 import NoteCard from '../components/NoteCard';
 import { searchText } from '../components/noteCardParts';
+import { cardColumns } from '../textScale';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import Page from '../components/Page';
@@ -178,7 +179,7 @@ export default function Trash() {
             {t('No notes in trash match “{query}”', { query: q })}
           </Typography>
         )}
-        <Box {...selectScope} sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
+        <Box {...selectScope} sx={cardColumns}>
           {shown.map((n) => {
             const left = daysLeft(n);
             return (

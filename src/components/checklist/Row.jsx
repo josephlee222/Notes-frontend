@@ -78,4 +78,4 @@ export default memo(function Row({ item, level, field, flash, cursors, start, re
   );
 });
 
-const CURSOR_SX = { fontSize: 16, lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' };
+const CURSOR_SX = { lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' };

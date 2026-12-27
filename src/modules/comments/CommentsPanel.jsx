@@ -87,7 +87,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
               fullWidth
               value={text}
               onChange={(e) => setText(e.target.value)}
-              sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 15 }}
+              sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: '0.9375rem' }}
               inputProps={{ 'aria-label': t('Edit comment'), maxLength: 5000 }}
             />
             <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1, mt: 0.5 }}>
@@ -100,7 +100,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
             </Stack>
           </Box>
         ) : (
-          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 15, lineHeight: 1.5 }}>
+          <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.9375rem', lineHeight: 1.5 }}>
             {c.body}
           </Typography>
         )}
@@ -304,7 +304,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
               }
             }}
             inputProps={{ 'aria-label': t('Add a comment'), maxLength: 5000, enterKeyHint: 'enter' }}
-            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 16 }}
+            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 'max(16px, 1rem)' }}
           />
           <Tooltip title={t('Send')}>
             <span>

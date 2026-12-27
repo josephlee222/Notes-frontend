@@ -132,7 +132,7 @@ export default function ModuleActivity({ open, onClose, module }) {
           <Box sx={rowsIn}>
             <Box component="section" aria-label={t('Last 7 days')} sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
               <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
-              <Typography variant="body2" color="textSecondary">
+              <Typography variant="body2">
                 {week.total
                   ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
                   : t('No calls')}
@@ -143,7 +143,7 @@ export default function ModuleActivity({ open, onClose, module }) {
                     <Box component="li" key={m.method}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
                         <Typography variant="caption">{methodWord(m.method)}</Typography>
-                        <Typography variant="caption" color="textSecondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                           {m.problems > 0 ? aside(num(m.count), problemCount(m.problems)) : num(m.count)}
                         </Typography>
                       </Box>

@@ -3,6 +3,7 @@ import './motion/motion.css';
 import './viewport.css';
 import { installOverlayScrollbars } from './overlayScrollbars';
 import { installKeyboardInset } from './keyboardInset';
+import { installFocusRing } from './focusRing';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/600.css';
@@ -15,6 +16,7 @@ import { startLanguage, useLanguage } from './i18n';
 
 installOverlayScrollbars();
 installKeyboardInset();
+installFocusRing();
 
 // Another language draws the whole app anew, so nothing keeps text in the old one.
 // eslint-disable-next-line react-refresh/only-export-components

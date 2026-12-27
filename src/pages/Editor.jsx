@@ -143,6 +143,8 @@ const besideNote = { panel: null };
 const keep = (ref, sel) => {
   ref.current = sel;
 };
+// The title, and what shows other people's carets over it.
+const TITLE_SX = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' };
 const WIKI_BEFORE = /\[\[([^\]\n|]{0,40})$/;
 const LINE_BLOCKS = { '## ': ['heading', 2], '- ': ['bulletList'], '- [ ] ': ['taskList'], '1. ': ['orderedList'], '> ': ['blockquote'] };
 
@@ -1226,7 +1228,7 @@ export default function Editor() {
             >
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
-                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
+                <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={TITLE_SX} />
               ))}
               <InputBase
                 inputRef={titleRef}
@@ -1241,7 +1243,7 @@ export default function Editor() {
                     startWriting();
                   }
                 }}
-                sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
+                sx={{ ...TITLE_SX, p: 0, '& textarea': GROW_SX }}
                 onPaste={pasteTitle}
                 readOnly={readOnly}
                 inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1, maxLength: TITLE_MAX }}

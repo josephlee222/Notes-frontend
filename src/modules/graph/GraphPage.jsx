@@ -413,12 +413,21 @@ export default function Graph() {
           />
         </Box>
       )}
-      <Box ref={boxRef} sx={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+      <Box
+        ref={boxRef}
+        sx={{
+          flex: 1,
+          position: 'relative',
+          overflow: 'hidden',
+          // Where the keyboard is: a ring around the dot (its first circle), as an outline would be a box around its name too.
+          '& g:focus-visible': { opacity: '1 !important', '& > circle:first-of-type': { stroke: 'var(--focus)', strokeWidth: 2.5, vectorEffect: 'non-scaling-stroke' } },
+        }}
+      >
         {colorBy === 'label' && (linked || showUnlinked) && (
           <Stack direction="row" aria-label={t('Legend')} sx={{ position: 'absolute', top: 8, left: 8, right: 8, gap: 0.75, flexWrap: 'wrap', zIndex: 1, pointerEvents: 'none' }}>
             {[...labelHues.values(), { name: t('Other'), hue: dark ? theme.palette.grey[700] : theme.palette.grey[400] }].map((l) => (
               <Box key={l.name} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '16px', bgcolor: alpha(theme.palette.background.paper, 0.9), boxShadow: 1, typography: 'caption', color: 'text.primary' }}>
-                <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: l.hue }} />
+                <Box className="own-colour" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: l.hue }} />
                 {l.name}
               </Box>
             ))}
@@ -493,7 +502,7 @@ export default function Graph() {
                     style={{ cursor: 'pointer', outline: 'none', opacity: dim ? 0.25 : 1, transition: transition('opacity', DUR.short3, EASE.standard) }}
                   >
                     {/* A larger invisible target makes small nodes easy to tap. */}
-                    <circle cx={p.x} cy={p.y} r={Math.max(r, 24 / view.k)} fill="transparent" />
+                    <circle cx={p.x} cy={p.y} r={Math.max(r / Math.min(1, view.k) + 6 / view.k, 24 / view.k)} fill="transparent" />
                     <circle
                       cx={p.x}
                       cy={p.y}

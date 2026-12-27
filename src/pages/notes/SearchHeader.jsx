@@ -14,6 +14,7 @@ import { usePane } from '../../components/pane';
 import { t } from '../../i18n';
 import { initial } from '../../people';
 import { isEscape } from '../../keys';
+import { cardColumns } from '../../textScale';
 
 export function ErrorDetails({ text }) {
   const [open, setOpen] = useState(false);
@@ -31,7 +32,7 @@ export function ErrorDetails({ text }) {
 export function SkeletonGrid() {
   const heights = [120, 180, 90, 150, 110, 160];
   return (
-    <Box sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }} aria-busy="true" aria-label={t('Loading notes')}>
+    <Box sx={cardColumns} aria-busy="true" aria-label={t('Loading notes')}>
       {heights.map((h, i) => (
         <Skeleton key={i} variant="rounded" height={h} sx={{ mb: 1.5, borderRadius: '16px', breakInside: 'avoid' }} />
       ))}
@@ -114,7 +115,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           // A short delay lets a tap on a filter chip land before the row hides.
           onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
           placeholder={title ? t('Search') : t('Search your notes')}
-          sx={{ flex: 1, minWidth: 56, fontSize: 16, ml: 0.5 }}
+          sx={{ flex: 1, minWidth: 56, fontSize: 'max(16px, 1rem)', ml: 0.5 }}
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (

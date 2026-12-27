@@ -53,7 +53,7 @@ function Highlight({ text, q }) {
 
 // Material 3 assist chips for metadata: outlined, with an icon.
 const REMINDER = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
-const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
+const metaChip = { fontSize: '0.75rem', borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: '0.875rem', ml: '6px' } };
 
 // The round select mark on a card's corner. It is drawn with pseudo-elements that appear once
 // an ancestor (the list) carries data-selecting, so select mode starts and ends without a render
@@ -71,6 +71,7 @@ const MARK = {
   pointerEvents: 'none',
   animation: 'var(--dur-short4) var(--ease-emphasized-decelerate) backwards vt-pop-in',
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+  forcedColorAdjust: 'none', // Windows' contrast themes would leave no tick
 };
 const TICK = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z%27/%3E%3C/svg%3E") center / 16px no-repeat';
 const WRAP = {
@@ -276,7 +277,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
         userSelect: 'none',
         WebkitUserSelect: 'none',
         ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}),
-        ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1 } : {}),
+        ...(selected || active ? { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -1, '& .MuiCardActionArea-root.Mui-focusVisible': { outlineOffset: '-7px' } } : {}),
       }}
     >
       <CardActionArea onClick={() => onClick(note)} onContextMenu={onContextMenu} aria-pressed={selected ? true : undefined}>
@@ -348,9 +349,9 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                       }}
                       sx={{ display: 'inline-flex', p: '3px', mt: '-2px', borderRadius: '50%', color: l.checked ? 'primary.main' : 'text.secondary', cursor: canTick ? 'pointer' : 'default', '&:hover': canTick ? { bgcolor: 'action.hover' } : {}, '[data-selecting] &': { cursor: 'inherit', bgcolor: 'transparent' } }}
                     >
-                      {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
+                      {l.checked ? <CheckBox sx={{ fontSize: '1.125rem' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem' }} />}
                     </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { opacity: 0.7 } : {}) }}>
+                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
                       <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
                         <Highlight text={l.text} q={q} />
                       </span>{' '}
@@ -415,7 +416,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               ))}
             </Stack>
           )}
-          <Typography variant="caption" color="textDisabled" sx={{ display: 'block', mt: 1 }}>
+          <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
             {caption ?? (
               <>
                 {friendlyDate(editedAt(note))}

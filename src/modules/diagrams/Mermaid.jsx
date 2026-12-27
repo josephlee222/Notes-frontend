@@ -54,5 +54,5 @@ export default function Mermaid({ code }) {
         <CircularProgress size={24} />
       </Box>
     );
-  return <Box className="mermaid-diagram" sx={{ my: 1, overflowX: 'auto', '& svg': { maxWidth: '100%', height: 'auto' } }} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <Box className="mermaid-diagram" sx={{ my: 1, overflowX: 'auto', '& svg': { display: 'block', mx: 'auto', maxWidth: '100%', height: 'auto' } }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

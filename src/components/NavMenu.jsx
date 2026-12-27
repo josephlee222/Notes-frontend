@@ -117,7 +117,7 @@ export default function NavMenu({ open, onClose, rail }) {
                   Cloud Notepad
                 </Typography>
               )}
-              <Typography variant={rail ? 'subtitle2' : 'body2'} color={rail ? 'textPrimary' : 'textSecondary'} sx={{ fontWeight: rail ? 600 : undefined }} noWrap>
+              <Typography variant={rail ? 'subtitle2' : 'body2'} sx={{ fontWeight: rail ? 600 : undefined }} noWrap>
                 {user?.display_name || user?.username}
                 {user?.is_admin ? ` · ${t('Admin')}` : ''}
               </Typography>
@@ -151,7 +151,7 @@ export default function NavMenu({ open, onClose, rail }) {
                 onClose();
                 newNote();
               }}
-              sx={{ mt: '18px', mb: 1.5, height: 56, borderRadius: '16px', px: 2, gap: 1.5, boxShadow: 'none', textTransform: 'none', fontWeight: 600, fontSize: 15 }}
+              sx={{ mt: '18px', mb: 1.5, height: 56, borderRadius: '16px', px: 2, gap: 1.5, boxShadow: 'none', textTransform: 'none', fontWeight: 600, fontSize: '0.9375rem' }}
             >
               <Add />
               <span className="expand-text">{t('New note')}</span>

@@ -19,8 +19,8 @@ export default function PreviewLines({ md, max = 6, short = false }) {
           <Box key={i} sx={{ height: 6 }} />
         ) : l.type === 'task' ? (
           <Box key={i} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
-            {l.checked ? <CheckBox sx={{ fontSize: 18, mt: '1px', color: 'primary.main' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18, mt: '1px' }} />}
-            <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { opacity: 0.7 } : {}), ...(short ? { display: 'flex' } : {}) }}>
+            {l.checked ? <CheckBox sx={{ fontSize: '1.125rem', mt: '1px', color: 'primary.main' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem', mt: '1px' }} />}
+            <Box component="span" sx={{ flex: 1, minWidth: 0, ...(short ? { display: 'flex' } : {}) }}>
               <Box component="span" sx={{ ...cut(0), ...(l.checked ? { textDecoration: 'line-through' } : {}) }}>
                 {l.text}
               </Box>{' '}

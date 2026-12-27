@@ -8,10 +8,39 @@ import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 export const AMBER_FILL = amber[600]; // #FFB300
 const AMBER_TEXT_LIGHT = '#8A5A00'; // 5.9:1 on white
 
+// What lies over the page in the dark theme: dialogs and sheets, and menus over those. (MUI would lighten each kind by
+// itself, up to a washed-out mid grey.) The page is #1c1c1c and a card #262626.
+const DARK_SHEET = '#2b2b2b';
+const DARK_MENU = '#303030';
+
+// MUI's widths of the two small kinds of dialog, and wider where the browser's text is set larger.
+const DIALOG_WIDTH = { xs: 'max(444px, 27.75rem)', sm: 'max(600px, 37.5rem)' };
+
 // Roboto has no Japanese or Chinese characters: the language's own system fonts come next, so shared
 // characters take the shapes its readers expect (system-ui alone may pick another language's font).
 const own = () => LANGUAGES.find((l) => l.id === language());
 const fontFamily = () => ['Roboto', '"Noto Sans"', own().fonts, 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'].filter(Boolean).join(', ');
+
+// Windows' contrast themes replace every colour and drop shadows, and what is chosen was shown with a background only.
+const CHOSEN = ':is(.Mui-selected, [aria-current="page"], [aria-selected="true"], [aria-pressed="true"], [role="radio"][aria-checked="true"])';
+const forcedColors = {
+  '@media (forced-colors: active)': {
+    [CHOSEN]: { outline: '2px solid Highlight !important', outlineOffset: '-2px !important' },
+    [`${CHOSEN}:is(:focus-visible, .Mui-focusVisible)`]: { outline: '4px double Highlight !important' },
+    // Dots say something with their colour, so they keep it, with a line around them that shows on any background.
+    '.own-colour': { forcedColorAdjust: 'none', outline: '1px solid CanvasText' },
+    // The bar of how much is used or done.
+    '.MuiLinearProgress-root': { border: '1px solid' },
+    '.MuiLinearProgress-bar': { forcedColorAdjust: 'none', backgroundColor: 'Highlight' },
+    '.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { forcedColorAdjust: 'none', backgroundColor: 'Highlight' },
+    // Where only a shade or a shadow showed the edge.
+    '.MuiPaper-elevation:not(.MuiPaper-elevation0)': { border: '1px solid' },
+    ':is([role="search"], .MuiFab-root, .MuiButton-contained, .MuiChip-filled):not(.Mui-focusVisible)': { outline: '1px solid !important', outlineOffset: '-1px' },
+  },
+};
+
+/** A colour for --focus, the ring around what the keyboard is on (see focusVisible below, and focusRing.js for --focus-off). */
+export const focus = (colour) => `var(--focus-off, ${colour})`;
 
 export function buildTheme(mode, reduced = false) {
   const dark = mode === 'dark';
@@ -31,8 +60,13 @@ export function buildTheme(mode, reduced = false) {
       background: dark ? { default: '#1c1c1c', paper: '#262626' } : { default: grey[100], paper: '#ffffff' },
       surface: { main: surface, scrolled: dark ? '#2a2a2a' : grey[200], search: dark ? '#2f2f2f' : '#e6e6e6' },
       grey,
+      // To be readable on the lighter dialogs and menus too: a button that is off, and "Delete".
+      ...(dark && { action: { disabled: 'rgba(255, 255, 255, 0.38)' }, error: { main: '#ff7961' } }),
     },
     shape: { borderRadius: 16 },
+    // The ring around what the keyboard is on (MUI draws it inside where it would be cut off). Something that its colour
+    // doesn't show on sets --focus.
+    focusVisible: { outlineColor: 'var(--focus)', outlineOffset: 'var(--focus-offset, 2px)' },
     // MUI's own transitions (Drawer, Menu, Dialog, Collapse, Snackbar, ripples) use the Material 3 tokens.
     transitions: {
       easing: { easeInOut: EASE.emphasized, easeOut: EASE.emphasizedDecelerate, easeIn: EASE.emphasizedAccelerate, sharp: EASE.standardAccelerate },
@@ -46,12 +80,30 @@ export function buildTheme(mode, reduced = false) {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
-          ':root': cssVars,
-          html: { backgroundColor: dark ? '#1c1c1c' : grey[100], ...own().css },
+          ':root': { ...cssVars, '--focus': focus(dark ? AMBER_FILL : AMBER_TEXT_LIGHT) },
+          ':root[data-pointer]': { '--focus-off': 'transparent' },
+          // The same ring on what isn't MUI's. (:where: any style of its own wins.)
+          ':where(a, button, summary, [role=button], [role=checkbox]):where(:focus-visible)': { outline: '2px solid var(--focus)', outlineOffset: 'var(--focus-offset, 2px)' },
+          // (Strict: no line of Japanese starts with ー or a small ょ. Always, as notes can be in Japanese in any language of the app.)
+          html: { backgroundColor: dark ? '#1c1c1c' : grey[100], lineBreak: 'strict', ...own().css },
           ...(own().css && { '.ProseMirror, .markdown, .MuiCard-root, textarea': { textWrap: 'wrap', wordBreak: 'normal', textAutospace: 'no-autospace' } }),
+          ...forcedColors,
           // Scrollbars: see overlayScrollbars.js (thin bars drawn over the content on computers).
+          // An iPhone zooms in on a field with smaller text, and stays there.
+          '@supports (-webkit-touch-callout: none)': { 'input, textarea, select': { fontSize: 'max(16px, 1em) !important' } },
+          // The browser's own icon and calendar of a date field, light or dark as the app is.
+          'input[type*=date]': { colorScheme: mode },
           'input[type=search]::-webkit-search-cancel-button': { display: 'none', WebkitAppearance: 'none' },
         },
+      },
+      // (A <button> has a font of its own in every browser.)
+      MuiButtonBase: { styleOverrides: { root: { fontFamily: 'inherit' } } },
+      // Text fields show with their border where one is.
+      MuiInputBase: { styleOverrides: { root: { '&.Mui-focused': { outline: 'none', boxShadow: 'none' } } } },
+      // Between its children, not as margins on them: a second line starts where the first does.
+      MuiStack: { defaultProps: { useFlexGap: true } },
+      MuiPaper: {
+        styleOverrides: { root: ({ ownerState }) => (dark ? { backgroundImage: 'none', ...(ownerState.elevation > 0 && { backgroundColor: DARK_SHEET }) } : {}) },
       },
       // Without spaces a title's last character or two often end up on a line of their own.
       MuiDialogTitle: { styleOverrides: { root: own().load ? { textWrap: 'balance' } : {} } },
@@ -63,7 +115,7 @@ export function buildTheme(mode, reduced = false) {
       },
       // Android and Material ask for 48 px touch targets.
       MuiIconButton: {
-        styleOverrides: { root: { minWidth: 48, minHeight: 48 }, sizeSmall: { minWidth: 40, minHeight: 40 } },
+        styleOverrides: { root: { minWidth: 48, minHeight: 48, '--focus-offset': '-2px' }, sizeSmall: { minWidth: 40, minHeight: 40 } },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
@@ -92,21 +144,29 @@ export function buildTheme(mode, reduced = false) {
       // Full-screen dialogs on phones are square pages with the app background; floating ones keep 28 px corners.
       MuiDialog: {
         defaultProps: { transitionDuration: reduced ? 0 : TIMING.dialog },
-        styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default, backgroundImage: 'none' } : {}) }) },
+        styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(!ownerState.fullScreen && DIALOG_WIDTH[ownerState.maxWidth] && { maxWidth: DIALOG_WIDTH[ownerState.maxWidth] }), ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default } : {}) }) },
       },
       MuiMenu: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
-      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
+      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu }, styleOverrides: { paper: dark ? { backgroundColor: DARK_MENU } : {} } },
       MuiSnackbar: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.snackbar } },
       MuiCollapse: { defaultProps: { timeout: reduced ? 0 : TIMING.fold } },
       MuiSkeleton: { defaultProps: { animation: reduced ? 'pulse' : 'wave' } },
       // The bar is dark in light mode and nearly white in dark mode. A long word breaks: the button must stay on the screen.
       MuiSnackbarContent: {
         styleOverrides: {
-          root: { maxWidth: 560 },
+          root: { maxWidth: 560, '--focus': focus(dark ? AMBER_TEXT_LIGHT : amber[400]) },
           message: { overflowWrap: 'anywhere' },
           action: { '& .MuiButton-root': { color: dark ? AMBER_TEXT_LIGHT : amber[400] } },
         },
       },
+      // MUI's grey is just too pale to read, and so is the main colour of the chosen one on a pale tone of itself.
+      MuiToggleButton: {
+        styleOverrides: { root: ({ ownerState, theme: t }) => (dark ? {} : { color: t.palette.text.secondary, ...(ownerState.color === 'primary' && { '&.Mui-selected': { color: t.palette.primary.dark } }) }) },
+      },
+      MuiCheckbox: { styleOverrides: { root: { '&.Mui-focusVisible svg:first-of-type': { borderRadius: 4 } } } },
+      // Icons follow the browser's text size, and so does the room for them.
+      MuiListItemIcon: { styleOverrides: { root: { minWidth: '2.25rem' } } },
+      MuiMenuItem: { styleOverrides: { root: { whiteSpace: 'normal', '& .MuiListItemIcon-root': { minWidth: '2.25rem' } } } },
       MuiCard: {
         defaultProps: { elevation: 0 },
         styleOverrides: {
@@ -117,11 +177,15 @@ export function buildTheme(mode, reduced = false) {
       // The empty part is grey: in a pale tone of the bar's own colour an empty bar looked like a full one.
       MuiLinearProgress: { styleOverrides: { root: ({ theme: t }) => ({ backgroundColor: alpha(t.palette.text.primary, dark ? 0.16 : 0.1) }), bar: { borderRadius: 'inherit' } } },
       // MUI's own words. The theme is made again when the language changes.
-      MuiAutocomplete: { defaultProps: { openText: t('Open'), closeText: t('Close'), clearText: t('Clear'), noOptionsText: t('No options') } },
+      MuiAutocomplete: { styleOverrides: { paper: dark ? { backgroundColor: DARK_MENU } : {} }, defaultProps: { openText: t('Open'), closeText: t('Close'), clearText: t('Clear'), noOptionsText: t('No options') } },
       MuiAlert: { defaultProps: { closeText: t('Close') } },
       MuiTextField: { defaultProps: { variant: 'outlined' } },
+      // The line under a field that is off says why.
+      MuiFormHelperText: { styleOverrides: { root: ({ theme: t }) => ({ '&.Mui-disabled': { color: t.palette.text.secondary } }) } },
       MuiListItemButton: { styleOverrides: { root: { borderRadius: 28 } } },
-      MuiChip: { styleOverrides: { root: { borderRadius: 8 } } },
+      // Heights in rem: they hold text, which follows the browser's text size. Rows of chips scroll and cut off what is
+      // outside, so the ring goes inside.
+      MuiChip: { styleOverrides: { root: { borderRadius: 8, height: '2rem', '--focus-offset': '-2px' }, sizeSmall: { height: '1.5rem' } } },
     },
   });
 }

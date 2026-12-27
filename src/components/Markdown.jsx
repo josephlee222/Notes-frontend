@@ -14,6 +14,7 @@ import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
+import { headingLook } from '../markdown/headingLook';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
@@ -258,6 +259,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         '& table': { borderCollapse: 'collapse', width: '100%', display: 'block', overflowX: 'auto' },
         '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5 },
         '& h1, & h2, & h3': { lineHeight: 1.25 },
+        ...headingLook,
         '& a.wiki-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark, fontWeight: 500, textDecoration: 'none', borderBottom: '1px solid currentColor' },
         '& a.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
         '& .katex-display': { overflowX: 'auto', overflowY: 'hidden', py: 0.5 },

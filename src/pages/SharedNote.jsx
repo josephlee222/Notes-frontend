@@ -34,7 +34,7 @@ export default function SharedNote() {
       </AppBar>
       <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
         {!note && !error && <CircularProgress />}
-        {error && <Typography color="textSecondary">{error}</Typography>}
+        {error && <Typography>{error}</Typography>}
         {note && (
           <>
             <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>

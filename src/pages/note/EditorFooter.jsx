@@ -24,6 +24,7 @@ const barSx = {
   touchAction: 'manipulation', // quick taps on Undo don't zoom
   containerType: 'inline-size',
   '& .MuiIconButton-root': { width: 'var(--cell)', minWidth: 40, height: 48, px: 0, borderRadius: '14px' },
+  '& .MuiIconButton-root svg': { fontSize: 'min(1.5rem, 30px)' }, // (with large text they would touch each other)
   '& .tools': { display: 'flex', flex: 1, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } },
   '@container (max-width: 579px)': { '& .spare': { display: 'none' } },
   '@container (max-width: 799px)': { '& .wide': { display: 'none' } },

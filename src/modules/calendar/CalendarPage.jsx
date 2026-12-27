@@ -143,7 +143,7 @@ export default function Calendar() {
           disabled={task.note.permission === 'view'}
           onChange={(e) => tick(task, e.target.checked)}
           slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: inlinePlain(task.text) }) } }}
-          sx={{ mt: 0.25, '&.Mui-checked': { color: 'accent.main' } }}
+          sx={{ mt: 0.25 }}
         />
         <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
           <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
@@ -253,8 +253,8 @@ export default function Calendar() {
             display: 'grid',
             gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
             gap: roomy ? 0.75 : 0.5,
-            // Wide windows: the week rows share the height left under the bars, within limits.
-            ...(side ? { gridTemplateRows: `auto repeat(${cells.length / 7}, clamp(84px, calc((var(--app-h) - 240px) / ${cells.length / 7}), 160px))` } : roomy ? { gridAutoRows: 'minmax(92px, auto)', gridTemplateRows: 'auto' } : {}),
+            // Wide windows: the week rows share the height left under the bars, within limits (and with room for larger text).
+            ...(side ? { gridTemplateRows: `auto repeat(${cells.length / 7}, calc(clamp(84px, (var(--app-h) - 240px) / ${cells.length / 7}, 160px) + 6 * (1rem - 16px)))` } : roomy ? { gridAutoRows: 'minmax(92px, auto)', gridTemplateRows: 'auto' } : {}),
           }}
           role="grid"
           aria-label={t('Month')}
@@ -297,23 +297,24 @@ export default function Calendar() {
                     gap: 0.25,
                     overflow: 'hidden',
                     bgcolor: isSel ? 'accent.main' : inMonth ? alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.06 : 0.035) : 'transparent',
-                    color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
+                    color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.secondary',
                     transition: transition('background-color', DUR.short3, EASE.standard),
                     '&:hover': { bgcolor: isSel ? 'accent.main' : alpha(theme.palette.text.primary, 0.08) },
                   })}
                 >
                   <Box
                     component="span"
+                    className={isToday && !isSel ? 'own-colour' : undefined}
                     sx={{
                       alignSelf: 'flex-start',
-                      minWidth: 26,
-                      height: 26,
+                      minWidth: '1.625rem',
+                      height: '1.625rem',
                       px: 0.5,
-                      borderRadius: '13px',
+                      borderRadius: '1rem',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: 13,
+                      fontSize: '0.8125rem',
                       fontWeight: isToday ? 700 : 500,
                       bgcolor: isToday && !isSel ? 'primary.main' : 'transparent',
                       color: isToday && !isSel ? 'primary.contrastText' : 'inherit',
@@ -326,15 +327,15 @@ export default function Calendar() {
                       {task ? (
                         <Box sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '2px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary' }} />
                       ) : (
-                        <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
+                        <Box className="own-colour" sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
-                      <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
+                      <Typography component="span" noWrap sx={{ fontSize: '0.75rem', lineHeight: 1.5 }}>
                         {task ? inlinePlain(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
                       </Typography>
                     </Stack>
                   ))}
                   {more > 0 && (
-                    <Typography component="span" sx={{ fontSize: 11, color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
+                    <Typography component="span" sx={{ fontSize: '0.6875rem', color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
                       {t('+{n} more', { n: num(more) })}
                     </Typography>
                   )}
@@ -353,9 +354,8 @@ export default function Calendar() {
                   flexDirection: 'column',
                   gap: 0.5,
                   bgcolor: isSel ? 'accent.main' : 'transparent',
-                  color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.disabled',
-                  outline: isToday && !isSel ? '2px solid' : 'none',
-                  outlineColor: 'primary.main',
+                  color: isSel ? 'accent.contrastText' : inMonth ? 'text.primary' : 'text.secondary',
+                  ...(isToday && !isSel && { border: '2px solid', borderColor: 'primary.main' }),
                   transition: transition('background-color', DUR.short3, EASE.standard),
                 }}
               >
@@ -363,8 +363,8 @@ export default function Calendar() {
                   {d.getDate()}
                 </Typography>
                 <Stack direction="row" spacing={0.4} sx={{ height: 6 }}>
-                  {e?.notes.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'text.secondary' }} />}
-                  {e?.reminders.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
+                  {e?.notes.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'text.secondary' }} />}
+                  {e?.reminders.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
                   {openTasks.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '1.5px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary', boxSizing: 'border-box' }} />}
                 </Stack>
               </ButtonBase>
@@ -373,13 +373,13 @@ export default function Calendar() {
         </Box>
         <Stack direction="row" spacing={2} sx={{ mt: 1, justifyContent: 'center' }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'text.secondary' }} />
+            <Box className="own-colour" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'text.secondary' }} />
             <Typography variant="caption" color="textSecondary">
               {t('Notes')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
+            <Box className="own-colour" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
             <Typography variant="caption" color="textSecondary">
               {t('Reminders')}
             </Typography>

@@ -103,12 +103,11 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         disabled={readOnly}
         onChange={(e) => onToggle(task, e.target.checked)}
         slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: inlinePlain(task.text) }) } }}
-        sx={{ mt: '1px', color: 'text.secondary', '&.Mui-checked': { color: 'accent.main' } }}
+        sx={{ mt: '1px' }}
       />
       <ButtonBase onClick={(e) => onOpen(task, e.currentTarget.closest('[data-task-row]'))} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
         <Typography
           sx={{
-            fontSize: 16,
             lineHeight: 1.4,
             overflowWrap: 'anywhere',
             color: done ? 'text.secondary' : 'text.primary',
@@ -136,7 +135,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
             </Box>
           )}
           <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', color: 'text.secondary', minWidth: 0, maxWidth: '100%' }}>
-            {dot ? <Box component="span" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: dot, border: 1, borderColor: 'divider', flexShrink: 0 }} /> : <NotesOutlined sx={{ fontSize: 15 }} />}
+            {dot ? <Box component="span" className="own-colour" sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: dot, border: 1, borderColor: 'divider', flexShrink: 0 }} /> : <NotesOutlined sx={{ fontSize: 15 }} />}
             <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {task.note.title || t('Untitled')}
               {task.note.permission && task.note.permission !== 'owner' ? ` · ${task.note.owner_name || t('shared')}` : ''}
@@ -296,7 +295,7 @@ export default function Tasks() {
   const header = (label, count, color) => (
     <Typography variant="subtitle2" data-flip={label} sx={{ px: 1.5, pt: 2.5, pb: 0.5, fontWeight: 600, color: color || 'text.secondary', display: 'flex', gap: 1 }}>
       {label}
-      <Box component="span" sx={{ color: 'text.disabled', fontWeight: 500 }}>
+      <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>
         {num(count)}
       </Box>
     </Typography>
@@ -322,7 +321,7 @@ export default function Tasks() {
         </Typography>
         {labels.map((l) => (
           <MenuItem key={l.key} onClick={() => toggleHidden(l.path)} sx={{ pl: 2 + l.depth * 2 }}>
-            <Checkbox size="small" checked={isHidden(l.path)} sx={{ p: 0, mr: 1.5, '&.Mui-checked': { color: 'accent.main' } }} tabIndex={-1} />
+            <Checkbox size="small" checked={isHidden(l.path)} sx={{ p: 0, mr: 1.5 }} tabIndex={-1} />
             <ListItemText primary={l.leaf} />
           </MenuItem>
         ))}
@@ -344,7 +343,7 @@ export default function Tasks() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('Add a task')}
-            sx={{ flex: 1, fontSize: 16, py: 0.75 }}
+            sx={{ flex: 1, fontSize: 'max(16px, 1rem)', py: 0.75 }}
             inputProps={{ 'aria-label': t('New task'), enterKeyHint: 'done' }}
           />
           {due && (
@@ -366,7 +365,7 @@ export default function Tasks() {
             </Tooltip>
           )}
           {text.trim() && (
-            <IconButton type="submit" aria-label={t('Add task')} sx={{ color: 'accent.contrastText', bgcolor: 'accent.main', '&:hover': { bgcolor: 'accent.dark' }, width: 40, height: 40 }}>
+            <IconButton type="submit" aria-label={t('Add task')} sx={{ color: 'accent.contrastText', bgcolor: 'accent.main', '&:hover': { bgcolor: 'accent.dark' }, width: 40, height: 40, '--focus-offset': '2px' }}>
               <AddRounded />
             </IconButton>
           )}

@@ -178,7 +178,8 @@ export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
 
 const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, minRows, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
-  const text = { fontSize: 16, lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
+  // (The same for the field and what lies over and under it. Never under 16 px: an iPhone would zoom in on the field.)
+  const text = { fontSize: 'max(16px, 1rem)', lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
     <Box sx={{ position: 'relative' }}>
       {/* On phones the page itself scrolls, under the bar and the tools: the browser keeps the line being typed clear of them. */}

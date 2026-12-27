@@ -6,7 +6,7 @@ import { SCOPE_TEXT } from './aiApps';
 // A permission the app always gets: a tick and words, not a greyed-out switch.
 function AlwaysIncluded() {
   return (
-    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, maxWidth: '45%', color: 'text.secondary', fontSize: 14 }}>
+    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, maxWidth: '45%', color: 'text.secondary', fontSize: '0.875rem' }}>
       <CheckRounded fontSize="small" color="primary" />
       {t('Always included')}
     </Box>

@@ -586,8 +586,6 @@ function NotePage({ username, slug, noteId }) {
           <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, mb: 3 }}>
             {t('By {name}', { name: byline(data.user) })} · {t('Updated {date}', { date: fmtDate(note.updated_at) })}
           </Typography>
-          {/* A note's own headings stay smaller than its title. */}
-          <Box sx={{ '&& h1': { fontSize: '1.5rem' }, '&& h2': { fontSize: '1.3rem' }, '&& h3': { fontSize: '1.15rem' } }}>
           <Markdown
             imageSizes={note.image_sizes}
             wikiExists={(t) => !!find(t)}
@@ -598,7 +596,6 @@ function NotePage({ username, slug, noteId }) {
           >
             {note.content}
           </Markdown>
-          </Box>
           {(prev || next) && (
             <Box component="nav" aria-label={here ? t('More in {name}', { name: here.name }) : t('More notes')} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 5 }}>
               {prev ? (

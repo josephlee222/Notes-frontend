@@ -101,7 +101,7 @@ export default function Attachment({ href, title, children, compact = false, onR
           <FileIcon ext={ext} />
         </Box>
         <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'block' }}>
-          <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15, lineHeight: 1.4, color: 'text.primary' }} noWrap>
+          <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: '0.9375rem', lineHeight: 1.4, color: 'text.primary' }} noWrap>
             {name}
           </Typography>
           <Typography component="span" variant="caption" color="textSecondary" sx={{ display: 'block' }}>
@@ -175,7 +175,7 @@ export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
                 alignItems: 'center',
                 gap: 1,
                 maxWidth: '100%',
-                height: 36,
+                minHeight: 36,
                 pl: 1,
                 pr: 1.5,
                 border: 1,
@@ -184,7 +184,7 @@ export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
                 bgcolor: 'transparent',
                 color: 'text.primary',
                 font: 'inherit',
-                fontSize: 14,
+                fontSize: '0.875rem',
                 cursor: 'pointer',
                 '&:hover': { bgcolor: alpha(theme.palette.text.primary, 0.05) },
                 '& svg': { fontSize: 20, color: ext === 'pdf' ? '#d93025' : 'accent.main' },
@@ -195,7 +195,7 @@ export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
                 {f.name}
               </Box>
               {f.size && (
-                <Box component="span" sx={{ color: 'text.secondary', fontSize: 12, flexShrink: 0 }}>
+                <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75rem', flexShrink: 0 }}>
                   {f.size}
                 </Box>
               )}

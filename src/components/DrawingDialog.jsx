@@ -173,7 +173,7 @@ export default function DrawingDialog({ open, onClose, onSave }) {
           }}
           sx={{ width: 40, height: 40, borderRadius: '50%', '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}
         >
-          <Box component="span" sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: c, border: '1px solid', borderColor: 'action.disabled', outline: on ? '3px solid' : 'none', outlineColor: (theme) => theme.palette.primary.main, outlineOffset: 2 }} />
+          <Box component="span" className="own-colour" sx={{ width: 28, height: 28, borderRadius: '50%', bgcolor: c, border: '1px solid', borderColor: 'action.disabled', outline: on ? '3px solid' : 'none', outlineColor: (theme) => theme.palette.primary.main, outlineOffset: 2 }} />
         </ButtonBase>
       </Tooltip>
     );
@@ -196,7 +196,7 @@ export default function DrawingDialog({ open, onClose, onSave }) {
             <IconButton edge="start" color="inherit" onClick={leave} aria-label={t('Close drawing')}>
               <Close />
             </IconButton>
-            <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>
+            <Typography variant="h6" noWrap sx={{ flex: 1, ml: 1 }}>
               {t('Drawing')}
             </Typography>
             <Tooltip title={t('Undo')}>

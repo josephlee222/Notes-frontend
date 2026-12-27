@@ -62,9 +62,9 @@ function LabelTree({ notes, found, value, onPick }) {
   };
   return (
     <>
-      <Box sx={{ m: 1, px: 1.5, height: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
+      <Box sx={{ m: 1, px: 1.5, minHeight: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: 14 }} inputProps={{ 'aria-label': t('Find a label') }} />
+        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Find a label') }} />
       </Box>
       <Box role="listbox" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
         <ListItemButton selected={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
@@ -95,7 +95,7 @@ function LabelTree({ notes, found, value, onPick }) {
                   aria-label={isOpen ? t('Collapse {name}', { name: n.leaf }) : t('Expand {name}', { name: n.leaf })}
                   aria-expanded={isOpen}
                   onClick={() => flip(n.key)}
-                  sx={{ position: 'absolute', top: 4, left: 4 + n.depth * 14, color: 'text.secondary' }}
+                  sx={{ position: 'absolute', top: 0, bottom: 0, my: 'auto', left: 4 + n.depth * 14, color: 'text.secondary' }}
                 >
                   <ChevronRight sx={{ fontSize: 20, transform: isOpen ? 'rotate(90deg)' : 'none', transition: chevronTransition }} />
                 </IconButton>
@@ -128,7 +128,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
   };
   const set = (patch) => onChange({ ...value, ...patch });
   const on = (active) => (active ? { '&&, &&:hover, &&.Mui-focusVisible': { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', borderColor: 'transparent' }, '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } } : {});
-  const chip = { flexShrink: 0, height: 32, borderRadius: '8px' };
+  const chip = { flexShrink: 0 };
   const keep = (e) => e.preventDefault(); // keep focus (and the keyboard) in the search field
   // The chips scroll sideways on narrow screens; the right edge fades while there are more.
   const rowRef = useRef(null);
@@ -249,7 +249,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
             }}
           >
             <ListItemIcon sx={{ minWidth: 32 }}>
-              <Box sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: noteColor(c, theme.palette.mode), border: 1, borderColor: 'divider' }} />
+              <Box className="own-colour" sx={{ width: 18, height: 18, borderRadius: '50%', bgcolor: noteColor(c, theme.palette.mode), border: 1, borderColor: 'divider' }} />
             </ListItemIcon>
             <ListItemText primary={t(COLOR_LABELS[c] || c)} />
           </MenuItem>

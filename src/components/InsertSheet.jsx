@@ -13,7 +13,7 @@ export default function InsertSheet({ open, onClose, items }) {
       slotProps={{ paper: { sx: { borderRadius: '28px 28px 0 0', maxWidth: 640, mx: 'auto', pb: 'env(safe-area-inset-bottom)' } } }}
     >
       <Box sx={{ width: 32, height: 4, borderRadius: 2, bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, mb: 1 }} />
-      <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' } }} aria-label={t('Insert')}>
+      <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: { xs: 'repeat(auto-fill, minmax(max(9rem, 40%), 1fr))', sm: 'repeat(auto-fill, minmax(max(9rem, 30%), 1fr))' } }} aria-label={t('Insert')}>
         {items.map((i) => (
           <ListItemButton
             key={i.id}
@@ -24,7 +24,7 @@ export default function InsertSheet({ open, onClose, items }) {
             }}
             sx={{ minHeight: 56, borderRadius: '16px' }}
           >
-            <ListItemIcon sx={{ minWidth: 40, color: 'primary.main' }}>{i.icon}</ListItemIcon>
+            <ListItemIcon sx={{ minWidth: '2.5rem', color: 'primary.main' }}>{i.icon}</ListItemIcon>
             <ListItemText primary={i.label} secondary={i.hint} />
           </ListItemButton>
         ))}
