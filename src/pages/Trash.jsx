@@ -25,7 +25,6 @@ import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useKeepFocus } from './notes/useKeepFocus';
-import { focusPage } from '../motion/focus';
 import Page from '../components/Page';
 import { atEnd } from '../components/edges';
 import PageHeading from '../components/PageHeading';
@@ -213,9 +212,9 @@ export default function Trash() {
         {notes?.length > 0 && shown.length === 0 && (
           <EmptyState icon={SearchOffRounded} title={t('No notes in trash match “{query}”', { query: q.trim() })} sx={{ overflowWrap: 'anywhere' }}>
             <Button
-              onClick={() => {
+              onClick={(e) => {
                 setQ('');
-                focusPage(); // (the button goes away with this)
+                if (!e.detail) searchRef.current?.focus(); // pressed with the keyboard, and the button goes
               }}
               sx={{ mt: 1 }}
             >

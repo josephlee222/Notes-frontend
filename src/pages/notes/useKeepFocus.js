@@ -14,9 +14,11 @@ export function useKeepFocus(notes) {
   const settle = () => {
     const card = kept.current;
     if (!card || document.activeElement !== document.body) return;
-    kept.current = null;
-    if (Date.now() - card.at > 3000) return; // lost for some other reason
     const now = notes.findIndex((n) => n.id === card.id);
+    const late = Date.now() - card.at > 3000; // lost for some other reason
+    // Where it is still there it may go in a moment: what was done with it in the bar takes the bar away first.
+    if (late || now < 0) kept.current = null;
+    if (late) return;
     const index = now >= 0 ? now : Math.min(card.index, notes.length - 1);
     const place = document.querySelector(`[data-masonry-index="${index}"]`);
     const button = place?.querySelector('.MuiCardActionArea-root');
