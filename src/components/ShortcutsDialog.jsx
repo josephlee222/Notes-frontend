@@ -8,7 +8,7 @@ export default function ShortcutsDialog({ open, onClose }) {
       <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
       {/* (Focusable, so that the arrow keys can scroll it on small screens.) */}
       <DialogContent tabIndex={0}>
-        <Table size="small" sx={{ '& td:first-of-type': { pl: 0 }, '& td:last-of-type': { pr: 0 } }}>
+        <Table size="small" sx={{ tableLayout: { xs: 'fixed', sm: 'auto' }, overflowWrap: 'anywhere', '& td:first-of-type': { pl: 0 }, '& td:last-of-type': { pr: 0 } }}>
           <TableBody>
             {SHORTCUTS.map(([keys, does]) => (
               <TableRow key={does}>
@@ -17,7 +17,7 @@ export default function ShortcutsDialog({ open, onClose }) {
                     {keys.reduce((key, other) => t('{key} or {other}', { key, other }))}
                   </Box>
                 </TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}>{t(does)}</TableCell>
+                <TableCell>{t(does)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
