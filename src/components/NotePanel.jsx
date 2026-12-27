@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Box, Drawer, IconButton, Stack, Typography } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import { useBackToClose } from '../backstack';
+import { focusPage } from '../motion/focus';
 import Sheet from './Sheet';
 import { usePhone } from './usePhone';
 import { t } from '../i18n';
@@ -14,6 +16,18 @@ export default function NotePanel({ open, onClose, inline = false, label, title 
   const phone = usePhone();
   // The side panel isn't a modal, so it registers with the back gesture itself.
   useBackToClose(inline && open, onClose);
+  // Nor does it give the focus back: when it had it (or a field in it had, until Escape), the note gets it.
+  const panel = useRef(null);
+  useLayoutEffect(() => {
+    if (!inline) return;
+    const el = panel.current;
+    const main = el.closest('[role=main]');
+    return () => {
+      const on = document.activeElement;
+      if (on !== document.body && !el.contains(on)) return;
+      requestAnimationFrame(() => main?.isConnected && document.activeElement === document.body && focusPage());
+    };
+  }, [inline]);
   const content = (
     <>
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, px: 2.5, pt: phone ? 0 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
@@ -31,6 +45,8 @@ export default function NotePanel({ open, onClose, inline = false, label, title 
   if (inline)
     return (
       <Box
+        ref={panel}
+        id="beside-note"
         component="aside"
         role="complementary"
         aria-label={label}

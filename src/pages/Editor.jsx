@@ -721,15 +721,17 @@ export default function Editor() {
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = letterOf(e);
-    if (isEscape(e) && !dialog && !menuEl && !suggest) {
+    const beside = sideComments && (dialog === 'comments' || dialog === 'module'); // they stay open while people write
+    if (isEscape(e) && (!dialog || beside) && !menuEl && !suggest) {
       if (document.querySelector('.MuiModal-root:not(.MuiModal-hidden)')) return;
       if (document.querySelector('#list-pane [data-selecting]')) return; // it ends the selection in the list beside it
       const ae = document.activeElement;
       if (ae && (/^(INPUT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) {
-        ae.blur(); // first Esc leaves the text field, the next one closes the note
+        ae.blur(); // first Esc leaves the text field, the next one closes the panel beside the note, or the note
         return;
       }
       e.preventDefault();
+      if (beside && document.querySelector('#beside-note')) return setDialog(null); // (a locked note doesn't show a module's panel)
       flush().then(closeNote);
     } else if (mod && !e.shiftKey && k === 's') {
       e.preventDefault();
