@@ -110,7 +110,7 @@ describe('pages', () => {
 
 describe('the examples', () => {
   const folder = (dir) => new Map(readdirSync(here(dir)).filter((n) => !/\.test\.js$/.test(n)).map((n) => [n, read(`${dir}/${n}`)]));
-  it.each(['hello', 'kanban', 'flashcards'])('%s has nothing to put right', (name) => {
+  it.each(['hello', 'kanban', 'flashcards', 'tables'])('%s has nothing to put right', (name) => {
     const files = folder(`examples/${name}`).set('notes-sdk.js', read('notes-sdk.js'));
     expect(check(files)).toEqual({ errors: [], warnings: [] });
   });

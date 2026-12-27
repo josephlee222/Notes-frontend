@@ -536,6 +536,24 @@ describe('a session', () => {
     expect(b.s.undo()).toMatchObject({ content: '- [ ] eggs\n- [ ] milk\n- [ ] bread\n- [ ] tea' });
   });
 
+  it('words at the end of a line stay in it when someone puts a new line under it at that moment', async () => {
+    for (let i = 0; i < 12; i++) {
+      const [a, b] = enter('Milk\n---\nTotal', 0, 0);
+      await settle();
+      const [who, other] = i % 2 ? [a, b] : [b, a];
+      who.edit(4, 4, ' | 3');
+      other.edit(4, 4, '\nBread');
+      await settle();
+      expect([a.text.content, b.text.content]).toEqual(Array(2).fill('Milk | 3\nBread\n---\nTotal'));
+      // (Each goes on in their own line, and takes back only that.)
+      other.edit(14, 14, ' | 5');
+      await settle();
+      expect(who.s.undo()).toMatchObject({ content: 'Milk\nBread | 5\n---\nTotal' });
+      a.s.stop();
+      b.s.stop();
+    }
+  });
+
   it('what was just typed can be sent at once, for a module that reads the note', async () => {
     net.open(true, 300);
     const [a] = enter('one', 3);

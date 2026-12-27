@@ -1,0 +1,534 @@
+/* A ```table block: the table (grid.js), typing in it (field.js) and the bar under it (block.js). The frame takes this page's
+   height, so nothing here may depend on the frame's. */
+#root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 8px 8px;
+}
+.sheet {
+  position: relative;
+  min-width: 0;
+}
+/* A table that is wider than the note goes sideways, and fades where there is more of it. */
+.scroll {
+  --left: 0px;
+  --right: 0px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* (Room for the ring around the field.) */
+  margin: -4px;
+  padding: 4px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--left), #000 calc(100% - var(--right)), transparent);
+}
+.scroll.more-left {
+  --left: 28px;
+}
+.scroll.more-right {
+  --right: 28px;
+}
+/* (Not over the field, though.) */
+.busy .scroll {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.plane {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  position: relative;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-align: start;
+  font-weight: inherit;
+  outline: none;
+}
+tbody:last-child > :last-child > td,
+tfoot > :last-child > td {
+  border-bottom: 0;
+}
+/* (Apart from those two, which older browsers know as well.) */
+tbody:has(+ tfoot[hidden]) > :last-child > td {
+  border-bottom: 0;
+}
+.in {
+  min-width: 56px;
+  max-width: 380px;
+  min-height: 2.125rem;
+  padding: 7px 10px;
+  line-height: 1.25rem;
+  overflow-wrap: break-word;
+}
+td.value .in {
+  white-space: nowrap;
+}
+td.number,
+th.number {
+  text-align: end;
+}
+td[data-c] {
+  cursor: default;
+}
+.in code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--fill);
+  font-size: 0.9em;
+}
+
+/* ---- Names ---- */
+.names th {
+  border-bottom: 1.5px solid var(--line);
+  vertical-align: bottom;
+}
+.names button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 2rem;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--notes-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.number button {
+  justify-content: flex-end;
+  text-align: end;
+}
+.name {
+  min-width: 0;
+  max-width: 340px;
+  overflow-wrap: break-word;
+}
+.name.none {
+  font-weight: 400;
+}
+.sign {
+  flex: none;
+  color: var(--notes-primary);
+}
+.arrow {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--notes-primary);
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+.arrow.turned {
+  transform: rotate(180deg);
+}
+
+/* ---- Letters and numbers for the cells, while a formula is typed ---- */
+.letter,
+.handle .number {
+  display: none;
+  color: var(--notes-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.formula .letter {
+  display: inline;
+  flex: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--fill);
+  line-height: 1rem;
+}
+.formula .handle .number {
+  display: inline;
+}
+.formula .handle .icon {
+  display: none;
+}
+
+/* ---- The handle in front of a row ---- */
+.handle {
+  width: 24px;
+  min-width: 24px;
+  vertical-align: middle;
+}
+.names .handle {
+  border-bottom-color: transparent;
+}
+.handle,
+tbody .handle,
+tfoot .handle {
+  border-bottom-color: transparent;
+}
+.handle button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--notes-text-muted);
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  transition: opacity var(--notes-short) linear, background-color var(--notes-short) linear;
+}
+.handle .icon {
+  width: 1rem;
+  height: 1rem;
+}
+tr:hover > .handle button,
+tr:focus-within > .handle button,
+.formula .handle button {
+  opacity: 1;
+}
+.handle button:disabled {
+  opacity: 0;
+}
+
+/* ---- Rows ---- */
+@media (hover: hover) {
+  .names button:hover,
+  .handle button:hover:not(:disabled) {
+    background: var(--notes-hover);
+    color: var(--notes-text);
+  }
+  tbody tr:hover > td[data-c],
+  tfoot tr:hover > td[data-c] {
+    background: var(--notes-hover);
+  }
+}
+.names button:active,
+.handle button:active:not(:disabled) {
+  background: var(--notes-divider);
+}
+.fresh > td[data-c] {
+  background: var(--fill);
+  animation: appear var(--notes-short) var(--notes-ease);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+tfoot {
+  font-weight: 600;
+}
+tfoot > :first-child > td[data-c] {
+  border-top: 1.5px solid var(--notes-text-muted);
+}
+tfoot td[data-c] {
+  border-bottom-color: transparent;
+}
+/* (What a total leaves out.) */
+.odd .in {
+  text-decoration: underline dotted var(--notes-text-muted);
+  text-underline-offset: 3px;
+}
+.wrong .in > span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--notes-error);
+  color: var(--notes-error);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* ---- What is selected ---- */
+td::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  pointer-events: none;
+}
+tr > td[data-c].in-range,
+:is(tbody, tfoot) tr:hover > td[data-c].in-range {
+  background: color-mix(in srgb, var(--notes-primary) 14%, transparent);
+}
+/* (Also while the field that waits for an input method has the focus.) */
+.plane:focus-within td.at:not(.typing)::after {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+.names button:focus-visible,
+.handle button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--notes-primary);
+}
+
+/* ---- Typing ---- */
+.typing > * {
+  visibility: hidden;
+}
+.field {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--notes-paper);
+  box-shadow: 0 0 0 2px var(--notes-primary), 0 2px 8px rgba(0, 0, 0, 0.16);
+  color: var(--notes-text);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+/* (Out of sight, for an input method to begin a word in.) */
+.field.waiting {
+  opacity: 0;
+  pointer-events: none;
+}
+div.field {
+  width: max-content;
+  max-width: 100%;
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.field.number {
+  text-align: end;
+}
+.field.head {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+.field::placeholder {
+  color: var(--notes-text-muted);
+  opacity: 1;
+}
+.help {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: min(100%, 500px);
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--notes-paper);
+  box-shadow: var(--shadow);
+  animation: appear var(--notes-short) var(--notes-ease);
+}
+.says {
+  margin: 0 4px 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.says.waiting {
+  color: var(--notes-text-muted);
+}
+.says:last-child,
+.says:has(+ .chips:empty) {
+  margin-bottom: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips .button {
+  min-height: 1.75rem;
+  max-width: 200px;
+  padding: 3px 10px;
+}
+.chips .button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chips .function {
+  padding: 3px 8px;
+}
+.sign-key {
+  min-width: 28px;
+  font-size: 0.9375rem;
+}
+
+/* ---- The bar under the table ---- */
+.more {
+  justify-self: start;
+  margin-inline-start: 22px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+.bar > .button {
+  padding-inline: 8px 10px;
+}
+.status {
+  flex: 1 1 100px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 6px;
+  color: var(--notes-text-muted);
+  font-size: 0.8125rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.status:empty {
+  flex-basis: 0;
+  padding: 0;
+}
+.bar .undo {
+  color: var(--notes-primary);
+}
+.views {
+  display: flex;
+  gap: 4px;
+}
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 12px;
+  color: var(--notes-text-muted);
+  text-align: center;
+}
+.nothing p {
+  margin: 0;
+}
+
+/* ---- The cards of a column and of a row ---- */
+.menu {
+  display: grid;
+  gap: 2px;
+}
+.menu .button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 6px 14px 6px 10px;
+  border-radius: 10px;
+  color: var(--notes-text);
+  text-align: start;
+  white-space: normal;
+}
+.menu .button.danger {
+  color: var(--notes-error);
+}
+.menu .button[aria-pressed='true'] {
+  color: var(--notes-on-primary-container);
+}
+.menu .button .icon {
+  opacity: 0.75;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.menu .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 2.5rem;
+  padding: 2px 4px 2px 12px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.menu .select {
+  flex: 1;
+}
+.menu hr {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--line);
+}
+
+@media (pointer: fine) {
+  table {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+@media (pointer: coarse) {
+  .in {
+    min-width: 64px;
+    min-height: 2.625rem;
+    padding: 11px 10px;
+  }
+  .names button {
+    min-height: 2.625rem;
+  }
+  .handle button {
+    position: relative;
+    z-index: 1;
+    height: 40px;
+    opacity: 1;
+  }
+  /* (Wider for the finger than for the eye.) */
+  .handle button::before {
+    content: '';
+    position: absolute;
+    inset: 0 -8px;
+  }
+  .field {
+    padding: 11px 9px;
+    /* (Safari zooms in on anything smaller.) */
+    font-size: max(16px, 1rem);
+  }
+  .field.head {
+    font-size: max(16px, 1rem);
+    line-height: 1.25rem;
+  }
+  .chips .button {
+    min-height: 2.5rem;
+    padding: 6px 14px;
+  }
+  .sign-key {
+    min-width: 2.5rem;
+  }
+  .menu .button {
+    min-height: 2.75rem;
+  }
+}
+@media (forced-colors: active) {
+  .plane:focus-within td.at:not(.typing)::after,
+  .names button:focus-visible,
+  .handle button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :is(tbody, tfoot) tr > td[data-c].in-range,
+  :is(tbody, tfoot) tr:hover > td[data-c].in-range {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .field,
+  .help,
+  .popover {
+    border: 1px solid CanvasText;
+  }
+}

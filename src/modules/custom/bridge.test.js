@@ -99,6 +99,27 @@ describe('module bridge', () => {
     expect(t.ui.navigate).toHaveBeenCalledWith('/settings?page=features');
   });
 
+  it('scrolls a part of the page into view, when that is one and the person just did something', async () => {
+    const reveal = vi.fn();
+    let acted = true;
+    const t = setup({ ui: { toast: vi.fn(), reveal }, acted: () => acted });
+    await t.send(req(1, 'ui.reveal', { top: 10.5, bottom: 80 }));
+    expect(reveal).toHaveBeenCalledWith(10.5, 80);
+    for (const params of [undefined, {}, { top: 5 }, { top: 9, bottom: 1 }, { top: '1', bottom: 2 }, { top: 0, bottom: Infinity }, { top: 0, bottom: 1e6 }]) await t.send(req(2, 'ui.reveal', params));
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(t.sent.filter((s) => s.msg.error)).toHaveLength(7);
+    // (Not for long: someone who scrolls on after a press isn't held back.)
+    acted = false;
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1100);
+    await t.send(req(5, 'ui.reveal', { top: 0, bottom: 1 }));
+    expect([reveal.mock.calls.length, t.sent.at(-1).msg.error.data.code]).toEqual([1, 'no_click']);
+    vi.restoreAllMocks();
+    const other = setup({ ui: { toast: vi.fn(), reveal }, acted: () => acted });
+    await other.send(req(3, 'ui.reveal', { top: 0, bottom: 1 }));
+    expect(other.sent[0].msg.error.data).toEqual({ code: 'no_click' });
+    await setup().send(req(4, 'ui.reveal', { top: 0, bottom: 1 })); // (a page scrolls itself)
+  });
+
   it('takes people elsewhere only right after they did something, also when it takes an answer first', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let acted = false;

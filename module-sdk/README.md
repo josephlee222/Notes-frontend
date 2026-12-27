@@ -201,8 +201,12 @@ milliseconds later. Make the change again on that text rather than drop it: some
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
-when the block was deleted, or without `code`, it gives them their words back in a message. Both examples do both, in
-`changes.js` and `block.js`.
+when the block was deleted, or without `code`, it gives them their words back in a message. The examples with a code block do
+both, in `changes.js` and `block.js`.
+
+*Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
+`scrollIntoView()` on to it, Safari doesn't, and none of them knows of the app's bars that lie over a note on phones. Call
+`ui.reveal(element)` when the arrow keys go to a cell far down, or a menu opens under the edge of the screen.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -232,6 +236,7 @@ await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with 
 ui.toast('Saved');
 ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
+ui.reveal(cell); // scroll the note until this element of a code block can be seen
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
 await block.update(newCode); // a code block, while context().editable
 block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
@@ -291,7 +296,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote` or `ui.navigate` without a click or a key press just before |
+| `no_click` | `ui.openNote`, `ui.navigate` or `ui.reveal` without a click or a key press just before |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -379,7 +384,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.2.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.3.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would
@@ -471,3 +476,73 @@ These draw, and are shared by the page, the panel and the block:
 | `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
 | `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
 | `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |
+
+## Example: Tables and charts
+
+`examples/tables` lets notes calculate, with three blocks that each keep their text readable without the module.
+
+` ```table ` is a table with formulas, in the cells, in the names of columns and in rows under a line:
+
+```
+Item | Price | Qty | Total = Price * Qty     every row works this out, unless it has something of its own
+Rice | $4.50 | 2
+Eggs | $3.20 | =1 + 1                        a formula in one cell; \= is only the sign
+---
+Total | | | =sum                             rows under a line stay at the bottom; a lone =sum is everything above it
+chart: columns                               settings: chart, x, y, sort and show
+```
+
+Formulas use the names of the columns (`Price * Qty`, `[2024]` for a name that isn't a word) or the cells (`B2`,
+`B2:B4`), `+ - * / ^ &`, comparisons, percentages (`Price + 9%` is 9% more), dates, and these functions: `sum`,
+`average`, `median`, `min`, `max`, `count`, `product`, `stdev`, `countif`, `sumif`, `averageif`, `round`, `roundup`,
+`rounddown`, `floor`, `ceil`, `abs`, `sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. The words for
+totals work in Japanese and Chinese as well (`=合計`).
+
+Amounts keep their unit: `$4.50 * 2` is `$9.00`. Of the same kind of measure, one is turned into the other (cells with
+45 min and 1 h add up to 1.75 h, 500 g and 1 kg to 1.5 kg); what doesn't go together, like $ and €, is a mistake and
+says so. A cell that looks like a number but isn't read as one has a dotted line under it, because totals leave it out.
+
+` ```chart ` is the same text and the same page, with the chart in front. A chart has six kinds (columns, bars, line,
+area, pie, dots, and the first two and area also stacked); `x` is the column with the labels and `y` the columns to draw.
+Without these settings it chooses by itself. Columns that count different things, or plain numbers of very different size, get
+a plot each and never a second scale. Rows with the same label are added together, except for percentages, temperatures and
+speeds, and a row that is the total of the others isn't drawn.
+
+` ```calc ` is a paper with a calculator in it. Each line has its result beside it, and words without a sum stay words:
+
+```
+Rent = 1,200              a name to use further down
+Food: $85 * 4
+Left = 2500 - Rent - Food
+20% of 350
+# Trip                    a heading: total starts afresh
+total                     everything above it; average, median, min, max and count, too
+```
+
+The side panel (`panel.html`) lists the note's tables, turns a Markdown table into one that calculates and back again, and
+has every way to calculate with an example.
+
+A formula is read into a tree and worked out from that. Nothing in it ever runs as code. These parts decide things and have
+their tests beside them:
+
+| File | What it does |
+| --- | --- |
+| `formula.js` | Reads a formula and works it out. A new function goes in `FUNCTIONS`, with a line in the panel's list (`guide()` in `mdtables.js`) |
+| `numbers.js` | Numbers with their unit: reading them the way people write them, writing them in the person's language, calculating |
+| `units.js` | Which units are money, percentages or measures, and what turns one measure into another. A new measure goes in `KINDS` |
+| `marks.js` | The bold, code and links that a cell may have |
+| `sheet.js` | Reads the table's text, works out all of it, and makes each change: a cell, a row, a column, sorting, a total |
+| `sums.js` | The same for the lines of a calculation |
+| `chartdata.js` | What a chart shows of a table: which columns, the scale, the parts of a pie |
+| `mdtables.js` | Finds the tables in a note and turns one kind into the other |
+| `changes.js`, `history.js` | Changes to the block's text, the same file as in the Kanban example, and undoing them |
+
+And these draw:
+
+| File | What it draws |
+| --- | --- |
+| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change |
+| `grid.js`, `field.js`, `menus.js` | The table with selecting, keys, copying and dragging; the field one types in, with suggestions; the menus of rows, columns and the chart |
+| `chart.js` | The chart, as SVG, with a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
+| `calc.js`, `panel.js` | The calculation block and the side panel |
+| `dom.js`, `ui.js`, `i18n.js`, `texts-*.js` | Making elements, menus and motion, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |

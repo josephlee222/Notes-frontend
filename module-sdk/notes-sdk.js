@@ -19,7 +19,9 @@ let nextId = 1;
 let current = null;
 let shown = {};
 let fitting = null;
-let given = []; // texts this code block was given that the app hasn't shown back yet, oldest first
+let given = []; // texts this code block was given that the app hasn't shown back yet, oldest first: { code, at }
+// (The app can make one change of several, so some never come back: don't wait for those longer than this.)
+const COMES_BACK = 10_000;
 
 const post = (msg) => host.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
@@ -62,7 +64,9 @@ window.addEventListener('message', (e) => {
   if (m.method === 'host.theme' && m.params) applyTheme(m.params);
   if (m.method === 'host.context' && m.params) {
     let next = m.params;
-    const at = given.lastIndexOf(next.code);
+    given = given.filter((g) => Date.now() - g.at < COMES_BACK);
+    // (The first one with this text: when a third change brought back the first text, the second is still to come.)
+    const at = given.findIndex((g) => g.code === next.code);
     // Our own change coming back, with newer ones still on their way: those are what the block says now.
     const late = at >= 0 && at < given.length - 1;
     given = at >= 0 ? given.slice(at + 1) : [];
@@ -260,11 +264,12 @@ export const block = {
     const was = shown.code;
     if (code === was) return;
     shown = { ...shown, code };
-    given.push(code);
+    const mine = { code, at: Date.now() };
+    given.push(mine);
     try {
       await request('block.update', { code, was });
     } catch (e) {
-      given = given.filter((c) => c !== code);
+      given = given.filter((g) => g !== mine);
       if (shown.code === code) shown = { ...shown, code: was };
       throw e;
     }
@@ -280,6 +285,13 @@ export const block = {
 export const ui = {
   /** A short message at the bottom of the app. */
   toast: (message) => request('ui.toast', { message }),
+  /** Scroll the app so that this element of your page can be seen, or the part between two heights ({ top, bottom }, in
+   *  pixels from the top of the frame). In a frame that is as tall as its page (a code block) Safari can't do that
+   *  with scrollIntoView(). Only right after a click or a key press. An older app does nothing. */
+  reveal: (what) => {
+    const { top, bottom } = what.getBoundingClientRect?.() || what;
+    return request('ui.reveal', { top, bottom }).catch(() => {});
+  },
   /** Open a note in the app. */
   openNote: (id) => request('ui.openNote', { id }),
   /** Go to a page of the app, like /settings. */

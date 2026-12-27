@@ -25,7 +25,7 @@ export const GIVE_UP = 15000;
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), close(), openNote(id), navigate(path), update(code, was), draft(text, whole) }
+ *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole) }
  *   before     async (method, params), run before a server call (save the open note, say)
  *   after      (method, params, result), run after a server call that changed something
  *   needsHello true for slots that only make sense with the SDK (a page without it is shown anyway)
@@ -77,6 +77,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         openNote: (noteId) => (latest.current.ui?.openNote || ((n) => latest.current.motionNav.openNote(n, { search: window.location.search })))(noteId),
         navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
+        ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
         // (Whether the block can be changed may change while the frame runs.)
         get update() {
