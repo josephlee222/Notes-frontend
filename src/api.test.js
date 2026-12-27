@@ -9,7 +9,7 @@ const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 
-const { api, Api } = await import('./api');
+const { api, Api, setUnauthorizedHandler } = await import('./api');
 const reply = (status, body = {}) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
@@ -102,6 +102,23 @@ describe('a new token for this device', () => {
   it('when a password change and a renewal cross, the one that counts stays', async () => {
     expect(await kept(Api.me, () => store.set(TOKEN, 'after the password change'))).toBe('after the password change');
     expect(await kept(password, () => store.set(TOKEN, 'renewed meanwhile'))).toBe('new');
+  });
+
+  it('one that came while the old one was refused keeps this device signed in', async () => {
+    const ended = vi.fn();
+    setUnauthorizedHandler(ended);
+    vi.useFakeTimers();
+    fetch.mockImplementation(async (_, { headers }) => reply(headers.Authorization === 'Bearer new' ? 200 : 401));
+    for (const [now, times] of [['new', 0], ['old', 1]]) {
+      store.set(TOKEN, 'old');
+      const asked = Api.me().catch((e) => e.status);
+      store.set(TOKEN, now);
+      expect(await asked).toBe(401);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(ended).toHaveBeenCalledTimes(times);
+    }
+    vi.useRealTimers();
+    setUnauthorizedHandler(() => {});
   });
 
   it('an old sign-in that is still good leaves the token alone', async () => {
