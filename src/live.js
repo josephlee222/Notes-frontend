@@ -31,6 +31,7 @@ const SEND_MAX = 200000; // bytes of updates in one exchange; the rest goes in t
 const WORD_WAIT = 50; // how soon to look again if the keyboard has finished its word
 const GIVE_UP_AFTER = 5; // errors in a row on the server or here, as opposed to no connection
 const REFUSED = [400, 403, 404, 409, 413];
+const NEW_LINE = 2 ** 31; // see _edit
 
 /** Sends what was typed in a note's live session at once. Resolves when the server has it, or after `max` ms. */
 export async function sendLive(id, max) {
@@ -184,6 +185,10 @@ export class LiveSession {
       if (text === undefined) continue;
       for (const [start, end, added] of lineEdits(type.toString(), text)) {
         if (end > start) this.doc.transact(() => type.delete(start, end - start), origin);
+        // When two people put something in at one place at the same moment, Yjs puts what the one with the lower number wrote first.
+        // So everyone has two numbers, of 32 bits as Yjs wants them: words that go on at the end of a line stay in that line, before
+        // the new line that someone else puts under it.
+        this.doc.clientID = this.writer + (added[0] === '\n' ? NEW_LINE : 0);
         for (let at = 0, to; at < added.length; at = to) {
           to = at + LONG;
           if (/[\ud800-\udbff]/.test(added[to - 1] || '')) to--; // not between the halves of an emoji
@@ -354,6 +359,7 @@ export class LiveSession {
   _meet(base, mine) {
     this.known = new Y.Doc();
     this.doc = new Y.Doc();
+    this.writer = Math.floor(Math.random() * NEW_LINE);
     this.title = this.doc.getText('title');
     this.content = this.doc.getText('content');
     this._apply();
