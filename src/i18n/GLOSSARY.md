@@ -79,6 +79,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | publish / unpublish | 公開 / 公開を停止 | 发布 / 取消发布 | 發布 / 取消發布 |
 | agenda (AI cards) | 予定 | 日程 | 行程 |
 | dashboard / chart | ダッシュボード / チャート | 概览 / 图表 | 儀表板 / 圖表 |
+| chart of a table's numbers (the Tables and charts module) | グラフ | 图表 | 圖表 |
 | quota | ストレージの上限 | 配额 | 配額 |
 | activity (log) | アクティビティ | 活动记录 | 活動記錄 |
 | install (a module) | インストール | 安装 | 安裝 |

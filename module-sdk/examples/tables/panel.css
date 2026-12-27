@@ -1,0 +1,346 @@
+/* The side panel: the note's tables and the cheat sheet. */
+html {
+  overflow-anchor: none; /* (panel.js keeps the place itself, see steady()) */
+}
+#root {
+  padding: 4px 20px 32px;
+}
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+}
+h2,
+h3 {
+  outline: none;
+}
+.muted {
+  color: var(--notes-text-muted);
+}
+.cheats {
+  margin-top: 32px;
+}
+#root > .cheats:first-child {
+  margin-top: 0;
+}
+
+/* ---- The tables ---- */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.jump {
+  margin-right: -10px;
+  color: var(--notes-primary);
+}
+@media (max-width: 330px) {
+  .jump .icon {
+    display: none;
+  }
+}
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.cards > li {
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cards .muted {
+  font-size: 13px;
+}
+.picture {
+  margin-top: 10px;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.said {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.said p {
+  flex: 1;
+  min-width: 0;
+}
+.said .button {
+  margin-right: -10px;
+  color: var(--notes-primary);
+}
+section > .button.plain {
+  width: 100%;
+  margin-top: 12px;
+}
+.start {
+  display: grid;
+  gap: 4px;
+}
+
+/* ---- A small picture of a table ---- */
+.table {
+  display: grid;
+  /* (Set in panel.js: numbers take what they need, words share the rest.) */
+  grid-template-columns: var(--columns);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+}
+.table > div {
+  display: contents;
+}
+.table span {
+  min-width: 0;
+  min-height: 27px;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.table > div > :first-child {
+  padding-left: 0;
+}
+.table > div > :last-child {
+  padding-right: 0;
+}
+.table > :last-child > * {
+  border-bottom: 0;
+}
+.table .right {
+  text-align: end;
+}
+.table .names span {
+  border-bottom-width: 1.5px;
+  color: var(--notes-text-muted);
+  font-weight: 600;
+}
+.table .foot span {
+  border-top: 1.5px solid var(--line);
+  font-weight: 600;
+}
+.table.wider {
+  grid-template-columns: var(--columns) auto;
+}
+.table.letters {
+  grid-template-columns: 22px var(--columns);
+}
+.table div .letter {
+  border-bottom-color: transparent;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+/* The next row, half of it: there is more. */
+.table .peek span {
+  min-height: 0;
+  height: 18px;
+  border-bottom: 0;
+  -webkit-mask-image: linear-gradient(#000, transparent);
+  mask-image: linear-gradient(#000, transparent);
+}
+.table code,
+h3 code {
+  font-size: 0.92em;
+}
+
+/* ---- The cheat sheet ---- */
+.cheats > .muted {
+  margin-bottom: 8px;
+}
+details {
+  border-top: 1px solid var(--line);
+}
+details:last-child {
+  border-bottom: 1px solid var(--line);
+}
+summary {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 -10px;
+  padding: 11px 34px 11px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  outline: none;
+  list-style: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--notes-text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+details[open] > summary::after {
+  transform: translateY(3px) rotate(225deg);
+}
+.name {
+  flex: none;
+  font-weight: 600;
+}
+.hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--notes-text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body {
+  padding-bottom: 14px;
+}
+.body > .muted {
+  font-size: 13px;
+}
+.body > .table {
+  margin: 8px 0 10px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.body > .muted + ul {
+  margin-top: 4px;
+}
+.body ul + .muted {
+  margin-top: 8px;
+}
+.example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--notes-short) linear;
+}
+.example code {
+  overflow-wrap: anywhere;
+  font: 13px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.example .result {
+  color: var(--notes-primary);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.example .text {
+  grid-column: 1 / -1;
+  color: var(--notes-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+summary:focus-visible,
+.example:focus-visible,
+h2:focus-visible,
+h3:focus-visible {
+  box-shadow: 0 0 0 2px var(--notes-primary);
+}
+@media (hover: hover) {
+  summary:hover,
+  .example:hover {
+    background: var(--notes-hover);
+  }
+}
+.example:active {
+  background: var(--notes-divider);
+}
+@media (pointer: coarse) {
+  .example {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
+
+/* ---- Waiting ---- */
+.skeletons {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+.skeletons div {
+  height: 150px;
+  border-radius: 16px;
+  background: var(--fill);
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeletons div {
+    animation: none;
+  }
+}
+
+/* Contrast themes take the grounds away: draw the edges instead. */
+@media (forced-colors: active) {
+  .cards > li,
+  .body > .table,
+  .skeletons div {
+    border: 1px solid;
+  }
+  .button,
+  .example,
+  summary {
+    border: 1px solid transparent;
+  }
+  .button.tonal,
+  .button.plain {
+    border-color: ButtonText;
+  }
+  summary:focus-visible,
+  .button:focus-visible,
+  .example:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

@@ -471,3 +471,64 @@ These draw, and are shared by the page, the panel and the block:
 | `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
 | `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
 | `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |
+
+## Example: Tables and charts
+
+`examples/tables` lets notes calculate, with three blocks that each keep their text readable without the module.
+
+` ```table ` is a table with formulas, in the cells, in the names of columns and in rows under a line:
+
+```
+Item | Price | Qty | Total = Price * Qty     every row works this out, unless it has something of its own
+Rice | $4.50 | 2
+Eggs | $3.20 | =1 + 1                        a formula in one cell; \= is only the sign
+---
+Total | | | =sum                             rows under a line stay at the bottom; a lone =sum is everything above it
+chart: columns                               settings: chart, x, y, sort and show
+```
+
+Formulas use the names of the columns (`Price * Qty`, `[2024]` for a name that isn't a word) or the cells (`B2`,
+`B2:B4`), `+ - * / ^ &`, comparisons, percentages (`Price + 9%` is 9% more), dates, and these functions: `sum`, `average`,
+`median`, `min`, `max`, `count`, `product`, `stdev`, `countif`, `sumif`, `averageif`, `round`, `floor`, `ceil`, `abs`,
+`sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. Amounts keep their unit: `$4.50 * 2` is `$9.00`.
+
+` ```chart ` is the same text and the same page, with the chart in front. A chart has six kinds (columns, bars, line,
+area, pie, dots, and the first two and area also stacked); `x` is the column with the labels and `y` the columns to draw.
+Without these settings it chooses by itself.
+
+` ```calc ` is a paper with a calculator in it. Each line has its result beside it, and words without a sum stay words:
+
+```
+Rent = 1,200              a name to use further down
+Food: $85 * 4
+Left = 2500 - Rent - Food
+20% of 350
+# Trip                    a heading: total starts afresh
+total                     everything above it; average, median, min, max and count, too
+```
+
+The side panel (`panel.html`) lists the note's tables, turns a Markdown table into one that calculates and back again, and
+has every way to calculate with an example.
+
+A formula is read into a tree and worked out from that. Nothing in it ever runs as code. These parts decide things and have
+their tests beside them:
+
+| File | What it does |
+| --- | --- |
+| `formula.js` | Reads a formula and works it out. A new function goes in `FUNCTIONS`, with a line in the panel's list (`guide()` in `mdtables.js`) |
+| `numbers.js` | Numbers with their unit: reading them the way people write them, writing them in the person's language, calculating |
+| `sheet.js` | Reads the table's text, works out all of it, and makes each change: a cell, a row, a column, sorting, a total |
+| `sums.js` | The same for the lines of a calculation |
+| `chartdata.js` | What a chart shows of a table: which columns, the scale, the parts of a pie |
+| `mdtables.js` | Finds the tables in a note and turns one kind into the other |
+| `changes.js`, `history.js` | Changes to the block's text, the same file as in the Kanban example, and undoing them |
+
+And these draw:
+
+| File | What it draws |
+| --- | --- |
+| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change |
+| `grid.js`, `field.js`, `menus.js` | The table with selecting, keys, copying and dragging; the field one types in, with suggestions; the menus of rows, columns and the chart |
+| `chart.js` | The chart, as SVG, with a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
+| `calc.js`, `panel.js` | The calculation block and the side panel |
+| `dom.js`, `ui.js`, `i18n.js`, `texts-*.js` | Making elements, menus and motion, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |
