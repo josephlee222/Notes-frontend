@@ -91,9 +91,9 @@ export function AuthProvider({ children }) {
     const refresh = (gap) => {
       if (!getToken() || !navigator.onLine || Date.now() - last < gap) return;
       last = Date.now();
-      refreshUser().catch((e) => {
-        if (e.status === 401) expire();
-      });
+      // (A 401 is up to api.js, which asks once more before it ends the session: another window may just have signed out
+      // other devices, while this question was still on its way with the token from before.)
+      refreshUser().catch(() => {});
     };
     refresh(0);
     const onVisible = () => document.visibilityState === 'visible' && refresh(60_000);
@@ -104,7 +104,7 @@ export function AuthProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(MODULES_STALE, onStale);
     };
-  }, [refreshUser, expire]);
+  }, [refreshUser]);
 
   // Another window signed out, or in as someone else (all windows share the sign-in): this one follows, before
   // anything in it is saved to the wrong account. A window that was asleep finds out when it is shown again.
