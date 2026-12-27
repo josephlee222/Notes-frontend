@@ -207,6 +207,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     try {
       const res = await Api.updateMe({ display_name: displayName });
       setUser(res.user || res);
+      setDisplayName((res.user || res).display_name || ''); // (the server takes spaces at the ends off)
       toast(t('Profile saved'));
     } catch (e) {
       toast(e.message);

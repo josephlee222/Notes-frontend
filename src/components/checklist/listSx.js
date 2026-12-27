@@ -30,9 +30,10 @@ export const listSx = (t) => ({
     minHeight: ROW,
     scrollMargin: '72px', // clear of the bars above and below on phones
     marginLeft: 'calc(var(--level, 0) * var(--indent))',
-    // Rows far off the screen cost nothing until they come near.
-    contentVisibility: 'auto',
-    containIntrinsicSize: 'auto 44px',
+    // Rows far off the screen cost nothing until they come near. Not in Safari (the one that knows hanging-punctuation):
+    // there a row that goes back to `auto`, as when someone else's caret leaves it, sends the caret of the row being typed
+    // in to its start, and once in a while a row stays blank.
+    '@supports not (hanging-punctuation: first)': { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' },
     [MOUSE]: { pl: '11px', pr: '10px' },
   },
   // (Someone's name stands above their caret, outside the row.)

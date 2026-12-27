@@ -23,10 +23,14 @@ import { num, t } from '../../i18n';
 import { isEnter } from '../../keys';
 import { chevronTransition, Flip } from '../../motion';
 import { personColor } from '../../people';
+import { onSignOut } from '../../session';
 import { useResetOn } from '../../useReset';
 import { keepCount } from './count';
 
 const POLL_MS = 10000;
+// Comments that were begun: what was typed is still there when the panel is closed, or another note opened, before sending.
+const begun = new Map(); // note id -> text
+onSignOut('comments', () => begun.clear());
 const ids = (list) => list.map((c) => c.id).join();
 
 const quoteOf = (anchor) => {
@@ -147,7 +151,10 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const { toast } = useShell();
   const [comments, setComments] = useState(null);
   const [error, setError] = useState('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => begun.get(noteId) || '');
+  useEffect(() => {
+    begun.set(noteId, text);
+  }, [noteId, text]);
   const [quote, setQuote] = useState(null);
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
@@ -212,7 +219,10 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     try {
       const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
       setComments((list) => [...(list || []), c]);
-      setText('');
+      // (Only what was sent goes: the next one may have been begun while the server took its time.)
+      const rest = (now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+      setText(rest);
+      begun.set(noteId, rest(begun.get(noteId) || '')); // (the panel may be closed by now)
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
     } catch (e) {
