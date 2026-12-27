@@ -141,13 +141,17 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   );
 }
 
-export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, inline = false }) {
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, draft, inline = false }) {
   const theme = useTheme();
   const online = useOnline();
   const { toast } = useShell();
   const [comments, setComments] = useState(null);
   const [error, setError] = useState('');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(draft.get);
+  // Kept by the note: turning a tablet changes the panel beside it for a sheet, and the other way round.
+  useEffect(() => {
+    draft.set(text);
+  }, [draft, text]);
   const [quote, setQuote] = useState(null);
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);

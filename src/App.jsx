@@ -1,7 +1,7 @@
 import { memo, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { afterTransition, browserAnimatedLastPop, canAnimate, configureTransitions, DUR, EASE, notifyLocationChanged, SPLIT_QUERY, transitionActive } from './motion';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
   Backdrop,
   Button,
@@ -74,7 +74,6 @@ import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
 import { ScrollHost } from './components/Page';
-import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import { onWrittenInTrash, subscribeSync, sync } from './sync';
 import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
@@ -95,13 +94,8 @@ import { TroubleSign } from './components/SyncIndicator';
 import ConnectionNews from './components/ConnectionNews';
 
 // With the navigation rail, pages scroll inside their own body; on phones the window scrolls. A page to `keep` isn't
-// built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it.
+// built anew when that changes: turning a phone would start a module's frame again, and lose what is open in it or in a note.
 const MaybeScrollHost = ({ on, keep, children }) => (on || keep ? <ScrollHost on={on}>{children}</ScrollHost> : children);
-
-function EditorKeyed() {
-  const { id } = useParams();
-  return <Editor key={id} />;
-}
 
 // Where the notes list is while it is hidden: the list it was showing last (home until it has shown).
 const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' };
@@ -194,7 +188,6 @@ function Shell({ themePref, setThemePref }) {
   // Material 3 window classes: a navigation rail from 600 px, list and editor side by side from 840 px.
   const medium = useMediaQuery('(min-width:600px)');
   const wide = useMediaQuery(SPLIT_QUERY);
-  const coarse = useMediaQuery('(pointer: coarse)');
   const publicPage = loc.pathname.startsWith('/s/') || loc.pathname.startsWith('/u/');
   // An AI app's OAuth consent page: sign in first if needed, then show only the consent screen.
   const oauthPage = loc.pathname === '/oauth/authorize';
@@ -458,73 +451,49 @@ function Shell({ themePref, setThemePref }) {
                 {/* The narrow pane beside a note and the full grid are separate lists: re-laying one list from
                     four columns to one costs more than building the other's first screenful. */}
                 <ListLayer key={split ? 'pane' : 'grid'} shown={listShown} keep={loc.pathname.startsWith('/note/')} split={split} rail={rail} location={listShown ? loc : listLoc} activeId={split ? loc.pathname.slice(6) : null} pop={popAnim && loc.key !== 'default'} />
-                {split ? (
-                  <Box role="main" aria-labelledby={PAGE_TITLE} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', viewTransitionName: 'detail' }} id="editor-pane">
-                    <ScrollHost>
-                      <PageBoundary resetKey={loc.pathname}>
+                {/* One place for both: turning a tablet, or making a window wider, brings the list in beside an open
+                    note without building the note anew (its place, its undo steps and an open panel would go). */}
+                {!onList && (
+                  <Box
+                    key={loc.pathname}
+                    role="main"
+                    aria-labelledby={PAGE_TITLE}
+                    id={split ? 'editor-pane' : rail ? 'page-scroll' : undefined}
+                    className={!split && popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
+                    sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden', ...(split && { position: 'relative', viewTransitionName: 'detail' }) } : undefined}
+                  >
+                    <MaybeScrollHost on={rail} keep={/^\/(note|m)\//.test(loc.pathname)}>
+                      <PageBoundary>
                       <Routes>
-                        <Route path="/note/:id" element={<EditorKeyed />} />
+                        <Route path="/note/:id" element={<Editor />} />
+                        <Route path="/admin" element={<AdminHub />} />
+                        <Route path="/trash" element={<Trash />} />
+                        {MODULE_ROUTES.map(({ path, Page, redirect, module }) => (
+                          <Route
+                            key={path}
+                            path={path}
+                            element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
+                          />
+                        ))}
+                        <Route path="/m/:id/*" element={<CustomModulePage />} />
+                        <Route path="/new" element={<NewNote />} />
+                        <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
+                        <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
                         <Route
-                          path="*"
-                          element={
-                            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', gap: 1 }}>
-                              <EditNoteRounded sx={{ fontSize: 72, color: 'primary.main' }} />
-                              <Typography>{coarse ? t('Select a note, or tap + to write a new one') : t('Select a note, or press N to write a new one')}</Typography>
-                              {!coarse && (
-                                <Button color="inherit" size="small" onClick={() => setHelp(true)}>
-                                  {t('Keyboard shortcuts')}
-                                </Button>
-                              )}
-                            </Box>
-                          }
+                          path="/settings"
+                          element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
                         />
+                        <Route path="/settings/storage" element={<StoragePage />} />
+                        {['reminders', 'archive', 'shared'].map((v) => (
+                          <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
+                        ))}
+                        <Route path="/login" element={<Navigate to="/" replace />} />
+                        <Route path="/signup" element={<Navigate to="/" replace />} />
+                        <Route path="*" element={<NotFound />} />
                       </Routes>
                       </PageBoundary>
-                    </ScrollHost>
+                    </MaybeScrollHost>
                   </Box>
-                ) : (
-                  !onList && (
-                    <Box
-                      key={loc.pathname}
-                      role="main"
-                      aria-labelledby={PAGE_TITLE}
-                      id={rail ? 'page-scroll' : undefined}
-                      className={popAnim && loc.key !== 'default' ? 'anim-pop-enter' : undefined}
-                      sx={rail ? { flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' } : undefined}
-                    >
-                      <MaybeScrollHost on={rail} keep={loc.pathname.startsWith('/m/')}>
-                        <PageBoundary>
-                        <Routes>
-                          <Route path="/note/:id" element={<Editor />} />
-                          <Route path="/admin" element={<AdminHub />} />
-                          <Route path="/trash" element={<Trash />} />
-                          {MODULE_ROUTES.map(({ path, Page, redirect, module }) => (
-                            <Route
-                              key={path}
-                              path={path}
-                              element={<ModuleRoute id={module}>{Page ? <Page /> : <Navigate to={redirect} replace />}</ModuleRoute>}
-                            />
-                          ))}
-                          <Route path="/m/:id/*" element={<CustomModulePage />} />
-                          <Route path="/new" element={<NewNote />} />
-                          <Route path="/lab/editor" element={<Suspense fallback={null}><EditorLab /></Suspense>} />
-                          <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
-                          <Route
-                            path="/settings"
-                            element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
-                          />
-                          <Route path="/settings/storage" element={<StoragePage />} />
-                          {['reminders', 'archive', 'shared'].map((v) => (
-                            <Route key={v} path={`/${v}`} element={<Navigate to={`/?view=${v}`} replace />} />
-                          ))}
-                          <Route path="/login" element={<Navigate to="/" replace />} />
-                          <Route path="/signup" element={<Navigate to="/" replace />} />
-                          <Route path="*" element={<NotFound />} />
-                        </Routes>
-                        </PageBoundary>
-                      </MaybeScrollHost>
-                    </Box>
-                  )
                 )}
               </Box>
             </PaneContext.Provider>

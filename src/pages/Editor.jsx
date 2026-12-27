@@ -162,6 +162,12 @@ const lowerContent = (n) => {
   return c;
 };
 
+// A comment that isn't sent yet. (Not a state: the note needn't be drawn again for every letter of it.)
+const keepText = () => {
+  let text = '';
+  return { get: () => text, set: (x) => (text = x) };
+};
+
 // Any comments, also resolved ones. (A copy of a note from before comment_total has only the other number.)
 const hasComments = (n) => (n.comment_total ?? n.comment_count) > 0;
 
@@ -303,6 +309,7 @@ export default function Editor() {
   const others = useNotes();
   const online = useOnline();
   const [commentQuote, setCommentQuote] = useState(null);
+  const [commentDraft] = useState(keepText);
   const sideComments = useMediaQuery(SPLIT_QUERY);
   const besides = sideComments && dialog === 'module' ? modulePanel : null;
   useEffect(() => {
@@ -1463,6 +1470,7 @@ export default function Editor() {
         onClose={() => setDialog(null)}
         noteId={id}
         quote={commentQuote}
+        draft={commentDraft}
       />
       </MountOnOpen>
       <ModulePanel open={dialog === 'module' && !sideComments && !note.locked} item={modulePanel} onClose={() => setDialog(null)} note={note} flush={flush} refresh={doc.refresh} />
@@ -1536,6 +1544,7 @@ export default function Editor() {
           onClose={() => setDialog(null)}
           noteId={id}
           quote={commentQuote}
+          draft={commentDraft}
         />
       )}
       {besides && !note.locked && !note.encrypted && settled && (
