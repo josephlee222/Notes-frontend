@@ -38,6 +38,12 @@ const sessions = new Map(); // note id -> open LiveSession
 export const liveCovers = (id) => !!sessions.get(id)?.joined;
 /** True while such a session has edits the server hasn't answered yet. */
 export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
+/** Sends what was typed in such a session at once. Resolves when the server has it, or after `max` ms. */
+export async function sendLive(id, max) {
+  const until = Date.now() + max;
+  if (liveUnsent(id)) sessions.get(id).kick(0);
+  while (liveUnsent(id) && !sessions.get(id).failures && Date.now() < until) await new Promise((r) => setTimeout(r, 15));
+}
 
 const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
 

@@ -19,7 +19,7 @@ vi.mock('./api', () => ({ api: (path, { method, body } = {}) => net.request(path
 vi.mock('./liveSocket', () => ({ liveSocketSupported: () => net.sockets, LiveSocket: class { constructor(...a) { return net.socket(...a); } } }));
 
 const { shiftOffset } = await import('./merge');
-const { LiveSession, liveCovers, liveUnsent, loadYjs } = await import('./live');
+const { LiveSession, liveCovers, liveUnsent, loadYjs, sendLive } = await import('./live');
 await loadYjs();
 
 // The same sequence every run.
@@ -509,6 +509,31 @@ describe('a session', () => {
     await settle();
     expect([a.text.content, b.text.content]).toEqual(Array(2).fill('- [ ] eggs\n- [ ] bread\n- [ ] tea'));
     expect(b.s.undo()).toMatchObject({ content: '- [ ] eggs\n- [ ] milk\n- [ ] bread\n- [ ] tea' });
+  });
+
+  it('what was just typed can be sent at once, for a module that reads the note', async () => {
+    net.open(true, 300);
+    const [a] = enter('one', 3);
+    await settle();
+    a.edit(3, 3, ' two');
+    let done = false;
+    const sent = sendLive('n1', 1000).then(() => (done = true));
+    await settle(10);
+    expect(done).toBe(false);
+    await settle(990);
+    await sent;
+    expect(net.server.text.content).toBe('one two');
+    // Without a connection it waits no longer than it may, or not at all once that is known.
+    net.down = true;
+    a.edit(7, 7, ' three');
+    const start = Date.now();
+    const gone = sendLive('n1', 100).then(() => Date.now() - start);
+    await settle(3000);
+    expect(await gone).toBeLessThan(130);
+    const at = Date.now();
+    await sendLive('n1', 1000);
+    expect(Date.now()).toBe(at);
+    net.down = false;
   });
 
   it('undo takes back a word from an input method whole, not letter by letter', async () => {

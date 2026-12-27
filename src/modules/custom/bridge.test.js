@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectModule, isAbout, isWrite, safeAppPath, SERVER_METHODS } from './bridge';
+import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS } from './bridge';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
 
@@ -12,12 +12,12 @@ function setup(over = {}) {
   const ui = { toast: vi.fn(), openNote: vi.fn(), navigate: vi.fn() };
   const call = vi.fn(async (method) => ({ result: { method } }));
   const onHello = vi.fn();
-  const b = connectModule({ frame, module: { id: 'kanban', name: 'Kanban', version: '1.0.0' }, theme: { mode: 'light' }, granted: ['notes.read'], call, ui, onHello, target, ...over });
+  const b = connectModule({ frame, module: { id: 'kanban', name: 'Kanban', version: '1.0.0' }, theme: { mode: 'light' }, granted: ['notes.read'], call, ui, onHello, target, acted: () => true, ...over });
   const send = async (data, source = win) => {
     listener({ source, data });
     await new Promise((r) => setTimeout(r, 0));
   };
-  return { b, sent, send, ui, call, onHello, win, get listener() { return listener; } };
+  return { b, sent, send, ui, call, onHello, win, frame, get listener() { return listener; } };
 }
 
 const req = (id, method, params) => ({ jsonrpc: '2.0', id, method, params });
@@ -97,6 +97,60 @@ describe('module bridge', () => {
     expect(t.sent.filter((s) => s.msg.error)).toHaveLength(2);
     await t.send(req(5, 'ui.navigate', { to: '/settings?page=features' }));
     expect(t.ui.navigate).toHaveBeenCalledWith('/settings?page=features');
+  });
+
+  it('takes people elsewhere only right after they did something, also when it takes an answer first', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let acted = false;
+    const t = setup({ acted: () => acted });
+    const go = async () => {
+      const n = t.ui.openNote.mock.calls.length + t.ui.navigate.mock.calls.length;
+      await t.send(req(1, 'ui.openNote', { id: 'a' }));
+      await t.send(req(2, 'ui.navigate', { to: '/settings' }));
+      return t.ui.openNote.mock.calls.length + t.ui.navigate.mock.calls.length - n;
+    };
+    await t.send(req(0, 'host.hello'));
+    expect(await go()).toBe(0);
+    expect(t.sent.at(-1).msg.error).toMatchObject({ code: -32000, data: { code: 'no_click' } });
+    acted = true;
+    await t.send(req(3, 'notes.list')); // a click that asks the server something
+    acted = false;
+    vi.advanceTimersByTime(18_000); // a slow answer
+    expect(await go()).toBe(2);
+    vi.advanceTimersByTime(2500);
+    expect(await go()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('a click elsewhere in the app counts for a page, but in a note it has to be in the module', async () => {
+    const slot = (type) => ({ slot: { type }, acted: undefined });
+    vi.stubGlobal('navigator', { userActivation: { isActive: false } });
+    vi.stubGlobal('document', { activeElement: null });
+    const opens = async (t) => (await t.send(req(1, 'ui.openNote', { id: 'a' })), t.ui.openNote.mock.calls.length > 0);
+    expect(await opens(setup(slot('page')))).toBe(false);
+    expect(await opens(setup(slot('note_action')))).toBe(true); // was just picked in the menu
+    navigator.userActivation.isActive = true;
+    expect(await opens(setup(slot('page')))).toBe(true);
+    expect(await opens(setup({ acted: undefined }))).toBe(true); // no slot is a page
+    for (const type of ['codeblock', 'panel']) {
+      const t = setup(slot(type));
+      expect(await opens(t)).toBe(false);
+      document.activeElement = t.frame;
+      expect(await opens(t)).toBe(true);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the address that makes a note only with the permission to write', async () => {
+    const t = setup();
+    await t.send(req(1, 'ui.navigate', { to: '/new?type=checklist' }));
+    expect(t.sent[0].msg.error.data).toMatchObject({ code: 'consent_needed', permission: 'notes.write' });
+    expect(t.ui.navigate).not.toHaveBeenCalled();
+    t.b.granted(['notes.write']);
+    await t.send(req(2, 'ui.navigate', { to: '/new?type=checklist' }));
+    expect(t.ui.navigate).toHaveBeenCalled();
+    expect(['/new', '/new/', '/NEW#x', '/%6eew', '/a/../new', '/./new?x=1', '/new\\'].map(makesNote)).toEqual(Array(7).fill(true));
+    expect(['/', '/news', '/note/new', '/settings?to=/new', '/%zz', '/a%2f..%2fnew'].map(makesNote)).toEqual(Array(6).fill(false));
   });
 
   it('sends theme changes and stops listening when disposed', async () => {

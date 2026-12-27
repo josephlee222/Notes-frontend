@@ -29,7 +29,7 @@ export function AuthProvider({ children }) {
   useEffect(() => void setAccount(uid), [uid]);
   useEffect(() => lockChanged(user), [user]);
 
-  const changes = useRef(0); // how often the user was changed here
+  const changes = useRef(0); // how often the user was changed here, or asked for
   const saveUser = useCallback((u) => {
     changes.current++;
     if (u) localStorage.setItem(USER_KEY, JSON.stringify(u));
@@ -74,6 +74,14 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => expire());
   }, [expire]);
 
+  /** Asks the server for the account. An answer from before a change made here, such as a new PIN, would undo that; one
+   *  to an earlier question counts as old too. */
+  const refreshUser = useCallback(async () => {
+    const asked = ++changes.current;
+    const res = await Api.me();
+    if (getToken() && asked === changes.current) saveUser(res.user || res);
+  }, [saveUser]);
+
   // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
   // again (at most once a minute), so an admin's change to the feature modules shows up without a reload,
   // and so does a module the server just refused.
@@ -82,13 +90,9 @@ export function AuthProvider({ children }) {
     const refresh = (force) => {
       if (!getToken() || !navigator.onLine || Date.now() - last < (force ? 3000 : 60_000)) return;
       last = Date.now();
-      const asked = changes.current;
-      Api.me()
-        // (An answer from before a change made here, such as a new PIN, would undo that.)
-        .then((res) => getToken() && asked === changes.current && saveUser(res.user || res))
-        .catch((e) => {
-          if (e.status === 401) expire();
-        });
+      refreshUser().catch((e) => {
+        if (e.status === 401) expire();
+      });
     };
     refresh(true);
     const onVisible = () => document.visibilityState === 'visible' && refresh();
@@ -99,7 +103,7 @@ export function AuthProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(MODULES_STALE, onStale);
     };
-  }, [saveUser, expire]);
+  }, [refreshUser, expire]);
 
   // Another window signed out, or in as someone else (all windows share the sign-in): this one follows, before
   // anything in it is saved to the wrong account. A window that was asleep finds out when it is shown again.
@@ -158,12 +162,13 @@ export function AuthProvider({ children }) {
       user,
       setUser: saveUser,
       updateUser,
+      refreshUser,
       login: async (u, p) => finishAuth(await Api.login(u, p)),
       register: async (u, p, d) => finishAuth(await Api.register(u, p, d)),
       logout,
       signingOut,
     }),
-    [user, saveUser, updateUser, finishAuth, logout, signingOut],
+    [user, saveUser, updateUser, refreshUser, finishAuth, logout, signingOut],
   );
 
   return (

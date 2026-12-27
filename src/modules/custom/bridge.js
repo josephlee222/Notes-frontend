@@ -16,6 +16,9 @@
 // typed in the block and isn't in that text yet), and the server methods (notes.*, labels.* and storage.*, listed
 // below), which need the permission the person agreed to and are checked again by the server.
 //
+// ui.openNote and ui.navigate take the person elsewhere, so they work only after a click or key of theirs (see
+// justActed), and the address of a new note only with notes.write.
+//
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
 import { language } from '../../i18n';
@@ -49,6 +52,25 @@ const rpcError = (code, message, data) => ({ code, message, ...(data ? { data } 
 /** A path inside the app a module may send people to (no other sites, no protocol tricks). */
 export const safeAppPath = (to) => typeof to === 'string' && /^\/(?![/\\])[^\s]*$/.test(to) && to.length <= 500;
 
+/** Whether opening this path makes a note (pages/NewNote.jsx), however the router would still understand it. */
+export function makesNote(to) {
+  try {
+    return /^\/+new\/*$/i.test(decodeURIComponent(new URL(to, 'http://app').pathname));
+  } catch {
+    return false; // no page has such an address
+  }
+}
+
+/**
+ * Whether the person has just done something: in the app or the module (browsers count a click in a frame for the page
+ * around it too). Inside a note only what they did in the module itself: they came to read or write, and typing isn't
+ * asking to go elsewhere. A menu action is what they just asked for.
+ */
+const justActed = (slot, frame) =>
+  slot?.type === 'note_action' || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame));
+// What someone asks for may need a few answers from the server first, on a slow line. Browsers count a click for 5 s.
+const ACTED_FOR = 20_000;
+
 /** Whether a server method changes notes. */
 export const isWrite = (method) => SERVER_METHODS[method] === 'notes.write';
 
@@ -64,12 +86,13 @@ const MAX_CODE = 100_000;
  * navigate, resize?, close?, update?, draft? }; resize(height) returns the height given, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null). features: ids of the app's own features this person
- * has on. Returns { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the
+ * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   const place = slot ? { type: slot.type, title: slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
+  let actedAt = 0; // as far as this module's messages tell
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
@@ -85,11 +108,14 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     },
     'ui.openNote': ({ id } = {}) => {
       if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) throw rpcError(INVALID, 'ui.openNote needs a note id');
+      afterAct();
       ui.openNote(id);
       return null;
     },
     'ui.navigate': ({ to } = {}) => {
       if (!safeAppPath(to)) throw rpcError(INVALID, 'ui.navigate takes a path in the app, like /settings');
+      if (makesNote(to)) need('notes.write');
+      afterAct();
       ui.navigate(to);
       return null;
     },
@@ -122,6 +148,10 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (!state.granted.includes(permission)) throw rpcError(APP_ERROR, `Not allowed: ${permission}`, { code: 'consent_needed', permission });
   };
 
+  const afterAct = () => {
+    if (Date.now() - actedAt >= ACTED_FOR) throw rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
+  };
+
   const answer = async (id, method, params) => {
     try {
       let result;
@@ -148,6 +178,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return;
     const okId = msg.id === undefined || typeof msg.id === 'number' || typeof msg.id === 'string';
     if (!okId) return;
+    if (acted()) actedAt = Date.now();
     answer(msg.id, msg.method, msg.params && typeof msg.params === 'object' ? msg.params : undefined);
   };
   target.addEventListener('message', onMessage);

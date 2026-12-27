@@ -25,6 +25,7 @@ export const SERVER_TEXTS = [
   msg('Cannot delete the last active admin', 'server'),
   msg('Cannot remove the last active admin', 'server'),
   msg('You cannot delete your own account', 'server'),
+  msg('You cannot take away your own admin rights or disable your own account', 'server'),
   // Notes, sharing, comments (app/notes.py, app/services/notes.py, app/social.py, app/live.py)
   msg('Not found', 'server'),
   msg('Note not found', 'server'),

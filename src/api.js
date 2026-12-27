@@ -194,13 +194,22 @@ export const Api = {
   unpublish: (id) => api(`/api/marketplace/${id}`, { method: 'DELETE' }),
   install: (id) => api(`/api/marketplace/${id}/install`, { method: 'POST' }),
   report: (id, reason) => api(`/api/marketplace/${id}/report`, { method: 'POST', body: { reason } }),
+  // For admins: templates that people reported, or hidden ones, with the reports ({ reason, created_at }).
+  adminTemplates: ({ reported = false, hidden = false, page = 1, perPage = 30 } = {}) =>
+    api(`/api/admin/marketplace?${new URLSearchParams({ ...(reported ? { reported: '1' } : {}), hidden: hidden ? '1' : '0', page: String(page), per_page: String(perPage) })}`),
+  moderateTemplate: (id, body) => api(`/api/admin/marketplace/${id}`, { method: 'PATCH', body }),
+  deleteTemplate: (id) => api(`/api/admin/marketplace/${id}`, { method: 'DELETE' }),
   modules: () => api('/api/modules'),
   setModule: (id, enabled) => api(`/api/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { enabled } }),
   adminModules: () => api('/api/admin/modules'),
   setModulePolicy: (id, policy) => api(`/api/admin/modules/${encodeURIComponent(id)}`, { method: 'PUT', body: { policy } }),
-  // Custom modules (Admin › Features): install or update from a zip, go back to the previous version, remove.
-  installModule: (file) => {
+  // Custom modules (Admin › Features): install or update from a zip, go back to the previous version, remove. An update
+  // says for which module it is. When the zip holds another one, or no newer version, the answer is a question (409, see
+  // InstallQuestion.jsx), and `sure` is the yes to it.
+  installModule: (file, { id, sure } = {}) => {
     const form = new FormData();
+    if (id) form.append('for', id);
+    if (sure) form.append('sure', '1');
     form.append('file', file);
     return api('/api/admin/modules/packages', { method: 'POST', form }).then(modulesChanged);
   },
