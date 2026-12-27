@@ -634,8 +634,12 @@ A day ends at four in the morning, as in Flashcards. The arrow keys go from day 
 month, and a finger can pull the garden aside. The title and the buttons are in the app bar (`bar.set`), so it needs a
 version of Notes that has it.
 
-What is kept with `storage`: a value for each month, `m:2026-12`, with `[mood, words, when]` for each of its days. Of two
-devices that changed the same day, the later change counts, and a month is read again before an old copy of it is written over.
+What is kept with `storage`: a value for each month, `m:2026-12`, with the mood and the words of each of its days and when
+each was changed. The last write under a key wins, so two devices could undo each other's changes. `store.js` shows how to live
+with that: copies of a month can be put together in any order (the later mood counts, and so do the later words), an old copy
+is read again before it is written over, and a device that misses its own change on the server sends it again. What has to
+wait for that reading is noted down first under a key of its own, `n:2026-12-27`, because the page may be gone by then.
+
 The plants aren't kept: each follows from its mood and its date, so it looks the same everywhere, and the animals follow from
 the number of days.
 

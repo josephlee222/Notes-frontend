@@ -9,6 +9,8 @@ let timer = 0;
 export function snack(text, onUndo) {
   hideSnack();
   const undo = onUndo && el('button', { type: 'button', onclick: () => (hideSnack(), onUndo()) }, t('Undo'));
+  // (Whoever still holds down Enter from what this undoes didn't press this one.)
+  undo?.addEventListener('keydown', (e) => e.repeat && e.preventDefault());
   const mine = (bar = el('div', { class: 'snack' }, el('span', null, text), undo));
   document.body.append(mine);
   say(text);
@@ -22,8 +24,8 @@ export function snack(text, onUndo) {
   // Stays while it is pointed at or has the focus.
   mine.addEventListener('pointerenter', () => clearTimeout(timer));
   mine.addEventListener('focusin', () => clearTimeout(timer));
-  mine.addEventListener('pointerleave', wait);
-  mine.addEventListener('focusout', wait);
+  mine.addEventListener('pointerleave', () => mine.contains(document.activeElement) || wait());
+  mine.addEventListener('focusout', () => mine.matches(':hover') || wait());
   wait();
   return undo;
 }

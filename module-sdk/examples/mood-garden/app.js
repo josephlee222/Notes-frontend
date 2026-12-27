@@ -56,7 +56,10 @@ function open(next, way) {
 function draw() {
   if (!page) return;
   const text = failed ? trouble(failed, t("Your garden can't be read right now. Trying again…")) : store.problem ? trouble(store.problem, t("Your last change isn't saved yet. Trying again…")) : '';
-  if (notice.textContent !== text) notice.replaceChildren(...(text ? [el('p', null, text)] : []));
+  if (notice.textContent !== text) {
+    notice.replaceChildren(...(text ? [el('p', null, text)] : []));
+    document.body.style.setProperty('--notice', `${notice.offsetHeight}px`);
+  }
   page.draw();
 }
 

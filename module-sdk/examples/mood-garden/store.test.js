@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { between, pick, random } from './random.js';
 import { createStore, merge, MOST_WORDS } from './store.js';
 
 /** A server for one person, and devices that use it. Time only goes on when tick() says so. */
@@ -7,10 +8,11 @@ function world() {
   let now = 1_000_000;
   let stamp = 0;
   const later = [];
-  const server = { fail: null, calls: [], before: null, after: null };
+  const server = { gone: null, fail: null, calls: [], before: null, after: null };
   const storage = (name) => {
     const call = async (method, key, run) => {
-      server.calls.push(`${name} ${method} ${key}`);
+      if (server.gone === name) return new Promise(() => {}); // (its page was left: nothing it asks for gets here)
+      server.calls.push(`${name} ${method}${key ? ` ${key}` : ''}`);
       await server.before?.(method, key);
       if (server.fail) throw Object.assign(new Error('no'), { code: server.fail });
       const answer = run();
@@ -18,9 +20,10 @@ function world() {
       return answer;
     };
     return {
-      list: (prefix) => call('list', prefix, () => ({ items: [...kept].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, updated_at: v.at })) })),
+      list: (prefix = '') => call('list', prefix, () => ({ items: [...kept].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, updated_at: v.at })) })),
       get: (key, fallback) => call('get', key, () => (kept.has(key) ? structuredClone(kept.get(key).value) : fallback)),
       set: (key, value) => call('set', key, () => (kept.set(key, { value: structuredClone(value), at: `s${++stamp}` }), { updated_at: `s${stamp}` })),
+      delete: (key) => call('delete', key, () => kept.delete(key)),
     };
   };
   const settle = async () => {
@@ -29,6 +32,7 @@ function world() {
   return {
     kept,
     server,
+    later: (fn, ms) => later.push({ fn, at: now + ms }),
     device: (name) => createStore({ storage: storage(name), clock: () => now, wait: (fn, ms) => later.push({ fn, at: now + ms }) }),
     async tick(ms = 0) {
       const end = now + ms;
@@ -80,7 +84,7 @@ describe('a garden', () => {
     }
     expect(w.server.calls.length).toBe(before);
     await w.tick(600);
-    expect(w.server.calls.filter((c) => c.includes('set'))).toHaveLength(2);
+    expect(w.server.calls.filter((c) => c.includes('set m:'))).toHaveLength(2);
     expect(w.kept.get('m:2026-12').value.d['27'][1]).toBe('A walk');
     expect(a.pending).toBe(false);
     // Someone who writes on without a pause doesn't have to stop for it.
@@ -90,7 +94,8 @@ describe('a garden', () => {
       await w.tick(100);
     }
     expect(w.kept.get('m:2026-12').value.d['27'][1].length).toBeGreaterThan(50);
-    expect(w.server.calls.filter((c) => c.includes('set')).length).toBeLessThan(15);
+    expect(w.server.calls.filter((c) => c.includes('set m:')).length).toBeLessThan(15);
+    expect(w.kept.size).toBe(1); // (what was noted down on the way is gone again)
   });
 
   it('adds up what two devices did in the same month', async () => {
@@ -130,6 +135,61 @@ describe('a garden', () => {
     a.set('2026-12-27', { words: 'A longer text' });
     await w.tick(1000);
     expect(w.kept.get('m:2026-12').value.d['27'].slice(0, 2)).toEqual([5, 'A longer text']);
+  });
+
+  it('brings words written without a connection together with what another device did meanwhile', async () => {
+    const w = world();
+    const [a, b] = [w.device('a'), w.device('b')];
+    for (const s of [a, b]) await s.refresh('2026-12');
+    w.server.fail = 'network';
+    a.set('2026-12-27', { mood: 2 });
+    a.set('2026-12-27', { words: 'Written on the train' });
+    a.set('2026-12-26', { mood: 3, words: 'Old words' });
+    await w.tick(20_000);
+    w.server.fail = null;
+    b.set('2026-12-27', { mood: 5 });
+    b.set('2026-12-26', { words: 'New words' });
+    b.set('2026-12-26', { mood: 4 });
+    await w.tick(1000);
+    // (As when the connection is back: both at once.)
+    await Promise.all([a.flush(), a.refresh()]);
+    await w.tick(60_000);
+    await b.refresh();
+    for (const s of [a, b]) expect([s.get('2026-12-26'), s.get('2026-12-27')]).toEqual([{ mood: 4, words: 'New words' }, { mood: 5, words: 'Written on the train' }]);
+    expect([w.kept.size, a.pending, b.pending, a.problem]).toEqual([1, false, false, null]);
+  });
+
+  it('sends a day again that another device wrote over', async () => {
+    const w = world();
+    const [a, b] = [w.device('a'), w.device('b')];
+    for (const s of [a, b]) await s.refresh();
+    await Promise.all([a.open(['2026-12']), b.open(['2026-12'])]);
+    a.set('2026-12-26', { mood: 2 });
+    b.set('2026-12-27', { mood: 5 }); // (at the same moment: neither has read what the other did)
+    await w.tick(1000);
+    await a.refresh();
+    await b.refresh();
+    await w.tick(1000);
+    expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['26', '27']);
+  });
+
+  it('keeps a tap although the page is left at once', async () => {
+    const w = world();
+    const a = w.device('a');
+    await a.refresh('2026-12');
+    a.set('2026-12-26', { mood: 2 });
+    await w.tick(60_000);
+    w.server.before = (method) => method === 'get' && (w.server.gone = 'a'); // (before the month was read again)
+    a.set('2026-12-27', { mood: 5 });
+    await w.tick(1000);
+    expect([...w.kept.keys()]).toEqual(['m:2026-12', 'n:2026-12-27']);
+    w.server.before = null;
+    const b = w.device('b');
+    await b.refresh('2026-12');
+    expect(b.daysIn('2026-12').map((d) => d.mood)).toEqual([2, 5]);
+    await w.tick(1000);
+    expect([...w.kept.keys()]).toEqual(['m:2026-12']);
+    expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['26', '27']);
   });
 
   it('puts back what was taken out', async () => {
@@ -211,6 +271,24 @@ describe('a garden', () => {
     expect([a.pending, a.get('2026-12-26').mood, a.get('2026-12-27').mood]).toEqual([false, 2, 1]);
   });
 
+  it('keeps a change made while it looks what another device did', async () => {
+    const w = world();
+    const [a, b] = [w.device('a'), w.device('b')];
+    for (const s of [a, b]) await s.refresh('2026-12');
+    a.set('2026-12-25', { mood: 3 });
+    await w.tick(60_000);
+    let once = true;
+    w.server.before = (method) => {
+      if (method !== 'get' || !once) return;
+      once = false;
+      b.set('2026-12-27', { mood: 1 });
+    };
+    await b.refresh();
+    await w.tick(1000);
+    expect([once, b.get('2026-12-25')?.mood, b.get('2026-12-27')?.mood]).toEqual([false, 3, 1]);
+    expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['25', '27']);
+  });
+
   it('is not misled by a list from before something was saved', async () => {
     const w = world();
     const a = w.device('a');
@@ -236,13 +314,13 @@ describe('a garden', () => {
     const b = w.device('b');
     w.server.calls = [];
     const looking = b.refresh('2026-12');
-    expect(w.server.calls).toEqual(['b get m:2026-12', 'b list m:']);
+    expect(w.server.calls).toEqual(['b get m:2026-12', 'b list']);
     await looking;
     expect([w.server.calls.length, b.get('2026-12-27').mood]).toEqual([2, 4]);
     // That copy may be older than what the list says, so it is read again before it is written over.
     b.set('2026-12-26', { mood: 1 });
     await w.tick(1000);
-    expect(w.server.calls.slice(2)).toEqual(['b get m:2026-12', 'b set m:2026-12']);
+    expect(w.server.calls.slice(2)).toEqual(['b set n:2026-12-26', 'b get m:2026-12', 'b set m:2026-12', 'b delete n:2026-12-26']);
   });
 
   it('forgets a month that was deleted in the settings', async () => {
@@ -261,6 +339,18 @@ describe('a garden', () => {
     a.set('2026-12-26', { mood: 2 });
     await w.tick(1000);
     expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['26']);
+    // And when another device planted something since.
+    const b = w.device('b');
+    await b.refresh('2026-12');
+    await w.tick(90_000);
+    w.kept.clear();
+    await b.refresh();
+    b.set('2026-12-05', { mood: 5 });
+    await w.tick(1000);
+    await a.refresh();
+    a.set('2026-12-06', { mood: 1 });
+    await w.tick(1000);
+    expect(Object.keys(w.kept.get('m:2026-12').value.d)).toEqual(['5', '6']);
   });
 
   it('leaves out what it cannot read', async () => {
@@ -273,7 +363,7 @@ describe('a garden', () => {
     // A mood of a newer version isn't shown, but it isn't lost either.
     a.set('2026-12-06', { mood: 3 });
     await w.tick(1000);
-    expect(w.kept.get('m:2026-12').value.d['1']).toEqual([9, 'x', 1]);
+    expect(w.kept.get('m:2026-12').value.d['1']).toEqual([9, 'x', 1, 1]);
   });
 
   it('keeps words short enough, without cutting an emoji in two', () => {
@@ -283,6 +373,53 @@ describe('a garden', () => {
   });
 });
 
-it('merge() keeps the later change to each day', () => {
-  expect(merge({ 1: [5, '', 10], 2: [1, '', 5] }, { 1: [2, '', 9], 2: [3, '', 6], 3: [4, '', 1] })).toEqual({ 1: [5, '', 10], 2: [3, '', 6], 3: [4, '', 1] });
+it('merge() keeps the later mood and the later words of each day, in whatever order the copies come', () => {
+  const a = { 1: [5, 'a', 10, 10], 2: [1, 'a', 5, 9] };
+  const b = { 1: [2, 'b', 9, 9], 2: [3, 'b', 6, 6], 3: [4, '', 1, 1] };
+  const both = { 1: [5, 'a', 10, 10], 2: [3, 'a', 6, 9], 3: [4, '', 1, 1] };
+  expect([merge(a, b), merge(b, a), merge(merge(a, b), a), merge(merge(a, b), b)]).toEqual([both, both, both, both]);
+});
+
+it('three devices end up with the same garden, whatever happens on the way', async () => {
+  for (let seed = 0; seed < 150; seed++) {
+    const r = random(`devices ${seed}`);
+    const w = world();
+    const slow = () => new Promise((go) => w.later(go, between(r, 5, 900)));
+    w.server.before = async () => {
+      await slow();
+      if (r() < 0.12) throw Object.assign(new Error('lost'), { code: 'network' }); // (before it got there, or...)
+    };
+    w.server.after = async () => {
+      await slow();
+      if (r() < 0.08) throw Object.assign(new Error('no answer'), { code: 'timeout' }); // (...after)
+    };
+    const devices = ['a', 'b', 'c'].map((name) => ({ store: w.device(name), off: false }));
+    const look = ({ store }) => store.refresh('2026-12').catch(() => {});
+    devices.forEach(look);
+    await w.tick(4000);
+    const last = {}; // day -> what was said of it last, on whatever device
+    for (let i = 0; i < 40; i++) {
+      const device = pick(r, devices);
+      const day = `2026-12-0${1 + Math.floor(r() * 4)}`;
+      const does = r();
+      if (does < 0.3) look(device);
+      else if (device.store.ready('2026-12')) {
+        const now = device.store.get(day);
+        const change = does < 0.75 || !now ? { mood: 1 + Math.floor(r() * 5) } : does < 0.95 ? { words: `words ${i}` } : { mood: 0, words: '' };
+        device.store.set(day, change, { soon: change.words ? 600 : 0 });
+        last[day] = { mood: 0, words: '', ...last[day], ...change };
+      }
+      await w.tick(between(r, 1, r() < 0.5 ? 400 : 9000));
+    }
+    // The connection is good again, and each is opened once more.
+    w.server.before = w.server.after = null;
+    await w.tick(40_000);
+    for (const device of [...devices, ...devices]) {
+      await look(device);
+      await w.tick(1000);
+    }
+    const want = Object.entries(last).filter(([, d]) => d.mood).map(([day, d]) => ({ day, ...d })).sort((x, y) => (x.day < y.day ? -1 : 1));
+    for (const { store } of devices) expect([seed, store.pending, store.daysIn('2026-12')]).toEqual([seed, false, want]);
+    expect([...w.kept.keys()]).toEqual(want.length || w.kept.size ? ['m:2026-12'] : []);
+  }
 });

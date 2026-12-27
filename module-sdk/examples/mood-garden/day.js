@@ -14,7 +14,7 @@ const BUSY = 10 * 60_000; // ms after the last letter until someone who left the
 export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
   const title = el('h2', { tabindex: '-1' });
   const date = el('p', { class: 'when' });
-  const remove = el('button', { class: 'icon-button', type: 'button', onclick: () => onRemove(day, remove.matches(':focus-visible')) }, icon('delete'));
+  const remove = el('button', { class: 'icon-button', type: 'button', onclick: (e) => onRemove(day, !e.detail) }, icon('delete'));
   const buttons = MOODS.map((m) =>
     el('button', { class: 'mood', type: 'button', onclick: (e) => onMood(day, m.id, e.currentTarget) }, el('span', { class: 'pot' }, plantPicture(m.id, 'picker')), el('span', { class: 'name' })),
   );

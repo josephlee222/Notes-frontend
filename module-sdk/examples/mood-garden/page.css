@@ -230,7 +230,7 @@ button:focus-visible {
   display: none;
 }
 @media (hover: hover) {
-  .mood:hover:not(:disabled) {
+  .mood:hover:not(:disabled):not([aria-pressed='true']) {
     background: var(--notes-hover);
   }
   .mood:hover:not(:disabled) .plant {
@@ -530,7 +530,7 @@ button:focus-visible {
 /* Over the sky where the cards are under the garden: at the bottom it would lie on the words. */
 @media (max-width: 599px), (max-width: 839px) and (min-height: 481px) {
   .snack {
-    top: 12px;
+    top: calc(12px + var(--notice, 0px)); /* (under what the notice says) */
     bottom: auto;
   }
 }

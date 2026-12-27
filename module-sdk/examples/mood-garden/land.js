@@ -48,9 +48,12 @@ function through(points) {
   });
   return { d, last };
 }
+/** How far a hill goes on beside the garden: it shows when the land is pulled aside. */
+const BESIDE = 60;
 const edgeOf = (land, week, top) => {
-  const steps = 12;
-  return through(Array.from({ length: steps + 1 }, (_, i) => [((i / steps) * 1.04 - 0.02) * land.width, land.crest(week, (i / steps) * land.width) - top]));
+  const steps = 14;
+  const wide = land.width + BESIDE * 2;
+  return through(Array.from({ length: steps + 1 }, (_, i) => ((x) => [x, land.crest(week, x) - top])((i / steps) * wide - BESIDE)));
 };
 
 /** Three blades of grass at x,y. */
@@ -69,8 +72,8 @@ export function hill(land, week, top, deep, seed) {
     grass.push(tuft(x, land.crest(week, x) - top + land.row * between(r, 0.02, 0.34) + 3, size * between(r, 0.7, 1.05)));
   }
   return (
-    `<path class="ground" d="${d}L${n(last[0])} ${n(deep)}L${n(-0.02 * land.width)} ${n(deep)}Z"/>` +
-    `<path class="shade" d="${d}L${n(last[0])} ${n(deep)}L${n(-0.02 * land.width)} ${n(deep)}Z" fill="url(#shade)"/>` +
+    `<path class="ground" d="${d}L${n(last[0])} ${n(deep)}L${-BESIDE} ${n(deep)}Z"/>` +
+    `<path class="shade" d="${d}L${n(last[0])} ${n(deep)}L${-BESIDE} ${n(deep)}Z" fill="url(#shade)"/>` +
     `<path class="crest" d="${d}"/>` +
     `<path class="grass" d="${grass.join('')}"/>`
   );
@@ -94,7 +97,8 @@ export function distance(land, seed) {
   const front = lineAt(2, 15 * size, r() * 6.3, between(r, 0.55, 0.8));
   const shape = (at) => {
     const { d, last } = through(Array.from({ length: 11 }, (_, i) => [((i / 10) * 1.04 - 0.02) * width, at((i / 10) * width)]));
-    return `${d}L${n(last[0])} ${n(sky + 40)}L${n(-0.02 * width)} ${n(sky + 40)}Z`;
+    // (To where the green behind the land begins, in garden.css: it shows while another month comes in.)
+    return `${d}L${n(last[0])} ${n(sky + 14)}L${n(-0.02 * width)} ${n(sky + 14)}Z`;
   };
   // The house on one side, most of the trees on the other.
   const left = r() < 0.5;

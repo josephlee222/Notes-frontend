@@ -50,7 +50,10 @@ export function createMonthPage({ store, go, today, openYear }) {
       arrive = come.length > 0;
       draw();
       arrive = false;
-      garden.grow(day, from).then(() => come.length && snack(t(come[0].came)));
+      garden.grow(day, from).then(() => {
+        // (Unless the plant is out again, and the visitor gone.)
+        if (come.length && store.get(day) && visitorsFor(store.daysIn(monthOf(day)).length).includes(come[0])) snack(t(come[0].came));
+      });
     },
     onWords(day, words, soon) {
       const was = store.get(day);

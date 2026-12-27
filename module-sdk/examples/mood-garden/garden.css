@@ -68,7 +68,7 @@
   overflow: hidden;
   isolation: isolate;
   /* (The green shows beside and under the land while that moves.) */
-  background: linear-gradient(var(--sky-top), var(--sky-middle) calc(var(--sky) * 0.45), var(--sky-low) var(--sky), var(--hill-0) calc(var(--sky) + 8px), var(--hill-5));
+  background: linear-gradient(var(--sky-top), var(--sky-middle) calc(var(--sky) * 0.45), var(--sky-low) var(--sky), var(--hill-0) calc(var(--sky) + 14px), var(--hill-5));
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;

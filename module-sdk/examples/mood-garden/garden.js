@@ -12,6 +12,7 @@ import { dayName, t, together, weekdayName } from './words.js';
 const HILLS = 6; // shades of green, from the back to the front (garden.css)
 const ABOVE = 16; // how far a hill's picture begins over its own edge
 const SWIPE = 44; // px sideways that go to another month
+const PULL = 56; // px that the land comes along, at most: its hills are that much wider (land.js BESIDE)
 const PLANTING = 1400; // ms from a tap until its plant has grown
 const HOME = 'home'; // the seed of what is far away: that is the same all year
 
@@ -40,8 +41,9 @@ export function createGarden({ onPick, onTurn }) {
   let skyFor = ''; // the size that the sky was drawn for
   let spots = new Map(); // day -> { node, button, later, plant, is, mood }: `is` says what is drawn there; mood: 0 without a plant
   let animals = new Map(); // id -> node
+  const places = new Map(); // id -> [x, y] of the ones that sit still
   let animal = 1; // how big they are
-  let seat = null; // the butterfly's plant: { day, mood }
+  let seat = null; // the butterfly's plant: { day, mood, x, y }
   let at = null; // the day the Tab key goes to
 
   // ---- Building --------------------------------------------------------------------------------------------------------
@@ -73,6 +75,7 @@ export function createGarden({ onPick, onTurn }) {
     skyFor = `${size}`;
     spots = new Map();
     animals = new Map();
+    places.clear();
     land.setAttribute('aria-label', shown.label);
     land.replaceChildren(
       ...weeks.map((days, week) => {
@@ -126,14 +129,18 @@ export function createGarden({ onPick, onTurn }) {
     );
   }
 
-  function drawVisitors({ arrive }) {
+  /** arrive: a new one comes for a plant that is just being planted; built: the garden is new, and they were there already. */
+  function drawVisitors({ arrive, built }) {
     const here = shown.ready ? visitorsFor(shown.count) : [];
     for (const [id, gone] of animals) {
       if (here.some((v) => v.id === id)) continue;
-      gone.remove();
       animals.delete(id);
+      places.delete(id);
+      if (id === 'butterfly') seat = null;
+      animate(gone, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).then(() => gone.remove());
     }
     const weeks = land.querySelectorAll('.week');
+    let flutter = null; // the butterfly, when it is new: it looks for a place when the others have theirs
     for (const v of here) {
       if (animals.has(v.id)) {
         // The plant that it sat on is another one now, or gone.
@@ -143,42 +150,61 @@ export function createGarden({ onPick, onTurn }) {
       const guest = picture(VISITOR_BOX, v.drawing, `visitor ${v.id}`);
       animals.set(v.id, guest);
       if (!v.at) {
-        land.append(guest);
-        fly(guest, arrive);
+        flutter = guest;
         continue;
       }
       const week = Math.round(v.at.hill * (weeks.length - 1));
       // Between two days, where no plant is in its way.
       const x = map.edge + map.column * Math.round(1 + v.at.x * 5);
       const y = map.crest(week, x) - (map.sky + week * map.row - ABOVE);
+      places.set(v.id, [x, map.crest(week, x)]);
       guest.style.left = `${x.toFixed(1)}px`;
       guest.style.top = `${(y + (v.at.behind ? -1 : 4)).toFixed(1)}px`;
       if (v.at.behind) weeks[week].prepend(guest);
       else weeks[week].querySelector('.hill').after(guest);
       // It comes when the plant that it comes for has grown.
       if (arrive) animate(guest, v.at.behind ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ transform: 'translateX(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 1200, delay: PLANTING, fill: 'backwards' });
+      else if (!built) animate(guest, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
     }
+    if (!flutter) return;
+    land.append(flutter);
+    fly(flutter, arrive);
+    if (!arrive && !built) animate(flutter, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
   }
 
-  /** The butterfly flies to one of the plants and sits down there. */
+  /** Where the butterfly sits on a day's plant, and whether that is well: on its flower, away from the other animals. Else it
+   *  sits lower, beside the stem, so that it doesn't hide the number of the day behind it. */
+  function perch(day, spot) {
+    const box = spot.node;
+    const top = (HEIGHT[moodOf(spot.mood).plant] - 6) * map.scale;
+    const most = spots.has(addDays(day, -7)) ? map.row - 21 - 18 * animal : Infinity;
+    const x = box.offsetLeft + box.offsetWidth / 2 + 7;
+    const y = box.parentNode.offsetTop + box.offsetTop + box.offsetHeight - 20 - Math.min(top, most);
+    const alone = [...places].every(([, [gx, gy]]) => Math.abs(gx - x) > 28 * animal || Math.abs(gy - y) > 26 * animal);
+    return { x, y, well: top <= most && alone };
+  }
+  /** The butterfly flies to one of the plants and sits down there. `from`: it comes from outside, for the first time. */
   function fly(butterfly = animals.get('butterfly'), from = false) {
     if (!butterfly) return;
     const r = random(Date.now() % 1e9);
-    const planted = [...spots].filter(([, s]) => s.mood);
-    if (!planted.length) return;
-    const high = (s) => (HEIGHT[moodOf(s.mood).plant] - 6) * map.scale;
-    // Where it doesn't hide the number of the day behind it.
-    const free = planted.filter(([day, s]) => !spots.has(addDays(day, -7)) || high(s) + 18 * animal < map.row - 20);
-    const [day, spot] = pick(r, free.length ? free : planted);
-    seat = { day, mood: spot.mood };
-    const box = spot.node;
-    const [x, y] = [box.offsetLeft + box.offsetWidth / 2 + 7, box.parentNode.offsetTop + box.offsetTop + box.offsetHeight - 20 - high(spot)];
-    const was = [parseFloat(butterfly.style.left) || (from ? -30 : x), parseFloat(butterfly.style.top) || (from ? map.sky : y)];
+    const all = [...spots].filter(([, s]) => s.mood).map(([day, s]) => ({ day, mood: s.mood, ...perch(day, s) }));
+    if (!all.length) return;
+    const well = all.filter((p) => p.well);
+    seat = pick(r, well.length ? well : all);
+    const { x, y } = seat;
+    let was = from ? [-30, map.sky] : [parseFloat(butterfly.style.left) || x, parseFloat(butterfly.style.top) || y];
+    const before = butterfly.getAnimations?.() || [];
+    if (before.length) {
+      // Still in the air: it goes on from where it is.
+      const [here, around] = [butterfly.getBoundingClientRect(), land.getBoundingClientRect()];
+      was = [here.left + here.width / 2 - around.left, here.top + here.height / 2 - around.top + 12 * animal];
+      for (const flight of before) flight.cancel();
+    }
     butterfly.style.left = `${x.toFixed(1)}px`;
     butterfly.style.top = `${y.toFixed(1)}px`;
-    if (was[0] === x && was[1] === y) return;
     const [dx, dy] = [was[0] - x, was[1] - y];
     const far = Math.hypot(dx, dy);
+    if (far < 1) return;
     const steps = 7;
     const path = Array.from({ length: steps + 1 }, (_, i) => {
       const left = 1 - i / steps;
@@ -186,8 +212,9 @@ export function createGarden({ onPick, onTurn }) {
       return { transform: `translate(${(dx * left + free * between(r, -26, 26)).toFixed(1)}px, ${(dy * left - Math.sin(Math.PI * left) * 34 + free * between(r, -18, 12)).toFixed(1)}px) rotate(${free * between(r, -16, 16)}deg)`, easing: 'ease-in-out' };
     });
     const time = Math.min(5200, 1400 + far * 9);
+    const mine = seat;
     butterfly.classList.add('flying');
-    animate(butterfly, path, { duration: time, easing: 'linear', delay: from ? PLANTING : 0, fill: 'backwards' }).then(() => butterfly.classList.remove('flying'));
+    animate(butterfly, path, { duration: time, easing: 'linear', delay: from ? PLANTING : 0, fill: 'backwards' }).then(() => seat === mine && butterfly.classList.remove('flying'));
   }
 
   // ---- Motion ----------------------------------------------------------------------------------------------------------
@@ -222,7 +249,7 @@ export function createGarden({ onPick, onTurn }) {
       const seed = el('div', { class: 'seed', 'aria-hidden': 'true', style: { left: `${x}px`, top: `${y}px` } });
       document.body.append(seed);
       const [dx, dy] = [from.left + from.width / 2 - x, from.top + from.height / 2 - y];
-      const high = Math.min(dy, 0) - 70 - Math.max(dy, 0) * 0.4;
+      const high = -70 - Math.max(dy, 0) * 0.4;
       // Up and over, and down into the soil from above: sideways evenly, up and down like something thrown.
       const arc = Array.from({ length: 13 }, (_, i) => {
         const p = i / 12;
@@ -318,7 +345,7 @@ export function createGarden({ onPick, onTurn }) {
       finger.moving = true;
       land.setPointerCapture?.(e.pointerId);
     }
-    land.style.transform = `translateX(${(finger.dx * 0.35).toFixed(1)}px)`;
+    land.style.transform = `translateX(${Math.max(-PULL, Math.min(PULL, finger.dx * 0.35)).toFixed(1)}px)`;
   });
   land.addEventListener('pointerup', letGo);
   land.addEventListener('pointercancel', letGo);
@@ -342,16 +369,16 @@ export function createGarden({ onPick, onTurn }) {
       shown = next;
       const other = before?.month !== next.month || !size;
       const built = other || before.today !== next.today || size[0] !== width || size[1] !== height;
-      const focused = built && land.contains(document.activeElement);
+      const focused = land.contains(document.activeElement) ? document.activeElement.dataset.day : null;
       if (built) {
         size = [width, height];
         build();
       }
       for (const [day, s] of spots) drawDay(day, s);
-      drawVisitors({ arrive });
+      drawVisitors({ arrive, built });
       const days = [...spots.keys()].filter((d) => !spots.get(d).later);
-      tabTo([next.selected, at, next.today].find((d) => d && days.includes(d)) || days.at(-1) || null);
-      if (focused) focus();
+      tabTo([focused, next.selected, at, next.today].find((d) => d && days.includes(d)) || days.at(-1) || null);
+      if (built && focused) focus();
       // They come up when they are first seen: with the month, or when its days have been read.
       if (next.ready && (other || !before.ready)) growAll(way);
       if (other && way) animate(land, [{ opacity: 0, transform: `translateX(${way * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 300 });
