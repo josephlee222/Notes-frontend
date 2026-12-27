@@ -1,12 +1,14 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, Suspense, useEffect, useRef, useState } from 'react';
 import { getPref } from '../prefs';
-import { Box, Card, CardActionArea, CardContent, Chip, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Card, CardActionArea, CardContent, Chip, Stack, Typography } from '@mui/material';
 import PushPin from '@mui/icons-material/PushPin';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
+import AlarmOnOutlined from '@mui/icons-material/AlarmOnOutlined';
+import Check from '@mui/icons-material/Check';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
-import { formatDate, friendlyDate } from '../format';
-import { num, t, tn, tx } from '../i18n';
+import { dateTime, friendlyDate, reminderTime } from '../format';
+import { commas, num, t, tn, tx } from '../i18n';
 import { noteColor } from '../notes';
 import { editedAt } from '../noteFields';
 import { useTheme } from '@mui/material/styles';
@@ -25,9 +27,14 @@ import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { DueChip } from './DueChip';
-import { cardParts, snippet } from './noteCardParts';
+import { cardParts, snippet, TITLE_LINES } from './noteCardParts';
 import { useModule } from '../modules/useModules';
 import ErrorBoundary from './ErrorBoundary';
+import { lazyPart } from '../lazyPart';
+import { MOUSE } from '../overlayScrollbars';
+
+// The buttons a mouse or the keyboard finds on a card: fetched the first time they are needed.
+const CardTools = lazyPart(() => import('./CardTools'));
 
 const SWIPE_AT = 0.35;
 
@@ -52,8 +59,13 @@ function Highlight({ text, q }) {
 }
 
 // Material 3 assist chips for metadata: outlined, with an icon.
-const REMINDER = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+const hasPassed = (at) => !(at > Date.now());
+const LABELS_SHOWN = 3;
+const pathOf = (label) => label.split('/').join(' › ');
 const metaChip = { height: 24, fontSize: 12, borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: 14, ml: '6px' } };
+// (On two lines rather than without its end.)
+const reminderChip = { ...metaChip, height: 'auto', minHeight: 24, '& .MuiChip-label': { whiteSpace: 'normal' } };
+const passedChip = { ...reminderChip, color: 'text.secondary' };
 
 // The round select mark on a card's corner. It is drawn with pseudo-elements that appear once
 // an ancestor (the list) carries data-selecting, so select mode starts and ends without a render
@@ -75,19 +87,55 @@ const MARK = {
 const TICK = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z%27/%3E%3C/svg%3E") center / 16px no-repeat';
 const WRAP = {
   position: 'relative',
-  breakInside: 'avoid',
   mb: 1.5,
   '[data-selecting] &::before': { ...MARK, zIndex: 2, boxShadow: 1, border: '2px solid', borderColor: 'text.disabled', bgcolor: 'background.paper' },
   '[data-selecting] &[data-selected]::before': { borderColor: 'accent.main', bgcolor: 'accent.main' },
   '[data-selecting] &[data-selected]::after': { ...MARK, zIndex: 3, bgcolor: 'accent.contrastText', WebkitMask: TICK, mask: TICK },
 };
 
+// The title has the card's whole width: the pin sits in the corner, in the room the card leaves around its text.
+const TITLE = { fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', display: '-webkit-box', WebkitLineClamp: TITLE_LINES, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
+const PIN = { position: 'absolute', top: 5, right: 5, fontSize: 16, color: 'primary.main', transform: 'rotate(45deg)' };
+
+// The last row: when the note was written in, and small marks for what else there is to know about it.
+const FACTS = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  columnGap: 1,
+  mt: 1,
+  minHeight: 20,
+  color: 'text.secondary',
+  typography: 'caption',
+  '& > span': { display: 'inline-flex', alignItems: 'center', gap: '2px', whiteSpace: 'nowrap' },
+  '& svg': { fontSize: 15 },
+  // The card's buttons come up at the end of this row. The narrow cards of a small window have no room for both.
+  [`@media ${MOUSE} and (min-width:600px)`]: { pr: '88px' },
+  [`@media ${MOUSE} and (max-width:599px)`]: { transition: transition('opacity', DUR.short3, EASE.linear), '.note-card:hover &, .note-card:has(:focus-visible) &': { opacity: 0 } },
+};
+const FACTS_DONE = { ...FACTS, pr: '64px', [`@media ${MOUSE} and (min-width:600px)`]: { pr: '152px' }, [`@media ${MOUSE} and (max-width:599px)`]: {} };
+function Mark({ name, n, children }) {
+  return (
+    <span role="img" aria-label={name} title={name}>
+      {children}
+      {n && num(n)}
+    </span>
+  );
+}
+
+const DONE = { pointerEvents: 'auto', px: 1, minWidth: 0, '& .MuiButton-startIcon': { ml: 0, mr: 0.5 } };
+
+// What lies over a card without being part of its own button: the tools (CardTools) and "Done". The card is pressed through it.
+const OVER = { position: 'absolute', inset: 0, zIndex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', pr: '9px', pb: '7px', pointerEvents: 'none' };
+
 /**
  * A note in a list. Callbacks get the note as an argument (onClick(note), onLongPress(note),
- * onSwipe(action, note), onToggleTask(offset, note)), so a list can pass the same functions to every
- * card and a card only re-renders when its own note or state changes.
+ * onSwipe(action, note), onToggleTask(offset, note), onAction(action, note)), so a list can pass the same
+ * functions to every card and a card only re-renders when its own note or state changes.
+ * onAction: what the card's buttons do, see CardTools; without it there are none. `done`: a "Done" button puts away the
+ * note's reminder (action 'done'). `today`: new at midnight, for what the dates on it are called.
  */
-const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
+const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, onAction, done, today, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
   // Comment counts and reminder chips belong to their modules.
   const comments = useModule('comments');
   const reminders = useModule('reminders');
@@ -98,7 +146,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
       const lo = t.toLowerCase();
       if (openLo && lo === openLo) return null;
       const rest = openLo && lo.startsWith(openLo + '/') ? t.slice(openLo.length + 1) : t;
-      return [t, rest.split('/').join(' › ')];
+      return [t, pathOf(rest)];
     })
     .filter(Boolean);
   const theme = useTheme();
@@ -230,11 +278,19 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     setTimeout(() => el?.removeEventListener('click', stop, { capture: true }), 50);
   };
 
+  // Drawn from the first time a mouse or the focus is on the card; CSS shows and hides them from then on.
+  const [tools, setTools] = useState(false);
+  const wake = onAction && !tools ? (e) => e.pointerType !== 'touch' && matchMedia(MOUSE).matches && setTools(true) : undefined;
+
+  const title = note.title || (lines.length || locked ? '' : t('Untitled'));
+  const moreLabels = cardLabels.slice(LABELS_SHOWN);
+  const rings = reminders && note.reminder_at ? new Date(note.reminder_at) : null;
+  const rang = rings && hasPassed(rings);
   const pinSide = side > 0;
   const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
   return (
-    <Box ref={wrapRef} data-selected={selected ? '' : undefined} sx={WRAP}>
+    <Box ref={wrapRef} className="note-card" data-selected={selected ? '' : undefined} onPointerEnter={wake} onFocus={wake} sx={WRAP}>
       {side !== 0 && (
         <Box
           aria-hidden
@@ -293,32 +349,13 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             alt=""
           />
         )}
-        <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-          <Stack sx={{ alignItems: 'flex-start' }} direction="row" spacing={1}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              <Highlight text={note.title || (lines.length || locked ? '' : t('Untitled'))} q={q} />
+        <CardContent sx={{ position: 'relative', p: 2, '&:last-child': { pb: 2 } }}>
+          {note.pinned && <PushPin titleAccess={t('Pinned')} sx={PIN} />}
+          {title && (
+            <Typography variant="subtitle1" sx={TITLE}>
+              <Highlight text={title} q={q} />
             </Typography>
-            {files > 0 && (
-              <Box component="span" aria-label={tn(files, '{n} file', '{n} files')} sx={{ display: 'inline-flex', alignItems: 'center', color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
-                <AttachFileRounded sx={{ fontSize: 16, transform: 'rotate(45deg)' }} />
-                {files > 1 && num(files)}
-              </Box>
-            )}
-            {comments && note.comment_count > 0 && (
-              <Box component="span" aria-label={tn(note.comment_count, '{n} comment', '{n} comments')} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, color: 'text.secondary', typography: 'caption', flexShrink: 0 }}>
-                <ChatBubbleOutlineRounded sx={{ fontSize: 16 }} />
-                {num(note.comment_count)}
-              </Box>
-            )}
-            {note.created_by_app && (
-              <Tooltip title={t('Added by {name}', { name: note.created_by_app })}>
-                <SmartToyOutlined fontSize="small" role="img" aria-label={t('Added by {name}', { name: note.created_by_app })} sx={{ color: 'text.secondary' }} />
-              </Tooltip>
-            )}
-            {note.collaborator_count > 0 && <PeopleOutline fontSize="small" sx={{ color: 'text.secondary' }} />}
-            {note.archived && !archiveView && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
-            {note.pinned && <PushPin fontSize="small" sx={{ color: 'primary.main', transform: 'rotate(45deg)' }} />}
-          </Stack>
+          )}
           {lines.length > 0 && (
             <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2', overflowWrap: 'anywhere' }}>
               {lines.map((l, i) =>
@@ -350,7 +387,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                     >
                       {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
                     </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { opacity: 0.7 } : {}) }}>
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, '& .due': { maxWidth: 'calc(100% - 4px)', whiteSpace: 'normal' }, ...(l.checked ? { opacity: 0.7 } : {}) }}>
                       <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
                         <Highlight text={l.text} q={q} />
                       </span>{' '}
@@ -399,33 +436,78 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               {note.permission === 'view' ? ` · ${t('view only')}` : ''}
             </Typography>
           )}
-          {(cardLabels.length > 0 || (reminders && note.reminder_at)) && (
-            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', rowGap: 0.5, mt: 1 }}>
-              {reminders && note.reminder_at && (
+          {(cardLabels.length > 0 || rings) && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
+              {rings && (
                 <Chip
                   size="small"
                   variant="outlined"
-                  icon={<AlarmOutlined />}
-                  label={formatDate(new Date(note.reminder_at), REMINDER) || t('Reminder')}
-                  sx={metaChip}
+                  icon={rang ? <AlarmOnOutlined /> : <AlarmOutlined />}
+                  label={reminderTime(rings, today) || t('Reminder')}
+                  title={rang ? t('{date} (passed)', { date: dateTime(note.reminder_at) }) : dateTime(note.reminder_at)}
+                  sx={rang ? passedChip : reminderChip}
                 />
               )}
-              {cardLabels.slice(0, 3).map(([t, shown]) => (
-                <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={8} /> : <LabelOutlined />} label={shown} title={t.split('/').join(' › ')} sx={metaChip} />
+              {cardLabels.slice(0, LABELS_SHOWN).map(([label, shown]) => (
+                <Chip key={label} size="small" variant="outlined" icon={colorOf(label, labelColors) ? <ColorDot color={colorOf(label, labelColors)} size={8} /> : <LabelOutlined />} label={shown} title={pathOf(label)} sx={metaChip} />
               ))}
-            </Stack>
+              {moreLabels.length > 0 && <Chip size="small" variant="outlined" label={`+${num(moreLabels.length)}`} title={commas(moreLabels.map(([, shown]) => shown))} sx={metaChip} />}
+            </Box>
           )}
-          <Typography variant="caption" color="textDisabled" sx={{ display: 'block', mt: 1 }}>
-            {caption ?? (
-              <>
-                {friendlyDate(editedAt(note))}
-                {note.dirty ? ` · ${t('not synced')}` : ''}
-              </>
+          <Box sx={done ? FACTS_DONE : FACTS}>
+            <span>
+              {caption ?? (
+                <>
+                  {friendlyDate(editedAt(note))}
+                  {note.dirty ? ` · ${t('not synced')}` : ''}
+                </>
+              )}
+            </span>
+            {files > 0 && (
+              <Mark name={tn(files, '{n} file', '{n} files')} n={files > 1 && files}>
+                <AttachFileRounded sx={{ transform: 'rotate(45deg)' }} />
+              </Mark>
             )}
-          </Typography>
+            {comments && note.comment_count > 0 && (
+              <Mark name={tn(note.comment_count, '{n} comment', '{n} comments')} n={note.comment_count}>
+                <ChatBubbleOutlineRounded />
+              </Mark>
+            )}
+            {note.collaborator_count > 0 && (
+              <Mark name={t('Shared')}>
+                <PeopleOutline />
+              </Mark>
+            )}
+            {note.created_by_app && (
+              <Mark name={t('Added by {name}', { name: note.created_by_app })}>
+                <SmartToyOutlined />
+              </Mark>
+            )}
+            {note.archived && !archiveView && (
+              <Mark name={t('Archived', { ctx: 'state' })}>
+                <ArchiveOutlined />
+              </Mark>
+            )}
+          </Box>
         </CardContent>
       </CardActionArea>
     </Card>
+      {(tools || done) && !side && (
+        <Box sx={OVER}>
+          {tools && (
+            <ErrorBoundary fallback={() => null}>
+              <Suspense fallback={null}>
+                <CardTools note={note} archiveView={archiveView} onAction={onAction} />
+              </Suspense>
+            </ErrorBoundary>
+          )}
+          {done && (
+            <Button size="small" startIcon={<Check />} onClick={() => onAction('done', note)} sx={DONE}>
+              {t('Done')}
+            </Button>
+          )}
+        </Box>
+      )}
     </Box>
   );
 });
@@ -439,7 +521,7 @@ const NoteCard = memo(function NoteCard(props) {
       fallback={() => (
         <Card sx={{ mb: 1.5, breakInside: 'avoid' }}>
           <CardActionArea onClick={() => onClick?.(note)} sx={{ p: 2 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+            <Typography variant="subtitle1" sx={TITLE}>
               {(!note.locked && typeof note.title === 'string' && note.title) || t('Untitled')}
             </Typography>
             <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>

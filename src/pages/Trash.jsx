@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, Stack, Toolbar, Tooltip, Typography } from '@mui/material';
+import { AppBar, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import RestoreFromTrash from '@mui/icons-material/RestoreFromTrash';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
@@ -8,24 +8,34 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import Close from '@mui/icons-material/Close';
 import SelectAll from '@mui/icons-material/SelectAll';
 import { useNavigate } from 'react-router-dom';
+import { lazyDialog } from '../lazyDialog';
 import { useNotes } from '../hooks';
 import { t, tn, txn } from '../i18n';
 import { FROM_TRASH, purgeNotes, updateNotes } from '../notes';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
-import { navTransition } from '../motion';
+import { navTransition, SPLIT_QUERY } from '../motion';
 import NoteCard from '../components/NoteCard';
-import { searchText } from '../components/noteCardParts';
+import Masonry from '../components/Masonry';
+import EmptyState from '../components/EmptyState';
+import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
+import { estimateCard, searchText } from '../components/noteCardParts';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
+import { useKeepFocus } from './notes/useKeepFocus';
 import Page from '../components/Page';
+import { useLatest } from '../useLatest';
+
+const TrashedNoteDialog = lazyDialog(() => import('./notes/TrashedNoteDialog'));
 
 const DAY = 24 * 3600e3;
 const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
 
-// Trash uses the same search bar and cards as the other views. Tapping a card selects it;
-// Restore and Delete forever act on the selection, and Empty trash is in the menu.
+const daysText = (n) => tn(daysLeft(n), '{n} day left', '{n} days left');
+
+// Trash uses the same search bar and cards as the other views. Tapping a card opens the note to read, a long press or
+// right-click selects it; Restore and Delete forever act on the selection or the open note, and Empty trash is in the menu.
 export default function Trash() {
   const notes = useNotes({ trash: true });
   const { toast, rail } = useShell();
@@ -33,7 +43,8 @@ export default function Trash() {
   const nav = useNavigate();
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState(() => new Set());
-  const [confirm, setConfirm] = useState(null); // 'all' | 'selected'
+  const [reading, setReading] = useState({ open: false, note: null });
+  const [confirm, setConfirm] = useState(null); // 'all', or the ids of the notes to delete forever
   const [menuEl, setMenuEl] = useState(null);
   const searchRef = useRef(null);
   const selecting = selected.size > 0;
@@ -53,6 +64,7 @@ export default function Trash() {
     return list.filter((n) => terms.every((t) => searchText(n).includes(t)));
   }, [notes, q]);
   const selectScope = useSelectScope(selecting, selected, shown);
+  const keepFocus = useKeepFocus(shown);
 
   const toggle = (id) =>
     setSelected((s) => {
@@ -61,19 +73,38 @@ export default function Trash() {
       else n.add(id);
       return n;
     });
-  const restore = async () => {
-    const ids = [...selected];
+  const closeNote = () => setReading((r) => ({ ...r, open: false }));
+  const restore = async (ids) => {
+    keepFocus(ids[0]);
     clearSel();
-    const { count } = await updateNotes(ids, FROM_TRASH);
-    toast(tn(count, 'Note restored', '{n} notes restored'));
+    closeNote();
+    const { count, undo } = await updateNotes(ids, FROM_TRASH);
+    toast(tn(count, 'Note restored', '{n} notes restored'), count > 0 && { label: t('Undo'), onClick: undo });
   };
   const purge = async () => {
-    const targets = confirm === 'all' ? (notes || []).map((n) => n.id) : [...selected];
+    const targets = confirm === 'all' ? (notes || []).map((n) => n.id) : confirm;
+    keepFocus(targets[0]);
     setConfirm(null);
     clearSel();
+    closeNote();
     await purgeNotes(targets);
     toast(confirm === 'all' ? t('Trash emptied') : tn(targets.length, 'Deleted forever', '{n} notes deleted forever'));
   };
+
+  // The same functions for every card, so that a card is only drawn again when it changes (as in the notes list).
+  const latest = useLatest({
+    click: (n) => (selecting ? toggle(n.id) : setReading({ open: true, note: n })),
+    select: (n) => setSelected((s) => (s.has(n.id) ? s : new Set(s).add(n.id))),
+    action: (what, n) => (what === 'restore' ? restore([n.id]) : what === 'purge' ? setConfirm([n.id]) : latest.current.select(n)),
+  });
+  const act = useMemo(() => Object.fromEntries(['click', 'select', 'action'].map((k) => [k, (...a) => latest.current[k](...a)])), [latest]);
+  // As many columns as the notes list has.
+  const sm = useMediaQuery((t) => t.breakpoints.up('sm'));
+  const md = useMediaQuery((t) => t.breakpoints.up('md'));
+  const wide = useMediaQuery(SPLIT_QUERY);
+  const renderCard = (n) => (
+    <NoteCard key={n.id} note={n} q={q.trim()} selected={selected.has(n.id)} onLongPress={act.select} onClick={act.click} onAction={act.action} caption={daysText(n)} />
+  );
 
   const menuButton = (
     <>
@@ -135,10 +166,10 @@ export default function Trash() {
                   </IconButton>
                 </Tooltip>
                 {/* Words, not two similar bin icons. */}
-                <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={restore} sx={{ ml: 0.5, fontWeight: 600 }}>
+                <Button color="inherit" startIcon={<RestoreFromTrash />} onClick={() => restore([...selected])} sx={{ ml: 0.5, fontWeight: 600 }}>
                   {t('Restore')}
                 </Button>
-                <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm('selected')} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
+                <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={() => setConfirm([...selected])} sx={{ ml: 0.5, fontWeight: 600, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } }}>
                   {t('Delete forever')}
                 </Button>
               </Toolbar>
@@ -162,46 +193,39 @@ export default function Trash() {
       <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
         {notes?.length > 0 && (
           <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1.5 }}>
-            {t('Notes in trash are deleted forever after 30 days. Tap a note to select it.')}
+            {t('Notes in trash are deleted forever after 30 days. Tap a note to read it.')}
           </Typography>
         )}
         {!notes && <SkeletonGrid />}
         {notes?.length === 0 && (
-          <Stack sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }} spacing={1}>
-            <DeleteSweepOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6">{t('Trash is empty')}</Typography>
-            <Typography variant="body2">{t('Notes you delete stay here for 30 days.')}</Typography>
-          </Stack>
+          <EmptyState icon={DeleteSweepOutlined} title={t('Trash is empty')} text={t('Notes you delete stay here for 30 days.')} />
         )}
         {notes?.length > 0 && shown.length === 0 && (
-          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
-            {t('No notes in trash match “{query}”', { query: q })}
-          </Typography>
+          <EmptyState icon={SearchOffRounded} title={t('No notes in trash match “{query}”', { query: q.trim() })} sx={{ overflowWrap: 'anywhere' }}>
+            <Button onClick={() => setQ('')} sx={{ mt: 1 }}>
+              {t('Clear search')}
+            </Button>
+          </EmptyState>
         )}
-        <Box {...selectScope} sx={{ columnCount: { xs: 2, sm: 3, md: 4 }, columnGap: 1.5 }}>
-          {shown.map((n) => {
-            const left = daysLeft(n);
-            return (
-              <NoteCard
-                key={n.id}
-                note={n}
-                q={q.trim()}
-                selected={selected.has(n.id)}
-                onLongPress={() => setSelected((s) => (s.has(n.id) ? s : new Set(s).add(n.id)))}
-                onClick={() => toggle(n.id)}
-                caption={tn(left, '{n} day left', '{n} days left')}
-              />
-            );
-          })}
+        <Box {...selectScope}>
+          <Masonry items={shown} columns={md ? 4 : sm ? 3 : 2} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} />
         </Box>
       </Box>
+      <TrashedNoteDialog
+        open={reading.open}
+        note={reading.note}
+        left={reading.note && daysText(reading.note)}
+        onClose={closeNote}
+        onRestore={() => restore([reading.note.id])}
+        onPurge={() => setConfirm([reading.note.id])}
+      />
       <Dialog open={!!confirm} onClose={() => setConfirm(null)}>
         <DialogTitle>{confirm === 'all' ? t('Empty trash?') : t('Delete forever?')}</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
             {confirm === 'all'
               ? tn(notes?.length || 0, "The {n} note in trash will be permanently deleted. This can't be undone.", "All {n} notes in trash will be permanently deleted. This can't be undone.")
-              : tn(selected.size || 1, "This note will be permanently deleted. This can't be undone.", "These {n} notes will be permanently deleted. This can't be undone.")}
+              : tn(confirm?.length || 1, "This note will be permanently deleted. This can't be undone.", "These {n} notes will be permanently deleted. This can't be undone.")}
           </Typography>
         </DialogContent>
         <DialogActions>

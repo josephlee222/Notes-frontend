@@ -3,7 +3,7 @@ import { listNotes, listNow, listTemplates, listTrash } from './notes';
 import { onNotesChanged, subscribeSync } from './sync';
 import { listTransition } from './motion';
 
-const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}`).join(',');
+const sig = (list) => (list || []).map((n) => `${n.id}:${n.pinned ? 1 : 0}${n.reminder_at || ''}`).join(',');
 const LOAD = { notes: listNotes, trash: listTrash, templates: listTemplates };
 
 /**

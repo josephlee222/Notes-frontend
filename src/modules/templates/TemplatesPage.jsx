@@ -18,6 +18,7 @@ import { useNotes } from '../../hooks';
 import { createNote, noteColor } from '../../notes';
 import { noteVtProps, useMotionNav } from '../../motion';
 import Page from '../../components/Page';
+import EmptyState from '../../components/EmptyState';
 import { categoryName } from './categories';
 import { t } from '../../i18n';
 
@@ -66,11 +67,7 @@ export default function Templates() {
           {t('Templates are starting points for new notes. Start a new note and pick one under the title.')}
         </Typography>
         {templates?.length === 0 && (
-          <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
-            <DashboardCustomizeOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography>{t('No templates of your own yet')}</Typography>
-            <Typography variant="body2">{t('Create one here, or use "Save as template" in a note\'s menu.')}</Typography>
-          </Stack>
+          <EmptyState icon={DashboardCustomizeOutlined} good title={t('No templates of your own yet')} text={t('Create one here, or use "Save as template" in a note\'s menu.')} sx={{ mt: 8 }} />
         )}
         <Stack spacing={1.5}>
           {(templates || [])

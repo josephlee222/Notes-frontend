@@ -133,6 +133,7 @@ if (getPref('editor') === 'rich') WysiwygEditor.preload().catch(() => {});
 // So is the checklist editor. It is fetched at once: pressing Checklist while writing draws it within that tap, which is what
 // keeps a phone's keyboard open.
 const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
+const TrashedNote = lazyPart(() => import('./notes/TrashedNote'));
 ChecklistEditor.preload().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
@@ -798,10 +799,19 @@ export default function Editor() {
   };
 
   useTransitionHold(!note && !missing);
+  if (missing === 'trash')
+    return (
+      <Page header={<TopBar title="" back onBack={closeNote} />}>
+        <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 2 }}>
+          <Suspense fallback={null}>
+            <TrashedNote id={id} onRestore={() => restoreNote(id)} />
+          </Suspense>
+        </Box>
+      </Page>
+    );
   if (missing) {
     const [head, body] = {
       offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
-      trash: () => [t('This note is in Trash'), t('Restore it to read or edit it.')],
       theirs: () => [t('The owner moved this note to Trash'), t('It comes back here if they restore it.')],
       gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
     }[missing]();
@@ -810,16 +820,7 @@ export default function Editor() {
         <Stack spacing={1} sx={{ p: 4, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
           <Typography variant="h6">{head}</Typography>
           <Typography variant="body2">{body}</Typography>
-          <Stack direction="row" spacing={1}>
-            <Button color={missing === 'trash' ? 'inherit' : 'primary'} onClick={() => nav('/', { replace: true })}>
-              {t('Go to notes')}
-            </Button>
-            {missing === 'trash' && (
-              <Button variant="contained" onClick={() => restoreNote(id)}>
-                {t('Restore')}
-              </Button>
-            )}
-          </Stack>
+          <Button onClick={() => nav('/', { replace: true })}>{t('Go to notes')}</Button>
         </Stack>
       </Page>
     );

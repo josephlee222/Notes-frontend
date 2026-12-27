@@ -1,13 +1,12 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePref } from '../prefs';
-import { Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Stack, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import Close from '@mui/icons-material/Close';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import { lazyDialog } from '../lazyDialog';
 import PushPin from '@mui/icons-material/PushPin';
-import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
@@ -51,9 +50,16 @@ const ColorDialog = lazyDialog(() => import('../components/MediaDialogs').then((
 import { useLoad } from '../useReset';
 import NoteCard from '../components/NoteCard';
 import { useSelectScope } from '../components/selectScope';
+import { MOUSE } from '../overlayScrollbars';
 import { estimateCard, searchText } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useHideOnScroll } from './notes/useHideOnScroll';
+import EmptyState from '../components/EmptyState';
+import EmptyView from './notes/EmptyView';
+import ReminderGroups from './notes/ReminderGroups';
+import { useReminderGroups } from './notes/reminders';
+import { useKeepFocus } from './notes/useKeepFocus';
+import { useToday } from '../useLatest';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes({ animate: true });
@@ -91,8 +97,10 @@ export default function NotesList({ pane = false, activeId = null }) {
   const [sortEl, setSortEl] = useState(null);
   const [selected, setSelected] = useState(() => new Set());
   const [bulkDialog, setBulkDialog] = useState(null);
+  const [one, setOne] = useState(null); // the note whose colour or labels are being chosen; null: the selected ones
   const selecting = selected.size > 0;
-  // One-time tip about multi-select, shown once a few notes exist.
+  // One-time tip about multi-select, shown once a few notes exist. (With a mouse, cards show how: see CardTools.)
+  const touch = !useMediaQuery(MOUSE);
   const [tipSeen, setTipSeen] = useState(() => localStorage.getItem('notes.tip.longpress') === '1');
   const dismissTip = () => setTipSeen(true);
   // Selecting shows the person already knows the trick.
@@ -130,8 +138,7 @@ export default function NotesList({ pane = false, activeId = null }) {
     if (sort === 'title') list = [...list].sort((a, b) => (a.title || '').localeCompare(b.title || '', locale()));
     else if (sort === 'created') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     if (tag) list = list.filter((n) => hasLabel(n, tag));
-    if (reminders)
-      list = list.filter((n) => n.reminder_at).sort((a, b) => a.reminder_at.localeCompare(b.reminder_at));
+    if (reminders) list = list.filter((n) => n.reminder_at);
     const others = { ...filters, label: null };
     if (hasFilters(others)) list = list.filter((n) => matchesFilters(n, others, hasLabel));
     if (!s) return list;
@@ -164,8 +171,12 @@ export default function NotesList({ pane = false, activeId = null }) {
       : ['error', 'offline', 'unreachable'].includes(syncState.status) || syncSummary.kind === 'offline'
         ? 'failed'
         : 'loading';
-  const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
-  const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
+  // Reminders go by time, whatever is pinned.
+  const today = useToday();
+  const days = useReminderGroups(reminders ? filtered : null, today);
+  const pinned = archiveView || days ? [] : filtered.filter((n) => n.pinned);
+  const others = days ? days.flatMap((d) => d.notes) : archiveView ? filtered : filtered.filter((n) => !n.pinned);
+  const keepFocus = useKeepFocus([...pinned, ...others]);
 
   const newNote = async (fromTemplate) => {
     const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
@@ -191,6 +202,7 @@ export default function NotesList({ pane = false, activeId = null }) {
 
   // Changes the settings of notes (patch: see updateNotes), and says so with Undo. `say(count)` is what the toast says.
   const organise = async (list, patch, say) => {
+    keepFocus(list[0]?.id);
     const { count, undo } = await updateNotes(list.map((n) => n.id), patch);
     toast(say(count), count > 0 && { label: t('Undo'), onClick: undo });
   };
@@ -198,6 +210,18 @@ export default function NotesList({ pane = false, activeId = null }) {
   const onSwipe = (n, action) => {
     if (action === 'archive') organise([n], inArchive(!n.archived), () => (n.archived ? t('Moved back to notes') : t('Archived')));
     else if (!archiveView) organise([n], { pinned: !n.pinned }, () => (n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' })));
+  };
+
+  const reminderDone = (list) => organise(list, { reminder_at: null }, (count) => tn(count, 'Reminder cleared', '{n} reminders cleared'));
+  // The buttons on a card (CardTools, and "Done" on a reminder that has passed).
+  const onAction = (action, n) => {
+    if (action === 'select') addSel(n.id);
+    else if (action === 'done') reminderDone([n]);
+    else if (action === 'trash') organise([n], toTrash, () => t('Moved to trash'));
+    else if (action === 'color' || action === 'labels') {
+      setOne(n);
+      setBulkDialog(action);
+    } else onSwipe(n, action);
   };
 
   // Pin, archive, colour and labels are each person's own, so shared notes take part too (trash skips them).
@@ -277,6 +301,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       click: (n) => (selecting ? toggleSel(n.id) : open(n)),
       longPress: (n) => addSel(n.id),
       swipe: (action, n) => onSwipe(n, action),
+      action: onAction,
       toggleTask: (offset, n) => updateNote(n.id, (now) => (now.content === n.content ? { content: toggleTask(n.content, offset) } : null)),
     };
   });
@@ -285,6 +310,7 @@ export default function NotesList({ pane = false, activeId = null }) {
       click: (n) => latestActions.current.click(n),
       longPress: (n) => latestActions.current.longPress(n),
       swipe: (a, n) => latestActions.current.swipe(a, n),
+      action: (a, n) => latestActions.current.action(a, n),
       toggleTask: (o, n) => latestActions.current.toggleTask(o, n),
     }),
     [],
@@ -300,8 +326,9 @@ export default function NotesList({ pane = false, activeId = null }) {
   const columns = pane ? 1 : md ? 4 : sm ? 3 : 2;
   const activeIndex = !activeId ? -1 : pinned.some((n) => n.id === activeId) ? pinned.findIndex((n) => n.id === activeId) : pinned.length + others.findIndex((n) => n.id === activeId);
   const [shown, gridRef] = useProgressiveCount(pinned.length + others.length, { atLeast: activeIndex });
-  const renderCard = (n) => (
+  const renderCard = (n, props) => (
     <NoteCard
+      {...props}
       key={n.id}
       note={n}
       q={sq.trim()}
@@ -310,16 +337,19 @@ export default function NotesList({ pane = false, activeId = null }) {
       selected={selected.has(n.id)}
       active={activeId === n.id}
       tickedToBottom={tickedToBottom}
+      today={today}
       onLongPress={cardActions.longPress}
       onClick={cardActions.click}
       onSwipe={cardActions.swipe}
       onToggleTask={cardActions.toggleTask}
+      onAction={cardActions.action}
     />
   );
   // `start`: where this grid's notes begin in pinned + others, so batches count across both.
-  const grid = (list, start = 0) => {
+  // `props`: for each of its cards.
+  const grid = (list, start = 0, props) => {
     const items = list.slice(0, Math.max(0, shown - start));
-    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} /> : null;
+    return items.length ? <Masonry items={items} start={start} columns={columns} estimate={estimateCard} renderItem={(n) => renderCard(n, props)} skipOffscreen={!wide} /> : null;
   };
 
   // The contextual bar fades in over the search bar (Material 3 contextual top app bar). It covers
@@ -401,11 +431,11 @@ export default function NotesList({ pane = false, activeId = null }) {
           <MoreVert />
         </IconButton>
         <Menu anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>
-          <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('color'); }}>
+          <MenuItem onClick={() => { setMenuEl(null); setOne(null); setBulkDialog('color'); }}>
             <ListItemIcon><PaletteOutlined /></ListItemIcon>
             {t('Colour')}
           </MenuItem>
-          <MenuItem onClick={() => { setMenuEl(null); setBulkDialog('label'); }}>
+          <MenuItem onClick={() => { setMenuEl(null); setOne(null); setBulkDialog('labels'); }}>
             <ListItemIcon><LabelOutlined /></ListItemIcon>
             {t('Add labels')}
           </MenuItem>
@@ -426,7 +456,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               q={q}
               setQ={setQ}
               rail={rail}
-              sortButton={sortButton}
+              sortButton={reminders ? null : sortButton}
               user={user}
               onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
               title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? t('Shared', { ctx: 'place' }) : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
@@ -439,23 +469,24 @@ export default function NotesList({ pane = false, activeId = null }) {
     >
       <ColorDialog
         open={bulkDialog === 'color'}
-        value={null}
+        value={one?.color || null}
         colors={NOTE_COLORS}
         mode={theme.palette.mode}
         onClose={() => setBulkDialog(null)}
         onSave={(color) => {
           setBulkDialog(null);
-          bulk({ color }, (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'));
+          if (one) organise([one], { color }, () => t('Colour changed'));
+          else bulk({ color }, (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'));
         }}
       />
       <LabelsDialog
-        open={bulkDialog === 'label'}
-        note={null}
+        open={bulkDialog === 'labels'}
+        note={one}
         onClose={() => setBulkDialog(null)}
         onSave={({ tags }) => {
           setBulkDialog(null);
-          if (!tags.length) return;
-          bulk((n) => ({ tags: tags.reduce(addLabel, n.tags || []) }), (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'));
+          if (one) organise([one], { tags }, () => t('Labels changed'));
+          else if (tags.length) bulk((n) => ({ tags: tags.reduce(addLabel, n.tags || []) }), (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'));
         }}
       />
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
@@ -463,7 +494,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         {showFilters && (
           <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
         )}
-        {!tipSeen && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
+        {!tipSeen && touch && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
           <Card
             variant="outlined"
             role="note"
@@ -472,65 +503,41 @@ export default function NotesList({ pane = false, activeId = null }) {
           >
             <TouchAppOutlined />
             <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
-              {window.matchMedia('(pointer: coarse)').matches
-                ? t('Long-press a note to select it, then pin, archive or label several at once.')
-                : t('Right-click a note to select it, then pin, archive or label several at once.')}
+              {t('Long-press a note to select it, then pin, archive or label several at once.')}
             </Typography>
             <Button color="inherit" onClick={dismissTip} sx={{ flexShrink: 0, fontWeight: 600 }}>
               {t('Got it')}
             </Button>
           </Card>
         )}
-        {notes && total > 0 && filtered.length === 0 && !sq && hasFilters(filters) && (
-          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
-            {t('No notes match these filters.')}{' '}
-            <Button size="small" onClick={() => setFilters(NO_FILTERS)}>
-              {t('Clear filters')}
-            </Button>
-          </Typography>
-        )}
-        {notes && total > 0 && filtered.length === 0 && !sq && !hasFilters(filters) && (
-          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
-            {reminders
-              ? t('No notes with reminders.')
-              : archiveView
-                ? t('Nothing archived. Swipe a note left to archive it.')
-                : sharedView
-                  ? t('Nobody has shared a note with you yet.')
-                  : t('No notes here yet.')}
-          </Typography>
-        )}
         {(!notes || (total === 0 && firstSync === 'loading')) && <SkeletonGrid />}
         {notes && total === 0 && firstSync === 'failed' && (
-          <Stack spacing={1} role="alert" sx={{ alignItems: 'center', textAlign: 'center', mt: 12, px: 2, color: 'text.secondary' }}>
-            <CloudOffOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6" color="textPrimary">
-              {t("Couldn't load your notes")}
-            </Typography>
-            <Typography variant="body2" sx={{ maxWidth: 360 }}>
-              {!online
+          <EmptyState
+            role="alert"
+            icon={CloudOffOutlined}
+            title={t("Couldn't load your notes")}
+            text={
+              !online
                 ? t("You're offline. Your notes will appear here once you're back online.")
                 : syncSummary.kind === 'error'
                   ? t('Something went wrong on the server. Your notes are safe there and will appear once it recovers.')
-                  : t("Can't connect to the server right now. Your notes are safe there and will appear once it answers.")}
-            </Typography>
+                  : t("Can't connect to the server right now. Your notes are safe there and will appear once it answers.")
+            }
+          >
             {online && syncSummary.detail && <ErrorDetails text={syncSummary.detail} />}
             <Button variant="contained" startIcon={<Refresh />} onClick={() => sync()} sx={{ mt: 1 }}>
               {t('Retry')}
             </Button>
-          </Stack>
+          </EmptyState>
         )}
-        {notes && total === 0 && firstSync === 'done' && (
-          <Stack spacing={1} sx={{ alignItems: 'center', mt: 12, color: 'text.secondary' }}>
-            <StickyNote2Outlined sx={{ fontSize: 72, color: 'primary.main' }} />
-            <Typography variant="h6">{t('No notes yet')}</Typography>
-            <Typography variant="body2">{t('Tap the + button to write your first note.')}</Typography>
-          </Stack>
-        )}
-        {notes && total > 0 && filtered.length === 0 && sq && (
-          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
-            {t('No notes match “{query}”', { query: sq })}
-          </Typography>
+        {notes && filtered.length === 0 && (total > 0 || firstSync === 'done') && (
+          <EmptyView
+            view={tag ? 'label' : reminders || archiveView || sharedView ? view : total ? 'archived' : 'notes'}
+            query={sq.trim()}
+            filters={hasFilters(chosen)}
+            onClearSearch={() => setQ('')}
+            onClearFilters={() => setFilters(NO_FILTERS)}
+          />
         )}
         <div ref={gridRef}>
         {pinned.length > 0 && (
@@ -546,7 +553,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             )}
           </>
         )}
-        {grid(others, pinned.length)}
+        {days ? <ReminderGroups groups={days} shown={shown} grid={grid} onDone={reminderDone} /> : grid(others, pinned.length)}
         </div>
       </Box>
       {!rail && !archiveView && !sharedView && <NewNoteFab fabRef={fabRef} pane={pane} away={fabHidden || selecting} onClick={() => newNote()} />}
