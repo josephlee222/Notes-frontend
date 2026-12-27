@@ -114,7 +114,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
       action={{ label: t('Save'), onClick: () => onSave({ tags: typed ? add(typed) : tags, folder: null }) }}
       closeText={t('Cancel')}
       maxWidth="xs"
-      paperSx={phone ? undefined : { height: 'min(720px, calc(100% - 64px))' }}
+      paperSx={phone ? undefined : { height: 720 }}
       bare
     >
       <Box sx={{ px: 2, pt: phone ? 1.5 : 0, pb: 1 }}>
@@ -132,7 +132,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           }}
           placeholder={t('Search or create a label')}
           helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : labelNote(q) || t('Use "/" to nest, for example Work/Projects')}
-          slotProps={{ htmlInput: { maxLength: LABEL_MAX }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
+          slotProps={{ htmlInput: { maxLength: LABEL_MAX, 'aria-label': t('Search or create a label') }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
@@ -479,7 +479,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         </Stack>
       )}
       {versions && !sel && versions.length > 0 && (
-        <List disablePadding sx={{ mx: -2 }}>
+        <List component="div" disablePadding sx={{ mx: -2 }}>
           {versions.map((v) => (
             <ListItemButton key={v.id} onClick={() => setSel(v)}>
               <ListItemText
@@ -510,7 +510,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
       )}
       {sel && (
         <>
-          <Typography variant="h6" sx={{ fontWeight: 600, mb: 1 }}>
+          <Typography variant="h6" component="h3" sx={{ fontWeight: 600, mb: 1 }}>
             {sel.title || t('Untitled')}
           </Typography>
           {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}

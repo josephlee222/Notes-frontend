@@ -111,7 +111,7 @@ export default function EditorFooter({ className, barTint, noteId, tools, wide, 
       )}
       {/* The keyboard on a phone stays open for a tap anywhere in the bar, also on a greyed button. */}
       <Stack direction="row" onMouseDown={(e) => e.preventDefault()} sx={{ ...barSx, '--cell': wide ? '42px' : 'clamp(40px, 100cqw / 9, 48px)', '@media (max-width: 359px)': { '--cell': '42px' } }}>
-        <Tooltip title={inserting ? '' : t('Insert')}>
+        <Tooltip disableInteractive title={inserting ? '' : t('Insert')}>
           <IconButton
             aria-label={t('Insert')}
             aria-haspopup="true"

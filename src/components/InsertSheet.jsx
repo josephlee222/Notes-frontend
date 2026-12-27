@@ -5,6 +5,7 @@ import { usePhone } from './usePhone';
 import { t } from '../i18n';
 
 const low = '@media (max-height: 500px)'; // a phone held sideways
+const narrow = '@media (max-width: 359px)';
 
 /**
  * The less frequent things to insert, each with its name: a menu at the + button, a bottom sheet on phones.
@@ -25,10 +26,10 @@ export default function InsertSheet({ open, onClose, at, items }) {
   const focus = { disableRestoreFocus: true, disableEnforceFocus: true }; // (an item may put it into the text)
   if (phone)
     return (
-      <Sheet open={open} onClose={leave} {...focus} paper={{ sx: { pb: 'env(safe-area-inset-bottom)' } }}>
-        <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: '1fr 1fr' }} aria-label={t('Insert')}>
+      <Sheet open={open} onClose={leave} {...focus} paper={{ role: 'dialog', 'aria-label': t('Insert'), sx: { pb: 'env(safe-area-inset-bottom)' } }}>
+        <List component="div" sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
           {items.map((i) => (
-            <ListItemButton key={i.id} disabled={i.disabled} onClick={choose(i)} sx={{ minHeight: 56, borderRadius: '16px', '@media (max-width: 359px)': { px: 1 } }}>
+            <ListItemButton key={i.id} disabled={i.disabled} onClick={choose(i)} sx={{ minHeight: 56, px: 1, borderRadius: '16px', [narrow]: { '& .MuiListItemIcon-root': { minWidth: 34 }, '& .MuiListItemText-primary': { fontSize: 14 } } }}>
               <ListItemIcon sx={{ minWidth: 38, color: 'primary.main' }}>{i.icon}</ListItemIcon>
               <ListItemText primary={i.label} secondary={i.hint} sx={{ overflowWrap: 'anywhere' }} />
             </ListItemButton>

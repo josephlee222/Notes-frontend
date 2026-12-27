@@ -90,7 +90,7 @@ export default function ModuleActivity({ open, onClose, module }) {
           </span>
         </Tooltip>
       }
-      paperSx={phone ? undefined : { height: 'min(720px, calc(100% - 64px))' }}
+      paperSx={phone ? undefined : { height: 720 }}
       data-testid="module-activity"
     >
       {error && (
