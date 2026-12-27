@@ -7,5 +7,6 @@ export { useMotionNav, SPLIT_QUERY } from './navigation';
 export { default as Expand } from './Expand';
 export { default as Morph } from './Morph';
 export { Flip, flipRows } from './flip';
+export { Glide, GLIDE_BOX } from './glide';
 export { expandSx } from './expandSx';
 export { foldProps, showRow, toggleFold, useRowMotion } from './fold';

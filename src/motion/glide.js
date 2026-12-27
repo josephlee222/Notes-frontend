@@ -1,0 +1,122 @@
+import { Component } from 'react';
+import { canAnimate, scrollerOf, transitionActive } from './transitions';
+import { DUR, EASE } from './tokens';
+
+/**
+ * Cards that glide to their new places when a note is added, removed, pinned or edited, whoever changed it. What takes
+ * part carries data-glide={key} (Masonry puts it on every card). A card that was there before and still is only moves,
+ * a new one fades in, one that is gone fades out where it was. The page itself changes at once and the way there is
+ * played on top of it (as in flip.js), so the list always is what it shows, however quickly changes follow each other,
+ * and what is around it (the message at the bottom, the + button, a note beside it) has no part in it.
+ */
+const NEAR = 300; // how far off the screen (px) a card may be and still glide; to and from further away it fades
+
+const moving = new Map(); // element -> its animation
+const move = (el, frames, options) => {
+  const a = el.animate(frames, options);
+  moving.set(el, a);
+  a.finished.catch(() => {}).finally(() => moving.get(el) === a && moving.delete(el));
+};
+
+const partsOf = (box) => [...box.querySelectorAll('[data-glide]')].map((el) => ({ el, key: el.dataset.glide, r: el.getBoundingClientRect() }));
+const topOf = (scroller) => (scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top);
+const near = (r) => r.bottom > -NEAR && r.top < innerHeight + NEAR;
+// Swiped off the list: there is nothing left to see of it.
+const swiped = (el) => el.querySelector('[data-vt-role]')?.style.opacity === '0';
+
+function look(box) {
+  const scroller = scrollerOf(box);
+  const top = topOf(scroller);
+  const all = partsOf(box);
+  return {
+    scroller,
+    seen: new Map(all.filter((p) => near(p.r)).map((p) => [p.key, { ...p, column: p.el.parentElement, swiped: swiped(p.el) }])),
+    above: all.filter((p) => p.r.bottom <= top).sort((a, b) => b.r.bottom - a.r.bottom).slice(0, 5),
+  };
+}
+
+// Scrolls without the browser's own correction of the same thing: it comes later, when the page is drawn, and not in
+// every browser.
+function scrollBy(scroller, by) {
+  scroller.style.overflowAnchor = 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => (scroller.style.overflowAnchor = '')));
+  const was = scroller.scrollTop;
+  if (by) scroller.scrollTop = was + by;
+  return scroller.scrollTop - was;
+}
+
+// The cards just above the screen say how far everything up there moved. (Most of them: one may have been moved itself.)
+function shiftAbove(above, now) {
+  const by = above.filter((p) => now.has(p.key)).map((p) => now.get(p.key).r.top - p.r.top);
+  return by.sort((a, b) => a - b)[by.length >> 1] || 0;
+}
+
+// A card that has left the page is put back for a moment, where it was, to fade out.
+function fadeOut(box, { el, r, column }) {
+  const b = box.getBoundingClientRect();
+  Object.assign(el.style, { position: 'absolute', zIndex: -1, margin: 0, pointerEvents: 'none', left: `${r.left - b.left}px`, top: `${r.top - b.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  el.inert = true;
+  for (const a of ['data-glide', 'data-masonry-index']) el.removeAttribute(a);
+  el.querySelector('[data-vt-note]')?.removeAttribute('data-vt-note');
+  (box.contains(column) ? column : box).append(el);
+  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short3, easing: EASE.linear, fill: 'forwards' }).finished.catch(() => {}).finally(() => el.remove());
+}
+
+function play(box, { scroller, seen, above }) {
+  for (const a of moving.values()) a.cancel(); // (where they were on their way is in `seen`)
+  const now = new Map(partsOf(box).map((p) => [p.key, p]));
+  const scrolled = scrollBy(scroller, shiftAbove(above, now));
+  if (!canAnimate() || transitionActive()) return;
+  for (const { el, key, r } of now.values()) {
+    const was = seen.get(key);
+    const top = r.top - scrolled;
+    const isNear = near({ top, bottom: r.bottom - scrolled });
+    if (!was || was.swiped) {
+      if (isNear) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.short4, delay: DUR.short1, easing: EASE.linear, fill: 'backwards' });
+      continue;
+    }
+    const [dx, dy] = [was.r.left - r.left, was.r.top - top];
+    if (!dx && !dy) continue;
+    const from = `translate(${dx}px, ${dy}px)`;
+    if (isNear) move(el, [{ transform: from }, { transform: 'none' }], { duration: DUR.medium2, easing: EASE.emphasized });
+    else move(el, [{ transform: from, opacity: 1 }, { transform: from, opacity: 0 }], { duration: DUR.short3, easing: EASE.linear });
+  }
+  for (const p of seen.values()) if (!now.has(p.key) && !p.swiped) fadeOut(box, p);
+}
+
+// Whether every card stays where it is. (Pins and reminders put them under other headings, even in the same order.)
+const PLACE = ['id', 'pinned', 'reminder_at'];
+const sameCards = (a, b) => a === b || (a.length === b.length && a.every((n, i) => PLACE.every((k) => n[k] === b[i][k])));
+
+/** (The cards that fade out are behind the others, but not behind the page.) */
+export const GLIDE_BOX = { position: 'relative', isolation: 'isolate' };
+
+/**
+ * Put it beside the cards; it draws nothing. (A component, as only those hear of a change before it is on the page.)
+ *   box     a ref to the element around the cards, which has GLIDE_BOX as its style
+ *   items   the notes in the order they show
+ *   scope   what the list is of: the label, the search, the number of columns. Another one is another list: no gliding
+ *   from    the first card that is drawn, see useProgressiveCount: as more are drawn above, the screen stays put
+ *   paused  a flag (`current`): the list is hidden and has nothing to play
+ */
+export class Glide extends Component {
+  getSnapshotBeforeUpdate(prev) {
+    const { box, items, scope, from, paused } = this.props;
+    if (!box.current || paused?.current || scope !== prev.scope) return null;
+    if (!sameCards(prev.items, items)) return look(box.current);
+    if (from === prev.from) return null;
+    const scroller = scrollerOf(box.current);
+    const top = topOf(scroller);
+    const first = partsOf(box.current).find((p) => p.r.bottom > top);
+    return first && { scroller, first };
+  }
+
+  componentDidUpdate(_prev, _state, was) {
+    if (was?.first) scrollBy(was.scroller, was.first.el.getBoundingClientRect().top - was.first.r.top);
+    else if (was) play(this.props.box.current, was);
+  }
+
+  render() {
+    return null;
+  }
+}

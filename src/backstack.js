@@ -6,6 +6,7 @@
 // close the overlay, hiding the popstate from React Router. When an overlay is closed some other
 // way, its entry is left in place and marked dead; going back through a dead entry is skipped.
 import { useEffect } from 'react';
+import { cameTo, leave, overlaysUnder, wrote } from './trail';
 import { useLatest } from './useLatest';
 
 const stack = []; // { id, close, viaBack }
@@ -16,12 +17,17 @@ let page = { state: history.state, href: location.href }; // the page the router
 
 const newId = () => `${Date.now().toString(36)}-${++seq}`;
 
+const entryNow = () => ({ key: history.state?.key, overlay: history.state?.__overlay, path: location.pathname, search: location.search });
+wrote(entryNow());
+
 for (const m of ['pushState', 'replaceState']) {
   const orig = history[m].bind(history);
   history[m] = (state, ...rest) => {
+    if (m === 'pushState' && !state?.__overlay) leave();
     orig(state, ...rest);
     last = history.state;
     if (!last?.__overlay) page = { state: last, href: location.href };
+    wrote(entryNow(), m === 'pushState');
   };
 }
 
@@ -54,15 +60,17 @@ window.addEventListener('popstate', (e) => {
   const prev = last;
   last = history.state;
   const curId = history.state?.__overlay;
-  const top = stack[stack.length - 1];
-  if (top && top.id !== curId) {
+  cameTo(entryNow());
+  // Overlays opened after this entry close. Those before it stay: the search of the list, while going back from one of
+  // the notes opened from it to another.
+  const before = overlaysUnder();
+  const closing = stack.splice(stack.findLastIndex((s) => before.has(s.id)) + 1).reverse();
+  for (const s of closing) {
+    s.viaBack = true;
+    s.close();
+  }
+  if (closing.length && history.state?.idx === page.state?.idx) {
     e.stopImmediatePropagation();
-    const keep = stack.findIndex((s) => s.id === curId);
-    const closing = stack.splice(keep + 1).reverse();
-    for (const s of closing) {
-      s.viaBack = true;
-      s.close();
-    }
     // The page was given another address while the overlay was open: this entry still has the one before.
     if (location.href !== page.href) history.replaceState({ ...page.state, __overlay: curId }, '', page.href);
     return;
@@ -78,6 +86,7 @@ window.addEventListener('popstate', (e) => {
       return;
     }
   }
+  leave();
   page = { state: history.state, href: location.href };
 });
 

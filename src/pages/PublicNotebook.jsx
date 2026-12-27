@@ -17,7 +17,7 @@ import { oneLine } from '../preview';
 import { getToken } from '../api';
 import { useLoad } from '../useReset';
 import { formatDate } from '../format';
-import { locale, num, t, tn, tx } from '../i18n';
+import { compareText, num, t, tn, tx } from '../i18n';
 
 const fmtDate = (s) => (s ? formatDate(new Date(s), { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const leaf = (label) => (label || '').split('/').pop();
@@ -56,7 +56,7 @@ function buildChapters(notes, label) {
   }
   return root;
 }
-const kids = (node) => [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: 'base' }));
+const kids = (node) => [...node.children.values()].sort((a, b) => compareText(a.name, b.name));
 const countOf = (node) => node.notes.length + kids(node).reduce((a, c) => a + countOf(c), 0);
 const findChapter = (node, key) => {
   if (node.key === key) return node;

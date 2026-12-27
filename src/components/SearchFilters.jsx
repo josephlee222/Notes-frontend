@@ -13,7 +13,7 @@ import Check from '@mui/icons-material/Check';
 import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import { NOTE_COLORS, noteColor } from '../notes';
-import { ancestorsOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
+import { ancestorsOf, flatten, LABEL_COLORS, labelFinder, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { chevronTransition, foldProps, toggleFold } from '../motion';
 import { useModule } from '../modules/useModules';
@@ -46,11 +46,12 @@ function LabelTree({ notes, found, value, onPick }) {
   const tree = useLabelTree(notes, undefined, counts);
   const [q, setQ] = useState('');
   const [openKeys, setOpenKeys] = useState(() => new Set(ancestorsOf(value?.toLowerCase())));
-  const query = q.trim().toLowerCase();
+  const query = q.trim();
   const keep = useMemo(() => {
     if (!query) return null;
     const k = new Set();
-    for (const n of tree.byKey.values()) if (n.key.includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((x) => k.add(x));
+    const finds = labelFinder(query);
+    for (const n of tree.byKey.values()) if (finds(n.key)) [n.key, ...ancestorsOf(n.key)].forEach((x) => k.add(x));
     return k;
   }, [tree, query]);
   const rows = flatten(tree.roots, sort, (n) => (keep ? true : openKeys.has(n.key))).filter((n) => !keep || keep.has(n.key));

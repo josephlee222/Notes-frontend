@@ -37,7 +37,7 @@ import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
 import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
-import { ancestorsOf, colorOf, flatten, LABEL_COLORS, useLabelPrefs, useLabelTree } from '../labels';
+import { ancestorsOf, colorOf, flatten, LABEL_COLORS, labelFinder, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { labelNote } from './labelNote';
 import ChevronRight from '@mui/icons-material/ChevronRight';
@@ -76,12 +76,13 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
   const noRoom = tags.length >= LABELS_MAX;
   const add = (name) => (noRoom ? tags : addLabel(tags, name));
   const toggle = (name) => setTags(has(name) ? tags.filter((tag) => labelKey(tag) !== labelKey(name)) : add(name));
-  const query = labelKey(q).replace(/\s*[/／]\s*/g, '/');
+  const query = q.trim();
   // While searching, show every match with its parents, all opened.
   const matchKeys = useMemo(() => {
     if (!query) return null;
     const keep = new Set();
-    for (const n of tree.byKey.values()) if (typedLabel(n.key).includes(query)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
+    const finds = labelFinder(query);
+    for (const n of tree.byKey.values()) if (finds(n.key)) [n.key, ...ancestorsOf(n.key)].forEach((k) => keep.add(k));
     return keep;
   }, [tree, query]);
   const rows = flatten(

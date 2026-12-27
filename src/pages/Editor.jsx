@@ -63,6 +63,7 @@ import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
 import { ColorDialog } from '../components/MediaDialogs';
+import { finder } from '../fold';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
@@ -592,11 +593,8 @@ export default function Editor() {
     source.setText(c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, ''), [pos, pos]);
     setSuggest(null);
   };
-  const suggestions = suggest
-    ? (others || [])
-        .filter((n) => n.id !== id && !isLocked(n) && n.title && n.title.toLowerCase().includes(suggest.query.toLowerCase()))
-        .slice(0, 8)
-    : [];
+  const finds = suggest && finder(suggest.query);
+  const suggestions = suggest ? (others || []).filter((n) => n.id !== id && !isLocked(n) && n.title && finds(n.title)).slice(0, 8) : [];
   // Enter or Tab picks the first suggestion and Escape closes the list, unless the key is for an input method.
   const onSuggestKey = (e) => {
     if (!suggest || isComposing(e)) return false;

@@ -20,6 +20,7 @@ import {
   getLabelList,
   isPinned,
   LABEL_COLORS,
+  labelFinder,
   noteLabelOpened,
   OPEN,
   RECENT,
@@ -277,8 +278,9 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
   const shownRoots = collapsible && !showAll ? roots.filter((r) => keep.has(r.key)) : roots;
 
   const pinned = prefs.pinned.map((p) => tree.byKey.get(labelKey(p))).filter(Boolean);
-  const query = q.trim().toLowerCase();
-  const matches = query ? flatten(tree.roots, sort).filter((n) => n.path.toLowerCase().includes(query) || n.path.split('/').join(' › ').toLowerCase().includes(query)) : [];
+  const query = q.trim();
+  const finds = labelFinder(query);
+  const matches = query ? flatten(tree.roots, sort).filter((n) => finds(n.path)) : [];
 
   const row = (n, extra = {}) => (
     <Row

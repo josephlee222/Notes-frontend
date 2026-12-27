@@ -117,6 +117,9 @@ let numbers = null;
  */
 export const locale = () =>
   (formats ||= [new Intl.DateTimeFormat().resolvedOptions().locale, ...(globalThis.navigator?.languages || [])].find((tag) => matchLanguage(tag) === lang) || lang);
+let collator = null;
+/** Compares two names for sorting, the way the language orders them and with numbers by their value: 2 comes before 10. */
+export const compareText = (a, b) => (collator ||= new Intl.Collator(locale(), { numeric: true })).compare(a || '', b || '');
 /** A number written the way the language does: 12,345. */
 export const num = (n) => (typeof n === 'number' ? (numbers ||= new Intl.NumberFormat(locale())).format(n) : n);
 
@@ -140,6 +143,7 @@ function setLanguage(id, found) {
   plural = null;
   formats = null;
   numbers = null;
+  collator = null;
   patterns = null;
   document.documentElement.lang = id;
   tellServiceWorker();

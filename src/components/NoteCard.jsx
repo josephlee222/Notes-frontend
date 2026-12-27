@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getPref } from '../prefs';
 import { Box, Card, CardActionArea, CardContent, Chip, Stack, Tooltip, Typography } from '@mui/material';
 import PushPin from '@mui/icons-material/PushPin';
@@ -25,31 +25,12 @@ import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { DueChip } from './DueChip';
-import { cardParts, snippet } from './noteCardParts';
+import { cardParts, inPictures, snippet } from './noteCardParts';
+import { Highlight } from './highlight';
 import { useModule } from '../modules/useModules';
 import ErrorBoundary from './ErrorBoundary';
 
 const SWIPE_AT = 0.35;
-
-function escapeRe(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function Highlight({ text, q }) {
-  if (!q) return text;
-  const terms = q.split(/\s+/).filter(Boolean).map(escapeRe);
-  if (!terms.length) return text;
-  const re = new RegExp(`(${terms.join('|')})`, 'ig');
-  return text.split(re).map((part, i) =>
-    i % 2 ? (
-      <Box component="mark" key={i} sx={{ bgcolor: '#FFE082', color: '#1f1a00', borderRadius: '3px', px: 0.25 }}>
-        {part}
-      </Box>
-    ) : (
-      part
-    ),
-  );
-}
 
 // Material 3 assist chips for metadata: outlined, with an icon.
 const REMINDER = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
@@ -107,6 +88,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
   const locked = note.locked;
   // Previews keep the note's shape; while searching they start near the first matching line.
   const { img, lines, files } = cardParts(note, q, tickedToBottom);
+  const inImage = q && !locked && inPictures(note, q);
   const canTick = !!onToggleTask && note.permission !== 'view';
   // Select mode is read from the list's data-selecting attribute when a finger or key acts, so
   // entering and leaving it doesn't re-render every card (see MARK and selectScope.js).
@@ -141,6 +123,17 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
     sideRef.current = 0;
     setSide(0);
   };
+  // A card that was swiped away shows again where it belongs once the note has changed. (Or after a moment, when
+  // nothing came of it.) Sooner, it would flash up in its old place.
+  const away = useRef(0);
+  const comeBack = useCallback(() => {
+    clearTimeout(away.current);
+    if (!away.current || !ref.current) return;
+    away.current = 0;
+    ref.current.style.opacity = '';
+    setDx(0);
+  }, []);
+  useLayoutEffect(() => comeBack, [note, comeBack]);
 
   const pressTimer = useRef(null);
   // Set once a long press has selected the card during this press. The click that follows when
@@ -210,11 +203,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
       if (el) el.style.opacity = '0';
       const done = () => {
         onSwipe(dir > 0 ? 'pin' : 'archive', note);
-        if (el) {
-          el.style.opacity = '';
-          setDx(0);
-        }
         endSwipe();
+        away.current = setTimeout(comeBack, 1000);
       };
       if (reducedMotion() || !el) done();
       else el.addEventListener('transitionend', done, { once: true });
@@ -367,17 +357,11 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               )}
             </Box>
           )}
-          {q && !locked && note.ocr_text && (() => {
-            const first = q.split(/\s+/)[0].toLowerCase();
-            const inText = `${note.title}\n${note.content}`.toLowerCase().includes(first);
-            const i = note.ocr_text.toLowerCase().indexOf(first);
-            if (inText || i < 0) return null;
-            return (
-              <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5 }}>
-                🖼 {tx('In image: {text}', { text: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} /> })}
-              </Typography>
-            );
-          })()}
+          {inImage && (
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5 }}>
+              🖼 {tx('In image: {text}', { text: <Highlight text={inImage} q={q} /> })}
+            </Typography>
+          )}
           {locked && (
             <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.5, color: 'text.secondary' }}>
               <LockOutlined fontSize="small" />

@@ -16,7 +16,7 @@ import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
 import { navTransition } from '../motion';
 import NoteCard from '../components/NoteCard';
-import { searchText } from '../components/noteCardParts';
+import { searchNotes } from '../components/noteCardParts';
 import { cardColumns } from '../textScale';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
@@ -49,12 +49,7 @@ export default function Trash() {
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting]);
 
-  const shown = useMemo(() => {
-    const list = notes || [];
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return list;
-    return list.filter((n) => terms.every((t) => searchText(n).includes(t)));
-  }, [notes, q]);
+  const shown = useMemo(() => searchNotes(notes || [], q), [notes, q]);
   const selectScope = useSelectScope(selecting, selected, shown);
 
   const toggle = (id) =>
