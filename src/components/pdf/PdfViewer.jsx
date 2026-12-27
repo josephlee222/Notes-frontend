@@ -156,8 +156,11 @@ function Viewer({ url, name, onPage }) {
       if (pages[mid].getBoundingClientRect().top <= line) lo = mid;
       else hi = mid - 1;
     }
-    const r = pages[lo].getBoundingClientRect();
-    place.current = { i: lo, down: (line - r.top) / r.height };
+    // (Not while the phone is being turned: this can be heard after the height has changed, and before the pages have.)
+    if (el.clientHeight === size.height) {
+      const r = pages[lo].getBoundingClientRect();
+      place.current = { i: lo, down: (line - r.top) / r.height };
+    }
     inView.current = lo + 1;
     setPage(lo + 1);
   };
@@ -226,7 +229,7 @@ function Viewer({ url, name, onPage }) {
               </IconButton>
             </span>
           </Tooltip>
-          <ButtonBase onClick={() => zoomTo(1)} aria-label={t('Reset zoom')} sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <ButtonBase onClick={() => zoomTo(1)} aria-label={`${Math.round(zoom * 100)}% · ${t('Reset zoom')}`} sx={{ minWidth: 52, height: 32, borderRadius: 2, typography: 'body2', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {Math.round(zoom * 100)}%
           </ButtonBase>
           <Tooltip title={t('Zoom in')}>
