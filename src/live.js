@@ -41,6 +41,19 @@ export async function sendLive(id, max) {
 
 const readText = (doc) => ({ title: doc.getText('title').toString(), content: doc.getText('content').toString() });
 
+// Text goes right behind the letter before it. Yjs by itself puts it behind deleted text that comes next, too: when someone
+// takes back what they wrote at the end of a line, and brings it back while another person writes on there, it would come
+// up in the middle of that person's word.
+function insert(tr, type, at, text) {
+  const { item: id } = Y.createRelativePositionFromTypeIndex(type, at, -1);
+  const { doc } = tr;
+  const before = id && Y.getItem(doc.store, id);
+  if (!before?.right?.deleted || before.id.clock + before.length - 1 !== id.clock) return type.insert(at, text);
+  const next = before.right;
+  new Y.Item(Y.createID(doc.clientID, Y.getState(doc.store, doc.clientID)), before, before.lastId, next, next.id, type, null, new Y.ContentString(text)).integrate(tr, 0);
+  type._searchMarker = []; // where its letters are is worked out anew, as after a change by others
+}
+
 /**
  * One open note's live session. It keeps the shared document twice:
  *   doc    exactly what the editor shows, so a local edit is simply how the editor's new text differs from it
@@ -174,7 +187,7 @@ export class LiveSession {
         for (let at = 0, to; at < added.length; at = to) {
           to = at + LONG;
           if (/[\ud800-\udbff]/.test(added[to - 1] || '')) to--; // not between the halves of an emoji
-          this.doc.transact(() => type.insert(start + at, added.slice(at, to)), origin);
+          this.doc.transact((tr) => insert(tr, type, start + at, added.slice(at, to)), origin);
         }
       }
     }

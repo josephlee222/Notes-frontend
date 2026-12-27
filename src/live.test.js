@@ -502,6 +502,30 @@ describe('a session', () => {
     expect(now).toBe('- milk\n- eggs\n- butter\n\nEnd');
   });
 
+  it('what someone takes back and brings back does not come up in the middle of a word written there meanwhile', async () => {
+    const [a, b] = enter('one\n\ntwo', 3, 3);
+    await settle();
+    a.edit(3, 3, ' mi');
+    await settle();
+    b.edit(6, 6, ' theirs');
+    await settle();
+    const undone = b.s.undo();
+    expect(undone.content).toBe('one mi\n\ntwo');
+    b.text = { title: undone.title, content: undone.content };
+    await settle();
+    a.edit(6, 6, 'n');
+    a.edit(7, 7, 'e');
+    await settle();
+    const back = b.s.undo(true);
+    expect(back.content).toBe('one mine theirs\n\ntwo');
+    b.text = { title: back.title, content: back.content };
+    await settle();
+    a.edit(8, 8, '!');
+    await settle();
+    expect(a.text.content).toBe('one mine! theirs\n\ntwo');
+    same(a, b);
+  });
+
   it('a new item under one that someone removes at that moment stays an item', async () => {
     const [a, b] = enter('- [ ] eggs\n- [ ] milk\n- [ ] tea', 0, 0);
     await settle();
