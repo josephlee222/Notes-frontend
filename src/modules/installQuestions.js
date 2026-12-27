@@ -10,7 +10,7 @@ const QUESTIONS = {
   same_version: (m) => [
     t('Replace {name} {version}?', m),
     t("This version is already installed. The new file takes its place. Everyone's settings and saved data stay."),
-    t('Replace', { ctx: 'file' }), // (the other "Replace" is about a secret, which other languages issue anew)
+    t('Replace'),
   ],
 };
 

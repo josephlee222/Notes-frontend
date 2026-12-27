@@ -34,7 +34,7 @@ export default function PublishTemplate({ template, open, onClose }) {
           </Typography>
           <TextField label={t('Title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
           <TextField label={t('Description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />
-          <TextField select label={t('Category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} sx={{ '& .MuiSelect-select': { textTransform: 'capitalize' } }}>
+          <TextField select label={t('Category')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
             {CATEGORIES.map((c) => (
               <MenuItem key={c} value={c}>
                 {categoryName(c)}

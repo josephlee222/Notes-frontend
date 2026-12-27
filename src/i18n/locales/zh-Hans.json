@@ -1103,7 +1103,6 @@
   "Go back": "退回",
   "Replace {name} {version}?": "要替换“{name}”{version} 吗？",
   "This version is already installed. The new file takes its place. Everyone's settings and saved data stay.": "这个版本已经安装。新文件会取代它，所有人的设置和已保存的数据都会保留。",
-  "Replace||file": "替换",
   "Live editing": "实时协作",
   "Edit shared notes together and see each other typing": "一起编辑共享的笔记，实时看到彼此的输入",
   "Your shared notes merge edits when saved instead": "共享的笔记改为在保存时合并更改",

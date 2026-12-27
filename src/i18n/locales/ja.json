@@ -1103,7 +1103,6 @@
   "Go back": "戻す",
   "Replace {name} {version}?": "「{name}」{version}を置き換えますか?",
   "This version is already installed. The new file takes its place. Everyone's settings and saved data stay.": "このバージョンはインストール済みです。新しいファイルに置き換わります。全員の設定と保存済みのデータは残ります。",
-  "Replace||file": "置き換える",
   "Live editing": "同時編集",
   "Edit shared notes together and see each other typing": "共有ノートを一緒に編集し、お互いの入力をその場で確認できます",
   "Your shared notes merge edits when saved instead": "共有ノートの編集内容は、保存時に統合されます",
