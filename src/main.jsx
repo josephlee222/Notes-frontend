@@ -14,6 +14,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { storageReady } from './db';
 import { startLanguage, useLanguage } from './i18n';
+import { signInReady } from './signIn';
 
 installOverlayScrollbars();
 installKeyboardInset();
@@ -37,6 +38,7 @@ const noStorage = async (e) => {
 
 (async () => {
   await startLanguage();
+  await signInReady;
   root.render(
     <StrictMode>
       <Root />

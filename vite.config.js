@@ -124,6 +124,31 @@ function chunkLists() {
   };
 }
 
+// The sign-in page is a chunk of its own, known to the browser only once the start-up code runs. Its files are written
+// into index.html, whose first script asks for them right away when nobody is signed in.
+function signInFiles() {
+  return {
+    name: 'sign-in-files',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+        const page = chunks.find((c) => /[\\/]src[\\/]pages[\\/]Login\.jsx$/.test(c.facadeModuleId || ''));
+        if (!page || !html.includes('data-sign-in=""')) throw new Error('index.html: no place for the files of the sign-in page, or no such page');
+        const files = new Set();
+        const add = (file) => {
+          if (files.has(file) || html.includes(file)) return; // (what is in the page already comes anyway)
+          files.add(file);
+          bundle[file].imports.forEach(add);
+        };
+        add(page.fileName);
+        return html.replace('data-sign-in=""', `data-sign-in="${[...files].map((f) => `/${f}`).join(' ')}"`);
+      },
+    },
+  };
+}
+
 // The installed app's own texts, for browsers that read `*_localized` members (Chrome and Edge 148 and later;
 // others use the English ones). They follow the browser's language, not the one chosen in the app. The region
 // tags are for browsers that match tags as they are written.
@@ -157,6 +182,7 @@ export default defineConfig({
   plugins: [
     react(),
     chunkLists(),
+    signInFiles(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
