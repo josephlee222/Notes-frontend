@@ -4,7 +4,7 @@ import { Box, Button, ButtonBase, Collapse, Divider } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { composing } from '../composition';
-import { isComposing, isEnter } from '../keys';
+import { isComposing, isEnter, letterOf } from '../keys';
 import { changeEnd } from '../merge';
 import { chevronTransition, Flip } from '../motion';
 import { usePref } from '../prefs';
@@ -369,7 +369,7 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
 
   // Undo works here also when the caret is nowhere, as after a press on a cross.
   useWindowListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
+    const k = letterOf(e);
     if (readOnly || !(e.ctrlKey || e.metaKey) || e.altKey || (k !== 'z' && k !== 'y') || isComposing(e)) return;
     const elsewhere = e.target.closest?.('input, textarea, [contenteditable], .MuiModal-root');
     if (elsewhere && !box.current.contains(elsewhere)) return;
