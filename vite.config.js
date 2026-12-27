@@ -36,9 +36,11 @@ const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
 const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage))\\.jsx|${LOCALE.source}`);
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
-// Parts of MUI that the first page doesn't use: a file of their own, loaded with the first page that needs one of them.
+// Parts of MUI that the notes list doesn't use, in two files of their own: what the sign-in page needs (a first visit waits
+// for it, so nothing more), and the rest, loaded with the first page that needs one of them.
+const SIGN_IN_MUI = /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Alert|Tabs?|TabScrollButton|TextField|Select|NativeSelect|(Filled|Outlined)?Input|InputLabel|Form(Control(Label)?|Group|HelperText|Label)|Radio(Group)?)[\\/]/;
 const LATER_MUI =
-  /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|SwipeableDrawer|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|Alert(Title)?|Tabs?|TabScrollButton|TextField|Select|NativeSelect|(Filled|Outlined)?Input|InputLabel|Form(Control(Label)?|Group|HelperText|Label)|Radio(Group)?)[\\/]/;
+  /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|SwipeableDrawer|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|AlertTitle)[\\/]/;
 
 /**
  * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its
@@ -142,9 +144,10 @@ export default defineConfig({
             // long-lived file: an app update then re-downloads just the app's own code.
             {
               name: 'vendor',
-              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id) && !/[\\/]mermaid[\\/]/.test(id), // (Mermaid has a stylis of its own)
+              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id) && !SIGN_IN_MUI.test(id) && !/[\\/]mermaid[\\/]/.test(id), // (Mermaid has a stylis of its own)
               priority: 20,
             },
+            { name: 'vendor-forms', test: SIGN_IN_MUI, priority: 10 },
             { name: 'vendor-more', test: LATER_MUI, priority: 10 },
           ],
         },
