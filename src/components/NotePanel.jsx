@@ -1,6 +1,8 @@
-import { Box, Drawer, IconButton, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Box, Drawer, IconButton, Stack, Typography } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import { useBackToClose } from '../backstack';
+import Sheet from './Sheet';
+import { usePhone } from './usePhone';
 import { t } from '../i18n';
 
 /**
@@ -9,13 +11,12 @@ import { t } from '../i18n';
  *   label   what it is, for screen readers ("Comments"); title: its heading (label by default)
  */
 export default function NotePanel({ open, onClose, inline = false, label, title = label, icon = null, children, ...rest }) {
-  const phone = useMediaQuery('(max-width:599px)');
+  const phone = usePhone();
   // The side panel isn't a modal, so it registers with the back gesture itself.
   useBackToClose(inline && open, onClose);
   const content = (
     <>
-      {phone && <Box sx={{ width: 32, height: 4, borderRadius: '2px', bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, opacity: 0.6 }} />}
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, px: 2.5, pt: phone ? 1 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, px: 2.5, pt: phone ? 0 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
         {icon}
         <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
           {title}
@@ -40,20 +41,19 @@ export default function NotePanel({ open, onClose, inline = false, label, title 
         {content}
       </Box>
     );
+  const dialog = { role: 'dialog', 'aria-label': label };
+  if (phone)
+    return (
+      <Sheet open={open} onClose={onClose} paper={{ ...dialog, sx: { height: '85dvh', display: 'flex', flexDirection: 'column' } }} {...rest}>
+        {content}
+      </Sheet>
+    );
   return (
     <Drawer
-      anchor={phone ? 'bottom' : 'right'}
+      anchor="right"
       open={open}
       onClose={onClose}
-      slotProps={{
-        paper: {
-          sx: phone
-            ? { height: '85dvh', borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column' }
-            : { width: 400, maxWidth: '100vw', borderRadius: '28px 0 0 28px', display: 'flex', flexDirection: 'column' },
-          role: 'dialog',
-          'aria-label': label,
-        },
-      }}
+      slotProps={{ paper: { ...dialog, sx: { width: 'calc(400px + var(--edge-r))', maxWidth: '100vw', pr: 'var(--edge-r)', borderRadius: '28px 0 0 28px', display: 'flex', flexDirection: 'column' } } }}
       {...rest}
     >
       {content}

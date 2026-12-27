@@ -1,34 +1,60 @@
-import { Box, Drawer, List, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
+import { flushSync } from 'react-dom';
+import { List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Typography } from '@mui/material';
+import Sheet from './Sheet';
+import { usePhone } from './usePhone';
 import { t } from '../i18n';
 
-// Bottom sheet with the less frequent insert actions, each with a label.
-export default function InsertSheet({ open, onClose, items }) {
+const low = '@media (max-height: 500px)'; // a phone held sideways
+
+/**
+ * The less frequent things to insert, each with its name: a menu at the + button, a bottom sheet on phones.
+ *   at      { el, from }: the button, and what had the focus when it was pressed
+ *   items   { id, label, icon, run, keys, disabled, hint }: keys: its keyboard shortcut; hint: why it is off
+ */
+export default function InsertSheet({ open, onClose, at, items }) {
+  const phone = usePhone();
+  // Closed without choosing anything: the focus goes back into the text, or to the button when it wasn't in the text.
+  const leave = () => {
+    flushSync(onClose);
+    (at.from !== document.body && at.from.isConnected ? at.from : at.el).focus({ preventScroll: true });
+  };
+  const choose = (item) => () => {
+    item.run();
+    onClose();
+  };
+  const focus = { disableRestoreFocus: true, disableEnforceFocus: true }; // (an item may put it into the text)
+  if (phone)
+    return (
+      <Sheet open={open} onClose={leave} {...focus} paper={{ sx: { pb: 'env(safe-area-inset-bottom)' } }}>
+        <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: '1fr 1fr' }} aria-label={t('Insert')}>
+          {items.map((i) => (
+            <ListItemButton key={i.id} disabled={i.disabled} onClick={choose(i)} sx={{ minHeight: 56, borderRadius: '16px', '@media (max-width: 359px)': { px: 1 } }}>
+              <ListItemIcon sx={{ minWidth: 38, color: 'primary.main' }}>{i.icon}</ListItemIcon>
+              <ListItemText primary={i.label} secondary={i.hint} sx={{ overflowWrap: 'anywhere' }} />
+            </ListItemButton>
+          ))}
+        </List>
+      </Sheet>
+    );
   return (
-    <Drawer
-      anchor="bottom"
+    <Menu
       open={open}
-      onClose={onClose}
-      disableRestoreFocus
-      disableEnforceFocus
-      slotProps={{ paper: { sx: { borderRadius: '28px 28px 0 0', maxWidth: 640, mx: 'auto', pb: 'env(safe-area-inset-bottom)' } } }}
+      anchorEl={at?.el}
+      onClose={leave}
+      {...focus}
+      anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+      transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      slotProps={{ list: { 'aria-label': t('Insert'), sx: { [low]: { display: 'grid', gridTemplateColumns: '1fr 1fr' } } }, paper: { sx: { minWidth: 240, mt: -0.5 } } }}
     >
-      <Box sx={{ width: 32, height: 4, borderRadius: 2, bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, mb: 1 }} />
-      <List sx={{ px: 1, pb: 1, display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' } }} aria-label={t('Insert')}>
-        {items.map((i) => (
-          <ListItemButton
-            key={i.id}
-            disabled={i.disabled}
-            onClick={() => {
-              i.run();
-              onClose();
-            }}
-            sx={{ minHeight: 56, borderRadius: '16px' }}
-          >
-            <ListItemIcon sx={{ minWidth: 40, color: 'primary.main' }}>{i.icon}</ListItemIcon>
-            <ListItemText primary={i.label} secondary={i.hint} />
-          </ListItemButton>
-        ))}
-      </List>
-    </Drawer>
+      {items.map((i) => (
+        <MenuItem key={i.id} disabled={i.disabled} onClick={choose(i)} sx={{ minHeight: 36, '@media (pointer: coarse)': { minHeight: 44 } }}>
+          <ListItemIcon>{i.icon}</ListItemIcon>
+          <ListItemText>{i.label}</ListItemText>
+          <Typography component="span" variant="body2" color="textSecondary" sx={{ pl: 3, ...(!i.disabled && { '@media (hover: none)': { display: 'none' } }) }}>
+            {i.disabled ? i.hint : i.keys}
+          </Typography>
+        </MenuItem>
+      ))}
+    </Menu>
   );
 }
