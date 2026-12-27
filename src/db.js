@@ -1,33 +1,10 @@
-import { openDB } from 'idb';
+import { database } from './database';
 
-let opened = null; // the connection, or the wait for it
-const reopen = () => (opened = null);
-function open() {
-  opened ||= openDB('cloud-notepad', 1, {
-    upgrade(db) {
-      const notes = db.createObjectStore('notes', { keyPath: 'id' });
-      notes.createIndex('dirty', 'dirty');
-      db.createObjectStore('meta');
-    },
-    // The browser closed it (its storage process went away, or the site's data was cleared): open it again.
-    terminated: reopen,
-  });
-  opened.catch(reopen);
-  return opened;
-}
-
-/** Runs fn(connection). When the connection turns out to be closed (browsers don't always say so), nothing has been
- *  read or written yet, so it runs once more on a new one. */
-async function withDb(fn) {
-  const db = await open();
-  try {
-    return await fn(db);
-  } catch (e) {
-    if (e?.name !== 'InvalidStateError' && !/connection/i.test(e?.message || '')) throw e;
-    reopen();
-    return fn(await open());
-  }
-}
+const withDb = database('cloud-notepad', 1, (db) => {
+  const notes = db.createObjectStore('notes', { keyPath: 'id' });
+  notes.createIndex('dirty', 'dirty');
+  db.createObjectStore('meta');
+});
 
 /** Rejects when this browser can't keep anything on the device. */
 export const storageReady = () => withDb((db) => db.get('meta', 'owner'));

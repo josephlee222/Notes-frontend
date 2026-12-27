@@ -1,69 +1,62 @@
-import { useEffect, useState } from 'react';
-import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
-import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
-import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
-import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Box, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
-import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
-import FolderZipOutlined from '@mui/icons-material/FolderZipOutlined';
-import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
-import SlideshowOutlined from '@mui/icons-material/SlideshowOutlined';
-import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import PdfPage from './pdf/PdfPage';
-import { loadPdf } from './pdf/pdfDoc';
+import { usePdf } from './pdf/pdfDoc';
 import PdfViewer from './pdf/PdfViewer';
-import { extOf, attachmentsIn } from './attachments';
-import { isEnter } from '../keys';
+import FileButton from './FileButton';
+import { extOf, attachmentsIn, nameText } from './attachments';
+import FileIcon from './FileIcon';
 import { t, tn } from '../i18n';
+import { lazyDialog } from '../lazyDialog';
 
-function iconFor(ext) {
-  if (ext === 'pdf') return <PictureAsPdfOutlined />;
-  if (/^(zip|rar|7z|gz|tgz|tar|bz2|xz)$/.test(ext)) return <FolderZipOutlined />;
-  if (/^(csv|tsv|xls|xlsx|ods|numbers)$/.test(ext)) return <TableChartOutlined />;
-  if (/^(ppt|pptx|odp|key)$/.test(ext)) return <SlideshowOutlined />;
-  if (/^(doc|docx|odt|rtf|txt|md|pages)$/.test(ext)) return <DescriptionOutlined />;
-  return <InsertDriveFileOutlined />;
+const FileMenu = lazyDialog(() => import('./FileMenu'));
+
+function FirstPage({ url, onPages, onError }) {
+  const { pdf, error } = usePdf(url);
+  useEffect(() => {
+    if (pdf) onPages(pdf.numPages);
+    if (error) onError();
+  }, [pdf, error, onPages, onError]);
+  if (!pdf) return <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />;
+  return (
+    <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
+      <Box component="span" sx={{ boxShadow: 1 }}>
+        <PdfPage pdf={pdf} n={1} width={240} />
+      </Box>
+    </Box>
+  );
 }
 
+// The top of the first page. The file is read when the card is about to come on screen: a note can hold many, and each
+// is a download and a worker of its own.
 function PdfThumb({ url, onPages }) {
-  const [pdf, setPdf] = useState(null);
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
   const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
   useEffect(() => {
-    let alive = true;
-    loadPdf(url).then(
-      (d) => {
-        if (!alive) return;
-        setPdf(d);
-        onPages?.(d.numPages);
-      },
-      () => alive && setFailed(true),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [url, onPages]);
+    // (scrollMargin counts inside a page that scrolls by itself; where it isn't known the card is read once it is seen.)
+    const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && (setNear(true), io.disconnect()), { rootMargin: '400px', scrollMargin: '400px' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
   if (failed) return null;
   return (
-    <Box component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
-      {pdf ? (
-        <Box component="span" sx={{ display: 'flex', justifyContent: 'center', pt: 1.5 }}>
-          <Box component="span" sx={{ boxShadow: 1 }}>
-            <PdfPage pdf={pdf} n={1} width={240} />
-          </Box>
-        </Box>
-      ) : (
-        <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', mt: '-12px', ml: '-12px' }} />
-      )}
+    <Box ref={ref} component="span" sx={{ display: 'block', height: 180, overflow: 'hidden', bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), position: 'relative' }}>
+      {near && <FirstPage url={url} onPages={onPages} onError={fail} />}
       <Box component="span" sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: (theme) => `linear-gradient(transparent, ${theme.palette.background.paper})` }} />
     </Box>
   );
 }
 
-// A file in a note: name, type and size, a download button and, for PDFs, a preview of the first page.
-export default function Attachment({ href, title, children, compact = false }) {
+const BUTTON = { width: 40, height: 40 };
+
+// A file in a note: name, type and size, a download button and, for PDFs, a preview of the first page. Where the note can
+// be changed (onRename and onRemove, see FileMenu) one button has a menu with all of it instead.
+export default function Attachment({ href, title, children, compact = false, onRename, onRemove }) {
   const [viewer, setViewer] = useState(false);
   const [pages, setPages] = useState(null);
   const ext = extOf(href);
@@ -100,12 +93,12 @@ export default function Attachment({ href, title, children, compact = false }) {
       tabIndex={compact ? undefined : 0}
       aria-label={pdf ? t('Open {name}', { name }) : t('Download {name}', { name })}
       onClick={openIt}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openIt(e)}
+      onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && openIt(e)}
     >
-      {pdf && !compact && <PdfThumb url={href} onPages={setPages} />}
+      {pdf && !compact && <PdfThumb key={href} url={href} onPages={setPages} />}
       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1 }}>
         <Box component="span" sx={{ display: 'flex', color: pdf ? '#d93025' : 'accent.main', '& svg': { fontSize: 28 } }}>
-          {iconFor(ext)}
+          <FileIcon ext={ext} />
         </Box>
         <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'block' }}>
           <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15, lineHeight: 1.4, color: 'text.primary' }} noWrap>
@@ -115,16 +108,17 @@ export default function Attachment({ href, title, children, compact = false }) {
             {meta}
           </Typography>
         </Box>
-        {pdf && !compact && (
+        {onRemove && <FileButton file={{ name, href }} onOpen={() => setViewer(true)} onRename={onRename} onRemove={onRemove} sx={{ mr: -1 }} />}
+        {pdf && !compact && !onRemove && (
           <Tooltip title={t('Open')}>
-            <IconButton size="small" aria-label={t('Open {name}', { name })} onClick={openIt}>
+            <IconButton sx={BUTTON} aria-label={t('Open {name}', { name })} onClick={openIt}>
               <OpenInFullRounded fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
-        {!compact && (
+        {!compact && !onRemove && (
         <Tooltip title={t('Download')}>
-          <IconButton size="small" component="a" href={`${href}?download=1`} aria-label={t('Download {name}', { name })} onClick={(e) => e.stopPropagation()}>
+          <IconButton sx={BUTTON} component="a" href={`${href}?download=1`} aria-label={t('Download {name}', { name })} onClick={(e) => e.stopPropagation()}>
             <FileDownloadOutlined fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -137,14 +131,17 @@ export default function Attachment({ href, title, children, compact = false }) {
 }
 
 // In the editor, files show as chips under the text, with a menu to open, rename or remove them.
-export function AttachmentStrip({ content, onChange, readOnly }) {
+// onChange(content) gets the text with another name in it, onRemove(name, content) the text without the file.
+export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
   const files = attachmentsIn(content);
   const [menu, setMenu] = useState(null); // { el, file }
-  const [rename, setRename] = useState(null); // { file, value }
   if (!files.length) return null;
-  const replace = (file, text) => {
-    let start = file.index;
-    let end = file.index + file.length;
+  const put = (file, text) => {
+    // (Where it is by now: someone else may have written something above it since the menu was opened.)
+    const { index, length } = files.find((f) => f.href === file.href && f.index === file.index) || files.find((f) => f.href === file.href) || {};
+    if (index == null) return content;
+    let start = index;
+    let end = index + length;
     if (!text) {
       // Remove the whole line when the link was on its own.
       const ls = content.lastIndexOf('\n', start - 1) + 1;
@@ -155,9 +152,9 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
         end = le < 0 ? lineEnd : lineEnd + 1;
       }
     }
-    onChange(content.slice(0, start) + text + content.slice(end));
+    return content.slice(0, start) + text + content.slice(end);
   };
-  const md = (f, name) => `[📎 ${name.replace(/[[\]\n]/g, ' ').trim() || t('file', { ctx: 'name' })}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
+  const md = (f, name) => `[📎 ${nameText(name)}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
   return (
     <Box sx={{ mt: 2 }}>
       <Typography variant="overline" color="text.secondary">
@@ -193,7 +190,7 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
                 '& svg': { fontSize: 20, color: ext === 'pdf' ? '#d93025' : 'accent.main' },
               })}
             >
-              {iconFor(ext)}
+              <FileIcon ext={ext} />
               <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {f.name}
               </Box>
@@ -206,78 +203,14 @@ export function AttachmentStrip({ content, onChange, readOnly }) {
           );
         })}
       </Box>
-      <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
-        <MenuItem
-          component="a"
-          href={menu?.file.href ? `${menu.file.href}${extOf(menu.file.href) === 'pdf' ? '' : '?download=1'}` : undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => setMenu(null)}
-        >
-          <ListItemIcon>
-            <OpenInNewRounded />
-          </ListItemIcon>
-          {t('Open')}
-        </MenuItem>
-        {!readOnly && (
-          <MenuItem
-            onClick={() => {
-              setRename({ file: menu.file, value: menu.file.name });
-              setMenu(null);
-            }}
-          >
-            <ListItemIcon>
-              <DriveFileRenameOutlineRounded />
-            </ListItemIcon>
-            {t('Rename')}
-          </MenuItem>
-        )}
-        {!readOnly && (
-          <MenuItem
-            onClick={() => {
-              replace(menu.file, '');
-              setMenu(null);
-            }}
-          >
-            <ListItemIcon>
-              <DeleteOutlineRounded />
-            </ListItemIcon>
-            {t('Remove from note')}
-          </MenuItem>
-        )}
-      </Menu>
-      <Dialog open={!!rename} onClose={() => setRename(null)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Rename file')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            variant="filled"
-            label={t('Name')}
-            value={rename?.value || ''}
-            onChange={(e) => setRename((r) => ({ ...r, value: e.target.value }))}
-            onKeyDown={(e) => {
-              if (isEnter(e) && rename?.value.trim()) {
-                replace(rename.file, md(rename.file, rename.value));
-                setRename(null);
-              }
-            }}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRename(null)}>{t('Cancel')}</Button>
-          <Button
-            disabled={!rename?.value.trim()}
-            onClick={() => {
-              replace(rename.file, md(rename.file, rename.value));
-              setRename(null);
-            }}
-          >
-            {t('Rename')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <FileMenu
+        open={!!menu?.el}
+        anchorEl={menu?.el}
+        onClose={() => setMenu((m) => m && { ...m, el: null })}
+        file={menu?.file}
+        onRename={readOnly ? undefined : (name) => onChange(put(menu.file, md(menu.file, name)))}
+        onRemove={readOnly ? undefined : () => onRemove(menu.file.name, put(menu.file, ''))}
+      />
     </Box>
   );
 }

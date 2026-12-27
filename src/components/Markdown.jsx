@@ -4,7 +4,7 @@ import Picture from './Picture';
 import Attachment from './Attachment';
 import { isAttachment } from './attachments';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { GFM } from '../markdown/gfm';
 import remarkBreaks from 'remark-breaks';
 import { DueChip } from './DueChip';
 import { remarkDue } from '../markdown/remarkDue';
@@ -13,6 +13,7 @@ import { Box } from '@mui/material';
 import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
+import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
 import { useCodeRenderers, useModuleBlock } from '../modules/custom/useModuleBlocks';
@@ -160,7 +161,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       }
       return <Img {...props} src={src} alt={alt} resizeTo={imageWidth} link={linkImages} />;
     },
-    a({ href, children: kids, node: _node, ...props }) {
+    a({ href, children: kids, node, ...props }) {
       if (href?.startsWith('due:')) return <DueChip date={href.slice(4)} />;
       if (href?.startsWith('wiki:')) {
         return (
@@ -169,7 +170,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           </WikiLink>
         );
       }
-      if (on.attachments && isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{kids}</Attachment>;
+      if (on.attachments && isAttachment(href, props.title)) return <Attachment href={href} title={props.title} compact={imageWidth < 900}>{hastText(node)}</Attachment>;
       return (
         <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
           <InLink.Provider value={true}>{kids}</InLink.Provider>
@@ -257,7 +258,6 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
         '& table': { borderCollapse: 'collapse', width: '100%', display: 'block', overflowX: 'auto' },
         '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5 },
-        '& ul.contains-task-list': { listStyle: 'none', pl: 1 },
         '& h1, & h2, & h3': { lineHeight: 1.25 },
         '& a.wiki-link': { color: t.palette.mode === 'dark' ? t.palette.primary.light : t.palette.primary.dark, fontWeight: 500, textDecoration: 'none', borderBottom: '1px solid currentColor' },
         '& a.wiki-missing': { borderBottomStyle: 'dashed', opacity: 0.8 },
@@ -273,20 +273,22 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
         '& .voice-note audio': { width: '100%' },
         '& .voice-label': { fontSize: '0.85em', color: t.palette.text.secondary },
-        '& li.task-list-item input': {
-          width: 18,
-          height: 18,
-          mr: 1,
-          verticalAlign: 'middle',
-          accentColor: t.palette.primary.main,
-        },
-        '& li.task-list-item:has(input:checked)': { color: 'text.secondary', textDecoration: 'line-through' },
+        ...listLook,
+        '& li.task-list-item': { position: 'relative' },
+        '& ul > li.task-list-item': { listStyle: 'none' },
+        '& li.task-list-item input': { ...boxLook(t), ...boxPlace },
+        '& ol > li.task-list-item': textAfterNumber,
+        '& ol > li.task-list-item input': boxAfterNumber,
+        '& li.task-list-item:has(> input:checked), & li.task-list-item > p:has(> input:checked)': tickedLook,
+        '& li.task-list-item::marker': { color: 'text.primary' },
+        // (What is struck through is so with all blocks in it, but for this kind.)
+        '& li.task-list-item > :is(ul, ol, pre, blockquote, table)': { display: 'inline-block', width: '100%', verticalAlign: 'top', color: 'text.primary' },
       })}
     >
       <Sizes.Provider value={imageSizes}>
       <WikiExists.Provider value={wikiExists || null}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
+        remarkPlugins={[...GFM, ...(ex.math ? [ex.math.remarkMath] : []), remarkLazyLines, remarkBreaks, remarkBrTags, remarkDue]}
         rehypePlugins={[
           [rehypeSanitize, SCHEMA],
           ...(ex.code ? [[ex.code.rehypeHighlight, { detect: true, ignoreMissing: true, plainText: on.diagrams ? ['mermaid'] : [] }]] : []),

@@ -199,8 +199,43 @@ function onePlace(base, mine, theirs) {
   return mine.slice(0, tp + delta) + put + mine.slice(t1 + delta);
 }
 
+// The editor used to write some characters as codes, **Agenda:&#x20;**&#x62;udget for **Agenda:** budget, and takes them
+// out when it writes a paragraph again; so does the server's clean-up of stored notes.
+const CODE = /&#x([\dA-F]{1,5}|10[\dA-F]{4});/g;
+const codesIn = (text) => text.match(CODE)?.length || 0;
+
+// The same for a line with codes and without them: the characters themselves (but a line break), spaces after the marks they
+// stand at, _ as *, and no marks around nothing. All else counts: 2 * 3 isn't 23, and making a word bold is an edit.
+const bare = (line) =>
+  line
+    .replace(CODE, (code, hex) => (hex === 'A' ? code : String.fromCodePoint(parseInt(hex, 16))))
+    .replace(/_/g, '*')
+    .replace(/[\s*~]+/g, (gap) => {
+      const parts = gap.trim().split(/\s+/);
+      if (parts.length === 2 && parts[0] === [...parts[1]].reverse().join('')) return ' ';
+      return parts.join('') + (/\s/.test(gap) ? ' ' : '');
+    })
+    .trim();
+
+// The texts to merge (what they started from first), with the lines whose codes are gone in one of them written like that
+// in all: nobody edited those, and they must not clash with a line someone did edit.
+function withoutCodes(base, ...texts) {
+  const known = new Set(base.split('\n'));
+  const written = texts.flatMap((text) => text.split('\n')).filter((line) => line && !(known.has(line) && codesIn(line)));
+  const clean = new Map(written.sort((a, b) => codesIn(b) - codesIn(a)).map((line) => [bare(line), line])); // (the one with the fewest codes)
+  const now = new Map();
+  for (const line of known) {
+    if (!codesIn(line)) continue;
+    const whole = clean.get(bare(line));
+    const found = whole ? [whole] : line.split('&#xA;').map((part) => clean.get(bare(part))); // (that was a line break)
+    if (found.every(Boolean)) now.set(line, found.join('\n'));
+  }
+  return [base, ...texts].map((text) => text.split('\n').map((line) => now.get(line) ?? line).join('\n'));
+}
+
 /** `mine` and `theirs` both started from `base`: a text with the changes of both. Where they clash, mine comes first. */
 export function merge3(base, mine, theirs) {
+  if (base !== mine && base !== theirs && codesIn(base)) [base, mine, theirs] = withoutCodes(base, mine, theirs);
   if (theirs === base || mine === theirs) return mine;
   if (mine === base) return theirs;
   const simple = onePlace(base, mine, theirs);
@@ -274,6 +309,27 @@ export function edits(a, b, [split, ...smaller] = [linesOf, wordsOf]) {
   return gone(best) && list.some(([start, end, { length }]) => end - start !== length) ? less(best, cut(list, true)) : best;
 }
 
+/**
+ * The same, with whole lines where it can be read so: a new item right above another one is "\n- " after the line above, and
+ * just as well after the "\n- " of the next. Whoever types into it would then write between the parts of someone else's
+ * line, and undo leaves the wrong halves. So new lines are put in right after the line above them, and lines that go do so
+ * from there: a new item made under one that someone removes would run into the next one.
+ */
+export function lineEdits(a, b) {
+  const list = edits(a, b);
+  return list.map(([start, end, added], i) => {
+    const change = [start, end, added];
+    let lines = added || a.slice(start, end);
+    if ((added && end > start) || !lines.includes('\n')) return change;
+    const least = Math.max(list[i + 1]?.[1] ?? 0, start - lines.length);
+    for (let at = start; at > least && a[at - 1] === lines.at(-1); ) {
+      lines = a[--at] + lines.slice(0, -1);
+      if (lines[0] === '\n') change.splice(0, 3, at, at + end - start, added && lines);
+    }
+    return change;
+  });
+}
+
 // Where an offset is after those edits: unchanged around them, else as close as they allow.
 function shift(list, o) {
   let out = o;
@@ -287,13 +343,19 @@ function shift(list, o) {
 /** Where an offset in the old text is in the new one. */
 export const shiftOffset = (a, b, o) => (a == null ? o : shift(edits(a, b), o));
 
-/** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. */
-export function rebase(was, next, now) {
+/** Where the change that turned a into b ends in b: the caret goes there when something is taken back. */
+export function changeEnd(a, b) {
+  const [last] = edits(a, b);
+  return b.length - a.length + (last ? last[1] : a.length);
+}
+
+/** The edit that made `next` from `was`, made on `now`: `was` with something else changed in it, which stays. `by`: edits, or lineEdits. */
+export function rebase(was, next, now, by = edits) {
   if (now === was) return next;
-  const moved = edits(was, now);
+  const moved = by(was, now);
   const whole = (text, at) => (LOW.test(text[at] || '') ? Math.max(at - 1, 0) : at);
   let out = now;
-  for (const [start, end, put] of edits(was, next)) {
+  for (const [start, end, put] of by(was, next)) {
     const to = whole(now, shift(moved, end));
     let from = shift(moved, start);
     // What was put in right before the replaced text stays: the place after its first letter moved past it.

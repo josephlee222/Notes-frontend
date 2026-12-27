@@ -28,7 +28,7 @@ export function useLabelChanges(open, say) {
     setChecking(labelKey(label));
     const known = await server.now();
     setChecking(null);
-    return { known, unsure: !known && navigator.onLine };
+    return { known, unsure: !known };
   };
 
   const [question, setQuestion] = useState(null); // { key, kind, open, answer(…), and what it is about }

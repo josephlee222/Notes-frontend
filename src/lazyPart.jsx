@@ -17,8 +17,10 @@ if (typeof window !== 'undefined') {
 /** `load` (a function that imports a part), also after it failed before. */
 export const loadPart = (load) => (failed.size ? fetchFailed().then(load) : load());
 
+/** Part.preload() fetches it ahead: once it is here the part is drawn at once, in the tap that asks for it. */
 export function lazyPart(load) {
   let Lazy = null;
+  let Ready = null;
   const make = () => {
     const mine = lazy(() =>
       loadPart(load).catch((cause) => {
@@ -28,8 +30,10 @@ export function lazyPart(load) {
     );
     return mine;
   };
-  return function Part(props) {
-    const [Now] = useState(() => (Lazy ||= make()));
+  function Part(props) {
+    const [Now] = useState(() => Ready || (Lazy ||= make()));
     return <Now {...props} />;
-  };
+  }
+  Part.preload = () => loadPart(load).then((m) => (Ready = m.default));
+  return Part;
 }

@@ -29,6 +29,8 @@ import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
 import { Api } from '../api';
 import Markdown from './Markdown';
+import { plainNote } from '../markdown/plain';
+import { oneLine } from '../preview';
 import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
@@ -317,7 +319,7 @@ export function ReminderDialog({ open, note, onClose, onSave }) {
 
 // One Share dialog for both ways of sharing: People (named accounts that can view or edit)
 // and Link or text (a public read-only link, or the text sent with another app).
-export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleChanged, onLeft }) {
+export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeopleCount, onLeft }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
@@ -326,7 +328,7 @@ export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeop
         <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
       <DialogContent sx={{ pt: '20px !important' }}>
-        {tab === 'people' ? <PeoplePanel open={open} note={note} onChanged={onPeopleChanged} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
+        {tab === 'people' ? <PeoplePanel open={open} note={note} onCount={onPeopleCount} onLeft={onLeft} /> : <LinkPanel note={note} onShareId={onShareId} />}
       </DialogContent>
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
@@ -373,7 +375,7 @@ function LinkPanel({ note, onShareId }) {
   const nativeShare = async (withLink) => {
     const title = note.title || t('Note');
     try {
-      await navigator.share(withLink ? { title, url } : { title, text: `${note.title ? note.title + '\n\n' : ''}${note.content}` });
+      await navigator.share(withLink ? { title, url } : { title, text: [note.title, plainNote(note.content, { links: true }).trim()].filter(Boolean).join('\n\n') });
     } catch {
       /* cancelled */
     }
@@ -478,16 +480,18 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                         <Chip
                           size="small"
                           label={
-                            v.source.startsWith('Live: ')
-                              ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
-                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                            v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
+                              ? t('Before Notes tidied the formatting')
+                              : v.source.startsWith('Live: ')
+                                ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
+                                : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
                           }
                           sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                         />
                       )}
                     </>
                   }
-                  secondary={(v.title || '') + (v.preview || v.content ? ` · ${(v.preview || v.content).slice(0, 80)}` : '')}
+                  secondary={[v.title, oneLine(v.preview || v.content).slice(0, 80)].filter(Boolean).join(' · ')}
                   slotProps={{ secondary: { noWrap: true } }}
                 />
               </ListItemButton>

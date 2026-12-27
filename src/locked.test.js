@@ -340,6 +340,7 @@ describe('a locked note edited on two devices', () => {
     await a.change({ deleted: true });
     await a.sync();
     const { edited_at } = onServer();
+    await later(); // both could fall in one millisecond
     await b.sync();
     expect(await b.read()).toBe(both);
     expect(onServer().deleted).toBe(true);

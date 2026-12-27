@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert,
   AppBar,
@@ -8,7 +8,6 @@ import {
   Button,
   IconButton,
   List,
-  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemIcon,
@@ -43,11 +42,13 @@ import InstallMobile from '@mui/icons-material/InstallMobile';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
-import { Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Switch, FormControlLabel } from '@mui/material';
+import { Dialog, DialogActions, DialogContent, DialogTitle, Switch, FormControlLabel } from '@mui/material';
 import { useRef } from 'react';
-import { exportNotes, importFiles } from '../backup';
+import { isRunning, useJob } from '../backup/job';
+import JobBar from '../backup/JobBar';
+import { jobText, problems } from '../backup/summary';
 import { disablePush, ensurePush, pushEndpoint, pushState } from '../push';
-import { formatBytes } from '../format';
+import { storageText } from '../format';
 import LockSettings from '../components/LockSettings';
 import TopBar from '../components/TopBar';
 import { languageName, languagePref, t, tn } from '../i18n';
@@ -65,6 +66,8 @@ import ViewSidebarOutlined from '@mui/icons-material/ViewSidebarOutlined';
 import RailItemsPicker from '../components/RailSettings';
 import { railSummary, useRailItems } from '../components/navItems';
 import Page from '../components/Page';
+import StorageBar from '../components/StorageBar';
+import { useMotionNav } from '../motion';
 import FeatureSettings from '../modules/FeatureSettings';
 import { moduleOn, moduleState } from '../modules/state';
 import { featuresSummary } from '../modules/features';
@@ -73,6 +76,8 @@ import { lazyDialog } from '../lazyDialog';
 
 // The Public notebooks module's settings page is its own chunk, fetched when opened.
 const PublicNotebooks = lazyDialog(() => import('../modules/notebooks/NotebooksSettings'));
+const ExportDialog = lazyDialog(() => import('../backup/ExportDialog'));
+const ImportDialog = lazyDialog(() => import('../backup/ImportDialog'));
 
 function Header({ children }) {
   return (
@@ -89,6 +94,24 @@ function Row({ icon, primary, secondary, onClick, end, disabled }) {
       <ListItemText primary={primary} secondary={secondary} />
       {end}
     </ListItemButton>
+  );
+}
+
+// Exporting or importing. While that goes on without its dialog, the row says how far it is.
+function JobRow({ kind, secondary, ...row }) {
+  const job = useJob();
+  const mine = job?.kind === kind ? job : null;
+  return (
+    <Row
+      {...row}
+      disabled={isRunning(job) && !mine}
+      secondary={
+        <>
+          {mine ? jobText(mine) : secondary}
+          {isRunning(mine) && <JobBar progress={mine.progress} aria-hidden sx={{ height: 4, mt: 1 }} />}
+        </>
+      }
+    />
   );
 }
 
@@ -154,7 +177,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const [delOpen, setDelOpen] = useState(false);
   const [delPw, setDelPw] = useState('');
   const [delError, setDelError] = useState('');
-  const importRef = useRef(null);
   const [mdStyling, setMdStyling] = usePref('mdStyling');
   const [editorPref, setEditorPref] = usePref('editor');
   const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
@@ -179,20 +201,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
-  const doExport = async () => {
-    const n = await exportNotes();
-    toast(tn(n, 'Exported {n} note', 'Exported {n} notes'));
-  };
-
-  const doImport = async (files) => {
-    try {
-      const n = await importFiles([...files]);
-      toast(n ? tn(n, 'Imported {n} note', 'Imported {n} notes') : t('No Markdown files found'));
-    } catch (e) {
-      toast(t('Import failed: {error}', { error: e.message }));
-    }
-  };
-
   const deleteAccount = async () => {
     setDelError('');
     try {
@@ -204,8 +212,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
-  const used = user?.storage_used || 0;
-  const quota = user?.storage_quota;
+  const motionNav = useMotionNav();
 
   useEffect(() => {
     const h = () => setCanInstall(true);
@@ -249,7 +256,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     setCanInstall(false);
   };
 
-  // 'theme' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant';
+  // 'theme' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant' | 'export' | 'import';
   // the avatar menu's "Manage account" opens Account directly, and a module's "turned off" page opens Features (?page=features).
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
@@ -258,13 +265,25 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   useEffect(() => {
     followed = visit;
   }, [visit]);
-  const [page, setPage] = useState(() => (['account', 'features'].includes(linked) ? linked : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
+  const [page, setPage] = useState(() => (['account', 'features', 'export', 'import'].includes(linked) ? linked : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
   useEffect(() => {
     if (linked !== 'apps' && linked !== 'tokens') return;
     const t = setTimeout(() => document.getElementById(linked === 'apps' ? 'ai-apps' : 'ai-tokens')?.scrollIntoView({ block: 'start' }), 600);
     return () => clearTimeout(t);
   }, [linked]);
   const close = () => setPage(null);
+  // An export or import that ends after its dialog was closed, and maybe this page too.
+  const navigate = useNavigate();
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => (here.current = false);
+  }, []);
+  const said = (job) =>
+    toast(
+      jobText(job),
+      (job.error || problems(job.result)) && { label: t('Details'), onClick: () => (here.current ? setPage(job.kind) : navigate(`/settings?page=${job.kind}`)), stays: 10000 },
+    );
   const [grant, setGrant] = useState(null);
   const [aiRefresh, setAiRefresh] = useState(0);
   const [aiCount, setAiCount] = useState(null);
@@ -357,44 +376,21 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
 
           <Header>{t('Storage and data')}</Header>
-          <ListItem sx={{ py: 1.25, px: 2 }}>
-            <ListItemIcon>
-              <StorageOutlined />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('Storage')}
-              secondary={
+          <Row
+            icon={<StorageOutlined />}
+            primary={t('Storage')}
+            secondary={
+              user && (
                 <>
-                  {quota != null
-                    ? t('{used} of {quota} used. Uploaded images count toward it.', { used: formatBytes(used), quota: formatBytes(quota) })
-                    : t('{used} used · No limit. Uploaded images count toward it.', { used: formatBytes(used) })}
-                  {quota != null && (
-                    <LinearProgress
-                      component="span"
-                      variant="determinate"
-                      value={Math.min(100, (used / Math.max(quota, 1)) * 100)}
-                      color={used / quota > 0.9 ? 'error' : 'primary'}
-                      sx={{ display: 'block', height: 6, borderRadius: '3px', mt: 1 }}
-                    />
-                  )}
+                  {storageText(user)}
+                  <StorageBar user={user} sx={{ mt: 1 }} />
                 </>
-              }
-            />
-          </ListItem>
-          <Row icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Download all notes as Markdown files in a zip')} onClick={doExport} />
-          <Row icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('Add .md files or a zip of them')} onClick={() => importRef.current?.click()} />
-          <input
-            ref={importRef}
-            type="file"
-            accept=".zip,.md,.markdown,.txt,application/zip,text/markdown"
-            multiple
-            hidden
-            onChange={(e) => {
-              doImport(e.target.files);
-              e.target.value = '';
-            }}
+              )
+            }
+            onClick={() => motionNav.go('/settings/storage', 'forward')}
           />
-
+          <JobRow kind="export" icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Save all notes, pictures and files in a zip')} onClick={() => setPage('export')} />
+          <JobRow kind="import" icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('From an export, Obsidian, Google Keep or Markdown files')} onClick={() => setPage('import')} />
         </List>
 
         <SubPage open={page === 'theme'} title={t('Theme')} onClose={close} small>
@@ -461,6 +457,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
         <SubPage open={page === 'lock'} title={t('Note lock')} onClose={close}>
           <LockSettings online={online} />
         </SubPage>
+
+        <ExportDialog open={page === 'export'} onClose={close} said={said} />
+        <ImportDialog
+          open={page === 'import'}
+          onClose={() => {
+            close();
+            Api.me().then((r) => setUser(r.user || r)).catch(() => {}); // the space its files take
+          }}
+          said={said}
+        />
 
         <SubPage open={page === 'account'} title={t('Account')} onClose={close}>
           <Stack spacing={2} sx={{ pt: 1, alignItems: 'center' }}>

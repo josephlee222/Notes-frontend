@@ -19,7 +19,7 @@ export function loadYjs() {
 }
 import { api } from './api';
 import { b64, unb64 } from './base64';
-import { edits, mergeNote, sameText } from './merge';
+import { changeEnd, lineEdits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
@@ -169,7 +169,7 @@ export class LiveSession {
       [this.content, content],
     ]) {
       if (text === undefined) continue;
-      for (const [start, end, added] of edits(type.toString(), text)) {
+      for (const [start, end, added] of lineEdits(type.toString(), text)) {
         if (end > start) this.doc.transact(() => type.delete(start, end - start), origin);
         for (let at = 0, to; at < added.length; at = to) {
           to = at + LONG;
@@ -190,8 +190,7 @@ export class LiveSession {
     if (!(redo ? this.history.redo() : this.history.undo())) return null;
     const now = this.text;
     const field = now.content === was.content ? 'title' : 'content';
-    const [last] = edits(was[field], now[field]);
-    const at = now[field].length - was[field].length + (last ? last[1] : was[field].length);
+    const at = changeEnd(was[field], now[field]);
     return { ...now, sel: { field, start: at, end: at } };
   }
 
@@ -347,6 +346,9 @@ export class LiveSession {
     this._apply();
     this.pending = [];
     this.history = new Y.UndoManager([this.title, this.content]);
+    const steps = () => this.opts.onHistory?.({ undo: this.history.canUndo(), redo: this.history.canRedo() });
+    for (const now of ['stack-item-added', 'stack-item-popped', 'stack-cleared']) this.history.on(now, steps);
+    steps();
     this.doc.on('update', (u, origin) => {
       if (origin === REMOTE) return;
       this.pending.push(u);

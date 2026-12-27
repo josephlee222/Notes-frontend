@@ -6,8 +6,8 @@ import Bold from '@tiptap/extension-bold';
 import Italic from '@tiptap/extension-italic';
 import Strike from '@tiptap/extension-strike';
 import Code from '@tiptap/extension-code';
-import Link from '@tiptap/extension-link';
 import HardBreak from '@tiptap/extension-hard-break';
+import { Link } from './links';
 
 // Paragraphs, headings, line breaks and the inline marks (bold, italic, strike, code, links).
 export default {
@@ -20,9 +20,10 @@ export default {
     Bold,
     Italic,
     Strike,
-    // Markdown allows **`code`**, so code may share text with other marks.
-    Code.extend({ excludes: '' }),
-    Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true, HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
+    // Markdown allows **`code`**, so code may share text with other marks. (Its usual key, Ctrl+E, is the page's switch to
+    // the Markdown source.)
+    Code.extend({ excludes: '', addKeyboardShortcuts: codeKey }),
+    Link,
     HardBreak,
   ],
   block: {
@@ -58,10 +59,14 @@ export default {
     // backslash break.
     break(_node, _parent, state, info) {
       if (state.stack.includes('tableCell')) return '<br>';
-      return info.before === '\n' ? '\\\n' : '\n';
+      return info.before.endsWith('\n') ? '\\\n' : '\n';
     },
   },
 };
+
+function codeKey() {
+  return { 'Ctrl-`': () => this.editor.commands.toggleCode() };
+}
 
 function noBreaks(nodes) {
   return nodes.map((n) => (n.type === 'break' ? { type: 'text', value: ' ' } : n.children ? { ...n, children: noBreaks(n.children) } : n));

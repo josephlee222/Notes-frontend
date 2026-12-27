@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Pack a module folder into the zip an admin installs (Admin › Features › Install module).
-//   node module-sdk/pack.mjs module-sdk/examples/kanban            -> kanban-1.0.0.zip in the current folder
+//   node module-sdk/pack.mjs module-sdk/examples/kanban            -> kanban-<version>.zip in the current folder
 //   node module-sdk/pack.mjs <folder> <out.zip>
 // The newest notes-sdk.js is put in the package (next to module.json), so pages import './notes-sdk.js'.
 // No dependencies: a small zip writer on node:zlib.

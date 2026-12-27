@@ -35,7 +35,15 @@ function pastedCell(dom, schema) {
   const lines = cellLines(doc, schema);
   return Fragment.from(lines.length ? lines : schema.nodes.paragraph.create());
 }
-const linesOnly = (cell, tag) => cell.extend({ content: 'paragraph+', parseHTML: () => [{ tag, getContent: pastedCell }] });
+const linesOnly = (cell, tag) =>
+  cell.extend({
+    content: 'paragraph+',
+    parseHTML: () => [{ tag, getContent: pastedCell }],
+    // No column widths in Markdown (and looking for a pasted cell's reads through its whole table, for every cell).
+    addAttributes() {
+      return { ...this.parent(), colwidth: { default: null } };
+    },
+  });
 
 const CellAlign = Extension.create({
   name: 'cellAlign',

@@ -55,6 +55,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | file / attachment / upload | ファイル / 添付ファイル / アップロード | 文件 / 附件 / 上传 | 檔案 / 附件 / 上傳 |
 | storage (space) | ストレージ | 存储空间 | 儲存空間 |
 | export / import / download | エクスポート / インポート / ダウンロード | 导出 / 导入 / 下载 | 匯出 / 匯入 / 下載 |
+| folder | フォルダー | 文件夹 | 資料夾 |
 | backup / server | バックアップ / サーバー | 备份 / 服务器 | 備份 / 伺服器 |
 | AI apps | AIアプリ | AI 应用 | AI 應用程式 |
 | connected app / disconnect | 接続済みアプリ / 接続を解除 | 已连接的应用 / 断开连接 | 已連結的應用程式 / 中斷連結 |

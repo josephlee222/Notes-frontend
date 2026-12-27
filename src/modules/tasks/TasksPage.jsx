@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Box,
   ButtonBase,
@@ -29,7 +30,7 @@ import { useNavigate } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
 import { useProgressiveCount } from '../../components/masonryLayout';
-import { DUR, EASE, chevronTransition, transition, useMotionNav } from '../../motion';
+import { DUR, EASE, Flip, chevronTransition, transition, useMotionNav } from '../../motion';
 import { useShell } from '../../components/shell';
 import { noteColor } from '../../notes';
 import { byEdited } from '../../noteFields';
@@ -37,11 +38,14 @@ import FilterListRounded from '@mui/icons-material/FilterListRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
+import { inlinePlain } from '../../preview';
 import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle, todayKey } from '../../tasks';
 import InlineMarkdown from '../../components/InlineMarkdown';
+import { pickDate } from '../../components/pickDate';
 import { hasLabel, labelKey } from '../../notes';
 import { flatten, HIDDEN, setLabelList, useLabelList, useLabelTree } from '../../labels';
 import Page from '../../components/Page';
+import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
 
@@ -65,26 +69,8 @@ const GROUPS = [
   ['none', msg('No date')],
 ];
 
-// A native date picker (Android shows its Material calendar) opened from a button.
-function pickDate(initial, onPick) {
-  const input = document.createElement('input');
-  input.type = 'date';
-  input.value = initial || '';
-  input.style.cssText = 'position:fixed;left:50%;top:50%;opacity:0;width:1px;height:1px;';
-  document.body.appendChild(input);
-  const done = () => setTimeout(() => input.remove(), 0);
-  input.addEventListener('change', () => {
-    onPick(input.value || null);
-    done();
-  });
-  input.addEventListener('blur', done);
-  input.focus();
-  try {
-    input.showPicker();
-  } catch {
-    input.click();
-  }
-}
+// A task keeps its row when it is ticked, renamed or gets another date.
+const rowKey = (task) => `${task.note.id}:${task.line}`;
 
 // Memoised: handlers are stable (see `handlers` in Tasks), so ticking one task re-renders one row.
 const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested, index }) {
@@ -97,6 +83,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
   return (
     <Box
       data-task-row=""
+      data-flip={rowKey(task)}
       data-masonry-index={index}
       sx={{
         display: 'flex',
@@ -115,7 +102,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         checked={done}
         disabled={readOnly}
         onChange={(e) => onToggle(task, e.target.checked)}
-        slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: task.text }) } }}
+        slotProps={{ input: { 'aria-label': t(done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: inlinePlain(task.text) }) } }}
         sx={{ mt: '1px', color: 'text.secondary', '&.Mui-checked': { color: 'accent.main' } }}
       />
       <ButtonBase onClick={(e) => onOpen(task, e.currentTarget.closest('[data-task-row]'))} sx={{ flex: 1, minWidth: 0, display: 'block', textAlign: 'left', borderRadius: '8px', py: 1, px: 0.5 }}>
@@ -158,15 +145,15 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
         </Stack>
       </ButtonBase>
       {!readOnly && (
-        <IconButton aria-label={t('More for {name}', { name: task.text })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
+        <IconButton aria-label={t('More for {name}', { name: inlinePlain(task.text) })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
           <MoreVert />
         </IconButton>
       )}
       <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
         <MenuItem
           onClick={() => {
-            setMenu(null);
-            pickDate(task.due, (d) => onDue(task, d));
+            flushSync(() => setMenu(null)); // (closing gives the focus back to the button, which would end the picking)
+            pickDate(task.due, (d) => onDue(task, d), menu);
           }}
         >
           <ListItemIcon>
@@ -225,6 +212,8 @@ export default function Tasks() {
   // Ticked items stay in place for a moment (struck through) before moving to Completed.
   const [leaving, setLeaving] = useState({});
   const inputRef = useRef(null);
+  const rows = useRef(null);
+  const rowFocus = useRowFocus(rows);
   const [renaming, setRenaming] = useState(null); // { task, value }
   const [filterEl, setFilterEl] = useState(null);
   const hidden = useLabelList(HIDDEN);
@@ -305,7 +294,7 @@ export default function Tasks() {
   }
 
   const header = (label, count, color) => (
-    <Typography variant="subtitle2" sx={{ px: 1.5, pt: 2.5, pb: 0.5, fontWeight: 600, color: color || 'text.secondary', display: 'flex', gap: 1 }}>
+    <Typography variant="subtitle2" data-flip={label} sx={{ px: 1.5, pt: 2.5, pb: 0.5, fontWeight: 600, color: color || 'text.secondary', display: 'flex', gap: 1 }}>
       {label}
       <Box component="span" sx={{ color: 'text.disabled', fontWeight: 500 }}>
         {num(count)}
@@ -338,7 +327,8 @@ export default function Tasks() {
           </MenuItem>
         ))}
       </Menu>
-      <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
+      <Box ref={rows} {...rowFocus} sx={{ px: { xs: 1, sm: 2 }, pt: 1, pb: 12, maxWidth: 760, mx: 'auto' }}>
+        <Flip box={rows} on={visible.map((g) => g.items.map(rowKey).join()).join('|')} />
         <Paper
           elevation={0}
           component="form"

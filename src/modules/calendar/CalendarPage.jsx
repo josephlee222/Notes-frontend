@@ -13,7 +13,8 @@ import { useNotes } from '../../hooks';
 import { isLocked } from '../../lockedText';
 import { editedAt } from '../../noteFields';
 import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
-import { collectTasks, plainText, setDone } from '../../tasks';
+import { inlinePlain } from '../../preview';
+import { collectTasks, setDone } from '../../tasks';
 import { useModule } from '../useModules';
 import InlineMarkdown from '../../components/InlineMarkdown';
 import { useShell } from '../../components/shell';
@@ -141,10 +142,10 @@ export default function Calendar() {
           checked={task.done}
           disabled={task.note.permission === 'view'}
           onChange={(e) => tick(task, e.target.checked)}
-          slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: task.text }) } }}
+          slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: inlinePlain(task.text) }) } }}
           sx={{ mt: 0.25, '&.Mui-checked': { color: 'accent.main' } }}
         />
-        <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0 }}>
+        <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
           <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
             <InlineMarkdown>{task.text}</InlineMarkdown>
           </Typography>
@@ -328,7 +329,7 @@ export default function Calendar() {
                         <Box sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
                       <Typography component="span" noWrap sx={{ fontSize: 12, lineHeight: 1.5, opacity: inMonth || isSel ? 1 : 0.6 }}>
-                        {task ? plainText(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
+                        {task ? inlinePlain(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
                       </Typography>
                     </Stack>
                   ))}

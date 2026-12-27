@@ -24,6 +24,7 @@ import Picture from './Picture';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
+import { DueChip } from './DueChip';
 import { cardParts, snippet } from './noteCardParts';
 import { useModule } from '../modules/useModules';
 import ErrorBoundary from './ErrorBoundary';
@@ -191,7 +192,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
         ref.current?.setPointerCapture(e.pointerId);
       } else return;
     }
-    setDx(mx);
+    setDx(archiveView ? Math.min(0, mx) : mx); // notes in the Archive aren't pinned
   };
   const onPointerUp = () => {
     clearTimeout(pressTimer.current);
@@ -246,7 +247,6 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             justifyContent: pinSide ? 'flex-start' : 'flex-end',
             px: 2.5,
             bgcolor: pinSide ? 'primary.main' : 'grey.700',
-            ...(archiveView && pinSide ? { opacity: 0 } : {}),
             color: pinSide ? 'primary.contrastText' : '#fff',
             opacity: 'calc(0.35 + var(--swipe, 0) * 0.65)',
           }}
@@ -350,8 +350,11 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                     >
                       {l.checked ? <CheckBox sx={{ fontSize: 18 }} /> : <CheckBoxOutlineBlank sx={{ fontSize: 18 }} />}
                     </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { textDecoration: 'line-through', opacity: 0.7 } : {}) }}>
-                      <Highlight text={l.text} q={q} />
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, ...(l.checked ? { opacity: 0.7 } : {}) }}>
+                      <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
+                        <Highlight text={l.text} q={q} />
+                      </span>{' '}
+                      {l.due && <DueChip date={l.due} done={l.checked} />}
                     </Box>
                   </Box>
                 ) : l.type === 'heading' ? (

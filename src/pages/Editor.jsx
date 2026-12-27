@@ -24,6 +24,9 @@ import FormatItalic from '@mui/icons-material/FormatItalic';
 import Title from '@mui/icons-material/Title';
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted';
 import FormatListNumbered from '@mui/icons-material/FormatListNumbered';
+import FormatIndentDecrease from '@mui/icons-material/FormatIndentDecrease';
+import FormatIndentIncrease from '@mui/icons-material/FormatIndentIncrease';
+import StrikethroughS from '@mui/icons-material/StrikethroughS';
 import CheckBoxOutlined from '@mui/icons-material/CheckBoxOutlined';
 import Code from '@mui/icons-material/Code';
 import FormatQuote from '@mui/icons-material/FormatQuote';
@@ -58,55 +61,58 @@ import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOu
 import MicNoneOutlined from '@mui/icons-material/MicNoneOutlined';
 import BrushOutlined from '@mui/icons-material/BrushOutlined';
 import { createNote, NOTE_COLORS, noteColor } from '../notes';
-import { ColorDialog, DrawingDialog, VoiceDialog } from '../components/MediaDialogs';
+import { ColorDialog } from '../components/MediaDialogs';
 import { dateTime } from '../format';
 import { commas, listOf, num, sentences, t, tn } from '../i18n';
 import { isComposing, isEnter, isEscape } from '../keys';
+import { MOD } from '../shortcuts';
 import LockGate, { GATE_TITLE } from '../components/LockGate';
 import { SetPinDialog } from '../components/LockSettings';
 import { getDek, hasOldPin, hasPin, lockKind } from '../lock';
 import { lockNote, unlockNote } from '../lockedNotes';
 import { isLocked } from '../lockedText';
 import { useAuth } from '../AuthContext';
-import { moduleManifest, moduleOn } from '../modules/state';
+import { moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
 import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { allowedUploads, useContentModules } from '../modules/content';
+import { useContentModules } from '../modules/content';
 import { useNotes, useOnline, useUnreachable } from '../hooks';
 import { useContained, usePane } from '../components/pane';
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined';
 import Link from '@mui/icons-material/Link';
+import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import TableEditor from '../components/TableEditor';
 import { findTableAt, insertTable, replaceTable } from '../components/markdownTables';
 import { Api } from '../api';
-import { useShell } from '../components/shell';
+import { loadMakeFile, useShell } from '../components/shell';
 import { sync } from '../sync';
 import { initials } from '../people';
 import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
 import GrowTextarea from '../components/GrowTextarea';
 import { GROW_SX } from '../components/growSx';
-import ChecklistEditor from '../components/ChecklistEditor';
 import { isChecklist, itemForLine } from '../components/checklist';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
 import UploadProgress from '../uploads/UploadProgress';
-import { addUploads, registerInserter } from '../uploads/queue';
-import { canShrinkType } from '../uploads/shrinkCore';
-import { MAX_UPLOAD_MB } from '../config';
 import AttachFileRounded from '@mui/icons-material/AttachFileRounded';
 import InsertSheet from '../components/InsertSheet';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from '../components/LabelsSection';
 import Page from '../components/Page';
 import { useNoteDoc } from './note/useNoteDoc';
+import { useNoteFiles } from './note/useNoteFiles';
 import { useShowText } from './note/useShowText';
+import { useRichState } from './note/useRichState';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
+import { keepKeys } from './note/keepKeys';
+import { endSpacesLeftOut, withEndSpaces } from './note/endSpaces';
+import { useSourceEdit } from './note/sourceEdit';
+import { takesFiles } from '../editor/clipboard/takesFiles';
 import { useLatest, useWindowListener } from '../useLatest';
 import LinkDialog from '../components/LinkDialog';
-import { italicMark } from '../editor/markdown/italic';
 import TextFieldsRounded from '@mui/icons-material/TextFieldsRounded';
 import DataObjectRounded from '@mui/icons-material/DataObjectRounded';
 import { lazyDialog } from '../lazyDialog';
@@ -120,10 +126,14 @@ const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
 
 // The rich text editor (TipTap) is its own chunk, fetched when a note opens in it; with the editor
-// chosen in Settings it starts loading as soon as this page does.
-const loadRich = () => import('../editor/WysiwygEditor');
-const WysiwygEditor = lazyPart(loadRich);
-if (getPref('editor') === 'rich') loadRich().catch(() => {});
+// chosen in Settings it starts loading as soon as this page does. (Once it is there it is drawn at once: a checklist can go
+// over to it while someone is typing.)
+const WysiwygEditor = lazyPart(() => import('../editor/WysiwygEditor'));
+if (getPref('editor') === 'rich') WysiwygEditor.preload().catch(() => {});
+// So is the checklist editor. It is fetched at once: pressing Checklist while writing draws it within that tap, which is what
+// keeps a phone's keyboard open.
+const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
+ChecklistEditor.preload().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
@@ -144,23 +154,6 @@ const lowerContent = (n) => {
   return c;
 };
 
-// Which formats are on at the rich editor's caret, as one string so the page re-renders only when it changes.
-const ACTIVE = ['bold', 'italic', 'heading', 'bulletList', 'taskList', 'orderedList', 'blockquote', 'code', 'link', 'table'];
-function useRichActive(editor) {
-  const [v, setV] = useState('');
-  useEffect(() => {
-    if (!editor) return undefined;
-    const f = () => setV(ACTIVE.filter((n) => editor.isActive(n)).join(' '));
-    editor.on('transaction', f);
-    queueMicrotask(f);
-    return () => {
-      editor.off('transaction', f);
-      setV('');
-    };
-  }, [editor]);
-  return v;
-}
-
 // What locking a shared note takes away: { names, count, link }, as toggleLock finds them.
 function lockEnds({ names, count, link }) {
   if (names.length) {
@@ -177,7 +170,7 @@ export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  const { toast } = useShell();
+  const { toast, makeFile } = useShell();
   const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
@@ -218,42 +211,49 @@ export default function Editor() {
   const richOn = useLatest(rich);
   // The rich editor once it's loaded and showing this note, else null.
   const richEd = useCallback(() => (richOn.current && richRef.current?.editor ? richRef.current : null), [richOn]);
-  const richActive = useRichActive(rich ? richEditor : null);
-  const isOn = (name) => rich && richActive.split(' ').includes(name);
+  const richState = useRichState(rich ? richEditor : null, richEd);
+  const isOn = (name) => rich && richState.has(name);
   // The caret is in a table: its cells hold lines of text, so lists, headings and the like are off there.
   const inTable = isOn('table');
   // What the rich editor couldn't write as it shows (its onTrouble), told above the text.
   const [trouble, setTrouble] = useState(null);
+  // A checklist stays in the text editor: it was asked for there, or it became one, by whoever's hand, while the caret is in
+  // the text. Going over to the checklist then would take the text from under the caret; it opens as one the next time.
+  const [textMode, setTextMode] = useState(false);
   // Switching between rich text and the Markdown source keeps the caret at the same place in the text. So does going on
   // in a copy (onCopy).
   const carry = useRef(loc.state?.caret || null);
-  const switchSource = () => {
+  const typedAhead = useRef(null); // see keepKeys
+  // Someone else put a line or a picture in the checklist being written in: the text goes on where the caret was.
+  const onListGone = useCallback(
+    (sel) => {
+      const c = latest.current.content;
+      // (The rich editor leaves a space at the end of a line out as it reads it.)
+      const space = richOn.current && c[sel[0] - 1] === ' ' && /^(\n|$)/.test(c.slice(sel[0]));
+      carry.current = sel;
+      typedAhead.current = keepKeys(space ? ' ' : '');
+      setTextMode(true);
+    },
+    [latest, richOn, setTextMode],
+  );
+  // The caret in the rich editor as another one takes over, along with the space typed just before it (see endSpaces.js).
+  const leaveRich = () => {
     const rd = richEd();
+    const sel = rd.selection();
+    const [text, at] = (sel && withEndSpaces(latest.current.content, sel[0], rd.textBefore())) || [];
+    if (!at) return sel;
+    change({ content: text });
+    return [at, at];
+  };
+  const switchSource = () => {
     const el = textRef.current;
-    carry.current = rd ? rd.selection() : el ? [el.selectionStart, el.selectionEnd] : selRef.current;
+    const inField = el && (el === document.activeElement || !selRef.current);
+    carry.current = richEd() ? leaveRich() : inField ? [el.selectionStart, el.selectionEnd] : selRef.current;
     doc.catchUp();
     setSuggest(null);
     setTrouble(null);
     setFlipped((f) => !f);
   };
-  useEffect(() => {
-    const sel = carry.current;
-    if (!sel) return;
-    if (rich) {
-      if (!richEditor) return;
-      carry.current = null;
-      richRef.current?.select(sel[0], sel[1]);
-      return;
-    }
-    carry.current = null;
-    requestAnimationFrame(() => {
-      const el = textRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(sel[0], sel[1]);
-      keep(selRef, sel);
-    });
-  }, [rich, richEditor]);
   const [linkEdit, setLinkEdit] = useState(null);
   const openLink = () => {
     const rd = richEd();
@@ -271,7 +271,7 @@ export default function Editor() {
   const [menuModules, setMenuModules] = useState([]);
   const [modulePanel, setModulePanel] = useState(besideNote.panel);
   const [moduleAction, setModuleAction] = useState(null);
-  const [dialog, setDialog] = useState(loc.state?.openDialog || (besideNote.panel && 'module') || null);
+  const [dialog, setDialog] = useState((besideNote.panel && 'module') || null);
   const theme = useTheme();
   const { user } = useAuth();
   const graphOn = moduleOn(user, 'graph');
@@ -286,7 +286,6 @@ export default function Editor() {
   const textRef = useRef(null);
   const titleRef = useRef(null);
   const listRef = useRef(null);
-  useShowText(showRef, { titleRef, textRef, listRef, richEd });
   const selRef = useRef(null);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
@@ -332,10 +331,46 @@ export default function Editor() {
   const [suggest, setSuggest] = useState(null); // { query, start } while typing [[...
   const [tableEdit, setTableEdit] = useState(null);
   const [insertOpen, setInsertOpen] = useState(false);
-  const [textMode, setTextMode] = useState(false);
-  // Focus the checklist when it appears because of the Checklist button (not when a note opens).
+  // Focus the checklist when it appears because of the Checklist button (not when a note opens): true, or where in the
+  // text ({ start, end }).
   const [clFocus, setClFocus] = useState(false);
 
+  // Undo and redo: each of the three editors keeps its own steps, says when there are some, and starts from none.
+  const [history, setHistory] = useState({});
+  const onHistory = useCallback((now) => setHistory((h) => ({ of: h.of, ...now })), []);
+
+  // Editing in the Markdown field: inserts, line marks, its keys, undo.
+  const source = useSourceEdit({ fieldRef: textRef, latest, change, liveRef, selRef, onHistory });
+  useShowText(showRef, { titleRef, textRef, listRef, selRef, richEd, source, onListGone });
+  useEffect(() => {
+    const sel = carry.current;
+    if (!sel) return;
+    const goOn = (put) => {
+      const typed = typedAhead.current?.();
+      typedAhead.current = null;
+      if (typed) put(typed);
+    };
+    if (rich) {
+      if (!richEditor) return;
+      carry.current = null;
+      const r = richRef.current;
+      r?.select(sel[0], sel[1]);
+      const space = !typedAhead.current && sel[0] === sel[1] && r && endSpacesLeftOut(latest.current.content, sel[0], r.textBefore());
+      if (space) r.putSpaces(space);
+      goOn((typed) => r?.insertText(typed));
+      return;
+    }
+    carry.current = null;
+    requestAnimationFrame(() => {
+      const el = textRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(sel[0], sel[1]);
+      keep(selRef, sel);
+      goOn(source.insert);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only where the text is shown somewhere else
+  }, [rich, richEditor, textMode]);
   const insert = (before, after = '', placeholder = '') => {
     const r = richEd();
     if (r) {
@@ -344,30 +379,22 @@ export default function Editor() {
       else r.insertMarkdown(before + placeholder + after);
       return;
     }
-    const content = latest.current.content;
-    const el = textRef.current;
-    // Use the caret if the editor has focus, else the last caret position, else the end.
-    const sel = el && document.activeElement === el ? [el.selectionStart, el.selectionEnd] : selRef.current || [content.length, content.length];
-    const start = Math.min(sel[0], content.length);
-    const end = Math.min(sel[1], content.length);
-    const picked = content.slice(start, end) || placeholder;
-    const next = content.slice(0, start) + before + picked + after + content.slice(end);
-    keep(selRef, [start + before.length + picked.length + after.length, start + before.length + picked.length + after.length]);
-    change({ content: next });
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start + before.length, start + before.length + picked.length);
-    });
-  };
-
-  const insertItalic = () => {
-    const mark = italicMark(latest.current.content + t('italic'));
-    insert(mark, mark, t('italic'));
+    source.insert(before, after, placeholder);
   };
 
   // A fenced block on lines of its own.
   const insertBlock = (language, text) => insert(`\n\n\`\`\`${language}\n${text}\n\`\`\`\n`);
+
+  // From the title: the caret goes to the start of the text.
+  const startWriting = () => {
+    const el = textRef.current;
+    if (richEd()) richEd().focusStart();
+    else if (!el) listRef.current?.focus();
+    else {
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(0, 0);
+    }
+  };
 
   const linePrefix = (prefix) => {
     const r = richEd();
@@ -376,43 +403,21 @@ export default function Editor() {
       if (cmd) r.command(cmd, arg);
       return;
     }
-    const content = latest.current.content;
-    const el = textRef.current;
-    const start = el ? el.selectionStart : content.length;
-    const lineStart = content.lastIndexOf('\n', start - 1) + 1;
-    const next = content.slice(0, lineStart) + prefix + content.slice(lineStart);
-    change({ content: next });
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start + prefix.length, start + prefix.length);
-    });
+    source.lines(prefix);
   };
 
-  // Files go to the upload manager, which shrinks big photos, uploads two at a time and keeps going if
-  // the note is closed. Finished files come back through the inserter registered below.
-  const uploadFiles = (files) => {
-    let list = [...files];
-    if (!list.length) return;
-    if (!navigator.onLine) {
-      toast(t('Adding files needs an internet connection'));
-      return;
-    }
-    const { ok: allowed, off } = allowedUploads(list, contentOn);
-    if (off.length) {
-      const names = listOf(off.map((m) => t(moduleManifest(m)?.name || m)));
-      toast(tn(off.length, '{names} is turned off in Settings › Features', '{names} are turned off in Settings › Features', { names }));
-    }
-    list = allowed;
-    const big = list.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
-    const max = num(MAX_UPLOAD_MB);
-    if (big.length === 1) toast(t('{name} is too big. Files can be up to {max} MB.', { name: big[0].name, max }));
-    else if (big.length) toast(tn(big.length, '{n} file is too big. Files can be up to {max} MB.', '{n} files are too big. Files can be up to {max} MB.', { max }));
-    const ok = list.filter((f) => !big.includes(f));
-    if (ok.length) addUploads(id, ok, { notify: toast });
-  };
-  const insertRef = useLatest(insert);
-  useEffect(() => registerInserter(id, (md) => insertRef.current(md)), [id, insertRef]);
+  const { add: uploadFiles, takeOut } = useNoteFiles({
+    id,
+    doc,
+    ready: loaded && !missing && !readOnly && (!note.locked || (unlocked && decrypted)),
+    insert,
+    richEd,
+    textRef,
+    listRef,
+    selRef,
+    contentOn,
+    toast,
+  });
 
   // Opened from an AI app: say so once, point at History (every AI edit saves a version), then tidy the
   // address so a reload or a shared link doesn't say it again.
@@ -432,7 +437,7 @@ export default function Editor() {
   // A note's live editing follows its owner's Live editing switch: the server refuses it on notes whose owner
   // turned it off, and the session then ends and edits merge through ordinary sync.
   const liveOk = shared && !!note && !note.locked && !note.encrypted && !note.deleted && (!isOwner || moduleOn(user, 'live'));
-  const { editors, titleCursors, contentCursors, down } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, listRef, richEd }, userId: user?.id });
+  const { editors, titleCursors, contentCursors, down, steps } = useLiveSession({ id, enabled: liveOk, doc, fields: { titleRef, textRef, listRef, richEd }, userId: user?.id });
   const unreachable = useUnreachable() || down;
 
   const toggleArchive = async () => {
@@ -482,6 +487,7 @@ export default function Editor() {
   };
 
   const applyTemplate = async (t) => {
+    setTextMode(false);
     put({ title: t.title || '', content: t.content || '' });
     await flush();
     const n = await updateNote(id, { tags: t.tags || note.tags || [], color: t.color || note.color || null });
@@ -493,11 +499,6 @@ export default function Editor() {
     await flush();
     await createNote({ is_template: true, title: title, content: latest.current.content, tags: note.tags || [], color: note.color || null });
     toast(t('Saved as template'));
-  };
-
-  const addMedia = async (file) => {
-    setDialog(null);
-    await uploadFiles([file]);
   };
 
   const saveMeta = async (patch) => {
@@ -579,17 +580,11 @@ export default function Editor() {
       setSuggest(null);
       return;
     }
-    const el = textRef.current;
     const c = latest.current.content;
-    const caret = el ? el.selectionStart : c.length;
-    const next = c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, '');
-    change({ content: next });
-    setSuggest(null);
+    const caret = textRef.current?.selectionStart ?? c.length;
     const pos = suggest.start + t.length + 2;
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(pos, pos);
-    });
+    source.setText(c.slice(0, suggest.start) + t + ']]' + c.slice(caret).replace(/^\]\]/, ''), [pos, pos]);
+    setSuggest(null);
   };
   const suggestions = suggest
     ? (others || [])
@@ -612,7 +607,7 @@ export default function Editor() {
   };
   // What the rich editor's cards need. Kept the same between keystrokes, so pictures and players don't
   // re-render as you type.
-  const wikiCb = useLatest({ openWiki, findByTitle });
+  const wikiCb = useLatest({ openWiki, findByTitle, takeOut });
   const imageSizes = note?.image_sizes || null;
   const richContext = useMemo(
     () => ({
@@ -623,6 +618,7 @@ export default function Editor() {
       others,
       // Not when it has just been locked elsewhere, or its text went to a copy: nothing would store it.
       takesText: () => latest.current.loaded && !latest.current.deleted,
+      takeOut: (...args) => wikiCb.current.takeOut(...args),
     }),
     [imageSizes, readOnly, others, wikiCb, latest],
   );
@@ -646,15 +642,7 @@ export default function Editor() {
     flushSync(() => setTableEdit(null));
     return richEd();
   };
-  const placeInField = ({ content, at }) => {
-    change({ content });
-    requestAnimationFrame(() => {
-      const el = textRef.current;
-      el?.focus();
-      el?.setSelectionRange(at, at);
-      keep(selRef, [at, at]);
-    });
-  };
+  const placeInField = ({ content, at }) => source.setText(content, [at, at]);
   const saveTable = (md) => {
     const { table, caret } = tableEdit;
     const rd = closeTableEditor();
@@ -678,12 +666,41 @@ export default function Editor() {
         const ed = richEd();
         if (latest.current.content !== after) insert(`\n\n${table.source}\n`); // typed on since: only the table comes back
         else if (ed) ed.command('undo');
-        else change({ content: before });
+        else source.setText(before);
       },
     });
   };
 
   const checklistNow = !textMode && isChecklist(content);
+  // From the text to the checklist, in one step and with the caret where it was.
+  const openChecklist = (sel) => {
+    flushSync(() => {
+      setClFocus(sel ? { start: sel[0], end: sel[1] } : true);
+      setTextMode(false);
+      doc.catchUp();
+    });
+  };
+  // And back.
+  const leaveChecklist = () => {
+    const sel = listRef.current?.selection();
+    if (sel) carry.current = [sel.start, sel.end];
+    else if (document.activeElement !== document.body) carry.current = [0, 0]; // pressed with the keyboard, which goes on in the text
+    doc.catchUp();
+    setTextMode(true);
+  };
+  const editorNow = checklistNow ? 'checklist' : rich ? 'rich' : 'source';
+  if (history.of !== editorNow) setHistory({ of: editorNow });
+  // While others type too, the live session's steps count: the editors' own can take what others typed along.
+  const takeBack = (step) => {
+    if (liveRef.current?.undo(step === 'redo')) return;
+    const ed = checklistNow ? listRef.current : richEd() || source;
+    ed?.[step]();
+  };
+  // The keys for that in the title and the rich text (the other editors see to their own). True when it was dealt with.
+  const liveUndoKey = (e) => {
+    const k = e.key.toLowerCase();
+    return (e.ctrlKey || e.metaKey) && !e.altKey && (k === 'z' || k === 'y') && !isComposing(e) && !!liveRef.current?.undo(e.shiftKey || k === 'y');
+  };
   // Editor keyboard shortcuts
   useWindowListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -697,22 +714,25 @@ export default function Editor() {
       }
       e.preventDefault();
       flush().then(closeNote);
-    } else if (mod && k === 's') {
+    } else if (mod && !e.shiftKey && k === 's') {
       e.preventDefault();
       flush().then(() => {
         if (latest.current.saved) toast(t('Saved'));
         sync();
       });
-    } else if (mod && k === 'e' && !readOnly) {
+    } else if (mod && !e.shiftKey && k === 'e' && !readOnly) {
       e.preventDefault();
       // Switches between rich text and the Markdown source.
       if (!tooBig && !checklistNow) switchSource();
-    } else if (mod && (k === 'z' || k === 'y') && [titleRef.current, textRef.current].includes(e.target) && liveRef.current?.undo(e.shiftKey || k === 'y')) {
-      e.preventDefault(); // while others type too: only what was typed here
+    } else if (e.target === titleRef.current && liveUndoKey(e)) {
+      e.preventDefault();
     } else if (mod && !e.shiftKey && (k === 'b' || k === 'i') && document.activeElement === textRef.current) {
       e.preventDefault();
       if (k === 'b') insert('**', '**', t('bold'));
-      else insertItalic();
+      else source.italic();
+    } else if (e.ctrlKey && k === '`' && document.activeElement === textRef.current) {
+      e.preventDefault();
+      insert('`', '`', t('code'));
     } else if (mod && e.shiftKey && k === 'k' && richEd()?.hasFocus()) {
       e.preventDefault();
       richEd().insertText('[[');
@@ -837,6 +857,8 @@ export default function Editor() {
   // Comments are for notes other people can see.
   const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || note.comment_count > 0);
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
+  // The windows for recordings and drawings are fetched while the insert sheet is open, so they come up at once.
+  if (insertOpen && contentOn.media) loadMakeFile().catch(() => {});
   const openComments = () => {
     // Text selected in the editor becomes the comment's quote.
     const el = textRef.current;
@@ -851,11 +873,20 @@ export default function Editor() {
   const checklistMode = !textMode && isChecklist(content);
   if (clFocus && !checklistMode) setClFocus(false);
 
+  // The toolbar (see EditorFooter), in the order that a wide bar shows it; a phone's has the ones that aren't `wide`.
+  const divider = (id, wide) => ({ id, divider: true, wide });
+  const setHeading = (level) => (rich ? richEd()?.command('heading', level) : source.heading(level));
+  const inList = ['bulletList', 'taskList', 'orderedList'].some(isOn);
+  const strike = () => (rich ? richEd()?.command('strike') : insert('~~', '~~', t('text')));
+  const code = () => (rich ? richEd()?.command('code') : insert('`', '`', t('code')));
   const tools = [
-    { id: 'bold', label: t('Bold'), icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
-    { id: 'italic', label: t('Italic'), icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : insertItalic()), on: isOn('italic') },
-    { id: 'heading', label: t('Heading'), icon: <Title />, run: () => linePrefix('## '), on: isOn('heading'), disabled: inTable },
+    divider('text'),
+    { id: 'bold', label: t('Bold'), keys: `${MOD}+B`, icon: <FormatBold />, run: () => (rich ? richEd()?.command('bold') : insert('**', '**', t('bold'))), on: isOn('bold') },
+    { id: 'italic', label: t('Italic'), keys: `${MOD}+I`, icon: <FormatItalic />, run: () => (rich ? richEd()?.command('italic') : source.italic()), on: isOn('italic') },
+    { id: 'strike', wide: true, label: t('Strikethrough'), keys: rich && `${MOD}+Shift+S`, icon: <StrikethroughS />, run: strike, on: isOn('strike') },
+    divider('lists'),
     { id: 'bullets', label: t('Bulleted list'), icon: <FormatListBulleted />, run: () => linePrefix('- '), on: isOn('bulletList'), disabled: inTable },
+    { id: 'numbers', wide: true, label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList'), disabled: inTable },
     {
       id: 'checklist',
       label: t('Checklist'),
@@ -863,28 +894,45 @@ export default function Editor() {
       disabled: inTable,
       icon: <CheckBoxOutlined />,
       run: () => {
-        if (!latest.current.content.trim()) {
-          setClFocus(true);
-          setTextMode(false);
-          change({ content: '- [ ] ' });
-        } else if (textMode && isChecklist(latest.current.content)) {
-          setClFocus(true);
-          setTextMode(false);
-        } else linePrefix('- [ ] ');
+        const el = textRef.current;
+        const left = el && latest.current.content.length - el.selectionEnd; // from the caret to the end, which stays as it is
+        if (!latest.current.content.trim()) change({ content: '- [ ] ' });
+        else if (!textMode || !isChecklist(latest.current.content)) linePrefix('- [ ] ');
+        const now = latest.current.content;
+        if (isChecklist(now)) openChecklist(richEd() ? leaveRich() : (el && [now.length - left, now.length - left]));
       },
     },
-    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
-    ...(wideBar
+    ...(rich
       ? [
-          { id: 'wide', divider: true },
-          { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), on: isOn('orderedList'), disabled: inTable },
-          { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
-          { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))), on: isOn('code') },
-          { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
-          { id: 'image', label: online ? t('Image') : t('Image (needs internet)'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online },
-          ...(contentOn.attachments ? [{ id: 'file', label: online ? t('Attach file') : t('Attach file (needs internet)'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online }] : []),
+          { id: 'outdent', level: true, label: t('Outdent'), keys: 'Shift+Tab', icon: <FormatIndentDecrease />, run: () => richEd()?.command('outdent'), disabled: !isOn('outdent') },
+          { id: 'indent', level: true, label: t('Indent'), keys: 'Tab', icon: <FormatIndentIncrease />, run: () => richEd()?.command('indent'), disabled: !isOn('indent') },
         ]
       : []),
+    divider('blocks'),
+    {
+      id: 'heading',
+      label: t('Heading'),
+      icon: <Title />,
+      run: () => (rich ? setHeading(2) : linePrefix('## ')),
+      on: isOn('heading'),
+      disabled: inTable,
+      off: () => setHeading(0),
+      choicesLabel: t('Heading size'),
+      // (Nothing tells what the caret's line is in the Markdown field, so none of them shows as on there.)
+      choices: [
+        { id: 'h1', label: t('Large'), sx: { fontSize: 20, fontWeight: 600 }, on: isOn('h1'), run: () => isOn('h1') || setHeading(1) },
+        { id: 'h2', label: t('Medium'), sx: { fontSize: 17, fontWeight: 600 }, on: isOn('h2'), run: () => isOn('h2') || setHeading(2) },
+        { id: 'h3', label: t('Small'), sx: { fontSize: 15, fontWeight: 600 }, on: isOn('h3'), run: () => isOn('h3') || setHeading(3) },
+        { id: 'text', label: t('Normal text'), sx: { fontSize: 15 }, on: rich && !isOn('heading'), run: () => setHeading(0) },
+      ],
+    },
+    { id: 'quote', wide: true, label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
+    { id: 'code', wide: true, label: t('Code'), keys: 'Ctrl+`', icon: <Code />, run: code, on: isOn('code') },
+    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink, on: isOn('link') },
+    divider('media', true),
+    { id: 'table', wide: true, label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor, on: inTable },
+    { id: 'image', wide: true, label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
+    ...(contentOn.attachments ? [{ id: 'file', wide: true, label: t('Attach file'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
   ];
   // When the text can't be drawn (see ErrorBoundary), its Markdown can still be read and changed.
   const asSource = !readOnly && (rich || checklistMode) && (
@@ -907,22 +955,25 @@ export default function Editor() {
     setLockWarning(null);
     setConfirmDelete(false);
   };
-  const hint = online ? null : t('Needs internet');
+  // Until an editor's code arrives (a moment, the first time), the note shows formatted.
+  const waiting = <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>;
   const notInTable = inTable ? { disabled: true, hint: t('Not in tables') } : null;
   const insertItems = [
-    { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click(), disabled: !online, hint },
-    ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click(), disabled: !online, hint }] : []),
+    { id: 'image', label: t('Image'), icon: <AddPhotoAlternateOutlined />, run: () => fileRef.current?.click() },
+    ...(contentOn.attachments ? [{ id: 'file', label: t('File'), icon: <AttachFileRounded />, run: () => attachRef.current?.click() }] : []),
     ...(contentOn.media
       ? [
-          { id: 'drawing', label: t('Drawing'), icon: <BrushOutlined />, run: () => setDialog('draw'), disabled: !online, hint },
-          { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => setDialog('voice'), disabled: !online, hint },
+          { id: 'drawing', label: t('Drawing'), icon: <BrushOutlined />, run: () => makeFile(id, 'drawing') },
+          { id: 'voice', label: t('Voice note'), icon: <MicNoneOutlined />, run: () => makeFile(id, 'voice') },
         ]
       : []),
     { id: 'table', label: inTable ? t('Edit table') : t('Table'), icon: <TableChartOutlined />, run: openTableEditor },
-    { id: 'note-link', label: t('Link to note'), icon: <Link />, run: () => insert('[[', '', '') },
+    { id: 'link', label: t('Link'), icon: <LinkIcon />, run: openLink },
+    { id: 'note-link', label: t('Link to note'), icon: <StickyNote2Outlined />, run: () => insert('[[', '', '') },
     { id: 'numbers', label: t('Numbered list'), icon: <FormatListNumbered />, run: () => linePrefix('1. '), ...notInTable },
     { id: 'quote', label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), ...notInTable },
-    { id: 'code', label: t('Code'), icon: <Code />, run: () => (rich ? richEd()?.command('code') : insert('`', '`', t('code'))) },
+    { id: 'strike', label: t('Strikethrough'), icon: <StrikethroughS />, run: strike },
+    { id: 'code', label: t('Code'), icon: <Code />, run: code },
     ...(rich ? [{ id: 'code-block', label: t('Code block'), icon: <DataObjectRounded />, run: () => richEd()?.command('codeBlock'), ...notInTable }] : []),
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
@@ -1036,9 +1087,13 @@ export default function Editor() {
               barTint={barTint}
               noteId={id}
               tools={tools}
+              wide={wideBar}
               rich={rich}
+              inList={inList}
               checklistMode={checklistMode}
-              onTextMode={() => setTextMode(true)}
+              onTextMode={leaveChecklist}
+              history={steps || history}
+              onHistory={takeBack}
               onInsert={() => setInsertOpen(true)}
               suggest={suggest}
               suggestions={suggestions}
@@ -1163,7 +1218,12 @@ export default function Editor() {
                 : t("Your latest changes in this note aren't saved. Copy them somewhere safe, then reload the page.")}
             </Alert>
           )}
-            <Stack spacing={1} key={rich ? 'rich' : 'markdown'} className={enter('anim-fade-in')}>
+            <Stack
+              spacing={1}
+              key={rich ? 'rich' : 'markdown'}
+              className={enter('anim-fade-in')}
+              onFocus={(e) => !textMode && !checklistMode && e.target !== titleRef.current && setTextMode(true)}
+            >
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
                 <CursorLayer key={`${c.client}:t:${c.head}:${c.anchor}`} value={title} cursor={c} pt="0px" textSx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' }} />
@@ -1178,7 +1238,7 @@ export default function Editor() {
                 onKeyDown={(e) => {
                   if (isEnter(e)) {
                     e.preventDefault(); // titles are one line: Enter moves on to the note
-                    (richEd() || textRef.current || document.querySelector('[data-checklist] textarea'))?.focus();
+                    startWriting();
                   }
                 }}
                 sx={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3, p: 0, overflowWrap: 'anywhere', '& textarea': GROW_SX }}
@@ -1190,18 +1250,35 @@ export default function Editor() {
               {templatesOn && !title && !content && !readOnly && !note.is_template && <TemplateStarter onPick={applyTemplate} />}
               <ErrorBoundary resetKey={`${rich}|${checklistMode}`} fallback={(failed) => <Trouble {...failed}>{asSource}</Trouble>}>
               {checklistMode ? (
-                <ChecklistEditor ref={listRef} content={content} onChange={(c) => change({ content: c })} readOnly={readOnly} autoFocus={clFocus} focusItem={focusItem} cursors={contentCursors} onCursor={(sel) => liveRef.current?.setCursor(sel && { field: 'content', ...sel })} />
+                <Suspense fallback={waiting}>
+                  <ChecklistEditor
+                    ref={listRef}
+                    content={content}
+                    onChange={(c) => change({ content: c }, true)}
+                    readOnly={readOnly}
+                    autoFocus={clFocus || !!loc.state?.isNew}
+                    focusItem={focusItem}
+                    cursors={contentCursors}
+                    onCursor={(sel) => liveRef.current?.setCursor({ field: 'content', ...sel })}
+                    live={liveRef}
+                    onLeave={() => {
+                      carry.current = [0, 0];
+                      change({ content: '' });
+                      setTextMode(true);
+                    }}
+                    onNote={openWiki}
+                    onHistory={onHistory}
+                    textNow={() => latest.current.content}
+                    paper={tint || theme.palette.background.paper}
+                  />
+                </Suspense>
               ) : rich ? (
-                <Suspense
-                  fallback={
-                    // Until the editor's code arrives (a moment, the first time), the note shows formatted.
-                    <Box sx={{ minHeight: '40vh', pt: '1px' }}>{content ? <Markdown imageSizes={imageSizes} moduleBlocks={false}>{content}</Markdown> : null}</Box>
-                  }
-                >
+                <Suspense fallback={waiting}>
                   <WysiwygEditor
                     ref={richRef}
                     value={content}
                     onChange={(md) => {
+                      if (!textMode) setTextMode(true);
                       if (md.length > RICH_MAX) carry.current = richEd()?.selection(); // the Markdown field takes over
                       change({ content: md }, true);
                     }}
@@ -1212,10 +1289,11 @@ export default function Editor() {
                     cursors={contentCursors}
                     flash={flash}
                     onFiles={uploadFiles}
-                    onKeyDown={onSuggestKey}
+                    onKeyDown={(e) => onSuggestKey(e) || liveUndoKey(e)}
                     onCaret={updateSuggestRich}
                     onReady={setRichEditor}
                     onTrouble={setTrouble}
+                    onHistory={onHistory}
                   />
                 </Suspense>
               ) : (
@@ -1225,21 +1303,23 @@ export default function Editor() {
                 placeholder={t('Write in Markdown…')}
                 value={content}
                 onChange={(e) => {
+                  if (!textMode) setTextMode(true);
+                  source.typed(e);
                   change({ content: e.target.value });
                   updateSuggest(e.target.value, e.target.selectionStart);
                 }}
-                onKeyDown={onSuggestKey}
+                onKeyDown={(e) => onSuggestKey(e) || source.onKeyDown(e)}
                 onSelect={(e) => {
                   keep(selRef, [e.target.selectionStart, e.target.selectionEnd]);
                 }}
                 onPaste={(e) => {
-                  if (e.clipboardData?.files?.length) {
+                  if (takesFiles(e.clipboardData)) {
                     e.preventDefault();
                     uploadFiles(e.clipboardData.files);
                   }
                 }}
                 onDrop={(e) => {
-                  if (e.dataTransfer?.files?.length) {
+                  if (takesFiles(e.dataTransfer)) {
                     e.preventDefault();
                     uploadFiles(e.dataTransfer.files);
                   }
@@ -1253,7 +1333,7 @@ export default function Editor() {
               )}
               </ErrorBoundary>
             </Stack>
-          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => change({ content: c })} />}
+          {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => source.setText(c)} onRemove={(name, c) => takeOut(name, () => source.setText(c))} />}
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
@@ -1335,7 +1415,7 @@ export default function Editor() {
         note={{ ...note, title, content }}
         onClose={() => setDialog(null)}
         onShareId={setShareId}
-        onPeopleChanged={(d) => setNote((n) => ({ ...n, collaborator_count: Math.max(0, (n.collaborator_count || 0) + d) }))}
+        onPeopleCount={(count) => setNote((n) => (n && n.collaborator_count !== count ? { ...n, collaborator_count: count } : n))}
         onLeft={async () => {
           setDialog(null);
           doc.discard();
@@ -1395,12 +1475,6 @@ export default function Editor() {
       </MountOnOpen>
       <MountOnOpen open={!!tableEdit}>
       <TableEditor open={!!tableEdit} table={tableEdit?.table} onClose={() => setTableEdit(null)} onSave={saveTable} onDelete={deleteTable} />
-      </MountOnOpen>
-      <MountOnOpen open={dialog === 'voice'}>
-      <VoiceDialog open={dialog === 'voice'} onClose={() => setDialog(null)} onSave={addMedia} />
-      </MountOnOpen>
-      <MountOnOpen open={dialog === 'draw'}>
-      <DrawingDialog open={dialog === 'draw'} onClose={() => setDialog(null)} onSave={addMedia} />
       </MountOnOpen>
       <MountOnOpen open={dialog === 'history'}>
       <HistoryDialog open={dialog === 'history'} note={note} onClose={() => setDialog(null)} onRestore={restoreVersion} />

@@ -19,9 +19,10 @@ import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { t } from '../i18n';
 import { initial } from '../people';
+import { useLatest } from '../useLatest';
 
-// The People part of the Share dialog: add someone by username, see who has access, leave.
-export default function PeoplePanel({ open, note, onChanged, onLeft }) {
+// The People part of the Share dialog: add someone by username, see who has access, leave. onCount(n): how many have.
+export default function PeoplePanel({ open, note, onCount, onLeft }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
   const [username, setUsername] = useState('');
@@ -30,11 +31,16 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
   const isOwner = !note?.permission || note.permission === 'owner';
 
   const noteId = note?.id;
+  const count = useLatest(onCount);
   const fetchList = useCallback(() => {
     Api.collaborators(noteId)
-      .then((r) => setList(r.collaborators || []))
+      .then((r) => {
+        const people = r.collaborators || [];
+        setList(people);
+        count.current?.(people.length);
+      })
       .catch((e) => setError(e.status === 0 ? t('Sharing with people needs an internet connection.') : e.message));
-  }, [noteId]);
+  }, [noteId, count]);
   const load = () => {
     setError('');
     fetchList();
@@ -60,7 +66,6 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
       await Api.addCollaborator(note.id, username.trim(), permission);
       setUsername('');
       load();
-      onChanged?.(1);
     } catch (err) {
       setError(err.status === 404 ? t('No user called "{name}"', { name: username.trim() }) : err.message);
     }
@@ -73,7 +78,6 @@ export default function PeoplePanel({ open, note, onChanged, onLeft }) {
         return;
       }
       load();
-      onChanged?.(-1);
     } catch (err) {
       setError(err.message);
     }

@@ -7,6 +7,7 @@
 // module's cleanup runs while the token is still valid (push needs it to unregister), and only then is
 // stored data wiped. The caller drops the token last.
 import * as db from './db';
+import { clearFiles, countFiles } from './uploads/store';
 
 const cleanups = new Map(); // name -> async () => void, run in registration order
 let epoch = 0;
@@ -51,15 +52,17 @@ export const DRAFT_PREFIX = 'notes.draft.';
 // Caches holding files an account opened (see vite.config.js) and the reminders it was shown (push.js).
 const ACCOUNT_CACHES = ['note-images', 'reminders'];
 
-/** The notes of someone else on this device that never reached the server: signing in as userId would delete them. */
+/** How many notes and files of someone else on this device never reached the server: signing in as userId would delete
+ *  them. */
 export async function unsentByOthers(userId, previousUserId = null) {
   const owner = (await db.getMeta('owner')) ?? previousUserId;
-  if (String(owner ?? '') === String(userId)) return [];
-  return (await db.getDirtyNotes()).filter((n) => !n.purge);
+  if (String(owner ?? '') === String(userId)) return { notes: 0, files: 0 };
+  return { notes: (await db.getDirtyNotes()).filter((n) => !n.purge).length, files: await countFiles() };
 }
 
 async function wipeStoredData() {
   await db.clearAll();
+  await clearFiles().catch((e) => console.warn('clearing the files failed', e));
   [...ACCOUNT_KEYS, ...Object.keys(localStorage).filter((k) => k.startsWith(DRAFT_PREFIX))].forEach((k) => localStorage.removeItem(k));
   if ('caches' in window) await Promise.all(ACCOUNT_CACHES.map((c) => caches.delete(c).catch(() => false)));
 }

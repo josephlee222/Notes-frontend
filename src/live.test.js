@@ -304,12 +304,12 @@ describe.each([['polling', false], ['over the socket', true]])('two people typin
     same(...people);
     const text = net.server.text.content;
     expect(typed.filter((w) => text.split(w).length !== 2)).toEqual([]);
-    expect(text.replace(/&#x20;|\\n/g, ' ').match(/[a-z0-9]+/gi)).toHaveLength(typed.length + 'Plan start one two middle bold text first second end'.split(' ').length + (text.match(/^\d+\./gm) || []).length);
+    expect(text.replace(/\\n/g, ' ').match(/[a-z0-9]+/gi)).toHaveLength(typed.length + 'Plan start one two middle bold text first second end'.split(' ').length + (text.match(/^\d+\./gm) || []).length);
   });
 
   it.each([
-    ['a paragraph', 'aaa bbb', 'aaa\n\n&#x20;bbb ccc ddd eee'],
-    ['a numbered list', '1. aaa bbb\n2. zzz', '1. aaa\n2. &#x20;bbb ccc ddd eee\n3. zzz'],
+    ['a paragraph', 'aaa bbb', 'aaa\n\nbbb ccc ddd eee'],
+    ['a numbered list', '1. aaa bbb\n2. zzz', '1. aaa\n2. bbb ccc ddd eee\n3. zzz'],
   ])('Enter in the middle of %s, while someone types at its end: their letters stay together', async (_what, content, want) => {
     net.open(sockets, 200);
     net.server = new Server('Trip', content);
@@ -398,6 +398,23 @@ describe('a session', () => {
     expect(a.ended).toEqual({ text: { title: 'Trip', content: 'one sent unsent\n\ntwo more' }, base: { title: 'Trip', content: 'one sent\n\ntwo more' } });
   });
 
+  it('says when there is something of one\'s own to take back or bring back', async () => {
+    const [a, b] = enter('one\n\ntwo', 3, 8);
+    const said = [];
+    a.s.opts.onHistory = (now) => said.push(`${now.undo ? 'undo' : ''}${now.redo ? 'redo' : ''}`);
+    await settle();
+    b.edit(8, 8, ' theirs');
+    await settle();
+    expect(said.filter(Boolean)).toEqual([]);
+    a.edit(3, 3, ' mine');
+    await settle();
+    expect(said.at(-1)).toBe('undo');
+    expect(a.s.undo().content).toBe('one\n\ntwo theirs');
+    expect(said.at(-1)).toBe('redo');
+    a.s.undo(true);
+    expect(said.at(-1)).toBe('undo');
+  });
+
   it('covers the note until its last words are sent, and lets go when they cannot be', async () => {
     const [a] = enter('one', 3);
     expect(liveCovers('n1')).toBe(false);
@@ -459,6 +476,39 @@ describe('a session', () => {
     await settle();
     same(a, b);
     expect(a.s.undo(true)).toMatchObject({ content: 'one mine\n\ntwo theirs', sel: { start: 8, end: 8 } });
+  });
+
+  it.each([['rich text', RichPerson], ['Markdown', Person]])('undo leaves the line someone else put right there, whole (%s)', async (_name, Kind) => {
+    const text = { title: 'Trip', content: '- milk\n- eggs\n\nEnd' };
+    net.server = new Server(text.title, text.content);
+    people = [new Kind('n1', text, 0), new Kind('n1', text, 0)];
+    await settle();
+    const underEggs = async (p, words) => {
+      p.goTo(p.ends().find(([line]) => /eggs/.test(line))[1]);
+      p.press('Enter');
+      for (const key of Kind === Person ? `- ${words}` : words) {
+        await settle(100);
+        p.press(key);
+      }
+      await settle();
+    };
+    const [a, b] = people;
+    await underEggs(a, 'bread');
+    await underEggs(b, 'butter');
+    expect(a.text.content).toBe('- milk\n- eggs\n- butter\n- bread\n\nEnd');
+    let now;
+    for (let step; (step = a.s.undo()); ) now = step.content;
+    expect(now).toBe('- milk\n- eggs\n- butter\n\nEnd');
+  });
+
+  it('a new item under one that someone removes at that moment stays an item', async () => {
+    const [a, b] = enter('- [ ] eggs\n- [ ] milk\n- [ ] tea', 0, 0);
+    await settle();
+    a.edit(21, 21, '\n- [ ] bread');
+    b.edit(17, 28, ''); // "milk\n- [ ] ", as the change reads from the left
+    await settle();
+    expect([a.text.content, b.text.content]).toEqual(Array(2).fill('- [ ] eggs\n- [ ] bread\n- [ ] tea'));
+    expect(b.s.undo()).toMatchObject({ content: '- [ ] eggs\n- [ ] milk\n- [ ] bread\n- [ ] tea' });
   });
 
   it('undo takes back a word from an input method whole, not letter by letter', async () => {
