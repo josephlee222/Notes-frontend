@@ -56,7 +56,8 @@ export function focusPage() {
   watch = new MutationObserver((_, me) => {
     if (el.isConnected) return;
     me.disconnect();
-    if (document.activeElement === document.body) focusPage();
+    // (Not when the whole page is gone: followPage knows better where to go from there.)
+    if (main.isConnected && document.activeElement === document.body) focusPage();
   });
   watch.observe(main, { childList: true, subtree: true });
   el.style.outline = 'none'; // a ring is for what can be pressed
