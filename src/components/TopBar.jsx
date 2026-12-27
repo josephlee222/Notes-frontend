@@ -3,7 +3,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import { useNavigate } from 'react-router-dom';
 import { useShell } from './shell';
-import { navTransition } from '../motion';
+import { useMotionNav } from '../motion';
 import { usePane } from './pane';
 import Close from '@mui/icons-material/Close';
 import { useScrolled } from './useScrolled';
@@ -16,6 +16,7 @@ import { t } from '../i18n';
 // `heading` names a page that has no title in its bar: a note, which shows its title itself.
 export default function TopBar({ title, heading, back, onBack, children, bg }) {
   const nav = useNavigate();
+  const motionNav = useMotionNav();
   usePageTitle(title);
   const { openDrawer, rail, trouble } = useShell();
   const pane = usePane();
@@ -37,7 +38,7 @@ export default function TopBar({ title, heading, back, onBack, children, bg }) {
             <Close />
           </IconButton>
         ) : back ? (
-          <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onBack || (() => navTransition(back === 'axis' ? 'back' : 'close', () => (history.state?.idx > 0 ? nav(-1) : nav('/', { replace: true }))))}>
+          <IconButton edge="start" color="inherit" aria-label={t('Back')} onClick={onBack || (() => motionNav.back(back === 'axis' ? 'back' : 'close'))}>
             <ArrowBack />
           </IconButton>
         ) : rail ? null : (

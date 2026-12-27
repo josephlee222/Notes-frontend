@@ -73,7 +73,8 @@ export default function Templates() {
                     </Typography>
                     <Box
                       aria-hidden
-                      sx={{ maxHeight: '6.875rem', overflow: 'hidden', fontSize: '0.8125rem', color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
+                      // (ml and pl: a tick box stands a little to the left of the text, and would be cut off)
+                      sx={{ ml: -0.5, pl: 0.5, maxHeight: '6.875rem', overflow: 'hidden', fontSize: '0.8125rem', color: 'text.secondary', pointerEvents: 'none', maskImage: 'linear-gradient(#000 65%, transparent)', '& *': { fontSize: 'inherit !important' }, '& h1, & h2, & h3, & p, & ul': { my: 0.25 } }}
                     >
                       <Markdown imageWidth={320} linkImages={false}>{tpl.content || ''}</Markdown>
                     </Box>
