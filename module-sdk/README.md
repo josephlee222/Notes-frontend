@@ -210,8 +210,8 @@ the open note changes or a new version of it is saved. What the person has typed
 the app waits for that for a second at most.)
 
 **Note menu actions.** The page starts out of sight. Do the work, say so with `ui.toast` and call `ui.close()`;
-or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. An action that
-does neither is stopped after 15 seconds.
+or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. Until you do either, a
+small line tells the person that it is working. A page that hasn't called `connect()` after 15 seconds is stopped.
 
 Panels and actions aren't offered on locked notes.
 
@@ -318,9 +318,9 @@ With the `storage` permission a module keeps small JSON values on the server, by
 each person, keys up to 128 characters. They are the same on all the person's devices, and no other module or person
 sees them. The last write wins, so keep things that change on their own under keys of their own.
 
-They stay while the module is off, are part of the person's export (`modules/<id>.json`), and are deleted when the
-person deletes them (**Settings › Features**) or an admin removes the module. So start from defaults when a key is
-missing.
+They stay while the module is off, and are deleted when the person deletes them (**Settings › Features**) or an admin
+removes the module. So start from defaults when a key is missing. The app's **Export notes** has only notes; what modules
+keep is in the server's own export (`GET /api/export`, as `modules/<id>.json`) and in its backups.
 
 ## Hearing about changes
 
