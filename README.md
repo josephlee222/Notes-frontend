@@ -19,6 +19,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Storage quota display in settings; admins can set quotas per user. Settings › Storage lists every uploaded file with its size and the notes it is in, and deletes those that aren't needed (`src/pages/storage/`). What is used is worked out from the server's answer and the notes on the device, because the server can't read locked notes and doesn't have unsynced changes.
 - Archive (swipe left), note colours, templates, and sort plus highlighted search.
 - Real-time collaboration: share a note with other users (edit or view), with live updates and presence.
+- A map of linked notes. Each keeps its place, so an edited note doesn't lay the map out anew, and a new one appears beside a note it is linked with (`src/graph.js`). Dots are drawn once by React and moved without it, so that hundreds of them pan and zoom smoothly on phones (`src/modules/graph/GraphMap.jsx`).
 - Lock notes behind a PIN, passphrase or fingerprint/face unlock. Their text is encrypted on the device: the server never sees it (pictures and files are not encrypted).
 - Voice notes and finger drawings (`src/components/recorder.js`, `src/components/drawing.js`). Closing one asks before anything is thrown away.
 - Home screen shortcuts and a share target, so other apps can share text, links, images and audio into a new note.
