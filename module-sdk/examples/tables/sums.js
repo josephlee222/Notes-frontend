@@ -26,7 +26,8 @@
 //
 // Everything here is plain functions of the text. Changes give the new text, or null when the line they are about is gone.
 import { FormulaError, isFunction, nameKey, outcomes, read, tokens, TOTALS, work } from './formula.js';
-import { halfWidth, isPlain, NONE, number, PERCENT, placesOf, readNumber, round, sameUnit, writeNumber } from './numbers.js';
+import { halfWidth, leastOf, number, placesOf, readNumber, round, writeNumber } from './numbers.js';
+import { alike, clashOf, isMeasure, isMoney, isSpan, PERCENT, shared } from './units.js';
 
 // A longer line is no sum to read in a note.
 const LONGEST = 1000;
@@ -34,13 +35,14 @@ const HEADING = /^(?:#+(?!\d)|\/\/)\s*/;
 // "- Rent = 5", "1. Rent = 5", "- [ ] Rent = 5": the name is Rent.
 const BULLET = /^(?:[-*+•–]|\d{1,3}[.)])\s+(?:\[[ xX]\]\s*)?/;
 const PREVIOUS = ['prev', 'previous'];
-// Units an amount can have without a name in front of it. (And three capitals: EUR.)
-const MEASURES = new Set(
-  'g kg mg t lb lbs oz km m cm mm mi ft in yd l ml cl dl gal pt h hr hrs hour hours min mins minute minutes s sec secs second seconds d day days week weeks month months year years kb mb gb tb w kw kwh kcal cal kj °c °f m² km² m³ kr zł kč 円 元 時間 分 秒 小时 小時 分钟 分鐘'.split(' '),
-);
+// Units an amount can have without a name in front of it, besides the ones in units.js. (And three capitals: EUR.)
+const MEASURES = new Set('gal pt w kw kwh cal kcal j kj °c °f m² km² m³'.split(' '));
 // "5 pm" and "5th" after a colon say when.
 const CLOCK = /^(?:am|pm|st|nd|rd|th|uhr|時|点|點|月|日|号|號)$/i;
 const OWN_DAY = /^\d{1,2}([/.-])\d{1,2}\1(?:\d{4}|\d{2})$/;
+// After a colon "555-123-4567", "5-10", "12/25" and "24/7" aren't sums either: several parts, or up to something larger.
+const TIGHT = /^\d+(?:[-/]\d+)+$/;
+const isLabel = (text) => TIGHT.test(text) && (text.split(/[-/]/).length > 2 || text === '24/7' || /^\d{5}-\d{4}$/.test(text) || +text.split(/[-/]/)[0] < +text.split(/[-/]/)[1]);
 
 // ---- Reading a line --------------------------------------------------------------------------------------------------
 
@@ -88,12 +90,12 @@ function sumIn(part, names) {
 /** The same for a text that may be just words: null then. named: it comes after a name. */
 function sumOrWords(part, names, named) {
   const { text, from } = part;
-  if (!text || OWN_DAY.test(text) || /(?:^|[^\d.,:/-])0\d/.test(text)) return null;
+  if (!text || OWN_DAY.test(text) || (named && isLabel(halfWidth(text))) || /(?:^|[^\d.,:/-])0\d/.test(text)) return null;
   const value = readNumber(text);
   if (value) {
     const unit = value.unit.after.trim();
-    const amount = !/\p{L}/u.test(unit) || MEASURES.has(unit.toLowerCase()) || /^[A-Z]{3}$/.test(unit) || (named && !CLOCK.test(unit));
-    return amount ? sumIn(part, names) : null;
+    const known = !/\p{L}/u.test(unit) || isMoney(value.unit) || isMeasure(unit) || isSpan(unit) || MEASURES.has(unit.toLowerCase()) || /^[A-Z]{3}$/.test(unit);
+    return (known || named) && !CLOCK.test(unit) ? sumIn(part, names) : null;
   }
   let list;
   try {
@@ -234,31 +236,36 @@ function known(raw, names, previous) {
 // ---- Working it out --------------------------------------------------------------------------------------------------
 
 /** Adds up one number after the other, so that a `total` under each of a thousand lines isn't a thousand times the work. (Like
- *  sum() in formula.js: without the dust of binary fractions.) */
+ *  sum() in formula.js: without the dust of binary fractions.) Each unit has a sum of its own until someone asks. */
 function adding() {
-  let [sum, lost, unit, places, fixed, mixed] = [0, 0, NONE, 0, true, false];
+  const sums = new Map(); // unit -> { n, unit, places, fixed, least, lost }
   return {
     count: 0,
     add(v) {
-      const y = v.n - lost;
-      const next = sum + y;
-      lost = next - sum - y;
-      sum = next;
-      if (!isPlain(v.unit) && !mixed) {
-        if (isPlain(unit)) unit = v.unit;
-        else if (!sameUnit(unit, v.unit)) [unit, mixed] = [NONE, true];
-      }
-      places = places == null || v.places == null ? null : Math.max(places, v.places);
-      fixed &&= v.fixed;
+      let sum = sums.get(v.unit);
+      if (!sum) sums.set(v.unit, (sum = { ...number(0, { unit: v.unit, places: 0, fixed: true }), lost: 0 }));
+      const y = v.n - sum.lost;
+      const next = sum.n + y;
+      sum.lost = next - sum.n - y;
+      sum.n = next;
+      sum.places = sum.places == null || v.places == null ? null : Math.max(sum.places, v.places);
+      sum.fixed &&= v.fixed;
+      sum.least = leastOf([sum, v]);
       this.count++;
     },
-    total: () => number(sum, { unit, places, fixed }),
+    total() {
+      const all = [...sums.values()];
+      const list = alike(all);
+      if (!list) throw new FormulaError('units', clashOf(all));
+      const places = list.some((v) => v.places == null) ? null : Math.max(0, ...list.map((v) => v.places));
+      return number(list.reduce((n, v) => n + v.n, 0), { unit: shared(list), places, fixed: list.every((v) => v.fixed), least: leastOf(list) });
+    },
   };
 }
 const isNumber = (v) => v != null && typeof v === 'object';
 const isAmount = (v) => isNumber(v) && !v.unit.date && v.unit !== PERCENT;
 /** The results since the last heading or empty line. */
-const results = () => ({ all: [], amounts: adding(), rates: adding() });
+const results = () => ({ all: [], amounts: adding(), rates: adding(), broken: null });
 function put(part, value) {
   part.all.push(value);
   if (isNumber(value) && !value.unit.date) (value.unit === PERCENT ? part.rates : part.amounts).add(value);
@@ -319,6 +326,10 @@ export function readLines(code, { yes = 'Yes', no = 'No' } = {}) {
     if (tree) {
       blamed = '';
       try {
+        if (out.alone && part.broken) {
+          blamed = part.broken.because || part.broken.name;
+          throw part.broken.error;
+        }
         out.value = (out.alone && tree.name === 'sum' ? totalOf(part) : work(tree, at)) ?? null;
         out.text = write(out.value);
       } catch (error) {
@@ -332,6 +343,10 @@ export function readLines(code, { yes = 'Yes', no = 'No' } = {}) {
         shown = last = out.value;
         for (const word of TOTALS) names.forget(word);
       } else names.forget(out.alone);
+    } else if (out.error) {
+      if (ended) part = results();
+      ended = false;
+      part.broken ||= out;
     } else if (out.value != null) {
       if (ended) part = results();
       ended = false;

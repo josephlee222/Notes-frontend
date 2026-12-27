@@ -201,8 +201,12 @@ milliseconds later. Make the change again on that text rather than drop it: some
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
-when the block was deleted, or without `code`, it gives them their words back in a message. Both examples do both, in
-`changes.js` and `block.js`.
+when the block was deleted, or without `code`, it gives them their words back in a message. The examples with a code block do
+both, in `changes.js` and `block.js`.
+
+*Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
+`scrollIntoView()` on to it, Safari doesn't: call `ui.reveal(element)` as well when the arrow keys go to a cell far down, or a
+menu opens under the edge of the screen.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
@@ -232,6 +236,7 @@ await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with 
 ui.toast('Saved');
 ui.openNote(note.id);
 ui.close(); // a side panel or a note menu action
+ui.reveal(cell); // scroll the note until this element of a code block can be seen
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
 await block.update(newCode); // a code block, while context().editable
 block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
@@ -291,7 +296,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote` or `ui.navigate` without a click or a key press just before |
+| `no_click` | `ui.openNote`, `ui.navigate` or `ui.reveal` without a click or a key press just before |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |

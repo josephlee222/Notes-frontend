@@ -173,6 +173,7 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   const draft = useRef({ text: '' });
   useDraftKept(draft, change);
   useEffect(() => onTyping(() => (draft.current.text && draft.current.whole ? { language, ...draft.current.whole } : null)), [language]);
+  const part = useRef(null);
   const ui = useMemo(
     () => ({
       ...(editable ? { update: (next, was) => change.current(next, was) } : {}),
@@ -182,12 +183,25 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
         onHeight(height);
         return height;
       },
+      // (Its page can't scroll the note itself: Safari keeps scrollIntoView() inside a frame of another origin.)
+      reveal: (top, bottom) => {
+        const { style, parentElement } = part.current;
+        const [from, to] = [top, bottom].map((y) => Math.max(0, Math.min(y, parentElement.offsetHeight)));
+        Object.assign(style, { top: `${from}px`, height: `${to - from}px` });
+        part.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        Object.assign(style, { top: 0, height: 0 });
+      },
     }),
     [onHeight, editable, change],
   );
   const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, needsHello: true });
   useEffect(() => onPhase(phase), [phase, onPhase]);
-  return <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />;
+  return (
+    <>
+      <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />
+      <Box ref={part} sx={{ position: 'absolute', left: 0, width: '1px', visibility: 'hidden', pointerEvents: 'none' }} />
+    </>
+  );
 }
 
 /** The frame goes with everything in it when the person leaves the note, or someone deletes the block or stops sharing it.

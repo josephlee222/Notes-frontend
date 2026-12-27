@@ -1,9 +1,10 @@
 // Formulas, for the tables and the calculations: "Price * Qty", "sum(Price) / count(Price)", "B2 + C2", "if(Stock < 5, "low", "")".
 // read() makes a tree of one and work() works it out, asking `at` (sheet.js, sums.js) for what names and cells say.
 // Nothing is ever run as code.
-import { add, halfWidth, NONE, leastOf, money, number, numberAt, over, PERCENT, readNumber, round, shared, SIGNS, tidy, times, today, unitOf } from './numbers.js';
+import { add, grown, halfWidth, leastOf, money, number, numberAt, over, readNumber, round, tidy, times, today } from './numbers.js';
+import { alike, clashOf, CODES, largeAt, NONE, PERCENT, shared, SIGNS, sizes, unitOf } from './units.js';
 
-/** What is wrong with a formula. code: syntax, name, function, gone, self, zero, number, arguments, deep, above; about: the words it is about. */
+/** What is wrong with a formula. code: syntax, name, function, gone, self, zero, number, arguments, deep, above, units; about: the words it is about. */
 export class FormulaError extends Error {
   constructor(code, about = '') {
     super(code);
@@ -37,8 +38,10 @@ const CELL = /^\$?([a-z]{1,2})\$?([1-9]\d{0,4})(?![\p{L}\p{N}_(])/iu;
 const COLUMNS = /^\$?([a-z]{1,2}):\$?([a-z]{1,2})(?![\p{L}\p{N}_(])/iu;
 const DIGITS = /^(?:\d+(?:\.\d+)?|\.\d+)/;
 const UNIT = /^\s?[\p{L}°µ][\p{L}°µ²³/]{0,19}/u;
-const MONEY = new RegExp(`^(?:[A-Z]{0,3}[${SIGNS}]|(?:RM|Rp|kr)(?=\\s?\\d))\\s?(?=[\\d.])`);
-const MONEY_AFTER = new RegExp(`^\\s?[${SIGNS}](?!\\s?[\\d.])`);
+const MONEY = new RegExp(`^(?:[A-Z]{0,3}[${SIGNS}]|(?:${CODES})(?=\\s?\\d))\\s?(?=[\\d.])`);
+// B$5. (Not A$4.50 or A$1,200.)
+const PINNED = /^([A-Z]{1,2})\$([1-9]\d{0,4})(?!\.?\d|,\d{3}(?!\d)|[\p{L}_(])/u;
+const MONEY_AFTER = new RegExp(`^\\s?(?:[${SIGNS}円元](?!\\s?[\\d.])|(?:${CODES})(?![\\p{L}\\p{N}]))`, 'u');
 
 /**
  * A formula in tokens: { type, start, end, ... }. names: the names it may use, as [{ key }] (see nameKey), with `i` for
@@ -50,7 +53,8 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
   const byLength = names.length > 1 ? [...names].sort((a, b) => b.key.length - a.key.length) : names;
   const found = (at) => {
     for (const name of byLength) {
-      if (!name.key) continue;
+      // (3 is a number, also where a column is called that; [3] is the column.)
+      if (!name.key || name.key.length > 200 || /^[\d.,\s]+%?$/.test(name.key)) continue;
       // (Several spaces in the text are one in the name.)
       let k = 0;
       let i = at;
@@ -98,11 +102,19 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
       continue;
     }
     if (c === '[') {
-      const end = text.indexOf(']', i);
+      // (A name may have brackets itself: [Weight [kg]].)
+      const own = byLength.find((n) => n.key.includes(']') && nameKey(text.slice(i + 1, i + 1 + n.key.length)) === n.key && text[i + 1 + n.key.length] === ']');
+      const end = own ? i + 1 + own.key.length : text.indexOf(']', i);
       if (end < 0) fail('syntax', source.slice(i));
       const key = nameKey(text.slice(i + 1, end));
       const name = names.find((n) => n.key === key);
       push('name', end + 1, { name, words: source.slice(i + 1, end) });
+      continue;
+    }
+    // (B$5 is a cell where the table has it, and else five Brunei dollars.)
+    const pinned = typeof cells === 'function' && !after() && PINNED.exec(rest);
+    if (pinned && cells(Number(pinned[2]), colOf(pinned[1]))) {
+      push('cell', i + pinned[0].length, { col: colOf(pinned[1]), row: Number(pinned[2]) });
       continue;
     }
     const named = !(after() && /^x[\s\d(]/i.test(rest)) && found(i);
@@ -115,29 +127,29 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
       const at = i + money[0].length;
       const m = amount(at);
       if (m) {
-        push('number', at + m.words.length, { value: { ...m.value, unit: unitOf(money[0]) } });
+        const end = at + m.words.length;
+        const large = largeAt(text.slice(end, end + 3), money[0]);
+        push('number', end + (large?.length || 0), { value: grown({ ...m.value, unit: unitOf(money[0]) }, m.words, large) });
         continue;
       }
     }
     const digit = amount(i);
     if (digit) {
-      const day = /^\d{4}-\d{1,2}-\d{1,2}(?!\d)/.exec(rest);
+      const day = /^(?:19|20|21)\d\d([-/.])\d{1,2}\1\d{1,2}(?![\d/.])/.exec(rest);
       const written = day && readNumber(day[0]);
       if (written) {
         push('number', i + day[0].length, { value: written });
         continue;
       }
-      const { value } = digit;
-      const end = i + digit.words.length;
-      const sign = MONEY_AFTER.exec(text.slice(end, end + 5));
-      if (sign) {
-        push('number', end + sign[0].length, { value: { ...value, unit: unitOf('', sign[0]) } });
-        continue;
-      }
-      const unit = units && UNIT.exec(text.slice(end, end + 30));
-      if (unit && !/^\s?(?:x|of|and|or|st|nd|rd|th)$/i.test(unit[0]) && !found(end + unit[0].search(/\S/)) && text[end + unit[0].length] !== '(') {
-        push('number', end + unit[0].length, { value: { ...value, unit: unitOf('', unit[0]) } });
-      } else push('number', end, { value });
+      let end = i + digit.words.length;
+      const large = found(end) ? null : largeAt(text.slice(end, end + 3));
+      end += large?.length || 0;
+      const as = (unit) => push('number', end + unit.length, { value: grown({ ...digit.value, unit: unitOf('', unit) }, digit.words, large) });
+      const sign = MONEY_AFTER.exec(text.slice(end, end + 8));
+      const unit = !sign && units && UNIT.exec(text.slice(end, end + 30));
+      if (sign) as(sign[0]);
+      else if (unit && !/^\s?(?:x|of|and|or|st|nd|rd|th)$/i.test(unit[0]) && !found(end + unit[0].search(/\S/)) && text[end + unit[0].length] !== '(') as(unit[0]);
+      else as('');
       continue;
     }
     if (after() && /^x(?=[\s\d(])/i.test(rest)) {
@@ -184,6 +196,7 @@ const SIGN = 5;
 
 /** The tree of a formula, or a FormulaError. options: see tokens(). */
 export function read(source, options) {
+  if (source.length > 10_000) fail('deep');
   const list = tokens(source, options);
   let at = 0;
   let deep = 0;
@@ -264,8 +277,11 @@ export function read(source, options) {
 
 /** Every node of a tree. */
 export function* nodes(tree) {
-  yield tree;
-  for (const child of [tree.a, tree.b, ...(tree.args || [])]) if (child?.type) yield* nodes(child);
+  const left = [tree];
+  for (let node = left.pop(); node; node = left.pop()) {
+    yield node;
+    for (const child of [node.a, node.b, ...(node.args || [])]) if (child?.type) left.push(child);
+  }
 }
 
 // ---- Working it out --------------------------------------------------------------------------------------------------
@@ -277,21 +293,31 @@ const ZERO = number(0, { places: 0, fixed: true });
 const asNumber = (v) => (v == null ? ZERO : isNumber(v) ? v : typeof v === 'boolean' ? number(v ? 1 : 0, { places: 0 }) : readNumber(v) || fail('number', v));
 const isTrue = (v) => (isNumber(v) ? v.n !== 0 : !!v);
 
-function compare(a, b) {
+function compare(a, b, at) {
   if (isNumber(a) || isNumber(b)) {
     const [x, y] = [a, b].map((v) => (v == null || v === '' ? number(0) : isNumber(v) ? v : typeof v === 'string' ? readNumber(v) : null));
-    if (x && y) return Math.sign(tidy(x.n) - tidy(y.n));
+    // (The dust of a division is no difference.)
+    if (x && y) {
+      const [m, n] = sizes(x, y);
+      return Math.abs(m - n) <= 1e-12 * Math.max(Math.abs(m), Math.abs(n)) ? 0 : Math.sign(m - n);
+    }
     return isNumber(a) ? -1 : 1; // (numbers before words)
   }
   const [x, y] = [a, b].map((v) => String(v ?? '').trim().toLowerCase());
+  // What a cell shows is what people compare with: "Yes" in their language, "yes" and "true".
+  if (typeof a !== typeof b && (typeof a === 'boolean' || typeof b === 'boolean')) {
+    const [v, said] = typeof a === 'boolean' ? [a, y] : [b, x];
+    if (said === at.write(v).toLowerCase() || said === (v ? 'yes' : 'no')) return 0;
+  }
   return x < y ? -1 : x > y ? 1 : 0;
 }
 const COMPARE = { '=': (c) => c === 0, '<>': (c) => c !== 0, '<': (c) => c < 0, '>': (c) => c > 0, '<=': (c) => c <= 0, '>=': (c) => c >= 0 };
 
 /**
  * What a tree comes to: a number (see numbers.js), a text, true or false, or null for nothing. at: { name(name), cell(row,
- * col) one value each; column(name), columns(a, b), cells(node), above() many of them; write(value) }, which throw
- * FormulaErrors of their own. own(name, alone): whether this name can't be meant here, so it is the function with that name. inRow: a row of a table, where sum(Jan, Feb) means the cells of that row.
+ * col) one value each; column(name), columns(a, b), cells(node), above(the function) many of them; write(value) }, which
+ * throw FormulaErrors of their own. own(name, alone): whether this name can't be meant here, so it is the function with that
+ * name. inRow: a row of a table, where sum(Jan, Feb) means the cells of that row.
  */
 export function work(tree, at) {
   switch (tree.type) {
@@ -303,7 +329,7 @@ export function work(tree, at) {
       return fail('name', tree.words);
     case 'name':
       // Under a column called “Sum”, =sum is still its sum.
-      return tree.also && at.own?.(tree.name, tree.alone) ? FUNCTIONS[tree.also]([], at) : at.name(tree.name);
+      return tree.also && at.own?.(tree.name, tree.alone) ? call(tree.also, [], at) : at.name(tree.name);
     case 'cell':
       return at.cell(tree.row, tree.col);
     case 'cells':
@@ -322,16 +348,23 @@ export function work(tree, at) {
     case 'both':
       return both(tree.op, work(tree.a, at), work(tree.b, at), at);
     default: {
-      const make = () => FUNCTIONS[tree.name](tree.args, at);
+      const make = () => call(tree.name, tree.args, at);
       return at.once ? at.once(tree, make) : make();
     }
   }
 }
+/** (Without arguments a function is about what is above it, and which cells those are depends on the function.) */
+const call = (name, args, at) => FUNCTIONS[name](args, args.length ? at : { ...at, above: () => at.above(name) });
 function both(op, a, b, at) {
   // (An empty cell is neither more nor less than anything.)
   if ((a == null || b == null) && /^[<>]=?$/.test(op)) return null;
-  if (COMPARE[op]) return COMPARE[op](compare(a, b));
-  if (op === '&') return asText(a, at) + asText(b, at);
+  // (Nothing is less than 1, but a 0 that someone wrote is something.)
+  if ((op === '=' || op === '<>') && ((isNumber(a) && b === '') || (a === '' && isNumber(b)))) return op === '<>';
+  if (COMPARE[op]) return COMPARE[op](compare(a, b, at));
+  if (op === '&') {
+    const [x, y] = [asText(a, at), asText(b, at)];
+    return x.length + y.length > 10_000 ? fail('deep') : x + y;
+  }
   // A row that isn't filled in yet has no total yet.
   if (a == null && b == null) return null;
   if ((a == null || b == null) && op !== '+' && op !== '-') return null;
@@ -343,6 +376,7 @@ function both(op, a, b, at) {
   else if (op === '*') v = times(x, y);
   else if (op === '/') v = y.n === 0 ? fail('zero') : over(x, y);
   else v = number(x.n ** y.n, { unit: x.unit === PERCENT ? NONE : x.unit });
+  if (Number.isNaN(v.n) && /[+-]/.test(op)) fail('units', clashOf([x, y]));
   return Number.isFinite(v.n) ? v : fail('number', String(v.n));
 }
 
@@ -358,7 +392,8 @@ function many(args, at) {
     return [work(arg, at)];
   });
 }
-const numbers = (args, at) => many(args, at).filter(isNumber);
+const numbers = (args, at) => together(many(args, at).filter(isNumber));
+const together = (list) => alike(list) || fail('units', clashOf(list));
 const filled = (v) => v != null && v !== '';
 
 const total = (list) => {
@@ -373,23 +408,23 @@ const total = (list) => {
   }
   return sum;
 };
-const places = (list) => (list.some((v) => v.places == null) ? null : Math.max(0, ...list.map((v) => v.places)));
+const places = (list) => (list.some((v) => v.places == null) ? null : list.reduce((most, v) => Math.max(most, v.places), 0));
 const like = (list, n, more) => number(n, { unit: shared(list), places: places(list), fixed: list.every((v) => v.fixed), least: leastOf(list), ...more });
 const mean = (list) => (list.length ? money(like(list, total(list) / list.length, { places: null, fixed: false }), { places: places(list) }) : null);
 
 /** Which values pass: ">5", "<>done", "milk" or a value. */
-function passes(rule) {
+function passes(rule, at) {
   const m = typeof rule === 'string' && /^\s*(<=|>=|<>|!=|=|<|>)?\s*(.*?)\s*$/.exec(halfWidth(rule));
-  if (!m) return (v) => filled(v) && compare(v, rule) === 0;
+  if (!m) return (v) => filled(v) && compare(v, rule, at) === 0;
   const op = COMPARE[m[1] === '!=' ? '<>' : m[1] || '='];
   const other = readNumber(m[2]) || m[2];
-  return (v) => (filled(v) || other === '') && (isNumber(v) === isNumber(other) || m[1] === '<>' || m[1] === '!=') && op(compare(v, other));
+  return (v) => (filled(v) || other === '') && (isNumber(v) === isNumber(other) || m[1] === '<>' || m[1] === '!=') && op(compare(v, other, at));
 }
 /** The values of `sums` (or of `where`) next to the ones in `where` that pass. */
 function matching([where, rule, sums], at) {
   if (!where || !rule) fail('arguments');
   const column = (arg) => many([arg], { ...at, inRow: false });
-  const test = passes(work(rule, at));
+  const test = passes(work(rule, at), at);
   const values = sums ? column(sums) : null;
   const all = column(where);
   return all.flatMap((v, i) => (test(v) ? [values ? values[i] : v] : []));
@@ -403,6 +438,20 @@ const whole = (way) => (args, at) => {
   return { ...v, n: v.unit === PERCENT ? tidy(cut / 100) : cut, places: Math.max(0, args.length > 1 ? one(args, at, 1).n : 0), fixed: false, least: 0 };
 };
 
+/** The largest value (way: 1) or the smallest (-1), as it was written. */
+const extreme = (way) => (args, at) => {
+  const list = many(args, at).filter(isNumber);
+  const even = together(list);
+  return list.length ? list[even.reduce((best, v, i) => ((v.n - even[best].n) * way > 0 ? i : best), 0)] : null;
+};
+/** ceil(47, 10): up to a whole number of tens. */
+const steps = (way) => (args, at) => {
+  if (args.length < 2) return whole(way)(args, at);
+  const [v, by] = [one(args, at), one(args, at, 1)];
+  if (!by.n) return fail('zero');
+  const step = Math.abs(by.n);
+  return { ...v, n: tidy(way(Number((v.n / step).toPrecision(12))) * step), places: by.places ?? 0, fixed: false };
+};
 const FUNCTIONS = {
   __proto__: null,
   sum: (args, at) => {
@@ -410,15 +459,15 @@ const FUNCTIONS = {
     return like(list, total(list));
   },
   average: (args, at) => mean(numbers(args, at)),
-  min: (args, at) => numbers(args, at).reduce((a, b) => (a && a.n <= b.n ? a : b), null),
-  max: (args, at) => numbers(args, at).reduce((a, b) => (a && a.n >= b.n ? a : b), null),
+  min: extreme(-1),
+  max: extreme(1),
   count: (args, at) => number(many(args, at).filter(filled).length, { places: 0 }),
   median: (args, at) => {
     const list = numbers(args, at).sort((a, b) => a.n - b.n);
     const half = list.length >> 1;
     return !list.length ? null : list.length % 2 ? list[half] : mean(list.slice(half - 1, half + 1));
   },
-  product: (args, at) => numbers(args, at).reduce((a, b) => (a ? times(a, b) : b), null),
+  product: (args, at) => many(args, at).filter(isNumber).reduce((a, b) => (a ? times(a, b) : b), null),
   stdev: (args, at) => {
     const list = numbers(args, at);
     const middle = total(list) / list.length;
@@ -426,18 +475,20 @@ const FUNCTIONS = {
   },
   countif: (args, at) => number(matching(args.slice(0, 2), at).length, { places: 0 }),
   sumif: (args, at) => {
-    const list = matching(args, at).filter(isNumber);
+    const list = together(matching(args, at).filter(isNumber));
     return like(list, total(list));
   },
-  averageif: (args, at) => mean(matching(args, at).filter(isNumber)),
+  averageif: (args, at) => mean(together(matching(args, at).filter(isNumber))),
   round: (args, at) => {
     const v = one(args, at);
     const to = args.length > 1 ? Math.trunc(one(args, at, 1).n) : 0;
     if (Math.abs(to) > 12) fail('arguments');
     return { ...v, n: v.unit === PERCENT ? tidy(round(v.n * 100, to) / 100) : round(v.n, to), places: Math.max(0, to), fixed: false, least: 0 };
   },
-  floor: whole(Math.floor),
-  ceil: whole(Math.ceil),
+  floor: steps(Math.floor),
+  ceil: steps(Math.ceil),
+  roundup: whole((n) => Math.sign(n) * Math.ceil(Math.abs(n))),
+  rounddown: whole(Math.trunc),
   abs: (args, at) => {
     const v = one(args, at);
     return { ...v, n: Math.abs(v.n) };
@@ -464,6 +515,8 @@ const FUNCTIONS = {
   not: (args, at) => !isTrue(args.length ? work(args[0], at) : fail('arguments')),
   today: () => today(),
 };
+/** The functions that make one value of a whole list. */
+export const LISTS = new Set(['sum', 'average', 'min', 'max', 'count', 'median', 'product', 'stdev']);
 /** The words for what a table or a list comes to: a function's own name and others for it. */
 const OUTCOMES = {
   sum: ['sum', 'total', '合計', '総計', '合计', '总计', '總計', '加總'],
@@ -476,7 +529,10 @@ const OUTCOMES = {
 export const TOTALS = OUTCOMES.sum;
 /** Each of these words -> its function. */
 export const outcomes = new Map(Object.entries(OUTCOMES).flatMap(([name, words]) => words.map((word) => [word, name])));
-const SAME = { __proto__: null, ...Object.fromEntries(outcomes), add: 'sum', counta: 'count', multiply: 'product', roundup: 'ceil', ceiling: 'ceil', rounddown: 'floor', smallest: 'min', largest: 'max', stdevp: 'stdev' };
+const TOTAL = /^(?:(?:grand |sub)?totals?|sum|[合總总総小]計|[合总小]计|計)\s*[:：]?$/i;
+/** Whether that is what people call a row that adds up the others: Total, or **Grand total:** */
+export const isTotal = (text) => text.length <= 60 && TOTAL.test(text.replace(/^[*_]+|[*_]+$/g, '').trim());
+const SAME = { __proto__: null, ...Object.fromEntries(outcomes), add: 'sum', counta: 'count', multiply: 'product', ceiling: 'ceil', smallest: 'min', largest: 'max' };
 /** The function a word names, or undefined. */
 export const isFunction = (word) => (FUNCTIONS[word] ? word : SAME[word]);
 
@@ -484,9 +540,10 @@ export const isFunction = (word) => (FUNCTIONS[word] ? word : SAME[word]);
 
 /**
  * The formula with other names and cells in it, the rest of it as it was written. name(key): what the name is called now
- * (undefined: the same); row(n), col(i): where they are now, null when they are gone.
+ * (undefined: the same); row(n), col(i): where they are now, null when they are gone; rows(a, b), cols(a, b): where a range is
+ * now, when that isn't where its ends are; by: [rows, columns] to move on by, as a copied formula does ($B$2 stays).
  */
-export function rewrite(source, { name, row = (n) => n, col = (i) => i }, options = {}) {
+export function rewrite(source, { name, row = (n) => n, col = (i) => i, rows: rowsOf, cols: colsOf, by }, options = {}) {
   let list;
   try {
     list = tokens(source, options);
@@ -499,6 +556,21 @@ export function rewrite(source, { name, row = (n) => n, col = (i) => i }, option
     out += source.slice(from, token.start) + text;
     from = token.end;
   };
+  if (by) {
+    const on = (sign, i, n, least) => (sign ? i : i + n < least ? null : i + n);
+    for (const token of list) {
+      const text = source.slice(token.start, token.end);
+      const [, a, b] = /^(\$?)[a-z]+:?(\$?)/i.exec(text) || [];
+      if (token.type === 'cell') {
+        const [r, c] = [on(b, token.row, by[0], 1), on(a, token.col, by[1], 0)];
+        put(token, r == null || c == null ? '#REF!' : `${a}${letterOf(c)}${b}${r}`);
+      } else if (token.type === 'columns') {
+        const [c, d] = [on(a, token.a, by[1], 0), on(b, token.b, by[1], 0)];
+        put(token, c == null || d == null ? '#REF!' : `${a}${letterOf(c)}:${b}${letterOf(d)}`);
+      }
+    }
+    return out + source.slice(from);
+  }
   const cell = ({ start, end }, r, c) => {
     // ($B$2 keeps its signs)
     const [, a, b] = /^(\$?)[a-z]+(\$?)/i.exec(source.slice(start, end)) || [];
@@ -521,14 +593,15 @@ export function rewrite(source, { name, row = (n) => n, col = (i) => i }, option
       continue;
     }
     // A range loses the rows and columns that go, and is gone with the last of them.
-    const ends = (a, b, now) => {
+    const ends = (a, b, now, moved) => {
       const [low, high] = a <= b ? [a, b] : [b, a];
+      if (moved) return moved(low, high);
       const kept = [];
       for (let k = low; k <= high; k++) if (now(k) != null) kept.push(now(k));
       return kept.length ? [Math.min(...kept.slice(0, 1), ...kept.slice(-1)), Math.max(...kept.slice(0, 1), ...kept.slice(-1))] : null;
     };
-    const rows = ends(token.row, other.row, row);
-    const cols = ends(token.col, other.col, col);
+    const rows = ends(token.row, other.row, row, rowsOf);
+    const cols = ends(token.col, other.col, col, colsOf);
     if (!rows || !cols) {
       put({ start: token.start, end: other.end }, '#REF!');
     } else if (rows[0] !== token.row || rows[1] !== other.row || cols[0] !== token.col || cols[1] !== other.col) {

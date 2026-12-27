@@ -1,5 +1,6 @@
 // Small helpers for building the pages, and the icons (Material Icons, Apache License 2.0). What a table says comes from a
 // note, and notes may come from other people, so it only ever gets on the page as text nodes, never as HTML.
+import { marksIn } from './marks.js';
 
 /** An element: h('button', { class: 'add', onclick, 'aria-label': '…' }, 'text', child). */
 export function h(tag, props = {}, ...kids) {
@@ -80,23 +81,23 @@ const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 /** Run a Web Animations animation unless the person prefers less motion; null then. */
 export const animate = (node, frames, options) => (reduced() || !node.animate ? null : node.animate(frames, { duration: 250, easing: EASE, ...options }));
 
-// The inline Markdown a cell may have: `code`, **bold**, *italic*, ~~struck~~, [link](…) and ![picture](…) as their words.
-const INLINE = /`([^`]+)`|!?\[([^\]]*)\]\([^()\s]*\)|\*\*(?=\S)([^*]+)\*\*|~~([^~]+)~~|\*(?=[^\s*])([^*]+)\*|<br\s*\/?>/i;
 /** A cell's text as nodes. */
 export function rich(text) {
   const out = [];
-  let rest = text.length > 2000 ? '' : text;
-  for (let m; rest && (m = INLINE.exec(rest)); rest = rest.slice(m.index + m[0].length)) {
-    if (m.index) out.push(rest.slice(0, m.index));
-    const [, code, link, bold, struck, italic] = m;
+  let from = 0;
+  for (const m of marksIn(text)) {
+    out.push(text.slice(from, m.index));
+    from = m.index + m[0].length;
+    const [, code, link, bold, struck, italic, sign] = m;
     if (code) out.push(h('code', {}, code));
     else if (link != null) out.push(link);
     else if (bold) out.push(h('strong', {}, bold));
     else if (struck) out.push(h('s', {}, struck));
     else if (italic) out.push(h('em', {}, italic));
+    else if (sign) out.push(sign);
     else out.push(h('br'));
   }
-  return [...out, text.length > 2000 ? text : rest].filter((part) => part !== '');
+  return [...out, text.slice(from)].filter((part) => part !== '');
 }
 
 /** Put a text on the clipboard. (The page may not use navigator.clipboard, being a guest in the app's.) */

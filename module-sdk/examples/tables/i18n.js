@@ -57,6 +57,10 @@ export function troubleText({ code, about: what }) {
       return what ? t('Say what to do with the column, like sum({what})', { what }) : t('Say what to do with the cells, like sum(B2:B5)');
     case 'arguments':
       return t('Something is missing between the brackets');
+    case 'units': {
+      const [a, b] = what.split('\n');
+      return a && b ? t('“{a}” and “{b}” don’t go together', { a, b }) : t('To a date you can only add days, weeks, months and years');
+    }
     default:
       return t('This is too much to work out');
   }

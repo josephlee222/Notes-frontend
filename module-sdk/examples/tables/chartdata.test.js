@@ -69,6 +69,33 @@ describe('which columns', () => {
     expect(chart(['Score', '1', '2', '3'])).toMatchObject({ x: { col: -1 }, series: [{ name: 'Score' }] });
   });
 
+  it('takes months, hours and other counted things at the left as labels', () => {
+    const month = chart(['月 | 収入 | 食費', '1月 | ¥280,000 | ¥42,300', '2月 | ¥281,000 | ¥39,800']);
+    expect(month.x).toMatchObject({ name: '月', kind: 'number' });
+    expect(labels(month)).toEqual(['1月', '2月']);
+    expect(names(month)).toEqual(['収入', '食費']);
+    expect(names(chart(['月 | 食費 | メモ', '1月 | ¥42,300 | 旅行', '2月 | ¥39,800 | ']))).toEqual(['食費']);
+    expect(chart(['Time | Temperature', '8am | 14 °C', '12pm | 19 °C', '1pm | 22 °C']).x.name).toBe('Time');
+    expect(chart(['Distance | Time', '5 km | 24 min', '10 km | 51 min']).x.name).toBe('Distance');
+    // But not when the names are further on.
+    expect(chart(['Price | Item | Qty', '$3 | Pen | 4', '$5 | Book | 2']).x.name).toBe('Item');
+  });
+
+  it('keeps months and hours in the order of the rows, and years on their scale', () => {
+    const winter = ['月 | 支出', '11月 | ¥300', '12月 | ¥500', '1月 | ¥400'];
+    expect(labels(chart(winter, 'chart: line'))).toEqual(['11月', '12月', '1月']);
+    expect(chart(winter, 'chart: line').scaled).toBe(false);
+    expect(labels(chart(['年 | 支出', '2023年 | ¥300', '2020年 | ¥500', '2022年 | ¥400'], 'chart: line'))).toEqual(['2020年', '2022年', '2023年']);
+  });
+
+  it('draws no row numbers and years beside the values', () => {
+    expect(names(chart(['Film | Year | Rating', 'Heat | 1995 | 8.3', 'Up | 2009 | 8.2']))).toEqual(['Rating']);
+    expect(names(chart(['# | Team | Points', '1 | Reds | 40', '2 | Blues | 38', '3 | Greens | 31']))).toEqual(['Points']);
+    // But numbers that only look like years, and the only ones there are.
+    expect(names(chart(['Day | Calories | Protein', 'Mon | 1850 | 90', 'Tue | 2100 | 110']))).toEqual(['Calories', 'Protein']);
+    expect(names(chart(['Film | Year', 'Heat | 1995', 'Up | 2009']))).toEqual(['Year']);
+  });
+
   it('calls columns without a name of their own by their letter', () => {
     const rows = ['A thing | | Price | Price', 'x | 1 | 2 | 3'];
     expect(chart(rows).columns.map(({ ref }) => ref)).toEqual(['A thing', 'B', 'Price', 'D']);
@@ -105,6 +132,20 @@ describe('the points', () => {
     expect(values(made)).toEqual([[5, null, null]]);
   });
 
+  it('leaves out a total among the rows, and says so', () => {
+    const rows = ['What | Cost', 'Hotel | $420', 'Flight | $310', 'Food | $180'];
+    for (const total of ['Total | $910', '**Total** | =sum', '合計： | =sum()']) {
+      const made = chart([...rows, total], 'chart: pie');
+      expect(made.total.n, total).toBe(910);
+      expect(codes(made)).toEqual(['total']);
+    }
+    // One that is something else stays.
+    expect(labels(chart([...rows, 'Total | $1,000']))).toHaveLength(4);
+    // Also when the rows are sorted.
+    const grid = gridOf([...rows, 'Total | $910'].join('\n'));
+    expect(labels(chartOf(grid, { order: [3, 0, 1, 2] }))).toEqual(['Hotel', 'Flight', 'Food']);
+  });
+
   it('keeps to the order of the rows', () => {
     const grid = gridOf('Item | Price\na | 2\nb | 3\nc | 1\n\nsort: Price, down');
     expect(labels(chartOf(grid, { order: order(grid, sortOf(grid.sheet)) }))).toEqual(['b', 'a', 'c']);
@@ -128,6 +169,11 @@ describe('the points', () => {
     expect(values(chart(['X | Y', '1 | 5', '1 | 6', '2 | 7'], 'chart: dots'))).toEqual([[5, 6, 7]]);
   });
 
+  it('doesn’t add up temperatures, speeds and prices for each kilo', () => {
+    for (const unit of [' °C', ' km/h', '度', ' bpm']) expect(labels(chart(['City | High', `Paris | 21${unit}`, `Paris | 23${unit}`])), unit).toEqual(['Paris', 'Paris']);
+    expect(labels(chart(['City | Rain', 'Paris | 21 mm', 'Paris | 23 mm']))).toEqual(['Paris']);
+  });
+
   it('puts days and numbers where they belong for lines, but not for columns', () => {
     const rows = ['Day | Steps', '2026-12-03 | 5', '2026-12-01 | 4', 'soon | 9', '2026-12-10 | 6', '2026-12-01 | 1'];
     const line = chart(rows, 'chart: line');
@@ -142,6 +188,7 @@ describe('the points', () => {
   });
 
   it('gives dots numbers or days to go by', () => {
+    expect(codes(chart(['City | People', 'Rome | 4', 'Oslo | 2'], 'chart: dots'))).toEqual(['words']);
     const rows = ['Name | Height | Weight', 'Ann | 162 cm | 58 kg', 'Bob | 180 cm | 82 kg'];
     const made = chart(rows, 'chart: dots');
     expect(made).toMatchObject({ x: { name: 'Height' }, series: [{ name: 'Weight' }], scaled: true, notes: [] });
@@ -198,6 +245,15 @@ describe('scales', () => {
   it('has a plot for each unit', () => {
     const { series } = chart(money, 'y: Rent, Weight, Food');
     expect(plotsOf(series).map((plot) => names(plot))).toEqual([['Rent', 'Food'], ['Weight']]);
+  });
+
+  it('gives plain numbers of very different size a plot each, unless they are stacked', () => {
+    const rows = ['Year | Visitors | Members', '2023 | 48,000 | 250', '2024 | 61,000 | 610'];
+    expect(plotsOf(chart(rows).series).map((plot) => names(plot))).toEqual([['Visitors'], ['Members']]);
+    expect(plotsOf(chart(rows).series, true)).toHaveLength(1);
+    expect(chart(rows, 'chart: stacked columns').stacked).toBe(true);
+    // The same unit is there to be compared.
+    expect(plotsOf(chart(['What | Rent | Coffee', 'Jan | $2,850 | $42']).series)).toHaveLength(1);
   });
 
   it('puts what is above zero on top of each other, and hangs the rest under it', () => {

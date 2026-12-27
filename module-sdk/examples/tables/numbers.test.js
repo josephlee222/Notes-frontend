@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { add, DATE, halfWidth, NONE, number, over, PERCENT, placesOf, readNumber, round, sameUnit, shared, times, today, writeIn, writeNumber } from './numbers.js';
+import { add, halfWidth, number, over, placesOf, readNumber, round, times, today, writeIn, writeNumber } from './numbers.js';
+import { DATE, NONE, PERCENT } from './units.js';
 
 writeIn('en-US');
 afterEach(() => writeIn('en-US'));
@@ -23,8 +24,14 @@ describe('reading', () => {
     expect(r('3 kg').unit).toBe(r('5 kg').unit);
     expect(r('12%').unit).toBe(PERCENT);
     expect(r('12').unit).toBe(NONE);
-    expect(sameUnit(r('3kg').unit, r('3 kg').unit)).toBe(true);
-    expect(sameUnit(r('$3').unit, r('€3').unit)).toBe(false);
+  });
+  it('knows below zero, large and pointed numbers', () => {
+    const n = (text) => r(text)?.n;
+    expect(['($1,200)', '(5)', '(-5)', '()'].map(n)).toEqual([-1200, -5, undefined, undefined]);
+    expect(['5k', '$1.5M', '5M', '3万円', '3万', '1.2億', '2千円', '5千克', '5千米'].map(n)).toEqual([5000, 1500000, 5, 30000, 30000, 1.2e8, 2000, 5, 5]);
+    expect(['1.250.000', 'Rp 1.250.000', 'Rp 150.000', '1.200 €', '€1.759', '$3.459', '1.200 kg', '192.168.100.200', '1.200.300.400 €'].map(n)).toEqual([1250000, 1250000, 150000, 1200, 1.759, 3.459, 1.2, undefined, 1200300400]);
+    expect(['￥3500', 'Rs. 12,000', 'Rs 500', '50 Fr.', 'Fr. 50', '5 kilograms', '500 रुपये', '3 ชิ้น'].map(n)).toEqual([3500, 12000, 500, 50, 50, 5, 500, 3]);
+    expect(['7h 30m', '7:30', '1st', '2nd', '½'].map(n)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
   it('knows days', () => {
     expect(r('2026-12-30')).toMatchObject({ unit: DATE, n: Date.UTC(2026, 11, 30) / 864e5 });
@@ -66,7 +73,8 @@ describe('calculating', () => {
   const x = (op, a, b, ...more) => w(op(r(a), r(b), ...more));
   it('keeps the unit', () => {
     expect([x(times, '$4.50', '3'), x(times, '$5', '3'), x(times, '3', '$5'), x(times, '¥1200', '1.1'), x(times, '3 kg', '2'), x(over, '$10', '3'), x(over, '$9', '$3')]).toEqual(['$13.50', '$15', '$15', '¥1,320', '6 kg', '$3.33', '3']);
-    expect([x(add, '$5', '$2.50'), x(add, '$5', '2'), x(add, '3 kg', '500 g'), x(times, '3 h', '$20')]).toEqual(['$7.50', '$7', '503', '60']);
+    expect([x(add, '$5', '$2.50'), x(add, '$5', '2'), x(add, '3 kg', '500 g'), x(times, '3 h', '$20')]).toEqual(['$7.50', '$7', '3.5 kg', '$60']);
+    expect([x(times, '$4.50', '2 kg'), x(over, '$9', '3 kg'), x(over, '2 h', '30 min'), x(over, '90 min', '45 min')]).toEqual(['$9.00', '$3', '4', '2']);
   });
   it('has no small change for yen, but for yuan', () => {
     const each = () => ['¥1000', '1000円', '¥99.90', '₩1000', '1000元'].map((text) => x(over, text, '3'));
@@ -80,12 +88,11 @@ describe('calculating', () => {
   });
   it('counts days', () => {
     expect([x(add, '2026-12-30', '2026-12-01', -1), x(add, '2026-12-30', '3'), x(add, '3', '2026-12-30')]).toEqual(['29', '2027-01-02', '2027-01-02']);
+    expect([x(add, '2026-12-30', '2 weeks'), x(add, '2026-01-31', '1 month'), x(add, '2026-03-31', '1 month', -1), x(add, '2024-02-29', '1 year'), x(add, '3 days', '2026-12-30')]).toEqual(['2027-01-13', '2026-02-28', '2026-02-28', '2025-02-28', '2027-01-02']);
+    expect([add(r('2026-12-30'), r('3 h')), add(r('2026-12-30'), r('5 kg')), add(r('3'), r('2026-12-30'), -1)].map((v) => v.n)).toEqual([NaN, NaN, NaN]);
   });
-  it('finds the unit of a list', () => {
-    const unit = (...texts) => shared(texts.map(r));
-    expect(unit('$1', '2', '$3')).toBe(r('$1').unit);
-    expect(unit('$1', '€2')).toBe(NONE);
-    expect(unit('1', '2')).toBe(NONE);
+  it('leaves nothing of a division behind', () => {
+    expect(times(over(r('100'), r('3')), r('3')).n).toBe(100);
   });
 });
 

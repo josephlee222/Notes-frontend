@@ -2,13 +2,15 @@
 // text is up to block.js (`app`); this only knows places: { r, c }, where r is a line on screen (-1: the names) and c a column
 // (-1: the handle in front of a row).
 import { animate, h, icon, isComposing, isEnter, place, reduced, rich } from './dom.js';
+import { nameKey } from './formula.js';
 import { composes, t, troubleText } from './i18n.js';
 import { pasted, toTabs } from './sheet.js';
+import { reveal } from './ui.js';
 
 /**
- * app: { editable(), edit(place, options), typing(), leave(), wait(place): someone may begin to type there; waiting(): whether the
- *        field has the focus for that, point(place), fill(lines, left, texts, bottom), openColumn(c, button), sort(c), openRow(r, button),
- *        moveRow(r, by), tab(place, back), undo(), redo(), selected() }
+ * app: { editable(), edit(place, options), typing(), leave(place), unfold(), wait(place): someone may begin to type there; waiting():
+ *        whether the field has the focus for that, point(place), fill(lines, left, texts, { bottom, from }), fillNames(left, texts),
+ *        openColumn(c, button), sort(c), openRow(r, button), moveRow(r, by), tab(place, back), undo(), redo(), selected() }
  */
 export function gridView(app) {
   const names = h('tr', { class: 'names' });
@@ -28,15 +30,18 @@ export function gridView(app) {
   let end = null; // the other corner, when several cells are selected
   let finger = false; // whether the last press was one
   let pressed = false; // whether a press selected the cell
+  let whole = false; // whether Ctrl+A selected everything
 
   // ---- Drawing -------------------------------------------------------------------------------------------------------
 
-  /** view: { lines: [{ key, foot, cells, fresh }], cols, editable, sort, typing: { r, c, text: null while it is a formula } | null, label } */
+  /** view: { lines: [{ key, foot, number, cells, fresh }], cols, editable, sort: a word for the order, sorted: { col, down } | null, typing: { r,
+   *  c, text: null while it is a formula } | null, now(place): where that is by now, or null, label } */
   function draw(next) {
     const before = view.sort !== next.sort && !reduced() ? tops() : null;
     const inside = hasFocus();
     view = next;
     table.setAttribute('aria-label', next.label);
+    table.setAttribute('aria-multiselectable', 'true');
     drawNames();
     const seen = new Map();
     lines = next.lines.map((line) => {
@@ -49,15 +54,15 @@ export function gridView(app) {
     place(body, lines.filter((_, i) => !next.lines[i].foot));
     place(foot, lines.filter((_, i) => next.lines[i].foot));
     foot.hidden = !foot.firstChild;
-    at = near(at);
-    end = end && near(end);
+    at = near(next.now?.(at) || at);
+    end = end && near(next.now?.(end) || end);
     mark();
     if (inside && !app.typing()) focus();
     edges();
     if (before) glide(before);
   }
   function drawNames() {
-    const { cols, editable, sort, typing } = view;
+    const { cols, editable, sorted: sort, typing } = view;
     heads.length = Math.min(heads.length, cols.length);
     cols.forEach((col, c) => {
       const head = (heads[c] ||= makeHead(c));
@@ -122,11 +127,13 @@ export function gridView(app) {
     // (A column's cells are all on the same side; only words go on in a second line.)
     const kind = `${col.kind === 'number' ? 'number ' : ''}${typed == null && v != null && typeof v !== 'string' ? 'value' : 'text'}`;
     const error = typed == null && cell?.error;
-    const key = `${kind}\n${typed != null}\n${!!cell?.formula}\n${error ? `${error.code} ${error.about}` : ''}\n${text}`;
+    const odd = typed == null && cell?.odd;
+    const key = `${kind}\n${typed != null}\n${!!cell?.formula}\n${!!odd}\n${error ? `${error.code} ${error.about}` : ''}\n${text}`;
     if (td.key === key) return;
     td.key = key;
-    td.className = [kind, typed != null && 'typing', cell?.formula && 'result', error && 'wrong'].filter(Boolean).join(' ');
+    td.className = [kind, typed != null && 'typing', cell?.formula && 'result', error && 'wrong', odd && 'odd'].filter(Boolean).join(' ');
     const [box] = td.children;
+    td.title = odd ? t('Not counted: this isn’t read as a number') : '';
     if (typed != null) box.textContent = `${typed}\u200b`; // (so that an empty one keeps its height)
     else if (error) box.replaceChildren(h('span', { title: troubleText(error) }, h('span', { 'aria-hidden': 'true' }, '?'), h('span', { class: 'sr' }, troubleText(error))));
     else box.replaceChildren(...(typeof v === 'string' ? rich(text) : [text]));
@@ -183,6 +190,7 @@ export function gridView(app) {
   function mark() {
     for (const el of marked) {
       el.classList.remove('in-range', 'at');
+      el.removeAttribute('aria-selected');
       el.tabIndex = -1;
     }
     marked = [];
@@ -192,12 +200,14 @@ export function gridView(app) {
     marked.push(now);
     if (at.r < 0 || at.c < 0) return;
     now.classList.add('at');
+    now.setAttribute('aria-selected', 'true');
     if (!end) return;
     const { top, bottom, left, right } = area();
     for (let r = Math.max(0, top); r <= bottom; r++) {
       for (let c = left; c <= right; c++) {
         const td = lines[r].tds[c];
         td.classList.add('in-range');
+        td.setAttribute('aria-selected', 'true');
         marked.push(td);
       }
     }
@@ -211,7 +221,7 @@ export function gridView(app) {
     if ((composed || composes()) && view.editable && !finger && !app.typing() && at.r >= 0 && at.c >= 0 && e.target === elementAt(at)) app.wait(at);
   });
   function select(to, { extend = false, quiet = false } = {}) {
-    pressed = false;
+    pressed = whole = false;
     if (extend && at.r >= 0 && at.c >= 0) end = near({ r: Math.max(0, to.r), c: Math.max(0, to.c) });
     else {
       at = near(to);
@@ -221,7 +231,8 @@ export function gridView(app) {
     mark();
     if (quiet) return;
     focus();
-    elementAt(end || at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const now = elementAt(end || at);
+    if (now) reveal(now);
     app.selected();
   }
 
@@ -244,9 +255,9 @@ export function gridView(app) {
     if (to.r < 0 || to.c < 0) return;
     // A second press on a cell types in it; not the first one on the cell that Enter went to.
     const again = pressed && hasFocus() && elementAt(at) === elementAt(to) && !end && !e.shiftKey;
-    app.leave();
+    const now = app.leave(to);
     e.preventDefault();
-    select(to, { extend: e.shiftKey });
+    select(now, { extend: e.shiftKey });
     pressed = true;
     drag = { again, moved: false };
   });
@@ -254,7 +265,7 @@ export function gridView(app) {
     // (A finger may only want to scroll: this comes once it was a tap.)
     const to = finger && placeOf(e.target);
     if (to && app.point(to)) handled = true;
-    if (handled) e.preventDefault();
+    if (handled || (app.typing() && placeOf(e.target))) e.preventDefault();
   });
   table.addEventListener('pointermove', (e) => {
     if (!drag || !(e.buttons & 1)) return;
@@ -270,15 +281,15 @@ export function gridView(app) {
   });
   addEventListener('pointercancel', () => (drag = null));
   table.addEventListener('click', (e) => {
-    const to = placeOf(e.target);
-    if (!to || handled) return;
+    const on = placeOf(e.target);
+    if (!on || handled) return;
+    // (A cell pressed with the mouse was dealt with when the press began.)
+    const to = on.r < 0 || on.c < 0 || finger ? app.leave(on) : on;
     if (to.r < 0) {
-      app.leave();
       select(to);
       if (view.editable) app.openColumn(to.c, heads[to.c].button);
       else app.sort(to.c);
     } else if (to.c < 0) {
-      app.leave();
       select(to);
       app.openRow(to.r, elementAt(to));
     } else if (finger) {
@@ -300,8 +311,10 @@ export function gridView(app) {
     else if (step) select(ctrl ? { r: step[0] ? (step[0] < 0 ? 0 : last) : r, c: step[1] ? (step[1] < 0 ? 0 : width() - 1) : c } : { r: r + step[0], c: c + step[1] }, { extend: e.shiftKey });
     else if (e.key === 'Home' || e.key === 'End') select({ r: ctrl ? (e.key === 'Home' ? 0 : last) : r, c: e.key === 'Home' ? 0 : width() - 1 }, { extend: e.shiftKey });
     else if (ctrl && e.key.toLowerCase() === 'a' && last >= 0) {
+      app.unfold();
       at = { r: 0, c: 0 };
-      select({ r: last, c: width() - 1 }, { extend: true });
+      select({ r: view.lines.length - 1, c: width() - 1 }, { extend: true });
+      whole = true;
     } else if (ctrl && e.key.toLowerCase() === 'z' && view.editable) (e.shiftKey ? app.redo : app.undo)();
     else if (ctrl && e.key.toLowerCase() === 'y' && view.editable) app.redo();
     else if (e.key === 'Escape') select(at);
@@ -333,34 +346,61 @@ export function gridView(app) {
     app.fill(places(range), range.left, places(range).map(() => Array.from({ length: range.right - range.left + 1 }, () => '')));
   }
   const mine = () => !app.typing() && at.r >= 0 && at.c >= 0 && hasFocus();
+  const minus = ({ v, text }) => (v && typeof v === 'object' ? text.replace('−', '-') : text); // (as a spreadsheet writes it)
   // Other apps get what the cells show; pasted here again, their formulas come back.
-  let copied = {};
-  const copy = (e) => {
+  let copied = {}; // { text, own: the cells' own texts, from: where they were, { rows, left }, heads: whether the names come first }
+  const copy = (e, { cut = false } = {}) => {
     const { left, right } = area();
-    const cells = places(area()).map((r) => view.lines[r].cells.slice(left, right + 1));
-    copied = { text: toTabs(cells.map((row) => row.map((cell) => cell.text))), own: cells.map((row) => row.map((cell) => cell.own || cell.text)) };
+    const rows = places(area()).map((r) => view.lines[r]);
+    const cells = rows.map((line) => line.cells.slice(left, right + 1));
+    const heads = whole ? [view.cols] : [];
+    copied = {
+      text: toTabs([...heads.map((cols) => cols.map((col) => col.name)), ...cells.map((row) => row.map(minus))]),
+      own: [...heads.map((cols) => cols.map(({ name, formula }) => (formula ? `${name} = ${formula}` : name))), ...cells.map((row) => row.map((cell) => cell.own || cell.text))],
+      heads: whole,
+      // (What is taken away and put somewhere else goes on about the same cells.)
+      from: cut ? null : { rows: rows.map((line) => line.number), left },
+    };
     e.clipboardData.setData('text/plain', copied.text);
     e.preventDefault();
   };
   document.addEventListener('copy', (e) => mine() && !String(getSelection()) && copy(e));
   document.addEventListener('cut', (e) => {
     if (!mine() || !view.editable) return;
-    copy(e);
+    copy(e, { cut: true });
     clear();
   });
   document.addEventListener('paste', (e) => {
-    if (!mine() || !view.editable) return;
+    if (!(mine() || (at.r < 0 && !app.typing() && hasFocus())) || !view.editable) return;
     const text = e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
     paste(text);
   });
-  /** Put a pasted text in, from the selected cell on. */
+  /** Put a pasted text in, from the selected cell or name on. */
   function paste(text) {
-    const { top: r, left: c, bottom } = area();
-    const texts = (text.replace(/\r\n/g, '\n') === copied.text && copied.own) || pasted(text) || [[text.replace(/\s+/g, ' ').trim()]];
-    app.fill(texts.map((_, i) => r + i), c, texts, bottom);
-    end = texts.length > 1 || texts[0].length > 1 ? near({ r: r + texts.length - 1, c: c + texts[0].length - 1 }) : null;
+    const own = text.replace(/\r\n/g, '\n') === copied.text;
+    let texts = own ? copied.own : pasted(text) || [[text.replace(/\s+/g, ' ').trim()]];
+    let from = own ? copied.from : null;
+    if (at.r < 0) {
+      app.fillNames(at.c, texts);
+      app.selected();
+      return;
+    }
+    const range = area();
+    const { top: r, left: c, bottom } = range;
+    // (Names that stand over these columns already aren't a row.)
+    if (texts.length > 1 && texts[0].some(Boolean) && (own ? copied.heads : texts[0].every((name, k) => nameKey(name) === nameKey(view.cols[c + k]?.name || '')))) texts = texts.slice(1);
+    if (end && texts.length === 1 && texts[0].length === 1) {
+      // One value goes in every cell that is selected.
+      const rows = places(range);
+      if (from) from = { ...from, rows: rows.map(() => from.rows[0]) };
+      const wide = Array.from({ length: range.right - c + 1 }, (_, k) => k);
+      app.fill(rows, c, rows.map(() => wide.map(() => texts[0][0])), { bottom, from, same: true });
+      app.selected();
+      return;
+    }
+    if (app.fill(texts.map((_, i) => r + i), c, texts, { bottom, from })) end = texts.length > 1 || texts[0].length > 1 ? near({ r: r + texts.length - 1, c: c + texts[0].length - 1 }) : null;
     mark();
     app.selected();
   }
@@ -374,6 +414,11 @@ export function gridView(app) {
     paste,
     swap,
     elementAt,
+    /** Keep the columns as wide as they are, while the letters are there. */
+    hold(on) {
+      const wide = heads.map(({ th }) => th.getBoundingClientRect().width);
+      heads.forEach(({ th }, c) => (th.style.width = on ? `${wide[c]}px` : ''));
+    },
     get at() {
       return at;
     },

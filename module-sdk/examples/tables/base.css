@@ -129,6 +129,10 @@ button {
     color: var(--notes-error);
   }
 }
+/* (A picture, so that it lies over any colour and leaves the ring alone.) */
+.button:active:not(:disabled) {
+  background-image: linear-gradient(var(--notes-divider), var(--notes-divider));
+}
 @media (pointer: coarse) {
   .button {
     min-width: 40px;
@@ -202,4 +206,29 @@ button {
   background: var(--notes-paper);
   box-shadow: var(--shadow);
   outline: none;
+}
+
+/* ---- On paper, which is white ---- */
+@media print {
+  :root,
+  [data-theme] {
+    --notes-paper: #fff !important;
+    --notes-text: #000 !important;
+    --notes-text-muted: #444 !important;
+    --fill: transparent;
+    --line: #bbb;
+  }
+}
+
+/* ---- High contrast, which shows no shadows and no colours of ours ---- */
+@media (forced-colors: active) {
+  .button:is([aria-pressed='true'], [aria-checked='true']) {
+    outline: 1px solid CanvasText;
+    outline-offset: -3px;
+  }
+  .button:focus-visible,
+  .select select:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
 }

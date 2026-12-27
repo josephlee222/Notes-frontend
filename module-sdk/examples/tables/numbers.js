@@ -3,29 +3,11 @@
 // it has, fixed whether they all show ("4.50") or only the ones that are needed, and least how many show at least: what comes
 // of prices written like 4.50 has two decimals as well.
 
-export const NONE = Object.freeze({ before: '', after: '' });
-/** 12% is 0.12 with this unit. */
-export const PERCENT = Object.freeze({ before: '', after: '%' });
-/** A day: n counts them, from 1970. */
-export const DATE = Object.freeze({ before: '', after: '', date: true });
+import { alike, CODES, DATE, isMoney, isPlain, isPointed, isWhole, largeAt, NONE, PERCENT, SIGNS, spanOf, unitOf } from './units.js';
 
-export const isPlain = (unit) => unit === NONE;
-// ("1 day" and "2 days" count the same; metres, m, and milliseconds, ms, don't.)
-const one = (after) => after.trim().replace(/(\p{L}{2})s$/u, '$1');
-export const sameUnit = (a, b) => a === b || (a.before === b.before && one(a.after) === one(b.after) && !a.date === !b.date);
-/** The unit for what is made of both, when they are the same: days, rather than day. */
-const either = (a, b) => (b.after.trim().length > a.after.trim().length ? b : a);
-
-const units = new Map();
-/** The same object for the same unit. */
-export function unitOf(before = '', after = '') {
-  if (!before && !after) return NONE;
-  if (!before && /^\s*%$/.test(after)) return PERCENT;
-  const key = `${before}\n${after}`;
-  if (!units.has(key)) units.set(key, Object.freeze({ before, after }));
-  return units.get(key);
-}
 export const number = (n, { unit = NONE, places = null, fixed = false, least = 0 } = {}) => ({ n: tidy(n), unit, places, fixed, least });
+/** (Times and divided by leave no dust worth wiping, and 100 / 3 * 3 has to be 100 again.) */
+const raw = (n, more) => ({ ...number(0, more), n });
 export const leastOf = (values) => values.reduce((most, v) => Math.max(most, v.least || 0), 0);
 
 /** Without the dust that adding binary fractions leaves: 0.1 + 0.2 is 0.3. */
@@ -33,24 +15,24 @@ export const tidy = (n) => (Number.isFinite(n) && !Number.isInteger(n) ? Number(
 
 /** Full width letters, digits and signs (Japanese, Chinese keyboards) and the typographic ones a phone puts in, one for one. */
 export const halfWidth = (text) =>
-  text.replace(/[\uff01-\uff5e\u3000\u00a0\u2212\u2012\u2013\u00d7\u22c5\u00f7\u201c\u201d\u201e\u3001]/g, (c) => {
+  text.replace(/[\uffe1\uffe5\uffe6\uff01-\uff5e\u3000\u00a0\u2212\u2012\u2013\u00d7\u22c5\u00f7\u201c\u201d\u201e\u3001]/g, (c) => {
     const code = c.charCodeAt(0);
     if (code >= 0xff01 && code <= 0xff5e) return String.fromCharCode(code - 0xfee0);
-    return { '\u3000': ' ', '\u00a0': ' ', '\u00d7': '*', '\u22c5': '*', '\u00f7': '/', '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u3001': ',' }[c] || '-';
+    return { '\uffe1': '£', '\uffe5': '¥', '\uffe6': '₩', '\u3000': ' ', '\u00a0': ' ', '\u00d7': '*', '\u22c5': '*', '\u00f7': '/', '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u3001': ',' }[c] || '-';
   });
 
-/** Signs of money. */
-export const SIGNS = '$€£¥₩₹₽₺₫฿₱₪₴';
-const CODES = 'AED|AUD|BRL|CAD|CHF|CNY|CZK|DKK|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KRW|MXN|MYR|NOK|NZD|PHP|PLN|RMB|RUB|SEK|SGD|THB|TRY|TWD|USD|VND|ZAR|RM|Rp|kr|Fr';
 const DIGITS = [
   String.raw`\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?`, // 1,234.50 (and 1,00,000)
   String.raw`\d{1,3}(?:\.\d{3})+,\d+`, // 1.234,50
+  String.raw`\d{1,3}(?:\.\d{3}){2,}(?![.\d])`, // 1.250.000
   String.raw`\d{1,3}(?:[ '’\u202f]\d{3})+(?:[.,]\d+)?`, // 1 234,50
   String.raw`\d+(?:[.,]\d+)?`, // 12.5 and 12,5
   String.raw`\.\d+`,
 ].join('|');
-const NUMBER = new RegExp(String.raw`^([-+]?)\s?((?:[A-Z]{0,3}[${SIGNS}]|(?:${CODES})(?=[\s\d]))\s?)?([-+]?)(${DIGITS})(\s?(?:%|[${SIGNS}]|[\p{L}°µ][\p{L}°µ²³/]{0,7}))?$`, 'u');
-const FIRST = new RegExp(`^(?:${DIGITS})(?!\\d)`, 'u');
+const NUMBER = new RegExp(String.raw`^([-+]?)\s?((?:[A-Z]{0,3}[${SIGNS}]|(?:${CODES})(?=[\s\d]))\s?)?([-+]?)(${DIGITS})(\s?(?:%|[${SIGNS}]|${CODES}|[\p{L}°µ][\p{L}\p{M}°µ²³/]{0,19}))?$`, 'u');
+// (In a formula nothing with more parts than 1.250.000: 192.168.100.200 is a computer's address.)
+const FIRST = new RegExp(`^(?:${DIGITS.replace('{2,}', '{2}')})(?!\\d)`, 'u');
+const POINTED = /^\d{1,3}(?:\.\d{3}){2,}$/;
 const DAY = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/;
 
 /** The number a text says, as a value, or null when it says something else. */
@@ -59,18 +41,28 @@ export function readNumber(text) {
   const s = halfWidth(text).trim();
   const day = DAY.exec(s);
   if (day) return readDay(day);
-  const m = NUMBER.exec(s);
+  // (In a book of accounts what is between brackets is below zero.)
+  const inside = /^\(([^()+-]*)\)$/.exec(s);
+  const m = NUMBER.exec(inside ? inside[1] : s);
   if (!m) return null;
-  const [, sign, before = '', sign2, digits, after = ''] = m;
+  const [, sign = '', before = '', sign2, digits, tail = ''] = m;
   // (1st, 2nd and 3rd count nothing.)
-  if ((sign && sign2) || /^(?:st|nd|rd|th)$/i.test(after)) return null;
+  if ((sign && sign2) || /^(?:st|nd|rd|th)$/i.test(tail)) return null;
   const n = plainDigits(digits);
   // 007 is a name for something, and so is a number too long to count with.
   if (/^0\d/.test(n) || n.replace(/\D/g, '').length > 15) return null;
-  const unit = unitOf(before, after);
-  const places = (n.split('.')[1] || '').length;
-  const value = (sign === '-' || sign2 === '-' ? -1 : 1) * Number(n);
-  return { n: unit === PERCENT ? tidy(value / 100) : value, unit, places, fixed: true };
+  const large = largeAt(tail, before);
+  const unit = unitOf(before, large ? tail.slice(large.length) : tail);
+  if (POINTED.test(digits) && digits.length > 11 && !isMoney(unit)) return null; // (a computer's address)
+  const v = grown({ n: Number(n), unit, places: (n.split('.')[1] || '').length, fixed: true }, digits, large);
+  if (inside || sign === '-' || sign2 === '-') v.n = -v.n;
+  if (unit === PERCENT) v.n = tidy(v.n / 100);
+  return v;
+}
+/** The value with what comes of its unit: 1.200 € is 1200, for money has no three decimals, and 3万 is 30,000. digits: how it was written. */
+export function grown(v, digits, large) {
+  const power = large ? large.power : /^[1-9]\d{0,2}\.\d{3}$/.test(digits) && isPointed(v.unit) ? 3 : 0;
+  return power ? { ...v, n: tidy(v.n * 10 ** power), places: Math.max(0, v.places - power) } : v;
 }
 /** The number at the start of a text, also with its thousands apart or a decimal comma: { words, n, places }, or null. */
 export function numberAt(text) {
@@ -85,6 +77,7 @@ function plainDigits(digits) {
   if (last < 0) return digits.replace(/\D/g, '');
   const sign = digits[last];
   const after = digits.slice(last + 1);
+  if (POINTED.test(digits)) return digits.replace(/\D/g, '');
   // A comma before three digits (or several of them) sets thousands apart; anything else is where the decimals start.
   const decimals = !(sign === ',' && (digits.indexOf(',') !== last || (after.length === 3 && last > 0 && last < 4 && digits[0] !== '0' && !/[. '’\u202f]/.test(digits))));
   if (!decimals) return digits.replace(/\D/g, '');
@@ -112,13 +105,12 @@ export function round(n, places = 0) {
  *  two decimals at least. */
 export function placesOf({ n, unit, places, least = 0 }) {
   const shown = unit === PERCENT ? n * 100 : n;
+  if (Math.abs(shown) >= 1e21) return least; // (toFixed() has no digits for them)
   const size = shown ? Math.floor(Math.log10(Math.abs(shown))) : 0;
   const most = places ?? Math.min(8, Math.max(2, 3 - size));
   const text = round(shown, most).toFixed(most);
   return Math.max(least, text.includes('.') ? text.replace(/0+$/, '').split('.')[1].length : 0);
 }
-const isMoney = ({ before, after }) => !!before || /^\s?[$€£¥₩₹₽₺₫฿₱₪₴円元]$/.test(after);
-
 let locale;
 const formats = new Map();
 /** The language numbers are written in. */
@@ -148,45 +140,47 @@ export function writeNumber(value, places) {
 // ---- Calculating with units: $4.50 times 3 is $13.50, and $9 divided by $3 is 3. --------------------------------------
 
 const most = (a, b) => (a.places == null || b.places == null ? null : Math.max(a.places, b.places));
-// Money that has no small change. (¥ is yen, but yuan for who writes Chinese.)
-const WHOLE = /[₩₫円]|JPY|KRW|VND|IDR|HUF|Rp/;
-const isWhole = ({ before, after }) => WHOLE.test(before + after) || (/¥/.test(before + after) && !/^zh/.test(locale));
 /** An amount worked out from `from`: cents when that had them or when they are needed, and nothing smaller. */
 export function money(v, from) {
   if (!isMoney(v.unit)) return v;
   const own = from.places ?? 2;
   if (own > 0) return { ...v, places: Math.max(2, own), fixed: true };
-  const most = isWhole(v.unit) ? 0 : 2;
+  const most = isWhole(v.unit, /^zh/.test(locale)) ? 0 : 2;
   return { ...v, places: Math.min(v.places ?? most, most) };
 }
 
+/** A day some days, weeks, months or years on; NaN for anything else. (A month after January 31 is the last day of February.) */
+function later(date, { n, unit }, sign) {
+  const { days, months } = spanOf(unit);
+  if (days) return date.n + sign * n * days;
+  if (!months) return NaN;
+  const from = new Date(date.n * 86400000);
+  const [y, m] = [from.getUTCFullYear(), from.getUTCMonth() + sign * Math.trunc(n * months)];
+  return Date.UTC(y, m, Math.min(from.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())) / 86400000;
+}
+/** (NaN when the two don't go together: $ and kg, or a day and hours.) */
 export function add(a, b, sign = 1) {
   // Adding 9% to something makes it 9% more.
   if (b.unit === PERCENT && a.unit !== PERCENT && !a.unit.date) return times(a, number(1 + sign * b.n, { places: b.places == null ? null : b.places + 2 }));
-  const n = a.n + sign * b.n;
-  if (a.unit.date && b.unit.date) return number(n, { places: 0 });
-  const unit = a.unit.date || b.unit.date ? DATE : isPlain(a.unit) ? b.unit : isPlain(b.unit) ? a.unit : sameUnit(a.unit, b.unit) ? either(a.unit, b.unit) : NONE;
-  return number(n, { unit, places: most(a, b), fixed: a.fixed && b.fixed, least: leastOf([a, b]) });
+  if (a.unit.date && b.unit.date) return number(sign < 0 ? a.n - b.n : NaN, { places: 0 });
+  if (a.unit.date) return { ...a, n: later(a, b, sign) };
+  if (b.unit.date) return { ...b, n: sign < 0 ? NaN : later(b, a, 1) };
+  const same = alike([a, b]);
+  if (!same) return number(NaN);
+  const [x, y] = same;
+  return number(x.n + sign * y.n, { unit: isPlain(x.unit) ? y.unit : x.unit, places: most(x, y), fixed: x.fixed && y.fixed, least: leastOf([x, y]) });
 }
 export function times(a, b) {
-  // (A share of something is that kind of thing; two different things, like metres and hours, are neither.)
-  const unit = a.unit === PERCENT || a.unit.date ? b.unit : isPlain(b.unit) || b.unit === PERCENT ? a.unit : isPlain(a.unit) ? b.unit : NONE;
+  // (A share of something is that kind of thing, and the price of 2 kg is money; metres times hours are neither.)
+  const unit = a.unit === PERCENT || a.unit.date ? b.unit : isPlain(b.unit) || b.unit === PERCENT ? a.unit : isPlain(a.unit) ? b.unit : isMoney(a.unit) === isMoney(b.unit) ? NONE : isMoney(a.unit) ? a.unit : b.unit;
   const parts = (v) => (v.places == null ? null : v.places + (v.unit === PERCENT ? 2 : 0));
   const places = parts(a) == null || parts(b) == null ? null : Math.min(8, parts(a) + parts(b));
-  return money(number(a.n * b.n, { unit: unit.date ? NONE : unit, places: unit === PERCENT && places != null ? Math.max(0, places - 2) : places, least: leastOf([a, b]) }), unit === a.unit ? a : b);
+  return money(raw(a.n * b.n, { unit: unit.date ? NONE : unit, places: unit === PERCENT && places != null ? Math.max(0, places - 2) : places, least: leastOf([a, b]) }), unit === a.unit ? a : b);
 }
 export function over(a, b) {
-  const unit = a.unit.date || sameUnit(a.unit, b.unit) || (!isPlain(b.unit) && b.unit !== PERCENT) ? NONE : a.unit;
-  return money(number(a.n / b.n, { unit, least: a.least }), a);
-}
-/** The unit several values have in common, for their sum or average; one without a unit goes along with the others. */
-export function shared(values) {
-  let unit = NONE;
-  for (const v of values) {
-    if (isPlain(v.unit)) continue;
-    if (isPlain(unit)) unit = v.unit;
-    else if (!sameUnit(unit, v.unit)) return NONE;
-    else unit = either(unit, v.unit);
-  }
-  return unit;
+  // ($9 / $3 is 3, and so is 90 min / 30 min; 2 h / 30 min is 4, and $9 / 3 kg is $3.)
+  const same = !isPlain(a.unit) && !isPlain(b.unit) && alike([a, b]);
+  if (same) return raw(same[0].n / same[1].n, { least: a.least });
+  const unit = a.unit.date || (!isPlain(b.unit) && b.unit !== PERCENT && !(isMoney(a.unit) && !isMoney(b.unit))) ? NONE : a.unit;
+  return money(raw(a.n / b.n, { unit, least: a.least }), a);
 }

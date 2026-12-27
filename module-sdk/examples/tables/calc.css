@@ -95,6 +95,9 @@
   line-height: inherit;
   text-align: right;
   overflow-wrap: anywhere;
+  /* (What is selected to copy is what was written.) */
+  -webkit-user-select: none;
+  user-select: none;
   cursor: pointer;
   outline: none;
   transition: background-color var(--notes-short) linear;
@@ -116,11 +119,18 @@
   width: max(calc(100% - 16px), 56px);
   border-top: 1px solid var(--notes-text-muted);
   opacity: 0.6;
+  transition: opacity var(--notes-short) linear;
+}
+/* (It would stick out under the frame of the line being typed in.) */
+.line.typing:not(.total) + .total .result::before {
+  opacity: 0;
 }
 .mark {
   padding: 4px 8px;
   color: var(--notes-text-muted);
   font-weight: 500;
+  -webkit-user-select: none;
+  user-select: none;
   cursor: help;
 }
 .trouble {
@@ -131,6 +141,16 @@
   font-size: 12px;
   line-height: 16px;
   overflow-wrap: anywhere;
+}
+/* (Beside the line while it is typed in, so that what is under it stays where it is.) */
+.typing .trouble {
+  flex: 0 1 auto;
+  order: 1;
+  padding: 4px 0 4px 8px;
+  line-height: 20px;
+}
+.typing .mark {
+  order: 2;
 }
 .more {
   margin: 6px 8px;
@@ -194,6 +214,10 @@
     color: var(--notes-text);
   }
 }
+.add:active,
+.result:enabled:active {
+  background: var(--notes-divider);
+}
 @media (pointer: coarse) {
   /* (Safari zooms in on a smaller field.) */
   .line {
@@ -207,7 +231,8 @@
   .words,
   .field,
   .result,
-  .mark {
+  .mark,
+  .typing .trouble {
     padding-top: 8px;
     padding-bottom: 8px;
   }
@@ -219,5 +244,16 @@
   .add {
     min-height: 40px;
     font-size: 14px;
+  }
+}
+
+/* ---- High contrast, which shows no shadows ---- */
+@media (forced-colors: active) {
+  .typing,
+  .result:focus-visible,
+  .words:focus-visible::after,
+  .add:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

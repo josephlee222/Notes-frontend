@@ -4,9 +4,10 @@
 //   chart: stacked columns     columns, bars, line, area, pie or dots
 //   x: Month                   the column with the labels, or "row numbers"
 //   y: Rent, Food              the columns to draw
-import { letterOf, nameKey } from './formula.js';
-import { isPlain, number, PERCENT, round, sameUnit, tidy, writeNumber } from './numbers.js';
+import { isTotal, letterOf, nameKey, outcomes } from './formula.js';
+import { number, round, tidy, writeNumber } from './numbers.js';
 import { listOf } from './sheet.js';
+import { isPlain, NONE, PERCENT, sameUnit } from './units.js';
 
 export const TYPES = ['columns', 'bars', 'line', 'area', 'pie', 'dots'];
 const STACKS = ['columns', 'bars', 'area'];
@@ -59,6 +60,8 @@ function named(grid, refs, text) {
 // ---- Which columns ---------------------------------------------------------------------------------------------------
 
 const isNumber = (v) => !!v && typeof v === 'object' && !v.unit.date && Number.isFinite(v.n);
+// Two temperatures don't add up to one, and neither do two speeds or prices per kilo.
+const LEVEL = /^\s?(?:°[cf]?|℃|℉|度|bpm|mph|kph|hpa|dba?|.+\/.+)$/i;
 const isDay = (v) => !!v && typeof v === 'object' && !!v.unit.date && Number.isFinite(v.n);
 
 /** What a column has: 'number', 'date' or 'text'. Numbers of which half count something else than the first ("2 cups,
@@ -79,6 +82,17 @@ function counting(grid, col) {
 const isYears = (list) => !!list && list[0] >= 1800 && list.at(-1) <= 2200;
 const isSteps = (list) => !!list && list.length > 1 && list.every((n, i) => i < 2 || n - list[i - 1] === list[1] - list[0]);
 
+// Units of the calendar and the clock.
+const WHEN = /^\s?(?:[年月日週周時时點点号號代]|年度|年代|月份|[ap]m|a\.m|p\.m)$/i;
+const isWhen = ({ after }) => WHEN.test(after);
+const YEAR = /\b(?:years?|yr|born|released?|founded|built|since|jahr|année|año)\b|年/i;
+const areYears = (grid, col) => grid.rows.every((row) => row[col].v == null || (isNumber(row[col].v) && row[col].v.n >= 1800 && row[col].v.n <= 2200));
+/** Whether each number of a column is another one. */
+function isApart(grid, col) {
+  const all = grid.rows.map((row) => row[col].text).filter(Boolean);
+  return new Set(all).size === all.length;
+}
+
 /** The column with the labels when `x` doesn't say, or -1 for row numbers. taken: the columns `y` asks for. */
 function usualX(grid, kinds, type, numbers, taken) {
   const free = numbers.filter((i) => !taken.includes(i));
@@ -89,14 +103,21 @@ function usualX(grid, kinds, type, numbers, taken) {
   const years = (i) => numbers.length > 1 && free.includes(i) && isYears(counting(grid, i));
   // Years at the very left are labels, too, also when there are words further on ("Year | Sales | Remarks").
   if (years(0)) return 0;
+  // The first column says when or which row it is, and counts something else than what comes after it: "1月 | ¥42,300", "8am | 17 °C".
+  const names = numbers.length > 1 && free.includes(0) && !isPlain(grid.cols[0].unit) && isApart(grid, 0) && numbers.some((i) => !sameUnit(grid.cols[i].unit, grid.cols[0].unit));
+  if (names && isWhen(grid.cols[0].unit)) return 0;
   const words = kinds.findIndex((kind, i) => kind !== 'number' && grid.rows.some((row) => row[i].text));
   if (words >= 0) return words;
+  if (names) return 0;
   const [first] = numbers;
   return numbers.length > 1 && free.includes(first) && (years(first) || isSteps(counting(grid, first))) ? first : -1;
 }
 /** The columns to draw when `y` doesn't say: every one that counts the same thing as the first. */
 function usualY(grid, x, numbers) {
-  const list = numbers.filter((i) => i !== x);
+  const all = numbers.filter((i) => i !== x);
+  // (Row numbers at the left and years say which row it is; drawn beside the others they would only hide them.)
+  const some = all.filter((i) => !(YEAR.test(grid.cols[i].name) && isYears(counting(grid, i))) && !(i === 0 && counting(grid, i)?.[0] === 1 && isSteps(counting(grid, i))));
+  const list = some.length ? some : all;
   return list.length ? list.filter((i) => sameUnit(grid.cols[i].unit, grid.cols[list[0]].unit)) : numbers;
 }
 
@@ -104,7 +125,8 @@ function usualY(grid, x, numbers) {
  * Everything the drawing needs. order: the row numbers in the order they show; type: what is drawn when the text doesn't say.
  *   type, stacked, stacks    stacks: whether it could be stacked
  *   columns                  every column of the table: { ref, name, kind, slot }, slot its colour (0-7) when it has numbers
- *   x                        { col, name, kind: 'text' | 'number' | 'date' | 'rows', years }; col is -1 for row numbers
+ *   x                        { col, name, own, unit, kind: 'text' | 'number' | 'date' | 'rows', years }; col is -1 for row numbers,
+ *                            own: whether the column has a name of its own
  *   usual                    { x, y } the columns when the settings don't say
  *   scaled                   whether points are as far apart as their numbers or days are
  *   points                   [{ label, at, name }]: at is the label's number or day, name what a dot is called
@@ -131,8 +153,11 @@ export function chartOf(grid, { order, type: usual } = {}) {
     if (col != null && !(type === 'dots' && col >= 0 && kinds[col] === 'text')) x = col;
     else if (col != null) notes.push({ code: 'words', name: grid.cols[col].name, used: grid.cols[x]?.name || '' });
   }
+  if (type === 'dots' && x < 0 && !settings.x && kinds.includes('text')) notes.push({ code: 'words', name: grid.cols[kinds.indexOf('text')].name, used: '' });
   const kind = x < 0 ? 'rows' : kinds[x];
-  const scaled = type === 'dots' || ((type === 'line' || type === 'area') && (kind === 'number' || kind === 'date'));
+  // (Months and hours go round, so "11月, 12月, 1月" stays in the order of the rows. Years don't.)
+  const scale = kind === 'date' || (kind === 'number' && (!isWhen(grid.cols[x].unit) || areYears(grid, x)));
+  const scaled = type === 'dots' || ((type === 'line' || type === 'area') && scale);
 
   // The values.
   const plainY = usualY(grid, x, numbers);
@@ -144,14 +169,21 @@ export function chartOf(grid, { order, type: usual } = {}) {
   const slots = slotsOf(numbers, cols);
   const series = cols.map((col) => ({ col, ref: refs[col], name: grid.cols[col].name || refs[col], slot: slots.get(col), unit: grid.cols[col].unit, values: [] }));
 
-  const stacks = STACKS.includes(type) && plotsOf(series).length < series.length;
+  const stacks = STACKS.includes(type) && plotsOf(series, true).length < series.length;
   const points = pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes });
   const chart = {
     type,
     stacked: read.stacked && stacks,
     stacks,
     columns: grid.cols.map(({ name }, i) => ({ ref: refs[i], name: name || refs[i], kind: kinds[i], slot: slots.get(i) ?? null })),
-    x: { col: x, name: x < 0 ? '' : grid.cols[x].name || refs[x], kind, years: kind === 'number' && isYears(counting(grid, x)) },
+    x: {
+      col: x,
+      name: x < 0 ? '' : grid.cols[x].name || refs[x],
+      own: x >= 0 && !!grid.cols[x].name,
+      unit: x < 0 ? NONE : grid.cols[x].unit,
+      kind,
+      years: kind === 'number' && isYears(counting(grid, x)),
+    },
     usual: { x: plainX, y: plainY },
     scaled,
     points,
@@ -185,12 +217,15 @@ function slotsOf(numbers, drawn) {
 function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) {
   const called = type === 'dots' ? kinds.findIndex((of, i) => i !== x && of === 'text' && grid.rows.some((row) => row[i].text)) : -1;
   // Rows with the same label belong together, but the sum of percentages says nothing.
-  const adds = type !== 'dots' && x >= 0 && !series.some(({ unit }) => unit === PERCENT);
+  const adds = type !== 'dots' && x >= 0 && !series.some(({ unit }) => unit === PERCENT || LEVEL.test(unit.after));
   const byLabel = new Map();
   let list = [];
   let odd = 0; // cells with another unit than their column
   let lost = 0; // rows with numbers, but nothing to say where they go
   let added = false;
+  let totals = 0; // rows that add up the others
+  const sums = new Map(); // a cell -> what is above it
+  for (const { col } of series) grid.rows.reduce((sum, row) => (sums.set(row[col], sum), sum + (isNumber(row[col].v) ? row[col].v.n : 0)), 0);
 
   for (const r of order || grid.rows.keys()) {
     const row = grid.rows[r];
@@ -207,6 +242,11 @@ function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) 
     const at = x < 0 ? (type === 'dots' ? list.length + 1 : null) : isDay(label.v) || isNumber(label.v) ? label.v.n : null;
     if (scaled && x >= 0 && (kind === 'date' ? !isDay(label.v) : !isNumber(label.v))) {
       if (some) lost++;
+      continue;
+    }
+    // A total among the rows is no part of them.
+    if (some && label && isTotal(label.text) && cells.every((cell) => !cell || isSum(cell, sums.get(cell)))) {
+      totals++;
       continue;
     }
     // (Empty rows, which people leave at the end.)
@@ -228,7 +268,12 @@ function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) 
   if (added) notes.push({ code: 'added' });
   if (lost) notes.push({ code: 'lost', n: lost, kind });
   if (odd) notes.push({ code: 'unit', n: odd });
+  if (totals) notes.push({ code: 'total', n: totals });
   return list.map(({ label, at, name }) => ({ label, at, ...(called >= 0 && { name }) }));
+}
+/** Whether a cell only says what the ones above it come to: =sum, or the same number. */
+function isSum({ own, v }, above) {
+  return outcomes.has(nameKey((own || '').replace(/^[=＝]|\s*\(\s*\)$/g, ''))) || Math.abs(v.n - above) <= 1e-9 * Math.abs(v.n);
 }
 /** Cells as one value: their sum. */
 function valueOf(cells) {
@@ -283,13 +328,19 @@ export function firstOf(chart, most) {
 
 // ---- Scales ----------------------------------------------------------------------------------------------------------
 
-/** The series in groups that count the same thing: one plot each, never two scales on one. */
-export function plotsOf(series) {
+/** The series in groups that count the same thing: one plot each, never two scales on one. Numbers without a unit may count
+ *  anything: beside thousands of visitors, dozens of members would be a line on the floor, so they get a plot of their own
+ *  (but not when they are stacked). */
+export function plotsOf(series, stacked = false) {
   const plots = [];
   for (const one of series) {
-    const plot = plots.find(({ unit }) => sameUnit(unit, one.unit));
-    if (plot) plot.series.push(one);
-    else plots.push({ unit: one.unit, series: [one] });
+    const top = one.values.reduce((most, v) => (v ? Math.max(most, Math.abs(v.n)) : most), 0);
+    const fits = (plot) => stacked || !isPlain(one.unit) || !top || !plot.top || Math.max(top, plot.top) < Math.min(top, plot.top) * 30;
+    const plot = plots.find((other) => sameUnit(other.unit, one.unit) && fits(other));
+    if (plot) {
+      plot.series.push(one);
+      plot.top = Math.max(plot.top, top);
+    } else plots.push({ unit: one.unit, top, series: [one] });
   }
   return plots;
 }

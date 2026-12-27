@@ -3,7 +3,7 @@
 import { h, isEnter, isEscape } from './dom.js';
 import { cellName, quoted } from './formula.js';
 import { t, troubleText } from './i18n.js';
-import { button } from './ui.js';
+import { button, intoView, reveal } from './ui.js';
 
 const FUNCTIONS = ['sum', 'average', 'min', 'max', 'count', 'round', 'if', 'percent'];
 const SIGNS = ['+', '-', '*', '/'];
@@ -12,16 +12,20 @@ const PATIENCE = 900;
 
 /**
  * app: { cover(): the element of the cell being typed in; result(): { text, error } what it comes to by now; names(): the
- *        columns' names; begin(): a word was begun while it waited; typed(): something was typed; done({ save, go }): it is over; pasted(text): several cells were pasted }
+ *        columns' names; begin(): a word was begun while it waited; typed(): something was typed; done({ save, go }): it is over;
+ *        pasted(text): several cells were pasted }
  */
 export function fieldView(app, { plane, sheet }) {
   let now = null; // { was, head, own, foot, hint }
   let quiet = 0;
+  let telling = 0;
   const area = h('textarea', { class: 'field', rows: 1, autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false' });
   const ghost = h('div', { 'aria-hidden': 'true' }); // the same text in the same clothes, to measure it
-  const says = h('p', { class: 'says', role: 'status' });
+  const says = h('p', { class: 'says' });
   const chips = h('div', { class: 'chips' });
-  const help = h('div', { class: 'help' }, says, chips);
+  // (What a screen reader says of it: once the fingers rest, not at every key.)
+  const news = h('p', { class: 'sr', role: 'status' });
+  const help = h('div', { class: 'help' }, says, chips, news);
   // (A press here leaves the caret, and a phone's keyboard, where they are. Stopping pointerdown would lose the click in Safari.)
   help.addEventListener('mousedown', (e) => e.preventDefault());
 
@@ -30,26 +34,27 @@ export function fieldView(app, { plane, sheet }) {
 
   /**
    * Open it. text: what is there; value: what to put in it (the text); over: typing goes over what was there; label; head: it is
-   * a column's name; hint: { text, shown, action, onAction }, words about the cell; pick: [from, to] of what is selected.
-   * After wait() what is being typed already stays.
+   * a column's name; right: its text is on that side; pad: numbers go in it, which are quicker with a phone's number pad;
+   * hint: { text, shown, action, onAction }, words about the cell; pick: [from, to] of what is selected. After wait() what is
+   * being typed already stays.
    */
-  function open({ text, value = text, over = false, finger = false, label, head = false, foot = false, numbers = false, hint = null, pick }) {
+  function open({ text, value = text, over = false, finger = false, label, head = false, foot = false, right = false, pad = false, hint = null, pick }) {
     const begun = over && waits();
     now = { was: text, head, foot, over, hint };
     if (!begun) area.value = over ? '' : value;
     area.setAttribute('aria-label', label);
     area.enterKeyHint = finger && !head ? 'next' : 'done';
     area.placeholder = hint?.shown || '';
-    // Numbers are quicker with a phone's number pad; the = button brings the letters back.
-    area.inputMode = finger && numbers && !formula() ? 'decimal' : 'text';
-    area.className = `field ${numbers ? 'number' : ''}`;
+    // (The = button brings the letters back.)
+    area.inputMode = finger && pad && !formula() ? 'decimal' : 'text';
+    area.className = ['field', right && 'number', head && 'head'].filter(Boolean).join(' ');
     if (!area.isConnected) plane.append(area);
     draw();
     if (!begun) {
       area.focus({ preventScroll: true });
       area.setSelectionRange(...(pick || [area.value.length, area.value.length]));
     }
-    area.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    reveal(area);
   }
   /** Lie over a cell out of sight, with the focus, for a word that someone may begin there. label: the cell and what is in it. */
   function wait(cell, label) {
@@ -68,6 +73,8 @@ export function fieldView(app, { plane, sheet }) {
   function close() {
     now = null;
     clearTimeout(quiet);
+    clearTimeout(telling);
+    news.textContent = '';
     area.remove();
     ghost.remove();
     help.remove();
@@ -85,7 +92,9 @@ export function fieldView(app, { plane, sheet }) {
     ghost.className = area.className;
     ghost.style.width = '';
     if (!ghost.isConnected) plane.append(ghost);
-    const width = Math.min(all.width, Math.max(a.width, 96, ghost.offsetWidth + 4));
+    // (A narrow column gets some room to type in, but not over its neighbours as long as the text fits.)
+    const own = ghost.offsetWidth + 4;
+    const width = Math.min(all.width, area.value && own <= a.width ? a.width : Math.max(a.width, 80, own));
     ghost.style.width = `${width}px`;
     const left = area.classList.contains('number') ? a.right - width : a.left;
     Object.assign(area.style, {
@@ -111,9 +120,14 @@ export function fieldView(app, { plane, sheet }) {
       else quiet = setTimeout(() => now && ((says.textContent = troubleText(error)), says.classList.remove('waiting')), says.textContent && !says.classList.contains('waiting') ? 0 : PATIENCE);
       if (error && says.classList.contains('waiting')) says.textContent = '=';
     } else says.textContent = now.hint?.text || '';
+    clearTimeout(telling);
+    telling = setTimeout(() => (news.textContent = says.textContent === '=' ? '' : says.textContent), PATIENCE + 50);
     says.hidden = !says.textContent;
     drawChips(calculates);
-    if (!help.isConnected) sheet.append(help);
+    if (!help.isConnected) {
+      sheet.append(help);
+      intoView(help);
+    }
     // Under the cell, and with its side.
     const all = sheet.getBoundingClientRect();
     const left = area.classList.contains('number') ? a.right - help.offsetWidth : a.left;
@@ -131,9 +145,10 @@ export function fieldView(app, { plane, sheet }) {
       chips.replaceChildren(
         ...[
           area.inputMode === 'decimal' && button(t('Calculate'), { icon: 'calculate', class: 'plain', onclick: letters }),
-          area.inputMode === 'decimal' && button('−', { class: 'plain', 'aria-label': t('Minus'), onclick: minus }),
-          // (An iPhone's number pad has no key for that.)
+          // (An iPhone's number pad has no keys for these.)
           area.inputMode === 'decimal' && button(t('Next'), { icon: 'right', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'tab' }) }),
+          area.inputMode === 'decimal' && button(t('Below'), { icon: 'down', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'down' }) }),
+          area.inputMode === 'decimal' && button('−', { class: 'plain sign-key', 'aria-label': t('Minus'), onclick: minus }),
           now.hint?.action && button(now.hint.action, { icon: 'rename', class: 'plain', onclick: now.hint.onAction }),
         ].filter(Boolean),
       );
@@ -208,7 +223,7 @@ export function fieldView(app, { plane, sheet }) {
     if (!now) return;
     const arrow = now.over && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !formula() && { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
     if (isEnter(e)) app.done({ save: true, go: e.shiftKey ? 'up' : 'enter' });
-    else if (e.key === 'Tab' && !now.head) app.done({ save: true, go: e.shiftKey ? 'back' : 'tab' });
+    else if (e.key === 'Tab') app.done({ save: true, go: e.shiftKey ? 'back' : 'tab' });
     else if (isEscape(e)) app.done({ save: false });
     else if (arrow && !e.isComposing) app.done({ save: true, go: arrow });
     else return;

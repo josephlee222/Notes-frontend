@@ -5,8 +5,9 @@
 import { chartOf, dayTicks, endsOf, firstOf, isWhole, MOST_SERIES, placesIn, plotsOf, rangeOf, ROWS, stackOf, textOf, thin, ticks, totalText, TYPES, writeType } from './chartdata.js';
 import { animate, h, icon, isEscape, place, rich, s } from './dom.js';
 import { t, tn } from './i18n.js';
-import { NONE, PERCENT, writeNumber } from './numbers.js';
+import { writeNumber } from './numbers.js';
 import { select } from './ui.js';
+import { NONE, PERCENT } from './units.js';
 
 const language = () => document.documentElement.lang || 'en';
 
@@ -62,12 +63,12 @@ function kindText({ type, stacked }) {
 /** "Rent and Food by Month" */
 function titleOf({ series, x }) {
   const values = listText(series.map(({ name }) => words(name)));
-  return x.col < 0 ? values : t('{values} by {labels}', { values, labels: words(x.name) });
+  return !x.own ? values : t('{values} by {labels}', { values, labels: words(x.name) });
 }
 /** A point's label for an axis. */
 const tickOf = ({ x }, { label, at }, day = DATED) => (x.kind === 'date' && at != null ? dayText(at, day) : words(label));
 /** The same for a sentence. */
-const labelOf = (chart, point) => (chart.x.col < 0 ? t('Row {n}', { n: point.label }) : tickOf(chart, point) || t('No label'));
+const labelOf = (chart, point) => (chart.x.col < 0 ? t('No. {n}', { n: point.label }) : tickOf(chart, point) || t('No label'));
 
 function noteText({ code, n, all, name, used, kind }, chart) {
   const labels = words(chart.x.name);
@@ -86,6 +87,8 @@ function noteText({ code, n, all, name, used, kind }, chart) {
         : tn(n, '{n} row has no number in “{labels}”, so it isn’t drawn.', '{n} rows have no number in “{labels}”, so they aren’t drawn.', { labels });
     case 'unit':
       return tn(n, '{n} number has another unit than the rest of its column, so it isn’t drawn.', '{n} numbers have another unit than the rest of their column, so they aren’t drawn.');
+    case 'total':
+      return tn(n, 'The row with the total isn’t drawn.', '{n} rows with totals aren’t drawn.');
     case 'negative':
       return tn(n, '{n} number is below zero, which a pie can’t show.', '{n} numbers are below zero, which a pie can’t show.');
     case 'stack':
@@ -200,7 +203,7 @@ function under(texts, at, step, width, { names }) {
   let every = 1;
   if (step < 44) every = Math.max(1, Math.ceil((Math.min(long, 84) + 8) / step));
   else if (!names) while (every * step < 110 && !whole(texts.filter((_, i) => i % every === 0), every * step - 8)) every++;
-  const room = every * step - 6;
+  const room = every * step - 8; // (as far apart as beside() wants them)
   const all = [];
   for (let i = 0; i < texts.length; i += every) if (texts[i]) all.push({ x: at(i), lines: step < 44 ? [fit(texts[i], Math.min(room, 160))] : wrap(texts[i], room) });
   return beside(all, 0, width);
@@ -215,7 +218,7 @@ function along({ x, points, type }, [low, high], at, width) {
       return { x: at(n), lines: [dayText(n, step === 'month' ? { month: 'short' } : DAY), ...year] };
     });
   const counted = (values) => {
-    const texts = x.years ? values.map(String) : axisTexts(values.length > 1 ? values : [0, ...values], NONE).slice(-values.length);
+    const texts = x.years ? values.map(String) : axisTexts(values.length > 1 ? values : [0, ...values], x.unit).slice(-values.length);
     return values.map((n, i) => ({ x: at(n), lines: [texts[i]] }));
   };
   // Right at the points, when they are few enough.
@@ -244,7 +247,7 @@ function upright(chart, width) {
   const { type, stacked, points, series, scaled, x: labels } = chart;
   const columns = type === 'columns';
   const n = points.length;
-  const plots = plotsOf(series);
+  const plots = plotsOf(series, stacked);
   const tall = plots.length > 2 ? 120 : plots.length > 1 ? 150 : width < 420 ? 200 : 240;
 
   // The numbers on the columns themselves, when they are few: with those there is nothing left for an axis to say.
@@ -384,7 +387,7 @@ function pointTold(chart, i) {
   return {
     title: labelOf(chart, chart.points[i]),
     rows: series.map((one) => ({ slot: one.slot, name: words(one.name), text: one.values[i] ? textOf(one, one.values[i]) : null })),
-    total: stacked && plotsOf(series).length === 1 && series.filter((one) => one.values[i]).length > 1 ? totalText(series, i) : null,
+    total: stacked && plotsOf(series, stacked).length === 1 && series.filter((one) => one.values[i]).length > 1 ? totalText(series, i) : null,
   };
 }
 
@@ -482,7 +485,7 @@ function across({ series, unit }, { stacked, left, width, n }) {
 function lying(chart, width) {
   const { stacked, points, series } = chart;
   const n = points.length;
-  const plots = plotsOf(series);
+  const plots = plotsOf(series, stacked);
   const { thick, tall } = rowOf(series, stacked);
   const names = points.map((point) => tickOf(chart, point));
   const left = Math.ceil(Math.min(widest(names), width * 0.35)) + 12;
@@ -606,6 +609,7 @@ const partName = (chart, part) => (part.slot < 0 ? t('Other ({n})', { n: part.co
 // ---- The element -----------------------------------------------------------------------------------------------------
 
 let ids = 0;
+const GROWS = 320; // how long the first drawing takes, in ms
 
 /**
  * chartView({ set }) -> { node, draw(grid, { order, editable, type, aside }) }. set(key, value): change the setting chart, x or y of
@@ -639,6 +643,8 @@ export function chartView({ set }) {
   let width = 0;
   let open = false;
   let begun = 0; // when the first drawing started to grow
+  let look = ''; // what kind of drawing it is, and of which columns
+  let marks = null; // the group with its columns, lines or dots
   let active = null; // the point that the card is about: { i, name }
   let layers = [];
 
@@ -669,7 +675,7 @@ export function chartView({ set }) {
     if (editable) strip.draw(chart);
 
     // Colours need names where one plot has two of them; a plot for each has its name over it.
-    const colours = !empty && plotsOf(series).length < series.length;
+    const colours = !empty && plotsOf(series, chart.stacked).length < series.length;
     const seen = colours ? series.filter(({ ref }) => !hidden.has(ref)) : [];
     const visible = seen.length ? seen : series;
     if (colours) drawLegend(visible);
@@ -692,18 +698,29 @@ export function chartView({ set }) {
     const { type } = chart;
     dip(svg);
     shown = { ...chart, series: visible };
+    const had = picture;
     // Columns and bars that there is room for.
     if (type === 'columns') {
       const least = Math.max(3, chart.stacked ? 3 : Math.max(...plotsOf(visible).map((plot) => plot.series.length)) * 1.5 + 1);
       shown = firstOf(shown, tens((width - 48) / least));
-    } else if (type === 'bars') shown = firstOf(shown, tens(1400 / rowOf(visible, chart.stacked).tall / plotsOf(visible).length));
+    } else if (type === 'bars') shown = firstOf(shown, tens(1400 / rowOf(visible, chart.stacked).tall / plotsOf(visible, chart.stacked).length));
     picture = type === 'pie' ? ring(shown) : type === 'bars' ? lying(shown, width) : upright(shown, width);
 
     svg.setAttribute('width', picture.width);
     svg.setAttribute('height', Math.ceil(picture.height));
+    svg.setAttribute('viewBox', `0 0 ${picture.width} ${Math.ceil(picture.height)}`);
     svg.setAttribute('aria-label', nameOf(shown));
     layers = [s('g', {}), s('g', {})];
-    drawing.replaceChildren(...picture.back, layers[0], ...picture.marks.map((mark) => mark.node), ...picture.front, layers[1]);
+    // Another kind of chart or other columns: the new marks come while the old ones go, if they were in as large a drawing.
+    // (New numbers just show.)
+    const looked = look;
+    look = [type, shown.stacked, shown.x.col, ...visible.map(({ col }) => col)].join();
+    const fades = look !== looked && !growing();
+    const old = fades && had?.width === picture.width && had.height === picture.height ? marks : null;
+    marks = s('g', {}, picture.marks.map((mark) => mark.node));
+    drawing.replaceChildren(...picture.back, layers[0], ...(old ? [old] : []), marks, ...picture.front, layers[1]);
+    if (fades) animate(marks, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    if (old) leave(old);
     if (type === 'pie') drawParts();
     place(body, [svg, type === 'pie' && parts, card]);
     body.classList.toggle('pie', type === 'pie');
@@ -717,13 +734,19 @@ export function chartView({ set }) {
   }
   const tens = (n) => Math.max(5, n > 20 ? Math.floor(n / 10) * 10 : Math.floor(n));
 
+  const growing = () => !begun || performance.now() - begun < GROWS;
+  function leave(old) {
+    const run = animate(old, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    if (run) run.finished.then(() => old.remove(), () => {});
+    else old.remove();
+  }
   /** The first time, columns grow and lines fade in. (A text that comes meanwhile goes on with it.) */
   function grow() {
+    if (!growing()) return;
     begun ||= performance.now();
     const at = performance.now() - begun;
-    if (at >= 320) return;
     const go = (part, frames) => {
-      const run = animate(part, frames, { duration: 320 });
+      const run = animate(part, frames, { duration: GROWS });
       if (run) run.currentTime = at;
     };
     for (const { node: mark, from, origin } of picture.marks) {

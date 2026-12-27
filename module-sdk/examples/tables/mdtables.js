@@ -1,10 +1,11 @@
 // The tables in a note's text: the Markdown ones and this module's own ```table and ```chart blocks. Where they are, and how
 // one turns into the other. Everything here is plain functions of the text, so mdtables.test.js can test them; panel.js
 // draws them. At the end: the examples of the panel's cheat sheet.
-import { nodes, read } from './formula.js';
+import { isTotal, nodes, read } from './formula.js';
 import { t } from './i18n.js';
-import { number, readNumber, sameUnit, writeNumber } from './numbers.js';
+import { number, readNumber, writeNumber } from './numbers.js';
 import { compute, formulaOf, namesOf, order, parse, setSetting, sortOf, toMarkdown } from './sheet.js';
+import { sameUnit } from './units.js';
 
 // ---- What a line of Markdown starts ----------------------------------------------------------------------------------
 
@@ -79,9 +80,9 @@ function bare(text) {
 const DEEPEST = 50; // lists and quotes in each other
 
 /**
- * The tables of a note in their order: { kind: 'markdown' | 'table' | 'chart', start, end, text, title, cells or code }. start and
+ * The tables of a note in their order: { kind: 'markdown' | 'table' | 'chart', start, end, text, title, cells and aligns, or code }. start and
  * end are its place in the content (whole lines), text is its source with \n for the line ends, title the heading above it.
- * cells: the rows of a Markdown table, its names first; code: the text in one of our blocks. This goes through the lines the
+ * cells: the rows of a Markdown table, its names first, and aligns: the line under them (:---, ---:); code: the text in one of our blocks. This goes through the lines the
  * way the app's own reader of Markdown does. Tables in lists and quotes are left out: what comes in their place would have to
  * be written like the lines around it.
  */
@@ -97,12 +98,12 @@ export function tablesIn(content) {
     readLine({ raw: parts[i], start, end: start + parts[i].length });
     start += parts[i].length + (parts[i + 1]?.length || 0);
   }
-  return found.map(({ cells, lines, ...table }) => ({
+  return placed(found.map(({ cells, lines, ...table }) => ({
     ...table,
     title: bare(table.title),
     text: content.slice(table.start, table.end).replace(/\r\n?/g, '\n'),
     ...(cells ? { cells: cells.map((row) => row.map(bare)) } : { code: lines.join('\n') }),
-  }));
+  })));
 
   function readLine(line) {
     let rest = line.raw.includes('\t') ? untab(line.raw) : line.raw;
@@ -189,7 +190,7 @@ export function tablesIn(content) {
       }
       const { head } = leaf;
       if (head && isUnder(words) && head.cells().length === cellsOf(words).length) {
-        leaf = TAG.test(head.words) ? { type: 'html' } : { type: 'table', table: { kind: 'markdown', start: head.start, end, title, cells: [head.cells()] } };
+        leaf = TAG.test(head.words) ? { type: 'html' } : { type: 'table', table: { kind: 'markdown', start: head.start, end, title, cells: [head.cells()], aligns: cellsOf(words) } };
         if (top && leaf.table) found.push(leaf.table);
         return;
       }
@@ -221,21 +222,37 @@ function headingOf(words) {
 // The note may have changed since its tables were looked for: a table is then known by its text, and among several with the
 // same text by its heading and its place.
 
-/** The same table among these, or null. */
-function find(tables, { kind, text, title, start }) {
-  const same = tables.filter((x) => x.kind === kind && x.text === text);
-  const titled = same.filter((x) => x.title === title);
-  return (titled.length ? titled : same).sort((a, b) => Math.abs(a.start - start) - Math.abs(b.start - start))[0] || null;
-}
 const firstLine = ({ cells, code }) => (cells ? cells[0].join('|') : code.trim().split('\n', 1)[0]);
+// What tables have in common, the most first.
+const COMMON = [(x) => [x.kind, x.title, x.text], (x) => [x.kind, x.text], (x) => [x.kind, x.title, firstLine(x)]].map((of) => (x) => of(x).join('\0'));
+/** The tables, each with its place among the ones like it: `like`, a { key, i, n } for each of COMMON. */
+function placed(tables) {
+  const groups = COMMON.map((keyOf) => {
+    const group = new Map();
+    for (const table of tables) {
+      const key = keyOf(table);
+      if (!group.has(key)) group.set(key, []);
+      group.get(key).push(table);
+    }
+    return group;
+  });
+  const like = (table) => groups.map((group, k) => ((key) => ({ key, i: group.get(key).indexOf(table), n: group.get(key).length }))(COMMON[k](table)));
+  return tables.map((table) => Object.defineProperty(table, 'like', { value: like(table) }));
+}
+/** The table that was in this place among the ones like it; null when one of those is gone or different now: it may be this one. */
+function again(tables, table, k) {
+  const { key, i, n } = table.like[k];
+  const now = tables.filter((x) => x.like[k].key === key);
+  if (now.length <= n) return now.length === n ? now[i] : null;
+  return k > 1 ? null : now.sort((a, b) => Math.abs(a.start - table.start) - Math.abs(b.start - table.start))[0];
+}
+/** The same table among these, or null. */
+const find = (tables, table) => again(tables, table, 0) || again(tables, table, 1);
 
 /** This table as the content has it now, also when someone typed in it since; null when it is gone. */
 export function tableNow(content, table) {
   const tables = tablesIn(content);
-  const same = find(tables, table);
-  if (same) return same;
-  const like = tables.filter((x) => x.kind === table.kind && x.title === table.title && firstLine(x) === firstLine(table));
-  return like.length === 1 ? like[0] : null;
+  return find(tables, table) || again(tables, table, 2);
 }
 /** The content with this text in the table's place, or null when the table isn't there any more. */
 export function replaceTable(content, table, text) {
@@ -255,7 +272,6 @@ export function replaceTable(content, table, text) {
 
 // ---- One kind to the other -------------------------------------------------------------------------------------------
 
-const TOTAL = /^(?:(?:grand |sub)?totals?|sum|[合總总総小]計|[合总小]计|計)\s*[:：]?$/i;
 /** A cell's text without the stars of **bold**. */
 const unmarked = (text) => (text.length > 60 ? text : text.replace(/^[*_]+|[*_]+$/g, '').trim());
 const numberIn = (text) => {
@@ -298,7 +314,7 @@ function cellsFor([names, ...rows]) {
 /** The cells of a last row that adds up the ones above, with =sum for each number that is the sum of its column; or null. */
 function totalsOf(head, rows, bars) {
   const cells = rows.at(-1).cells;
-  if (rows.length < 2 || !TOTAL.test(unmarked(cells.find(Boolean) || '')) || !cells.some((text, c) => c && numberIn(text))) return null;
+  if (rows.length < 2 || !isTotal(cells.find(Boolean) || '') || !cells.some((text, c) => c && numberIn(text))) return null;
   const sums = cells.map((text, c) => (c && numberIn(text) ? '=sum' : text));
   const sheet = parse([head, ...rows.slice(0, -1).map((row) => row.line), '---', lineOf(sums, bars)].join('\n'));
   if (sheet.big) return cells;
@@ -307,21 +323,31 @@ function totalsOf(head, rows, bars) {
   return cells.map((text, c) => {
     const { v } = foot[0][c] || {};
     const own = numberIn(text);
-    const same = sums[c] === '=sum' && cols[c].kind === 'number' && Math.abs(v.n - own.n) <= Math.abs(own.n) * 1e-12 && sameUnit(v.unit, own.unit);
+    const same = sums[c] === '=sum' && cols[c].kind === 'number' && v && Math.abs(v.n - own.n) <= Math.abs(own.n) * 1e-12 && sameUnit(v.unit, own.unit);
     return same ? '=sum' : text;
   });
 }
 
+/** The line under the names that keeps the columns on the side they are on (:--- | :---: | ---:), or '' when they are there
+ *  anyway: numbers at the right, all else at the left. */
+function sidesOf(text, aligns) {
+  const sheet = aligns.some((c) => c.includes(':')) && parse(text);
+  if (!sheet || sheet.big) return '';
+  const { cols } = compute(sheet);
+  const own = aligns.map((c, i) => (c.includes(':') && !(cols[i]?.kind === 'number' && /^-+:$/.test(c)) ? c.replace(/-+/, '---') : '---'));
+  return own.some((c) => c.includes(':')) ? own.join(' | ') : '';
+}
 /** A Markdown table as a ```table block with the same cells. chart: with a chart of its numbers. */
-export function toBlock(table, { chart = false } = {}) {
-  const [names, ...body] = cellsFor(table.cells);
+export function toBlock({ cells: all, aligns = [] }, { chart = false } = {}) {
+  const [names, ...body] = cellsFor(all);
   const head = lineOf(names);
   const { bars } = parse(head);
   const rows = body.map((cells) => ({ cells, line: lineOf(cells, bars) })).filter((row) => row.line);
   const totals = rows.length ? totalsOf(head, rows, bars) : null;
   const lines = rows.map((row) => row.line);
   if (totals) lines.splice(-1, 1, '---', lineOf(totals, bars));
-  const text = [head, ...lines].join('\n');
+  const under = sidesOf([head, ...lines].join('\n'), aligns);
+  const text = [head, ...(under ? [bars ? `| ${under} |` : under] : []), ...lines].join('\n');
   const code = chart ? setSetting(text, 'chart', 'columns') : text;
   const fence = '`'.repeat((code.match(/`{3,}/g) || []).reduce((most, run) => Math.max(most, run.length), 2) + 1);
   return `${fence}table\n${code}\n${fence}`;
@@ -408,9 +434,11 @@ export const guide = () => [
       example('=round(Price / 7, 2)', t('Rounded to 2 decimals. Without the 2: to a whole number')),
       example('=floor(Price)', t('Rounded down')),
       example('=ceil(Price)', t('Rounded up')),
+      example('=Qty ^ 2', t('The quantity times itself (to the power of 2)')),
       example('=abs(Qty - 5)', t('Without the minus sign')),
       example('=sqrt(Qty)', t('The square root')),
       example('=mod(7, Qty)', t('What is left when 7 is divided by the quantity')),
+      example('=Item & " x" & Qty', t('Words and numbers put together')),
     ],
   },
   {

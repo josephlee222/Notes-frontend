@@ -37,11 +37,21 @@ describe('formulas', () => {
   });
   it('take numbers the way people write them', () => {
     all({ '3,50 * 2': '7', '1.234,50 * 2': '2,469', '1 234,50 + 1': '1,235.50', '0,125 * 8': '1', '1,234 + 1': '1,235', '5 € * 3': '15 €', '$1,200 / 3': '$400', '12,50€ + 1€': '13.50€', 'sum(1,50)': '51', 'round((1,5 + 1), 1)': '2.5' });
-    all({ '2 tablespoons * 3': '6 tablespoons', '1 day + 2 days': '3 days', '5 m + 5 ms': '10' }, { units: true });
+    all({ '2 tablespoons * 3': '6 tablespoons', '1 day + 2 days': '3 days', '5 m + 5 ms': '! units m\nms', '45 min + 1 h': '1.75 h', '500 g + 1 kg': '1.5 kg', '3 nights * $120': '$360', '$4.50 * 2 kg': '$9.00', '2026-12-30 + 2 weeks': '2027-01-13', '2026/12/30 - 2026/12/25': '5' }, { units: true });
   });
   it('use the names of columns, also odd ones', () => {
     all({ 'Price * Qty': '9', 'price*QTY': '9', 'Due date + 1': '2026-12-31', 'due  date - 1': '2026-12-29', 'X-Ray + 1': '8', '[Due date] + 1': '2026-12-31', 'Jan + Feb': '$30', 'Max + 1': '4', 'max(4, 9)': '9' });
     all({ 'Pric + 1': '! name Pric', 'Pricey': '! name Pricey', '[Nope]': '! name Nope', 'nope(3)': '! function nope' });
+  });
+  it('take a number for a number, also where a column is called that', () => {
+    const own = { names: [...names, { key: '3', i: 9 }, { key: 'weight [kg]', i: 10 }] };
+    expect(calc('12 / 3', own)).toBe('4');
+    expect(read('[3] * 2', own).a.name.i).toBe(9);
+    expect(read('[Weight [kg]] * 2', own).a.name.i).toBe(10);
+  });
+  it('know B$2 from money', () => {
+    const cells = (row, col) => row < 10 && col < 4;
+    expect(['B$2 + 1', 'C2 / B$2', 'A$4.50 * 2', 'S$5 + S$5', 'A$1,200 * 1', 'B$20 * 2'].map((source) => calc(source, { cells }))).toEqual(['22', '1.048', 'A$9.00', 'S$10', 'A$1,200', 'B$40']);
   });
   it('use cells by letter and number', () => {
     all({ B2: '21', '$C$3 + 1': '33', 'sum(B2:B4)': '9', 'SUM(b4:b2)': '9', 'sum(A:C)': '2', 'B2:B4': '! above' });
@@ -55,6 +65,17 @@ describe('formulas', () => {
     all({ 'sum(Price)': '9.70', 'average(Price)': '3.233', 'count(Price)': '4', 'min(Price)': '2', 'sum(Jan, Feb)': '$30', 'sum(1, 2; 3)': '6', 'stdev(1, 2, 3, 4)': '1.291', 'average("a")': '' });
     all({ 'round(3.14159, 2)': '3.14', 'round(2.5)': '3', 'floor(2.9)': '2', 'ceil(2.1)': '3', 'roundup(2.123, 1)': '2.2', 'abs(-3)': '3', 'sqrt(16)': '4', 'mod(10, 4)': '2', 'mod(-1, 3)': '2', 'percent(1/4)': '25%', 'percent(Price / sum(Price))': '46.39%' });
     all({ 'countif(Note, "fresh")': '2', 'countif(Price, ">3")': '2', 'countif(Price, "<>2")': '3', 'sumif(Note, "fresh", Price)': '6.50', 'averageif(Note, "old", Price)': '3.2', 'countif(Note, Note)': '2' });
+  });
+  it('look at the size of what is measured, not at its number', () => {
+    all({ 'max(500 g, 1 kg)': '1 kg', 'min(500 g, 1 kg)': '500 g', '300 g < 1 kg': 'Yes', 'sum(500 g, 1 kg)': '1.5 kg', 'average(1 h, 30 min)': '0.75 h', 'sum($5, 3 kg)': '! units $\nkg', 'product($5, 3 kg)': '$15' }, { units: true });
+  });
+  it('round like a spreadsheet, up or down to steps', () => {
+    all({ 'ceiling(47, 10)': '50', 'floor(47, 10)': '40', 'ceil(4.2, 0.5)': '4.5', 'roundup(-2.1)': '−3', 'rounddown(-2.9)': '−2', 'floor(-2.1)': '−3', 'floor(5, 0)': '! zero', 'floor(100 / 7 * 7)': '100' });
+  });
+  it('find what a cell shows for true', () => {
+    const big = { ...at, column: () => [true, false, true] };
+    const with_ = (source) => say(work(read(source, { names }), big));
+    expect(['countif(Price, "Yes")', 'countif(Price, "no")', 'countif(Price, true)'].map(with_)).toEqual(['2', '1', '2']);
   });
   it('leave what isn’t filled in yet empty', () => {
     const empty = { ...at, name: () => null };
@@ -76,6 +97,8 @@ describe('formulas', () => {
     for (const bad of ['(', '-', 'sum(', '1^', '1+', 'if(1,', '"a"&', '%', ' ', 'x', '1x', 'B2:', '[a', 'price ']) expect(calc(bad.repeat(5000))).toMatch(/^! /);
     expect(calc(`${'('.repeat(5000)}1${')'.repeat(5000)}`)).toBe('! deep');
     expect(calc(Array.from({ length: 5000 }, () => '1').join('+'))).toBe('5,000');
+    expect(calc(`1${' '.repeat(10_000)}+ 1`)).toBe('! deep');
+    expect(calc(`"${'a'.repeat(6000)}" & "${'b'.repeat(6000)}"`)).toBe('! deep');
     expect(performance.now() - begin).toBeLessThan(1500);
   });
 });
@@ -106,7 +129,7 @@ describe('names', () => {
 });
 
 describe('rewriting', () => {
-  const now = (source, changes) => rewrite(source, changes, { names });
+  const now = (source, changes) => rewrite(source, changes, { names, cells: () => true });
   it('gives names their new ones, and leaves the rest as it was written', () => {
     const name = (key) => (key === 'price' ? 'Unit cost' : key === 'qty' ? '2024' : undefined);
     expect(now('=Price  *qty + "Price" & pricey', { name })).toBe('=Unit cost  *[2024] + "Price" & pricey');
@@ -118,6 +141,13 @@ describe('rewriting', () => {
     expect(now('=sum(B2:B5) + sum(B3:B3)', { row })).toBe('=sum(B2:B4) + sum(#REF!)');
     expect(now('=sum(B3:B5)', { row })).toBe('=sum(B3:B4)');
     expect(now('=sum(A:B) * C2', { col: (i) => i + 1 })).toBe('=sum(B:C) * D2');
+  });
+  it('moves on with a copied formula, but not what has a $', () => {
+    expect(now('=B2 * $C$2 + sum(B$2:B3) + Price & A:$B', { by: [2, 1] })).toBe('=C4 * $C$2 + sum(C$2:C5) + Price & B:$B');
+    expect(now('=B2 + B3', { by: [-2, 0] })).toBe('=#REF! + B1');
+  });
+  it('gives a range its ends when told', () => {
+    expect(now('=sum(B2:B4) + B4', { row: (n) => n, rows: (a, b) => [a, b + 1] })).toBe('=sum(B2:B5) + B4');
   });
   it('leaves what isn’t a formula yet alone', () => {
     expect(now('="open + B2', { row: (n) => n + 1 })).toBe('="open + B2');

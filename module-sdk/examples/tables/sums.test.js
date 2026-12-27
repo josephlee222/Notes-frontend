@@ -19,6 +19,9 @@ describe('sums', () => {
   it('and calculates with them, also where formulas elsewhere need them written another way', () => {
     expect(shows('3,50 * 2\n5 € * 3\n1.234,50 € + 5,50 €\n0,125 * 8\n1,200 * 2\nmax(3,5)\n3 x 4\n６０＋５\n12 × 3 ÷ 4\n2 tablespoons * 3')).toEqual(['7', '15 €', '1,240.00 €', '1', '2,400', '5', '12', '65', '9', '6 tablespoons']);
   });
+  it('knows below zero in brackets, and large numbers', () => {
+    expect(shows('Pay: $3,000\nRent: ($1,200)\ntotal\n3万円 + 5,000円\n5k + 500\n1.200 € + 350 €\n100 / 3 * 3 = 100')).toEqual(['$3,000', '−$1,200', '$1,800', '35,000円', '5,500', '1,550 €', 'Yes']);
+  });
   it('keeps units, and lets the later of two names count', () => {
     expect(shows('Flour = 500 g\nFlour * 2\nFlour = 1 kg\nFlour * 2')).toEqual(['500 g', '1,000 g', '1 kg', '2 kg']);
   });
@@ -56,6 +59,15 @@ describe('what is wrong', () => {
   it('shows where a line is meant as a sum', () => {
     expect(shows('A = B\nRent = \nRent = 5 +\nC = 1200 per month\n5 / 0\nD = 3 / 0\nD * 2\nE = foo(3)\nF = ?')).toEqual(['!name B', '!syntax', '!syntax', '!syntax month', '!zero', '!zero', '!zero', '!function foo', '!syntax ?']);
   });
+  it('goes on into the total', () => {
+    expect(shows('Rent = 5\nFood = 3 / 0\nGas = 2\ntotal\n# New\n4\ntotal')).toEqual(['5', '!zero', '2', '!zero', 'heading', '4', '4']);
+    expect(readLines('Rent = 5\nFood = 3 / 0\ntotal').at(-1).because).toBe('Food');
+  });
+  it('shows when units don’t go together', () => {
+    expect(shows('Rent = $5\nRice = 3 kg\ntotal\nHalf = total / 2')).toEqual(['$5', '3 kg', '!units $\nkg', '!units $\nkg']);
+    expect(shows('45 min\n1 h\ntotal\n2026-12-30 + 3 h')).toEqual(['45 min', '1 h', '1.75 h', '!units \nh']);
+    expect(shows('Flour: 500 g\nRice: 1 kg\ntotal')).toEqual(['500 g', '1 kg', '1.5 kg']);
+  });
   it('says which line above is to blame', () => {
     expect(readLines('Food = 5 / 0\nBoth = Food + 1\nBoth * 2\nC = D').map((l) => l.because)).toEqual(['', 'Food', 'Food', '']);
   });
@@ -66,6 +78,7 @@ describe('what is wrong', () => {
     const words = [
       ...['Just some words', 'Call mum at 5', '- milk', '2 eggs', '- 2 eggs', 'I have 3 cats', 'Milk, eggs and bread', 'Meeting 10:30', 'Meeting: 10:30', '10:30 - 11:00', 'At: 5 pm', 'Due: 5th', '3/4 cup sugar'],
       ...['https://example.com/?a=3', 'www.example.com?a=b', 'Phone: 030-1234567', '+49 30 1234567', 'ISBN 978-3-16', 'Version: 1.2.3', '12/30/2026', 'Due: 30.12.2026', 'Name: Bob', 'Costs:', '3)', '1.', 'Chapter 3', 'and/or', 'min/max'],
+      ...['Phone: 555-123-4567', 'Date: 12/25', 'Ages: 5-10', 'Open: 24/7', 'Zip: 12345-6789', 'Due: 5日'],
       ...['a => b', '100% sure', '5 stars', '7 - Eleven', '2 x eggs', '-----', '=====', '***', '?', '1, 2, 3', 'product', 'Floor', `${'5 + '.repeat(400)}5`],
     ];
     expect(shows(words.join('\n'))).toEqual(words.map(() => 'note'));

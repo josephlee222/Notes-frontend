@@ -12,11 +12,11 @@
 //
 // Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, the app's
 // features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
-// their content), ui.close (panels and menu actions), block.update (a code block's new text), block.draft (what is being
+// their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), and the server methods (notes.*, labels.* and storage.*, listed
 // below), which need the permission the person agreed to and are checked again by the server.
 //
-// ui.openNote and ui.navigate take the person elsewhere, so they work only after a click or key of theirs (see
+// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, so they work only after a click or key of theirs (see
 // justActed), and the address of a new note only with notes.write.
 //
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
@@ -83,7 +83,7 @@ const MAX_CODE = 100_000;
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). ui: { toast, openNote,
- * navigate, resize?, close?, update?, draft? }; resize(height) returns the height given, update(code, was) changes the
+ * navigate, resize?, reveal?, close?, update?, draft? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null). features: ids of the app's own features this person
  * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), dispose() }; onHello runs when the
@@ -123,6 +123,12 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       if (typeof height !== 'number' || !(height >= 0)) throw rpcError(INVALID, 'ui.resize needs a height in pixels');
       // Slots with a size of their own (a page, a side panel) ignore it.
       return { height: ui.resize ? ui.resize(Math.min(Math.ceil(height), MAX_HEIGHT)) : null };
+    },
+    'ui.reveal': ({ top, bottom } = {}) => {
+      if (![top, bottom].every((n) => Number.isFinite(n) && Math.abs(n) <= MAX_HEIGHT) || bottom < top) throw rpcError(INVALID, 'ui.reveal needs { top, bottom } in pixels');
+      afterAct();
+      ui.reveal?.(top, bottom);
+      return null;
     },
     'ui.close': () => {
       ui.close?.();

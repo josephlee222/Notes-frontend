@@ -147,6 +147,11 @@ describe('a Markdown table as a block', () => {
     expect(head('Speed (v = d/t)', 'A = B')).toMatchObject([{ name: 'Speed (v = d/t)', formula: '' }, { name: 'A = B', formula: '' }]);
   });
 
+  it('keeps the side its columns are on', () => {
+    const text = '| Name | Mid | Price |\n| :--- | :---: | ---: |\n| a | b | c |';
+    expect(code(toBlock(only(text)))).toBe('Name | Mid | Price\n:--- | :---: | ---:\na | b | c');
+    expect(toPlain(only(toBlock(only(text))))).toBe(text);
+  });
   it('gets a chart', () => {
     const block = toBlock(only(PRICES), { chart: true });
     expect(block).toBe('```table\nItem | Price | Qty\nRice | $4.50 | 2\nEggs | $3.20 | 3\n\nchart: columns\n```');
@@ -196,6 +201,10 @@ describe('a block as a Markdown table', () => {
     const was = only(PRICES);
     const back = toPlain(only(toBlock(was)));
     expect(only(back).cells).toEqual(was.cells);
+  });
+  it('keeps words with signs in them', () => {
+    const text = '| a | b |\n| --- | --- |\n| \\<name> | \\_\\_init\\_\\_.py |\n| 10\\*20\\*30 cm | \\&lt;b> |\n| *it* | \\$x\\$ |';
+    expect(toPlain(only(toBlock(only(text))))).toBe(text);
   });
   it('keeps bars and backslashes in cells', () => {
     const rows = [['a|b', '\\|'], ['\\\\|x', 'y\\'], ['|', '1']];

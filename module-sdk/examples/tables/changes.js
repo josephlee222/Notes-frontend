@@ -27,12 +27,21 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
       heard = () => read() !== was && end(true);
     });
 
+  /** (One that fails must not stop the others.) */
+  const tried = ({ edit }, code) => {
+    try {
+      return edit(code);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  };
   async function save() {
     busy = true;
     while (waiting.length) {
       const [change] = waiting;
       const was = read();
-      const now = change.edit(was);
+      const now = tried(change, was);
       let error = now == null ? { code: 'gone' } : null;
       if (!error && now !== was) {
         sent = now;
@@ -54,7 +63,7 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
   return {
     waiting,
     /** The text with every change in it. */
-    text: () => waiting.slice(read() === sent ? 1 : 0).reduce((code, { edit }) => edit(code) ?? code, read()),
+    text: () => waiting.slice(read() === sent ? 1 : 0).reduce((code, change) => tried(change, code) ?? code, read()),
     make(change) {
       waiting.push(change);
       if (!busy) save();

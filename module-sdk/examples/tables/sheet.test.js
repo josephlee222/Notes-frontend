@@ -68,6 +68,24 @@ describe('working out', () => {
     expect(shows('A | B = Nope\n1\n---\n=sum(B)')).toEqual(['1|?name', '?name|']);
     expect(shows('A\n1\n---\n=A')).toEqual(['1', '?above']);
   });
+  it('adds up what stands under the line, too, but not the sums there', () => {
+    expect(shows('Item | P\na | $5\nb | $7\n---\nSub | =sum\nShipping | $3\nTax | =P * 10%\nTotal | =sum\nEach | =average').slice(2)).toEqual(['Sub|$12', 'Shipping|$3', 'Tax|$0.30', 'Total|$15.30', 'Each|$6']);
+  });
+  it('knows measures of one kind, and says when they don’t go together', () => {
+    expect(shows('W\n500 g\n1 kg\n---\n=sum\n=min\n=average').slice(2)).toEqual(['1.5 kg', '500 g', '0.75 kg']);
+    expect(shows('W\n$5\n1 kg\n---\n=sum')).toEqual(['$5', '1 kg', '?units']);
+  });
+  it('marks what looks like a number but isn’t counted', () => {
+    const odd = (code) => grid(code).rows.map((cells) => !!cells[0].odd);
+    expect(odd('P\n$5\n7h 30m\nfree\n$20.-\n($7)\n8\n9\n---\n=sum')).toEqual([false, true, false, true, false, false, false]);
+    expect(odd('P\n$5\n7h 30m\n8')).toEqual([false, false, false]);
+  });
+  it('fixes a row with $, also under a column with a letter for a name', () => {
+    expect(shows('A | B | C = A * B$2\n2 | 5\n3 | 4')).toEqual(['2|5|10', '3|4|15']);
+  });
+  it('shows a total with the decimals its column has', () => {
+    expect(shows('a | P = a * $1.5\n84\n225.33\n---\n | =sum')).toEqual(['84|$126.00', '225.33|$338.00', '|$464.00']);
+  });
   it('doesn’t fill up the stack or take long', () => {
     const begin = performance.now();
     const chain = `n\n1\n${Array.from({ length: 3000 }, (_, i) => `=A${i + 2} + 1`).join('\n')}`;
@@ -75,6 +93,10 @@ describe('working out', () => {
     const back = `n\n${Array.from({ length: 3000 }, (_, i) => `=A${i + 3} + 1`).join('\n')}`;
     expect(shows(back)).toHaveLength(3000);
     expect(shows(`n | s = n / sum(n)\n${'1\n'.repeat(5000)}`)).toHaveLength(5000);
+    expect(shows(`n | s = n / sum(n)\n${'1\n'.repeat(15000)}=1 / 0`).at(-1)).toBe('?zero|?zero');
+    expect(shows(`n | r = countif(n, n)\n${Array.from({ length: 10000 }, (_, i) => i % 9).join('\n')}`)[0]).toBe('0|1,112');
+    expect(shows(`A | B\nwords | 1\n${Array.from({ length: 30 }, (_, i) => `=A${i + 2} & A${i + 2}`).join('\n')}`).at(-1)).toBe('?deep|');
+    expect(shows(`a\n=${'1+'.repeat(4000)}1`)).toEqual(['4,001']);
     expect(performance.now() - begin).toBeLessThan(3000);
   });
   it('adds up what is selected', () => {
@@ -82,6 +104,7 @@ describe('working out', () => {
     const { sum, average } = s.summary(rows.map((r) => r[1].v));
     expect([sum.n, average.n.toFixed(2)]).toEqual([9.7, '3.23']);
     expect(s.summary(['a', null])).toBe(null);
+    expect(s.summary(grid('a\n$1\n3 kg').rows.map((r) => r[0].v))).toBe(null);
   });
 });
 
@@ -93,6 +116,8 @@ describe('sorting', () => {
     expect(order('n\n2\n\n10\n|\n1', 'n, down')).toEqual([1, 0, 3, 2]);
     expect(order('n | t\n2 | b\nx | a\n1 | c', 'n')).toEqual([2, 0, 1]);
     expect(order(SHOP, 'Nope')).toEqual([0, 1, 2]);
+    expect(order('w\n1 kg\n300 g\n2 kg', 'w')).toEqual([1, 0, 2]);
+    expect(s.sortOf(s.parse('a b | c'), `a${' '.repeat(50000)}b`)).toEqual({ col: 0, down: false });
   });
   it('knows names that end like a direction', () => {
     expect(s.sortOf(s.parse('Up | Price, down\n1 | 2'), 'Price, down')).toEqual({ col: 0 + 1, down: false });
@@ -136,10 +161,48 @@ describe('changing', () => {
     const code = 'a\n1\n2\n=A2 + A3\n---\n=sum(A2:A4)';
     expect(s.addRow(code, ['9'], row(code, 0))).toBe('a\n1\n9\n2\n=A2 + A4\n---\n=sum(A2:A5)');
     expect(s.addRow(code, ['9'], null)).toBe('a\n9\n1\n2\n=A3 + A4\n---\n=sum(A3:A5)');
-    expect(s.addRow(code, ['9'])).toBe('a\n1\n2\n=A2 + A3\n9\n---\n=sum(A2:A4)');
+    // (A row at the end belongs to what a total adds up.)
+    expect(s.addRow(code, ['9'])).toBe('a\n1\n2\n=A2 + A3\n9\n---\n=sum(A2:A5)');
     expect(s.removeRow(code, row(code, 0))).toBe('a\n2\n=#REF! + A2\n---\n=sum(A2:A3)');
     expect(s.removeRow(code, row(code, 0, true))).toBe('a\n1\n2\n=A2 + A3');
     expect(lines(s.moveRow(code, row(code, 0), 1)).slice(1, 4)).toEqual(['2', '1', '=A3 + A2']);
+  });
+  it('keeps what a range is about when one of its rows or columns moves', () => {
+    const code = 'a\n1\n2\n3\n4\n---\n=sum(A2:A5)\n=sum(A3:A4)';
+    const moved = (from, to) => lines(s.moveRow(code, row(code, from), to)).slice(-2);
+    expect([moved(0, 3), moved(1, 0), moved(1, 3), moved(0, 2)]).toEqual([['=sum(A2:A5)', '=sum(A2:A3)'], ['=sum(A2:A5)', '=sum(A4:A4)'], ['=sum(A2:A5)', '=sum(A3:A3)'], ['=sum(A2:A5)', '=sum(A2:A3)']]);
+    const wide = 'a | b | c | all = sum(A2:C2)\n1 | 2 | 3';
+    expect([1, 2, 3].map((to) => shows(s.moveColumn(wide, col(wide, 0), to))[0])).toEqual(['2|1|3|6', '2|3|1|6', '2|3|5|1']);
+  });
+  it('takes new rows at the end into the totals, and pushes these down', () => {
+    const code = 'a\n1\n2\n---\n=sum(A2:A3)\n=A4 * 2';
+    expect(s.fill(code, [row(code, 1)], col(code, 0), [['7'], ['8'], ['9']])).toBe('a\n1\n7\n8\n9\n---\n=sum(A2:A5)\n=A6 * 2');
+    expect(s.addRow(code, ['5'], row(code, 0))).toBe('a\n1\n5\n2\n---\n=sum(A2:A4)\n=A5 * 2');
+  });
+  it('copies a row, whose formulas are about itself then', () => {
+    const code = 'a | b\n1 | =A2 * 2 + $A$2\n3 | 4';
+    expect(lines(s.copyRow(code, row(code, 0)))[2]).toBe('1 | =A3 * 2 + $A$3');
+  });
+  it('keeps the totals under the line when the last row goes', () => {
+    const code = 'Item | P\na | 1\n---\nTotal | =sum';
+    const bare = s.removeRow(code, row(code, 0));
+    expect(shows(bare)).toEqual(['Total|0']);
+    expect(shows(s.addRow(bare, ['x', '5']))).toEqual(['x|5', 'Total|5']);
+  });
+  it('finds a short row again when its only word was changed', () => {
+    const code = 'Item | Price\nRice\nEggs';
+    expect(s.setCell(code.replace('Rice', 'Brown rice'), row(code, 0), col(code, 1), '5')).toBe('Item | Price\nBrown rice | 5\nEggs');
+  });
+  it('never gives two columns the same name', () => {
+    const code = 'Item | Price | Qty | Total = Price * Qty\na | 2 | 3';
+    const head = (next) => lines(next)[0];
+    expect(head(s.setHead(code, col(code, 2), 'price'))).toBe('Item | Price | price 2 | Total = Price * price 2');
+    expect(head(s.setHead(code, col(code, 2), 'Price = Price * 2'))).toBe('Item | Price | Price 2 = Price * 2 | Total = Price * Price 2');
+    expect(head(s.addColumn(code, 0, 'Total'))).toBe('Total 2 | Item | Price | Qty | Total = Price * Qty');
+    expect(shows(s.setHead(code, col(code, 1), 'Total'))).toEqual(['a|2|3|6']);
+  });
+  it('keeps a | in a name of a table with commas', () => {
+    for (const code of ['a,b\n1,2', 'a\tb\n1\t2', 'a;b\n1;2']) expect(s.parse(s.setHead(code, col(code, 0), 'x|y')).head.cells.map((h) => h.name)).toEqual(['x|y', 'b']);
   });
   it('adds, removes and moves columns, and everything follows', () => {
     const code = `${SHOP}\n\ny: Price, Qty\nsort: Price, down`;
@@ -195,9 +258,22 @@ describe('other forms', () => {
     expect(s.pasted('a, b\nc, d')).toEqual([['a', 'b'], ['c', 'd']]);
     expect(s.pasted('Milk, bread and tea\nand something else')).toEqual([['Milk, bread and tea'], ['and something else']]);
     expect(s.pasted('one | two')).toBe(null);
+    expect(s.pasted('1,200\n3,400')).toEqual([['1,200'], ['3,400']]);
+    expect(s.pasted('Milk\t"two\nlines"\t6\nJam\t3\t1')).toEqual([['Milk', 'two lines', '6'], ['Jam', '3', '1']]);
+    expect(s.pasted('Shopping\n--------')).toEqual(null);
   });
   it('writes a Markdown table with the results', () => {
     expect(s.toMarkdown(grid(SHOP))).toBe('| Item | Price | Qty | Total |\n| --- | ---: | ---: | ---: |\n| Rice | $4.50 | 2 | $9.00 |\n| Eggs | $3.20 | 3 | $9.60 |\n| Tea | $2 | 5 | $10.00 |\n| Total |  | 10 | $28.60 |');
+  });
+  it('writes words so that Markdown shows them as they are', () => {
+    const cells = ['10*20*30', '__init__.py', '<b>', '&lt;', '$x$', '~x~', '[a](b)', '**b**', 'a|b', 'x\\|y', 'C:\\dir', 'x\\'];
+    const code = `a\n${cells.map((c) => c.replace(/\|/g, '\\|')).join('\n')}`;
+    expect(s.toMarkdown(grid(code)).split('\n').slice(2).map((l) => l.slice(2, -2))).toEqual(['10\\*20\\*30', '\\_\\_init\\_\\_.py', '\\<b>', '\\&lt;', '\\$x\\$', '\\~x\\~', '[a](b)', '**b**', 'a\\|b', 'x\\\\\\|y', 'C:\\dir', 'x\\']);
+  });
+  it('writes any of them in no time', () => {
+    const begin = performance.now();
+    for (const sign of '\\*`[_$<&~"|(') s.toMarkdown(grid(`a\n${sign.repeat(60000)}`));
+    expect(performance.now() - begin).toBeLessThan(1500);
   });
 });
 

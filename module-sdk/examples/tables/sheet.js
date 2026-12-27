@@ -9,8 +9,10 @@
 //
 // Also reads Markdown tables, tab separated text and CSV, and keeps to what the block uses. Everything here is plain
 // functions of the text, so sheet.test.js can test them. Changes give the new text, or null when what they are about is gone.
-import { FormulaError, isFunction, letterOf, nameKey, nodes, quoted, read, rewrite, work } from './formula.js';
-import { DATE, NONE, placesOf, readNumber, writeNumber } from './numbers.js';
+import { FormulaError, isFunction, letterOf, LISTS, nameKey, nodes, outcomes, quoted, read, rewrite, work } from './formula.js';
+import { marksIn } from './marks.js';
+import { halfWidth, placesOf, readNumber, writeNumber } from './numbers.js';
+import { alike, DATE, NONE, SIGNS } from './units.js';
 
 const SETTING = /^(chart|x|y|sort|show)[ \t]*[:：](.*)$/i;
 const settingOf = (line) => SETTING.exec(line.trim());
@@ -18,13 +20,19 @@ const isRule = (line) => line.includes('---') && /^[|\s:-]+$/.test(line);
 // More than this is no table to read in a note.
 const MOST_COLUMNS = 100;
 const MOST_CELLS = 40_000;
+// How many values formulas may look at in all. (A formula may come from anyone, and the app stands still meanwhile.)
+const MOST_WORK = 5_000_000;
+// What stands for whole columns or a block of cells in a formula.
+const WHOLE = new Set(['name', 'columns', 'cells']);
+// The functions that look through a column for the rows that pass a rule.
+const RULED = new Set(['countif', 'sumif', 'averageif']);
 
 // ---- Lines -----------------------------------------------------------------------------------------------------------
 
 /** What sets the cells of this text apart. */
 function separatorOf(lines) {
   const first = lines.find((line) => line.trim() && !settingOf(line)) || '';
-  if (/(?:^|[^\\])\|/.test(first)) return '|';
+  if (/(?:^|[^\\])\|/.test(first.replace(/"[^"]*"/g, ''))) return '|';
   if (first.includes('\t')) return '\t';
   const count = (sep) => split(first, sep).length;
   return count(';') > count(',') ? ';' : count(',') > 1 ? ',' : '|';
@@ -76,7 +84,7 @@ function join(cells, { sep, bars, head, rule }) {
   const taken = (line) => settingOf(line) || (!rule && isRule(line));
   if (sep !== '|') {
     const wrap = (c) => `"${c.replace(/"/g, '""')}"`;
-    const texts = clean.map((c) => (c.includes(sep) || c.startsWith('"') ? wrap(c) : c));
+    const texts = clean.map((c) => (c.includes(sep) || c.startsWith('"') || (head && c.includes('|')) ? wrap(c) : c));
     const line = texts.join(sep === '\t' ? sep : `${sep} `);
     return (taken(line) ? [wrap(clean[0]), ...texts.slice(1)].join(sep === '\t' ? sep : `${sep} `) : line).trimEnd();
   }
@@ -93,7 +101,7 @@ function join(cells, { sep, bars, head, rule }) {
 export function parse(code) {
   const lines = code.split('\n');
   const sep = separatorOf(lines);
-  const sheet = { sep, bars: false, head: null, rule: null, foot: [], rows: [], settings: {}, set: {}, last: -1, ends: null };
+  const sheet = { sep, bars: false, head: null, rule: null, aligns: [], foot: [], rows: [], settings: {}, set: {}, last: -1, ends: null };
   lines.forEach((raw, line) => {
     if (!raw.trim()) return;
     const setting = settingOf(raw);
@@ -107,7 +115,7 @@ export function parse(code) {
     }
     if (sheet.head && isRule(raw)) {
       // The line right under the names is a Markdown table's own; the next one has the totals under it.
-      if (sheet.rule == null && !sheet.rows.length) sheet.rule = line;
+      if (sheet.rule == null && !sheet.rows.length) Object.assign(sheet, { rule: line, aligns: split(raw, '|', sheet.bars) });
       else sheet.ends ??= line;
       return;
     }
@@ -134,6 +142,8 @@ function headOf(text) {
 }
 /** The names formulas may use. */
 export const namesOf = (sheet) => (sheet.head?.cells || []).map(({ name }, i) => ({ key: nameKey(name), i })).filter(({ key }, i, all) => key && all.findIndex((n) => n.key === key) === i);
+/** Whether the table has that cell. (Row 1 is the names.) */
+const hasCell = (sheet) => (row, col) => col < sheet.width && row <= sheet.rows.length + sheet.foot.length + 1;
 /** A cell's formula, or ''. */
 export const formulaOf = (text) => (/^[=＝]/.test(text || '') ? text.slice(1).trim() : '');
 
@@ -141,9 +151,9 @@ export const formulaOf = (text) => (/^[=＝]/.test(text || '') ? text.slice(1).t
 
 /**
  * Everything in the table worked out: { sheet, cols: [{ name, letter, formula, kind, unit }], rows, foot }, where a row is
- * a list of cells { v, text, own, formula, error }: v the value (a number of numbers.js, a text, true, false or null), text
- * how it shows, own what the cell itself says, formula whether it was worked out, error a FormulaError. In formulas the names
- * are row 1, like in a spreadsheet.
+ * a list of cells { v, text, own, formula, error, odd }: v the value (a number of numbers.js, a text, true, false or null), text
+ * how it shows, own what the cell itself says, formula whether it was worked out, error a FormulaError, odd whether it looks
+ * like a number that a total should have in it, but isn't one. In formulas the names are row 1, like in a spreadsheet.
  */
 export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
   const { width } = sheet;
@@ -155,14 +165,38 @@ export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
   const columns = new Array(width);
   const trees = new Map();
   let deep = 0;
+  let spent = 0;
+  const spend = (n) => {
+    if ((spent += n) > MOST_WORK) throw new FormulaError('deep', 'much');
+  };
+  /** make() once, whether it works out or not. (Too deep from here may not be from elsewhere.) */
+  const kept = (known, make) => {
+    if (!known.done) {
+      try {
+        known.v = make();
+      } catch (error) {
+        if (error.code === 'deep' && !error.about) throw error;
+        known.error = error;
+      }
+      known.done = true;
+    }
+    if (known.error) throw known.error;
+    return known.v;
+  };
 
   const treeOf = (formula) => {
     let tree = trees.get(formula);
     if (!tree) {
       try {
-        tree = read(formula, { names });
+        // (Looking for the names in a very long one is work, too.)
+        spend((formula.length * names.length) / 100);
+        tree = read(formula, { names, cells: hasCell(sheet) });
         // What only looks at whole columns is the same for every row.
-        for (const node of nodes(tree)) node.fixed = node.type === 'call' && node.args.length === 1 && ['name', 'columns', 'cells'].includes(node.args[0].type);
+        for (const node of nodes(tree)) {
+          if (node.type !== 'call') continue;
+          node.fixed = LISTS.has(node.name) && node.args.length === 1 && WHOLE.has(node.args[0].type);
+          node.ruled = RULED.has(node.name) && node.args.length > 1 && node.args.every((arg, i) => i === 1 || WHOLE.has(arg.type));
+        }
       } catch (error) {
         tree = { error };
       }
@@ -193,8 +227,8 @@ export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
       const v = work(tree, about(r, c));
       Object.assign(mine, { v: v ?? null, text: v == null ? '' : typeof v === 'string' ? v : write(v) });
     } catch (error) {
-      if (!(error instanceof FormulaError)) throw error;
-      Object.assign(mine, { v: null, text: '', error });
+      if (!(error instanceof FormulaError || error instanceof RangeError)) throw error;
+      Object.assign(mine, { v: null, text: '', error: error instanceof FormulaError ? error : new FormulaError('deep') });
     }
     deep--;
     return Object.assign(mine, { busy: false, own, formula: true });
@@ -204,8 +238,14 @@ export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
     if (error) throw error;
     return v;
   };
-  const down = (c, from, to) => Array.from({ length: Math.max(0, to - from) }, (_, k) => valueOf(from + k, c));
-  const column = (c) => (columns[c] ||= down(c, 0, body));
+  const down = (c, from, to) => {
+    spend(to - from);
+    return Array.from({ length: Math.max(0, to - from) }, (_, k) => valueOf(from + k, c));
+  };
+  const column = (c) => {
+    spend(body);
+    return kept((columns[c] ||= {}), () => down(c, 0, body));
+  };
   /** What a formula at this place can see. */
   const about = (r, c) => ({
     inRow: r < body,
@@ -225,11 +265,26 @@ export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
     columns: (a, b) => Array.from({ length: Math.max(0, Math.min(b, width - 1) - a + 1) }, (_, k) => column(a + k)).flat(),
     cells: ({ top, bottom, left, right }) => {
       const out = [];
+      spend((Math.min(bottom - 1, all.length) - Math.max(top - 2, 0)) * (Math.min(right, width - 1) - left + 1) || 0);
       for (let i = Math.max(top - 2, 0); i <= Math.min(bottom - 2, all.length - 1); i++) for (let k = left; k <= Math.min(right, width - 1); k++) out.push(valueOf(i, k));
       return out;
     },
-    above: () => (r < body ? down(c, 0, r) : column(c)),
-    once: (node, make) => (node.fixed ? (node.kept ??= { v: make() }).v : make()),
+    above: (name) => {
+      if (r < body) return down(c, 0, r);
+      // (What a bill has under its subtotal counts, too, but not the subtotal itself.)
+      const more = name === 'sum' ? all.slice(body, r).flatMap((row, k) => (isOutcome(row.cells[c]) ? [] : [valueOf(body + k, c)])) : [];
+      return more.length ? [...column(c), ...more] : column(c);
+    },
+    once: (node, make) => {
+      if (node.fixed) return kept((node.kept ??= {}), make);
+      if (!node.ruled) return make();
+      // sumif(Shop, Shop, Price) looks through the columns once for each shop.
+      const rule = work(node.args[1], about(r, c));
+      const key = rule && typeof rule === 'object' ? `${rule.n} ${rule.unit.before} ${rule.unit.after}` : `${typeof rule} ${rule}`;
+      const known = (node.kept ??= new Map());
+      if (!known.has(key)) known.set(key, {});
+      return kept(known.get(key), make);
+    },
   });
 
   for (let r = 0; r < all.length; r++) for (let c = 0; c < width; c++) cell(r, c);
@@ -241,11 +296,21 @@ export function compute(sheet, { yes = 'Yes', no = 'No' } = {}) {
     if (formula && results.length) {
       const places = Math.max(...results.map(({ v }) => (v.fixed && v.places != null ? v.places : placesOf(v))));
       for (const x of results) x.text = writeNumber(x.v, x.v.unit.before && places === 1 ? 2 : places);
+      for (const { [c]: x } of done.slice(body)) if (x.formula && unit !== NONE && x.v?.unit === unit && placesOf(x.v) < places && !(x.v.fixed && x.v.places != null)) x.text = writeNumber(x.v, places);
     }
     return { name, letter: letterOf(c), formula, kind, unit };
   });
+  // Under numbers that are added up, something that looks like one but isn't read as one shows that it is left out.
+  heads.forEach((_, c) => {
+    if (cols[c].kind !== 'number' || !sheet.foot.some((row) => formulaOf(row.cells[c]))) return;
+    for (const { [c]: x } of rows) if (typeof x.v === 'string' && ODD.test(halfWidth(x.v))) x.odd = true;
+  });
   return { sheet, cols, rows, foot: done.slice(body) };
 }
+/** What starts like a number. */
+const ODD = new RegExp(`^[-+(]?\\s?(?:[A-Z]{0,3}[${SIGNS}]\\s?)?\\d`);
+/** Whether a cell only sums up what is above it: =sum, =average()... */
+const isOutcome = (text) => outcomes.has(nameKey(formulaOf(text)).replace(/\s*\(\s*\)$/, ''));
 /** The value of a cell. (4.50 looks like a price: what comes of it shows two decimals, too.) */
 function valueIn(text) {
   const v = readNumber(text);
@@ -268,16 +333,22 @@ function kindOf(values) {
   return { kind, unit: kind === 'number' ? unit : kind === 'date' ? DATE : NONE };
 }
 
-/** The sum and the average of some cells' values, or null when there are no numbers among them. */
+/** The sum and the average of some cells' values, or null when there are no numbers among them or they don't go together. */
 export function summary(values) {
   if (!values.some((v) => v && typeof v === 'object' && !v.unit.date)) return null;
   const at = { above: () => values };
-  return { sum: work({ type: 'call', name: 'sum', args: [] }, at), average: work({ type: 'call', name: 'average', args: [] }, at) };
+  const of = (name) => work({ type: 'call', name, args: [] }, at);
+  try {
+    return { sum: of('sum'), average: of('average') };
+  } catch {
+    return null; // (euros and kilograms)
+  }
 }
 
 /** "Price, down" -> { col, down }, or null. */
 export function sortOf(sheet, setting = sheet.settings.sort) {
   if (!setting) return null;
+  setting = setting.replace(/\s+/g, ' ').slice(0, 1000);
   const words = /[,\s]\s*(down|desc|descending|up|asc|ascending)$/i.exec(setting);
   const named = (name) => namesOf(sheet).find((n) => n.key === nameKey(name));
   const way = words && named(setting.slice(0, words.index));
@@ -289,12 +360,15 @@ export function order(grid, sort, compareText = (a, b) => (a < b ? -1 : a > b ? 
   const list = grid.rows.map((_, i) => i);
   if (!sort || !grid.cols[sort.col]) return list;
   const rank = (v) => (v == null || v === '' ? 3 : typeof v === 'object' ? 0 : 1);
-  const key = (i) => grid.rows[i][sort.col];
+  const cells = grid.rows.map((row) => row[sort.col]);
+  // (300 g comes before 1 kg.)
+  const own = cells.map(({ v }) => v).filter((v) => rank(v) === 0);
+  const sizes = new Map((alike(own) || own).map(({ n }, i) => [own[i], n]));
   return list.sort((a, b) => {
-    const [x, y] = [key(a), key(b)];
+    const [x, y] = [cells[a], cells[b]];
     // Empty ones last, whichever way it goes.
     if (rank(x.v) === 3 || rank(y.v) === 3) return rank(x.v) - rank(y.v) || a - b;
-    const by = rank(x.v) - rank(y.v) || (typeof x.v === 'object' ? x.v.n - y.v.n : compareText(x.text, y.text));
+    const by = rank(x.v) - rank(y.v) || (rank(x.v) ? compareText(x.text, y.text) : sizes.get(x.v) - sizes.get(y.v));
     return (sort.down ? -by : by) || a - b;
   });
 }
@@ -303,11 +377,15 @@ export function order(grid, sort, compareText = (a, b) => (a < b ? -1 : a > b ? 
 // Someone else may have changed the text meanwhile, so a change says which row and column it is about in their own words:
 // a row as { foot, i, raw } (rowAt), a column as { i, name } (colAt).
 
-export const rowAt = (sheet, i, foot = false) => ({ foot, i, raw: (foot ? sheet.foot : sheet.rows)[i]?.raw });
-export const colAt = (sheet, i) => ({ i, name: sheet.head?.cells[i]?.name || '' });
+export function rowAt(sheet, i, foot = false) {
+  const list = foot ? sheet.foot : sheet.rows;
+  return { foot, i, raw: list[i]?.raw, among: [list.length, list[i - 1]?.raw, list[i + 1]?.raw] };
+}
+const nameOf = (sheet, i) => sheet.head?.cells[i]?.name || '';
+export const colAt = (sheet, i) => ({ i, name: nameOf(sheet, i), among: [sheet.width, nameOf(sheet, i - 1), nameOf(sheet, i + 1)] });
 
 /** Where that row is now, or -1. */
-export function rowNow(sheet, { foot, i, raw }) {
+export function rowNow(sheet, { foot, i, raw, among }) {
   const list = foot ? sheet.foot : sheet.rows;
   const near = list.map((row, k) => k).filter((k) => list[k].raw === raw).sort((a, b) => Math.abs(a - i) - Math.abs(b - i));
   if (near.length) return near[0];
@@ -316,14 +394,19 @@ export function rowNow(sheet, { foot, i, raw }) {
   const was = split(raw ?? '', sheet.sep, sheet.bars).filter(Boolean);
   const same = (row) => was.filter((c) => row.cells.includes(c)).length;
   const best = list.map((row, k) => ({ k, n: same(row) })).filter(({ n }) => n && n * 2 >= was.length).sort((a, b) => b.n - a.n || Math.abs(a.k - i) - Math.abs(b.k - i))[0];
-  return best ? best.k : -1;
+  if (best) return best.k;
+  // None of its words are left, but all is as it was around it.
+  const now = rowAt(sheet, i, foot).among;
+  return among && list[i] && now.every((x, k) => x === among[k]) ? i : -1;
 }
 /** Where that column is now, or -1. */
-export function colNow(sheet, { i, name }) {
+export function colNow(sheet, { i, name, among }) {
   const is = (k) => (sheet.head?.cells[k]?.name || '') === name;
   if (i < sheet.width && is(i)) return i;
   const at = name ? (sheet.head?.cells || []).findIndex((c) => c.name === name) : -1;
-  return at;
+  if (at >= 0) return at;
+  // It has another name, but all is as it was around it.
+  return among && i < sheet.width && colAt(sheet, i).among.every((x, k) => x === among[k]) ? i : -1;
 }
 
 // ---- Changes ---------------------------------------------------------------------------------------------------------
@@ -368,15 +451,19 @@ export function fill(code, rows, col, texts, name = () => '') {
   let sheet = parse(code);
   const c = colNow(sheet, col);
   if (c < 0) return null;
-  const wide = Math.max(...texts.map((cells) => cells.length)) + c;
+  const wide = texts.reduce((most, cells) => Math.max(most, cells.length), 0) + c;
   if (wide > sheet.width) {
     code = withHead(code, sheet, Array.from({ length: wide }, (_, i) => sheet.head.cells[i]?.text || (i < sheet.width ? '' : name(i))));
     sheet = parse(code);
   }
+  // (New rows push the ones under the line down, and formulas follow, as with addRow.)
+  const places = texts.map((cells, k) => (rows[k] ? rowNow(sheet, rows[k]) : -1));
+  const extra = texts.filter((cells, k) => places[k] < 0 && !rows[k]?.foot && cells.some(Boolean)).length;
+  if (extra) sheet = parse((code = withMore(code, sheet, extra)));
   const lines = code.split('\n');
   const more = [];
   texts.forEach((cells, k) => {
-    const r = rows[k] ? rowNow(sheet, rows[k]) : -1;
+    const r = places[k];
     const at = r < 0 ? null : (rows[k].foot ? sheet.foot : sheet.rows)[r];
     if (!at && rows[k]?.foot) return;
     const now = padded(at?.cells || [], sheet.width);
@@ -384,23 +471,51 @@ export function fill(code, rows, col, texts, name = () => '') {
     if (at) lines[at.line] = line(sheet, now, sheet.bars || barsOf(at));
     else if (now.some(Boolean)) more.push(line(sheet, now));
   });
-  lines.splice(endOf(sheet), 0, ...more);
-  return lines.join('\n');
+  return [...lines.slice(0, endOf(sheet)), ...more, ...lines.slice(endOf(sheet))].join('\n');
+}
+/** A formula that was copied, as it is so many rows and columns further on. */
+export const movedBy = (sheet, text, by) => (formulaOf(text) && (by[0] || by[1]) ? `=${rewrite(formulaOf(text), { by }, { names: namesOf(sheet), cells: hasCell(sheet) })}` : text);
+/** The names of the columns from this one on. name(i): what one is called that has none. */
+export function fillNames(code, col, texts, name) {
+  const c = colNow(parse(code), col);
+  if (c < 0) return null;
+  const { width } = parse(code);
+  if (c + texts.length > width) code = fill(code, [], col, [texts.map(() => undefined)], name);
+  return texts.reduce((next, text, i) => (text ? setHead(next, colAt(parse(next), c + i), text) : next), code);
 }
 /** The line a new last row goes on. */
 const endOf = (sheet) => (sheet.rows.at(-1)?.line ?? sheet.rule ?? sheet.head?.line ?? -1) + 1;
 
+/** Where a range is after one of its places, or another, moved: the same one when it stays in it, one less when it leaves, and
+ *  one more when it comes in between. */
+const spanAfter = (from, to) => (a, b) => {
+  if (a === b) return a === from ? [to, to] : [a - (from < a) + (to <= a - (from < a)), a - (from < a) + (to <= a - (from < a))];
+  const inside = from >= a && from <= b;
+  const [low, high] = [a - (from < a), b - (from <= b)]; // without it
+  const joins = inside ? to >= low && to <= high + 1 : to > low && to <= high;
+  return joins ? [low, high + 1] : to <= low ? [low + 1, high + 1] : [low, high];
+};
 /** Where the rows of formulas are when one is put in, taken out or moved. now(i): the new number of row i, or null. */
-function withRows(code, sheet, now) {
-  return withFormulas(code, sheet, { row: (n) => (n < 2 || n - 2 >= sheet.rows.length + sheet.foot.length ? n : ((k) => (k == null ? null : k + 2))(now(n - 2))) });
+function withRows(code, sheet, now, more) {
+  return withFormulas(code, sheet, { row: (n) => (n < 2 || n - 2 >= sheet.rows.length + sheet.foot.length ? n : ((k) => (k == null ? null : k + 2))(now(n - 2))) }, more);
 }
-/** The text with every formula in it rewritten (see rewrite() in formula.js). */
-function withFormulas(code, sheet, changes) {
-  const options = { names: namesOf(sheet) };
-  const heads = sheet.head.cells.map((h, i) => (h.formula ? h.text.slice(0, h.text.length - h.formula.length) + rewrite(h.formula, changes, { ...options, own: ownAt(false, i) }) : h.text));
+/** The same for n rows more at the end. A range under the line that goes down to the last row has them in it, too. */
+function withMore(code, sheet, n) {
+  const end = sheet.rows.length + 1;
+  const now = (a) => (a > end ? a + n : a);
+  return withRows(code, sheet, (i) => (i >= sheet.rows.length ? i + n : i), { foot: { rows: (a, b) => [now(a), b === end && b > 1 && (a < b || end === 2) ? b + n : now(b)] } });
+}
+/** The text with every formula in it rewritten (see rewrite() in formula.js). all, foot: what more there is to say about every
+ *  formula, and about the ones under the line. */
+function withFormulas(code, sheet, changes, { all, foot } = {}) {
+  const of = { ...changes, ...all };
+  const under = { ...of, ...foot };
+  const options = { names: namesOf(sheet), cells: hasCell(sheet) };
+  const heads = sheet.head.cells.map((h, i) => (h.formula ? h.text.slice(0, h.text.length - h.formula.length) + rewrite(h.formula, of, { ...options, own: ownAt(false, i) }) : h.text));
   const lines = (heads.some((text, i) => text !== sheet.head.cells[i].text) ? withHead(code, sheet, heads) : code).split('\n');
   for (const row of [...sheet.rows, ...sheet.foot]) {
-    const cells = row.cells.map((text, i) => (formulaOf(text) ? `=${rewrite(formulaOf(text), changes, { ...options, own: ownAt(sheet.foot.includes(row), i) })}` : text));
+    const isFoot = row.line > sheet.ends && sheet.ends != null;
+    const cells = row.cells.map((text, i) => (formulaOf(text) ? `=${rewrite(formulaOf(text), isFoot ? under : of, { ...options, own: ownAt(isFoot, i) })}` : text));
     if (cells.some((text, i) => text !== row.cells[i])) lines[row.line] = line(sheet, cells, sheet.bars || barsOf(row));
   }
   return lines.join('\n');
@@ -414,7 +529,16 @@ export function addRow(code, cells, after) {
   if (after && r < 0) return null;
   const at = r < 0 ? (sheet.rows[0]?.line ?? endOf(sheet)) : r === sheet.rows.length - 1 ? endOf(sheet) : sheet.rows[r].line + 1;
   const text = line(sheet, padded(cells, sheet.width));
-  return put(withRows(code, sheet, (i) => (i > r ? i + 1 : i)), at, 0, text);
+  return put(r === sheet.rows.length - 1 ? withMore(code, sheet, 1) : withRows(code, sheet, (i) => (i > r ? i + 1 : i)), at, 0, text);
+}
+/** The same row once more, under it. What its formulas say about cells of the row itself is about the new one there. */
+export function copyRow(code, row) {
+  const r = rowNow(parse(code), row);
+  if (r < 0) return null;
+  const { cells } = parse(code).rows[r];
+  const sheet = parse(code);
+  const own = cells.map((text, i) => (formulaOf(text) ? `=${rewrite(formulaOf(text), { row: (n) => (n === r + 2 ? n + 1 : n) }, { names: namesOf(sheet), own: ownAt(false, i) })}` : text));
+  return addRow(code, own, row);
 }
 export function removeRow(code, row) {
   const sheet = parse(code);
@@ -423,6 +547,8 @@ export function removeRow(code, row) {
   const list = row.foot ? sheet.foot : sheet.rows;
   const k = row.foot ? r + sheet.rows.length : r;
   let next = withRows(code, sheet, (i) => (i === k ? null : i > k ? i - 1 : i));
+  // (Under the names a line of dashes is only decoration: the totals of a table without rows need two.)
+  if (!row.foot && list.length === 1 && sheet.foot.length && sheet.rule == null) return put(next, list[r].line, 1, '---');
   next = put(next, list[r].line, 1);
   // The line over the totals goes with the last of them.
   return row.foot && list.length === 1 ? put(next, sheet.ends, 1) : next;
@@ -437,7 +563,7 @@ export function moveRow(code, row, to) {
   const first = row.foot ? sheet.rows.length : 0;
   const order = list.map((_, i) => i);
   order.splice(to, 0, ...order.splice(r, 1));
-  const next = withRows(code, sheet, (i) => (i < first || i >= first + list.length ? i : first + order.indexOf(i - first)));
+  const next = withRows(code, sheet, (i) => (i < first || i >= first + list.length ? i : first + order.indexOf(i - first)), { all: { rows: spanAfter(first + r + 2, first + to + 2) } });
   const lines = next.split('\n');
   const texts = list.map(({ line: at }) => lines[at]);
   list.forEach(({ line: at }, i) => (lines[at] = texts[order[i]]));
@@ -453,10 +579,22 @@ function eachRow(code, edit) {
   for (const row of [...sheet.rows, ...sheet.foot]) lines[row.line] = line(sheet, edit(padded(row.cells, width), false), sheet.bars || barsOf(row));
   return lines.join('\n');
 }
+/** What a column says, with a 2 after its name when another column than c has that already. (With two of a name formulas
+ *  would mean the first of them.) */
+function unlike(sheet, text, c) {
+  const { name, formula } = headOf(text);
+  const taken = new Set(namesOf(sheet).filter((n) => n.i !== c).map((n) => n.key));
+  if (!name || !taken.has(nameKey(name))) return text;
+  let n = 2;
+  while (taken.has(nameKey(`${name} ${n}`))) n++;
+  const own = text.trim().slice(0, formula ? text.trim().search(/[^\\][=＝]/) + 1 : undefined).trim();
+  return `${own} ${n}${formula && ` = ${formula}`}`;
+}
 /** A new column with this name (and formula) in place i. */
 export function addColumn(code, i, text) {
   const sheet = parse(code);
   if (!sheet.head) return text;
+  text = unlike(sheet, text);
   const at = Math.max(0, Math.min(i, sheet.width));
   const next = withFormulas(code, sheet, { col: (c) => (c >= at ? c + 1 : c) });
   return eachRow(next, (cells, head) => [...cells.slice(0, at), head ? text : '', ...cells.slice(at)]);
@@ -475,14 +613,15 @@ export function moveColumn(code, col, to) {
   if (to < 0 || to >= sheet.width || to === c) return code;
   const order = Array.from({ length: sheet.width }, (_, i) => i);
   order.splice(to, 0, ...order.splice(c, 1));
-  return eachRow(withFormulas(code, sheet, { col: (i) => (i < order.length ? order.indexOf(i) : i) }), (cells) => order.map((i) => cells[i]));
+  return eachRow(withFormulas(code, sheet, { col: (i) => (i < order.length ? order.indexOf(i) : i), cols: spanAfter(c, to) }), (cells) => order.map((i) => cells[i]));
 }
 /** A column with another name or formula. Formulas and settings with the old name follow. */
 export function setHead(code, col, text) {
   const sheet = parse(code);
   const c = colNow(sheet, col);
   if (c < 0) return null;
-  const { name } = headOf(text.trim());
+  text = unlike(sheet, text.trim(), c);
+  const { name } = headOf(text);
   const key = nameKey(col.name);
   let next = code;
   const first = namesOf(sheet).find((n) => n.key === key)?.i === c;
@@ -507,10 +646,12 @@ function about(code, sheet, was, name) {
 /** "Rent, Food" -> the names in it. Names may have commas themselves. */
 export function listOf(sheet, setting) {
   const names = sheet.head ? sheet.head.cells.map((c) => c.name).filter(Boolean) : [];
+  const keys = new Map(names.map((n) => [n, nameKey(n)]));
   const out = [];
   let rest = (setting || '').slice(0, 4000).trim(); // (nobody writes more names than that)
   while (rest) {
-    const name = names.filter((n) => nameKey(rest).startsWith(nameKey(n)) && /^\s*(?:,|$)/.test(rest.slice(n.length))).sort((a, b) => b.length - a.length)[0];
+    const key = nameKey(rest);
+    const name = names.filter((n) => key.startsWith(keys.get(n)) && /^\s*(?:,|$)/.test(rest.slice(n.length))).sort((a, b) => b.length - a.length)[0];
     const cut = name ? name.length : rest.indexOf(',') < 0 ? rest.length : rest.indexOf(',');
     if (name) out.push(name);
     rest = rest.slice(cut).replace(/^\s*,?\s*/, '');
@@ -569,23 +710,46 @@ export function setSetting(code, key, value) {
 
 /** Text from a spreadsheet, a web page or a CSV file as rows of texts, or null when it is just some words. */
 export function pasted(text) {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').filter((l) => !isRule(l));
+  // (A cell in quotes can have lines of its own.)
+  const whole = text.replace(/\r\n?/g, '\n').replace(/(^|[\t\n,;])"((?:[^"]|"")*)"(?=[\t\n,;]|$)/g, (_, before, cell) => `${before}"${cell.replace(/\n+/g, ' ')}"`);
+  const lines = whole.replace(/\n+$/, '').split('\n').filter((l) => !isRule(l));
   const sep = lines.some((l) => l.includes('\t')) ? '\t' : separatorOf(lines);
   if (lines.length < 2 && !lines[0]?.includes('\t')) return null;
   // (Commas in sentences aren't cells: every line has as many of them.)
   const bars = lines[0].trim().startsWith('|');
   const rows = lines.map((l) => split(l, sep, bars));
-  if (sep !== '\t' && rows.some((r) => r.length !== rows[0].length)) return lines.map((l) => [l.trim()]);
+  if (sep !== '\t' && (rows.some((r) => r.length !== rows[0].length) || lines.every((l) => readNumber(l)))) return lines.map((l) => [l.trim()]);
   return rows;
+}
+// What Markdown would read as something else than its sign: _x_, <b>, &lt;, $x$, ~x~ and a star. (And backslashes, see signs().)
+const READ = /\\+|(?<=\S)\*|\*(?=\S)|(?<![\p{L}\p{N}])_(?=\S)|(?<=\S)_(?![\p{L}\p{N}])|~|`|<(?=[a-z/!?])|&(?=#?\w+;)|\[(?=[^\]]{0,300}\][([])|\$(?=\S[^$]*\$)|\$(?<=\$[^$]*\S\$)/giu;
+const SIGN = /[!-/:-@[-`{-~]/;
+/** A text whose signs Markdown leaves alone. (A backslash is one except before another sign; toMarkdown() sees to the ones before a |.) */
+const signs = (text) =>
+  text.replace(READ, (m, at) => {
+    if (m[0] !== '\\') return `\\${m}`;
+    const next = text[at + m.length] || '';
+    return next === '|' ? m : m.repeat(2).slice(SIGN.test(next) ? 0 : 1);
+  });
+/** A cell's text the way Markdown has to write it to show what the block shows. */
+function escaped(text) {
+  let out = '';
+  let from = 0;
+  for (const m of marksIn(text)) {
+    out += signs(text.slice(from, m.index)) + m[0];
+    from = m.index + m[0].length;
+  }
+  return out + signs(text.slice(from));
 }
 /** The table as a Markdown one, with results in place of the formulas. */
 export function toMarkdown(grid, rows = grid.rows) {
   // (Markdown takes \\| for a backslash and the end of a cell: before a bar each backslash is written twice.)
-  const row = (cells) => `| ${cells.map((c) => c.replace(/(\\*)\|/g, '$1$1\\|').replace(/\n/g, ' ')).join(' | ')} |`;
+  const row = (cells) => `| ${cells.map((c) => c.replace(/\\+\|?|\|/g, (m) => (m.endsWith('|') ? `${m.slice(0, -1).repeat(2)}\\|` : m)).replace(/\n/g, ' ')).join(' | ')} |`;
   return [
-    row(grid.cols.map((c) => c.name)),
-    row(grid.cols.map((c) => (c.kind === 'number' ? '---:' : '---'))),
-    ...[...rows, ...grid.foot].map((cells) => row(cells.map((c) => (c.error ? '?' : c.text)))),
+    row(grid.cols.map((c) => escaped(c.name))),
+    // (As the line under the names has it, or else numbers at the right.)
+    row(grid.cols.map((c, i) => (/^:|:$/.test(grid.sheet.aligns[i]) ? grid.sheet.aligns[i] : c.kind === 'number' ? '---:' : '---'))),
+    ...[...rows, ...grid.foot].map((cells) => row(cells.map((c) => (c.error ? '?' : escaped(c.text))))),
   ].join('\n');
 }
 /** The table as text for a spreadsheet. */

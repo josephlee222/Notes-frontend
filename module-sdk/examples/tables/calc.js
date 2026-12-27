@@ -8,10 +8,12 @@ import { historyOf } from './history.js';
 import { speak, speaksEnglish, t, troubleText } from './i18n.js';
 import { block, connect, context, onContext, ui } from './notes-sdk.js';
 import { addAfter, insertAt, joinLine, lineNow, placeIn, plainText, readLines, removeLine, setLine, spotOf } from './sums.js';
+import { reveal } from './ui.js';
 
 // Someone who is still typing doesn't need to hear that it isn't right yet.
 const PATIENCE = 700;
 const MOST_LINES = 2000;
+const [EMPTY] = readLines('');
 
 const root = document.getElementById('root');
 const list = h('ul', { class: 'lines', role: 'list' });
@@ -68,10 +70,12 @@ function linesOf(code) {
     if (at) items[at.line] = now;
     else items.splice(after ? after.line + 1 : 0, 0, ...Array.from({ length: blanks }, () => ({ raw: '', line: -1 })), now);
   }
-  const all = readLines(items.map((item) => item.raw).join('\n'), words());
+  // (A new line isn't in the text before there is something in it: the empty one ends no list.)
+  const none = (item) => item.typing && !typing.at && !item.raw.trim() && !typing.blanks;
+  const all = readLines(items.filter((item) => !none(item)).map((item) => item.raw).join('\n'), words());
   let i = 0;
   // (What couldn't be saved may be several lines in one field.)
-  for (const item of items) item.says = all[(i += item.typing ? item.raw.split('\n').length : 1) - 1];
+  for (const item of items) item.says = none(item) ? EMPTY : all[(i += item.typing ? item.raw.split('\n').length : 1) - 1];
   return items;
 }
 
@@ -301,6 +305,7 @@ function start(what, { caret, value, focus }) {
   draw();
   if (!focus) return;
   area.focus();
+  reveal(typing.row.node);
   const at = Math.min(caret, value.length);
   area.setSelectionRange(at, at);
 }
@@ -562,6 +567,14 @@ root.addEventListener('click', (e) => {
   if (free && still && getSelection().isCollapsed) moveOn(() => begin(row, { caret }));
   else settle();
 });
+document.addEventListener('copy', (e) => {
+  const picked = getSelection();
+  if (e.target === typing?.area || picked.isCollapsed) return;
+  const some = rows.filter((row) => picked.containsNode(row.text, true));
+  if (some.length < 2) return;
+  e.clipboardData.setData('text/plain', some.map((row) => row.raw).join('\n'));
+  e.preventDefault();
+});
 list.addEventListener('focusin', (e) => {
   current = rowOf(e.target);
   setTabStop();
@@ -573,8 +586,13 @@ list.addEventListener('keydown', (e) => {
   const all = part === 'result' ? rows.filter((r) => !r.result.hidden) : rows;
   const i = all.indexOf(row);
   const to = { ArrowUp: all[i - 1], ArrowDown: all[i + 1], Home: all[0], End: all.at(-1) };
-  if (e.key in to) to[e.key]?.[part].focus();
-  else if (part === 'result' || !editable()) return;
+  if (e.key in to) {
+    const go = to[e.key];
+    if (go) {
+      go[part].focus();
+      reveal(go.node);
+    }
+  } else if (part === 'result' || !editable()) return;
   else if (isEnter(e) || e.key === ' ' || e.key === 'F2') moveOn(() => begin(row));
   else if (e.key === 'Delete' || e.key === 'Backspace') {
     const at = spotOf(drawn, row.line);

@@ -1,5 +1,6 @@
 // A card that opens beside something on the page (a column's name, a row's number), and other parts the pages share.
 import { animate, h, icon, isEscape } from './dom.js';
+import { ui } from './notes-sdk.js';
 
 let open = null;
 /** Close the card that is open, if any. focus: false leaves the focus where it is. */
@@ -70,9 +71,18 @@ export function popover(anchor, nodes, { label, onClose } = {}) {
   addEventListener('pointerdown', outside, true);
   addEventListener('blur', away);
   card.focus({ preventScroll: true });
+  intoView(card);
   animate(card, [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], { duration: 150 });
   return { card, close, spot };
 }
+
+/** Bring this into view. (The app is what scrolls, and in Safari it has to be asked to.) */
+export function reveal(el) {
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  ui.reveal(el);
+}
+/** The same for what has just opened, once the app has made the frame as tall as the page. */
+export const intoView = (el) => setTimeout(() => el.isConnected && reveal(el), 200);
 
 /** A button: button('Add a row', { icon: 'add', onclick }). round: only its icon, with the label for whoever can't see it. */
 export function button(label, { icon: name, round, class: cls = '', ...props } = {}) {
