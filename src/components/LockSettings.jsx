@@ -155,6 +155,11 @@ export default function LockSettings({ online }) {
               </Button>
             )}
           </Stack>
+          {!online && (
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1.5 }}>
+              {t('Connect to the internet to set a PIN or passphrase')}
+            </Typography>
+          )}
         </Box>
       )}
       {pinSet && biometricAvailable() && (

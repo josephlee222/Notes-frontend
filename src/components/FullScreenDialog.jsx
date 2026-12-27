@@ -6,6 +6,9 @@ import { usePhone } from './usePhone';
 import { t } from '../i18n';
 
 const FIELD = 'input, textarea, [contenteditable=true]';
+// The text is set larger in the browser (in em, a phone is this narrow only then): where the longest word of the title
+// has no room beside the bar's buttons, they go on in a second row.
+const LARGE_TEXT = '@media (max-width: 18em)';
 
 // Its place is the screen less what an on-screen keyboard covers, where the browser doesn't make room for that itself
 // (iPhone and iPad: keyboardInset.js). In the home screen app the height is that of viewport.css.
@@ -85,12 +88,12 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
     >
       {phone || bar ? (
         <AppBar position="static" component="div" className={scrolled ? 'scrolled' : undefined} sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
-          <Toolbar sx={{ columnGap: 0.5, '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 } }}>
+          <Toolbar sx={{ columnGap: 0.5, '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 }, [LARGE_TEXT]: { flexWrap: 'wrap', justifyContent: 'flex-end' } }}>
             <IconButton edge="start" color="inherit" aria-label={back ? t('Back') : t('Close')} onClick={back || onClose}>
               {back ? <ArrowBack /> : <Close />}
             </IconButton>
             {/* A long title goes on in a second, tighter line. */}
-            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }) }}>
+            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', [LARGE_TEXT]: { flexBasis: 'min-content', overflowWrap: 'break-word' } }) }}>
               {name}
             </Typography>
             {tools}
