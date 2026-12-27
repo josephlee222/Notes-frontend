@@ -1157,7 +1157,7 @@ export default function Editor() {
               <ListItemIcon>{icon}</ListItemIcon>
               {label}
               {module && !online && (
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto', pl: 2 }}>
+                <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', pl: 2 }}>
                   {t('Needs internet')}
                 </Typography>
               )}
@@ -1337,7 +1337,7 @@ export default function Editor() {
           <UploadProgress noteId={id} />
           {backlinks.length > 0 && (
             <Box sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
-              <Typography variant="overline" color="text.secondary">
+              <Typography variant="overline" color="textSecondary">
                 {t('Linked from')}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mt: 0.5 }}>
@@ -1483,7 +1483,7 @@ export default function Editor() {
       <Dialog open={!!lockWarning?.open} onClose={closeLockWarning} maxWidth="xs">
         <DialogTitle>{lockWarning?.sharing ? t('Lock this shared note?') : t('Lock this note?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {sentences(
               lockWarning?.sharing && lockEnds(lockWarning),
               t('Only you will be able to open it, and its version history is cleared.'),
@@ -1510,7 +1510,7 @@ export default function Editor() {
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <DialogTitle>{t('Move this note to trash?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">{t('You can restore it from Trash for 30 days.')}</Typography>
+          <Typography color="textSecondary">{t('You can restore it from Trash for 30 days.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)} color="inherit">

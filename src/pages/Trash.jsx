@@ -161,7 +161,7 @@ export default function Trash() {
     >
       <Box sx={{ p: 1.5, pb: 6, maxWidth: 1200, mx: 'auto' }}>
         {notes?.length > 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1.5 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1.5 }}>
             {t('Notes in trash are deleted forever after 30 days. Tap a note to select it.')}
           </Typography>
         )}
@@ -174,7 +174,7 @@ export default function Trash() {
           </Stack>
         )}
         {notes?.length > 0 && shown.length === 0 && (
-          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
             {t('No notes in trash match “{query}”', { query: q })}
           </Typography>
         )}
@@ -198,7 +198,7 @@ export default function Trash() {
       <Dialog open={!!confirm} onClose={() => setConfirm(null)}>
         <DialogTitle>{confirm === 'all' ? t('Empty trash?') : t('Delete forever?')}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {confirm === 'all'
               ? tn(notes?.length || 0, "The {n} note in trash will be permanently deleted. This can't be undone.", "All {n} notes in trash will be permanently deleted. This can't be undone.")
               : tn(selected.size || 1, "This note will be permanently deleted. This can't be undone.", "These {n} notes will be permanently deleted. This can't be undone.")}

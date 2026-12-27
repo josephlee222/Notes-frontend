@@ -117,7 +117,7 @@ export default function NavMenu({ open, onClose, rail }) {
                   Cloud Notepad
                 </Typography>
               )}
-              <Typography variant={rail ? 'subtitle2' : 'body2'} color={rail ? 'text.primary' : 'text.secondary'} sx={{ fontWeight: rail ? 600 : undefined }} noWrap>
+              <Typography variant={rail ? 'subtitle2' : 'body2'} color={rail ? 'textPrimary' : 'textSecondary'} sx={{ fontWeight: rail ? 600 : undefined }} noWrap>
                 {user?.display_name || user?.username}
                 {user?.is_admin ? ` · ${t('Admin')}` : ''}
               </Typography>

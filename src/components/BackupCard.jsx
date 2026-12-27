@@ -70,11 +70,11 @@ export default function BackupCard({ backups: b, error, busy, run }) {
               {!last ? t('No backup yet') : ok ? t('Last backup succeeded') : t('Last backup failed')}
             </Typography>
           </Box>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere' }}>
             {last?.at ? `${dateTime(last.at)}${last.size ? ` · ${formatBytes(last.size)}` : ''}` : ''}
             {last?.error ? ` · ${serverText(last.error)}` : ''}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {b.enabled === false ? t('Automatic backups are off') : t('Schedule: Daily at {time} UTC', { time: `${String(b.hour_utc).padStart(2, '0')}:00` })}
             {' · '}
             {b.destination === 'local' ? t('Stored on this server only') : t('Stored on {place}', { place: b.destination })}
@@ -82,7 +82,7 @@ export default function BackupCard({ backups: b, error, busy, run }) {
           {b.destination === 'local' && (
             <Box sx={{ mt: 1, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
               <InfoOutlined sx={{ color: 'primary.main', mt: '1px' }} fontSize="small" />
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="textSecondary">
                 {t('Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.')}
               </Typography>
             </Box>

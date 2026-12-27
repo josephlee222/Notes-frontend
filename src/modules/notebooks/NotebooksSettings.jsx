@@ -26,7 +26,7 @@ export default function PublicNotebooks({ open, user, online }) {
   const page = `${location.origin}/u/${user?.username}`;
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {tx('To publish a label, open it from the menu and tap the globe button. Your public page lists every notebook: {link}', {
           link: (
             <a href={page} target="_blank" rel="noopener" style={{ color: 'inherit', overflowWrap: 'anywhere' }}>
@@ -35,8 +35,8 @@ export default function PublicNotebooks({ open, user, online }) {
           ),
         })}
       </Typography>
-      {error && <Typography color="text.secondary">{error}</Typography>}
-      {list && !list.length && <Typography color="text.secondary">{t("You haven't published any notebooks yet.")}</Typography>}
+      {error && <Typography color="textSecondary">{error}</Typography>}
+      {list && !list.length && <Typography color="textSecondary">{t("You haven't published any notebooks yet.")}</Typography>}
       {list && list.length > 0 && (
         <List sx={{ mx: -3 }}>
           {list.map((nb) => (

@@ -28,7 +28,7 @@ export default function TemplateStarter({ onPick }) {
   const pick = (tpl) => onPick({ title: tpl.title, content: tpl.content, tags: tpl.tags || [], color: tpl.color || null });
   return (
     <>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+      <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
         {t('Start from a template')}
       </Typography>
       {/* Scrolls sideways; the right edge fades so it's clear there are more. */}

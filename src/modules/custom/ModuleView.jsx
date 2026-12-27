@@ -70,7 +70,7 @@ export function StateView({ Icon, title, children, actions }) {
         {title}
       </Typography>
       {children && (
-        <Typography component="div" color="text.secondary" sx={{ mt: 1 }}>
+        <Typography component="div" color="textSecondary" sx={{ mt: 1 }}>
           {children}
         </Typography>
       )}
@@ -159,7 +159,7 @@ export function Consent({ id, info, onCancel, onDone }) {
                   <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
                     {permissionShort(p)}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="textSecondary">
                     {t('{text}.', { text: permissionLong(p) })}
                   </Typography>
                 </Box>
@@ -170,7 +170,7 @@ export function Consent({ id, info, onCancel, onDone }) {
         <Typography variant="body2" sx={{ mt: 2, color: 'text.primary' }}>
           {t('Allow only modules you trust: one that can read notes could also pass them on.')}
         </Typography>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
           {t('It runs apart from the app and never sees your password. You can take this back in Settings › Features.')}
         </Typography>
       </StateView>

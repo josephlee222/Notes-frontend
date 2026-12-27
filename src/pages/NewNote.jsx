@@ -70,7 +70,7 @@ export default function NewNote() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mt: 16, gap: 2 }}>
       <CircularProgress />
-      <Typography color="text.secondary">{t('Creating note…')}</Typography>
+      <Typography color="textSecondary">{t('Creating note…')}</Typography>
     </Box>
   );
 }

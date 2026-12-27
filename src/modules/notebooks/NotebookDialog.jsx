@@ -124,7 +124,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {nb
               ? t('Anyone with the link can read the notes labelled "{label}". Archived, locked and trashed notes stay private.', { label: shownLabel })
               : t('Publish the notes labelled "{label}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.', { label: shownLabel })}

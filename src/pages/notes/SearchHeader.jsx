@@ -146,7 +146,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             <Typography sx={{ fontWeight: 600 }} noWrap>
               {user?.display_name || user?.username}
             </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Typography variant="body2" color="textSecondary" noWrap>
               @{user?.username}
             </Typography>
           </Box>

@@ -66,7 +66,7 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
           {pinned ? t('Unpin from sidebar') : t('Pin to sidebar')}
         </MenuItem>
       )}
-      <Typography variant="caption" color="text.secondary" sx={{ px: 2, pt: 1, display: 'block' }}>
+      <Typography variant="caption" color="textSecondary" sx={{ px: 2, pt: 1, display: 'block' }}>
         {t('Colour')}
       </Typography>
       <Box role="radiogroup" aria-label={t('Label colour')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, 36px)', gap: 0.5, px: 1.5, pb: 1 }}>
@@ -341,7 +341,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
         matches.length ? (
           matches.map((n) => row(n, { depth: 0, onToggle: null, label: n.path.split('/').join(' › ') }))
         ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 1 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ px: 2.5, py: 1 }}>
             {t('No label matches "{query}".', { query: q.trim() })}
           </Typography>
         )

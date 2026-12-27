@@ -16,7 +16,7 @@ export default function NotFound() {
         <Typography variant="h6" sx={{ mt: 2, fontWeight: 600 }}>
           {t("This page doesn't exist")}
         </Typography>
-        <Typography color="text.secondary" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
+        <Typography color="textSecondary" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
           {tx('Nothing lives at {path}. The link may be old or mistyped.', { path: <Box component="code" sx={{ fontSize: 14 }}>{loc.pathname}</Box> })}
         </Typography>
         <Button variant="contained" disableElevation onClick={() => nav('/', { replace: true })} sx={{ mt: 3, borderRadius: 99, px: 3 }}>

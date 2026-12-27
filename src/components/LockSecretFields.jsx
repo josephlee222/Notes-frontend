@@ -27,7 +27,7 @@ export default function LockSecretFields({ kind, setKind, secret, setSecret, con
         <ToggleButton value="pin">{t('PIN')}</ToggleButton>
         <ToggleButton value="passphrase">{t('Passphrase')}</ToggleButton>
       </ToggleButtonGroup>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {pin
           ? t("A PIN stops someone who picks up your device. It doesn't protect against someone who gets a copy of the server's data: a short PIN can be guessed in minutes. For that, use a passphrase.")
           : t("At least {n} characters. A few unrelated words work well, and can't be guessed even from a copy of the server's data.", { n: PASSPHRASE_MIN })}

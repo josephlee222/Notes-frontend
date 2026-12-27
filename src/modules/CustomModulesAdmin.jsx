@@ -112,7 +112,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
           }}
         />
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and asks each person before it uses their notes. Install only modules you trust: one that can read notes could also pass them on.")}
       </Typography>
       {error && (
@@ -122,7 +122,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
       )}
       <Stack spacing={1.5}>
         {list.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
+          <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
             {t('No custom modules installed.')}
           </Typography>
         )}
@@ -139,11 +139,11 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   <Typography sx={{ fontWeight: 600 }} noWrap>
                     {m.name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" component="div">
+                  <Typography variant="caption" color="textSecondary" component="div">
                     {t('Version {version}', { version: info.version })} · {formatBytes(info.size)} ·{' '}
                     {info.installed_by ? t('installed {date} by {name}', { date, name: info.installed_by }) : t('installed {date}', { date })}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" component="div">
+                  <Typography variant="caption" color="textSecondary" component="div">
                     {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
                     {info.saved?.people > 0 && ` · ${tn(info.saved.people, 'keeps {size} for {n} person', 'keeps {size} for {n} people', { size: formatBytes(info.saved.bytes) })}`}
                   </Typography>
@@ -170,7 +170,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
               </Box>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+              <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>
               <PolicyPicker policy={m.policy} name={m.name} disabled={!!busy || saving === m.id} onChange={(v) => change(m, v)} />
@@ -204,7 +204,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
       <Dialog open={!!removing} onClose={() => setRemoving(null)} fullWidth maxWidth="xs">
         <DialogTitle>{t('Remove {name}?', { name: removing?.name || '' })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {removing?.custom.saved?.people > 0
               ? tn(
                   removing.custom.saved.people,
@@ -215,7 +215,7 @@ export default function CustomModulesAdmin({ list, setRows, change, saving, toas
               : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
           {removing?.custom.saved?.people > 0 && (
-            <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+            <Typography color="textSecondary" sx={{ mt: 1.5 }}>
               {t('To hide it and keep what it saved, set it to Off instead.')}
             </Typography>
           )}

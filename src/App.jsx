@@ -16,10 +16,10 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
 import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
+import { getToken } from './api';
 import { AuthProvider, useAuth } from './AuthContext';
 import { loadMakeFile, ShellContext } from './components/shell';
 import NavMenu from './components/NavMenu';
-import Login from './pages/Login';
 import NotesList from './pages/NotesList';
 import NavRail, { DOCK_QUERY, PANEL_WIDTH, RAIL_WIDTH } from './components/NavRail';
 import { useLabelsPanel } from './components/labelsPanel';
@@ -58,6 +58,9 @@ const SharedNote = lazyPart(() => import('./pages/SharedNote'));
 const OAuthConsent = lazyPart(() => import('./pages/OAuthConsent'));
 // WYSIWYG editor test page (phase 1); not a lazyPage, so it isn't preloaded or kept offline.
 const EditorLab = lazyPart(() => import('./pages/EditorLab'));
+// The sign-in page, with the form fields only it and later pages need: fetched at once when nobody is signed in.
+const Login = lazyPart(() => import('./pages/Login'));
+if (!getToken()) Login.preload().catch(() => {});
 const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'));
 const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
 const MakeFile = lazyDialog(loadMakeFile);
@@ -401,7 +404,7 @@ function Shell({ themePref, setThemePref }) {
   return (
     <ShellContext.Provider value={shell}>
       {oauthPage ? (
-        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Login reason={t('Sign in to connect an AI app to your notes.')} />
+        user ? <PageBoundary><Suspense fallback={null}><OAuthConsent /></Suspense></PageBoundary> : <Suspense fallback={null}><Login reason={t('Sign in to connect an AI app to your notes.')} /></Suspense>
       ) : publicPage ? (
         <PageBoundary resetKey={loc.pathname} home={!!user}>
         <Routes>
@@ -410,7 +413,7 @@ function Shell({ themePref, setThemePref }) {
         </Routes>
         </PageBoundary>
       ) : !user ? (
-        <Login />
+        <PageBoundary home={false}><Suspense fallback={null}><Login /></Suspense></PageBoundary>
       ) : (
         <>
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}

@@ -62,7 +62,7 @@ export default function Templates() {
       ) : (
       <>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 760, mx: 'auto' }}>
-        <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ px: 1, py: 1 }}>
           {t('Templates are starting points for new notes. Start a new note and pick one under the title.')}
         </Typography>
         {templates?.length === 0 && (
@@ -115,7 +115,7 @@ export default function Templates() {
         <DialogTitle>{t('Publish to the marketplace')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               {t('Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.')}
             </Typography>
             <TextField label={t('Title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />

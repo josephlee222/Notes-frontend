@@ -113,7 +113,7 @@ export function CardsSetting({ s, setS, online, toast }) {
       <Collapse in={!!s.views_enabled} timeout="auto">
         <Stack spacing={1} sx={{ pt: 0.5 }}>
           <CardsPreview />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t('Notes, search results, tasks and your agenda show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.')}
           </Typography>
         </Stack>
@@ -206,11 +206,11 @@ export function AdminCards({ cards, disabled, onMode }) {
           <ToggleButton value="everyone">{t('Everyone')}</ToggleButton>
         </ToggleButtonGroup>
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
         {!cards.env_enabled ? t('Turned off with MCP_APPS_ENABLED on the server.') : !cards.built ? t('The card app is not built on this server, so apps get text.') : t(MODE_TEXT[cards.mode])}
       </Typography>
       {!off && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {[
             t('7 days: {n} shown', { n: num(stats.shown || 0) }),
             tn(stats.actions || 0, '{n} action from cards', '{n} actions from cards'),

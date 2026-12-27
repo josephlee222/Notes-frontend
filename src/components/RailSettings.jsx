@@ -14,10 +14,10 @@ export default function RailItemsPicker({ user }) {
   const toggle = (id) => setItems(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
   return (
     <>
-      <Typography variant="body2" color="text.secondary" sx={{ px: 1, pb: 1 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1 }}>
         {t('Pick up to {max} for the rail on tablets and computers. Everything else stays in the menu.', { max: RAIL_MAX })}
       </Typography>
-      <Typography variant="caption" color={full ? 'primary.main' : 'text.secondary'} sx={{ px: 1, display: 'block', fontWeight: 600, transition: 'color 150ms linear' }} aria-live="polite">
+      <Typography variant="caption" color={full ? 'primary' : 'textSecondary'} sx={{ px: 1, display: 'block', fontWeight: 600, transition: 'color 150ms linear' }} aria-live="polite">
         {t('{count} of {max} on the rail', { count: ids.length, max: RAIL_MAX })}
         {full ? ` · ${t('remove one to add another')}` : ''}
       </Typography>

@@ -145,7 +145,7 @@ const Status = ({ error, missing, links = [] }) =>
   error ? (
     <Stack spacing={1.5} sx={{ mt: 8, alignItems: 'center', textAlign: 'center', color: 'text.secondary' }}>
       {missing && <MenuBookOutlined sx={{ fontSize: 64, color: 'primary.main' }} />}
-      <Typography color={missing ? 'text.primary' : 'text.secondary'} variant={missing ? 'h6' : 'body1'}>
+      <Typography color={missing ? 'textPrimary' : 'textSecondary'} variant={missing ? 'h6' : 'body1'}>
         {error}
       </Typography>
       {missing &&
@@ -177,10 +177,10 @@ function UserPage({ username }) {
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
             {byline(data.user)}
           </Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
+          <Typography color="textSecondary" sx={{ mb: 3 }}>
             {t('Public notebooks')}
           </Typography>
-          {!data.notebooks?.length && <Typography color="text.secondary">{t('No published notebooks yet.')}</Typography>}
+          {!data.notebooks?.length && <Typography color="textSecondary">{t('No published notebooks yet.')}</Typography>}
           <Stack spacing={1.5}>
             {(data.notebooks || []).map((nb) => (
               <Card key={nb.slug} variant="outlined">
@@ -192,7 +192,7 @@ function UserPage({ username }) {
                         {nb.title || leaf(nb.label)}
                       </Typography>
                       {nb.description && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" color="textSecondary">
                           {nb.description}
                         </Typography>
                       )}
@@ -201,7 +201,7 @@ function UserPage({ username }) {
                           {nb.chapters.join(' · ')}
                         </Typography>
                       )}
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" color="textSecondary">
                         {tn(nb.note_count, '{n} note', '{n} notes')}
                       </Typography>
                     </Box>
@@ -232,12 +232,12 @@ function NoteCard({ n, to }) {
             </Box>
           ) : (
             n.excerpt && (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+              <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
                 {n.excerpt}
               </Typography>
             )
           )}
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 'auto', pt: 1 }}>
+          <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 'auto', pt: 1 }}>
             {t('Updated {date}', { date: fmtDate(n.updated_at) })}
           </Typography>
         </CardContent>
@@ -261,7 +261,7 @@ function Section({ node, username, slug, top, base = 0 }) {
     >
       {/* The parent line is left out for chapters the reader has already picked. */}
       {node.key && node.path.split('/').slice(base, -1).length > 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+        <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere' }}>
           {node.path.split('/').slice(base, -1).join(' › ')} ›
         </Typography>
       )}
@@ -270,7 +270,7 @@ function Section({ node, username, slug, top, base = 0 }) {
           <Typography id={`${anchor(node.key)}-h`} variant={node.depth > 1 ? 'h6' : 'h5'} component={node.depth > 1 ? 'h3' : 'h2'} sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
             {node.name}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ flexShrink: 0 }}>
             {tn(countOf(node), '{n} note', '{n} notes')}
           </Typography>
         </Box>
@@ -332,7 +332,7 @@ function Contents({ root, username, slug, active, colors, label }) {
   };
   return (
     <Box component="nav" aria-label={t('Contents')} sx={{ position: 'sticky', top: 24, maxHeight: 'calc(var(--app-h) - 112px - env(safe-area-inset-top))', overflowY: 'auto' }}>
-      <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, display: 'block' }}>
+      <Typography variant="overline" color="textSecondary" sx={{ px: 1.5, display: 'block' }}>
         {t('Contents')}
       </Typography>
       <Box component="ul" sx={{ m: 0, p: 0 }}>
@@ -449,14 +449,14 @@ function NotebookPage({ username, slug }) {
             <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
               {title}
             </Typography>
-            <Typography color="text.secondary" sx={{ mb: nb.description ? 1 : 3 }}>
+            <Typography color="textSecondary" sx={{ mb: nb.description ? 1 : 3 }}>
               {tx('By {name}', { name: <RouterLink to={`/u/${username}`} style={{ color: 'inherit' }}>{byline(data.user)}</RouterLink> })} ·{' '}
               {chaptered
                 ? tn(data.notes.length, '{n} note in {chapters}', '{n} notes in {chapters}', { chapters: tn(root.children.size, '{n} chapter', '{n} chapters') })
                 : tn(data.notes.length, '{n} note', '{n} notes')}
             </Typography>
             {nb.description && <Typography sx={{ mb: 3, whiteSpace: 'pre-wrap' }}>{nb.description}</Typography>}
-            {!data.notes.length && <Typography color="text.secondary">{t('This notebook has no notes yet.')}</Typography>}
+            {!data.notes.length && <Typography color="textSecondary">{t('This notebook has no notes yet.')}</Typography>}
 
             {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
             {chaptered && !wide && (
@@ -583,7 +583,7 @@ function NotePage({ username, slug, noteId }) {
           <Typography variant="h4" component="h1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
             {note.title || t('Untitled')}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, mb: 3 }}>
             {t('By {name}', { name: byline(data.user) })} · {t('Updated {date}', { date: fmtDate(note.updated_at) })}
           </Typography>
           {/* A note's own headings stay smaller than its title. */}
@@ -606,7 +606,7 @@ function NotePage({ username, slug, noteId }) {
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${prev.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-start' }}>
                     <ChevronLeft color="action" />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">{prev.chapter ? t('Previous chapter · {name}', { name: prev.chapter }) : t('Previous')}</Typography>
+                      <Typography variant="caption" color="textSecondary">{prev.chapter ? t('Previous chapter · {name}', { name: prev.chapter }) : t('Previous')}</Typography>
                       <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{prev.title || t('Untitled')}</Typography>
                     </Box>
                   </CardActionArea>
@@ -618,7 +618,7 @@ function NotePage({ username, slug, noteId }) {
                 <Card variant="outlined">
                   <CardActionArea component={RouterLink} to={`/u/${username}/${slug}/${next.id}`} sx={{ p: 2, display: 'flex', gap: 1, justifyContent: 'flex-end', textAlign: 'right' }}>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="caption" color="text.secondary">{next.chapter ? t('Next chapter · {name}', { name: next.chapter }) : t('Next')}</Typography>
+                      <Typography variant="caption" color="textSecondary">{next.chapter ? t('Next chapter · {name}', { name: next.chapter }) : t('Next')}</Typography>
                       <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{next.title || t('Untitled')}</Typography>
                     </Box>
                     <ChevronRight color="action" />

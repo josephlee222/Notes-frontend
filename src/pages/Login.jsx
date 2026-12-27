@@ -64,7 +64,7 @@ export default function Login({ reason }) {
           <Typography sx={{ fontWeight: 600 }} variant="h5">
             Cloud Notepad
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {reason || t('Your notes, everywhere. Even offline.')}
           </Typography>
         </Stack>
@@ -99,7 +99,7 @@ export default function Login({ reason }) {
               {busy ? t('Please wait…') : mode === 'login' ? t('Sign in') : t('Create account')}
             </Button>
             {mode === 'login' && (
-              <Typography variant="body2" color="text.secondary" align="center">
+              <Typography variant="body2" color="textSecondary" align="center">
                 {t('Forgot your password? Ask your admin to reset it.')}
               </Typography>
             )}

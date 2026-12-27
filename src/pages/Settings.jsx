@@ -473,7 +473,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             <Avatar sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', width: 72, height: 72, fontSize: 32 }}>
               {initial(displayName || user?.username)}
             </Avatar>
-            <Typography color="text.secondary">@{user?.username}{user?.is_admin ? ` · ${t('Admin')}` : ''}</Typography>
+            <Typography color="textSecondary">@{user?.username}{user?.is_admin ? ` · ${t('Admin')}` : ''}</Typography>
           </Stack>
           <Stack spacing={2} sx={{ pt: 3 }}>
             <TextField
@@ -538,7 +538,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <DialogTitle>{t('Delete your account?')}</DialogTitle>
           <DialogContent>
             <Stack spacing={2}>
-              <Typography color="text.secondary">{t('This permanently deletes your account, notes and images.')}</Typography>
+              <Typography color="textSecondary">{t('This permanently deletes your account, notes and images.')}</Typography>
               {delError && <Alert severity="error">{delError}</Alert>}
               <TextField label={t('Password')} type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" />
             </Stack>
@@ -553,7 +553,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           </DialogActions>
         </Dialog>
 
-        <Typography variant="caption" color="text.disabled" align="center" sx={{ display: 'block', mt: 3 }}>
+        <Typography variant="caption" color="textDisabled" align="center" sx={{ display: 'block', mt: 3 }}>
           Cloud Notepad · API {API_ORIGIN}
         </Typography>
       </Box>

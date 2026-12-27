@@ -86,7 +86,7 @@ export default function EditorFooter({ className, barTint, noteId, tools, wide, 
             <Chip label={t('New: {title}', { title: suggest.query.trim() })} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(suggest.query.trim())} variant="outlined" />
           )}
           {!suggestions.length && !suggest.query.trim() && (
-            <Typography variant="caption" color="text.secondary" sx={{ py: 0.5 }}>
+            <Typography variant="caption" color="textSecondary" sx={{ py: 0.5 }}>
               {t('Type a note title to link it')}
             </Typography>
           )}

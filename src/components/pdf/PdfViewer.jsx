@@ -148,7 +148,7 @@ function Viewer({ url, name, onClose }) {
               {name}
             </Typography>
             {pdf && (
-              <Typography variant="caption" color="text.secondary" aria-live="polite">
+              <Typography variant="caption" color="textSecondary" aria-live="polite">
                 {t('Page {page} of {total}', { page: num(page), total: num(pdf.numPages) })}
               </Typography>
             )}
@@ -184,7 +184,7 @@ function Viewer({ url, name, onClose }) {
         }}
       >
         {err ? (
-          <Typography color="text.secondary" sx={{ mt: 4, textAlign: 'center' }}>
+          <Typography color="textSecondary" sx={{ mt: 4, textAlign: 'center' }}>
             {navigator.onLine ? t("Couldn't open this PDF.") : t("Couldn't open this PDF while offline.")}
           </Typography>
         ) : !ready ? (

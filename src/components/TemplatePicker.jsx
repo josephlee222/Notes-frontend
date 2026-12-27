@@ -49,7 +49,7 @@ export default function TemplatePicker({ open, onClose, onPick }) {
   const section = (label, list) =>
     list.length > 0 && (
       <>
-        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', px: 0.5 }}>
+        <Typography variant="overline" color="textSecondary" sx={{ display: 'block', px: 0.5 }}>
           {label}
         </Typography>
         <Box sx={{ columnCount: { xs: 2, sm: 2 }, columnGap: 1.5 }}>

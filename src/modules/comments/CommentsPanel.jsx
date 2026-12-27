@@ -66,7 +66,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
             {c.mine ? t('You') : name}
           </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
+          <Typography variant="caption" color="textSecondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
             {timeAgo(c.created_at)}
           </Typography>
           {c.resolved && <Chip size="small" label={t('Resolved')} icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
@@ -252,7 +252,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={comments?.length ? t('Comments ({n})', { n: num(comments.length) }) : t('Comments')}>
       <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: 2.5 }}>
         {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
-        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="text.secondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
+        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="textSecondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
         {comments && !comments.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', mt: 5, gap: 1 }}>
             <ChatBubbleOutlineRounded sx={{ fontSize: 48, color: 'primary.main' }} />
@@ -279,7 +279,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
         {quote && (
           <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1, pl: 1 }}>
             <FormatQuoteRounded fontSize="small" sx={{ color: 'primary.main' }} />
-            <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
+            <Typography variant="body2" color="textSecondary" noWrap sx={{ flex: 1, fontStyle: 'italic' }}>
               {quote}
             </Typography>
             <IconButton size="small" aria-label={t('Remove quote')} onClick={() => setQuote(null)}>

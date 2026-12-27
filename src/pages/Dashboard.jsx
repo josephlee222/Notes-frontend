@@ -43,14 +43,14 @@ const BAR = { light: '#c77700', dark: '#c98500' };
 function StatTile({ label, value, sub }) {
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: '16px' }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {label}
       </Typography>
       <Typography variant="h4" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
       {sub && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           {sub}
         </Typography>
       )}
@@ -98,7 +98,7 @@ function BarChart({ title, data: all, unit, counted }) {
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1, minWidth: 120 }}>
           {title}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mr: 1 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ mr: 1 }}>
           {t('{total} in {days} days', { total: num(total), days })}
         </Typography>
         <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label={t('{title} range', { title })} sx={{ mr: 0.5, '& .MuiToggleButton-root': { py: 0.25, px: 1, textTransform: 'none', minHeight: 32 } }}>
@@ -187,7 +187,7 @@ function BarChart({ title, data: all, unit, counted }) {
                 borderRadius: '8px',
               }}
             >
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
                 {shortDate(data[hover].date)}
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -267,14 +267,14 @@ function McpCard() {
       {!m && !err && <Skeleton variant="text" sx={{ width: '60%' }} />}
       {m && (
         <>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {tn(m.calls_24h, '{n} call in the last 24 hours · {week} in 7 days', '{n} calls in the last 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
             {m.server_url}
           </Typography>
           {!m.env_enabled && (
-            <Typography variant="body2" color="text.secondary">{t('Turned off with MCP_ENABLED on the server.')}</Typography>
+            <Typography variant="body2" color="textSecondary">{t('Turned off with MCP_ENABLED on the server.')}</Typography>
           )}
           {m.errors_24h != null && (
             <>
@@ -375,7 +375,7 @@ function McpCard() {
               ))}
             </List>
           ) : (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
           )}
         </>
       )}
@@ -473,7 +473,7 @@ function ActivityCard() {
           <ActivityRow key={i} a={a} />
         ))}
         {items && !items.length && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t('No activity yet.')}
           </Typography>
         )}

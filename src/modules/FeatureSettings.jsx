@@ -97,20 +97,20 @@ export default function FeatureSettings({ online }) {
 
   if (!all.length) {
     return (
-      <Typography color="text.secondary" sx={{ pt: 1 }}>
+      <Typography color="textSecondary" sx={{ pt: 1 }}>
         {online ? t('This server has no features to switch.') : t('Connect to the internet to see your features.')}
       </Typography>
     );
   }
   return (
     <>
-      <Typography variant="body2" color="text.secondary" sx={{ pt: 1, pb: 1 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ pt: 1, pb: 1 }}>
         {t(
           "Turn off what you don't use. It disappears from the menu, the note menu and AI apps. Your notes stay as they are, so turning a feature back on brings everything back.",
         )}
       </Typography>
       {!online && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600 }}>
           {t('Connect to the internet to change these.')}
         </Typography>
       )}

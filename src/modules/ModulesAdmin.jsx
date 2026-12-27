@@ -45,7 +45,7 @@ export default function ModulesAdmin() {
 
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2, sm: 3 } }}>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {sentences(
           t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.'),
           t("Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are."),
@@ -67,7 +67,7 @@ export default function ModulesAdmin() {
                   <Typography sx={{ fontWeight: 600 }} noWrap>
                     {name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="textSecondary">
                     {m.requires?.length ? `${t('Needs {names}', { names: commas(m.requires.map(nameOf)) })} · ` : ''}
                     {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
                   </Typography>

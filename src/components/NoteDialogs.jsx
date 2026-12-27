@@ -126,7 +126,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
               {t('On this note')}
             </Typography>
             <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }}>
@@ -199,7 +199,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
             );
           })}
           {!rows.length && !canCreate && (
-            <Typography color="text.secondary" sx={{ px: 2, py: 2 }}>
+            <Typography color="textSecondary" sx={{ px: 2, py: 2 }}>
               {query ? t('No labels match.') : t('No labels yet. Type a name to create one.')}
             </Typography>
           )}
@@ -383,7 +383,7 @@ function LinkPanel({ note, onShareId }) {
 
   return (
     <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {url ? t('Anyone with this link can read this note. It stays up to date as you edit.') : t('Create a public read-only link, or send the text with another app.')}
       </Typography>
       {url && <TextField value={url} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} fullWidth />}
@@ -460,7 +460,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         {versions && !sel && versions.length === 0 && (
           <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
             <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="text.primary">
+            <Typography variant="h6" color="textPrimary">
               {t('No earlier versions yet')}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 320 }}>

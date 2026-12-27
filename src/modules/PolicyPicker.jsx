@@ -41,7 +41,7 @@ export default function PolicyPicker({ policy, name, disabled, onChange }) {
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
+      <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.75 }} aria-live="polite">
         {t(current.help)}
       </Typography>
     </>

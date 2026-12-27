@@ -224,7 +224,7 @@ function takes(change, { code, was }) {
 function Note({ text, action, onAction }) {
   return (
     <Box contentEditable={false} data-own-events="" sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, py: 0.5, borderTop: 1, borderColor: 'divider', userSelect: 'none' }}>
-      <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>
         {text}
       </Typography>
       <Button size="small" onClick={onAction} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, textTransform: 'none', borderRadius: '99px' }}>

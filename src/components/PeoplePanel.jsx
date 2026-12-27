@@ -101,7 +101,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
         </Stack>
       )}
       {!isOwner && (
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {note.permission === 'view'
             ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '?' })
             : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '?' })}
@@ -129,7 +129,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
           </ListItem>
         ))}
         {list && list.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t('Only you can see this note. Add someone by their username.')}
           </Typography>
         )}

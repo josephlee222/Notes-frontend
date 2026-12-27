@@ -85,7 +85,7 @@ function LabelTree({ notes, found, value, onPick }) {
                   {own ? <ColorDot color={own} size={12} /> : <LabelOutlined sx={{ fontSize: 18 }} />}
                 </Box>
                 <ListItemText primary={n.leaf} sx={{ my: 0, minWidth: 0 }} slotProps={{ primary: { noWrap: true } }} />
-                <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                <Typography variant="caption" color="textSecondary" sx={{ ml: 1 }}>
                   {num(n.total || '')}
                 </Typography>
               </ListItemButton>
@@ -104,7 +104,7 @@ function LabelTree({ notes, found, value, onPick }) {
           );
         })}
         {!rows.length && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1.5 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ px: 2, py: 1.5 }}>
             {query ? t('No labels match.') : t('No labels yet.')}
           </Typography>
         )}
@@ -209,7 +209,7 @@ export default function SearchFilters({ value, onChange, notes, found, count, on
           />
         ))}
       </Box>
-      <Typography variant="body2" color="text.secondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+      <Typography variant="body2" color="textSecondary" role="status" sx={{ flexShrink: 0, px: 0.5, fontVariantNumeric: 'tabular-nums' }}>
         {tn(count, '{n} note', '{n} notes')}
       </Typography>
       <Popover

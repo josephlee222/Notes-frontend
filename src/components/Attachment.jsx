@@ -104,7 +104,7 @@ export default function Attachment({ href, title, children, compact = false, onR
           <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15, lineHeight: 1.4, color: 'text.primary' }} noWrap>
             {name}
           </Typography>
-          <Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+          <Typography component="span" variant="caption" color="textSecondary" sx={{ display: 'block' }}>
             {meta}
           </Typography>
         </Box>
@@ -157,7 +157,7 @@ export function AttachmentStrip({ content, onChange, onRemove, readOnly }) {
   const md = (f, name) => `[📎 ${nameText(name)}](${f.href}${f.size ? ` "attachment ${f.size}"` : ''})`;
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="overline" color="text.secondary">
+      <Typography variant="overline" color="textSecondary">
         {t('Files')}
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>

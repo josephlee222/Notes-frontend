@@ -427,7 +427,7 @@ export default function Graph() {
         {notes && !linked && !showUnlinked ? (
           <Stack sx={{ height: '100%', alignItems: 'center', justifyContent: 'center', px: 4, textAlign: 'center', color: 'text.secondary', gap: 1.5 }}>
             <HubOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="text.primary">
+            <Typography variant="h6" color="textPrimary">
               {t('No linked notes yet')}
             </Typography>
             <Typography>{t('Type [[ in a note and pick another note to link them. Linked notes show up here as a map.')}</Typography>
@@ -554,7 +554,7 @@ export default function Graph() {
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
                   {sel.title}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="textSecondary">
                   {sel.degree ? tn(sel.degree, 'Linked with {n} note', 'Linked with {n} notes') : t('No links yet')}
                 </Typography>
               </Box>

@@ -482,7 +482,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           </Card>
         )}
         {notes && total > 0 && filtered.length === 0 && !sq && hasFilters(filters) && (
-          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
             {t('No notes match these filters.')}{' '}
             <Button size="small" onClick={() => setFilters(NO_FILTERS)}>
               {t('Clear filters')}
@@ -490,7 +490,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           </Typography>
         )}
         {notes && total > 0 && filtered.length === 0 && !sq && !hasFilters(filters) && (
-          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
             {reminders
               ? t('No notes with reminders.')
               : archiveView
@@ -504,7 +504,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         {notes && total === 0 && firstSync === 'failed' && (
           <Stack spacing={1} role="alert" sx={{ alignItems: 'center', textAlign: 'center', mt: 12, px: 2, color: 'text.secondary' }}>
             <CloudOffOutlined sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6" color="text.primary">
+            <Typography variant="h6" color="textPrimary">
               {t("Couldn't load your notes")}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 360 }}>
@@ -528,19 +528,19 @@ export default function NotesList({ pane = false, activeId = null }) {
           </Stack>
         )}
         {notes && total > 0 && filtered.length === 0 && sq && (
-          <Typography color="text.secondary" align="center" sx={{ mt: 8 }}>
+          <Typography color="textSecondary" align="center" sx={{ mt: 8 }}>
             {t('No notes match “{query}”', { query: sq })}
           </Typography>
         )}
         <div ref={gridRef}>
         {pinned.length > 0 && (
           <>
-            <Typography variant="overline" color="text.secondary" sx={{ px: 1 }}>
+            <Typography variant="overline" color="textSecondary" sx={{ px: 1 }}>
               {t('Pinned')}
             </Typography>
             {grid(pinned)}
             {others.length > 0 && (
-              <Typography variant="overline" color="text.secondary" sx={{ px: 1 }}>
+              <Typography variant="overline" color="textSecondary" sx={{ px: 1 }}>
                 {t('Others')}
               </Typography>
             )}

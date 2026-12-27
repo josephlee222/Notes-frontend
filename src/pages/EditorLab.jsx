@@ -153,7 +153,7 @@ export default function EditorLab() {
         <Typography variant="overline" component="h2" sx={{ display: 'block', mt: 3 }}>
           Check my notes
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
           Opens and closes every note on this device in the new editor (without saving) and checks that the text comes back exactly, and that every block would be written back correctly after an edit.
         </Typography>
         <Button variant="outlined" onClick={checkAll} disabled={check?.running || !notes.length}>

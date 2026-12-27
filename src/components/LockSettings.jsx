@@ -101,7 +101,7 @@ export default function LockSettings({ online }) {
 
   return (
     <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {sentences(
           !pinSet
             ? t('Locked notes are encrypted on your device with a key protected by your PIN or passphrase, so the server only stores them scrambled.')
@@ -256,7 +256,7 @@ export function SetPinDialog({ open, onClose, onDone, onExists }) {
       <DialogTitle>{t('Choose how to unlock locked notes')}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {t("Locked notes are encrypted with a key protected by what you choose here. If you forget it, locked notes can't be recovered.")}
           </Typography>
           <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />

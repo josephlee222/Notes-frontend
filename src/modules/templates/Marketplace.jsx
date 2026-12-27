@@ -150,7 +150,7 @@ export default function Marketplace({ embedded = false }) {
           </Stack>
         )}
         {tab === 'mine' && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
             {t('To publish, go to the Mine tab and choose Publish on one of your templates.')}
           </Typography>
         )}
@@ -176,7 +176,7 @@ export default function Marketplace({ embedded = false }) {
                   <Stack direction="row" spacing={1} sx={{ mt: 'auto', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
                     {tpl.category && <Chip size="small" variant="outlined" label={cap(categoryName(tpl.category))} />}
                     {tpl.hidden && <Chip size="small" variant="outlined" color="warning" label={t('Hidden')} />}
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" color="textSecondary">
                       {tpl.author_name ? `${t('by {name}', { name: tpl.author_name })} · ` : ''}
                       {tn(tpl.installs || 0, '{n} install', '{n} installs')}
                     </Typography>
@@ -189,7 +189,7 @@ export default function Marketplace({ embedded = false }) {
         {items && items.length === 0 && (
           <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
             <StorefrontOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="text.primary">
+            <Typography variant="h6" color="textPrimary">
               {tab === 'mine' ? t("You haven't published any templates yet") : q || category ? t('No templates match') : t('No shared templates yet')}
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: 360, textAlign: 'center' }}>
@@ -206,14 +206,14 @@ export default function Marketplace({ embedded = false }) {
       <Dialog open={!!open} onClose={() => setOpen(null)} fullWidth maxWidth="sm" fullScreen={full}>
         <DialogTitle>
           {open?.title}
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" color="textSecondary">
             {open?.author_name ? `${t('by {name}', { name: open.author_name })} · ` : ''}
             {tn(open?.installs || 0, '{n} install', '{n} installs')}
           </Typography>
         </DialogTitle>
         <DialogContent dividers>
           {open?.description && (
-            <Typography color="text.secondary" sx={{ mb: 2 }}>
+            <Typography color="textSecondary" sx={{ mb: 2 }}>
               {open.description}
             </Typography>
           )}

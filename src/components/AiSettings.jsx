@@ -86,7 +86,7 @@ function CopyField({ label, value, toast, mono = true, sx }) {
 function CommandBox({ label, value, toast }) {
   return (
     <Box sx={{ mt: 2 }}>
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 0.5, ml: 1.75 }}>
+      <Typography variant="caption" color="textSecondary" component="div" sx={{ mb: 0.5, ml: 1.75 }}>
         {label}
       </Typography>
       <Box sx={{ position: 'relative', border: 1, borderColor: 'divider', borderRadius: '16px', py: 1.75, pl: 1.75, pr: 6.5 }}>
@@ -136,12 +136,12 @@ export function AiSetup({ open, online, toast }) {
       setBusy(false);
     }
   };
-  if (error) return <Typography color="text.secondary">{error}</Typography>;
+  if (error) return <Typography color="textSecondary">{error}</Typography>;
   if (!s) return <Skeleton variant="rounded" height={160} />;
   const url = s.server_url;
   return (
     <Stack spacing={2} sx={{ pt: 1 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {t('Let AI assistants like Claude search, read and write your notes through the Model Context Protocol (MCP). You approve each app and choose what it can do.')}
       </Typography>
       {!s.globally_enabled && <Alert severity="warning">{t('AI app access is turned off on this server by an admin.')}</Alert>}
@@ -164,7 +164,7 @@ export function AiSetup({ open, online, toast }) {
       <CopyField label={t('Server address')} value={url} toast={toast} />
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Claude (web, desktop and mobile)')}</Typography>
-        <Typography variant="body2" color="text.secondary" component="ol" sx={{ pl: 2.5, my: 0.5 }}>
+        <Typography variant="body2" color="textSecondary" component="ol" sx={{ pl: 2.5, my: 0.5 }}>
           <li>{t('In Claude, open Settings › Connectors and choose Add custom connector.')}</li>
           <li>{t('Paste the server address above and add it.')}</li>
           <li>{t("Choose Connect. You'll come back here to approve it.")}</li>
@@ -172,11 +172,11 @@ export function AiSetup({ open, online, toast }) {
       </Box>
       <Box>
         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Claude Code</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ my: 0.5 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ my: 0.5 }}>
           {t('Run this, then type /mcp in Claude Code to sign in:')}
         </Typography>
         <CommandBox label={t('Command')} value={`claude mcp add --transport http notes ${url}`} toast={toast} />
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
           {tx('Or use an access token instead of signing in: add <code>--header</code> <code>"Authorization: Bearer ntp_…"</code>.', {
             code: (c) => <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>{c}</Box>,
           })}
@@ -184,7 +184,7 @@ export function AiSetup({ open, online, toast }) {
       </Box>
       </Stack>
       <CardsSetting s={s} setS={setS} online={online} toast={toast} />
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {t("Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.")}
       </Typography>
     </Stack>
@@ -196,14 +196,14 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
   const loaded = useLoad(open && online, () => Api.aiApps().then((r) => r.apps || []), [refresh]);
   const apps = loaded.data || null;
   const error = open && !online ? t('Connect to the internet to see connected apps.') : loaded.error;
-  if (error) return <Typography color="text.secondary">{error}</Typography>;
+  if (error) return <Typography color="textSecondary">{error}</Typography>;
   if (!apps) return <Skeleton variant="rounded" height={120} />;
   if (!apps.length)
     return (
       <Stack spacing={1.5} sx={{ pt: 1, alignItems: 'center', textAlign: 'center', py: 3 }}>
         <SmartToyOutlined sx={{ fontSize: 48, color: 'text.disabled' }} />
         <Typography sx={{ fontWeight: 500 }}>{t('No apps connected')}</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {t('When you connect an AI app like Claude, it shows up here with what it can do and when it last used your notes.')}
         </Typography>
       </Stack>
@@ -302,7 +302,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
   return (
     <Stack spacing={2} sx={{ pt: 1 }}>
       <Box>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {pat ? t('Created {date}', { date: dateTime(grant.created_at) }) : t('Connected {date}', { date: dateTime(grant.created_at) })}
           {' · '}
           {grant.last_used_at ? t('last used {when}', { when: ago(grant.last_used_at) }) : t('last used never')}
@@ -337,7 +337,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
       <Dialog open={confirm} onClose={() => setConfirm(false)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{pat ? t('Revoke “{name}”?', { name: shortName(grant.name) }) : t('Disconnect {name}?', { name: shortName(grant.name) })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             {pat ? t('Anything using this token stops working right away.') : t('It loses access to your notes right away. You can connect it again later.')}
           </Typography>
         </DialogContent>
@@ -380,15 +380,15 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   };
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {t("For apps and scripts that can't sign in on their own, such as Claude Code with a fixed header. Treat a token like a password.")}
       </Typography>
       <Button startIcon={<AddRounded />} variant="contained" onClick={() => setCreate(true)} disabled={!online} sx={{ alignSelf: 'flex-start' }}>
         {t('New token')}
       </Button>
-      {error && <Typography color="text.secondary">{error}</Typography>}
+      {error && <Typography color="textSecondary">{error}</Typography>}
       {!tokens && !error && <Skeleton variant="rounded" height={80} />}
-      {tokens && !tokens.length && <Typography color="text.secondary">{t('No access tokens.')}</Typography>}
+      {tokens && !tokens.length && <Typography color="textSecondary">{t('No access tokens.')}</Typography>}
       {tokens && tokens.length > 0 && (
         <Box>
         <List sx={{ mx: -3 }}>

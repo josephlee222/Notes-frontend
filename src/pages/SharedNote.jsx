@@ -34,13 +34,13 @@ export default function SharedNote() {
       </AppBar>
       <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
         {!note && !error && <CircularProgress />}
-        {error && <Typography color="text.secondary">{error}</Typography>}
+        {error && <Typography color="textSecondary">{error}</Typography>}
         {note && (
           <>
             <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
               {note.title || t('Untitled')}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
               {note.author_name ? `${t('By {name}', { name: note.author_name })} · ` : ''}
               {t('Updated {date}', { date: dateTime(note.updated_at) })}
             </Typography>

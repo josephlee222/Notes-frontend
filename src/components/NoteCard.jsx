@@ -382,7 +382,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             const i = note.ocr_text.toLowerCase().indexOf(first);
             if (inText || i < 0) return null;
             return (
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5 }}>
                 🖼 {tx('In image: {text}', { text: <Highlight text={(i > 30 ? '…' : '') + note.ocr_text.slice(Math.max(0, i - 30), i + 60)} q={q} /> })}
               </Typography>
             );
@@ -394,7 +394,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             </Stack>
           )}
           {note.permission && note.permission !== 'owner' && (
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 0.5 }}>
               {note.owner_name ? t('Shared by {name}', { name: note.owner_name }) : t('Shared')}
               {note.permission === 'view' ? ` · ${t('view only')}` : ''}
             </Typography>
@@ -415,7 +415,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               ))}
             </Stack>
           )}
-          <Typography variant="caption" color="text.disabled" sx={{ display: 'block', mt: 1 }}>
+          <Typography variant="caption" color="textDisabled" sx={{ display: 'block', mt: 1 }}>
             {caption ?? (
               <>
                 {friendlyDate(editedAt(note))}

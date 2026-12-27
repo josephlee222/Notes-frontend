@@ -317,7 +317,7 @@ export default function Tasks() {
       }
     >
       <Menu anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
           {t('Leave out notes with these labels, such as shopping or packing lists.')}
         </Typography>
         {labels.map((l) => (
@@ -371,7 +371,7 @@ export default function Tasks() {
             </IconButton>
           )}
         </Paper>
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, pt: 1 }}>
+        <Typography variant="caption" color="textSecondary" sx={{ display: 'block', px: 2, pt: 1 }}>
           {t('New tasks go to your "{note}" note. Every checklist item in your notes shows up here.', { note: noteTitle })}
         </Typography>
         {hidden.length > 0 && (
@@ -385,7 +385,7 @@ export default function Tasks() {
         {notes && !tasks.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', mt: 10, px: 4, color: 'text.secondary' }} spacing={1.5}>
             <TaskAltRounded sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6" color="text.primary">
+            <Typography variant="h6" color="textPrimary">
               {t('No tasks yet')}
             </Typography>
             <Typography variant="body2">{t('Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.')}</Typography>

@@ -42,7 +42,7 @@ function Row({ row }) {
             </Box>
           )}
         </Typography>
-        <Typography variant="caption" component="div" color={bad ? 'error.main' : 'text.secondary'} sx={{ overflowWrap: 'anywhere' }}>
+        <Typography variant="caption" component="div" color={bad ? 'error' : 'textSecondary'} sx={{ overflowWrap: 'anywhere' }}>
           {bad ? outcomeWord(row.outcome, row.method) : row.user ? t('For {name}', { name: row.user }) : t('For a removed account')}
           {bad && (
             <Box component="span" sx={{ color: 'text.secondary' }}>
@@ -52,7 +52,7 @@ function Row({ row }) {
           )}
         </Typography>
       </Box>
-      <Typography variant="caption" color="text.secondary" sx={{ pt: '2px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      <Typography variant="caption" color="textSecondary" sx={{ pt: '2px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
         {when(row)}
       </Typography>
     </Box>
@@ -132,7 +132,7 @@ export default function ModuleActivity({ open, onClose, module }) {
           <Box sx={rowsIn}>
             <Box component="section" aria-label={t('Last 7 days')} sx={{ p: 2, borderRadius: '16px', bgcolor: 'action.hover' }}>
               <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="textSecondary">
                 {week.total
                   ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
                   : t('No calls')}
@@ -143,7 +143,7 @@ export default function ModuleActivity({ open, onClose, module }) {
                     <Box component="li" key={m.method}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
                         <Typography variant="caption">{methodWord(m.method)}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        <Typography variant="caption" color="textSecondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                           {m.problems > 0 ? aside(num(m.count), problemCount(m.problems)) : num(m.count)}
                         </Typography>
                       </Box>
@@ -181,7 +181,7 @@ export default function ModuleActivity({ open, onClose, module }) {
             <Box key={shown} sx={{ mt: 1, ...rowsIn }}>
               {days.map((d) => (
                 <Box component="section" key={d.ago} aria-label={d.day} sx={{ mt: 1.5 }}>
-                  <Typography variant="caption" color="text.secondary" component="h3" sx={{ fontWeight: 600 }}>
+                  <Typography variant="caption" color="textSecondary" component="h3" sx={{ fontWeight: 600 }}>
                     {d.day}
                   </Typography>
                   <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, '& > li + li': { borderTop: 1, borderColor: 'divider' } }}>
@@ -192,7 +192,7 @@ export default function ModuleActivity({ open, onClose, module }) {
                 </Box>
               ))}
             </Box>
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
+            <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 2 }}>
               {sentences(calls.length >= 200 && t('The newest 200 calls.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
             </Typography>
           </Box>

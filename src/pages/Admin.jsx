@@ -163,7 +163,7 @@ export default function Admin({ embedded = false }) {
                 </ListItem>
               ))}
               {users.length === 0 && (
-                <Typography sx={{ p: 3 }} color="text.secondary">
+                <Typography sx={{ p: 3 }} color="textSecondary">
                   {t('No users.')}
                 </Typography>
               )}
@@ -353,7 +353,7 @@ export default function Admin({ embedded = false }) {
       <Dialog open={!!delUser} onClose={() => setDelUser(null)}>
         <DialogTitle>{t('Delete @{name}?', { name: delUser?.username || '' })}</DialogTitle>
         <DialogContent>
-          <Typography color="text.secondary">{t('This permanently deletes the account and all of its notes.')}</Typography>
+          <Typography color="textSecondary">{t('This permanently deletes the account and all of its notes.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setDelUser(null)}>

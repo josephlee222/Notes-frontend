@@ -37,7 +37,8 @@ const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|Pu
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
 // Parts of MUI that the first page doesn't use: a file of their own, loaded with the first page that needs one of them.
-const LATER_MUI = /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|AlertTitle)[\\/]/;
+const LATER_MUI =
+  /[\\/]@mui[\\/]material[\\/](esm[\\/])?(Slider|(use)?Autocomplete|LinearProgress|Switch|Collapse|ToggleButton(Group)?|Link|Breadcrumbs|Checkbox|ListItem(Avatar|SecondaryAction)?|AvatarGroup|CardActions|DialogContentText|Table\w*|Alert(Title)?|Tabs?|TabScrollButton|TextField|Select|NativeSelect|(Filled|Outlined)?Input|InputLabel|Form(Control(Label)?|Group|HelperText|Label)|Radio(Group)?)[\\/]/;
 
 /**
  * Sorts the bundle's chunks: `offline` is what the precache holds, `owner` maps a module's own chunks to its

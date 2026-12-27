@@ -126,7 +126,7 @@ export default function Calendar() {
               {isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
             </Typography>
             {n.archived && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               {timeOf(new Date(reminder ? n.reminder_at : whenOf(n, by)))}
             </Typography>
           </Stack>
@@ -149,7 +149,7 @@ export default function Calendar() {
           <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { textDecoration: 'line-through', color: 'text.secondary' } : {}) }}>
             <InlineMarkdown>{task.text}</InlineMarkdown>
           </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap component="div">
+          <Typography variant="caption" color="textSecondary" noWrap component="div">
             {task.note.title || t('Untitled')}
           </Typography>
         </CardActionArea>
@@ -181,7 +181,7 @@ export default function Calendar() {
         <Stack spacing={1}>
           {dayItems}
           {!sel.reminders.length && !sel.notes.length && !sel.tasks.length && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="textSecondary">
               {t('Nothing on this day.')}
             </Typography>
           )}
@@ -194,7 +194,7 @@ export default function Calendar() {
             <Stack spacing={1}>
               {upcoming.map((n) => (
                 <Box key={n.id}>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="textSecondary">
                     {formatDate(new Date(n.reminder_at), { weekday: 'short', month: 'short', day: 'numeric' })}
                   </Typography>
                   {card(n, true)}
@@ -260,7 +260,7 @@ export default function Calendar() {
           aria-label={t('Month')}
         >
           {weekdays.map((w) => (
-            <Typography key={w} variant="caption" color="text.secondary" align="center" sx={{ py: 0.5 }}>
+            <Typography key={w} variant="caption" color="textSecondary" align="center" sx={{ py: 0.5 }}>
               {w}
             </Typography>
           ))}
@@ -374,19 +374,19 @@ export default function Calendar() {
         <Stack direction="row" spacing={2} sx={{ mt: 1, justifyContent: 'center' }}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'text.secondary' }} />
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               {t('Notes')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               {t('Reminders')}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '2px', border: '1.5px solid', borderColor: 'text.primary', boxSizing: 'border-box' }} />
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" color="textSecondary">
               {t('Tasks due')}
             </Typography>
           </Stack>
