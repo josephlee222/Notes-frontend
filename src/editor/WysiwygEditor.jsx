@@ -23,6 +23,7 @@ import { LinkClicks } from './plugins/links';
 import { RawEdit } from './plugins/rawEdit';
 import { isListOn } from './lists';
 import { useWideMath } from '../markdown/wideMath';
+import { closes } from './linkPicker';
 import { t } from '../i18n';
 
 const NO_CONTEXT = {};
@@ -470,7 +471,7 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       const start = Math.max(from - count, editor.state.selection.$from.start());
       // A "]]" typed after the caret already belongs to the link.
       const after = editor.state.doc.textBetween(from, Math.min(from + 2, editor.state.selection.$from.end()));
-      const end = after === ']]' ? from + 2 : from;
+      const end = closes(after) ? from + 2 : from;
       editor.view.dispatch(editor.state.tr.replaceWith(start, end, node).scrollIntoView());
       editor.view.focus();
     },
