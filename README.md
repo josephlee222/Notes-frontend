@@ -23,7 +23,7 @@ A Markdown notepad that feels like a native Android app. Built with React (Vite)
 - Voice notes and finger drawings (`src/components/recorder.js`, `src/components/drawing.js`). Closing one asks before anything is thrown away.
 - Home screen shortcuts and a share target, so other apps can share text, links, images and audio into a new note.
 - Admin dashboard with usage stats and recent activity.
-- Admin mode: list, create, disable, promote, reset passwords, set quotas and delete users.
+- Admin mode: list, create, disable, promote, reset passwords, set quotas and delete users. Templates that people reported in the marketplace, with their reasons, to hide or delete (`src/pages/admin/`).
 
 Backend: [Notes-backend](https://github.com/josephlee222/Notes-backend).
 

@@ -11,7 +11,7 @@ import { hasCjk } from '../cjk';
 import { t } from '../i18n';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
-import { useModuleSwitch } from './useModules';
+import { useModuleSwitch } from './useModuleSwitch';
 import { CustomIcon } from './custom/info';
 
 // Shown instead of a module's page when someone opens it (a bookmark, an old link, another device)

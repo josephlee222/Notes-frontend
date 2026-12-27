@@ -165,7 +165,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 
 export default function Settings({ themePref, setThemePref, onLogout }) {
-  const { user, setUser } = useAuth();
+  const { user, setUser, refreshUser } = useAuth();
   const { toast, rail } = useShell();
   const [railItems] = useRailItems(user);
   const online = useOnline();
@@ -184,10 +184,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
   useEffect(() => {
     pushState().then(setPush);
-    Api.me()
-      .then((r) => setUser(r.user || r))
-      .catch(() => {});
-  }, [setUser]);
+    refreshUser().catch(() => {});
+  }, [refreshUser]);
 
   const togglePush = async (on) => {
     if (on) {
@@ -430,7 +428,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           title={t('AI apps')}
           onClose={() => {
             close();
-            Api.me().then((r) => setUser(r.user || r)).catch(() => {});
+            refreshUser().catch(() => {});
             loadAiCount();
           }}
         >
@@ -463,7 +461,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           open={page === 'import'}
           onClose={() => {
             close();
-            Api.me().then((r) => setUser(r.user || r)).catch(() => {}); // the space its files take
+            refreshUser().catch(() => {}); // the space its files take
           }}
           said={said}
         />

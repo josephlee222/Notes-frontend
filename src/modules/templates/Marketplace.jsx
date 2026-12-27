@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -23,10 +23,12 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import SearchIcon from '@mui/icons-material/Search';
-import Check from '@mui/icons-material/Check';
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import EmptyState from '../../components/EmptyState';
+import FilterChip from '../../components/FilterChip';
+import LoadMore from '../../components/LoadMore';
 import TopBar from '../../components/TopBar';
 import Markdown from '../../components/Markdown';
 import PreviewLines from '../../components/PreviewLines';
@@ -37,23 +39,15 @@ import { createNote, noteColor } from '../../notes';
 import { sync } from '../../sync';
 import { useOnline } from '../../hooks';
 import { CATEGORIES } from '../../templateCategories';
+import { DUR, EASE, transition } from '../../motion';
+import { usePagedList } from '../../usePagedList';
 import { categoryName } from './categories';
+import { lazyDialog } from '../../lazyDialog';
 import { t, tn } from '../../i18n';
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ReportTemplate = lazyDialog(() => import('../../components/ReportTemplate'));
 
-function FilterChip({ selected, label, onClick }) {
-  return (
-    <Chip
-      label={label}
-      onClick={onClick}
-      variant={selected ? 'filled' : 'outlined'}
-      icon={selected ? <Check /> : undefined}
-      aria-pressed={selected}
-      sx={selected ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon': { color: 'inherit' }, '&:hover': { bgcolor: 'primaryContainer.main' } } : undefined}
-    />
-  );
-}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Marketplace({ embedded = false }) {
   const { user } = useAuth();
@@ -65,24 +59,21 @@ export default function Marketplace({ embedded = false }) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState('popular');
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState('');
-  const [open, setOpen] = useState(null);
+  // The template that is looked at; it stays while its window closes.
+  const [look, setLook] = useState({ open: false, tpl: null });
+  const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const grid = useRef(null);
+  const { tpl: open } = look;
+  const setOpen = (tpl) => setLook((l) => (tpl ? { open: true, tpl } : { ...l, open: false }));
 
-  const load = useCallback(() => {
-    setError('');
-    setItems(null);
-    const req = tab === 'mine' ? Api.myListings() : Api.marketplace({ q, category, sort });
-    req
-      .then((r) => setItems(r.templates || r.listings || []))
-      .catch((e) => setError(e.status === 0 ? t('The marketplace needs an internet connection.') : e.message));
-  }, [tab, q, category, sort]);
-
-  useEffect(() => {
-    const t = setTimeout(load, q ? 300 : 0);
-    return () => clearTimeout(t);
-  }, [load, q, online]);
+  const load = async (page) => {
+    const r = await (tab === 'mine' ? Api.myListings() : Api.marketplace({ q, category, sort, page }));
+    return { items: r.templates || r.listings || [], more: r.page * r.per_page < r.total };
+  };
+  const [pages, list] = usePagedList(JSON.stringify([tab, q, category, sort]), load, q ? 300 : 0);
+  const { items } = pages;
+  const error = !items && pages.error && (pages.error.status === 0 ? t('The marketplace needs an internet connection.') : pages.error.message);
 
   const install = async (tpl) => {
     setBusy(true);
@@ -93,7 +84,7 @@ export default function Marketplace({ embedded = false }) {
       else await createNote({ is_template: true, title: tpl.title, content: tpl.content, tags: tpl.tags || [], color: tpl.color || null });
       toast(t('Added "{title}" to your templates', { title: tpl.title }));
       setOpen(null);
-      setItems((list) => list?.map((x) => (x.id === tpl.id ? { ...x, installs: (x.installs || 0) + 1 } : x)));
+      list.change((all) => all.map((x) => (x.id === tpl.id ? { ...x, installs: (x.installs || 0) + 1 } : x)));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -106,16 +97,7 @@ export default function Marketplace({ embedded = false }) {
       await Api.unpublish(tpl.id);
       toast(t('Removed from the marketplace'));
       setOpen(null);
-      load();
-    } catch (e) {
-      toast(e.message);
-    }
-  };
-
-  const report = async (tpl) => {
-    try {
-      await Api.report(tpl.id, 'Inappropriate or spam');
-      toast(t('Thanks, an admin will take a look'));
+      list.change((all) => all.filter((x) => x.id !== tpl.id));
     } catch (e) {
       toast(e.message);
     }
@@ -155,7 +137,18 @@ export default function Marketplace({ embedded = false }) {
           </Typography>
         )}
         {error && <Alert severity="warning">{error}</Alert>}
-        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' } }}>
+        <Box
+          ref={grid}
+          aria-busy={!!pages.busy}
+          sx={{
+            display: 'grid',
+            gap: 1.5,
+            gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
+            // What was found before stays until the new answer is here, only fainter when that takes a moment.
+            opacity: items && pages.busy === 'new' ? 0.5 : 1,
+            transition: transition('opacity', DUR.short4, EASE.standard, pages.busy === 'new' ? 300 : 0),
+          }}
+        >
           {!items && !error && [0, 1, 2, 3].map((i) => <Skeleton key={i} variant="rounded" height={130} sx={{ borderRadius: '16px' }} />)}
           {(items || []).map((tpl) => (
             <Card key={tpl.id} sx={tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
@@ -186,24 +179,25 @@ export default function Marketplace({ embedded = false }) {
             </Card>
           ))}
         </Box>
-        {items && items.length === 0 && (
-          <Stack sx={{ alignItems: 'center', mt: 8, color: 'text.secondary' }} spacing={1}>
-            <StorefrontOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
-            <Typography variant="h6" color="textPrimary">
-              {tab === 'mine' ? t("You haven't published any templates yet") : q || category ? t('No templates match') : t('No shared templates yet')}
-            </Typography>
-            <Typography variant="body2" sx={{ maxWidth: 360, textAlign: 'center' }}>
-              {tab === 'mine'
+        <LoadMore pages={pages} list={list} box={grid} />
+        {items?.length === 0 && (
+          <EmptyState
+            good
+            icon={StorefrontOutlined}
+            title={tab === 'mine' ? t("You haven't published any templates yet") : q || category ? t('No templates match') : t('No shared templates yet')}
+            text={
+              tab === 'mine'
                 ? t('In the Mine tab, choose Publish on one of your templates. Everyone on this server can then use it.')
                 : q || category
                   ? t('Try other words or another category.')
-                  : t('Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.')}
-            </Typography>
-          </Stack>
+                  : t('Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.')
+            }
+            sx={{ mt: 8 }}
+          />
         )}
       </Box>
 
-      <Dialog open={!!open} onClose={() => setOpen(null)} fullWidth maxWidth="sm" fullScreen={full}>
+      <Dialog open={look.open} onClose={() => setOpen(null)} fullWidth maxWidth="sm" fullScreen={full}>
         <DialogTitle>
           {open?.title}
           <Typography variant="body2" color="textSecondary">
@@ -228,7 +222,7 @@ export default function Marketplace({ embedded = false }) {
             </Button>
           )}
           {open && !open.mine && (
-            <IconButton aria-label={t('Report template')} onClick={() => report(open)} sx={{ mr: 'auto' }}>
+            <IconButton aria-label={t('Report template')} onClick={() => setReporting(true)} sx={{ mr: 'auto' }}>
               <FlagOutlined />
             </IconButton>
           )}
@@ -240,6 +234,7 @@ export default function Marketplace({ embedded = false }) {
           </Button>
         </DialogActions>
       </Dialog>
+      {open && <ReportTemplate key={open.id} template={open} open={reporting} onClose={() => setReporting(false)} />}
     </>
   );
 }

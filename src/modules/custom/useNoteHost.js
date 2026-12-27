@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getNote } from '../../db';
+import { sendLive } from '../../live';
 import { onNotesChanged, scheduleSync, sync } from '../../sync';
 import { isAbout } from './bridge';
 
@@ -33,6 +34,7 @@ export function useNoteHost({ note, flush, refresh }) {
       if ((params?.id || params?.ids) && !isAbout(id, method, params)) return;
       await flush();
       if ((await getNote(id))?.dirty) await sync();
+      await sendLive(id, 1000); // (with others in the note the text goes another way)
     },
     [id, flush],
   );
