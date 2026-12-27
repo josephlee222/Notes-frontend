@@ -112,8 +112,9 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           onKeyDown={(e) => {
             // While an input method is composing, Escape cancels the word, not the search.
             if (isEscape(e)) {
+              e.stopPropagation(); // (it would close the note beside the list as well)
               setQ('');
-              e.currentTarget.querySelector('input')?.blur();
+              e.currentTarget.blur();
             }
             if (e.key === 'Tab') onTab?.(e);
           }}
@@ -123,7 +124,13 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
-          <IconButton aria-label={t('Clear search')} onClick={() => setQ('')}>
+          <IconButton
+            aria-label={t('Clear search')}
+            onClick={(e) => {
+              setQ('');
+              if (e.currentTarget.matches(':focus-visible')) inputRef.current?.focus(); // by keyboard: this button goes away
+            }}
+          >
             <Close />
           </IconButton>
         ) : (
