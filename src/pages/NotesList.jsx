@@ -13,7 +13,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, navTransition, SPLIT_QUERY, transition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { useShell } from '../components/shell';
-import { addLabel, createNote, hasLabel, labelKey, NOTE_COLORS, toTrash, untouched, updateNote, updateNotes } from '../notes';
+import { addLabel, hasLabel, labelKey, NOTE_COLORS, toTrash, untouched, updateNote, updateNotes } from '../notes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSyncSummary } from '../components/syncSummary';
 import { useNotes, useOnline, usePaused, useSyncState } from '../hooks';
@@ -34,6 +34,8 @@ import { useProgressiveCount } from '../components/masonryLayout';
 import { useServerTold } from '../labels';
 import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
+import PageHeading from '../components/PageHeading';
+import { useNewNote } from '../components/navItems';
 import SearchFilters from '../components/SearchFilters';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { useAuth } from '../AuthContext';
@@ -53,6 +55,7 @@ import NoteCard from '../components/NoteCard';
 import { useSelectScope } from '../components/selectScope';
 import { estimateCard, searchText } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
+import { useSearchFocus } from './notes/searchFocus';
 import { useHideOnScroll } from './notes/useHideOnScroll';
 
 export default function NotesList({ pane = false, activeId = null }) {
@@ -68,7 +71,6 @@ export default function NotesList({ pane = false, activeId = null }) {
   // Results follow the query a moment behind the field, so typing never waits for the cards to redraw.
   const sq = useDeferredValue(q);
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [searchFocus, setSearchFocus] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
   const [params] = useSearchParams();
   const tag = useLabelNow(params.get('tag'));
@@ -145,8 +147,15 @@ export default function NotesList({ pane = false, activeId = null }) {
   const filtered = useMemo(() => (label ? found.filter((n) => hasLabel(n, label)) : found), [found, label]);
   const chosen = { ...filters, label };
   const filtering = !!sq.trim() || hasFilters(chosen);
-  // The filter row shows while searching: the field focused, a query typed or a filter set.
-  const showFilters = !selecting && (filtering || searchFocus || filterMenu);
+  const searchRef = useRef(null);
+  const endSearch = () => {
+    setQ('');
+    setFilters(NO_FILTERS);
+    searchRef.current?.blur();
+  };
+  // The filter row shows while searching: the field or the row focused, a query typed or a filter set.
+  const search = useSearchFocus(endSearch);
+  const showFilters = !selecting && (filtering || search.near || filterMenu);
 
   const total = notes ? notes.filter((n) => !untouched(n)).length : 0;
   // An empty list only means "no notes yet" once the server has said so. Before the first sync
@@ -167,21 +176,11 @@ export default function NotesList({ pane = false, activeId = null }) {
   const pinned = archiveView ? [] : filtered.filter((n) => n.pinned);
   const others = archiveView ? filtered : filtered.filter((n) => !n.pinned);
 
-  const newNote = async (fromTemplate) => {
-    const base = fromTemplate ? { title: fromTemplate.title, content: fromTemplate.content, tags: fromTemplate.tags || [], color: fromTemplate.color || null } : {};
-    const n = await createNote({ ...base, ...(tag ? { tags: addLabel(base.tags || [], tag) } : {}) });
-    // The FAB expands into the new note (a template's note grows from the page instead).
-    motionNav.openNote(n, { search: location.search, state: { isNew: true }, from: !base.content ? fabRef.current : undefined });
-  };
+  const newNote = useNewNote();
 
   // Phones: the card grows into the editor. Wide screens: the note opens beside the list, keeping its label or view.
   const open = (n) => motionNav.openNote(n, { search: location.search });
-  const searchRef = useRef(null);
-  useBackToClose(!!q || hasFilters(filters), () => {
-    setQ('');
-    setFilters(NO_FILTERS);
-    searchRef.current?.blur();
-  });
+  useBackToClose(!!q || hasFilters(filters), endSearch);
   useEffect(() => {
     const onSearch = () => requestAnimationFrame(() => searchRef.current?.focus());
     if (new URLSearchParams(location.search).get('search') === '1') onSearch();
@@ -431,12 +430,13 @@ export default function NotesList({ pane = false, activeId = null }) {
               onAvatar={(page) => nav(page ? `/settings?page=${page}` : '/settings')}
               title={mainView ? null : { label: tag ? tag.split('/').join(' › ') : heading, short: tag ? tag.split('/').pop() : sharedView ? t('Shared', { ctx: 'place' }) : heading, icon: tag ? <LabelOutlined /> : viewIcon, view: !tag }}
               onClearTitle={() => navTransition('fade', () => nav('/'))}
-              onFocusChange={setSearchFocus}
+              {...search.bar}
               overlay={selectionBar}
               covered={selecting}
             />
       }
     >
+      {!pane && <PageHeading>{tag ? tag.split('/').join(' › ') : heading}</PageHeading>}
       <ColorDialog
         open={bulkDialog === 'color'}
         value={null}
@@ -461,7 +461,9 @@ export default function NotesList({ pane = false, activeId = null }) {
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
       <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: 1200, mx: 'auto' }}>
         {showFilters && (
-          <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+          <Box {...search.chips}>
+            <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+          </Box>
         )}
         {!tipSeen && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (
           <Card
@@ -549,7 +551,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         {grid(others, pinned.length)}
         </div>
       </Box>
-      {!rail && !archiveView && !sharedView && <NewNoteFab fabRef={fabRef} pane={pane} away={fabHidden || selecting} onClick={() => newNote()} />}
+      {!rail && !archiveView && !sharedView && <NewNoteFab fabRef={fabRef} pane={pane} away={fabHidden || selecting} onClick={() => newNote({ from: fabRef.current })} />}
     </Page>
   );
 }
@@ -566,6 +568,7 @@ function NewNoteFab({ fabRef, pane, away, onClick }) {
         color="primary"
         aria-label={t('New note')}
         onClick={onClick}
+        inert={away}
         sx={{
           position: pane ? 'sticky' : 'fixed',
           ...(pane ? { float: 'right', mr: 2.5, mb: 2.5, bottom: 20 } : { right: 20, bottom: 'calc(20px + env(safe-area-inset-bottom))' }),

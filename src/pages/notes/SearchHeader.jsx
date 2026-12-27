@@ -40,7 +40,7 @@ export function SkeletonGrid() {
 }
 
 // Material 3 search bar at the top of the notes list, holding the menu button and the account avatar.
-export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, overlay, covered }) {
+export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvatar, title, onClearTitle, onFocusChange, onTab, overlay, covered }) {
   const { openDrawer, logout } = useShell();
   const pane = usePane();
   const scrolled = useScrolled();
@@ -48,6 +48,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
   return (
     <Box
       component="header"
+      role="none"
       sx={{
         position: 'sticky',
         top: 0,
@@ -63,6 +64,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
       <Box
         role="search"
         inert={covered}
+        onBlur={() => onFocusChange?.(false)}
         sx={{
           display: 'flex',
           alignItems: 'center',
@@ -109,10 +111,9 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
               setQ('');
               e.currentTarget.querySelector('input')?.blur();
             }
+            if (e.key === 'Tab') onTab?.(e);
           }}
           onFocus={() => onFocusChange?.(true)}
-          // A short delay lets a tap on a filter chip land before the row hides.
-          onBlur={() => setTimeout(() => onFocusChange?.(false), 200)}
           placeholder={title ? t('Search') : t('Search your notes')}
           sx={{ flex: 1, minWidth: 56, fontSize: 16, ml: 0.5 }}
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}

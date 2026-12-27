@@ -44,6 +44,7 @@ export default function Login({ reason }) {
 
   return (
     <Box
+      component="main"
       sx={{
         minHeight: '100dvh',
         display: 'flex',
@@ -61,7 +62,7 @@ export default function Login({ reason }) {
           <Box sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
             <EditNoteRounded fontSize="large" />
           </Box>
-          <Typography sx={{ fontWeight: 600 }} variant="h5">
+          <Typography component="h1" sx={{ fontWeight: 600 }} variant="h5">
             Cloud Notepad
           </Typography>
           <Typography variant="body2" color="textSecondary">

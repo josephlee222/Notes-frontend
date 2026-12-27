@@ -22,11 +22,24 @@ function useSettled(n, ms = 4000) {
   return n ? v : 0;
 }
 
+/** 'offline', 'unreachable', 'error' or null: what keeps notes from syncing. (Trying again doesn't change the last two.) */
+function useTrouble() {
+  const online = useOnline();
+  const { status } = useSyncState();
+  const [last, setLast] = useState(status);
+  if (status !== 'syncing' && status !== last) setLast(status);
+  if (!online || status === 'offline') return 'offline';
+  return last === 'unreachable' || last === 'error' ? last : null;
+}
+
+/** For pages where a few waiting changes are no news: only what is wrong. */
+export const TroubleSign = () => (useTrouble() ? <SyncIndicator /> : null);
+
 // Takes an app bar slot only when there is something to say: offline, waiting changes, or an error.
 // `short`: an icon without its word where the bar is narrow.
 export default function SyncIndicator({ short }) {
-  const online = useOnline();
-  const s = useSyncState();
+  const trouble = useTrouble();
+  const syncing = useSyncState().status === 'syncing';
   const pending = useSettled(usePendingCount());
   const files = useSettled(useFileCount());
   const seeFiles = files > 0 && tn(files, '{n} file waiting to upload. Tap to see it.', '{n} files waiting to upload. Tap to see them.');
@@ -37,19 +50,19 @@ export default function SyncIndicator({ short }) {
   let icon = null;
   let label = '';
   let word = '';
-  if (!online || s.status === 'offline') {
+  if (trouble === 'offline') {
     icon = <CloudOffOutlined sx={{ fontSize: 18 }} />;
     word = t('Offline');
     label = t('Offline. Changes are saved on this device and will sync later.');
-  } else if (s.status === 'unreachable') {
-    icon = <CloudOffOutlined sx={{ fontSize: 18 }} />;
+  } else if (trouble === 'unreachable') {
+    icon = syncing ? <CircularProgress size={18} color="inherit" /> : <CloudOffOutlined sx={{ fontSize: 18 }} />;
     word = t("Can't connect");
     label = t("Can't connect to the server. Changes are saved on this device. Tap to try again.");
-  } else if (s.status === 'error') {
+  } else if (trouble) {
     icon = <SyncProblemOutlined />;
     label = t("Couldn't sync. Something went wrong on the server. Tap to try again.");
   } else if (pending > 0) {
-    icon = s.status === 'syncing' ? <CircularProgress size={20} color="inherit" /> : <CloudUploadOutlined />;
+    icon = syncing ? <CircularProgress size={20} color="inherit" /> : <CloudUploadOutlined />;
     label = tn(pending, '{n} change waiting to sync. Tap to sync now.', '{n} changes waiting to sync. Tap to sync now.');
   } else if (files) icon = <CloudUploadOutlined />;
   if (!icon) return null;
@@ -64,8 +77,9 @@ export default function SyncIndicator({ short }) {
           sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap' }}
         >
           {icon}
-          {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. */}
-          <Box component="span" sx={short || (s.status === 'unreachable' && online) ? { display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } } : undefined}>
+          {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. On the
+              narrowest ones no word fits. */}
+          <Box component="span" sx={short || trouble === 'unreachable' ? { display: { xs: 'none', sm: 'inline' }, '#list-pane &': { display: 'none' } } : { '@media (max-width:359.95px)': { display: 'none' } }}>
             {word}
           </Box>
         </ButtonBase>

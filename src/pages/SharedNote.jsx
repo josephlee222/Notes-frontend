@@ -24,7 +24,8 @@ export default function SharedNote() {
       <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
         <Toolbar>
           <EditNoteRounded sx={{ color: 'primary.main', mr: 1.5 }} />
-          <Typography variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
+          {/* The page's heading, until the note brings its own. */}
+          <Typography component={note ? 'div' : 'h1'} variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
             {t('Shared note')}
           </Typography>
           <Button variant="contained" size="small" href="/">
@@ -32,12 +33,12 @@ export default function SharedNote() {
           </Button>
         </Toolbar>
       </AppBar>
-      <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
+      <Box component="main" sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 3 }}>
         {!note && !error && <CircularProgress />}
         {error && <Typography color="textSecondary">{error}</Typography>}
         {note && (
           <>
-            <Typography variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
+            <Typography component="h1" variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
               {note.title || t('Untitled')}
             </Typography>
             <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>
