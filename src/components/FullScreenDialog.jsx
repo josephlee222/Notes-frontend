@@ -7,7 +7,8 @@ import { t } from '../i18n';
 
 const FIELD = 'input, textarea, [contenteditable=true]';
 // The text is set larger in the browser (in em, a phone is this narrow only then): where the longest word of the title
-// has no room beside the bar's buttons, they go on in a second row.
+// has no room beside the bar's buttons, they go on in a second row. (keep-all: a Japanese word counts as one too. The way
+// back, 72px at most, stays beside the title.)
 const LARGE_TEXT = '@media (max-width: 18em)';
 
 // Its place is the screen less what an on-screen keyboard covers, where the browser doesn't make room for that itself
@@ -93,7 +94,7 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
               {back ? <ArrowBack /> : <Close />}
             </IconButton>
             {/* A long title goes on in a second, tighter line. */}
-            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', [LARGE_TEXT]: { flexBasis: 'min-content', overflowWrap: 'break-word' } }) }}>
+            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', [LARGE_TEXT]: { flexBasis: 'min-content', maxWidth: 'calc(100% - 72px)', overflowWrap: 'break-word', wordBreak: 'keep-all' } }) }}>
               {name}
             </Typography>
             {tools}
