@@ -97,21 +97,40 @@ export function cardParts(note, q, tickedToBottom) {
   return { img: p.img, files: p.files, lines: matchLines(p[key], q) };
 }
 
-// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn).
-// A picture counts by its shape, at a typical column width.
+/** A title that goes on for longer is cut off. */
+export const TITLE_LINES = 4;
+
+// A card's likely height in px, from its data only (Masonry places cards with it before they're drawn), at the usual
+// width of a card's text: two columns on a phone, cards about 280 px wide elsewhere.
 const estimates = new WeakMap();
 export function estimateCard(note) {
-  let h = estimates.get(note);
-  if (h == null) estimates.set(note, (h = measureCard(note)));
-  return h;
+  const room = globalThis.innerWidth < 600 ? 150 : 250;
+  let e = estimates.get(note);
+  if (e?.room !== room) estimates.set(note, (e = { room, h: measureCard(note, room) }));
+  return e.h;
 }
-function measureCard(note) {
-  const { img, lines, files } = cardParts(note, '', getPref('tickedToBottom'));
-  let h = 32 + (note.title ? 26 : 0) + lines.length * 21;
+// How many lines a text takes with letters about `size` px wide (Chinese and Japanese ones are twice as wide), up to max.
+const rows = (text, size, room, max) => Math.min(max, Math.ceil((text.length * size * (hasCjk(text) ? 2 : 1)) / room) || 1);
+const LINE = 20;
+const HEIGHT = {
+  gap: () => 6,
+  heading: () => LINE,
+  bullet: (l, room) => LINE * rows(l.text, 6.8, room - 14, 2),
+  text: (l, room) => LINE * rows(l.text, 6.8, room, 3),
+  task: (l, room) => LINE * rows(l.text + (l.due ? ' '.repeat(16) : ''), 6.8, room - 24, 9) + 2,
+};
+function measureCard(note, room) {
+  const { img, lines } = cardParts(note, '', getPref('tickedToBottom'));
+  let h = 34 + 28; // the edges, and the row with the date
+  if (note.title) h += 21 * rows(note.title, 8.4, room, TITLE_LINES);
+  if (lines.length) h += lines.reduce((sum, l) => sum + HEIGHT[l.type](l, room), 4);
+  if (note.locked) h += 24;
+  if (note.permission && note.permission !== 'owner') h += 24;
   if (img) {
     const size = imageSize(img, note.image_sizes);
-    h += size ? Math.min(400, (220 * size[1]) / size[0]) : 160;
+    h += Math.min(180, size ? ((room + 34) * size[1]) / size[0] : 160);
   }
-  if ((note.tags || []).length || note.reminder_at || files) h += 30;
+  const chips = [...(note.reminder_at ? [14] : []), ...(note.tags || []).slice(0, 3).map((l) => l.length)];
+  if (chips.length) h += 4 + 28 * Math.ceil(chips.reduce((w, n) => w + n * 6.5 + 40, 0) / (room + 20));
   return h;
 }

@@ -55,6 +55,16 @@ export function friendlyDate(iso) {
   return formatDate(d, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** When a reminder is, in short: "Tomorrow, 9:00", "28 Dec, 9:00", and only the date in another year. */
+const DAY_TIME = { day: 'numeric', month: 'short', ...TIME };
+const DAY_YEAR = { day: 'numeric', month: 'short', year: 'numeric' };
+export function reminderTime(at, now = new Date()) {
+  if (isNaN(at)) return '';
+  const day = [[-1, t('Yesterday')], [0, t('Today')], [1, t('Tomorrow')]].find(([days]) => sameDay(at, new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)));
+  if (day) return t('{day}, {time}', { day: day[1], time: timeOf(at) });
+  return formatDate(at, at.getFullYear() === now.getFullYear() ? DAY_TIME : DAY_YEAR);
+}
+
 // A full date and time with the month in words, such as "9 Dec 2026, 6:34 AM".
 export const dateTime = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const dateOnly = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium' }) : '');

@@ -5,6 +5,3 @@ const textScale = () => (scale ||= parseFloat(getComputedStyle(document.document
 
 /** How many columns of cards fit where `columns` do with normal text. */
 export const columnsForText = (columns) => Math.max(1, Math.round(columns / textScale()));
-
-/** The same in CSS columns. The widths are just under what a column has with normal text. */
-export const cardColumns = { columnCount: { xs: 2, sm: 3, md: 4 }, columnWidth: { xs: '8.25rem', sm: '9.75rem', md: '11.5rem' }, columnGap: 1.5 };

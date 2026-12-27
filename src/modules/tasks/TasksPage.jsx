@@ -46,6 +46,7 @@ import { pickDate } from '../../components/pickDate';
 import { hasLabel, labelKey } from '../../notes';
 import { flatten, HIDDEN, setLabelList, useLabelList, useLabelTree } from '../../labels';
 import Page from '../../components/Page';
+import EmptyState from '../../components/EmptyState';
 import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
@@ -384,13 +385,7 @@ export default function Tasks() {
         )}
 
         {notes && !tasks.length && (
-          <Stack sx={{ alignItems: 'center', textAlign: 'center', mt: 10, px: 4, color: 'text.secondary' }} spacing={1.5}>
-            <TaskAltRounded sx={{ fontSize: 72, color: 'text.disabled' }} />
-            <Typography variant="h6" color="textPrimary">
-              {t('No tasks yet')}
-            </Typography>
-            <Typography variant="body2">{t('Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.')}</Typography>
-          </Stack>
+          <EmptyState icon={TaskAltRounded} title={t('No tasks yet')} text={t('Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.')} sx={{ mt: 10 }} />
         )}
 
         <Box ref={listRef}>

@@ -82,7 +82,7 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
               {back ? <ArrowBack /> : <Close />}
             </IconButton>
             {/* A long title goes on in a second, tighter line. */}
-            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: 18 }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }) }}>
+            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }) }}>
               {name}
             </Typography>
             {tools}
