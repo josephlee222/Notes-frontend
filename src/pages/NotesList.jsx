@@ -58,6 +58,7 @@ import { MOUSE } from '../overlayScrollbars';
 import { estimateCard, readySearch, searchNotes } from '../components/noteCardParts';
 import { ErrorDetails, SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useSearchFocus } from './notes/searchFocus';
+import { focusPage } from '../motion/focus';
 import { useHideOnScroll } from './notes/useHideOnScroll';
 import { atEnd } from '../components/edges';
 import EmptyState from '../components/EmptyState';
@@ -585,8 +586,14 @@ export default function NotesList({ pane = false, activeId = null }) {
             view={tag ? 'label' : reminders || archiveView || sharedView ? view : total ? 'archived' : 'notes'}
             query={sq.trim()}
             filters={hasFilters(chosen)}
-            onClearSearch={() => setQ('')}
-            onClearFilters={() => setFilters(NO_FILTERS)}
+            onClearSearch={() => {
+              setQ('');
+              focusPage(); // (the button goes away with this)
+            }}
+            onClearFilters={() => {
+              setFilters(NO_FILTERS);
+              focusPage();
+            }}
           />
         )}
         <Glide box={gridRef} items={cards} scope={scope} columns={columns} from={from} paused={paused} />
