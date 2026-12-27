@@ -127,7 +127,8 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
       )}
       {!phone && closeText && (
         <DialogActions>
-          {others && <Box sx={{ mr: 'auto' }}>{others}</Box>}
+          {/* (In what is left: a long text beside them doesn't take the buttons' room.) */}
+          {others && <Box sx={{ flex: 1 }}>{others}</Box>}
           <Button color="inherit" onClick={back || onClose}>
             {closeText}
           </Button>
