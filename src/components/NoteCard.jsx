@@ -7,7 +7,7 @@ import AlarmOnOutlined from '@mui/icons-material/AlarmOnOutlined';
 import Check from '@mui/icons-material/Check';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import { DUR, EASE, noteVtProps, reducedMotion, transition } from '../motion';
-import { dateTime, friendlyDate, inParts, reminderTime } from '../format';
+import { dateTime, friendlyDate, reminderTime } from '../format';
 import { commas, num, t, tn, tx } from '../i18n';
 import { noteColor } from '../notes';
 import { editedAt } from '../noteFields';
@@ -26,7 +26,7 @@ import Picture from './Picture';
 import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
-import { DueChip } from './DueChip';
+import { DateText, DueChip } from './DueChip';
 import { cardParts, inPictures, snippet, TITLE_LINES } from './noteCardParts';
 import { Highlight } from './highlight';
 import { useModule } from '../modules/useModules';
@@ -45,10 +45,10 @@ const LABELS_SHOWN = 3;
 const pathOf = (label) => label.split('/').join(' › ');
 const metaChip = { fontSize: '0.75rem', borderColor: 'divider', bgcolor: 'transparent', '& .MuiChip-icon': { fontSize: '0.875rem', ml: '6px' } };
 // (On two lines rather than without its end.)
-const reminderChip = { ...metaChip, height: 'auto', minHeight: '1.5rem', '& .MuiChip-label': { whiteSpace: 'normal', wordBreak: 'keep-all' } };
+const reminderChip = { ...metaChip, height: 'auto', minHeight: '1.5rem', '& .MuiChip-label': { whiteSpace: 'normal' } };
 // The text of a task, with its due date: on two lines rather than without its end, but first it may reach into the room
 // around the card's text. (At 320 px "Wednesday" doesn't fit without that.)
-const DUE_TEXT = { flex: 1, minWidth: 0, '& .due': { width: 'max-content', maxWidth: 'calc(100% + 10px)', whiteSpace: 'normal', wordBreak: 'keep-all', '@media (max-width:339px)': { px: '4px' } } };
+const DUE_TEXT = { flex: 1, minWidth: 0, '& .due': { width: 'max-content', maxWidth: 'calc(100% + 10px)', whiteSpace: 'normal', '@media (max-width:339px)': { px: '4px' } } };
 const passedChip = { ...reminderChip, color: 'text.secondary' };
 
 // The round select mark on a card's corner. It is drawn with pseudo-elements that appear once
@@ -432,8 +432,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               {note.owner_name ? t('Shared by {name}', { name: note.owner_name }) : t('Shared')}
               {note.permission === 'view' && (
                 <>
-                  {' '}
-                  <span style={{ whiteSpace: 'nowrap' }}>· {t('view only')}</span>
+                  {' · '}
+                  <span style={{ whiteSpace: 'nowrap' }}>{t('view only')}</span>
                 </>
               )}
             </Typography>
@@ -445,7 +445,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                   size="small"
                   variant="outlined"
                   icon={rang ? <AlarmOnOutlined /> : <AlarmOutlined />}
-                  label={inParts(reminderTime(rings, today)) || t('Reminder')}
+                  label={<DateText text={reminderTime(rings, today) || t('Reminder')} />}
                   title={rang ? t('{date} (passed)', { date: dateTime(note.reminder_at) }) : dateTime(note.reminder_at)}
                   sx={rang ? passedChip : reminderChip}
                 />

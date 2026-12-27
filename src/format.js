@@ -69,6 +69,6 @@ export function reminderTime(at, now = new Date()) {
 export const dateTime = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const dateOnly = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium' }) : '');
 
-/** A date for a narrow place: in Japanese and Chinese it may go on to a second line after the year and before the weekday
- *  (and with `word-break: keep-all` nowhere else). */
-export const inParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b');
+/** A date for a narrow place, cut where it may go on to a second line: at spaces, and in Japanese and Chinese after the
+ *  year and before the weekday. Every other part of the answer is the (maybe invisible) space between two. See DateText. */
+export const dateParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b').split(/([\s\u200b])/);
