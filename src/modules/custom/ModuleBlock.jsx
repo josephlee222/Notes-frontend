@@ -4,7 +4,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
-import { DUR, EASE, Morph, transition } from '../../motion';
+import { DUR, EASE, Morph, scrollerOf, transition } from '../../motion';
 import { onTyping } from '../../unsaved';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent } from './info';
@@ -187,7 +187,9 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
       reveal: (top, bottom) => {
         const { style, parentElement } = part.current;
         const [from, to] = [top, bottom].map((y) => Math.max(0, Math.min(y, parentElement.offsetHeight)));
-        Object.assign(style, { top: `${from}px`, height: `${to - from}px` });
+        // (Where the page itself scrolls, a bar stays at its top.)
+        const under = scrollerOf(part.current) === document.scrollingElement ? 'calc(64px + env(safe-area-inset-top))' : 0;
+        Object.assign(style, { top: `${from}px`, height: `${to - from}px`, scrollMarginTop: under });
         part.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         Object.assign(style, { top: 0, height: 0 });
       },
@@ -199,8 +201,8 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
   return (
     <>
       <Box component="iframe" key={frameKey} ref={frameRef} {...frameProps} sx={{ width: '100%', height: '100%', bgcolor: 'transparent', ...inertSx }} />
-      {/* What a page wants to be seen, see reveal(). On phones the note goes on behind the bars above and below. */}
-      <Box ref={part} sx={{ position: 'absolute', left: 0, width: '1px', visibility: 'hidden', pointerEvents: 'none', scrollMargin: { xs: '64px 0 calc(64px + env(safe-area-inset-bottom))', md: 0 } }} />
+      {/* What a page wants to be seen, see reveal(). On phones the note goes on behind the bar below, too. */}
+      <Box ref={part} sx={{ position: 'absolute', left: 0, width: '1px', visibility: 'hidden', pointerEvents: 'none', scrollMarginBottom: { xs: 'calc(64px + env(safe-area-inset-bottom))', md: 0 } }} />
     </>
   );
 }

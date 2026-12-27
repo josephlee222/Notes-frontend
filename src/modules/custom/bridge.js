@@ -70,6 +70,8 @@ const justActed = (slot, frame) =>
   slot?.type === 'note_action' || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame));
 // What someone asks for may need a few answers from the server first, on a slow line. Browsers count a click for 5 s.
 const ACTED_FOR = 20_000;
+// Scrolling is an answer to that press or none: any later, and it takes the page out of the hands of whoever scrolls on.
+const REVEAL_FOR = 1000;
 
 /** Whether a server method changes notes. */
 export const isWrite = (method) => SERVER_METHODS[method] === 'notes.write';
@@ -126,7 +128,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     },
     'ui.reveal': ({ top, bottom } = {}) => {
       if (![top, bottom].every((n) => Number.isFinite(n) && Math.abs(n) <= MAX_HEIGHT) || bottom < top) throw rpcError(INVALID, 'ui.reveal needs { top, bottom } in pixels');
-      afterAct();
+      afterAct(REVEAL_FOR);
       ui.reveal?.(top, bottom);
       return null;
     },
@@ -154,8 +156,8 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
     if (!state.granted.includes(permission)) throw rpcError(APP_ERROR, `Not allowed: ${permission}`, { code: 'consent_needed', permission });
   };
 
-  const afterAct = () => {
-    if (Date.now() - actedAt >= ACTED_FOR) throw rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
+  const afterAct = (within = ACTED_FOR) => {
+    if (Date.now() - actedAt >= within) throw rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
   };
 
   const answer = async (id, method, params) => {

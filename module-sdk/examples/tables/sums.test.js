@@ -20,6 +20,9 @@ describe('sums', () => {
     expect(shows('3,50 * 2\n5 € * 3\n1.234,50 € + 5,50 €\n0,125 * 8\n1,200 * 2\nmax(3,5)\n3 x 4\n６０＋５\n12 × 3 ÷ 4\n2 tablespoons * 3')).toEqual(['7', '15 €', '1,240.00 €', '1', '2,400', '5', '12', '65', '9', '6 tablespoons']);
   });
   it('knows below zero in brackets, and large numbers', () => {
+    expect(shows('x = (100)\n(100) * 1\n(100)\nLoss: (300)\n(5) = 5')).toEqual(['100', '100', '100', '−300', 'Yes']);
+    expect(shows('家賃: 12万5000円\n食費: 3万円\n水道: 5千円\n合計\nmax(12万5000円, 3万円)\nmax(3万,500)')).toEqual(['125,000円', '30,000円', '5,000円', '160,000円', '125,000円', '30,000']);
+    expect(shows('Rent: 1 000 €\nFood: 1 200 €\nCar: 2 050 €\ntotal')).toEqual(['1,000 €', '1,200 €', '2,050 €', '4,250 €']);
     expect(shows('Pay: $3,000\nRent: ($1,200)\ntotal\n3万円 + 5,000円\n5k + 500\n1.200 € + 350 €\n100 / 3 * 3 = 100')).toEqual(['$3,000', '−$1,200', '$1,800', '35,000円', '5,500', '1,550 €', 'Yes']);
   });
   it('keeps units, and lets the later of two names count', () => {
@@ -40,6 +43,8 @@ describe('sums', () => {
     const { n } = today();
     expect(last('today() + 1 - today()')).toBe('1');
     expect(readLines('2026-12-30 - today()')[0].value.n).toBe(20817 - n);
+    expect(shows('Start: 2026-12-30\nEnd: 2027/01/15\nDays = End - Start\nReturn = Start + 2 weeks\nStart + 0.5 months')).toEqual(['2026-12-30', '2027-01-15', '16', '2027-01-13', '!units \nmonths']);
+    expect(shows('2026-12-30 + 3日間\n2026-12-30 + 3ヵ月\n3 晚 * 100美元')).toEqual(['2027-01-02', '2027-03-30', '300美元']);
   });
   it('answers questions, and compares both sides of an equation', () => {
     expect(readLines('Rent = 5\nIs it a lot? = Rent > 4\n2 + 2 = 4\nRent + 1 = 7', { yes: 'Ja', no: 'Nein' }).map((l) => l.text)).toEqual(['5', 'Ja', 'Ja', 'Nein']);
@@ -62,6 +67,13 @@ describe('what is wrong', () => {
   it('goes on into the total', () => {
     expect(shows('Rent = 5\nFood = 3 / 0\nGas = 2\ntotal\n# New\n4\ntotal')).toEqual(['5', '!zero', '2', '!zero', 'heading', '4', '4']);
     expect(readLines('Rent = 5\nFood = 3 / 0\ntotal').at(-1).because).toBe('Food');
+    // (Also into a sum with it, or it would be too low without a word.)
+    for (const line of ['Left = 100 - total', 'count * 2', 'Most = max + 1', 'average / 2']) {
+      const { error, because } = readLines(`Rent = 5\nFood = 3 / 0\nGas = 2\n${line}`).at(-1);
+      expect([line, error?.code, because]).toEqual([line, 'zero', 'Food']);
+    }
+    expect(shows('A = 5\nB = 3 / 0\nmax(A, 3)\nTotal = 9\ntotal * 2')).toEqual(['5', '!zero', '5', '9', '18']);
+    expect(last('A = 5\ntotal\nC = total * 2\nB = 3 / 0')).toBe('!zero');
   });
   it('shows when units don’t go together', () => {
     expect(shows('Rent = $5\nRice = 3 kg\ntotal\nHalf = total / 2')).toEqual(['$5', '3 kg', '!units $\nkg', '!units $\nkg']);
@@ -78,7 +90,7 @@ describe('what is wrong', () => {
     const words = [
       ...['Just some words', 'Call mum at 5', '- milk', '2 eggs', '- 2 eggs', 'I have 3 cats', 'Milk, eggs and bread', 'Meeting 10:30', 'Meeting: 10:30', '10:30 - 11:00', 'At: 5 pm', 'Due: 5th', '3/4 cup sugar'],
       ...['https://example.com/?a=3', 'www.example.com?a=b', 'Phone: 030-1234567', '+49 30 1234567', 'ISBN 978-3-16', 'Version: 1.2.3', '12/30/2026', 'Due: 30.12.2026', 'Name: Bob', 'Costs:', '3)', '1.', 'Chapter 3', 'and/or', 'min/max'],
-      ...['Phone: 555-123-4567', 'Date: 12/25', 'Ages: 5-10', 'Open: 24/7', 'Zip: 12345-6789', 'Due: 5日'],
+      ...['Phone: 555-123-4567', 'Date: 12/25', 'Ages: 5-10', 'Open: 24/7', 'Zip: 12345-6789', 'Due: 5日', 'Code: 007', 'Phone: 030 123 456', 'Day: 2026-13-45'],
       ...['a => b', '100% sure', '5 stars', '7 - Eleven', '2 x eggs', '-----', '=====', '***', '?', '1, 2, 3', 'product', 'Floor', `${'5 + '.repeat(400)}5`],
     ];
     expect(shows(words.join('\n'))).toEqual(words.map(() => 'note'));

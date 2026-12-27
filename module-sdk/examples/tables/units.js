@@ -23,14 +23,14 @@ export function unitOf(before = '', after = '') {
 /** Signs of money, and the letters that can stand for it. */
 export const SIGNS = '$€£¥₩₹₽₺₫฿₱₪₴';
 const MONEY = {
-  AED: '', AUD: 'A$ AU$', BRL: 'R$', CAD: 'C$ CA$', CHF: 'Fr Fr.', CNY: 'RMB CN¥', CZK: 'Kč', DKK: '', EUR: '€', GBP: '£', HKD: 'HK$', HUF: 'Ft', IDR: 'Rp',
-  ILS: '₪', INR: '₹ Rs Rs.', JPY: '円 JP¥', KRW: '₩ 원', MXN: 'MX$', MYR: 'RM', NOK: '', NZD: 'NZ$', PHP: '₱', PLN: 'zł', RUB: '₽', SEK: '', SGD: 'S$',
-  THB: '฿', TRY: '₺', TWD: 'NT$', UAH: '₴', USD: 'US$', VND: '₫', ZAR: '',
+  AED: '', AUD: 'A$ AU$', BRL: 'R$', CAD: 'C$ CA$', CHF: 'Fr Fr.', CNY: 'RMB CN¥ 人民币 人民幣', CZK: 'Kč', DKK: '', EUR: '€ 欧元 歐元 ユーロ', GBP: '£', HKD: 'HK$ 港元 港币 港幣', HUF: 'Ft', IDR: 'Rp',
+  ILS: '₪', INR: '₹ Rs Rs.', JPY: '円 JP¥ 日元 日圓', KRW: '₩ 원', MXN: 'MX$', MYR: 'RM', NOK: '', NZD: 'NZ$', PHP: '₱', PLN: 'zł', RUB: '₽', SEK: '', SGD: 'S$',
+  THB: '฿', TRY: '₺', TWD: 'NT$ NTD 新台幣 新台币 台幣 台币', UAH: '₴', USD: 'US$ 美元 美金 ドル', VND: '₫', ZAR: '',
 };
 // What people call the money of the place they are in, whichever that is.
-const LOOSE = { $: 'AUD BRL CAD HKD MXN NZD SGD TWD USD', '¥': 'CNY JPY', 元: 'CNY HKD TWD', kr: 'DKK NOK SEK' };
+const LOOSE = { $: 'AUD BRL CAD HKD MXN NZD SGD TWD USD', '¥': 'CNY JPY', 元: 'CNY HKD TWD', 块: 'CNY HKD TWD', 塊: 'CNY HKD TWD', 圆: 'CNY HKD TWD', 圓: 'CNY HKD TWD', kr: 'DKK NOK SEK' };
 /** The ones that stand before a number as letters. */
-export const CODES = [...Object.keys(MONEY), 'RMB', 'RM', 'Rp', 'Rs\\.?', 'kr', 'Fr\\.?'].join('|');
+export const CODES = [...Object.keys(MONEY), 'RMB', 'NTD', 'RM', 'Rp', 'Rs\\.?', 'kr', 'Fr\\.?'].join('|');
 const currencies = new Map(Object.entries(MONEY).flatMap(([code, words]) => [code, ...words.split(' ').filter(Boolean)].map((word) => [word, code])));
 for (const [word, codes] of Object.entries(LOOSE)) currencies.set(word, codes);
 
@@ -45,9 +45,9 @@ export const isPointed = (unit) => (currencyOf(unit) === 'EUR' && !!unit.after) 
 // ---- Measures --------------------------------------------------------------------------------------------------------
 
 const KINDS = {
-  time: [[1, 's sec secs second seconds 秒'], [60, 'min mins minute minutes 分 分钟 分鐘'], [3600, 'h hr hrs hour hours 時間 小时 小時'], [86400, 'd day days 日 天'], [604800, 'week weeks 週間 周 週']],
-  mass: [[0.001, 'mg'], [1, 'g gram grams グラム 克'], [1000, 'kg kilogram kilograms キログラム 公斤 千克'], [1e6, 't'], [28.349523125, 'oz'], [453.59237, 'lb lbs pound pounds']],
-  length: [[0.001, 'mm'], [0.01, 'cm 厘米 公分'], [1, 'm メートル 米 公尺'], [1000, 'km 公里 千米'], [0.0254, 'in inch inches'], [0.3048, 'ft foot feet'], [0.9144, 'yd'], [1609.344, 'mi mile miles']],
+  time: [[1, 's sec secs second seconds 秒'], [60, 'min mins minute minutes 分 分間 分钟 分鐘'], [3600, 'h hr hrs hour hours 時間 小时 小時'], [86400, 'd day days 日 日間 天'], [604800, 'week weeks 週間 周 週 星期 個星期 个星期']],
+  mass: [[0.001, 'mg ㎎'], [1, 'g gram grams グラム 克 公克'], [1000, 'kg ㎏ kilogram kilograms キログラム 公斤 千克'], [1e6, 't トン 吨 噸 公噸'], [28.349523125, 'oz'], [453.59237, 'lb lbs pound pounds']],
+  length: [[0.001, 'mm ㎜ 毫米 公釐'], [0.01, 'cm ㎝ 厘米 公分'], [1, 'm メートル 米 公尺'], [1000, 'km ㎞ 公里 千米'], [0.0254, 'in inch inches'], [0.3048, 'ft foot feet'], [0.9144, 'yd'], [1609.344, 'mi mile miles']],
   volume: [[0.001, 'ml 毫升 ミリリットル'], [0.01, 'cl'], [0.1, 'dl'], [1, 'l litre litres liter liters リットル 升 公升']],
   data: [[1, 'kb'], [1e3, 'mb'], [1e6, 'gb'], [1e9, 'tb']],
 };
@@ -60,8 +60,8 @@ const measureOf = ({ before, after, date }) => {
 };
 export const isMeasure = (word) => !!measureOf({ before: '', after: word });
 
-const DAYS = new Map([[1, 'd day days 日 天'], [7, 'week weeks 週間 周 週']].flatMap(([n, words]) => words.split(' ').map((word) => [word, n])));
-const MONTHS = new Map([[1, 'month months か月 ヶ月 カ月 个月 個月'], [12, 'year years 年']].flatMap(([n, words]) => words.split(' ').map((word) => [word, n])));
+const DAYS = new Map([[1, 'd day days 日 日間 天'], [7, 'week weeks 週間 周 週 星期 個星期 个星期']].flatMap(([n, words]) => words.split(' ').map((word) => [word, n])));
+const MONTHS = new Map([[1, 'month months か月 ヶ月 カ月 ヵ月 ケ月 个月 個月'], [12, 'year years 年 年間']].flatMap(([n, words]) => words.split(' ').map((word) => [word, n])));
 /** How many days this unit is, and how many months: a week { days: 7 }, a year { months: 12 }; {} for anything else. */
 export function spanOf(unit) {
   const word = unit.after.trim().toLowerCase();
@@ -128,10 +128,12 @@ export function sizes(a, b) {
 
 // ---- Large numbers ---------------------------------------------------------------------------------------------------
 
-const POWERS = { k: 3, K: 3, M: 6, 千: 3, 万: 4, 萬: 4, 億: 8, 亿: 8 };
-/** What right after a number makes it larger: 5k, $1.5M, 3万円; { length, power }, or null. before: what stands before the number. (千克 is kg, 5K alone could be anything but M is only money.) */
-export function largeAt(text, before = '') {
-  const m = /^(?:[kK](?!\p{L})|M(?!\p{L})|\s?(?:千(?![克米])|[万萬億亿]))/u.exec(text);
-  if (!m || (m[0] === 'M' && !before)) return null;
-  return { length: m[0].length, power: POWERS[m[0].trim()] };
+const POWERS = { k: 3, K: 3, M: 6, 十: 1, 百: 2, 千: 3, 万: 4, 萬: 4, 億: 8, 亿: 8 };
+/** How many zeros these signs add: 千万 is ten million, 7. */
+export const powerOf = (signs) => [...signs].reduce((n, sign) => n + POWERS[sign], 0);
+/** What right after a number makes it larger: 5k, 1.5M, 3万円; { length, power }, or null. (千克 is kg and 300 K is a temperature.) */
+export function largeAt(text) {
+  const m = /^(?:(?:\s?k|K)(?!\p{L})|M(?!\p{L})|\s?(?:[十百千][万萬億亿]|千(?![克米])|[万萬億亿]))/u.exec(text);
+  if (!m) return null;
+  return { length: m[0].length, power: powerOf(m[0].trim()) };
 }

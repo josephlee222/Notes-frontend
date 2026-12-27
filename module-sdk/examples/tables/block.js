@@ -6,7 +6,7 @@ import { chartView } from './chart.js';
 import { changesTo } from './changes.js';
 import { h, place } from './dom.js';
 import { fieldView } from './field.js';
-import { FormulaError } from './formula.js';
+import { FormulaError, nameKey } from './formula.js';
 import { gridView } from './grid.js';
 import { historyOf } from './history.js';
 import { compareText, speak, speaksEnglish, t, tn, troubleText } from './i18n.js';
@@ -38,8 +38,10 @@ let shown = []; // the lines on screen: { key, i: its number among the rows (or,
 let fresh = null; // a row that isn't in the text yet: { at: its place on screen, after: the row before it in the text (null: none) }
 let typing = null; // what is being typed in: { kind: 'cell' | 'fresh' | 'name', r, c: its place on screen, row, col: what it is about }
 let begun = null; // the column a line of cells typed one after the other began at
+let adding = false; // and whether that is a new row at the end: the next one is new too, whoever has put rows under it by now
 let going = false; // on the way from one cell to the next
 let said = null; // { text, undo }: the last change
+let failed = false; // whether that couldn't be made
 let timer = 0;
 
 // ---- Drawing ---------------------------------------------------------------------------------------------------------
@@ -106,7 +108,9 @@ function draw({ theirs = false } = {}) {
   const sort = sortRows();
   const show = parts();
   const fold = !all && order.length > FEW + 5;
-  const line = (i, foot) => ({ key: `${foot ? 'foot' : 'row'} ${i}`, i, foot, number: i + 2 + (foot ? grid.rows.length : 0), cells: (foot ? grid.foot : grid.rows)[i] });
+  // (A new row counts already: what is typed in it is about the numbers the lines have then.)
+  const made = fresh ? freshPlace() : Infinity;
+  const line = (i, foot) => ({ key: `${foot ? 'foot' : 'row'} ${i}`, i, foot, number: i + 2 + (foot ? grid.rows.length : 0) + (fresh && (foot || i >= made) ? 1 : 0), cells: (foot ? grid.foot : grid.rows)[i] });
   shown = (fold ? order.slice(0, FEW) : order).map((i) => line(i, false));
   if (fresh) {
     fresh.at = Math.min(fresh.at, shown.length);
@@ -115,6 +119,8 @@ function draw({ theirs = false } = {}) {
   shown.push(...grid.foot.map((_, i) => line(i, true)));
   if (typing?.kind === 'cell') typing.r = shown.findIndex((l) => l.i === typing.i && l.foot === typing.row.foot);
   if (typing?.kind === 'fresh') typing.r = fresh.at;
+  // (Before a column's name turns into its formula: as wide as it was.)
+  if (field.calculates && !root.classList.contains('formula')) table.hold(true);
   table.draw({
     lines: shown,
     cols: grid.cols,
@@ -126,7 +132,7 @@ function draw({ theirs = false } = {}) {
     label: grid.cols.map((col) => col.name).filter(Boolean).join(', '),
   });
   root.classList.toggle('busy', !!typing);
-  if (field.calculates !== root.classList.contains('formula')) table.hold(field.calculates);
+  if (!field.calculates && root.classList.contains('formula')) table.hold(false);
   root.classList.toggle('formula', field.calculates);
   more.hidden = !fold;
   if (fold) label(more, tn(order.length, 'Show the row', 'Show all {n} rows'));
@@ -157,8 +163,11 @@ function drawNothing() {
     change((code) => sheets.addColumn(sheets.addColumn(code, 0, t('Item')), 1, t('Amount')));
     addRow();
   };
+  const had = root.contains(document.activeElement);
   const text = sheet.big ? t('This table is too big to draw here. Its code has all of it.') : t('There is nothing in this table yet.');
   place(root, [h('div', { class: 'nothing' }, h('p', {}, text), !sheet.big && editable() && button(t('Start a table'), { icon: 'add', class: 'tonal', onclick: start }))]);
+  // (Someone who took everything back can still bring it back again.)
+  if (had) root.querySelector('.nothing button')?.focus({ preventScroll: true });
   return undefined;
 }
 
@@ -234,7 +243,7 @@ function aboutSelected() {
 /** Say what was done, with a way back. */
 function tell(text) {
   clearTimeout(timer);
-  said = text ? { text, undo: true } : null;
+  said = text && !failed ? { text, undo: true } : null;
   if (said) timer = setTimeout(tell, SAY, '');
   draw();
 }
@@ -264,23 +273,44 @@ const changes = changesTo({
   saved(change, code, next) {
     keep();
     history.saved(change, code, next);
+    const now = change.cell && sheets.parse(next);
+    const at = now && cellNow(now, change.cell);
+    mine = at && { row: sheets.rowAt(now, at.i, change.cell.row.foot), col: change.cell.col, text: at.text, until: Date.now() + 2000 };
   },
   lost(change, { code }) {
     history.lost();
+    failed = true;
+    said = null;
     draw();
     // (What was typed goes back where it was, if that is still there.)
     if (change.back && !typing && editable() && change.back()) say(t('Couldn’t save that. What you typed is still here.'));
-    else if (change.way && code === 'gone') say(t('Someone else changed that meanwhile, so it stays as it is.'));
+    else if (change.way && code === 'gone') say(t('This was changed again since then, so it stays as it is.'));
     else if (change.typed) say(t('Couldn’t save “{text}”.', { text: change.typed.slice(0, 100) }));
     else say(code === 'gone' ? t('Someone else took that out of the table meanwhile.') : t('Couldn’t change the table. Try again.'));
     keep();
   },
 });
 
+let mine = null; // the cell that was just changed here, and what it says: { row, col, text, until }
+/** What such a cell says in a table, and the number of its row: { i, text }, or null when it is gone. */
+function cellNow(of, { row, col }) {
+  const [i, c] = [sheets.rowNow(of, row), sheets.colNow(of, col)];
+  return i < 0 || c < 0 ? null : { i, text: (row.foot ? of.foot : of.rows)[i].cells[c] || '' };
+}
+/** Two people who change one cell at the same moment get both together, letter by letter: 4 to 41 and to 77 makes 771. Say so. */
+function clashed() {
+  const now = mine && Date.now() < mine.until && !changes.waiting.length ? cellNow(base, mine) : null;
+  // (Formulas follow by themselves when rows come and go.)
+  if (!now || now.text === mine.text || (sheets.formulaOf(now.text) && sheets.formulaOf(mine.text))) return;
+  mine = null;
+  say(t('Someone else changed this cell at the same moment. It says “{text}” now.', { text: now.text.slice(0, 100) }));
+}
+
 /** Change the block's text: shown at once, made again on the newest text when that changed meanwhile. */
 function change(edit, more = {}) {
   clearTimeout(timer);
   said = null;
+  failed = false;
   changes.make({ edit, ...more });
   draw();
   keep();
@@ -315,6 +345,7 @@ function changeOf({ kind, row, col }) {
     // (When its row is gone, what was typed gets a new one.)
     edit: (code) => sheets.setCell(code, row, col, typed) ?? (sheets.colNow(sheets.parse(code), col) < 0 ? null : sheets.addRow(code, cells)),
     typed,
+    cell: { row, col },
     back: () => {
       const i = sheets.rowNow(base, row);
       const r = shown.findIndex((line) => line.i === i && line.foot === row.foot);
@@ -427,19 +458,21 @@ function go(way, was) {
   if (kind === 'name') return table.focus();
   const arrow = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[way];
   const on = (to) => (finger ? type(to, { finger }) : table.select(to));
-  if (arrow) return finger && lastRow(r) ? table.focus() : on({ r: r + arrow[0], c: c + arrow[1] });
+  if (arrow) adding = false;
+  const last = adding || lastRow(r);
+  if (arrow) return finger && last ? table.focus() : on({ r: r + arrow[0], c: c + arrow[1] });
   if (way === 'back') return on({ r, c: Math.max(0, c - 1) });
   if (way === 'tab' || finger) {
     begun ??= c;
     let next = c + 1;
     while (next < grid.cols.length && filled(shown[r] || { cells: [] }, next)) next++;
     if (next < grid.cols.length) return kind === 'fresh' && empty ? addRow(was.fresh, { c: next, from: begun, finger }) : on({ r, c: next });
-    if (!foot && lastRow(r) && !empty) return addRow(undefined, { c: begun, from: begun, finger });
-    return foot || lastRow(r) ? table.focus() : on({ r: r + 1, c: begun });
+    if (!foot && last && !empty) return addRow(undefined, { c: begun, from: begun, finger });
+    return foot || last ? table.focus() : on({ r: r + 1, c: begun });
   }
   // Enter: down, and back to where the line of cells began.
   if (kind === 'fresh' && empty) return table.select({ r: r - 1, c });
-  if (!lastRow(r)) return table.select({ r: r + 1, c: begun ?? c });
+  if (!last) return table.select({ r: r + 1, c: begun ?? c });
   return !foot && (kind === 'fresh' || begun != null) ? addRow(undefined, { c: begun ?? undefined, from: begun }) : table.focus();
 }
 
@@ -449,6 +482,7 @@ function addRow(where, { c = Math.max(0, grid.cols.findIndex((col) => !col.formu
   all = true;
   fresh = where || { at: Infinity, after: undefined };
   begun = from;
+  adding = fresh.after === undefined;
   draw();
   type({ r: fresh.at, c }, { finger });
 }
@@ -473,40 +507,65 @@ function fits(edit) {
 }
 /** Put texts in these lines, from a column on. New rows come after the last one. bottom: the last line that is selected; from:
  *  where they were copied, { rows: [the numbers of the lines], left }; same: it is the same cell each time. Gives whether it did. */
-function fill(lines, left, texts, { bottom = -1, from, same } = {}) {
+function fill(lines, left, texts, { bottom = -1, from, same, under = 0 } = {}) {
   const clears = texts.every((cells) => cells.every((text) => !text));
   const inFoot = shown[lines[0]]?.foot;
   // (Rows for the table don't go on under the line, over the totals.)
   const rows = lines.map((r) => {
     const line = shown[r];
-    return line && !line.fresh && (clears || r <= bottom || !line.foot === !inFoot) ? sheets.rowAt(base, line.i, line.foot) : undefined;
+    return line && !line.fresh && (clears || r <= bottom || !line.foot === !inFoot || (under && line.foot)) ? sheets.rowAt(base, line.i, line.foot) : undefined;
   });
   // What a column works out stays that way, unless only its own cells are filled.
   const kept = (row) => (text, k) => (text && texts[0].length > 1 && !row?.foot && grid.cols[left + k]?.formula ? undefined : text);
   // What a copied formula says about other cells moves on with it.
   const numberOf = (k) => (rows[k] ? shown[lines[k]].number : base.rows.length + 2 + rows.slice(0, k).filter((row) => !row).length);
-  const moved = from ? texts.map((cells, k) => cells.map((text, c) => sheets.movedBy(base, text, [numberOf(k) - from.rows[k], left + (same ? c : 0) - from.left]))) : texts;
+  const extra = rows.filter((row, k) => !row && texts[k].some(Boolean)).length;
+  const moved = from ? texts.map((cells, k) => cells.map((text, c) => sheets.movedBy(base, text, from.rows && [from.rows[k], from.left + (same ? 0 : c)], [numberOf(k) + (rows[k]?.foot ? extra : 0), left + c], extra))) : texts;
   const col = sheets.colAt(base, left);
   const edit = (code) => sheets.fill(code, rows, col, moved.map((cells, k) => cells.map(kept(rows[k]))), columnName);
   if (!clears && !fits(edit)) return false;
-  if (texts.length > 1 && !clears && !all) {
+  if (extra && !all) {
     all = true;
     draw();
   }
+  // (New rows show where they were put, also when the table is sorted.)
+  for (let k = 0; k < extra; k++) order.push(order.length);
   change(edit);
   return true;
 }
-/** The same from a column's name on: the first texts are names, the others go in the rows under them. */
-function fillNames(left, [names, ...texts]) {
+/** The same in new rows, where = { at, after } as in addRow(). */
+function fillNew({ at, after }, left, texts, from) {
   const col = sheets.colAt(base, left);
+  const i = after === null ? 0 : after ? sheets.rowNow(base, after) + 1 || base.rows.length : base.rows.length;
+  const works = (cells, c) => cells.length > 1 && !!grid.cols[left + c]?.formula;
+  const extra = texts.filter((cells) => cells.some((text, c) => text && !works(cells, c))).length;
+  const kept = texts.map((cells, k) => cells.map((text, c) => (works(cells, c) ? '' : from ? sheets.movedBy(base, text, from.rows && [from.rows[k], from.left + c], [i + 2 + k, left + c], extra, i) : text)));
+  const edit = (code) => sheets.fill(code, [], col, kept, columnName, after);
+  if (!fits(edit)) return false;
+  const r = Math.min(at, order.length);
+  kept.filter((cells) => cells.some(Boolean)).forEach((_, k) => makeRoom(r + k, i + k));
+  all = true;
+  change(edit);
+  return r;
+}
+/** The same from a column's name on: the first texts are names, the others go in the rows under them. */
+function fillNames(left, [names, ...texts], under = [], own = false) {
+  if (!all) {
+    all = true;
+    draw();
+  }
+  const col = sheets.colAt(base, left);
+  // (A column that works something out and is called the same goes on doing that.)
+  const stays = names.map((name, k) => !!grid.cols[left + k]?.formula && nameKey(sheets.nameIn(name)) === nameKey(grid.cols[left + k].name) && [undefined, '', grid.cols[left + k].formula].includes(sheets.formulaIn(name)));
+  names = names.map((name, k) => (stays[k] ? '' : name));
+  texts = texts.map((cells) => cells.map((text, k) => (stays[k] ? (own ? undefined : '') : text)));
   const rows = texts.map((_, k) => (shown[k] && !shown[k].fresh && !shown[k].foot ? sheets.rowAt(base, shown[k].i) : undefined));
+  under.forEach((cells, k) => (texts.push(cells), rows.push(sheets.rowAt(base, k, true))));
   const edit = (code) => {
     const next = texts.length ? sheets.fill(code, rows, col, texts, columnName) : code;
     return next && sheets.fillNames(next, col, names, columnName);
   };
-  if (!fits(edit)) return;
-  all = true;
-  change(edit);
+  if (fits(edit)) change(edit);
 }
 /** Someone who can't change the text sorts only what they see: up, down, and back to the order of the text. */
 function sort(c) {
@@ -614,6 +673,8 @@ const table = gridView({
   point,
   fill,
   fillNames,
+  fillNew,
+  sheet: () => base,
   openColumn,
   sort,
   openRow,
@@ -629,7 +690,7 @@ const table = gridView({
   undo: history.undo,
   redo: history.redo,
   selected() {
-    if (!going) begun = null;
+    if (!going) [begun, adding] = [null, false];
     drawStatus();
   },
 });
@@ -662,23 +723,23 @@ const field = fieldView(
     done({ save, go: way }) {
       const was = { ...typing, fresh, empty: !field.value, foot: !!shown[typing.r]?.foot };
       going = true;
-      if (!save) begun = null;
+      if (!save) [begun, adding] = [null, false];
       finish(save);
       if (way) go(way, was);
       // (Out of a new row there is only the one before it to go to.)
-      else if (!save) table.select({ r: was.kind === 'fresh' ? was.r - 1 : was.r, c: was.c });
+      else if (!save || (was.kind === 'fresh' && was.empty)) table.select({ r: was.kind === 'fresh' ? was.r - 1 : was.r, c: was.c }, { quiet: save });
       going = false;
     },
     /** Several cells were pasted into one. */
-    pasted(text) {
-      const { r, c, kind, col } = typing;
+    pasted(text, html) {
+      const { r, c, kind } = typing;
+      const where = fresh;
       finish(false);
       if (kind === 'fresh') {
-        const edit = (code) => sheets.fill(code, [], col, sheets.pasted(text) || [[text.replace(/\s+/g, ' ').trim()]], columnName);
-        if (fits(edit)) change(edit);
+        table.paste(text, html, { ...where, c });
       } else {
         table.select({ r, c });
-        table.paste(text);
+        table.paste(text, html);
       }
     },
   },
@@ -686,6 +747,13 @@ const field = fieldView(
 );
 const chart = chartView({ set: setting });
 
+root.addEventListener('keydown', (e) => {
+  const key = e.key.toLowerCase();
+  if (grid || !editable() || !(e.ctrlKey || e.metaKey) || !(key === 'y' || (key === 'z' && e.shiftKey))) return;
+  e.preventDefault();
+  history.redo();
+  if (grid) table.focus();
+});
 // Once nobody works in the table any more, the rows go where they belong.
 root.addEventListener('focusout', () =>
   setTimeout(() => {
@@ -697,6 +765,7 @@ connect().then(async ({ language }) => {
   onContext(() => {
     changes.heard();
     draw({ theirs: true });
+    clashed();
     keep();
   });
   await spoken;

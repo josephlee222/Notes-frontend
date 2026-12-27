@@ -143,11 +143,24 @@
   overflow-wrap: anywhere;
 }
 /* (Beside the line while it is typed in, so that what is under it stays where it is.) */
+/* (It takes only the room that the words leave: they never wrap because of it. Once the line is left, all of it shows.) */
+.typing:has(.trouble:not([hidden])) {
+  flex-wrap: nowrap;
+}
+.typing:has(.trouble:not([hidden])) .text {
+  flex: 0 0 auto;
+  max-width: calc(100% - 1.6rem - 8px);
+}
 .typing .trouble {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   order: 1;
+  min-width: 0;
   padding: 4px 0 4px 8px;
   line-height: 1.25rem;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .typing .mark {
   order: 2;

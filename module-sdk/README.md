@@ -384,7 +384,7 @@ remember each `webhook-id` for a day.
 ## Packing
 
 ```sh
-node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.2.zip
+node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-2.0.3.zip
 ```
 
 The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would
@@ -493,14 +493,14 @@ chart: columns                               settings: chart, x, y, sort and sho
 ```
 
 Formulas use the names of the columns (`Price * Qty`, `[2024]` for a name that isn't a word) or the cells (`B2`,
-`B2:B4`), `+ - * / ^ &`, comparisons, percentages (`Price + 9%` is 9% more), dates, and these functions: `sum`, `average`,
-`median`, `min`, `max`, `count`, `product`, `stdev`, `countif`, `sumif`, `averageif`, `round`, `floor`, `ceil`, `abs`,
-`sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. The words for totals work in Japanese and Chinese as well
-(`=合計`).
+`B2:B4`), `+ - * / ^ &`, comparisons, percentages (`Price + 9%` is 9% more), dates, and these functions: `sum`,
+`average`, `median`, `min`, `max`, `count`, `product`, `stdev`, `countif`, `sumif`, `averageif`, `round`, `roundup`,
+`rounddown`, `floor`, `ceil`, `abs`, `sqrt`, `mod`, `percent`, `if`, `and`, `or`, `not` and `today`. The words for
+totals work in Japanese and Chinese as well (`=合計`).
 
-Amounts keep their unit: `$4.50 * 2` is `$9.00`. Of the same kind of measure, one is turned into the other (`45 min + 1 h` is
-1.75 h, `500 g + 1 kg` is 1.5 kg); what doesn't go together, like $ and €, is a mistake and says so. A cell that looks like a number
-but isn't read as one has a dotted line under it, because totals leave it out.
+Amounts keep their unit: `$4.50 * 2` is `$9.00`. Of the same kind of measure, one is turned into the other (cells with
+45 min and 1 h add up to 1.75 h, 500 g and 1 kg to 1.5 kg); what doesn't go together, like $ and €, is a mistake and
+says so. A cell that looks like a number but isn't read as one has a dotted line under it, because totals leave it out.
 
 ` ```chart ` is the same text and the same page, with the chart in front. A chart has six kinds (columns, bars, line,
 area, pie, dots, and the first two and area also stacked); `x` is the column with the labels and `y` the columns to draw.
@@ -529,7 +529,7 @@ their tests beside them:
 | --- | --- |
 | `formula.js` | Reads a formula and works it out. A new function goes in `FUNCTIONS`, with a line in the panel's list (`guide()` in `mdtables.js`) |
 | `numbers.js` | Numbers with their unit: reading them the way people write them, writing them in the person's language, calculating |
-| `units.js` | Which units are money, percentages or measures, and what turns one measure into another. A new measure goes in `MEASURES` |
+| `units.js` | Which units are money, percentages or measures, and what turns one measure into another. A new measure goes in `KINDS` |
 | `marks.js` | The bold, code and links that a cell may have |
 | `sheet.js` | Reads the table's text, works out all of it, and makes each change: a cell, a row, a column, sorting, a total |
 | `sums.js` | The same for the lines of a calculation |

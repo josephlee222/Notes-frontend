@@ -220,13 +220,13 @@ function along({ x, points, type }, [low, high], at, width) {
       return { x: at(n), lines: [dayText(n, step === 'month' ? { month: 'short' } : DAY), ...year] };
     });
   const counted = (values) => {
-    const texts = x.years ? values.map(String) : axisTexts(values.length > 1 ? values : [0, ...values], x.unit).slice(-values.length);
+    const texts = x.years ? values.map((n) => `${n}${x.unit.after}`) : axisTexts(values.length > 1 ? values : [0, ...values], x.unit).slice(-values.length);
     return values.map((n, i) => ({ x: at(n), lines: [texts[i]] }));
   };
   // Right at the points, when they are few enough.
   if ((type !== 'dots' && points.length <= 40) || low === high) {
     const values = [...new Set(points.map((point) => point.at))];
-    const all = day ? dated(values, 'day') : values.map((n) => ({ x: at(n), lines: [x.years ? String(n) : words(points.find((point) => point.at === n).label)] }));
+    const all = day ? dated(values, 'day') : values.map((n) => ({ x: at(n), lines: [x.years ? `${n}${x.unit.after}` : words(points.find((point) => point.at === n).label)] }));
     if (beside(all, 0, width).length === all.length) return all.length > 1 ? beside(all, 0, width) : all;
   }
   const whole = points.every((point) => Number.isInteger(point.at));

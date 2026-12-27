@@ -7,7 +7,7 @@
 import { isTotal, letterOf, nameKey, outcomes } from './formula.js';
 import { number, round, tidy, writeNumber } from './numbers.js';
 import { listOf } from './sheet.js';
-import { isPlain, NONE, PERCENT, sameUnit } from './units.js';
+import { isMoney, isPlain, NONE, PERCENT, sameUnit } from './units.js';
 
 export const TYPES = ['columns', 'bars', 'line', 'area', 'pie', 'dots'];
 const STACKS = ['columns', 'bars', 'area'];
@@ -73,9 +73,9 @@ function kindOf(grid, col) {
   return all.length > 1 && all.filter((v) => sameUnit(v.unit, unit)).length * 2 <= all.length ? 'text' : 'number';
 }
 /** The numbers of a column that only counts on, without a unit and each a different one, or null. */
-function counting(grid, col) {
-  const all = grid.rows.map((row) => row[col].v).filter((v) => v != null && v !== '');
-  if (!all.length || !all.every((v) => isNumber(v) && isPlain(v.unit) && Number.isInteger(v.n))) return null;
+function counting(grid, col, units = false) {
+  const all = grid.rows.filter((row) => !isTotal(row[col].text)).map((row) => row[col].v).filter((v) => v != null && v !== '');
+  if (!all.length || !all.every((v) => isNumber(v) && (isPlain(v.unit) || (units && !isMoney(v.unit) && sameUnit(v.unit, all[0].unit))) && Number.isInteger(v.n))) return null;
   const list = all.map((v) => v.n).sort((a, b) => a - b);
   return list.some((n, i) => i && n === list[i - 1]) ? null : list;
 }
@@ -85,6 +85,8 @@ const isSteps = (list) => !!list && list.length > 1 && list.every((n, i) => i < 
 // Units of the calendar and the clock.
 const WHEN = /^\s?(?:[年月日週周時时點点号號代]|年度|年代|月份|[ap]m|a\.m|p\.m)$/i;
 const isWhen = ({ after }) => WHEN.test(after);
+// (A column that says when something is due. 78点 is a score as well, and 勤務日数 counts days.)
+const isMoment = ({ name, unit }) => isWhen(unit) && !/[点點]/.test(unit.after) && !/[数數]/.test(name);
 const YEAR = /\b(?:years?|yr|born|released?|founded|built|since|jahr|année|año)\b|年/i;
 const areYears = (grid, col) => grid.rows.every((row) => row[col].v == null || (isNumber(row[col].v) && row[col].v.n >= 1800 && row[col].v.n <= 2200));
 /** Whether each number of a column is another one. */
@@ -104,7 +106,7 @@ function usualX(grid, kinds, type, numbers, taken) {
   // Years at the very left are labels, too, also when there are words further on ("Year | Sales | Remarks").
   if (years(0)) return 0;
   // The first column says when or which row it is, and counts something else than what comes after it: "1月 | ¥42,300", "8am | 17 °C".
-  const names = numbers.length > 1 && free.includes(0) && !isPlain(grid.cols[0].unit) && isApart(grid, 0) && numbers.some((i) => !sameUnit(grid.cols[i].unit, grid.cols[0].unit));
+  const names = numbers.length > 1 && free.includes(0) && !isPlain(grid.cols[0].unit) && (isApart(grid, 0) || isWhen(grid.cols[0].unit)) && numbers.some((i) => !sameUnit(grid.cols[i].unit, grid.cols[0].unit));
   if (names && isWhen(grid.cols[0].unit)) return 0;
   const words = kinds.findIndex((kind, i) => kind !== 'number' && grid.rows.some((row) => row[i].text));
   if (words >= 0) return words;
@@ -116,7 +118,7 @@ function usualX(grid, kinds, type, numbers, taken) {
 function usualY(grid, x, numbers) {
   const all = numbers.filter((i) => i !== x);
   // (Row numbers at the left and years say which row it is; drawn beside the others they would only hide them.)
-  const some = all.filter((i) => !(YEAR.test(grid.cols[i].name) && isYears(counting(grid, i))) && !(i === 0 && counting(grid, i)?.[0] === 1 && isSteps(counting(grid, i))));
+  const some = all.filter((i) => !(YEAR.test(grid.cols[i].name) && isYears(counting(grid, i))) && !isMoment(grid.cols[i]) && !(i === 0 && counting(grid, i, true)?.[0] === 1 && isSteps(counting(grid, i, true))));
   const list = some.length ? some : all;
   return list.length ? list.filter((i) => sameUnit(grid.cols[i].unit, grid.cols[list[0]].unit)) : numbers;
 }
@@ -182,7 +184,7 @@ export function chartOf(grid, { order, type: usual } = {}) {
       own: x >= 0 && !!grid.cols[x].name,
       unit: x < 0 ? NONE : grid.cols[x].unit,
       kind,
-      years: kind === 'number' && isYears(counting(grid, x)),
+      years: kind === 'number' && (isYears(counting(grid, x)) || (isWhen(grid.cols[x].unit) && areYears(grid, x))),
     },
     usual: { x: plainX, y: plainY },
     scaled,
@@ -220,12 +222,22 @@ function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) 
   const adds = type !== 'dots' && x >= 0 && !series.some(({ unit }) => unit === PERCENT || LEVEL.test(unit.after));
   const byLabel = new Map();
   let list = [];
+  const round = x >= 0 && kind === 'number' && isWhen(grid.cols[x].unit) && !areYears(grid, x) && !kinds.some((of, i) => of === 'text' && grid.rows.some((row) => row[i].text));
   let odd = 0; // cells with another unit than their column
   let lost = 0; // rows with numbers, but nothing to say where they go
   let added = false;
   let totals = 0; // rows that add up the others
   const sums = new Map(); // a cell -> what is above it
-  for (const { col } of series) grid.rows.reduce((sum, row) => (sums.set(row[col], sum), sum + (isNumber(row[col].v) ? row[col].v.n : 0)), 0);
+  for (const { col } of series) {
+    let [all, since] = [0, 0]; // of the rows that are no totals themselves; since the last total
+    for (const row of grid.rows) {
+      const cell = row[col];
+      sums.set(cell, [all, since]);
+      if (!isNumber(cell.v)) continue;
+      if (row.some(({ text }) => isTotal(text)) && isSum(cell, [all, since])) since = 0;
+      else [all, since] = [all + cell.v.n, since + cell.v.n];
+    }
+  }
 
   for (const r of order || grid.rows.keys()) {
     const row = grid.rows[r];
@@ -240,19 +252,20 @@ function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) 
     const some = cells.some(Boolean);
     const label = x < 0 ? '' : row[x];
     const at = x < 0 ? (type === 'dots' ? list.length + 1 : null) : isDay(label.v) || isNumber(label.v) ? label.v.n : null;
-    if (scaled && x >= 0 && (kind === 'date' ? !isDay(label.v) : !isNumber(label.v))) {
-      if (some) lost++;
+    // A total among the rows is no part of them.
+    if (some && label && isTotal(label.text) && cells.some((cell) => cell && isSum(cell, sums.get(cell)))) {
+      totals++;
       continue;
     }
-    // A total among the rows is no part of them.
-    if (some && label && isTotal(label.text) && cells.every((cell) => !cell || isSum(cell, sums.get(cell)))) {
-      totals++;
+    if (scaled && x >= 0 && (kind === 'date' ? !isDay(label.v) : !isNumber(label.v))) {
+      if (some) lost++;
       continue;
     }
     // (Empty rows, which people leave at the end.)
     if (!some && !label.text) continue;
     const key = adds && label.text ? (scaled ? at : nameKey(label.text)) : null;
-    const known = key == null ? null : byLabel.get(key);
+    // (A second December, after other months, is another one.)
+    const known = key == null || (round && byLabel.get(key) !== list.at(-1)) ? null : byLabel.get(key);
     if (known) {
       cells.forEach((cell, i) => cell && known.cells[i].push(cell));
       added ||= some;
@@ -273,7 +286,7 @@ function pointsOf(grid, { kinds, order, type, x, kind, scaled, series, notes }) 
 }
 /** Whether a cell only says what the ones above it come to: =sum, or the same number. */
 function isSum({ own, v }, above) {
-  return outcomes.has(nameKey((own || '').replace(/^[=＝]|\s*\(\s*\)$/g, ''))) || Math.abs(v.n - above) <= 1e-9 * Math.abs(v.n);
+  return outcomes.has(nameKey((own || '').replace(/^[=＝]|\s*\(\s*\)$/g, ''))) || above.some((sum) => Math.abs(v.n - sum) <= 1e-9 * Math.abs(v.n));
 }
 /** Cells as one value: their sum. */
 function valueOf(cells) {
@@ -335,12 +348,13 @@ export function plotsOf(series, stacked = false) {
   const plots = [];
   for (const one of series) {
     const top = one.values.reduce((most, v) => (v ? Math.max(most, Math.abs(v.n)) : most), 0);
-    const fits = (plot) => stacked || !isPlain(one.unit) || !top || !plot.top || Math.max(top, plot.top) < Math.min(top, plot.top) * 30;
+    const fits = (plot) => stacked || !isPlain(one.unit) || !top || !plot.top || Math.max(top, plot.top) < Math.min(top, plot.least) * 30;
     const plot = plots.find((other) => sameUnit(other.unit, one.unit) && fits(other));
     if (plot) {
       plot.series.push(one);
       plot.top = Math.max(plot.top, top);
-    } else plots.push({ unit: one.unit, top, series: [one] });
+      plot.least = Math.min(plot.least, top || Infinity);
+    } else plots.push({ unit: one.unit, top, least: top || Infinity, series: [one] });
   }
   return plots;
 }

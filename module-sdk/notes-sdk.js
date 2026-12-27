@@ -286,7 +286,7 @@ export const ui = {
   /** A short message at the bottom of the app. */
   toast: (message) => request('ui.toast', { message }),
   /** Scroll the app so that this element of your page can be seen, or the part between two heights ({ top, bottom }, in
-   *  pixels from the top of the frame). In a frame that is as tall as its page (a code block, a menu action) Safari can't do that
+   *  pixels from the top of the frame). In a frame that is as tall as its page (a code block) Safari can't do that
    *  with scrollIntoView(). Only right after a click or a key press. An older app does nothing. */
   reveal: (what) => {
     const { top, bottom } = what.getBoundingClientRect?.() || what;

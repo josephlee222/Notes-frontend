@@ -86,9 +86,21 @@ describe('which columns', () => {
     expect(labels(chart(winter, 'chart: line'))).toEqual(['11月', '12月', '1月']);
     expect(chart(winter, 'chart: line').scaled).toBe(false);
     expect(labels(chart(['年 | 支出', '2023年 | ¥300', '2020年 | ¥500', '2022年 | ¥400'], 'chart: line'))).toEqual(['2020年', '2022年', '2023年']);
+    expect(chart(['年 | 支出', '2023年 | ¥300', '2020年 | ¥500'], 'chart: line').x.years).toBe(true);
+  });
+
+  it('keeps a second December apart, but adds up the shops of a month', () => {
+    expect(labels(chart(['月 | 体重', '12月 | 72.4 kg', '1月 | 72.9 kg', '2月 | 72.1 kg', '12月 | 71.0 kg'], 'chart: line'))).toEqual(['12月', '1月', '2月', '12月']);
+    const shops = chart(['店舗 | 月 | 売上', '渋谷店 | 1月 | 100円', '渋谷店 | 2月 | 200円', '新宿店 | 1月 | 300円', '新宿店 | 2月 | 400円'], 'x: 月');
+    expect([labels(shops), values(shops)]).toEqual([['1月', '2月'], [[400, 600]]]);
   });
 
   it('draws no row numbers and years beside the values', () => {
+    expect(names(chart(['項目 | 引き落とし日 | 金額', '家賃 | 25日 | 82,000円', '電気 | 10日 | 6,400円']))).toEqual(['金額']);
+    expect(names(chart(['順位 | チーム | 勝点', '1位 | 川崎 | 68', '2位 | 横浜 | 64', '3位 | 広島 | 59']))).toEqual(['勝点']);
+    // (78点 is a score, and 勤務日数 counts days.)
+    expect(names(chart(['名前 | 点数 | 順位', '田中 | 78点 | 2位', '佐藤 | 92点 | 1位']))).toEqual(['点数']);
+    expect(names(chart(['名前 | 勤務日数 | 残業', '田中 | 20日 | 12時間', '佐藤 | 18日 | 5時間']))).toEqual(['勤務日数']);
     expect(names(chart(['Film | Year | Rating', 'Heat | 1995 | 8.3', 'Up | 2009 | 8.2']))).toEqual(['Rating']);
     expect(names(chart(['# | Team | Points', '1 | Reds | 40', '2 | Blues | 38', '3 | Greens | 31']))).toEqual(['Points']);
     // But numbers that only look like years, and the only ones there are.
@@ -130,6 +142,16 @@ describe('the points', () => {
     const made = chart(['Month | Rent', 'Jan | 5', 'Feb | ', 'Mar | =1/0', ' | ', '---', 'Total | =sum']);
     expect(labels(made)).toEqual(['Jan', 'Feb', 'Mar']);
     expect(values(made)).toEqual([[5, null, null]]);
+  });
+
+  it('leaves out subtotals and what they make together', () => {
+    const drawn = (...rows) => labels(chart(['Item | Cost', ...rows], 'chart: pie'));
+    expect(drawn('Design | $1,200', 'Hosting | $240', 'Subtotal | $1,440', 'Tax 10% | $144', 'Total | $1,584')).toEqual(['Design', 'Hosting', 'Tax 10%']);
+    expect(drawn('a | 1', 'b | 2', 'Subtotal | 3', 'c | 4', 'd | 5', 'Subtotal | 9', 'Total | 12')).toEqual(['a', 'b', 'c', 'd']);
+    expect(labels(chart(['Shop | Units | Rating', 'A | 100 | 4.1', 'B | 95 | 4.4', 'Total | 195 | 4.2']))).toEqual(['A', 'B']);
+    expect(chart(['Day | Km', '2026-01-01 | 5', '2026-01-02 | 7', 'Total | 12'], 'chart: line').notes.map(({ code }) => code)).toEqual(['total']);
+    // (A name with total in it that adds up nothing.)
+    expect(labels(chart(['Fund | Fees', 'Equity | 5', 'Total market | 10']))).toEqual(['Equity', 'Total market']);
   });
 
   it('leaves out a total among the rows, and says so', () => {

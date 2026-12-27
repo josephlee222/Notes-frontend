@@ -72,11 +72,11 @@ function aloneIn({ text, from }) {
   return outcomes.has(word) ? { alone: word, formula: text, tree: { type: 'call', name: outcomes.get(word), args: [] }, spans: [{ type: 'function', start: from, end: from + text.length }] } : null;
 }
 /** What comes after =: a sum, or what is wrong with it. */
-function sumIn(part, names) {
+function sumIn(part, names, math) {
   const { text, from } = part;
   const alone = aloneIn(part);
   if (alone) return alone;
-  const value = readNumber(text);
+  const value = !(math && /^[(（]/.test(text)) && readNumber(text); // (x = (5) is 5; only an amount after a colon is below zero in brackets)
   if (value) return { formula: text, tree: { type: 'value', value }, spans: [{ type: 'number', start: from, end: from + text.length }] };
   let spans = [];
   try {
@@ -90,12 +90,12 @@ function sumIn(part, names) {
 /** The same for a text that may be just words: null then. named: it comes after a name. */
 function sumOrWords(part, names, named) {
   const { text, from } = part;
-  if (!text || OWN_DAY.test(text) || (named && isLabel(halfWidth(text))) || /(?:^|[^\d.,:/-])0\d/.test(text)) return null;
+  if (!text || OWN_DAY.test(text) || (named && isLabel(halfWidth(text)) && !readNumber(text)) || /(?:^|[^\d.,:/-])(?<!\d[ \u00a0\u202f'’])0\d/.test(text)) return null;
   const value = readNumber(text);
   if (value) {
     const unit = value.unit.after.trim();
     const known = !/\p{L}/u.test(unit) || isMoney(value.unit) || isMeasure(unit) || isSpan(unit) || MEASURES.has(unit.toLowerCase()) || /^[A-Z]{3}$/.test(unit);
-    return (known || named) && !CLOCK.test(unit) ? sumIn(part, names) : null;
+    return (known || named) && !CLOCK.test(unit) ? sumIn(part, names, !named) : null;
   }
   let list;
   try {
@@ -159,7 +159,7 @@ function readLine(raw, names) {
       if (own) return { ...NOTE, ...own, kind: 'sum', spans: [...own.spans, { type: 'sign', start: at, end: at + 1 }] };
       return line(at, { error: unfinished(), spans: [] });
     }
-    return complete ? { ...NOTE, ...sumIn(whole, names), kind: 'sum' } : line(at, sumIn(right, names));
+    return complete ? { ...NOTE, ...sumIn(whole, names), kind: 'sum' } : line(at, sumIn(right, names, true));
   }
   for (const colon of colonsIn(raw)) {
     const left = trimmed(raw, 0, colon);
@@ -301,13 +301,19 @@ export function readLines(code, { yes = 'Yes', no = 'No' } = {}) {
     }
     return own ? own.value : previous;
   };
+  // (What a line above can't say, nothing made of them all can.)
+  const whole = () => {
+    if (!part.broken) return;
+    blamed = part.broken.because || part.broken.name;
+    throw part.broken.error;
+  };
   const at = {
     write,
     name: valueOf,
     column: (name) => [valueOf(name)],
-    above: () => (asking === 'count' ? part.all : mostlyOf(part)),
+    above: () => whole() || (asking === 'count' ? part.all : mostlyOf(part)),
     once: (node, make) => {
-      if (node.name === 'sum' && !node.args.length) return shown || (part.all.length ? totalOf(part) : last || totalOf(part));
+      if (node.name === 'sum' && !node.args.length) return shown || whole() || (part.all.length ? totalOf(part) : last || totalOf(part));
       asking = node.name;
       return make();
     },
@@ -326,10 +332,7 @@ export function readLines(code, { yes = 'Yes', no = 'No' } = {}) {
     if (tree) {
       blamed = '';
       try {
-        if (out.alone && part.broken) {
-          blamed = part.broken.because || part.broken.name;
-          throw part.broken.error;
-        }
+        if (out.alone) whole();
         out.value = (out.alone && tree.name === 'sum' ? totalOf(part) : work(tree, at)) ?? null;
         out.text = write(out.value);
       } catch (error) {

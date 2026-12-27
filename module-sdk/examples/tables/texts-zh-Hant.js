@@ -28,7 +28,8 @@ export default {
   'Someone else took that out of the table meanwhile.': '其他人剛剛把這部分從表格中刪除了。',
   'Couldn’t change the table. Try again.': '無法變更表格。請再試一次。',
   'This is too much for one table.': '內容太多，一個表格放不下。',
-  'Someone else changed that meanwhile, so it stays as it is.': '別人在此期間改了這裡，所以保持原樣。',
+  'This was changed again since then, so it stays as it is.': '之後又有變更，因此維持原樣。',
+  'Someone else changed this cell at the same moment. It says “{text}” now.': '別人同時改了這個儲存格。現在是「{text}」。',
   '{column}, new row': '{column}，新的一列',
   '{column}, row {n}': '{column}，第 {n} 列',
   'The whole column works this out: = {formula}': '整欄都用這個公式計算：= {formula}',
@@ -40,7 +41,7 @@ export default {
   'Row deleted': '已刪除列',
   'Show all {n} rows': '顯示全部 {n} 列',
   '{n} cells': '{n} 個儲存格',
-  'Not counted: this isn’t read as a number': '沒有計入：這不是能讀懂的數字寫法',
+  'Not counted: this isn’t read as a number': '未計入：無法辨識為數字',
   Name: '名稱',
   Sort: '排序',
 
@@ -136,7 +137,7 @@ export default {
   '{n} rows have no number in “{labels}”, so they aren’t drawn.': '有 {n} 列在「{labels}」中沒有數字，因此沒有畫出。',
   '{n} numbers have another unit than the rest of their column, so they aren’t drawn.': '有 {n} 個數字的單位與同欄其他數字不同，因此沒有畫出。',
   '{n} numbers are below zero, which a pie can’t show.': '有 {n} 個數字小於零，圓形圖無法顯示。',
-  '{n} rows with totals aren’t drawn.': '{n} 個合計列沒有畫出來。',
+  '{n} rows with totals aren’t drawn.': '有 {n} 個總計列沒有畫出。',
 
   // The calculation
   'Write a sum, like 3 * 4.50 or Rent = 1200': '寫一個算式，例如 3 * 4.50 或 房租 = 1200',
@@ -209,6 +210,8 @@ export default {
   'Rounded to 2 decimals. Without the 2: to a whole number': '四捨五入到 2 位小數。不寫 2 則取整數',
   'Rounded down': '無條件捨去',
   'Rounded up': '無條件進位',
+  'Rounded up to 1 decimal': '無條件進位到 1 位小數',
+  'Rounded down to 1 decimal': '無條件捨去到 1 位小數',
   'The quantity times itself (to the power of 2)': '數量的平方（2 次方）',
   'Without the minus sign': '去掉負號（絕對值）',
   'The square root': '平方根',

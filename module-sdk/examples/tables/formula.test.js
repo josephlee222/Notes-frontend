@@ -146,6 +146,15 @@ describe('rewriting', () => {
     expect(now('=B2 * $C$2 + sum(B$2:B3) + Price & A:$B', { by: [2, 1] })).toBe('=C4 * $C$2 + sum(C$2:C5) + Price & B:$B');
     expect(now('=B2 + B3', { by: [-2, 0] })).toBe('=#REF! + B1');
   });
+  it('know A:C from a column called A', () => {
+    const own = (...keys) => ({ names: keys.map((key, i) => ({ key, i })) });
+    expect([rewrite('=sum(A:C) + A', { col: (i) => i + 1 }, own('a', 'b', 'c')), rewrite('=sum(A:C)', { name: () => 'x' }, own('a:c'))]).toEqual(['=sum(B:D) + A', '=sum([x])']);
+  });
+  it('keeps the $ of whole columns, and what is about them', () => {
+    const col = (i) => (i === 1 ? null : i > 1 ? i - 1 : i);
+    expect(now('=sum($B:$D) + sum(A:B) + sum(B:B)', { col })).toBe('=sum($B:$C) + sum(A:A) + sum(#REF!)');
+    expect(now('=sum($B:C)', { row: (n) => n + 1 })).toBe('=sum($B:C)');
+  });
   it('gives a range its ends when told', () => {
     expect(now('=sum(B2:B4) + B4', { row: (n) => n, rows: (a, b) => [a, b + 1] })).toBe('=sum(B2:B5) + B4');
   });

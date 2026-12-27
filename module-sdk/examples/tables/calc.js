@@ -570,7 +570,17 @@ root.addEventListener('click', (e) => {
 document.addEventListener('copy', (e) => {
   const picked = getSelection();
   if (e.target === typing?.area || picked.isCollapsed) return;
-  const some = rows.filter((row) => picked.containsNode(row.text, true));
+  // (A whole line that is selected ends at the start of the next one, which has no part in it.)
+  const range = picked.getRangeAt(0);
+  const some = rows.filter(({ text }) => {
+    if (picked.containsNode(text)) return true;
+    if (!picked.containsNode(text, true)) return false;
+    const part = document.createRange();
+    part.selectNodeContents(text);
+    if (part.compareBoundaryPoints(Range.START_TO_START, range) < 0) part.setStart(range.startContainer, range.startOffset);
+    if (part.compareBoundaryPoints(Range.END_TO_END, range) > 0) part.setEnd(range.endContainer, range.endOffset);
+    return part.toString() !== '';
+  });
   if (some.length < 2) return;
   e.clipboardData.setData('text/plain', some.map((row) => row.raw).join('\n'));
   e.preventDefault();

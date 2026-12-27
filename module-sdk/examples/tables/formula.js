@@ -1,7 +1,7 @@
 // Formulas, for the tables and the calculations: "Price * Qty", "sum(Price) / count(Price)", "B2 + C2", "if(Stock < 5, "low", "")".
 // read() makes a tree of one and work() works it out, asking `at` (sheet.js, sums.js) for what names and cells say.
 // Nothing is ever run as code.
-import { add, grown, halfWidth, leastOf, money, number, numberAt, over, readNumber, round, tidy, times, today } from './numbers.js';
+import { add, grown, halfWidth, joinedAt, leastOf, money, number, numberAt, over, readNumber, round, tidy, times, today } from './numbers.js';
 import { alike, clashOf, CODES, largeAt, NONE, PERCENT, shared, SIGNS, sizes, unitOf } from './units.js';
 
 /** What is wrong with a formula. code: syntax, name, function, gone, self, zero, number, arguments, deep, above, units; about: the words it is about. */
@@ -37,10 +37,10 @@ export const cellName = (row, col) => `${letterOf(col)}${row}`;
 const CELL = /^\$?([a-z]{1,2})\$?([1-9]\d{0,4})(?![\p{L}\p{N}_(])/iu;
 const COLUMNS = /^\$?([a-z]{1,2}):\$?([a-z]{1,2})(?![\p{L}\p{N}_(])/iu;
 const DIGITS = /^(?:\d+(?:\.\d+)?|\.\d+)/;
-const UNIT = /^\s?[\p{L}°µ][\p{L}°µ²³/]{0,19}/u;
+const UNIT = /^\s?[\p{L}°µ\u2103\u2109\u3380-\u33df][\p{L}°µ²³/]{0,19}/u;
 const MONEY = new RegExp(`^(?:[A-Z]{0,3}[${SIGNS}]|(?:${CODES})(?=\\s?\\d))\\s?(?=[\\d.])`);
 // B$5. (Not A$4.50 or A$1,200.)
-const PINNED = /^([A-Z]{1,2})\$([1-9]\d{0,4})(?!\.?\d|,\d{3}(?!\d)|[\p{L}_(])/u;
+const PINNED = /^([A-Z]{1,2})\$([1-9]\d{0,4})(?!\.?\d|[\p{L}_(])/u;
 const MONEY_AFTER = new RegExp(`^\\s?(?:[${SIGNS}円元](?!\\s?[\\d.])|(?:${CODES})(?![\\p{L}\\p{N}]))`, 'u');
 
 /**
@@ -79,6 +79,8 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
   /** The number that starts here: { words, value }, or null. (In the brackets of a function a comma sets values apart.) */
   const amount = (from) => {
     const part = text.slice(from, from + 40);
+    const joined = depth.at(-1) && joinedAt(part.split(',')[0]);
+    if (joined) return { words: joined.words, value: { n: joined.n, unit: NONE, places: 0, fixed: true } };
     const words = depth.at(-1) && DIGITS.exec(part)?.[0];
     const m = depth.at(-1) ? words && { words, n: Number(words), places: (words.split('.')[1] || '').length } : numberAt(part);
     return m ? { words: m.words, value: { n: m.n, unit: NONE, places: m.places, fixed: true } } : null;
@@ -113,11 +115,17 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
     }
     // (B$5 is a cell where the table has it, and else five Brunei dollars.)
     const pinned = typeof cells === 'function' && !after() && PINNED.exec(rest);
-    if (pinned && cells(Number(pinned[2]), colOf(pinned[1]))) {
+    if (pinned && (depth.at(-1) || !/^,\d{3}(?!\d)/.test(rest.slice(pinned[0].length))) && cells(Number(pinned[2]), colOf(pinned[1]))) {
       push('cell', i + pinned[0].length, { col: colOf(pinned[1]), row: Number(pinned[2]) });
       continue;
     }
     const named = !(after() && /^x[\s\d(]/i.test(rest)) && found(i);
+    // (A:C are three columns, also when one of them is called A.)
+    const range = cells && COLUMNS.exec(rest);
+    if (range && !(named && named.end >= i + range[0].length)) {
+      push('columns', i + range[0].length, { a: colOf(range[1]), b: colOf(range[2]) });
+      continue;
+    }
     if (named && !(isFunction(named.name.key) && /^\s*\(/.test(text.slice(named.end)))) {
       push('name', named.end, { name: named.name, words: source.slice(i, named.end) });
       continue;
@@ -128,7 +136,7 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
       const m = amount(at);
       if (m) {
         const end = at + m.words.length;
-        const large = largeAt(text.slice(end, end + 3), money[0]);
+        const large = largeAt(text.slice(end, end + 3));
         push('number', end + (large?.length || 0), { value: grown({ ...m.value, unit: unitOf(money[0]) }, m.words, large) });
         continue;
       }
@@ -154,11 +162,6 @@ export function tokens(source, { names = [], cells = true, units = false } = {})
     }
     if (after() && /^x(?=[\s\d(])/i.test(rest)) {
       push('*', i + 1); // 3x4
-      continue;
-    }
-    const range = cells && COLUMNS.exec(rest);
-    if (range) {
-      push('columns', i + range[0].length, { a: colOf(range[1]), b: colOf(range[2]) });
       continue;
     }
     const cell = cells && CELL.exec(rest);
@@ -576,14 +579,23 @@ export function rewrite(source, { name, row = (n) => n, col = (i) => i, rows: ro
     const [, a, b] = /^(\$?)[a-z]+(\$?)/i.exec(source.slice(start, end)) || [];
     return `${a || ''}${letterOf(c)}${b || ''}${r}`;
   };
+  // A range loses the rows and columns that go, and is gone with the last of them.
+  const ends = (a, b, now, moved) => {
+    let [low, high] = a <= b ? [a, b] : [b, a];
+    if (moved) return moved(low, high);
+    while (low <= high && now(low) == null) low++;
+    while (high > low && now(high) == null) high--;
+    return low <= high ? [now(low), now(high)] : null;
+  };
   for (let i = 0; i < list.length; i++) {
     const token = list[i];
     const isName = token.type === 'name' && token.name && !(isFunction(token.name.key) && options.own?.(token.name, list.length === 1));
     const to = isName ? name?.(token.name.key) : undefined;
     if (to !== undefined) put(token, quoted(to));
     if (token.type === 'columns') {
-      const [a, b] = [col(token.a), col(token.b)];
-      put(token, a == null || b == null ? '#REF!' : `${letterOf(a)}:${letterOf(b)}`);
+      const now = ends(token.a, token.b, col, colsOf);
+      const [, a, b] = /^(\$?)[a-z]+:(\$?)/i.exec(source.slice(token.start, token.end)) || [];
+      if (!now || now[0] !== token.a || now[1] !== token.b) put(token, now ? `${a || ''}${letterOf(now[0])}:${b || ''}${letterOf(now[1])}` : '#REF!');
     }
     if (token.type !== 'cell') continue;
     const other = list[i + 1]?.type === ':' && list[i + 2]?.type === 'cell' ? list[i + 2] : null;
@@ -592,15 +604,7 @@ export function rewrite(source, { name, row = (n) => n, col = (i) => i, rows: ro
       if (r !== token.row || c !== token.col) put(token, r == null || c == null ? '#REF!' : cell(token, r, c));
       continue;
     }
-    // A range loses the rows and columns that go, and is gone with the last of them.
-    const ends = (a, b, now, moved) => {
-      const [low, high] = a <= b ? [a, b] : [b, a];
-      if (moved) return moved(low, high);
-      const kept = [];
-      for (let k = low; k <= high; k++) if (now(k) != null) kept.push(now(k));
-      return kept.length ? [Math.min(...kept.slice(0, 1), ...kept.slice(-1)), Math.max(...kept.slice(0, 1), ...kept.slice(-1))] : null;
-    };
-    const rows = ends(token.row, other.row, row, rowsOf);
+    const rows = ends(token.row, other.row, row, rowsOf && ((a, b) => rowsOf(a, b, token.col === other.col)));
     const cols = ends(token.col, other.col, col, colsOf);
     if (!rows || !cols) {
       put({ start: token.start, end: other.end }, '#REF!');

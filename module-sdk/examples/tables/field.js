@@ -19,6 +19,7 @@ export function fieldView(app, { plane, sheet }) {
   let now = null; // { was, head, own, foot, hint }
   let quiet = 0;
   let telling = 0;
+  let tall = 0; // how tall the help was
   const area = h('textarea', { class: 'field', rows: 1, autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false' });
   const ghost = h('div', { 'aria-hidden': 'true' }); // the same text in the same clothes, to measure it
   const says = h('p', { class: 'says' });
@@ -126,8 +127,14 @@ export function fieldView(app, { plane, sheet }) {
     drawChips(calculates);
     if (!help.isConnected) {
       sheet.append(help);
-      intoView(help);
+      tall = 0;
     }
+    // (Also when it grows: "Calculate" brings the names. What is typed in stays in sight, whatever fits under it.)
+    if (help.offsetHeight > tall + 8) {
+      intoView(help);
+      setTimeout(() => now && reveal(area), 210);
+    }
+    tall = help.offsetHeight;
     // Under the cell, and with its side.
     const all = sheet.getBoundingClientRect();
     const left = area.classList.contains('number') ? a.right - help.offsetWidth : a.left;
@@ -144,11 +151,11 @@ export function fieldView(app, { plane, sheet }) {
     if (!calculates) {
       chips.replaceChildren(
         ...[
+          area.inputMode === 'decimal' && button('−', { class: 'plain sign-key', 'aria-label': t('Minus'), onclick: minus }),
           area.inputMode === 'decimal' && button(t('Calculate'), { icon: 'calculate', class: 'plain', onclick: letters }),
           // (An iPhone's number pad has no keys for these.)
           area.inputMode === 'decimal' && button(t('Next'), { icon: 'right', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'tab' }) }),
           area.inputMode === 'decimal' && button(t('Below'), { icon: 'down', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'down' }) }),
-          area.inputMode === 'decimal' && button('−', { class: 'plain sign-key', 'aria-label': t('Minus'), onclick: minus }),
           now.hint?.action && button(now.hint.action, { icon: 'rename', class: 'plain', onclick: now.hint.onAction }),
         ].filter(Boolean),
       );
@@ -234,7 +241,8 @@ export function fieldView(app, { plane, sheet }) {
     const text = e.clipboardData.getData('text/plain');
     if (!now || now.head || !/[\t\n]/.test(text.trim()) || (area.value && area.value !== now.was)) return;
     e.preventDefault();
-    app.pasted(text);
+    e.stopPropagation(); // (or the table pastes it once more)
+    app.pasted(text, e.clipboardData.getData('text/html'));
   });
   area.addEventListener('blur', () => leaving && now && document.activeElement !== area && app.done({ save: true }));
 
@@ -250,9 +258,6 @@ export function fieldView(app, { plane, sheet }) {
     },
     get text() {
       return area.value;
-    },
-    get isOpen() {
-      return !!now;
     },
     /** Whether it has the focus without being open: see wait(). */
     get waits() {

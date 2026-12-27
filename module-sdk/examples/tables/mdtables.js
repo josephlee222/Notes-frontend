@@ -298,16 +298,18 @@ function lineOf(cells, bars) {
 function cellsFor([names, ...rows]) {
   const { head } = parse(lineOf(names));
   const known = { names: namesOf({ head }) };
-  const calculates = (formula) => {
+  const calculates = (formula, head) => {
     try {
-      return ![...nodes(read(formula, known))].some((node) => node.type === 'unknown');
+      const all = [...nodes(read(formula, known))];
+      // (“n=30” over a column says how many there were.)
+      return !all.some((node) => node.type === 'unknown') && (!head || all.some((node) => /^(?:name|cell|cells|columns|call)$/.test(node.type)));
     } catch {
       return false;
     }
   };
   const signs = (text) => text.replace(/(?=[=＝])/g, '\\');
   return [
-    names.map((text, i) => (!head.cells[i].formula || calculates(head.cells[i].formula) ? text : signs(text))),
+    names.map((text, i) => (!head.cells[i].formula || calculates(head.cells[i].formula, true) ? text : signs(text))),
     ...rows.map((cells) => cells.map((text) => (!/^[=＝]/.test(text) || calculates(formulaOf(text)) ? text : signs(text)))),
   ];
 }
@@ -429,11 +431,13 @@ export const guide = () => [
   },
   {
     title: t('Rounding and more'),
-    hint: 'round, floor, ceil, abs, sqrt, mod',
+    hint: 'round, floor, ceil, roundup, rounddown, abs, sqrt, mod',
     examples: [
       example('=round(Price / 7, 2)', t('Rounded to 2 decimals. Without the 2: to a whole number')),
       example('=floor(Price)', t('Rounded down')),
       example('=ceil(Price)', t('Rounded up')),
+      example('=roundup(Price / 7, 1)', t('Rounded up to 1 decimal')),
+      example('=rounddown(Price / 7, 1)', t('Rounded down to 1 decimal')),
       example('=Qty ^ 2', t('The quantity times itself (to the power of 2)')),
       example('=abs(Qty - 5)', t('Without the minus sign')),
       example('=sqrt(Qty)', t('The square root')),

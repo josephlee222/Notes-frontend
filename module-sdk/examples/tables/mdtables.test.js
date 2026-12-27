@@ -282,7 +282,7 @@ describe('the cheat sheet', () => {
   });
   it('has every function', () => {
     const used = new Set(all.flatMap(({ code: text }) => text.match(/[a-z]+(?=\()/g) || []));
-    const known = 'sum average min max count median round floor ceil abs sqrt mod percent if and or not countif sumif averageif product stdev today';
+    const known = 'sum average min max count median round floor ceil roundup rounddown abs sqrt mod percent if and or not countif sumif averageif product stdev today';
     for (const name of known.split(' ')) expect(used.has(name) && isFunction(name), name).toBe(name);
     for (const { hint, examples } of parts) for (const name of hint?.split(', ') || []) expect(examples.some(({ code: text }) => text.includes(`${name}(`)), name).toBe(true);
   });

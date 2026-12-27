@@ -4,7 +4,7 @@
 import { animate, h, icon, isComposing, isEnter, place, reduced, rich } from './dom.js';
 import { nameKey } from './formula.js';
 import { composes, t, troubleText } from './i18n.js';
-import { pasted, toTabs } from './sheet.js';
+import { pasted, sinceThen, toTabs } from './sheet.js';
 import { reveal } from './ui.js';
 
 /**
@@ -357,11 +357,17 @@ export function gridView(app) {
     copied = {
       text: toTabs([...heads.map((cols) => cols.map((col) => col.name)), ...cells.map((row) => row.map(minus))]),
       own: [...heads.map((cols) => cols.map(({ name, formula }) => (formula ? `${name} = ${formula}` : name))), ...cells.map((row) => row.map((cell) => cell.own || cell.text))],
+      was: app.sheet(),
       heads: whole,
+      feet: rows.filter((line) => line.foot).length,
       // (What is taken away and put somewhere else goes on about the same cells.)
-      from: cut ? null : { rows: rows.map((line) => line.number), left },
+      from: cut ? {} : { rows: rows.map((line) => line.number), left },
     };
     e.clipboardData.setData('text/plain', copied.text);
+    // (To know it again: the same text could come from anywhere.)
+    copied.html = `data-copy="${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}"`;
+    const texts = copied.text.split('\n').map((line) => line.split('\t').map((x) => x.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)));
+    e.clipboardData.setData('text/html', texts.length > 1 || texts[0].length > 1 ? `<table ${copied.html}>${texts.map((line) => `<tr>${line.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>` : `<span ${copied.html}>${texts[0][0]}</span>`);
     e.preventDefault();
   };
   document.addEventListener('copy', (e) => mine() && !String(getSelection()) && copy(e));
@@ -375,17 +381,51 @@ export function gridView(app) {
     const text = e.clipboardData.getData('text/plain');
     if (!text) return;
     e.preventDefault();
-    paste(text);
+    paste(text, e.clipboardData.getData('text/html'));
   });
   /** Put a pasted text in, from the selected cell or name on. */
-  function paste(text) {
-    const own = text.replace(/\r\n/g, '\n') === copied.text;
-    let texts = own ? copied.own : pasted(text) || [[text.replace(/\s+/g, ' ').trim()]];
+  function paste(text, html, fresh) {
+    const own = text.replace(/\r\n/g, '\n') === copied.text && !!html?.includes(copied.html);
+    // (The table may have changed since: what a formula is about has moved, then.)
+    if (own && copied.was !== app.sheet()) copied = { ...copied, ...sinceThen(copied.was, app.sheet(), copied.own, copied.from), was: app.sheet() };
+    let texts = own ? copied.own : pasted(text, html) || [[text.replace(/\s+/g, ' ').trim()]];
     let from = own ? copied.from : null;
-    if (at.r < 0) {
-      app.fillNames(at.c, texts);
+    // The rows under the line of a copied table don't go among the others: the table has its own, or they are empty and come back.
+    const label = (cells) => nameKey(cells[0] || '');
+    const foot = view.lines.filter((line) => line.foot);
+    const c0 = fresh ? fresh.c : Math.max(0, at.c);
+    const feet = !foot.length ? 0 : own ? copied.feet : Number(c0 === 0 && texts.length > 1 && texts[0].length > 1 && !!label(texts.at(-1)) && foot.some((line) => nameKey(line.cells[c0]?.own || '') === label(texts.at(-1))));
+    let under = [];
+    if (feet && feet < texts.length && (fresh || at.r < 0 || !view.lines[at.r].foot) && !(end && texts.length === area().bottom - area().top + 1)) {
+      if (own && foot.every((line) => line.cells.every((cell) => !cell.own))) under = texts.slice(-feet);
+      texts = texts.slice(0, -feet);
+      if (from?.rows) from = { ...from, rows: from.rows.slice(0, -feet) };
+    }
+    if (!fresh && at.r < 0) {
+      app.fillNames(at.c, texts, under, own);
       app.selected();
       return;
+    }
+    if (fresh) {
+      if (texts.length > 1 && texts[0].some(Boolean) && (own ? copied.heads : texts[0].every((name, k) => nameKey(name) === nameKey(view.cols[c0 + k]?.name || '')))) texts = texts.slice(1);
+      const r = app.fillNew(fresh, c0, texts, from);
+      if (r !== false) {
+        select({ r, c: c0 });
+        end = texts.length > 1 || texts[0].length > 1 ? near({ r: r + texts.length - 1, c: c0 + texts[0].length - 1 }) : null;
+        mark();
+      }
+      app.selected();
+      return;
+    }
+    // (More than what is selected goes on in the rows after it, also in those that don't show yet.)
+    if (end) {
+      const { top, bottom, left, right } = area();
+      [at, end] = [{ r: top, c: left }, { r: bottom, c: right }];
+      if (at.r === end.r && at.c === end.c) end = null;
+    }
+    if (texts.length > area().bottom - area().top + 1 && !view.lines[at.r].foot) {
+      end = null;
+      app.unfold();
     }
     const range = area();
     const { top: r, left: c, bottom } = range;
@@ -394,13 +434,13 @@ export function gridView(app) {
     if (end && texts.length === 1 && texts[0].length === 1) {
       // One value goes in every cell that is selected.
       const rows = places(range);
-      if (from) from = { ...from, rows: rows.map(() => from.rows[0]) };
+      if (from?.rows) from = { ...from, rows: rows.map(() => from.rows[0]) };
       const wide = Array.from({ length: range.right - c + 1 }, (_, k) => k);
       app.fill(rows, c, rows.map(() => wide.map(() => texts[0][0])), { bottom, from, same: true });
       app.selected();
       return;
     }
-    if (app.fill(texts.map((_, i) => r + i), c, texts, { bottom, from })) end = texts.length > 1 || texts[0].length > 1 ? near({ r: r + texts.length - 1, c: c + texts[0].length - 1 }) : null;
+    if (app.fill([...texts.map((_, i) => r + i), ...under.map((_, i) => view.lines.length - foot.length + i)], c, [...texts, ...under], { bottom, from, under: under.length })) end = texts.length > 1 || texts[0].length > 1 ? near({ r: Math.min(at.r, area().top) + texts.length - 1, c: c + texts[0].length - 1 }) : null;
     mark();
     app.selected();
   }

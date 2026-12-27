@@ -71,6 +71,17 @@ describe('working out', () => {
   it('adds up what stands under the line, too, but not the sums there', () => {
     expect(shows('Item | P\na | $5\nb | $7\n---\nSub | =sum\nShipping | $3\nTax | =P * 10%\nTotal | =sum\nEach | =average').slice(2)).toEqual(['Sub|$12', 'Shipping|$3', 'Tax|$0.30', 'Total|$15.30', 'Each|$6']);
   });
+  it('adds none of the rows that only say what is above them', () => {
+    const total = (...rows) => shows(`Item | Price\nRice | $10\nEggs | $20\n---\n${rows.join('\n')}\nTotal | =sum`).at(-1).slice(6);
+    expect([total('Subtotal | =sum(Price)', 'Shipping | $5'), total('Average | =average(Price)'), total('Items | =count(Item)'), total('Dearest | =max(B2:B3)'), total('VAT rate | 9%', 'VAT | =sum * B4')]).toEqual(['$35', '$30', '$30', '$30', '$32.70']);
+    // (But what is no total of this column.)
+    expect([total('Service | =max($5, sum(Price) * 10%)'), total('Fees | =sum(5, 3)'), total('Tax | =sum * 10%')]).toEqual(['$35', '$38', '$33']);
+    expect(shows('Price | Tip\n$10 | $1\n$20 | $2\n---\n=sum(Tip)\n=sum').at(-1)).toBe('$33|');
+  });
+  it('adds large numbers, whatever they are written with', () => {
+    expect(shows('n\n1.2M\n500K\n30K\n---\n=sum\n=max').slice(3)).toEqual(['1,730,000', '1,200,000']);
+    expect(shows('人口\n2千万\n300万\n100万\n---\n=sum\n=max').slice(3)).toEqual(['24,000,000', '20,000,000']);
+  });
   it('knows measures of one kind, and says when they don’t go together', () => {
     expect(shows('W\n500 g\n1 kg\n---\n=sum\n=min\n=average').slice(2)).toEqual(['1.5 kg', '500 g', '0.75 kg']);
     expect(shows('W\n$5\n1 kg\n---\n=sum')).toEqual(['$5', '1 kg', '?units']);
@@ -98,6 +109,20 @@ describe('working out', () => {
     expect(shows(`A | B\nwords | 1\n${Array.from({ length: 30 }, (_, i) => `=A${i + 2} & A${i + 2}`).join('\n')}`).at(-1)).toBe('?deep|');
     expect(shows(`a\n=${'1+'.repeat(4000)}1`)).toEqual(['4,001']);
     expect(performance.now() - begin).toBeLessThan(3000);
+  });
+  it('says so when a table is too much to work out', () => {
+    const begin = performance.now();
+    shows(`A\n1\n---\n${'1\n=sum\n'.repeat(4000)}`);
+    shows(`A | B = ${Array.from({ length: 2000 }, () => 'A').join('+')}\n${'1\n'.repeat(3000)}`);
+    const wide = `A\n1\n${'=sum(A1:A99999,A1:A99999)\n'.repeat(1500)}`;
+    s.addRow(wide, ['1'], row(wide, 0));
+    expect(performance.now() - begin).toBeLessThan(5000);
+    // (A long chain of deep ones fills the stack; it never throws.)
+    for (const formula of ['=if(1,if(1,if(1,B#+1)))', `=B#${'+1'.repeat(200)}`]) expect(shows(`A | B\n${Array.from({ length: 390 }, (_, i) => `| | ${formula.replace('#', i + 3)} |`).join('\n')}`)).toHaveLength(390);
+  });
+  it('works out an honest table with long formulas', () => {
+    const long = Array.from({ length: 40 }, (_, i) => `A * ${i + 1}`).join(' + ');
+    expect(grid(`A | ${Array.from({ length: 29 }, (_, i) => `c${i} = ${long}`).join(' | ')}\n${'1\n'.repeat(1000)}`).rows.every((cells) => cells.every(({ error }) => !error))).toBe(true);
   });
   it('adds up what is selected', () => {
     const { rows } = grid(SHOP);
@@ -157,6 +182,16 @@ describe('changing', () => {
     expect(s.setCell(SHOP.replace('Eggs | $3.20 | 3\n', ''), mine, col(SHOP, 1), '9')).toBe(null);
     expect(lines(s.setCell(s.moveColumn(SHOP, col(SHOP, 2), 0), row(SHOP, 0), col(SHOP, 2), '9'))[1]).toBe('9 | Rice | $4.50');
   });
+  it('never takes another row for one that someone else deleted', () => {
+    const code = 'Buy | Qty\nMilk | 1\nBread | 1\nSoap | 2';
+    const milk = row(code, 0);
+    const without = code.replace('Milk | 1\n', '');
+    expect([s.removeRow(without, milk), s.setCell(without, milk, col(code, 0), 'Oat milk')]).toEqual([null, null]);
+    expect(s.setCell(code.replace('Milk', 'Oat milk'), milk, col(code, 1), '3')).toBe('Buy | Qty\nOat milk | 3\nBread | 1\nSoap | 2');
+    // (The formulas of the others follow meanwhile.)
+    const sums = 'Buy | Qty\nMilk | =B3 * 2\nBread | =B4 * 2\nSoap | 2';
+    expect(s.removeRow(s.removeRow(sums, row(sums, 0)), row(sums, 0))).toBe(null);
+  });
   it('adds, removes and moves rows, and formulas follow', () => {
     const code = 'a\n1\n2\n=A2 + A3\n---\n=sum(A2:A4)';
     expect(s.addRow(code, ['9'], row(code, 0))).toBe('a\n1\n9\n2\n=A2 + A4\n---\n=sum(A2:A5)');
@@ -173,6 +208,11 @@ describe('changing', () => {
     expect([moved(0, 3), moved(1, 0), moved(1, 3), moved(0, 2)]).toEqual([['=sum(A2:A5)', '=sum(A2:A3)'], ['=sum(A2:A5)', '=sum(A4:A4)'], ['=sum(A2:A5)', '=sum(A3:A3)'], ['=sum(A2:A5)', '=sum(A2:A3)']]);
     const wide = 'a | b | c | all = sum(A2:C2)\n1 | 2 | 3';
     expect([1, 2, 3].map((to) => shows(s.moveColumn(wide, col(wide, 0), to))[0])).toEqual(['2|1|3|6', '2|3|1|6', '2|3|5|1']);
+    const whole = 'a | b | c | d\n1 | 2 | 3\n---\n | | | =sum(A:C) + sum($B:$C)';
+    const all = (next) => lines(next).at(-1).replace(/^[\s|]+|[\s|]+$/g, '');
+    expect([1, 2].map((to) => all(s.moveColumn(whole, col(whole, 0), to)))).toEqual(['=sum(A:C) + sum($A:$C)', '=sum(A:C) + sum($A:$B)']);
+    expect([0, 2].map((i) => all(s.removeColumn(whole, col(whole, i))))).toEqual(['=sum(A:B) + sum($A:$B)', '=sum(A:B) + sum($B:$B)']);
+    expect(all(s.addRow(whole, ['5']))).toBe('=sum(A:C) + sum($B:$C)');
   });
   it('takes new rows at the end into the totals, and pushes these down', () => {
     const code = 'a\n1\n2\n---\n=sum(A2:A3)\n=A4 * 2';
@@ -182,6 +222,31 @@ describe('changing', () => {
   it('copies a row, whose formulas are about itself then', () => {
     const code = 'a | b\n1 | =A2 * 2 + $A$2\n3 | 4';
     expect(lines(s.copyRow(code, row(code, 0)))[2]).toBe('1 | =A3 * 2 + $A$3');
+  });
+  it('copies a share of the total, a running total and what is above it', () => {
+    const copy = (code, i) => shows(s.copyRow(code, row(code, i)));
+    const shares = (total) => `Item | Price | Share\nRice | 10 | =percent(B2/${total})\nEggs | 30 | =percent(B3/${total})\n---\nTotal | =sum`;
+    for (const total of ['B$4', 'B4', '$B$4']) expect(copy(shares(total), 0)).toEqual(['Rice|10|20%', 'Rice|10|20%', 'Eggs|30|60%', 'Total|50|']);
+    expect(lines(s.copyRow('n | all\n1 | =sum(A$2:A2)\n2 | =sum(A$2:A3)', row('n | all\n1 | =sum(A$2:A2)\n2 | =sum(A$2:A3)', 1))).at(-1)).toBe('2 | =sum(A$2:A4)');
+    // (The rate in the first row, which someone pressed: it stays.)
+    expect(copy('Price | n\n | 5\n10 | =Price * B2', 1)).toEqual(['|5', '10|50', '10|50']);
+  });
+  it('moves what a copied formula says about the totals on by the new rows', () => {
+    const code = 'Item | Price | Share\nRice | 10 | =percent(B2/B$4)\nEggs | 30 | =percent(B3/B$4)\n---\nTotal | =sum';
+    const sheet = s.parse(code);
+    const moved = (text, from, to, extra, after) => s.movedBy(sheet, text, from, to, extra, after);
+    expect([moved('=percent(B2/B$4)', [2, 2], [3, 2], 1), moved('=percent(B2/B$4)', [2, 2], [3, 2]), moved('=B$2 + 1', [2, 2], [3, 2], 1)]).toEqual(['=percent(B3/B$5)', '=percent(B3/B$4)', '=B$2 + 1']);
+    // (Copied under the line; put in after the first row; cut, so it goes on about the same cells.)
+    expect([moved('=B4 * 2', [4, 2], [5, 2], 1), moved('=B2 + B$3', [2, 2], [3, 2], 1, 1), moved('=B2 + B4', null, null, 1)]).toEqual(['=B5 * 2', '=B3 + B$4', '=B2 + B5']);
+  });
+  it('knows what a copied formula is about after the table changed', () => {
+    const code = 'Item | Price | Share\nRice | 4 | =B2/$B$4\nEggs | 6 | =B3/$B$4\n---\nTotal | =sum';
+    const since = (next, own = '=B2/$B$4') => s.sinceThen(s.parse(code), s.parse(next), [[own]], { rows: [2], left: 2 });
+    expect(since(s.addRow(code, ['Milk', '5'], null))).toEqual({ own: [['=B3/$B$5']], from: { rows: [3], left: 2 } });
+    expect(since(s.addColumn(code, 0, 'Shop'))).toEqual({ own: [['=C2/$C$4']], from: { rows: [2], left: 3 } });
+    expect(since(s.setHead(code, col(code, 1), 'Cost'), '=Price * 2').own).toEqual([['=Cost * 2']]);
+    expect(since(code)).toEqual({ own: [['=B2/$B$4']], from: { rows: [2], left: 2 } });
+    expect(s.sinceThen(s.parse(code), s.parse(s.addRow(code, ['Milk', '5'], null)), [['=B2']], {}).from).toEqual({});
   });
   it('keeps the totals under the line when the last row goes', () => {
     const code = 'Item | P\na | 1\n---\nTotal | =sum';
@@ -203,6 +268,15 @@ describe('changing', () => {
   });
   it('keeps a | in a name of a table with commas', () => {
     for (const code of ['a,b\n1,2', 'a\tb\n1\t2', 'a;b\n1;2']) expect(s.parse(s.setHead(code, col(code, 0), 'x|y')).head.cells.map((h) => h.name)).toEqual(['x|y', 'b']);
+    for (const code of ['a,b\n1,2', 'a\tb\n1\t2', 'a;b\n1;2'])
+      for (const i of [0, 1]) for (const name of ['x, y', 'x; y; z', 'x, y | z']) expect(s.parse(s.setHead(code, col(code, i), name)).head.cells.map((h) => h.name)).toEqual(i ? ['a', name] : [name, 'b']);
+    expect(shows('Nail 3", Nail 5"\n1, 2')).toEqual(['1|2']);
+  });
+  it('keeps an emptied row where there are tabs', () => {
+    const code = 'Item\tPrice\nRice\t10\nEggs\t30';
+    const bare = s.fill(code, [row(code, 0)], col(code, 0), [['', '']]);
+    expect(shows(bare)).toEqual(['|', 'Eggs|30']);
+    expect(shows(s.fill(bare, [row(bare, 0)], col(bare, 0), [['Oats', '7']]))).toEqual(['Oats|7', 'Eggs|30']);
   });
   it('adds, removes and moves columns, and everything follows', () => {
     const code = `${SHOP}\n\ny: Price, Qty\nsort: Price, down`;
@@ -238,6 +312,21 @@ describe('changing', () => {
     const md = '| a | b |\n|---|---|';
     expect(shows(s.addRow(s.setTotal(md, col(md, 1), 'sum'), ['a', '3']))).toEqual(['a|3', 'Total|3']);
   });
+  it('fills new rows in the middle, and formulas follow', () => {
+    const code = 'a | b\n1 | =A3\n2 | =sum(A2:A3)\n---\n=sum(A2:A3)';
+    const cells = [['7', ''], ['8', '']];
+    expect(s.fill(code, [], col(code, 0), cells, undefined, row(code, 0))).toBe('a | b\n1 | =A5\n7\n8\n2 | =sum(A2:A5)\n---\n=sum(A2:A5)');
+    expect(lines(s.fill(code, [], col(code, 0), cells, undefined, null)).slice(1, 4)).toEqual(['7', '8', '1 | =A5']);
+    expect(s.fill(code, [], col(code, 0), cells, undefined, row(code, 1))).toBe(s.fill(code, [], col(code, 0), cells));
+  });
+  it('takes names in another order, and ones that others have still', () => {
+    const code = 'Item | Price | Qty | Total = Price * Qty\na | 2 | 3';
+    const head = (names) => lines(s.fillNames(code, col(code, 0), names))[0];
+    expect(head(['Item', 'Qty', 'Price'])).toBe('Item | Qty | Price | Total = Price * Qty');
+    expect(head(['Price', 'Qty', 'Item'])).toBe('Price | Qty | Item | Total = Price * Qty');
+    expect(head(['Item', 'Qty', 'Unit'])).toBe('Item | Qty | Unit | Total = Qty * Unit');
+    expect(head(['Item', 'Same', 'Same'])).toBe('Item | Same | Same 2 | Total = Same * Same 2');
+  });
   it('fills several cells, with new rows and columns where it takes them', () => {
     expect(s.fill('a | b\n1 | 2', [row('a | b\n1 | 2', 0)], { i: 1, name: 'b' }, [['x', 'y'], ['z', 'w']])).toBe('| a | b | |\n| 1 | x | y |\n| | z | w |');
     expect(lines(s.fill(SHOP, [row(SHOP, 0), row(SHOP, 2)], col(SHOP, 1), [['1', undefined, '7'], ['', '3']])).slice(1, 4)).toEqual(['Rice | 1 | 2 | 7', 'Eggs | $3.20 | 3', 'Tea | | 3']);
@@ -258,6 +347,8 @@ describe('other forms', () => {
     expect(s.pasted('a, b\nc, d')).toEqual([['a', 'b'], ['c', 'd']]);
     expect(s.pasted('Milk, bread and tea\nand something else')).toEqual([['Milk, bread and tea'], ['and something else']]);
     expect(s.pasted('one | two')).toBe(null);
+    // (A spreadsheet says that it is one column.)
+    expect([s.pasted('Paris, France\nRome, Italy', '<table><tr><td>'), s.pasted('Paris, France\nRome, Italy')]).toEqual([[['Paris, France'], ['Rome, Italy']], [['Paris', 'France'], ['Rome', 'Italy']]]);
     expect(s.pasted('1,200\n3,400')).toEqual([['1,200'], ['3,400']]);
     expect(s.pasted('Milk\t"two\nlines"\t6\nJam\t3\t1')).toEqual([['Milk', 'two lines', '6'], ['Jam', '3', '1']]);
     expect(s.pasted('Shopping\n--------')).toEqual(null);
