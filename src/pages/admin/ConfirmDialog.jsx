@@ -8,9 +8,10 @@ import { useLatest } from '../../useLatest';
  * A window that does something on the server and stays, with what went wrong, until that worked.
  *   run()    does it; what it rejects with is shown (as a toast if the window was closed meanwhile). Returning false
  *            means there is something to correct first.
+ *   onGone() what it is about is no longer there (404): the list behind it is out of date
  *   action   the button's words; color="error" for what can't be taken back
  */
-export default function ConfirmDialog({ open, onClose, title, action, color, disabled, run, children }) {
+export default function ConfirmDialog({ open, onClose, title, action, color, disabled, run, onGone, children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { toast } = useShell();
@@ -24,6 +25,7 @@ export default function ConfirmDialog({ open, onClose, title, action, color, dis
     } catch (err) {
       if (showing.current) setError(err.message);
       else toast(err.message);
+      if (err.status === 404) onGone?.();
     }
     setBusy(false);
   };

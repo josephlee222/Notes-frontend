@@ -13,7 +13,7 @@ import { quotaFields, quotaOf } from './quota';
 
 // The windows of Admin › Users. Each stays open, with the reason in it, until the server has accepted what was asked.
 //   user, open, onClose   whom it is about (kept while it closes)
-//   onDone()              it worked: the list has news
+//   onDone()              the list has news: it worked, or somebody else has deleted the account meanwhile
 
 /** How much someone's files may take: a number of megabytes, or no limit. value: { none, mb } (quota.js). */
 function QuotaFields({ value, onChange, wrong, helper, autoFocus }) {
@@ -60,7 +60,7 @@ export function QuotaDialog({ user, open, onClose, onDone }) {
     return true;
   };
   return (
-    <ConfirmDialog open={open} onClose={onClose} title={t('Storage quota for @{name}', { name: user.username })} action={t('Save')} run={save}>
+    <ConfirmDialog open={open} onClose={onClose} onGone={onDone} title={t('Storage quota for @{name}', { name: user.username })} action={t('Save')} run={save}>
       <Box sx={{ pt: 1 }}>
         <QuotaFields value={quota} onChange={setQuota} wrong={wrong} helper={t('Currently using {used}.', { used: formatBytes(user.storage_used || 0) })} autoFocus />
       </Box>
@@ -78,7 +78,7 @@ export function PasswordDialog({ user, open, onClose, onDone }) {
     onDone();
   };
   return (
-    <ConfirmDialog open={open} onClose={onClose} title={t('Reset password for @{name}', { name: user.username })} action={t('Save')} disabled={!password} run={save}>
+    <ConfirmDialog open={open} onClose={onClose} onGone={onDone} title={t('Reset password for @{name}', { name: user.username })} action={t('Save')} disabled={!password} run={save}>
       <TextField
         sx={{ mt: 1 }}
         fullWidth
@@ -107,6 +107,7 @@ export function RightsDialog({ user, open, onClose, onDone }) {
     <ConfirmDialog
       open={open}
       onClose={onClose}
+      onGone={onDone}
       title={give ? t('Make @{name} an admin?', { name: user.username }) : t("Take away @{name}'s admin rights?", { name: user.username })}
       action={t(give ? 'Make admin' : 'Remove admin rights')}
       run={save}
@@ -128,7 +129,7 @@ export function DeleteDialog({ user, open, onClose, onDone }) {
     onDone();
   };
   return (
-    <ConfirmDialog open={open} onClose={onClose} title={t('Delete @{name}?', { name: user.username })} action={t('Delete')} color="error" run={remove}>
+    <ConfirmDialog open={open} onClose={onClose} onGone={onDone} title={t('Delete @{name}?', { name: user.username })} action={t('Delete')} color="error" run={remove}>
       <Typography color="textSecondary">{t('This permanently deletes the account and all of its notes.')}</Typography>
     </ConfirmDialog>
   );

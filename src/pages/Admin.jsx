@@ -64,6 +64,7 @@ export default function Admin({ embedded = false }) {
       load();
     } catch (e) {
       toast(e.message);
+      if (e.status === 404) load(); // somebody else has deleted the account meanwhile
     }
   };
 
