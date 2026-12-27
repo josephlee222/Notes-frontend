@@ -142,7 +142,7 @@ export default defineConfig({
             // long-lived file: an app update then re-downloads just the app's own code.
             {
               name: 'vendor',
-              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id),
+              test: (id) => VENDOR.test(id) && !LATER_MUI.test(id) && !/[\\/]mermaid[\\/]/.test(id), // (Mermaid has a stylis of its own)
               priority: 20,
             },
             { name: 'vendor-more', test: LATER_MUI, priority: 10 },
@@ -157,6 +157,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeManifestIcons: false, // (see forInstalling below)
       manifest: {
         lang: 'en',
         name: 'Cloud Notepad',
@@ -207,9 +208,10 @@ export default defineConfig({
         globIgnores: ['**/node_modules/**', '.vite/**'],
         manifestTransforms: [
           async (entries) => {
-            const seen = new Set(); // icons come from both the glob and the web manifest
+            const forInstalling = /^(pwa-512x512|maskable\S*|shortcut-\w+)\.\w+$/; // icons the browser itself fetches, to install the app
+            const seen = new Set(); // some icons come from both the glob and includeAssets
             const manifest = entries.filter(({ url }) => {
-              if (seen.has(url) || moduleFiles.has(url) || /^module-chunks\.json$/.test(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
+              if (seen.has(url) || forInstalling.test(url) || moduleFiles.has(url) || /^module-chunks\.json$/.test(url) || (/^assets\/.*\.js$/.test(url) && !offlineChunks.has(url))) return false;
               seen.add(url);
               return true;
             });

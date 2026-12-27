@@ -1,6 +1,6 @@
 import { Api, ApiError, getToken } from './api';
 import * as db from './db';
-import { liveCovers, liveUnsent } from './live';
+import { liveCovers, liveUnsent } from './liveSessions';
 import { accountChanged, onSignOut, sessionEpoch, signingOut } from './session';
 import { t } from './i18n';
 import { reconcile, settled } from './lockedText';

@@ -21,6 +21,7 @@ import { api } from './api';
 import { b64, unb64 } from './base64';
 import { changeEnd, lineEdits, mergeNote, sameText } from './merge';
 import { onSignOut } from './session';
+import { liveUnsent, sessions } from './liveSessions';
 import { LiveSocket, liveSocketSupported } from './liveSocket';
 
 const REMOTE = 'remote'; // changes that came from the server
@@ -30,15 +31,8 @@ const SEND_MAX = 200000; // bytes of updates in one exchange; the rest goes in t
 const WORD_WAIT = 50; // how soon to look again if the keyboard has finished its word
 const GIVE_UP_AFTER = 5; // errors in a row on the server or here, as opposed to no connection
 const REFUSED = [400, 403, 404, 409, 413];
-const sessions = new Map(); // note id -> open LiveSession
 
-// True while a live session that has joined holds this note's text: its edits reach the server as live
-// updates (queued while offline), so normal sync leaves title/content out of its PUT. Before the session
-// joins, or after it ends, sync sends the text with its base so the server merges it.
-export const liveCovers = (id) => !!sessions.get(id)?.joined;
-/** True while such a session has edits the server hasn't answered yet. */
-export const liveUnsent = (id) => liveCovers(id) && sessions.get(id).pending.length > 0;
-/** Sends what was typed in such a session at once. Resolves when the server has it, or after `max` ms. */
+/** Sends what was typed in a note's live session at once. Resolves when the server has it, or after `max` ms. */
 export async function sendLive(id, max) {
   const until = Date.now() + max;
   if (liveUnsent(id)) sessions.get(id).kick(0);

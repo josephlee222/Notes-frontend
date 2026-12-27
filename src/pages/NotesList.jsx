@@ -1,4 +1,4 @@
-import { useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePref } from '../prefs';
 import { Box, Button, Card, Divider, Fab, IconButton, ListItemIcon, Menu, MenuItem, Portal, Toolbar, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import Add from '@mui/icons-material/Add';
@@ -6,6 +6,8 @@ import Close from '@mui/icons-material/Close';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import { lazyDialog } from '../lazyDialog';
+import { lazyPart } from '../lazyPart';
+import ErrorBoundary from '../components/ErrorBoundary';
 import PushPin from '@mui/icons-material/PushPin';
 import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
@@ -35,7 +37,6 @@ import { useKeptLabel, useLabelNow } from '../labelNow';
 import Page from '../components/Page';
 import PageHeading from '../components/PageHeading';
 import { useNewNote } from '../components/navItems';
-import SearchFilters from '../components/SearchFilters';
 import { hasFilters, inReminders, matchesFilters, NO_FILTERS } from '../components/noteFilters';
 import { useAuth } from '../AuthContext';
 import { moduleOn } from '../modules/state';
@@ -47,6 +48,9 @@ import { Api } from '../api';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import SelectAll from '@mui/icons-material/SelectAll';
+// The filters under the search field: fetched as soon as the list is up (below), so they are here before anybody searches.
+const SearchFilters = lazyPart(() => import('../components/SearchFilters'));
+if (/[?&]search=1/.test(location.search)) SearchFilters.preload().catch(() => {});
 // Bulk colour and labels, and publishing a label: fetched when first opened.
 const NotebookDialog = lazyDialog(() => import('../modules/notebooks/NotebookDialog'));
 const LabelsDialog = lazyDialog(() => import('../components/NoteDialogs').then((m) => ({ default: m.LabelsDialog })));
@@ -213,6 +217,8 @@ export default function NotesList({ pane = false, activeId = null }) {
     };
   }, []);
   useEffect(() => (search.near && notes ? readySearch(notes) : undefined), [search.near, notes]);
+  const loaded = !!notes;
+  useEffect(() => void (loaded && SearchFilters.preload().catch(() => {})), [loaded]);
 
   // Changes the settings of notes (patch: see updateNotes), and says so with Undo. `say(count, kept)` is what the toast
   // says: how many were changed, and how many the patch wasn't for.
@@ -541,7 +547,12 @@ export default function NotesList({ pane = false, activeId = null }) {
       <Box {...selectScope} sx={{ p: 1.5, pb: rail || archiveView || sharedView ? 4 : 'calc(112px + env(safe-area-inset-bottom))', maxWidth: CARDS_MAX, mx: 'auto' }}>
         {showFilters && (
           <Box {...search.chips}>
-            <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+            {/* Their place, should they still be on the way: then nothing moves when they come. */}
+            <ErrorBoundary fallback={() => null}>
+              <Suspense fallback={<Box sx={{ height: { xs: 62, sm: 36 }, mb: 1.5, '#list-pane &': { height: 62 } }} />}>
+                <SearchFilters value={chosen} onChange={setFilters} notes={notes} found={found} count={filtered.length} onMenu={setFilterMenu} hideLabel={!!tag} />
+              </Suspense>
+            </ErrorBoundary>
           </Box>
         )}
         {!tipSeen && touch && mainView && !sq && !selecting && !showFilters && filtered.length >= 3 && (

@@ -19,7 +19,8 @@ vi.mock('./api', () => ({ api: (path, { method, body } = {}) => net.request(path
 vi.mock('./liveSocket', () => ({ liveSocketSupported: () => net.sockets, LiveSocket: class { constructor(...a) { return net.socket(...a); } } }));
 
 const { shiftOffset } = await import('./merge');
-const { LiveSession, liveCovers, liveUnsent, loadYjs, sendLive } = await import('./live');
+const { LiveSession, loadYjs, sendLive } = await import('./live');
+const { liveCovers, liveUnsent } = await import('./liveSessions');
 await loadYjs();
 
 // The same sequence every run.

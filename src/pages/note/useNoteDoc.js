@@ -6,7 +6,7 @@ import { getNote, putNote } from '../../db';
 import { encryptNote, getDek, isUnlocked, onLockChange, onLocking } from '../../lock';
 import { openNote } from '../../lockedNotes';
 import { isLocked, keepUnsent, readText, textOf } from '../../lockedText';
-import { liveCovers } from '../../live';
+import { liveCovers } from '../../liveSessions';
 import { mergeNote, sameText } from '../../merge';
 import { owns, purgeNotes, restoreNote, untouched, updateNote, writable } from '../../notes';
 import { copyOf, forgetCopy, keepCopy, onNotesChanged, sync, withBase } from '../../sync';

@@ -90,7 +90,7 @@ async function device() {
     getMeta: async (k) => meta.get(k),
     setMeta: async (k, v) => meta.set(k, v),
   }));
-  vi.doMock('./live', () => ({ liveCovers: () => false }));
+  vi.doMock('./liveSessions', () => ({ liveCovers: () => false }));
   vi.doMock('./session', () => ({ accountChanged: () => false, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false }));
   vi.doMock('./api', () => ({
     ApiError,

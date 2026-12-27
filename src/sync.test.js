@@ -24,7 +24,7 @@ vi.mock('./db', () => ({
   setMeta: async (k, v) => meta.set(k, v),
 }));
 const live = { covers: false, unsent: false }; // a live session of every note
-vi.mock('./live', () => ({ liveCovers: () => live.covers, liveUnsent: () => live.covers && live.unsent }));
+vi.mock('./liveSessions', () => ({ liveCovers: () => live.covers, liveUnsent: () => live.covers && live.unsent }));
 vi.mock('./lock', () => ({}));
 let otherAccount = false;
 vi.mock('./session', () => ({ accountChanged: () => otherAccount, onSignOut: () => {}, sessionEpoch: () => 0, signingOut: () => false, sessionSignal: () => new AbortController().signal }));
