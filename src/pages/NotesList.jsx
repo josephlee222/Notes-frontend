@@ -66,6 +66,7 @@ import ReminderGroups from './notes/ReminderGroups';
 import { useReminderGroups } from './notes/reminders';
 import { useKeepFocus } from './notes/useKeepFocus';
 import { useToday } from '../useLatest';
+import { isEscape } from '../keys';
 
 export default function NotesList({ pane = false, activeId = null }) {
   const notes = useNotes();
@@ -155,7 +156,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   useBackToClose(selecting, clearSel);
   useEffect(() => {
     if (!selecting) return;
-    const onKey = (e) => e.key === 'Escape' && clearSel();
+    const onKey = (e) => isEscape(e) && clearSel(); // (not one that drops a word in the labels window)
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selecting]);
