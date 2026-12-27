@@ -573,9 +573,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = mode;
-    // The Android status bar blends into the surface-coloured top bar.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#212121' : '#f5f5f5');
-  }, [mode]);
+    // The Android status bar blends into the surface-coloured top bar. index.html has its colour for each theme of the device.
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+      m.content = (themePref === 'system' ? m.media.includes('dark') : mode === 'dark') ? '#212121' : '#f5f5f5';
+    }
+  }, [mode, themePref]);
 
   return (
     <ThemeProvider theme={theme}>
