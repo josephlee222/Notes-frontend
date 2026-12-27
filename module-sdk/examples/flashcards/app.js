@@ -3,7 +3,7 @@ import { createDeck } from './deck.js';
 import { createStore } from './decks.js';
 import { el, enter, isComposing, oncePerFrame } from './dom.js';
 import { createHome } from './home.js';
-import { connect, notes, storage, ui } from './notes-sdk.js';
+import { bar, connect, notes, storage, ui } from './notes-sdk.js';
 import { now } from './parts.js';
 import { createSession, gather } from './session.js';
 import { createStats } from './stats.js';
@@ -121,6 +121,7 @@ function draw() {
   const text = unsaved();
   notice.replaceChildren(...(text ? [el('p', { class: 'unsaved', role: 'status' }, text)] : []));
   view.draw();
+  if (!study) bar.set({ ...view.bar(), back: view.back });
   if (focus && document.activeElement?.dataset?.key !== focus) root.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -170,7 +171,8 @@ async function begin(decks, key, { extra = 0, only = null, practice = false } = 
     };
     study?.stop();
     document.body.classList.add('studying');
-    study = startStudy(root, { session, store, mixed: wanted.length > 1, onExit: leave, onOpen: openNote, ending });
+    const { title, depth = 0 } = view.bar();
+    study = startStudy(root, { session, store, mixed: wanted.length > 1, title: key === 'all' ? t('Study') : depth ? title : decks[0].title || t('Untitled'), depth: depth + 1, onExit: leave, onOpen: openNote, ending });
     study.unsaved(unsaved());
     root.removeAttribute('aria-busy');
   } catch (e) {
@@ -218,7 +220,7 @@ connect()
     // Escape goes back from a deck or the statistics.
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.repeat || isComposing(e) || study || view === home) return;
-      root.querySelector('[data-key="back"]')?.click();
+      view.back();
     });
     // The next card may be due by now.
     setInterval(drawSoon, 60_000);

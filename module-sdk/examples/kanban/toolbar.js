@@ -1,19 +1,21 @@
-// The bar above the board: which board, search and filters.
+// Which board, search and filters: in the app's own bar, or in one above the board where an older app has none for modules.
+// Under it are the filters that are on.
 import { matches, otherLabels } from './board.js';
-import { h, icon, isEscape } from './dom.js';
+import { h, icon, ICONS, isEscape } from './dom.js';
 import { compareText, t, tn } from './i18n.js';
-import { boardMenu } from './menus.js';
-import { notes } from './notes-sdk.js';
+import { boardItems } from './menus.js';
+import { bar, notes } from './notes-sdk.js';
 import { isFiltering, isShown, render, state } from './state.js';
 import { openMenu } from './ui.js';
 
-const bar = document.getElementById('bar');
+const row = document.getElementById('bar');
 const chips = document.getElementById('chips');
 let parts = null;
 
 export function makeToolbar() {
+  if (bar.here) return;
   const name = h('span', { class: 'label' });
-  const boards = h('button', { type: 'button', class: 'boards', 'aria-haspopup': 'menu', onclick: () => boardMenu(boards) }, icon('board'), name, icon('down'));
+  const boards = h('button', { type: 'button', class: 'boards', 'aria-haspopup': 'menu', onclick: () => openMenu(boards, boardItems(), { label: t('Boards') }) }, icon('board'), name, icon('down'));
   const input = h('input', { type: 'search', placeholder: t('Search this board'), 'aria-label': t('Search this board'), autocomplete: 'off', enterkeyhint: 'search' });
   const clear = h('button', { type: 'button', class: 'clear', hidden: true, 'aria-label': t('Clear'), title: t('Clear'), onclick: () => (setText(''), input.focus()) }, icon('close'));
   const search = h('label', { class: 'search' }, icon('search'), input, clear);
@@ -26,23 +28,36 @@ export function makeToolbar() {
     e.stopPropagation();
   });
   const badge = h('span', { class: 'badge', hidden: true });
-  const filter = h('button', { type: 'button', class: 'round', 'aria-haspopup': 'menu', 'aria-label': t('Filter'), title: t('Filter'), onclick: () => filterMenu(filter) }, icon('filter'), badge);
+  const filter = h('button', { type: 'button', class: 'round', 'aria-haspopup': 'menu', 'aria-label': t('Filter'), title: t('Filter'), onclick: () => openMenu(filter, filterItems, { label: t('Filter') }) }, icon('filter'), badge);
   parts = { name, boards, input, clear, badge, filter };
-  bar.replaceChildren(boards, search, filter);
-  bar.hidden = false;
+  row.replaceChildren(boards, search, filter);
+  row.hidden = false;
 }
 
+const outlined = (items) => items.map((i) => (i?.icon ? { ...i, icon: ICONS[i.icon] } : i));
+
 export function updateToolbar() {
-  const { board, boards, filter, hidden, cards, lists, loaded } = state;
-  parts.name.textContent = board.name;
-  parts.boards.setAttribute('aria-label', t('Board: {name}. Change or manage boards', { name: board.name }));
-  if (parts.input.value !== filter.text) parts.input.value = filter.text;
-  parts.clear.hidden = !filter.text;
+  const { filter, hidden, cards, lists, loaded } = state;
+  const { name } = state.board;
   const n = filter.labels.size + (filter.date ? 1 : 0);
-  parts.badge.hidden = !n;
-  parts.badge.textContent = n || '';
-  parts.filter.classList.toggle('on', !!n);
-  bar.classList.toggle('many', boards.length > 1);
+  if (bar.here) {
+    bar.set({
+      title: name,
+      menu: outlined(boardItems()),
+      menuLabel: t('Boards'),
+      search: { value: filter.text, placeholder: t('Search this board'), onInput: setText },
+      actions: [{ id: 'filter', icon: ICONS.filter, label: t('Filter'), badge: n, on: !!n, menu: outlined(filterItems()) }],
+    });
+  } else {
+    parts.name.textContent = name;
+    parts.boards.setAttribute('aria-label', t('Board: {name}. Change or manage boards', { name }));
+    if (parts.input.value !== filter.text) parts.input.value = filter.text;
+    parts.clear.hidden = !filter.text;
+    parts.badge.hidden = !n;
+    parts.badge.textContent = n || '';
+    parts.filter.classList.toggle('on', !!n);
+    row.classList.toggle('many', state.boards.length > 1);
+  }
 
   const ids = Object.values(lists).flat();
   const on = [];
@@ -59,7 +74,7 @@ export function updateToolbar() {
   chips.hidden = !on.length;
 }
 
-export const focusSearch = () => parts.input.focus();
+export const focusSearch = () => (bar.here ? bar.search() : parts.input.focus());
 
 // ---- Search ----------------------------------------------------------------------------------------------------------
 
@@ -83,6 +98,8 @@ function setText(text) {
 
 // ---- Filters ---------------------------------------------------------------------------------------------------------
 
+const MANY = 250; // labels in the menu
+
 const dates = () => ({ late: t('Overdue'), week: t('Due within 7 days'), none: t('No date') });
 function setDate(date) {
   state.filter.date = state.filter.date === date ? '' : date;
@@ -105,22 +122,20 @@ function labelsOnBoard() {
   return [...found.values()].sort((a, b) => compareText(a.name, b.name));
 }
 
-function filterMenu(anchor) {
+function filterItems() {
   const on = Object.values(state.lists).flat().map((id) => state.cards.get(id));
   const count = (date) => on.filter((c) => c && matches(c, state.board, { date })).length;
-  openMenu(
-    anchor,
-    () => {
-      const labels = labelsOnBoard();
-      return [
-        { heading: t('Date') },
-        ...Object.entries(dates()).map(([k, label]) => ({ label, checked: state.filter.date === k, hint: count(k), stay: true, onPick: () => setDate(k) })),
-        labels.length > 0 && { heading: t('Labels') },
-        ...labels.map((l) => ({ label: l.name, checked: state.filter.labels.has(l.key), hint: l.count, stay: true, onPick: () => toggleLabel(l.key) })),
-        isFiltering() && { divider: true },
-        isFiltering() && { label: t('Clear all'), icon: 'close', onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
-      ];
-    },
-    { label: t('Filter') },
-  );
+  const all = labelsOnBoard();
+  // (A menu in the app bar shows 300 items. Those that are on are there then, and the ones most cards have.)
+  const { labels: picked } = state.filter;
+  const first = new Set([...all].sort((a, b) => picked.has(b.key) - picked.has(a.key) || b.count - a.count).slice(0, MANY));
+  const labels = all.filter((l) => first.has(l)); // (in the order they were in: the one that was pressed stays where it is)
+  return [
+    { heading: t('Date') },
+    ...Object.entries(dates()).map(([k, label]) => ({ label, checked: state.filter.date === k, hint: String(count(k)), stay: true, onPick: () => setDate(k) })),
+    labels.length > 0 && { heading: t('Labels') },
+    ...labels.map((l) => ({ label: l.name, checked: state.filter.labels.has(l.key), hint: String(l.count), stay: true, onPick: () => toggleLabel(l.key) })),
+    isFiltering() && { divider: true },
+    isFiltering() && { label: t('Clear all'), icon: 'close', onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
+  ];
 }

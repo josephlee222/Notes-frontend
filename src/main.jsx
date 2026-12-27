@@ -14,11 +14,15 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { storageReady } from './db';
 import { startLanguage, useLanguage } from './i18n';
+import { nameManifest } from './manifestTheme';
 import { signInReady } from './signIn';
 
 installOverlayScrollbars();
 installKeyboardInset();
 installFocusRing();
+// Already now: the browser reads it as soon as the page is there, which may be before the app is drawn (App.jsx looks after
+// it from then on).
+nameManifest((document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches && 'dark')) === 'dark');
 
 // Another language draws the whole app anew, so nothing keeps text in the old one.
 // eslint-disable-next-line react-refresh/only-export-components

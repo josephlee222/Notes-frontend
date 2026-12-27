@@ -11,9 +11,10 @@
 import { checkAsk, choices, isReading, plainText, RIGHT, WRONG } from './answers.js';
 import { openCard } from './cardform.js';
 import { OPTIONS } from './decks.js';
-import { el, gapped, icon, isComposing, reduced, rich } from './dom.js';
+import { el, gapped, icon, isComposing, outlined, reduced, rich } from './dom.js';
 import { AGAIN, dayOf, EASY, GOOD, HARD, REVIEW } from './fsrs.js';
 import { withoutReadings } from './kana.js';
+import { bar as appBar } from './notes-sdk.js';
 import { canSay, hush, languageOf, onVoices, say } from './speech.js';
 import { hideSnack, openMenu, snack } from './ui.js';
 import { amount, language, relative, t, tn } from './words.js';
@@ -53,13 +54,14 @@ function wayFor({ ask, card }, { ask: way }) {
  *   session                    from session.js createSession()
  *   store                      where the decks are and the answers go (decks.js)
  *   mixed                      more than one deck is asked: say which a card is from
+ *   title, depth               for the app bar, where there is one: what is studied, and how deep in the page this is
  *   onExit()                   leave
  *   onOpen(deckId)             open the deck's note, or leave it out
  *   ending()                   { next, more }: when the next card comes back (or null), and { label, run } for a button
  *                              that goes on, both for the last screen
  * Returns { stop() }.
  */
-export function startStudy(root, { session, store, mixed = false, onExit, onOpen, ending, clock = () => Date.now() / 1000 }) {
+export function startStudy(root, { session, store, mixed = false, title = '', depth = 1, onExit, onOpen, ending, clock = () => Date.now() / 1000 }) {
   const { practice } = session;
   let shown = false;
   let since = 0; // when the buttons last changed places
@@ -101,8 +103,8 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   const view = el(
     'section',
     { class: 'study' },
-    el('header', { class: 'study-top' }, el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Stop studying'), title: t('Stop studying'), onclick: onExit }, icon('back')), progress, left, undoButton),
-    el('div', { class: 'study-sub' }, from, sayButton, moreButton),
+    !appBar.here && el('header', { class: 'study-top' }, el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Stop studying'), title: t('Stop studying'), onclick: onExit }, icon('back')), progress, left, undoButton),
+    el('div', { class: 'study-sub' }, from, sayButton, !appBar.here && moreButton),
     stage,
     status,
     actions,
@@ -111,12 +113,24 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
   // ---- Drawing ----
 
   function drawTop() {
+    const canUndo = session.canUndo || !!putBack;
+    appBar.set({
+      title,
+      subtitle: done ? '' : tn(session.left, '{n} left', '{n} left'),
+      depth,
+      back: onExit,
+      progress: session.total ? 1 - session.left / session.total : 1,
+      actions: outlined([
+        { id: 'undo', icon: 'undo', label: t('Undo'), disabled: !canUndo, stay: true, onPress: undo },
+        !done && session.current && { id: 'more', icon: 'more', label: t('This card'), menu: outlined(cardItems()) },
+      ]),
+    });
     progress.setAttribute('aria-valuemax', String(session.total));
     const finished = session.total - session.left;
     bar.style.transform = `scaleX(${session.total ? finished / session.total : 1})`;
     progress.setAttribute('aria-valuenow', String(finished));
     left.textContent = tn(session.left, '{n} left', '{n} left');
-    undoButton.disabled = !session.canUndo && !putBack;
+    undoButton.disabled = !canUndo;
   }
 
   function drawCard() {
@@ -213,7 +227,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     actions.className = `actions grades${practice ? ' two' : ''}`;
     actions.replaceChildren(...buttons);
     // (Screen readers say the button, and the answer as what describes it.)
-    actions.querySelector('.suggested').focus({ preventScroll: true });
+    focus(actions.querySelector('.suggested'));
   }
   const hint = (key) => el('kbd', { 'aria-hidden': 'true' }, key);
   const settled = (e) => !e.detail || performance.now() - since > SETTLE; // (detail is 0 for keys and screen readers)
@@ -307,15 +321,19 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
     prepare();
     drawCard();
     drawActions();
-    card.focus({ preventScroll: true });
+    focus(card);
     toEntry();
     if (optionsNow().aloud === 'both') speak();
     if (!reduced()) card.animate([{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN, delay: 40, fill: 'backwards' });
   }
 
+  /** (Not while the keyboard is on Undo in the app bar, for the next one: it would be taken away from there.) */
+  function focus(e) {
+    if (document.hasFocus()) e.focus({ preventScroll: true });
+  }
   /** Back to the field, where there is one: a card to type is answered from the keyboard. */
   function toEntry() {
-    if (way === 'type' && !shown && !done) entry.focus({ preventScroll: true });
+    if (way === 'type' && !shown && !done) focus(entry);
   }
 
   /** Go on after the last screen. */
@@ -398,19 +416,14 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
 
   const canWrite = () => deckOf(session.current)?.note.permission !== 'view';
 
-  function openMore() {
-    openMenu(
-      moreButton,
-      [
-        { label: canWrite() ? t('Edit card') : t('About this card'), icon: 'edit', onPick: edit },
-        { label: t('Set aside'), icon: 'aside', onPick: () => leaveOut('aside', t('Set aside, not asked any more')) },
-        { label: t('I know this already'), icon: 'known', onPick: () => leaveOut('known', t('Asked again in a month or more')) },
-        onOpen && { divider: true },
-        onOpen && { label: t('Open note'), icon: 'note', onPick: () => onOpen(session.current.deck) },
-      ],
-      { label: t('This card') },
-    );
-  }
+  const cardItems = () => [
+    { label: canWrite() ? t('Edit card') : t('About this card'), icon: 'edit', onPick: edit },
+    { label: t('Set aside'), icon: 'aside', onPick: () => leaveOut('aside', t('Set aside, not asked any more')) },
+    { label: t('I know this already'), icon: 'known', onPick: () => leaveOut('known', t('Asked again in a month or more')) },
+    onOpen && { divider: true },
+    onOpen && { label: t('Open note'), icon: 'note', onPick: () => onOpen(session.current.deck) },
+  ];
+  const openMore = () => openMenu(moreButton, cardItems(), { label: t('This card') });
 
   function leaveOut(how, text) {
     const deck = deckOf(session.current);
@@ -477,6 +490,7 @@ export function startStudy(root, { session, store, mixed = false, onExit, onOpen
 
   function finish() {
     done = true;
+    drawTop();
     hush();
     const { cards, right } = session.summary;
     const { next = null, more = null } = ending?.() || {};

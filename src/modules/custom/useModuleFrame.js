@@ -25,7 +25,9 @@ export const GIVE_UP = 15000;
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole) }
+ *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole), bar(what) }
+ *              bar gets what the module has in the app bar (bar.js) with press(id, value) and focus(), which goes to
+ *              the frame; or null when there is no module to show it for
  *   before     async (method, params), run before a server call (save the open note, say)
  *   after      (method, params, result), run after a server call that changed something
  *   needsHello true for slots that only make sense with the SDK (a page without it is shown anyway)
@@ -40,6 +42,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const { user } = useAuth();
   const frame = useRef(null);
   const bridge = useRef(null);
+  const onLoad = useRef(null);
   // 'loading' -> 'ready' (hello, or loaded without the SDK) | 'failed'
   const [phase, setPhase] = useState('loading');
   const [loaded, setLoaded] = useState(false);
@@ -50,8 +53,26 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
 
   useEffect(() => {
     const now = latest.current;
+    const el = frame.current;
+    let bar = null;
+    let page = 0; // goes up when another page says hello in the same frame: a module may reload itself, or have several
+    let pageBefore = 0; // the same, when the frame loaded last
+    let finds = 0; // goes up when the module asks for the search
+    // (While Firefox handles a key press it doesn't move the focus into a frame: then right after it.)
+    const focus = () => {
+      el.focus({ preventScroll: true });
+      if (document.activeElement !== el) queueMicrotask(() => el.focus({ preventScroll: true }));
+    };
+    const showBar = (what) => {
+      bar = what;
+      latest.current.ui.bar({ ...what, page, find: finds, press: (n, value) => b.press(what.rev, n, value), focus });
+    };
+    const noBar = () => {
+      finds = 0;
+      if (bar) latest.current.ui.bar((bar = null));
+    };
     const b = connectModule({
-      frame: frame.current,
+      frame: el,
       module: { id, name: info.name, version: info.version },
       slot: now.slot,
       context: now.context,
@@ -79,18 +100,30 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
+        ...(now.ui?.bar ? { bar: showBar, barSearch: () => bar && (finds++, showBar(bar)) } : {}),
         // (Whether the block can be changed may change while the frame runs.)
         get update() {
           return latest.current.ui?.update;
         },
         draft: (text, whole) => latest.current.ui?.draft?.(text, whole),
       },
-      onHello: () => setPhase('ready'),
+      onHello: () => {
+        page++;
+        noBar();
+        setPhase('ready');
+      },
     });
     bridge.current = b;
+    // Another page in the frame that has no SDK: what the one before had in the bar means nothing there.
+    onLoad.current = () =>
+      setTimeout(() => {
+        if (page === pageBefore && bridge.current === b) noBar();
+        pageBefore = page;
+      }, HELLO_WAIT);
     return () => {
       b.dispose();
       bridge.current = null;
+      if (bar) now.ui.bar(null);
     };
     // (base: another package may have the same version.)
   }, [id, info.name, info.version, info.base, slot.entry, attempt, latest]);
@@ -141,7 +174,10 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       sandbox: 'allow-scripts allow-forms',
       allow: '',
       referrerPolicy: 'no-referrer',
-      onLoad: () => setLoaded(true),
+      onLoad: () => {
+        setLoaded(true);
+        onLoad.current?.();
+      },
       'data-testid': 'module-frame',
       'data-slot': slot.type,
       'data-ready': phase === 'ready' ? '1' : '0',

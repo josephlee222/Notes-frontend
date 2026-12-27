@@ -27,6 +27,7 @@ import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
 import { lazyPart } from './lazyPart';
 import { lazyDialog } from './lazyDialog';
+import { nameManifest } from './manifestTheme';
 import ErrorBoundary, { PageBoundary, Trouble } from './components/ErrorBoundary';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
@@ -587,6 +588,7 @@ export default function App() {
     for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
       m.content = (themePref === 'system' ? m.media.includes('dark') : mode === 'dark') ? '#212121' : '#f5f5f5';
     }
+    nameManifest(mode === 'dark');
   }, [mode, themePref]);
 
   return (

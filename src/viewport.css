@@ -34,3 +34,8 @@ body { padding-bottom: var(--kb-inset, 0px); }
     }
   }
 }
+
+/* A module's frame under an open menu, drawer or dialog takes no taps. A frame is a page of its own, and Chrome on Android
+   may work out by itself, from where the finger is, that a tap is for it, whatever lies over it. */
+body:has(> .MuiModal-root:not(.MuiModal-hidden)) #root iframe,
+.MuiModal-root:has(~ .MuiModal-root:not(.MuiModal-hidden)) iframe { pointer-events: none; }

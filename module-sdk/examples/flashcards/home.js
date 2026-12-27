@@ -1,15 +1,15 @@
 // The first view of the page: what is due today, the week so far, and the decks.
 import { deckText } from './cards.js';
 import { streak } from './decks.js';
-import { el, icon } from './dom.js';
+import { el, icon, outlined } from './dom.js';
 import { cardsForm, example } from './form.js';
 import { dayOf, dayStart } from './fsrs.js';
-import { notes, ui } from './notes-sdk.js';
+import { bar, notes, ui } from './notes-sdk.js';
 import { iconButton, meter, now, spinner, todo } from './parts.js';
 import { allSettings } from './settings.js';
 import { list, noneLeft, relative, t, tn, trouble, weekday } from './words.js';
 
-/** ctx: what app.js gives its views. Returns { node, draw() }. */
+/** ctx: what app.js gives its views. Returns { node, draw(), bar() }: bar() is what is in the app bar (bar.set in the SDK). */
 export function createHome(ctx) {
   const { store } = ctx;
   let form = null; // the new deck's form while it is open
@@ -87,14 +87,21 @@ export function createHome(ctx) {
     );
   }
 
+  const buttons = () =>
+    ctx.loaded && store.list().length > 0
+      ? [
+          { id: 'stats', icon: 'stats', label: t('Statistics'), onPress: () => ctx.go({ name: 'stats' }) },
+          { id: 'settings', icon: 'settings', label: t('Study settings'), onPress: () => allSettings(store) },
+        ]
+      : [];
+
   function toolbar(decks) {
     if (!ctx.loaded || !decks.length) return null;
     return el(
       'header',
       { class: 'toolbar' },
       el('h2', null, t('Decks')),
-      iconButton('stats', t('Statistics'), () => ctx.go({ name: 'stats' }), { 'data-key': 'stats' }),
-      iconButton('settings', t('Study settings'), () => allSettings(store), { 'data-key': 'settings' }),
+      !bar.here && buttons().map((b) => iconButton(b.icon, b.label, b.onPress, { 'data-key': b.id })),
       !form && el('button', { class: 'button tonal', type: 'button', 'data-key': 'new', onclick: openForm }, icon('add'), t('New deck')),
     );
   }
@@ -175,5 +182,5 @@ export function createHome(ctx) {
     form.focus();
   }
 
-  return { node, draw, title: t('Flashcards') };
+  return { node, draw, bar: () => ({ title: t('Flashcards'), actions: outlined(buttons()) }) };
 }

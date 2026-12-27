@@ -59,6 +59,8 @@ const PATHS = {
   file: 'M14 2H6a2 2 0 0 0-2 2v16c0 1.1.9 2 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm4 18H6V4h7v5h5v11ZM8 15.01l1.41 1.41L11 14.84V19h2v-4.16l1.59 1.59L16 15.01 12.01 11 8 15.01Z',
   both: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3ZM21 9l-3.99-4v3H10v2h7.01v3L21 9Z',
 };
+/** Menu items or buttons as the app bar wants them: with the outline of their icon instead of its name. */
+export const outlined = (items) => items.filter(Boolean).map((i) => (i.icon ? { ...i, icon: PATHS[i.icon] } : i));
 const SVG = 'http://www.w3.org/2000/svg';
 export function icon(name) {
   const svg = document.createElementNS(SVG, 'svg');

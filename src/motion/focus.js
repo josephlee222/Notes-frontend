@@ -8,9 +8,11 @@ import { afterTransition } from './hooks';
 
 const isField = (el) => el?.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el?.tagName);
 
-// What the person used last: 'keys', 'typing' in a field (which phones do too), or 'mouse', 'touch' and 'pen'.
+// ('typing' in a field: phones do that too.)
 let last = '';
 let tab = false;
+/** What the person used last: 'keys', 'typing', 'mouse', 'touch', 'pen' or ''. */
+export const usedLast = () => last;
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (e) => ((last = e.pointerType), (tab = false)), true);
   window.addEventListener('keydown', (e) => (last = isField(e.target) && e.key !== 'Escape' && !(e.ctrlKey || e.metaKey || e.altKey) ? 'typing' : 'keys'), true);

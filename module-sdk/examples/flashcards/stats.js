@@ -1,55 +1,14 @@
 // The statistics view: how much was studied and remembered, what comes back in the next days, and how well the cards are
-// known. figures() works the numbers out (stats.test.js); the rest draws them.
-import { streak } from './decks.js';
+// known. figures.js works the numbers out.
 import { el } from './dom.js';
+import { figures, shades } from './figures.js';
 import { dayOf, dayStart } from './fsrs.js';
+import { bar } from './notes-sdk.js';
 import { iconButton, now } from './parts.js';
 import { amount, dayName, list, percent, relative, t, tn, weekday } from './words.js';
 
 const HOUR = 3600;
-const WEEKS = 53;
 const AHEAD = 30;
-const RECENT = 30; // days that "remembered" looks at
-
-/** What the days say: { answers, seconds } today, the row of days, the share remembered lately (null without reviews),
- *  the best row, and every day of the last `weeks` weeks as { at, answers, fresh, seconds }, from a Monday on; null for
- *  days to come. */
-export function figures(days, at, weeks = WEEKS) {
-  const [answers = 0, , , , seconds = 0] = days[dayOf(at)] || [];
-  let [known, asked] = [0, 0];
-  for (let i = 0; i < RECENT; i++) {
-    const [, , right = 0, reviews = 0] = days[dayOf(dayStart(at, -i) + HOUR)] || [];
-    known += right;
-    asked += reviews;
-  }
-  const monday = -((new Date(dayStart(at) * 1000).getDay() + 6) % 7);
-  const grid = Array.from({ length: weeks * 7 }, (_, i) => {
-    const plus = monday - (weeks - 1) * 7 + i;
-    if (plus > 0) return null;
-    const day = dayStart(at, plus) + HOUR;
-    const [a = 0, fresh = 0, , , secs = 0] = days[dayOf(day)] || [];
-    return { at: day, answers: a, fresh, seconds: secs };
-  });
-  let best = 0;
-  let run = 0;
-  let before = null;
-  for (const key of Object.keys(days).sort()) {
-    const [y, m, d] = key.split('-').map(Number);
-    const day = Date.UTC(y, m - 1, d) / 86400_000;
-    run = day - before === 1 ? run + 1 : 1;
-    before = day;
-    best = Math.max(best, run);
-  }
-  return { answers, seconds, row: streak(days, at), best, remembered: asked ? known / asked : null, asked, grid };
-}
-
-/** A day's shade, 0 to 4, against the other days: a few long days don't make all others pale. */
-export function shades(grid) {
-  const all = grid.filter((d) => d?.answers).map((d) => d.answers).sort((a, b) => a - b);
-  const at = (share) => all[Math.min(all.length - 1, Math.floor(all.length * share))];
-  const steps = [at(0.25), at(0.5), at(0.75)];
-  return (answers) => (!answers ? 0 : 1 + steps.filter((s, i) => answers > s || (i === 0 && all.length < 4)).length);
-}
 
 const duration = (seconds) => (seconds < 3600 ? amount(Math.max(1, Math.round(seconds / 60)), 'minute') : amount(Math.round(seconds / 360) / 10, 'hour'));
 
@@ -57,6 +16,7 @@ const duration = (seconds) => (seconds < 3600 ? amount(Math.max(1, Math.round(se
 export function createStats(ctx) {
   const { store } = ctx;
   const node = el('div', { class: 'view stats' });
+  const back = () => ctx.go({ name: 'home' }, -1);
   let drawn = '';
 
   // ---- The little window that says what is under the pointer ----
@@ -218,7 +178,9 @@ export function createStats(ctx) {
     const some = Object.keys(store.days).length > 0;
     node.replaceChildren(
       ...[
-        el('header', { class: 'head' }, iconButton('back', t('Back'), () => ctx.go({ name: 'home' }, -1), { 'data-key': 'back' }), el('div', { class: 'head-text' }, el('h1', { tabIndex: -1 }, t('Statistics')))),
+        bar.here
+          ? el('h1', { class: 'sr', tabIndex: -1 }, t('Statistics'))
+          : el('header', { class: 'head' }, iconButton('back', t('Back'), back, { 'data-key': 'back' }), el('div', { class: 'head-text' }, el('h1', { tabIndex: -1 }, t('Statistics')))),
         !some && ctx.loaded && el('div', { class: 'message' }, el('h2', null, t('Nothing studied yet')), el('p', null, t('What you study shows here from the first card on.'))),
         some && tiles(f),
         some && calendar(f),
@@ -231,5 +193,5 @@ export function createStats(ctx) {
     node.querySelectorAll('details').forEach((d, i) => (d.open = !!open[i]));
   }
 
-  return { node, draw, title: t('Statistics'), leave: () => removeEventListener('scroll', hide, true) };
+  return { node, draw, back, bar: () => ({ title: t('Statistics'), depth: 1 }), leave: () => removeEventListener('scroll', hide, true) };
 }

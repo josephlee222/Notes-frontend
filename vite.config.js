@@ -149,6 +149,22 @@ function signInFiles() {
   };
 }
 
+// The manifest once more for the dark theme: it is all that says how the installed app looks around the page on Android
+// (src/manifestTheme.js names the one that the page is to have).
+function darkManifest() {
+  return {
+    name: 'dark-manifest',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const { source } = bundle['manifest.webmanifest'];
+        this.emitFile({ type: 'asset', fileName: 'manifest-dark.webmanifest', source: JSON.stringify({ ...JSON.parse(source), theme_color: '#1c1c1c', background_color: '#1c1c1c' }) });
+      },
+    },
+  };
+}
+
 // The installed app's own texts, for browsers that read `*_localized` members (Chrome and Edge 148 and later;
 // others use the English ones). They follow the browser's language, not the one chosen in the app. The region
 // tags are for browsers that match tags as they are written.
@@ -183,6 +199,7 @@ export default defineConfig({
     react(),
     chunkLists(),
     signInFiles(),
+    darkManifest(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

@@ -166,19 +166,15 @@ async function deleteColumn(column) {
 
 // ---- Boards ----------------------------------------------------------------------------------------------------------
 
-export function boardMenu(anchor) {
+export function boardItems() {
   const { boards, board } = state;
-  openMenu(
-    anchor,
-    [
-      ...boards.map((b) => ({ label: b.name, checked: b.id === board.id, onPick: () => openBoard(b) })),
-      { divider: true },
-      { label: t('New board'), icon: 'add', disabled: !act.roomForBoard(), onPick: newBoard },
-      { label: t('Rename this board'), icon: 'rename', onPick: renameBoard },
-      { label: t('Delete this board'), icon: 'delete', danger: true, disabled: boards.length < 2, onPick: deleteBoard },
-    ],
-    { label: t('Boards') },
-  );
+  return [
+    ...boards.map((b) => ({ label: b.name, checked: b.id === board.id, onPick: () => openBoard(b) })),
+    { divider: true },
+    { label: t('New board'), icon: 'add', disabled: !act.roomForBoard(), onPick: newBoard },
+    { label: t('Rename this board'), icon: 'rename', onPick: renameBoard },
+    { label: t('Delete this board'), icon: 'delete', danger: true, disabled: boards.length < 2, onPick: deleteBoard },
+  ];
 }
 
 const names = (but) => state.boards.filter((b) => b !== but).map((b) => b.name);

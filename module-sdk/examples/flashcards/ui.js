@@ -1,6 +1,7 @@
 // Menus, dialogs and the message at the bottom, drawn like the app's own (after those of the Kanban example). A menu
 // opens beside what was clicked, or as a sheet from the bottom on narrow screens.
 import { animate, el, icon, isEscape } from './dom.js';
+import { bar as appBar } from './notes-sdk.js';
 import { t } from './words.js';
 
 // ---- Menus -----------------------------------------------------------------------------------------------------------
@@ -47,6 +48,7 @@ export function openMenu(anchor, items, { label } = {}) {
   function close({ focus = true } = {}) {
     if (menu?.root !== root) return;
     menu = null;
+    uncover();
     removeEventListener('resize', place);
     anchor.setAttribute('aria-expanded', 'false');
     scrim.style.pointerEvents = 'none';
@@ -73,6 +75,7 @@ export function openMenu(anchor, items, { label } = {}) {
   addEventListener('resize', place);
   anchor.setAttribute('aria-expanded', 'true');
   menu = { root, close };
+  const uncover = appBar.cover(sheet ? 'dim' : 'clear', () => close());
   document.body.append(scrim, root);
   place();
   (rows().find((r) => r.getAttribute('aria-checked') === 'true') || rows()[0])?.focus({ preventScroll: true });
@@ -94,6 +97,7 @@ export function dialog({ title, body, actions, made, wide = false }) {
     const finish = (value) => {
       if (over || value === undefined) return;
       over = true;
+      uncover();
       const end = () => {
         root.close();
         root.remove();
@@ -128,6 +132,7 @@ export function dialog({ title, body, actions, made, wide = false }) {
     root.addEventListener('pointerdown', (e) => (down = beside(e)));
     root.addEventListener('click', (e) => down && beside(e) && finish(null));
     document.body.append(root);
+    const uncover = appBar.cover('dim', () => finish(null));
     made?.(finish);
     root.showModal();
     (root.querySelector('[data-focus]') || root.querySelector('input:checked, select') || buttons.at(-1)).focus({ preventScroll: true });

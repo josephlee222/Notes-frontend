@@ -135,6 +135,14 @@ storage or sign-in.
   page in `<iframe sandbox="allow-scripts allow-forms">`. Without `allow-same-origin` the frame has no origin:
   no storage, no service worker, nothing shared between modules.
 - `CustomModulePage.jsx` (lazy, `/m/<id>`): the `page` slot, or the usual "turned off" page.
+- `ModuleBar.jsx`: the app bar above it. The module says what is in it (`bar.set` in the SDK), `bar.js` lets through only
+  words, outlines of icons and what is on or off, and the app draws that: the title with a menu, a search, buttons with
+  "More" for those without a place, a back arrow, a thin line of progress. What was pressed goes back as `host.bar`. Every
+  level the module is deep, and every menu or dialog it shows, has an entry in the history, and there is one to spare
+  (`useBackSteps.js` says why), so the back button closes that first. A module that doesn't answer can always be left:
+  pressing the arrow or the back button again goes without it. `TopBar` has `face`, `over`, `inert`, `under` and
+  `tinted` for all this. While a window of the app is open,
+  frames under it get no taps (`src/viewport.css`): Chrome on Android gave them some of those on the window.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
   block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in
@@ -152,7 +160,7 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows), `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize` and `ui.close` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize` and `ui.close` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
   sent as `host.theme`, changes of the block's code or the open note as `host.context`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The app's side of the messages, as far as a code block's text goes.
 let sdk;
 let hears;
+const does = {}; // what the page listens to besides that
 const sent = [];
 const host = { postMessage: (msg) => sent.push(msg) };
 const tell = (data) => hears({ source: host, data: { jsonrpc: '2.0', ...data } });
@@ -11,7 +12,7 @@ const answer = (i, error) => tell({ id: sent[i].id, ...(error ? { error: { messa
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => type === 'message' && (hears = fn) });
+  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)) });
   sent.length = 0;
   vi.resetModules();
   sdk = await import('./notes-sdk.js');
@@ -66,4 +67,183 @@ it('asks the app to scroll, whatever it answers', async () => {
   expect(sent.at(-1)).toMatchObject({ method: 'ui.reveal', params: { top: 5, bottom: 9 } });
   answer(sent.length - 1, 'whatever');
   expect(await done).toBe(undefined);
+});
+
+describe('the app bar', () => {
+  const page = { scrollTop: 0 };
+  let scrolls;
+  beforeEach(async () => {
+    page.scrollTop = 0;
+    const root = { dataset: {}, style: { setProperty: () => {} } };
+    vi.stubGlobal('document', { documentElement: root, scrollingElement: page, addEventListener: (type, fn) => type === 'scroll' && (scrolls = fn) });
+  });
+  const hello = async (result) => {
+    const done = sdk.connect();
+    tell({ id: sent.at(-1).id, result });
+    await done;
+    sent.length = 0;
+  };
+  const press = (rev, id, value) => tell({ method: 'host.bar', params: { rev, id, value } });
+  const last = () => sent.at(-1).params;
+
+  it('does nothing in an app that has none for modules', async () => {
+    await hello({ hostApi: 2, slot: { type: 'page' } });
+    expect(sdk.bar.here).toBe(false);
+    sdk.bar.set({ title: 'Board' });
+    sdk.bar.search();
+    sdk.bar.cover('dim', () => {})();
+    expect(sent).toEqual([]);
+  });
+  it('gets what is on screen, without the functions, and only when it changed', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    const look = (n) => ({ title: 'Board', back: () => run(`back ${n}`), actions: [null, { id: 'a', icon: 'M1 1z', label: 'A', onPress: () => run(`a ${n}`) }], menu: [false, { label: 'X', onPick: () => run(`x ${n}`) }] });
+    sdk.bar.set(look(1));
+    expect(sent).toHaveLength(1);
+    expect(last()).toMatchObject({ rev: 1, title: 'Board', scrolled: false, actions: [{ id: 'a', icon: 'M1 1z', label: 'A' }], menu: [{ label: 'X' }] });
+    expect(JSON.stringify(sent)).toBe(JSON.stringify(structuredClone(sent)));
+    sdk.bar.set(look(2));
+    expect(sent).toHaveLength(1);
+    press(1, 'action/a');
+    press(1, 'menu/0');
+    press(1, 'back');
+    press(1, 'menu/7');
+    expect(run.mock.calls.flat()).toEqual(['a 2', 'x 2', 'back 2']);
+  });
+  it('does what a menu said when it was pressed, but goes back from where the page is now', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Deck', depth: 1, back: () => run('leave'), menu: [{ label: 'One', onPick: () => run('one') }] });
+    sdk.bar.set({ title: 'Home', menu: [{ label: 'Two', onPick: () => run('two') }] });
+    press(1, 'menu/0');
+    press(1, 'back');
+    expect(run.mock.calls.flat()).toEqual(['one']);
+  });
+  it('keeps what is typed until the page has seen it', async () => {
+    await hello({ hostApi: 2, bar: true });
+    let text = '';
+    const show = () => sdk.bar.set({ title: 'Board', search: { value: text, placeholder: 'Search', onInput: (now) => ((text = now), show()) } });
+    show();
+    expect(last().search).toEqual({ value: '', placeholder: 'Search', seen: 0 });
+    press(1, 'search', { text: 'a', n: 1 });
+    expect(last().search).toEqual({ value: 'a', placeholder: 'Search', seen: 1 });
+  });
+  it('doesn’t say that the page has seen it before the page answers, when something else changes in the bar', async () => {
+    await hello({ hostApi: 2, bar: true });
+    let text = '';
+    const show = () => sdk.bar.set({ title: 'Board', search: { value: text, onInput: (now) => (text = now) } });
+    show();
+    press(1, 'search', { text: 'ab', n: 2 });
+    page.scrollTop = 40;
+    scrolls();
+    sdk.bar.cover('clear', () => {})();
+    expect(sent).toHaveLength(4);
+    expect(last().search).toMatchObject({ value: '', seen: 0 });
+    show();
+    expect(last().search).toMatchObject({ value: 'ab', seen: 2 });
+  });
+  it('takes a late answer for what it is, and a value of the page’s own for the last word', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const show = (value, more) => sdk.bar.set({ title: 'Board', search: { value, onInput: () => {} }, ...more });
+    const now = () => [last().search.value, last().search.seen];
+    show('');
+    press(1, 'search', { text: 'w', n: 1 });
+    press(1, 'search', { text: 'wa', n: 2 });
+    show('', { progress: 0.3 }); // something else changed while it waits
+    expect(now()).toEqual(['', 0]);
+    show('w');
+    expect(now()).toEqual(['w', 1]);
+    press(1, 'search', { text: 'wat', n: 3 });
+    show('wa');
+    show('w'); // answers that come in the wrong order
+    expect(now()).toEqual(['w', 2]);
+    show('wat');
+    expect(now()).toEqual(['wat', 3]);
+    show('');
+    expect(now()).toEqual(['', 3]);
+    press(1, 'search', { text: 'x', n: 4 });
+    show('water');
+    expect(now()).toEqual(['water', 4]);
+  });
+  it('starts afresh when the page says hello again', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const show = (value) => sdk.bar.set({ title: 'Board', search: { value, onInput: () => {} } });
+    show('');
+    press(1, 'search', { text: 'w', n: 7 });
+    show('w');
+    await hello({ hostApi: 2, bar: true });
+    press(2, 'search', { text: 'wa', n: 1 });
+    sdk.bar.cover('dim', () => {});
+    expect(last().search).toMatchObject({ value: 'w', seen: 0 });
+  });
+  it('is another colour above a page that is scrolled', async () => {
+    await hello({ hostApi: 2, bar: true });
+    scrolls(); // (nothing in the bar yet)
+    sdk.bar.set({ title: 'Deck' });
+    page.scrollTop = 40;
+    scrolls();
+    scrolls();
+    expect(sent.map((m) => m.params.scrolled)).toEqual([false, true]);
+  });
+  it('is covered as long as a menu or a dialog is open, one over the other too', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Board' });
+    const dialog = sdk.bar.cover('dim', () => run('dialog'));
+    const menu = sdk.bar.cover('clear', () => run('menu'));
+    expect(last()).toMatchObject({ cover: 'dim', covers: 2 });
+    press(2, 'cover');
+    menu();
+    menu();
+    expect(last().covers).toBe(1);
+    press(2, 'cover');
+    dialog();
+    expect([last().cover, last().covers]).toEqual([undefined, undefined]);
+    press(2, 'cover');
+    expect(run.mock.calls.flat()).toEqual(['menu', 'dialog']);
+  });
+  it('has the back button close what lies over the page before it goes back', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const run = vi.fn();
+    sdk.bar.set({ title: 'Deck', depth: 1, back: () => run('back') });
+    const close = sdk.bar.cover('dim', () => (run('dialog'), close()));
+    press(1, 'back'); // (from before the dialog, too)
+    press(1, 'back');
+    expect(run.mock.calls.flat()).toEqual(['dialog', 'back']);
+  });
+  it('says when the page was used last, and at once after the back button', async () => {
+    await hello({ hostApi: 2, bar: true });
+    sdk.bar.set({ title: 'Deck', depth: 1, back: () => {} });
+    expect(last().usedAt).toBe(0);
+    const from = Date.now();
+    does.pointerdown({ type: 'pointerdown', pointerType: 'mouse' });
+    does.pointerup({ type: 'pointerup', pointerType: 'mouse' });
+    sdk.bar.cover('dim', () => {})();
+    expect(last().usedAt).toBe(from);
+    const many = sent.length;
+    press(1, 'back');
+    vi.advanceTimersByTime(3000);
+    does.pointerdown({ type: 'pointerdown', pointerType: 'touch' }); // (may be the start of a scroll)
+    does.keydown({ type: 'keydown', key: 'Escape' });
+    expect(sent).toHaveLength(many);
+    does.pointerup({ type: 'pointerup', pointerType: 'touch' });
+    does.keydown({ type: 'keydown', key: 'a' });
+    expect(sent).toHaveLength(many + 1);
+    expect(last()).toMatchObject({ title: 'Deck', depth: 1, usedAt: from + 3000 });
+  });
+  it('is covered without anything else in it', async () => {
+    await hello({ hostApi: 2, bar: true });
+    const close = sdk.bar.cover('dim', () => {});
+    expect(last()).toMatchObject({ rev: 1, cover: 'dim', covers: 1 });
+    close();
+    expect(last().cover).toBe(undefined);
+  });
+  it('is sent again when the page says hello again', async () => {
+    await hello({ hostApi: 2, bar: true });
+    sdk.bar.set({ title: 'Board' });
+    const again = sdk.connect();
+    tell({ id: sent.at(-1).id, result: { bar: true } });
+    await again;
+    expect(sent.filter((m) => m.method === 'bar.set').map((m) => m.params.title)).toEqual(['Board', 'Board']);
+  });
 });

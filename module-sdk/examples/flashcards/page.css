@@ -18,7 +18,18 @@ body.page {
   animation: none;
 }
 
-/* The heading of a deck and of the statistics. */
+/* For people who hear the page: what everyone else reads in the app bar. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The heading of a deck and of the statistics, where the app has no bar for it. */
 .head {
   display: flex;
   align-items: center;
@@ -369,6 +380,10 @@ body.studying,
   }
   #root {
     padding: 4px 12px 24px;
+  }
+  /* (No heading of its own under the app's bar.) */
+  [data-app-bar] body:not(.studying) #root {
+    padding-top: 8px;
   }
   .studying #root {
     padding: 0;

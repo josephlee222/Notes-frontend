@@ -4,9 +4,10 @@
 //
 // Each open overlay gets its own history entry with the same URL. Back pops that entry and we
 // close the overlay, hiding the popstate from React Router. When an overlay is closed some other
-// way, its entry is left in place and marked dead; going back through a dead entry is skipped.
+// way, its entry is left in place and marked dead; going back through a dead entry is skipped, and what opens next
+// takes it over, so opening and closing doesn't fill the history (browsers keep 50 entries, then the pages before go).
 import { useEffect } from 'react';
-import { cameTo, leave, overlaysUnder, wrote } from './trail';
+import { cameTo, leave, overlaysUnder, usableOnTop, wrote } from './trail';
 import { useLatest } from './useLatest';
 
 const stack = []; // { id, close, viaBack }
@@ -15,7 +16,8 @@ let seq = 0;
 let last = history.state;
 let page = { state: history.state, href: location.href }; // the page the router shows, under any overlays
 
-const newId = () => `${Date.now().toString(36)}-${++seq}`;
+const LOAD = `${Date.now().toString(36)}-`; // the entries of this page load begin with it
+const newId = () => `${LOAD}${++seq}`;
 
 const entryNow = () => ({ key: history.state?.key, overlay: history.state?.__overlay, path: location.pathname, search: location.search });
 wrote(entryNow());
@@ -31,15 +33,40 @@ for (const m of ['pushState', 'replaceState']) {
   };
 }
 
-// An overlay entry left over from before a reload has nothing to close: treat it as dead.
-if (history.state?.__overlay) dead.set(history.state.__overlay, location.href);
+// An overlay entry left over from before a reload has nothing to close: treat it as dead. There may be more of them under
+// it, so this looks at each one that comes up.
+const lookAt = (id) => id && !id.startsWith(LOAD) && dead.set(id, location.href);
+lookAt(history.state?.__overlay);
 
-function open(close) {
-  const entry = { id: newId(), close, viaBack: false, href: location.href };
-  history.pushState({ ...history.state, __overlay: entry.id }, '');
+/** The id of an entry that nothing is open for, so that the next can have it, or nothing. */
+const spare = () => usableOnTop((id) => dead.get(id) === location.href);
+
+/** Back calls close() from now on, instead of leaving the page. Returns the entry, for closedElsewhere(). */
+export function open(close) {
+  const left = spare();
+  const entry = { id: left || newId(), close, viaBack: false, href: location.href };
+  if (left) dead.delete(left);
+  else {
+    try {
+      history.pushState({ ...history.state, __overlay: entry.id }, '');
+    } catch {
+      return entry; // (Safari takes no more than 100 in 10 seconds. Back leaves the page then.)
+    }
+  }
   stack.push(entry);
   return entry;
 }
+
+// Chrome's Back goes past every entry that a page added without the person having done something since the last Back, and
+// so out of the app. What is done inside a module's frame shows only in userActivation, and that lasts up to 5 seconds: it
+// may be from before that Back, unless the module says when it was.
+const LASTS = 5000;
+let backAt = 0;
+let usedAt = 0;
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => (usedAt = Date.now()), true);
+/** Whether Back will stop at an entry that open() makes now. inFrame: when a module's page was used last, as it says. */
+export const canOpen = (inFrame = 0) =>
+  !backAt || Math.max(usedAt, inFrame) > backAt || !!spare() || (Date.now() - backAt > LASTS && (navigator.userActivation?.isActive ?? true));
 
 /** Replaces the address of the page while an overlay may be open over it (replace: asks the router to). */
 export function renamePage(replace) {
@@ -48,7 +75,8 @@ export function renamePage(replace) {
   if (id) history.replaceState({ ...history.state, __overlay: id }, '');
 }
 
-function closedElsewhere(entry) {
+/** What an entry was for was closed in another way than with Back. */
+export function closedElsewhere(entry) {
   const i = stack.indexOf(entry);
   if (i < 0) return;
   stack.splice(i, 1);
@@ -59,7 +87,9 @@ function closedElsewhere(entry) {
 window.addEventListener('popstate', (e) => {
   const prev = last;
   last = history.state;
+  backAt = Date.now();
   const curId = history.state?.__overlay;
+  lookAt(curId);
   cameTo(entryNow());
   // Overlays opened after this entry close. Those before it stay: the search of the list, while going back from one of
   // the notes opened from it to another.
