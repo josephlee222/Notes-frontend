@@ -53,7 +53,7 @@
   "All your notes in one zip, as Markdown files. You can import it here again, or open it in Obsidian and other apps.": "すべてのノートをMarkdownファイルにして、1つのzipにまとめます。ここに再びインポートしたり、Obsidianなどのアプリで開いたりできます。",
   "Include pictures and files": "画像とファイルを含める",
   "{n} locked notes will be left out.": "ロックされたノート{n}件は含まれません。",
-  "Comments, earlier versions and notes in Trash aren't included.": "コメント、以前のバージョン、ゴミ箱のノートは含まれません。",
+  "Comments, earlier versions, notes in Trash and what modules have saved aren't included.": "コメント、以前のバージョン、ゴミ箱のノート、モジュールが保存したデータは含まれません。",
   "Cancel": "キャンセル",
   "Export": "エクスポート",
   "Choose a folder": "フォルダーを選択",

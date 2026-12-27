@@ -49,7 +49,7 @@ export default function InlineMarkdown({ children, onNote }) {
           ),
       }}
     >
-      {onNote ? preprocessWiki(text) : text.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, title, a) => a || title)}
+      {onNote ? preprocessWiki(text) : text.replace(/\[\[(?!\[)([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_, title, a) => a || title)}
     </ReactMarkdown>
   );
 }

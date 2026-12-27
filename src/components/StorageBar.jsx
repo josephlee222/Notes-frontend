@@ -10,7 +10,7 @@ export default function StorageBar({ user, height = 6, sx }) {
     <LinearProgress
       component="span"
       variant="determinate"
-      value={Math.min(100, share * 100)}
+      value={used ? Math.min(100, Math.max(2, share * 100)) : 0} // (a little shows as a dot)
       color={share > 0.9 ? 'error' : 'primary'}
       aria-label={storageText(user)}
       sx={{ display: 'block', height, borderRadius: `${height / 2}px`, ...sx }}
