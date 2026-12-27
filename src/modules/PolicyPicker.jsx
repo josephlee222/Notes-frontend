@@ -16,6 +16,7 @@ const groupSx = {
   '& .MuiToggleButton-root': {
     textTransform: 'none',
     py: 0.625,
+    textWrap: 'balance', // (Chinese on a small phone: 一律 / 開啟, not 一律開 / 啟)
     fontWeight: 500,
     color: 'text.primary',
     borderColor: 'divider',
