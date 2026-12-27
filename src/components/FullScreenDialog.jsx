@@ -15,12 +15,20 @@ const placeSx = {
   height: 'calc(var(--page-h) - var(--kb-inset, 0px) - var(--kb-top, 0px))',
   mt: 'var(--kb-top, 0px)',
 };
-// (Its colour goes on under the keyboard, which may have round corners.)
-const pageSx = { '& .MuiDialog-container': placeSx, '& .MuiDialog-paper': { boxShadow: (theme) => `0 50vh ${theme.palette.background.default}` } };
-// A dialog keeps clear of the camera of a phone held sideways, where there is also little height to give away.
+// (Its colour goes on under the keyboard, which may have round corners. What is behind it isn't darkened: a light page
+// coming in over a light page would go through grey.)
+const pageSx = { '& .MuiBackdrop-root': { bgcolor: 'transparent' }, '& .MuiDialog-container': placeSx, '& .MuiDialog-paper': { boxShadow: (theme) => `0 50vh ${theme.palette.background.default}` } };
+// A dialog keeps clear of the camera of a phone held sideways, where there is also little height to give away. What scrolls
+// in it keeps enough of it for a field, above a keyboard too: where the rest leaves less, the dialog scrolls as a whole,
+// behind its buttons.
 const dialogSx = {
   '& .MuiDialog-container': { ...placeSx, pl: 'var(--edge-l)', pr: 'var(--edge-r)' },
-  '@media (max-height: 480px)': { '& .MuiDialog-container': { pb: 'env(safe-area-inset-bottom)' }, '& .MuiDialog-paper': { '--_dialogMargin': '8px' } },
+  '@media (max-height: 480px)': {
+    '& .MuiDialog-container': { pb: 'env(safe-area-inset-bottom)' },
+    '& .MuiDialog-paper': { '--_dialogMargin': '8px', scrollPadding: '0 0 64px' },
+    '& .MuiDialogContent-root': { minHeight: 88 },
+    '& .MuiDialogActions-root': { position: 'sticky', bottom: 0, zIndex: 1, background: 'inherit' },
+  },
 };
 
 /**
@@ -76,7 +84,7 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
       {...dialog}
     >
       {phone || bar ? (
-        <AppBar position="static" component="div" sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
+        <AppBar position="static" component="div" className={scrolled ? 'scrolled' : undefined} sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
           <Toolbar sx={{ columnGap: 0.5, '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 } }}>
             <IconButton edge="start" color="inherit" aria-label={back ? t('Back') : t('Close')} onClick={back || onClose}>
               {back ? <ArrowBack /> : <Close />}

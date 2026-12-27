@@ -105,6 +105,7 @@ export function useBackToClose(isOpen, onClose) {
 // Every MUI Modal (Dialog, Drawer, Menu, Popover, Select) is a direct child of <body> while open.
 const modals = new Map(); // element -> entry
 const waiting = new Set();
+const CLOSED = 500; // ms: by then a window that closes is gone
 
 /** Whether a dialog, menu, drawer or sheet is open. */
 export const modalOpen = () => modals.size > 0;
@@ -119,15 +120,21 @@ export function afterModals(fn) {
 function watchModals() {
   const isOpen = (el) => el.isConnected && el.classList.contains('MuiModal-root') && !el.classList.contains('MuiModal-hidden');
   const classWatch = new MutationObserver(() => sync());
+  const watch = (el) => {
+    const entry = open(() => {
+      // MUI closes the topmost modal on Escape, through its own onClose.
+      const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      // The field that has the focus may have taken the key for itself (a label that is being renamed). The window is
+      // still there then, and the next Back is for it again, not for the page behind it.
+      setTimeout(() => modals.get(el) === entry && isOpen(el) && [...modals.keys()].pop() === el && watch(el), CLOSED);
+    });
+    modals.set(el, entry);
+  };
   const sync = () => {
     for (const el of document.body.children) {
       if (!modals.has(el) && isOpen(el)) {
-        const entry = open(() => {
-          // MUI closes the topmost modal on Escape, through its own onClose.
-          const target = el.contains(document.activeElement) ? document.activeElement : el.firstElementChild || el;
-          target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-        });
-        modals.set(el, entry);
+        watch(el);
         // It is in front, so screen readers must get to it. MUI leaves it hidden from them when a menu or sheet that was
         // closing is gone in the same moment.
         el.removeAttribute('aria-hidden');

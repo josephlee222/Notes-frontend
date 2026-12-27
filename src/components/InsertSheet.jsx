@@ -19,9 +19,12 @@ export default function InsertSheet({ open, onClose, at, items }) {
     flushSync(onClose);
     (at.from !== document.body && at.from.isConnected ? at.from : at.el).focus({ preventScroll: true });
   };
+  // (From the menu the focus goes back first, so that the window an item opens can give it back there too. On a phone that
+  // would only make the keyboard jump up and down.)
   const choose = (item) => () => {
+    if (!phone) leave();
     item.run();
-    onClose();
+    if (phone) onClose();
   };
   const focus = { disableRestoreFocus: true, disableEnforceFocus: true }; // (an item may put it into the text)
   if (phone)

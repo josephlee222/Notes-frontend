@@ -79,7 +79,7 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import Toast from './components/Toast';
-import { besideRail } from './components/edges';
+import { aboveBar, besideRail } from './components/edges';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
 import { drafted, restoreDrafts, saveNow } from './unsaved';
@@ -511,14 +511,12 @@ function Shell({ themePref, setThemePref }) {
         </>
       )}
       <PdfViewer {...pdf} onClose={() => setPdf((p) => ({ ...p, open: false }))} />
-      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
-          already stays where it is.) */}
-      <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
-      {/* It stays until it is pressed: clear of the + button and of a note's tools. */}
+      {/* It stays until it is answered, so it leaves the + button and a note's bar free. On a phone it waits while something is
+          typed, as it would lie over that. */}
       <Snackbar
         open={needRefresh}
         message={t('A new version is available')}
-        sx={{ bottom: { xs: 96 }, ...besideRail(rail) }}
+        sx={{ bottom: aboveBar(), ...besideRail(rail), 'body:has(:is([contenteditable=true], textarea):focus) &': { display: { xs: 'none', sm: 'flex' } } }}
         action={
           <Button
             color="primary"
@@ -531,6 +529,9 @@ function Shell({ themePref, setThemePref }) {
           </Button>
         }
       />
+      {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
+          already stays where it is.) */}
+      <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <UnsentNotesDialog
         open={!!confirmLogout}
         title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with files waiting?')}

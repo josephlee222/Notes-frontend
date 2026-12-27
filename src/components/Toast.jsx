@@ -1,5 +1,5 @@
 import { Button, Snackbar } from '@mui/material';
-import { besideRail } from './edges';
+import { aboveBar, besideRail } from './edges';
 import { useShell } from './shell';
 
 /** A short message at the bottom of the screen. msg: { text, action: { label, onClick, stays: ms }, shown, key }, or null.
@@ -29,7 +29,7 @@ export default function Toast({ msg, onClose, anchorOrigin, above }) {
           </Button>
         )
       }
-      sx={{ bottom: { xs: above && !anchorOrigin ? 156 : 96 }, ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : besideRail(rail)) }}
+      sx={{ bottom: aboveBar(above && !anchorOrigin ? 156 : 96), ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : besideRail(rail)) }}
     />
   );
 }
