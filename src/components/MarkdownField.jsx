@@ -172,6 +172,8 @@ export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
       {head <= anchor && caretAt === a && caret}
       {b > a && <span style={{ background: `${color}40` }}>{value.slice(a, b)}</span>}
       {head > anchor && caret}
+      {/* The rest of the word, which takes the caret along when it goes on in the next line. */}
+      {/^\S{0,99}/.exec(value.slice(b, b + 99))[0]}
     </Box>
   );
 }
