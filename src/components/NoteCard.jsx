@@ -387,8 +387,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                     >
                       {l.checked ? <CheckBox sx={{ fontSize: '1.125rem' }} /> : <CheckBoxOutlineBlank sx={{ fontSize: '1.125rem' }} />}
                     </Box>
-                    {/* (At 320 px the longest weekday and "Wed 23 Dec" just fit on one line.) */}
-                    <Box component="span" sx={{ flex: 1, minWidth: 0, '& .due': { maxWidth: '100%', mx: 0, px: '5px', gap: '2px', whiteSpace: 'normal' } }}>
+                    <Box component="span" sx={{ flex: 1, minWidth: 0, '& .due': { maxWidth: 'calc(100% - 4px)', whiteSpace: 'normal' } }}>
                       <span style={l.checked ? { textDecoration: 'line-through' } : undefined}>
                         <Highlight text={l.text} q={q} />
                       </span>{' '}
