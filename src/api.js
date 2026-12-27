@@ -1,5 +1,5 @@
 import { API_BASE, MAX_UPLOAD_MB } from './config';
-import { sessionSignal } from './session';
+import { accountChanged, sessionSignal } from './session';
 import { rememberSize } from './media';
 import { serverText, t, tn } from './i18n';
 
@@ -112,8 +112,14 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
     }
     throw new ApiError(serverText(data?.error) || t('Request failed ({status})', { status: res.status }), res.status, data);
   }
-  // A password change or "sign out other devices" returns a fresh token for this device.
-  if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) setToken(data.token);
+  if (auth && data && typeof data.token === 'string' && (path === '/api/auth/me' || path === '/api/auth/logout-all')) {
+    // A fresh token for this device: after a password change or "sign out other devices" always, and with the account
+    // when the old one is a week old. It is kept only while the sign-in it is for is still there: another window may have
+    // signed out meanwhile, or in as someone else, and a renewed one must not replace what came after it.
+    const now = getToken();
+    if (method === 'GET' ? now === token : now && !accountChanged()) setToken(data.token);
+    delete data.token; // (it isn't part of the account, which stays on the device in notes.user)
+  }
   return data;
 }
 
