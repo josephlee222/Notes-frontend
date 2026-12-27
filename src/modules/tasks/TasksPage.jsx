@@ -40,20 +40,21 @@ import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOu
 import SubdirectoryArrowRightRounded from '@mui/icons-material/SubdirectoryArrowRightRounded';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, TextField } from '@mui/material';
 import { inlinePlain } from '../../preview';
-import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle, todayKey } from '../../tasks';
+import { addTask, collectTasks, dayOffset, dueLabel, renameTask, setDone, setDue, tasksNoteTitle } from '../../tasks';
 import InlineMarkdown from '../../components/InlineMarkdown';
 import { pickDate } from '../../components/pickDate';
 import { hasLabel, labelKey } from '../../notes';
 import { flatten, HIDDEN, setLabelList, useLabelList, useLabelTree } from '../../labels';
 import Page from '../../components/Page';
 import EmptyState from '../../components/EmptyState';
+import { useToday } from '../../useLatest';
 import { useRowFocus } from './useRowFocus';
 import { msg, num, t } from '../../i18n';
 import { isEnter } from '../../keys';
 import { atEnd } from '../../components/edges';
 
 // The day keys group() compares against, worked out once per render rather than once per task.
-const groupDays = () => ({ today: todayKey(), tomorrow: dayOffset(1), week: dayOffset(7) });
+const groupDays = (today) => ({ today: dayOffset(0, today), tomorrow: dayOffset(1, today), week: dayOffset(7, today) });
 function group(due, days) {
   if (!due) return 'none';
   if (due < days.today) return 'overdue';
@@ -75,12 +76,13 @@ const GROUPS = [
 // A task keeps its row when it is ticked, renamed or gets another date.
 const rowKey = (task) => `${task.note.id}:${task.line}`;
 
-// Memoised: handlers are stable (see `handlers` in Tasks), so ticking one task re-renders one row.
-const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename, leaving, nested, index }) {
+// Memoised: handlers are stable (see `handlers` in Tasks), so ticking one task re-renders one row. today: its day key,
+// so that a row says "Yesterday" once it is.
+const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen, onDue, onRename, leaving, nested, index }) {
   const theme = useTheme();
   const [menu, setMenu] = useState(null);
   const done = task.done || leaving;
-  const overdue = task.due && !task.done && task.due < todayKey();
+  const overdue = task.due && !task.done && task.due < today;
   const readOnly = task.note.permission === 'view';
   const dot = noteColor(task.note.color, theme.palette.mode);
   return (
@@ -131,7 +133,7 @@ const TaskRow = memo(function TaskRow({ task, onToggle, onOpen, onDue, onRename,
           {task.due && (
             <Box
               component="span"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 500, color: overdue ? 'error.main' : task.due === todayKey() ? (theme.palette.mode === 'dark' ? 'accent.main' : 'primary.dark') : 'text.secondary' }}
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 500, color: overdue ? 'error.main' : task.due === today ? (theme.palette.mode === 'dark' ? 'accent.main' : 'primary.dark') : 'text.secondary' }}
             >
               <EventOutlined sx={{ fontSize: 15 }} />
               {dueLabel(task.due)}
@@ -228,7 +230,7 @@ export default function Tasks() {
   const tasks = useMemo(() => collectTasks(listed.filter((n) => !hidden.some((h) => hasLabel(n, h)))), [listed, hidden]);
   const open = tasks.filter((t) => !t.done || leaving[t.key]);
   const done = tasks.filter((t) => t.done && !leaving[t.key]);
-  const days = groupDays();
+  const days = groupDays(useToday()); // (moves on at midnight)
   const groups = GROUPS.map(([k, label]) => ({
     k,
     label: t(label),
@@ -395,7 +397,7 @@ export default function Tasks() {
               {g.items.map((t, i) => {
                 const prev = g.items[i - 1];
                 const nested = !!prev && t.parentLine != null && prev.note.id === t.note.id && (prev.line === t.parentLine || (prev.parentLine === t.parentLine && t.indent === prev.indent && i > 0 && g.items[i - 1].parentLine != null));
-                return <TaskRow key={t.key} index={g.start + i} task={t} nested={nested} {...handlers} leaving={!!leaving[t.key]} />;
+                return <TaskRow key={t.key} index={g.start + i} task={t} today={days.today} nested={nested} {...handlers} leaving={!!leaving[t.key]} />;
               })}
             </Box>
           ))}
@@ -413,7 +415,7 @@ export default function Tasks() {
                 .sort((a, b) => byEdited(a.note, b.note))
                 .slice(0, 200)
                 .map((t) => (
-                  <TaskRow key={t.key} task={t} {...handlers} />
+                  <TaskRow key={t.key} task={t} today={days.today} {...handlers} />
                 ))}
             </Collapse>
           </Box>

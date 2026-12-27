@@ -46,6 +46,7 @@ import { labelNote } from './labelNote';
 import LabelQuestions from './LabelQuestions';
 import Toast from './Toast';
 import { shownLabel, useLabelChanges } from './useLabelChanges';
+import { takes, useLabelDrag } from './useLabelDrag';
 import { useShell } from './shell';
 import { canAnimate, chevronTransition, foldProps, showRow, toggleFold, useRowMotion } from '../motion';
 import { isEnter, isEscape } from '../keys';
@@ -132,12 +133,30 @@ function RenameField({ node, uses, checking, onSave, onCancel, onDelete, onGone 
   );
 }
 
-// focused: the row the focus comes (back) to, after its label was changed with the keyboard.
-function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, dragging, setDragging, dragRef, onDropLabel }) {
+// What letting go on a row does. It lies over the number and the menu, which are of no use now. Beside a long name there
+// is no room for it: then the name wraps, out of sight, and the hint is in its place.
+function DropHint({ label, left }) {
+  const item = { height: '100%', px: 1, display: 'flex', alignItems: 'center' };
+  return (
+    <Box sx={{ position: 'absolute', inset: `0 0 0 ${left}px`, pr: 1, borderRadius: '0 24px 24px 0', overflow: 'hidden', display: 'flex', flexFlow: 'row-reverse wrap', justifyContent: 'flex-end', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', pointerEvents: 'none' }}>
+      <Box sx={{ ...item, maxWidth: '100%' }}>
+        <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.3, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {t('Move into {label}', { label })}
+        </Typography>
+      </Box>
+      <Box aria-hidden sx={{ ...item, flexGrow: 1, whiteSpace: 'nowrap' }}>
+        {label}
+      </Box>
+    </Box>
+  );
+}
+
+// focused: the row the focus comes (back) to, after its label was changed with the keyboard. drag: see useLabelDrag.
+function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, drag }) {
   const colors = useLabelPrefs('colors');
   const pinned = isPinned(node.path, useLabelPrefs('pinned'));
   const color = LABEL_COLORS[colors[node.key]] || null;
-  const [over, setOver] = useState(false);
+  const over = drag.over === node.key;
   const name = useRef(null);
   useEffect(() => {
     const el = name.current;
@@ -145,26 +164,11 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
     el.focus({ preventScroll: true });
     showRow(el);
   }, [focused]);
-  // Dropping one label on another nests it there.
-  const canDrop = () => {
-    const d = dragRef.current;
-    return d && d.key !== node.key && !node.key.startsWith(`${d.key}/`) && d.parent?.key !== node.key;
-  };
   return (
     <Box
       component="li"
       {...foldProps(node.key)}
-      onDragOver={(e) => {
-        if (!canDrop()) return;
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        if (canDrop()) onDropLabel(node);
-      }}
+      data-drop={node.key}
       sx={{
         position: 'relative',
         listStyle: 'none',
@@ -178,7 +182,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
         outline: over ? '2px solid' : 'none',
         outlineColor: 'primary.main',
         bgcolor: over ? 'primaryContainer.main' : 'transparent',
-        opacity: dragging?.key === node.key ? 0.5 : 1,
+        opacity: drag.held?.key === node.key ? 0.5 : 1,
         '&:hover .drag-handle': { opacity: 1 },
       }}
     >
@@ -199,15 +203,10 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
         title={t('Drag onto another label to nest it')}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', node.path);
+          e.dataTransfer.setData('application/x-notes-label', node.path); // (not as text: a field would take that)
           const li = e.currentTarget.closest('li');
           if (li) e.dataTransfer.setDragImage(li, 24, 24);
-          dragRef.current = node;
-          setDragging(node);
-        }}
-        onDragEnd={() => {
-          dragRef.current = null;
-          setDragging(null);
+          drag.start(node);
         }}
         sx={{ width: 28, flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: field ? 'auto' : 'grab', color: color || 'text.secondary' }}
       >
@@ -236,6 +235,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
           </IconButton>
         </>
       )}
+      {over && <DropHint label={node.leaf} left={4 + node.depth * INDENT + 32 + 28} />}
     </Box>
   );
 }
@@ -326,9 +326,6 @@ function EditLabels({ changes, say }) {
   const [focus, setFocus] = useState(null);
   const [menu, setMenu] = useState(null);
   const [moving, setMoving] = useState(null);
-  const [dragging, setDragging] = useState(null);
-  const dragRef = useRef(null);
-  const [overTop, setOverTop] = useState(false);
   const list = useRef(null);
   const rowGone = useRowMotion(list, keyBefore);
 
@@ -369,12 +366,8 @@ function EditLabels({ changes, say }) {
   };
   const moveInto = (node, parent, focused) =>
     move(node, parent ? `${parent.path}/${node.leaf}` : node.leaf, parent ? t('Moved into {label}', { label: shownLabel(parent.path) }) : t('Moved to the top level'), focused);
-  const dropOn = (parent) => {
-    const node = dragRef.current || dragging;
-    dragRef.current = null;
-    setDragging(null);
-    moveInto(node, parent);
-  };
+  const drag = useLabelDrag((node, key) => moveInto(node, tree.byKey.get(key)));
+  const toTop = !!drag.held && takes(drag.held, '');
   const remove = async (node) => {
     const i = rows.findIndex((n) => n.key === node.key);
     const next = node.children.length ? node : rows[i + 1] || rows[i - 1];
@@ -392,14 +385,24 @@ function EditLabels({ changes, say }) {
 
   return (
     <>
-      <Box sx={{ px: 2, pb: 1 }}>
+      <Box sx={{ position: 'relative', px: 2, pb: 1 }}>
+        {/* While a nested label is held, the way out of the others takes the place of the field for a new one: nothing moves. */}
+        {toTop && (
+          <Box
+            data-drop=""
+            className="anim-fade-in"
+            sx={{ position: 'absolute', zIndex: 1, inset: '0 16px 8px', borderRadius: '24px', border: '2px dashed', borderColor: drag.over === '' ? 'primary.main' : 'divider', bgcolor: drag.over === '' ? 'primaryContainer.main' : 'transparent', color: drag.over === '' ? 'primaryContainer.contrastText' : 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 2, textAlign: 'center', typography: 'body2' }}
+          >
+            {t('Drop here to move to the top level')}
+          </Box>
+        )}
         <Box
           component="form"
           onSubmit={(e) => {
             e.preventDefault();
             create();
           }}
-          sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, height: 48, borderRadius: '24px', bgcolor: 'surface.search', '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' } }}
+          sx={{ visibility: toTop ? 'hidden' : 'visible', display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.5, height: 48, borderRadius: '24px', bgcolor: 'surface.search', '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' } }}
         >
           <AddRounded sx={{ color: 'text.secondary' }} />
           <InputBase
@@ -415,29 +418,11 @@ function EditLabels({ changes, say }) {
             </Button>
           )}
         </Box>
-        <Typography id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ display: 'block', px: 1.5, pt: 0.75 }}>
+        <Typography id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ visibility: toTop ? 'hidden' : 'visible', display: 'block', px: 1.5, pt: 0.75 }}>
           {labelNote(name) || t('Type "/" to nest, for example Work/Projects.')}
         </Typography>
       </Box>
       <Box component="ul" ref={list} sx={{ m: 0, px: 1 }}>
-        {dragging && dragging.depth > 0 && (
-          <Box
-            component="li"
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOverTop(true);
-            }}
-            onDragLeave={() => setOverTop(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setOverTop(false);
-              dropOn(null);
-            }}
-            sx={{ listStyle: 'none', minHeight: 44, my: 0.5, borderRadius: '22px', border: '2px dashed', borderColor: overTop ? 'primary.main' : 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'text.secondary', typography: 'body2' }}
-          >
-            {t('Drop here to move to the top level')}
-          </Box>
-        )}
         {rows.map((n) => (
           <Row
             key={n.key}
@@ -448,10 +433,7 @@ function EditLabels({ changes, say }) {
             onToggle={toggle}
             onEdit={edit}
             onMenu={(node, el) => setMenu({ node, el })}
-            dragging={dragging}
-            setDragging={setDragging}
-            dragRef={dragRef}
-            onDropLabel={dropOn}
+            drag={drag}
             field={
               editing === n.key && (
                 <RenameField

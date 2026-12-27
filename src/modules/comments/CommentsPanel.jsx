@@ -15,16 +15,19 @@ import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRound
 import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
 import { Api } from '../../api';
 import { useOnline } from '../../hooks';
+import Ask from '../../components/Ask';
 import { useShell } from '../../components/shell';
 import NotePanel from '../../components/NotePanel';
 import { dateTime, dateOnly, formatDate } from '../../format';
 import { num, t } from '../../i18n';
 import { isEnter } from '../../keys';
-import { chevronTransition } from '../../motion';
+import { chevronTransition, Flip } from '../../motion';
 import { personColor } from '../../people';
 import { useResetOn } from '../../useReset';
+import { keepCount } from './count';
 
 const POLL_MS = 10000;
+const ids = (list) => list.map((c) => c.id).join();
 
 const quoteOf = (anchor) => {
   if (!anchor) return null;
@@ -57,7 +60,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   const quote = quoteOf(c.anchor);
   const hasMenu = c.can_edit || c.can_resolve || c.can_delete;
   return (
-    <Box component="li" sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
+    <Box component="li" data-flip={c.id} sx={{ listStyle: 'none', display: 'flex', gap: 1.5, py: 1.5, opacity: c.resolved ? 0.75 : 1 }}>
       <Avatar sx={{ width: 32, height: 32, fontSize: 13, fontWeight: 600, ...(c.mine ? { bgcolor: 'accent.main', color: 'accent.contrastText' } : c.user_id != null ? { bgcolor: colorFor(c.user_id), color: '#fff' } : personColor(c.username, theme.palette.mode)) }}>
         {initials(c.display_name || c.username)}
       </Avatar>
@@ -138,7 +141,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   );
 }
 
-export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, onCount, inline = false }) {
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, inline = false }) {
   const theme = useTheme();
   const online = useOnline();
   const { toast } = useShell();
@@ -148,6 +151,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const [quote, setQuote] = useState(null);
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
+  const [deleting, setDeleting] = useState(null); // the comment "Delete this comment?" is about
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -168,16 +172,15 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           const incoming = r.comments || [];
           const full = !since;
           since = r.server_time || null;
-          setComments((list) => {
-            let next = full ? [] : [...(list || [])];
-            for (const c of incoming) {
-              next = next.filter((x) => x.id !== c.id);
-              if (!c.deleted) next.push(c);
-            }
-            next.sort((a, b) => a.created_at.localeCompare(b.created_at));
-            onCount?.(next.length);
-            return next;
-          });
+          if (full || incoming.length)
+            setComments((list) => {
+              let next = full ? [] : [...(list || [])];
+              for (const c of incoming) {
+                next = next.filter((x) => x.id !== c.id);
+                if (!c.deleted) next.push(c);
+              }
+              return next.sort((a, b) => a.created_at.localeCompare(b.created_at));
+            });
           setError('');
         })
         .catch((e) => alive && setError(e.status === 409 ? t('Locked notes cannot have comments.') : e.status === 0 ? '' : e.message));
@@ -189,8 +192,17 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       clearInterval(timer);
       window.removeEventListener('online', load);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, noteId]);
+
+  const open_ = (comments || []).filter((c) => !c.resolved);
+  const resolved = (comments || []).filter((c) => c.resolved);
+  const total = comments?.length;
+  useEffect(() => {
+    if (total !== undefined) keepCount(noteId, open_.length, total).catch(() => {});
+  }, [noteId, open_.length, total]);
+
+  // The row a menu belonged to goes, or is drawn anew in the other list: the focus stays among the comments.
+  const keepFocus = () => requestAnimationFrame(() => document.activeElement === document.body && listRef.current?.focus({ preventScroll: true }));
 
   const replace = (c) => setComments((list) => (list || []).map((x) => (x.id === c.id ? c : x)));
   const send = async () => {
@@ -199,11 +211,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     setSending(true);
     try {
       const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
-      setComments((list) => {
-        const next = [...(list || []), c];
-        onCount?.(next.length);
-        return next;
-      });
+      setComments((list) => [...(list || []), c]);
       setText('');
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
@@ -222,10 +230,11 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       return false;
     }
   };
-  const resolve = async (c, resolved) => {
+  const resolve = async (c, done) => {
     try {
-      replace(await Api.updateComment(noteId, c.id, { resolved }));
-      toast(t(resolved ? 'Comment resolved' : 'Comment reopened'));
+      replace(await Api.updateComment(noteId, c.id, { resolved: done }));
+      keepFocus();
+      toast(t(done ? 'Comment resolved' : 'Comment reopened'));
     } catch (e) {
       toast(e.message);
     }
@@ -233,24 +242,20 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const remove = async (c) => {
     try {
       await Api.deleteComment(noteId, c.id);
-      setComments((list) => {
-        const next = (list || []).filter((x) => x.id !== c.id);
-        onCount?.(next.length);
-        return next;
-      });
+      setComments((list) => (list || []).filter((x) => x.id !== c.id));
+      keepFocus();
       toast(t('Comment deleted'));
     } catch (e) {
       toast(e.message);
     }
   };
 
-  const open_ = (comments || []).filter((c) => !c.resolved);
-  const resolved = (comments || []).filter((c) => c.resolved);
-  const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={remove} />;
+  const item = (c) => <Comment key={c.id} c={c} onEdit={edit} onResolve={resolve} onDelete={setDeleting} />;
 
   return (
-    <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={comments?.length ? t('Comments ({n})', { n: num(comments.length) }) : t('Comments')}>
-      <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: 2.5 }}>
+    <NotePanel open={open} onClose={onClose} inline={inline} label={t('Comments')} title={open_.length ? t('Comments ({n})', { n: num(open_.length) }) : t('Comments')}>
+      <Box ref={listRef} tabIndex={-1} sx={{ flex: 1, overflowY: 'auto', px: 2.5, outline: 'none' }}>
+        <Flip box={listRef} on={`${ids(open_)}|${ids(resolved)}`} />
         {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
         {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="textSecondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
         {comments && !comments.length && (
@@ -315,6 +320,14 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           </Tooltip>
         </Stack>
       </Box>
+      <Ask open={!!deleting} title={t('Delete this comment?')} text={t("This can't be undone.")} onClose={() => setDeleting(null)}>
+        <Button color="inherit" onClick={() => setDeleting(null)}>
+          {t('Cancel')}
+        </Button>
+        <Button color="error" onClick={() => (setDeleting(null), remove(deleting))}>
+          {t('Delete')}
+        </Button>
+      </Ask>
     </NotePanel>
   );
 }

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Avatar,
+  Box,
   Button,
+  CircularProgress,
   IconButton,
   List,
   ListItem,
@@ -17,57 +19,52 @@ import {
 import PersonRemoveOutlined from '@mui/icons-material/PersonRemoveOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
+import { useOnline } from '../hooks';
 import { t } from '../i18n';
 import { initial } from '../people';
 import { useLatest } from '../useLatest';
+import { useLoad } from '../useReset';
+import { uploaded } from './uploaded';
+
+const reason = (e) => (e.status === 0 && !e.code ? t('Sharing with people needs an internet connection.') : e.message);
 
 // The People part of the Share dialog: add someone by username, see who has access, leave. onCount(n): how many have.
 export default function PeoplePanel({ open, note, onCount, onLeft }) {
   const { user } = useAuth();
-  const [list, setList] = useState(null);
+  const online = useOnline();
   const [username, setUsername] = useState('');
   const [permission, setPermission] = useState('edit');
-  const [error, setError] = useState('');
+  const [adding, setAdding] = useState(false);
   const isOwner = !note?.permission || note.permission === 'owner';
 
-  const noteId = note?.id;
   const count = useLatest(onCount);
-  const fetchList = useCallback(() => {
-    Api.collaborators(noteId)
-      .then((r) => {
-        const people = r.collaborators || [];
-        setList(people);
-        count.current?.(people.length);
-      })
-      .catch((e) => setError(e.status === 0 ? t('Sharing with people needs an internet connection.') : e.message));
-  }, [noteId, count]);
-  const load = () => {
-    setError('');
-    fetchList();
-  };
-
-  // Opening the panel starts from a fresh list.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (open) {
-      setList(null);
-      setError('');
-    }
-  }
-  useEffect(() => {
-    if (open) fetchList();
-  }, [open, fetchList]);
+  const { data: list, error, setError, reload } = useLoad(
+    open,
+    async () => {
+      await uploaded(note);
+      const people = (await Api.collaborators(note.id)).collaborators || [];
+      count.current?.(people.length);
+      return people;
+    },
+    [note?.id, !!note?.permission, online],
+    { onError: reason },
+  );
 
   const add = async (e) => {
     e.preventDefault();
+    if (adding) return;
+    const name = username.trim();
     setError('');
+    setAdding(true);
     try {
-      await Api.addCollaborator(note.id, username.trim(), permission);
+      await uploaded(note);
+      await Api.addCollaborator(note.id, name, permission);
       setUsername('');
-      load();
+      reload();
     } catch (err) {
-      setError(err.status === 404 ? t('No user called "{name}"', { name: username.trim() }) : err.message);
+      setError(err.code === 'no_user' ? t('No user called "{name}"', { name }) : reason(err));
+    } finally {
+      setAdding(false);
     }
   };
   const remove = async (c) => {
@@ -77,9 +74,9 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
         onLeft?.();
         return;
       }
-      load();
+      reload();
     } catch (err) {
-      setError(err.message);
+      setError(reason(err));
     }
   };
 
@@ -94,7 +91,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
               <MenuItem value="edit">{t('Can edit')}</MenuItem>
               <MenuItem value="view">{t('Can view')}</MenuItem>
             </Select>
-            <Button type="submit" variant="contained" disabled={!username.trim()}>
+            <Button type="submit" variant="contained" disabled={!username.trim()} loading={adding}>
               {t('Add')}
             </Button>
           </Stack>
@@ -106,6 +103,12 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
             ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '?' })
             : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '?' })}
         </Typography>
+      )}
+      {!list && !error && (
+        // (Mostly the answer is here at once: a spinner would only flash. While someone is added, the button has one.)
+        <Box sx={{ textAlign: 'center', visibility: adding ? 'hidden' : 'visible', '@keyframes listWait': { from: { opacity: 0 } }, animation: 'listWait 200ms linear 400ms backwards' }}>
+          <CircularProgress size={24} aria-label={t('Loading')} />
+        </Box>
       )}
       <List dense disablePadding>
         {(list || []).map((c) => (

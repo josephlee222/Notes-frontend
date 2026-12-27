@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { Children, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Alert,
   Avatar,
   Box,
   Button,
   List,
+  ListItem,
   ListItemAvatar,
   ListItemButton,
   ListItemIcon,
@@ -34,6 +34,7 @@ import { usePref } from '../prefs';
 import { isEnter } from '../keys';
 import { hasPin, lockKind } from '../lock';
 import InstallMobile from '@mui/icons-material/InstallMobile';
+import IosShare from '@mui/icons-material/IosShare';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import FileUploadOutlined from '@mui/icons-material/FileUploadOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
@@ -43,10 +44,12 @@ import { isRunning, useJob } from '../backup/job';
 import JobBar from '../backup/JobBar';
 import { jobText, problems } from '../backup/summary';
 import { disablePush, ensurePush, pushEndpoint, pushState } from '../push';
+import { install, installOffer, onInstallOffer } from '../install';
 import { storageText } from '../format';
 import LockSettings from '../components/LockSettings';
+import { DeleteAccount, PasswordForm } from '../components/AccountForms';
 import TopBar from '../components/TopBar';
-import { languageName, languagePref, t, tn } from '../i18n';
+import { languageName, languagePref, t, tn, tx } from '../i18n';
 import { initial } from '../people';
 import { LanguageChoice } from '../components/LanguagePicker';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
@@ -88,12 +91,39 @@ function Header({ children }) {
 // (When a row can't be used, the line under it says why, and has to be readable.)
 const ROW = { borderRadius: 0, minHeight: 56, py: 1.25, px: 2, '&.Mui-disabled': { opacity: 1, '& .MuiListItemIcon-root, & .MuiListItemText-primary': { opacity: 0.38 } } };
 
+/** A heading with its rows, or nothing when they are all left out (features that are off). */
+function Section({ title, children }) {
+  return Children.toArray(children).length > 0 && (
+    <>
+      <Header>{title}</Header>
+      {children}
+    </>
+  );
+}
+
 function Row({ icon, primary, secondary, onClick, disabled }) {
   return (
     <ListItemButton onClick={onClick} disabled={disabled} sx={ROW}>
       <ListItemIcon>{icon}</ListItemIcon>
       <ListItemText primary={primary} secondary={secondary} />
     </ListItemButton>
+  );
+}
+
+// iPhones and iPads never offer to install an app, but it can be done by hand. (Only they say whether it was.)
+const byHand = navigator.standalone === false;
+function InstallRow() {
+  const offer = useSyncExternalStore(onInstallOffer, installOffer);
+  if (offer) return <Row icon={<InstallMobile />} primary={t('Install app')} secondary={t('Add Cloud Notepad to your home screen. It works offline too.')} onClick={install} />;
+  if (!byHand) return null;
+  const share = <IosShare sx={{ fontSize: 18, verticalAlign: '-3px' }} />;
+  return (
+    <ListItem sx={{ minHeight: 56, py: 1.25, px: 2 }}>
+      <ListItemIcon>
+        <InstallMobile />
+      </ListItemIcon>
+      <ListItemText primary={t('Install app')} secondary={tx('Tap Share {icon} in your browser, then "Add to Home Screen". It works offline too.', { icon: share })} />
+    </ListItem>
   );
 }
 
@@ -138,13 +168,8 @@ function SubPage({ open, title, onClose, children, action, small }) {
   );
 }
 
-let deferredPrompt = null;
 // The visit whose ?page= link was followed, so that the app drawn anew in another language doesn't open it again.
 let followed = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-});
 
 export default function Settings({ themePref, setThemePref, onLogout }) {
   const { user, setUser } = useAuth();
@@ -152,13 +177,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   const [railItems] = useRailItems(user);
   const online = useOnline();
   const [displayName, setDisplayName] = useState(user?.display_name || '');
-  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
-  const [pwError, setPwError] = useState('');
-  const [canInstall, setCanInstall] = useState(!!deferredPrompt);
   const [push, setPush] = useState('unknown');
   const [delOpen, setDelOpen] = useState(false);
-  const [delPw, setDelPw] = useState('');
-  const [delError, setDelError] = useState('');
   const [mdStyling, setMdStyling] = usePref('mdStyling');
   const [editorPref, setEditorPref] = usePref('editor');
   const [tickedToBottom, setTickedToBottom] = usePref('tickedToBottom');
@@ -183,24 +203,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
-  const deleteAccount = async () => {
-    setDelError('');
-    try {
-      await Api.deleteAccount(delPw);
-      setDelOpen(false);
-      onLogout(true);
-    } catch (e) {
-      setDelError(e.message);
-    }
-  };
-
   const motionNav = useMotionNav();
-
-  useEffect(() => {
-    const h = () => setCanInstall(true);
-    window.addEventListener('beforeinstallprompt', h);
-    return () => window.removeEventListener('beforeinstallprompt', h);
-  }, []);
 
   const saveProfile = async () => {
     try {
@@ -210,32 +213,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     } catch (e) {
       toast(e.message);
     }
-  };
-
-  const changePw = async (e) => {
-    e.preventDefault();
-    setPwError('');
-    if (pw.next !== pw.confirm) {
-      setPwError(t('New passwords do not match'));
-      return false;
-    }
-    try {
-      await Api.updateMe({ current_password: pw.current, new_password: pw.next, push_endpoint: pushEndpoint() });
-      setPw({ current: '', next: '', confirm: '' });
-      toast(t('Password changed. Other devices were signed out.'));
-      return true;
-    } catch (err) {
-      setPwError(err.message);
-      return false;
-    }
-  };
-
-  const install = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    setCanInstall(false);
   };
 
   // 'theme' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant' | 'export' | 'import';
@@ -293,9 +270,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             <ChevronRight color="action" />
           </ListItemButton>
 
-          {canInstall && (
-            <Row icon={<InstallMobile />} primary={t('Install app')} secondary={t('Add Cloud Notepad to your home screen. It works offline too.')} onClick={install} />
-          )}
+          <InstallRow />
 
           <Header>{t('General')}</Header>
           <Row icon={<DarkModeOutlined />} primary={t('Theme')} secondary={themeLabel} onClick={() => setPage('theme')} />
@@ -343,24 +318,26 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             sx={ROW}
           />}
 
-          <Header>{t('Sharing')}</Header>
-          {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary={t('Public notebooks')} secondary={t("Labels you've published as read-only websites")} onClick={() => setPage('notebooks')} />}
+          <Section title={t('Sharing')}>
+            {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary={t('Public notebooks')} secondary={t("Labels you've published as read-only websites")} onClick={() => setPage('notebooks')} />}
 
-          {moduleState(user, 'ai')?.reason !== 'admin_off' && <Row
-            icon={<SmartToyOutlined />}
-            primary={t('AI apps')}
-            secondary={
-              user?.mcp_enabled
-                ? aiCount == null
-                  ? t('On', { ctx: 'status' })
-                  : tn(aiCount, 'On · {n} connected app', 'On · {n} connected apps')
-                : t('Off · let Claude and other AI apps use your notes')
-            }
-            onClick={() => setPage('ai')}
-          />}
+            {moduleState(user, 'ai')?.reason !== 'admin_off' && <Row
+              icon={<SmartToyOutlined />}
+              primary={t('AI apps')}
+              secondary={
+                user?.mcp_enabled
+                  ? aiCount == null
+                    ? t('On', { ctx: 'status' })
+                    : tn(aiCount, 'On · {n} connected app', 'On · {n} connected apps')
+                  : t('Off · let Claude and other AI apps use your notes')
+              }
+              onClick={() => setPage('ai')}
+            />}
+          </Section>
 
-          <Header>{t('Security')}</Header>
-          {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
+          <Section title={t('Security')}>
+            {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
+          </Section>
 
           <Header>{t('Storage and data')}</Header>
           <Row
@@ -509,31 +486,17 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           onClose={() => setPage('account')}
           action={{ label: t('Change password'), short: t('Save'), form: PW_FORM, disabled: !online }}
         >
-          <Stack spacing={2} component="form" id={PW_FORM} onSubmit={async (e) => { if (await changePw(e)) setPage('account'); }} sx={{ pt: 1 }}>
-            {pwError && <Alert severity="error">{pwError}</Alert>}
-            <TextField label={t('Current password')} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} required />
-            <TextField label={t('New password')} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} required />
-            <TextField label={t('Confirm new password')} type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
-          </Stack>
+          <PasswordForm id={PW_FORM} onDone={() => setPage('account')} />
         </SubPage>
 
         <Dialog open={delOpen} onClose={() => setDelOpen(false)} fullWidth maxWidth="xs">
-          <DialogTitle>{t('Delete your account?')}</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2}>
-              <Typography color="textSecondary">{t('This permanently deletes your account, notes and images.')}</Typography>
-              {delError && <Alert severity="error">{delError}</Alert>}
-              <TextField label={t('Password')} type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" />
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button color="inherit" onClick={() => setDelOpen(false)}>
-              {t('Cancel')}
-            </Button>
-            <Button color="error" variant="contained" disabled={!delPw} onClick={deleteAccount}>
-              {t('Delete account')}
-            </Button>
-          </DialogActions>
+          <DeleteAccount
+            onClose={() => setDelOpen(false)}
+            onDeleted={() => {
+              setDelOpen(false);
+              onLogout(true);
+            }}
+          />
         </Dialog>
 
         <Typography variant="caption" color="textSecondary" align="center" sx={{ display: 'block', mt: 3 }}>

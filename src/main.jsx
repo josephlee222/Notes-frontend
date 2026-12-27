@@ -1,3 +1,4 @@
+import './install'; // (first: the browser says early that the app can be installed)
 import './backstack';
 import './motion/motion.css';
 import './viewport.css';
