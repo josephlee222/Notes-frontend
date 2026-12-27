@@ -233,6 +233,7 @@ export function useNoteDoc(id, initial, { toast, showRef, isNew, onCopy }) {
     const gone = !n || n.deleted || n.purge;
     if (missingRef.current) {
       if (!gone) setReload((r) => r + 1); // it's back
+      else if (!n || n.purge) setMissing((was) => (was === 'offline' ? was : 'gone')); // deleted for good meanwhile
       return;
     }
     if (!noteRef.current) return;

@@ -11,6 +11,17 @@ import { navTransition } from './transitions';
 // a keyboard makes the window low too.)
 export const SPLIT_QUERY = '(min-width:840px) and (min-device-width:500px) and (min-device-height:500px)';
 
+// Going back takes the browser a moment. A second press within it (a double click on the cross, Esc twice) would go back once
+// more, past the list or out of the app. So a page is left only once.
+const TWICE = 1000;
+let left = { at: -TWICE };
+function leaves() {
+  const [key, at] = [history.state?.key, performance.now()];
+  if (left.key === key && at - left.at < TWICE) return false;
+  left = { key, at };
+  return true;
+}
+
 /**
  * Navigation with the right motion for where you are, so pages don't pick transition kinds themselves.
  *   openNote(note, { from, state, search })  card -> editor (phones), editor pane slides in (wide screens)
@@ -34,7 +45,12 @@ export function useMotionNav() {
         else navTransition('open', go, { note: id, from });
       },
       closeNote(id, search = '') {
-        if (!pane) return navTransition('close', () => back(), { note: id });
+        // (It may have been left already, while its text was being stored.)
+        if (!location.pathname.includes(encodeURIComponent(id)) || !leaves()) return;
+        if (!pane) {
+          navTransition('close', () => back(), { note: id });
+          return;
+        }
         // Back to where the list was, past the notes opened from it since: it comes up as it was left, and the history
         // doesn't grow. A note that was opened from elsewhere gives its place to the list.
         const steps = stepsBackTo((e) => e.path === '/' && placeOf(e.search) === placeOf(search), (e) => e.path.startsWith('/note/'));
@@ -44,7 +60,7 @@ export function useMotionNav() {
         navTransition(kind, () => nav(to, options));
       },
       back(kind = 'back') {
-        navTransition(kind, () => back());
+        if (leaves()) navTransition(kind, () => back());
       },
     };
   }, [nav, pane, wide]);

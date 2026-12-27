@@ -25,6 +25,9 @@ export function TemplateCard({ template, onClick }) {
           sx={{
             maxHeight: '8.25rem',
             overflow: 'hidden',
+            // (a tick box stands a little to the left of the text, and would be cut off)
+            ml: -0.5,
+            pl: 0.5,
             pointerEvents: 'none',
             fontSize: '0.8125rem',
             color: 'text.secondary',

@@ -398,15 +398,20 @@ function Shell({ themePref, setThemePref }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [user, navigate, newNote]);
 
+  // Whoever signs in next begins at their notes, not at the page that was left (someone's settings, or a note of theirs).
+  const signOut = async () => {
+    await logout();
+    navigate('/', { replace: true });
+  };
   const requestLogout = async (force) => {
-    if (force === true) return logout();
+    if (force === true) return signOut();
     await saveNow();
     await sync();
     // Not on the server, or not even stored on this device because that failed.
     const notes = new Set([...(await getDirtyNotes()).map((n) => n.id), ...drafted()]).size;
     const files = await countFiles();
     if (notes || files) setConfirmLogout({ notes, files });
-    else logout();
+    else signOut();
   };
   const logoutRef = useLatest(requestLogout);
 
@@ -556,7 +561,7 @@ function Shell({ themePref, setThemePref }) {
         }}
         onContinue={() => {
           setConfirmLogout(null);
-          logout();
+          signOut();
         }}
       />
       <Backdrop open={signingOut} unmountOnExit sx={{ zIndex: (t) => t.zIndex.modal + 1, flexDirection: 'column', gap: 2, color: 'common.white' }}>

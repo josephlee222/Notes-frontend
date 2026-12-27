@@ -265,11 +265,19 @@ export default function Tasks() {
   const submit = async () => {
     const task = text.trim();
     if (!task) return;
-    const n = await addTask(task, due, notes);
-    toast(t('Added to {day} in your "{note}" note', { day: due ? dueLabel(due) : t('No date'), note: noteTitle }), n ? { label: t('Open note'), onClick: () => nav(`/note/${n.id}`) } : undefined);
+    // The field is free at once: a second Enter adds nothing twice, and the next task may be typed while this one is stored.
     setText('');
     setDueNew(null);
     inputRef.current?.focus();
+    let n;
+    try {
+      n = await addTask(task, due, notes);
+    } catch (e) {
+      setText((now) => now || task);
+      toast(e.message);
+      return;
+    }
+    toast(t('Added to {day} in your "{note}" note', { day: due ? dueLabel(due) : t('No date'), note: noteTitle }), n ? { label: t('Open note'), onClick: () => nav(`/note/${n.id}`) } : undefined);
   };
 
   // Stable handlers for the memoised rows; they call the latest versions above.

@@ -1,7 +1,7 @@
 // Comments on a shared note: read, add, edit, resolve and delete without changing the note text.
 import { colorFor, initials } from '../../people';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Collapse, IconButton, InputBase, Link, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import Close from '@mui/icons-material/Close';
 import SendRounded from '@mui/icons-material/SendRounded';
@@ -21,13 +21,29 @@ import NotePanel from '../../components/NotePanel';
 import { dateTime, dateOnly, formatDate } from '../../format';
 import { num, t } from '../../i18n';
 import { isEnter } from '../../keys';
+import { addressesIn } from '../../markdown/addresses';
 import { chevronTransition, Flip } from '../../motion';
 import { personColor } from '../../people';
+import { onSignOut } from '../../session';
 import { useResetOn } from '../../useReset';
 import { keepCount } from './count';
 
 const POLL_MS = 10000;
+// Comments that were begun: what was typed is still there when the panel is closed, or another note opened, before sending.
+const begun = new Map(); // note id -> text
+onSignOut('comments', () => begun.clear());
 const ids = (list) => list.map((c) => c.id).join();
+
+// A comment is plain text, but the web and mail addresses in it open.
+const withLinks = (text) => {
+  const out = [];
+  let at = 0;
+  for (const { start, end, href } of addressesIn(text)) {
+    out.push(text.slice(at, start), <Link key={start} href={href} color="inherit" {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}>{text.slice(start, end)}</Link>);
+    at = end;
+  }
+  return [...out, text.slice(at)];
+};
 
 const quoteOf = (anchor) => {
   if (!anchor) return null;
@@ -104,7 +120,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           </Box>
         ) : (
           <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.9375rem', lineHeight: 1.5 }}>
-            {c.body}
+            {withLinks(c.body)}
           </Typography>
         )}
       </Box>
@@ -141,17 +157,16 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
   );
 }
 
-export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, draft, inline = false }) {
+export default function CommentsPanel({ open, onClose, noteId, quote: initialQuote, inline = false }) {
   const theme = useTheme();
   const online = useOnline();
   const { toast } = useShell();
   const [comments, setComments] = useState(null);
   const [error, setError] = useState('');
-  const [text, setText] = useState(draft.get);
-  // Kept by the note: turning a tablet changes the panel beside it for a sheet, and the other way round.
+  const [text, setText] = useState(() => begun.get(noteId) || '');
   useEffect(() => {
-    draft.set(text);
-  }, [draft, text]);
+    begun.set(noteId, text);
+  }, [noteId, text]);
   const [quote, setQuote] = useState(null);
   const [sending, setSending] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
@@ -216,7 +231,10 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     try {
       const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
       setComments((list) => [...(list || []), c]);
-      setText('');
+      // (Only what was sent goes: the next one may have been begun while the server took its time.)
+      const rest = (now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now);
+      setText(rest);
+      begun.set(noteId, rest(begun.get(noteId) || '')); // (the panel may be closed by now)
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
     } catch (e) {

@@ -207,6 +207,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     try {
       const res = await Api.updateMe({ display_name: displayName });
       setUser(res.user || res);
+      setDisplayName((res.user || res).display_name || ''); // (the server takes spaces at the ends off)
       toast(t('Profile saved'));
     } catch (e) {
       toast(e.message);
@@ -264,7 +265,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               </Avatar>
             </ListItemAvatar>
             <Box component="span" sx={hiddenSx}>{t('Account')}</Box>
-            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: '1.125rem' } } }} />
+            <ListItemText primary={user?.display_name || user?.username} secondary={`@${user?.username}${user?.is_admin ? ` · ${t('Admin')}` : ''}`} slotProps={{ primary: { sx: { fontWeight: 600, fontSize: '1.125rem' } } }} sx={{ overflowWrap: 'anywhere' }} />
             <ChevronRight color="action" />
           </ListItemButton>
 
