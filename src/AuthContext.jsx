@@ -84,19 +84,20 @@ export function AuthProvider({ children }) {
 
   // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
   // again (at most once a minute), so an admin's change to the feature modules shows up without a reload,
-  // and so does a module the server just refused.
+  // and so does a module the server just refused (every few seconds at most, or it could ask without end). After
+  // something was changed from here it always asks: an admin may switch on a module right after installing it.
   useEffect(() => {
     let last = 0;
-    const refresh = (force) => {
-      if (!getToken() || !navigator.onLine || Date.now() - last < (force ? 3000 : 60_000)) return;
+    const refresh = (gap) => {
+      if (!getToken() || !navigator.onLine || Date.now() - last < gap) return;
       last = Date.now();
       refreshUser().catch((e) => {
         if (e.status === 401) expire();
       });
     };
-    refresh(true);
-    const onVisible = () => document.visibilityState === 'visible' && refresh();
-    const onStale = () => refresh(true);
+    refresh(0);
+    const onVisible = () => document.visibilityState === 'visible' && refresh(60_000);
+    const onStale = (e) => refresh(e.detail === 'changed' ? 0 : 3000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(MODULES_STALE, onStale);
     return () => {

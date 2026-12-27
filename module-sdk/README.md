@@ -122,6 +122,7 @@ Most of these fail without a word on the page; the browser's console says more.
 | Scripts in the page: `<script>…</script>`, `onclick="…"`, `javascript:` links; and `eval()` | Put them in a .js file, and use `addEventListener` |
 | Scripts, styles and fonts from another website (a CDN) | Put a copy in the folder. A build tool must write relative addresses (Vite: `base: './'`) |
 | `alert()`, `confirm()`, `prompt()`, `print()` | `ui.toast()`, or a `<dialog>` in your page |
+| `ui.openNote()` and `ui.navigate()` without a press | They work shortly after the person clicked or pressed a key, in a code block or a side panel only when that was in your module; else they fail with `no_click`. Menu actions may always use them |
 | Links to websites, `window.open()`, downloads | Nothing opens or saves a file from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
 | Sending a form (`<form action>`) | Take the `submit` event, call `preventDefault()` and do the work in your script |
 | Cookies, `localStorage`, IndexedDB, service workers | [`storage`](#storage), which is on the server |
@@ -205,7 +206,8 @@ in `changes.js` and `block.js`.
 
 **Side panels.** One panel at a time, 340 to 400 px wide. It stays open from note to note; `onContext` runs when
 the open note changes or a new version of it is saved. What the person has typed is saved before your
-`notes.get`, and your changes show in the open note at once.
+`notes.get`, and your changes show in the open note at once. (A shared note that is being edited live is sent first, and
+the app waits for that for a second at most.)
 
 **Note menu actions.** The page starts out of sight. Do the work, say so with `ui.toast` and call `ui.close()`;
 or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. An action that
@@ -289,6 +291,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
+| `no_click` | `ui.openNote` or `ui.navigate` without a click or a key press just before |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |

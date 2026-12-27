@@ -126,10 +126,11 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
   return data;
 }
 
-/** Fired when the server says a module is off, so AuthContext refreshes the user's module list. */
+/** Fired when the server says a module is off, so AuthContext refreshes the user's module list. (detail 'changed': it was
+ *  changed from here.) */
 export const MODULES_STALE = 'notes:modules-stale';
 // "Allow AI apps" is the AI apps module: after changing it (or connecting, which turns it on), refresh the list.
-const modulesChanged = (r) => (window.dispatchEvent(new Event(MODULES_STALE)), r);
+const modulesChanged = (r) => (window.dispatchEvent(new CustomEvent(MODULES_STALE, { detail: 'changed' })), r);
 
 export const Api = {
   config: () => api('/api/config', { auth: false }),
