@@ -40,6 +40,7 @@ export function carry(n, from, to) {
   const fields = Object.fromEntries(changedSettings(from, to).map((k) => [k, read(to, k)]));
   if (fields.tags && !same('tags', n, from)) fields.tags = moveLabels(n.tags || [], from.tags || [], fields.tags);
   if ('deleted' in fields) fields.deleted_at = to.deleted_at || null;
+  if ('reminder_at' in fields) fields.reminder_sent = !!to.reminder_sent; // (one that is put back doesn't ring again)
   return fields;
 }
 
