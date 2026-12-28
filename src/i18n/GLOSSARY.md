@@ -14,6 +14,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | due date | 期限 | 截止日期 | 截止日期 |
 | overdue | 期限切れ | 已逾期 | 已逾期 |
 | reminder / Remind me | リマインダー / リマインダーを設定 | 提醒 / 提醒我 | 提醒 / 提醒我 |
+| repeat (a reminder) / snooze | 繰り返し / スヌーズ | 重复 / 稍后提醒 | 重複 / 稍後提醒 |
 | calendar | カレンダー | 日历 | 日曆 |
 | graph (map of linked notes) | グラフ | 关系图 | 關聯圖 |
 | template | テンプレート | 模板 | 範本 |
