@@ -15,7 +15,7 @@ import { focusPage } from '../../motion/focus';
 import { finishReminder, isOccurrence, onFinished, snoozeReminder } from '../../reminderActions';
 import { quickTimes } from '../../reminderTimes';
 import { useToday } from '../../useLatest';
-import { BarMotion, goOut } from './barMotion';
+import { BarMotion, goOut, writesInSight } from './barMotion';
 import { clock, nextText, rangText, ringAt, snoozedText, wentOnFrom } from './ring';
 
 const ReminderDialog = lazyDialog(() => import('../../components/ReminderDialog'));
@@ -116,6 +116,12 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
     toast(say, { label: t('Undo'), onClick: back });
   };
   const done = () => dealWith(finishReminder(note, bar.at), tn(1, 'Reminder cleared', '{n} reminders cleared'));
+  // Where the focus is now it comes back to, and browsers scroll there: to a text that is being written in, but not from the
+  // top of a page that has the focus itself, or away to a line further down.
+  const openMenu = (button) => {
+    if (!writesInSight(box.current)) button.focus({ preventScroll: true });
+    setMenu({ el: button, times: quickTimes() });
+  };
   const closeMenu = () => setMenu((m) => ({ ...m, el: null })); // (its lines stay while it goes)
   const snooze = (until) => {
     closeMenu();
@@ -153,7 +159,7 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
                 )}
               </Box>
               <Box sx={{ display: 'flex', ml: 'auto' }}>
-                <Button color="inherit" sx={BUTTON} endIcon={<ArrowDropDown />} aria-haspopup="menu" aria-expanded={!!menu.el} onClick={(e) => setMenu({ el: e.currentTarget, times: quickTimes() })}>
+                <Button color="inherit" sx={BUTTON} endIcon={<ArrowDropDown />} aria-haspopup="menu" aria-expanded={!!menu.el} onClick={(e) => openMenu(e.currentTarget)}>
                   {t('Snooze')}
                 </Button>
                 <Button color="inherit" sx={BUTTON} startIcon={<Check />} onClick={done}>
