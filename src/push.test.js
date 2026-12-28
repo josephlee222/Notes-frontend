@@ -352,6 +352,12 @@ describe('a reminder that repeats', () => {
     expect([at(late), at(binned), at(quiet)]).toEqual([P + 17 * HOUR, P + DAY, P + DAY]);
   });
 
+  it('out of a backup goes on without a sound: it rang where it was written', async () => {
+    const note = put(P - 20 * DAY, { reminder_sent: true, dirty: true, base_settings: { reminder_at: iso(P - 20 * DAY), reminder_repeat: rule() } });
+    await look();
+    expect([rang(), at(note), notes.get(note.id).reminder_sent]).toEqual([[], P + DAY, false]);
+  });
+
   it('that this device has not looked at for days rings for today', async () => {
     const note = put(P - 5 * DAY);
     await look();
