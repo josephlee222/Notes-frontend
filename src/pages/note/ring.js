@@ -1,18 +1,25 @@
 // The bar about a reminder that rang (ReminderBar.jsx): which ring it is about, and what it says.
 import { formatDate } from '../../format';
 import { t } from '../../i18n';
-import { nextTime, parseRule } from '../../repeat';
+import { lastTime, nextTime, parseRule } from '../../repeat';
 
 // ---- Which ring ----
 
 const MINUTE = 60e3;
 const timeIn = (note) => Date.parse(note.reminder_at) || null;
 
+// When a reminder last rang whose time is over. A device that was off for days has an old time of one that repeats: that has
+// rung since, by its rule (takeTurns in reminderTurns.js has it the same), or as the page heard.
+function lastRing(note, now, heard = null) {
+  const rule = parseRule(note.reminder_repeat);
+  return rule ? Math.max(timeIn(note), lastTime(rule, now), heard) : timeIn(note);
+}
+
 /** The time of the ring that a note's bar would be about, or null: of a reminder that has passed, or else the one that the
  *  page heard of (rang, see useRang). */
 export function ringAt(note, rang, now) {
   const at = timeIn(note);
-  const last = at && at <= now ? at : rang.at;
+  const last = at && at <= now ? lastRing(note, now, rang.at) : rang.at;
   return rang.done && rang.at === last ? null : last;
 }
 
@@ -20,7 +27,7 @@ export function ringAt(note, rang, now) {
  *  clock may be a little ahead. */
 export function wentOnFrom(was, note, now) {
   const at = timeIn(was);
-  return was.reminder_repeat && was.reminder_repeat === note.reminder_repeat && at < timeIn(note) && at < now + 2 * MINUTE ? at : null;
+  return was.reminder_repeat && was.reminder_repeat === note.reminder_repeat && at < timeIn(note) && at < now + 2 * MINUTE ? lastRing(was, now) : null;
 }
 
 // ---- What it says ----

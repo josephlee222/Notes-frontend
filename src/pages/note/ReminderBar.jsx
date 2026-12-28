@@ -11,7 +11,7 @@ import { t, tn } from '../../i18n';
 import { lazyDialog } from '../../lazyDialog';
 import { useTransitionHold } from '../../motion';
 import { focusPage } from '../../motion/focus';
-import { finishReminder, isOccurrence, snoozeReminder } from '../../reminderActions';
+import { finishReminder, isOccurrence, onFinished, snoozeReminder } from '../../reminderActions';
 import { quickTimes } from '../../reminderTimes';
 import { useToday } from '../../useLatest';
 import { BarMotion, goOut } from './barMotion';
@@ -46,8 +46,10 @@ function useRing(note, rang, setRang) {
   useLayoutEffect(() => {
     const at = wentOnFrom(before.current, note, Date.now());
     before.current = note;
-    if (at) setRang((r) => (r.at === at ? r : { at }));
+    if (at) setRang((r) => (r.at >= at ? r : { at }));
   }, [note, setRang]);
+  // Done on its notification.
+  useEffect(() => onFinished((id, at) => id === note.id && setRang((r) => (r.at > at ? r : { at, done: true }))), [note.id, setRang]);
 
   const at = ringAt(note, rang, now);
   const [ring, setRing] = useState(undefined);
@@ -108,12 +110,12 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
     };
     toast(say, { label: t('Undo'), onClick: back });
   };
-  const done = () => dealWith(finishReminder(note), tn(1, 'Reminder cleared', '{n} reminders cleared'));
+  const done = () => dealWith(finishReminder(note, bar.at), tn(1, 'Reminder cleared', '{n} reminders cleared'));
   const closeMenu = () => setMenu((m) => ({ ...m, el: null })); // (its lines stay while it goes)
   const snooze = (until) => {
     closeMenu();
     setPicking(false);
-    dealWith(snoozeReminder(note, until), snoozedText(until));
+    dealWith(snoozeReminder(note, until, bar.at), snoozedText(until));
   };
   const next = bar && nextText(note, bar.at);
   const sticks = {

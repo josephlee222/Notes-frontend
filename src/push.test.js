@@ -8,6 +8,7 @@ const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').r
 
 // ---- a browser with one service worker, one push service and a notification area ----
 let shown; // every notification that was asked for, in order
+let screen; // those that are there now
 let sub; // this device's push subscription
 let made; // how many were made
 let subscribeFails;
@@ -20,7 +21,7 @@ const caches = {
     if (!boxes.has(name)) boxes.set(name, new Map());
     const box = boxes.get(name);
     return {
-      match: async (k) => box.get(url(k)),
+      match: async (k) => ((r) => r?.clone?.() ?? r)(box.get(url(k))),
       put: async (k, v) => void box.set(url(k), v),
       keys: async () => [...box.keys()].map((u) => ({ url: u })),
       delete: async (k) => box.delete(url(k)),
@@ -43,7 +44,8 @@ const registration = {
       return (sub = subscription(`https://push.test/${made}`, applicationServerKey));
     },
   },
-  showNotification: async (title, opts) => void shown.push({ title, ...opts }),
+  showNotification: async (title, opts) => void (shown.push({ title, ...opts }), (screen = screen.filter((n) => n.tag !== opts.tag).concat({ title, ...opts }))),
+  getNotifications: async ({ tag } = {}) => screen.filter((n) => !tag || n.tag === tag).map((n) => ({ ...n, close: () => (screen = screen.filter((x) => x.tag !== n.tag)) })),
 };
 const ls = new Map();
 const swListeners = {};
@@ -94,6 +96,7 @@ const settled = () => new Promise((r) => setTimeout(r, 5));
 
 beforeEach(() => {
   shown = [];
+  screen = [];
   sent = [];
   sub = null;
   made = 0;
@@ -214,9 +217,13 @@ const said = [];
 const self = {
   addEventListener: (type, fn) => (worker[type] = fn),
   registration,
+  get Notification() {
+    return Notification;
+  },
   clients: {
     matchAll: async () =>
       windows.map((answer) => ({
+        visibilityState: answer.visibilityState,
         postMessage: (m, [port] = []) => {
           said.push(m);
           const what = answer(m);
@@ -509,7 +516,7 @@ describe('the buttons of a reminder', () => {
     server = status;
     windows = [app(false), app(true)];
     await click('snooze');
-    expect(said).toEqual(Array(2).fill({ type: 'reminder', action: 'snooze', note: 'n1', at }));
+    expect(said).toEqual(Array(2).fill({ type: 'reminder', action: 'snooze', note: 'n1', at, by: expect.any(Number) }));
     expect([shown, opened]).toEqual([[], []]);
   });
 
@@ -568,6 +575,52 @@ describe('the buttons of a reminder', () => {
     expect([requests, opened, shown]).toEqual([[], [url], []]);
     await click('done', { ...own, repeats: true }); // its next time is set already
     expect(opened).toEqual([url]);
+    windows = [app()];
+    said.length = 0;
+    await click('done', { ...message, repeats: true });
+    expect([requests, opened, said]).toEqual([[], [url], [{ type: 'reminder', action: 'done', note: 'n1', at }]]); // the note may be open there
+  });
+
+  describe('and a push that comes after them', () => {
+    const own = { ...message, act: undefined };
+    const later = async () => {
+      await fire('push', message);
+      return screen.length;
+    };
+    it.each([
+      ['done, on the server', () => click('done')],
+      ['done with one that repeats', () => click('done', { ...own, repeats: true })],
+      ['snoozed by an open window', () => ((windows = [app(true)]), click('snooze', own))],
+      ['dealt with in the app', () => push.dealtWith('n1', at)],
+    ])('leaves at once: %s', async (_, deal) => {
+      await deal();
+      expect(await later()).toBe(0);
+      expect(shown.at(-1)).toMatchObject({ title: 'Pill', silent: true }); // (browsers insist that it shows something)
+      expect(await push.firstTime({ id: 'n1' }, at)).toBe(false);
+    });
+    it('shows nothing where that is allowed, while the app is in view', async () => {
+      vi.stubGlobal('Notification', { permission: 'granted', maxActions: 2 });
+      await click('done');
+      shown = [];
+      windows = [Object.assign(app(), { visibilityState: 'hidden' })];
+      await later();
+      expect(shown.length).toBe(1);
+      windows = [Object.assign(app(), { visibilityState: 'visible' })];
+      await later();
+      expect(shown.length).toBe(1);
+      vi.stubGlobal('Notification', { get permission() { return permission; }, requestPermission: async () => permission });
+    });
+    it('stays when the person has not answered yet, or could not', async () => {
+      const note = { ...reminder(0), id: 'n1', reminder_at: message.at };
+      vi.useFakeTimers({ toFake: ['Date'], now: at + 5000 });
+      await push.checkLocalReminders([note]);
+      vi.useRealTimers();
+      expect(await later()).toBe(1);
+      server = 0;
+      await click('done');
+      expect(await later()).toBe(1);
+      expect(screen[0].data.act).toBe('token');
+    });
   });
 
   it('are not needed to open the note', async () => {
@@ -621,7 +674,10 @@ it("an old reminder in a backup doesn't ring on the device that imports it", asy
 it('signing out turns it off', async () => {
   await push.refreshPush(1);
   await push.ensurePush();
+  await fire('push', pushOf(reminder(0)));
+  expect(screen.length).toBe(1);
   await onSignOut();
+  expect(screen).toEqual([]); // nobody else reads it, or presses its buttons
   expect(sub).toBeNull();
   expect(push.pushEndpoint()).toBeNull();
 });

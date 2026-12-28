@@ -22,6 +22,9 @@ describe('which ring the bar is about', () => {
     ['none of one that went on', daily, none, P + 1, null],
     ['the one that the page heard of', daily, { at: P }, P + 1, P],
     ['a newer one than the page heard of', daily, { at: P }, NEXT, NEXT],
+    ['the one of today where the note was not looked at for days', { ...daily, reminder_at: iso(P - 72 * 60 * MINUTE) }, none, P + 1, P],
+    ['the one of the notification, although this device has an older time', { ...daily, reminder_at: iso(P - 72 * 60 * MINUTE) }, { at: P + 60 * MINUTE }, P + 61 * MINUTE, P + 60 * MINUTE],
+    ['the one it was snoozed to', { ...daily, reminder_at: iso(P + 60 * MINUTE) }, none, P + 61 * MINUTE, P + 60 * MINUTE],
   ])('%s', (_, note, rang, now, at) => expect(ringAt(note, rang, now)).toBe(at));
 });
 
@@ -35,6 +38,7 @@ describe('a reminder that goes on while its note is open', () => {
     ['was removed', { reminder_at: null, reminder_repeat: null }, P + 5000, null],
     ['is what it was', { reminder_at: iso(P) }, P + 5000, null],
   ])('%s', (_, fields, now, at) => expect(wentOnFrom(was, { ...was, reminder_at: iso(NEXT), ...fields }, now)).toBe(at));
+  it('rang last by its rule, where the time was an old one', () => expect(wentOnFrom({ ...was, reminder_at: iso(P - 72 * 60 * MINUTE) }, { ...was, reminder_at: iso(NEXT) }, P + 5000)).toBe(P));
   it('one that does not repeat only changes', () => expect(wentOnFrom({ reminder_at: iso(P) }, { reminder_at: iso(NEXT) }, P + 1)).toBe(null));
 });
 

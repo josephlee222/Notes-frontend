@@ -32,18 +32,22 @@ self.addEventListener('push', (event) => {
     data = { title: 'Reminder', body: event.data && event.data.text() };
   }
   event.waitUntil(
-    Promise.all([fromApp(), shownBefore(data)]).then(([{ lang, words = {} }, shown]) => {
+    Promise.all([fromApp(), shownBefore(data)]).then(async ([{ lang, words = {} }, shown]) => {
+      /* Snoozed or finished here while the message was on its way. Browsers insist that every push shows something, so it goes
+         again at once; those with buttons (not Safari) do without it while the app is in view. */
+      const dealt = shown === 'done';
+      if (dealt && self.Notification?.maxActions && (await openWindows()).some((c) => c.visibilityState === 'visible')) return;
       /* The server names a note without a title "Note reminder", a locked one "Locked note", and one without text "Reminder". */
       const say = (text) => words[text] || text;
       const at = Date.parse(data.at);
       const tag = data.tag || (data.note_id ? `reminder-${data.note_id}` : undefined);
-      return self.registration.showNotification(say(data.title || 'Note reminder'), {
+      await self.registration.showNotification(say(data.title || 'Note reminder'), {
         body: say(data.body || ''),
         lang,
         tag,
         /* A new reminder alerts even while an older one of the same note is on screen. One the app has shown already
-           doesn't alert again, but browsers insist that every push shows something. */
-        ...(shown ? { silent: true } : { renotify: !!tag }),
+           doesn't alert again. */
+        ...(shown === undefined ? { renotify: !!tag } : { silent: true }),
         timestamp: at || Date.now(),
         icon: '/pwa-192x192.png',
         badge: '/pwa-192x192.png',
@@ -51,23 +55,33 @@ self.addEventListener('push', (event) => {
         actions: data.note_id && at ? [{ action: 'snooze', title: say('Snooze 1 hour') }, { action: 'done', title: say('Done') }] : [],
         data: { url: data.url || (data.note_id ? `/note/${data.note_id}` : '/'), note: data.note_id, at, act: data.act, repeats: data.repeats },
       });
+      if (dealt) (await self.registration.getNotifications({ tag })).forEach((n) => n.close());
     }),
   );
 });
 
-/* Whether this device has shown this reminder before; from now on it has. The app keeps the same list (firstTime in
-   src/push.js), so a reminder alerts once whichever of the two comes first, or when the server had to send it again. */
+const shownKey = (note, at) => `/__shown/${note}@${at}`;
+
+/* Whether this device has shown this reminder before: undefined, '', or 'done' when it was dealt with here too. From now on
+   it has. The app keeps the same list (firstTime and dealtWith in src/push.js), so a reminder alerts once whichever of the two
+   comes first, or when the server had to send it again. */
 async function shownBefore({ note_id, at }) {
-  if (!note_id || !Date.parse(at)) return false;
+  if (!note_id || !Date.parse(at)) return undefined;
   try {
     const cache = await caches.open('reminders');
-    const key = `/__shown/${note_id}@${Date.parse(at)}`;
-    if (await cache.match(key)) return true;
+    const key = shownKey(note_id, Date.parse(at));
+    const before = await cache.match(key);
+    if (before) return await before.text();
     await cache.put(key, new Response(''));
   } catch {
     /* no cache: show it */
   }
-  return false;
+  return undefined;
+}
+
+/* Snoozed or finished with a button: a push of it that comes later doesn't bring it back. */
+async function dealtWith({ note, at }) {
+  await caches.open('reminders').then((c) => c.put(shownKey(note, at), new Response('done'))).catch(() => {});
 }
 
 /* The browser dropped or replaced this device's push subscription. Only the app can register the new one, so tell it
@@ -82,12 +96,13 @@ const openWindows = () => self.clients.matchAll({ type: 'window', includeUncontr
 
 /* Asks an open window to do something (src/App.jsx). Resolves to its answer, or to undefined when it doesn't give one: it is
    asleep, an older version of the app, or the sign-in page. */
+const ANSWER = 1500;
 function ask(client, message) {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = (e) => resolve(e.data);
     client.postMessage(message, [port2]);
-    setTimeout(resolve, 1500);
+    setTimeout(resolve, ANSWER);
   });
 }
 
@@ -113,14 +128,20 @@ self.addEventListener('notificationclick', (event) => {
    note, which works offline and goes up later. */
 async function press(notification, action) {
   const { url, note, at, act, repeats } = notification.data;
-  if (repeats && action === 'done') return undefined; /* its next time is set already */
+  if (repeats && action === 'done') {
+    /* Its next time is set already. What is left is the bar in the note, where that is open. */
+    (await openWindows()).forEach((c) => c.postMessage({ type: 'reminder', action, note, at }));
+    return dealtWith(notification.data);
+  }
   const status = act ? await askServer(act, action) : 0;
   const windows = await openWindows();
   if (status === 200 || status === 409) windows.forEach((c) => c.postMessage({ type: 'reminder-changed' }));
-  if (status === 200) return undefined;
-  /* 409: the reminder was moved, snoozed or removed since. Another refusal, of an old token say, needn't stop the app. */
-  const answers = status === 409 ? [false] : await Promise.all(windows.map((c) => ask(c, { type: 'reminder', action, note, at })));
-  if (answers.includes(true)) return undefined;
+  if (status === 200) return dealtWith(notification.data);
+  /* 409: the reminder was moved, snoozed or removed since. Another refusal, of an old token say, needn't stop the app.
+     by: a window that wakes up later leaves it. */
+  const by = Date.now() + ANSWER;
+  const answers = status === 409 ? [false] : await Promise.all(windows.map((c) => ask(c, { type: 'reminder', action, note, at, by })));
+  if (answers.includes(true)) return dealtWith(notification.data);
   if (status || answers.includes(false)) return action === 'snooze' ? openPage(url) : undefined;
   if (!act) return openPage(url); /* the app does it once it is open */
   return showAgain(notification);

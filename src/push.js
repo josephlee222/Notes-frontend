@@ -150,11 +150,12 @@ export function keepPush(userId, onLost) {
   };
 }
 
-// Which reminders this device has shown, one empty entry per note and time, in a cache because the service worker
+// Which reminders this device has shown, one entry per note and time ('done': dealt with too), in a cache because the service worker
 // (public/push-sw.js) can't read localStorage: a reminder alerts once, whether the server's push or the app comes first.
 const seen = new Set(); // where a private window refuses the cache
+const shownKey = (id, at) => `/__shown/${id}@${at}`;
 export async function firstTime(note, at) {
-  const key = `/__shown/${note.id}@${at}`;
+  const key = shownKey(note.id, at);
   if (seen.has(key)) return false;
   seen.add(key);
   try {
@@ -167,6 +168,16 @@ export async function firstTime(note, at) {
     /* then only this window knows */
   }
   return true;
+}
+/** It was snoozed or finished here: this device needn't ring for it any more, and a push of it that is still on its way
+ *  leaves the screen at once. */
+export async function dealtWith(id, at) {
+  seen.add(shownKey(id, at));
+  try {
+    await (await caches.open('reminders')).put(shownKey(id, at), new Response('done'));
+  } catch {
+    /* (as above) */
+  }
 }
 
 // The first line that says something the title doesn't, without Markdown signs (like first_words in the API's app/push.py).
@@ -239,8 +250,11 @@ async function show(n, at) {
   }
 }
 
-// Sign-out: this device stops getting the account's reminders. The next account turns them on itself.
+// Sign-out: this device stops getting the account's reminders, and those on its screen go: they say what is in the notes, and
+// their buttons work without signing in. The next account turns reminders on itself.
 onSignOut('push', async () => {
   currentUser = null;
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  (await reg?.getNotifications?.().catch(() => null))?.forEach((n) => n.close());
   await disablePush();
 });
