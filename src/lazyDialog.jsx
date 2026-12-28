@@ -20,6 +20,6 @@ export function lazyDialog(load) {
       </MountOnOpen>
     );
   }
-  LazyDialog.preload = load;
+  LazyDialog.preload = Lazy.preload;
   return LazyDialog;
 }

@@ -18,6 +18,9 @@ import { BarMotion, goOut } from './barMotion';
 import { clock, nextText, rangText, ringAt, snoozedText, wentOnFrom } from './ring';
 
 const ReminderDialog = lazyDialog(() => import('../../components/ReminderDialog'));
+ReminderDialog.preload().catch(() => {});
+// Its letters are here before it is: in others it may take a line more at first, and the text of the note would jump.
+document.fonts.load('500 16px Roboto').catch(() => {});
 
 const MINUTE = 60e3;
 const PAUSE = 1500; // someone is typing until they haven't for this long
