@@ -27,6 +27,13 @@ describe('which ring the bar is about', () => {
     ['the one it was snoozed to', { ...daily, reminder_at: iso(P + 60 * MINUTE) }, none, P + 61 * MINUTE, P + 60 * MINUTE],
   ])('%s', (_, note, rang, now, at) => expect(ringAt(note, rang, now)).toBe(at));
 
+  it('none that rang over a week ago, unless its notification was tapped', () => {
+    const week = 7 * 24 * 60 * MINUTE;
+    expect(ringAt(once, none, P + week)).toBe(P);
+    expect(ringAt(once, none, P + week + 1)).toBe(null);
+    expect(ringAt(once, { at: P }, P + week + 1)).toBe(P);
+  });
+
   it('none of an archived note that rang before it was opened, unless a notification opened it', () => {
     const away = { ...once, archived: true };
     expect(ringAt(away, none, P + 9000, P + 8000)).toBe(null);

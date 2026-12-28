@@ -6,6 +6,7 @@ import { lastTime, nextTime, parseRule } from '../../repeat';
 // ---- Which ring ----
 
 const MINUTE = 60e3;
+const WEEK = 7 * 24 * 60 * MINUTE;
 const timeIn = (note) => Date.parse(note.reminder_at) || null;
 
 // When a reminder last rang whose time is over. A device that was off for days has an old time of one that repeats: that has
@@ -17,12 +18,14 @@ function lastRing(note, now, heard = null) {
 
 /** The time of the ring that a note's bar would be about, or null: of a reminder that has passed, or else the one that the
  *  page heard of (rang, see useRang). opened: since when the page shows the note. Whoever archives a note after it rang has
- *  put the reminder away (inReminders in components/noteFilters.js): of that only a notification brings the bar. */
+ *  put the reminder away (inReminders in components/noteFilters.js): of that only a notification brings the bar. And of one
+ *  that rang over a week ago: the chip and the Reminders view say enough by then. */
 export function ringAt(note, rang, now, opened = 0) {
   const at = timeIn(note);
   const last = at && at <= now ? lastRing(note, now, rang.at) : rang.at;
   if (rang.at === last) return rang.done ? null : last;
-  return note.archived && !note.reminder_repeat && last <= opened ? null : last;
+  const away = note.archived && !note.reminder_repeat && last <= opened;
+  return away || last < now - WEEK ? null : last;
 }
 
 /** When a note rang that is another one now because its reminder repeats and went on, or null. The server does that, whose
