@@ -166,7 +166,7 @@ const byline = (user) => user?.display_name || `@${user?.username}`;
 function UserPage({ username }) {
   const { data, error } = usePublic(() => Api.publicUser(username), [username]);
   useEffect(() => {
-    if (data) setMeta(`${byline(data.user)} · Cloud Notepad`, t('Public notebooks by {name}', { name: byline(data.user) }));
+    if (data) setMeta(`${byline(data.user)} - Cloud Notepad`, t('Public notebooks by {name}', { name: byline(data.user) }));
   }, [data]);
   return (
     <Shell title={data ? byline(data.user) : t('Notebooks')}>

@@ -164,7 +164,7 @@ export default function OAuthConsent() {
     onError: (e) => (e.status === 0 ? t('Connecting an app needs an internet connection.') : e.message),
   });
   useEffect(() => {
-    document.title = `${t('Connect an app')} · Cloud Notepad`;
+    document.title = `${t('Connect an app')} - Cloud Notepad`;
   }, []);
 
   return (
