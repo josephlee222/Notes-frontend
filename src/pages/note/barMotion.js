@@ -25,6 +25,14 @@ function lineTop() {
   return (at?.getClientRects()[0] || (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node || el).getBoundingClientRect()).top;
 }
 
+/** Whether someone writes in the text behind the box, at a line (or in a field) that shows. */
+export function writesInSight(box) {
+  if (!writing(box.parentElement)) return false;
+  const el = document.activeElement;
+  const { top, bottom } = el.isContentEditable ? { top: lineTop(), bottom: lineTop() } : el.getBoundingClientRect();
+  return bottom >= 0 && top < window.innerHeight;
+}
+
 function comeIn(box, scroller, sticks) {
   const height = box.offsetHeight;
   const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;

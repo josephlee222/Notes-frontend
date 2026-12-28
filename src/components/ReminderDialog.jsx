@@ -118,7 +118,7 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
               label={t('Repeat')}
               value={form.repeat}
               onChange={(e) => setForm(withRepeat(form, e.target.value))}
-              sx={{ mt: 2, '& .MuiSelect-select': { whiteSpace: 'normal' } }}
+              sx={{ mt: 2, '&& .MuiSelect-select': { whiteSpace: 'normal' } }}
             >
               {choices(form).map((c) => (
                 <MenuItem key={c.key} value={c.key}>

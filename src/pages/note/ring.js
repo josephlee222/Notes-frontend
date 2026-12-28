@@ -16,11 +16,13 @@ function lastRing(note, now, heard = null) {
 }
 
 /** The time of the ring that a note's bar would be about, or null: of a reminder that has passed, or else the one that the
- *  page heard of (rang, see useRang). */
-export function ringAt(note, rang, now) {
+ *  page heard of (rang, see useRang). opened: since when the page shows the note. Whoever archives a note after it rang has
+ *  put the reminder away (inReminders in components/noteFilters.js): of that only a notification brings the bar. */
+export function ringAt(note, rang, now, opened = 0) {
   const at = timeIn(note);
   const last = at && at <= now ? lastRing(note, now, rang.at) : rang.at;
-  return rang.done && rang.at === last ? null : last;
+  if (rang.at === last) return rang.done ? null : last;
+  return note.archived && !note.reminder_repeat && last <= opened ? null : last;
 }
 
 /** When a note rang that is another one now because its reminder repeats and went on, or null. The server does that, whose
