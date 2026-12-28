@@ -7,4 +7,5 @@ it('an archived note is with the reminders until its reminder has rung', () => {
   expect(inReminders({ reminder_at: at(-60) })).toBe(true);
   expect(inReminders({ reminder_at: at(60), archived: true })).toBe(true);
   expect(inReminders({ reminder_at: at(-60), archived: true })).toBe(false);
+  expect(inReminders({ reminder_at: at(-1), reminder_repeat: 'FREQ=DAILY', archived: true })).toBe(true); // it rings again
 });

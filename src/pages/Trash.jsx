@@ -15,7 +15,7 @@ import { FROM_TRASH, purgeNotes, updateNotes } from '../notes';
 import { useShell } from '../components/shell';
 import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
-import { navTransition, SPLIT_QUERY } from '../motion';
+import { Glide, GLIDE_BOX, navTransition, SPLIT_QUERY } from '../motion';
 import NoteCard from '../components/NoteCard';
 import { estimateCard, searchNotes } from '../components/noteCardParts';
 import Masonry from '../components/Masonry';
@@ -54,6 +54,7 @@ export default function Trash() {
   const [confirm, setConfirm] = useState(null); // 'all', or the ids of the notes to delete forever
   const [menuEl, setMenuEl] = useState(null);
   const searchRef = useRef(null);
+  const cardsRef = useRef(null);
   const selecting = selected.size > 0;
   const clearSel = () => setSelected(new Set());
   useBackToClose(selecting, clearSel);
@@ -217,8 +218,12 @@ export default function Trash() {
             </Button>
           </EmptyState>
         )}
+        {/* (Turning a phone keeps the place in the list, and cards glide together when one goes, as in the other lists.) */}
+        <Glide box={cardsRef} items={shown} scope={q.trim()} columns={columns} />
         <Box {...selectScope}>
-          <Masonry items={shown} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} />
+          <div ref={cardsRef} style={GLIDE_BOX}>
+            <Masonry items={shown} columns={columns} estimate={estimateCard} renderItem={renderCard} skipOffscreen={!wide} />
+          </div>
         </Box>
       </Box>
       <TrashedNoteDialog

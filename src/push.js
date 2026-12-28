@@ -153,7 +153,7 @@ export function keepPush(userId, onLost) {
 // Which reminders this device has shown, one empty entry per note and time, in a cache because the service worker
 // (public/push-sw.js) can't read localStorage: a reminder alerts once, whether the server's push or the app comes first.
 const seen = new Set(); // where a private window refuses the cache
-async function firstTime(note, at) {
+export async function firstTime(note, at) {
   const key = `/__shown/${note.id}@${at}`;
   if (seen.has(key)) return false;
   seen.add(key);

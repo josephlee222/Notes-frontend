@@ -5,6 +5,7 @@
 // opened, and `at` in the notification's data.
 import { getNote } from './db';
 import { updateNotes } from './notes';
+import { firstTime } from './push';
 
 const HOUR = 3600e3;
 const timeOf = (n) => Date.parse(n?.reminder_at) || 0;
@@ -26,6 +27,7 @@ export const isOccurrence = async (note, at) => still(note, at, await repeatOf(n
 // Changes the reminder unless it became another one since `note` was read, and takes its notification away.
 async function settle(note, fields) {
   const repeat = await repeatOf(note);
+  if (timeOf(note) <= Date.now()) await firstTime(note, timeOf(note)); // this device needn't ring for it any more
   const done = await updateNotes([note.id], (n) => (still(n, timeOf(note), repeat) ? fields : null));
   closeReminder(note.id);
   return done;
@@ -35,10 +37,15 @@ async function settle(note, fields) {
  *  like updateNotes: count is 0 when the reminder was changed elsewhere in the meantime. */
 export const snoozeReminder = (note, until) => settle(note, { reminder_at: new Date(until).toISOString(), reminder_sent: false });
 
-/** Done with it: a reminder that doesn't repeat goes, one that does has its next time already (count is 0 then). */
+/** Done with it: a reminder that doesn't repeat goes. One that does has its next time already, or gets it now when nobody
+ *  has rung for it yet; there is nothing to take back then, and count is 0. */
 export async function finishReminder(note) {
   if (!note.reminder_repeat) return settle(note, { reminder_at: null });
-  closeReminder(note.id);
+  const now = Date.now();
+  const { nextTime, parseRule } = await repeatOf(note);
+  const rule = timeOf(note) <= now ? parseRule(note.reminder_repeat) : null;
+  if (rule) await settle(note, { reminder_at: new Date(nextTime(rule, now)).toISOString(), reminder_sent: false });
+  else closeReminder(note.id);
   return { count: 0, undo: async () => {} };
 }
 

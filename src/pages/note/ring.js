@@ -1,0 +1,61 @@
+// The bar about a reminder that rang (ReminderBar.jsx): which ring it is about, and what it says.
+import { formatDate } from '../../format';
+import { t } from '../../i18n';
+import { nextTime, parseRule } from '../../repeat';
+
+// ---- Which ring ----
+
+const MINUTE = 60e3;
+const timeIn = (note) => Date.parse(note.reminder_at) || null;
+
+/** The time of the ring that a note's bar would be about, or null: of a reminder that has passed, or else the one that the
+ *  page heard of (rang, see useRang). */
+export function ringAt(note, rang, now) {
+  const at = timeIn(note);
+  const last = at && at <= now ? at : rang.at;
+  return rang.done && rang.at === last ? null : last;
+}
+
+/** When a note rang that is another one now because its reminder repeats and went on, or null. The server does that, whose
+ *  clock may be a little ahead. */
+export function wentOnFrom(was, note, now) {
+  const at = timeIn(was);
+  return was.reminder_repeat && was.reminder_repeat === note.reminder_repeat && at < timeIn(note) && at < now + 2 * MINUTE ? at : null;
+}
+
+// ---- What it says ----
+
+const HALF_YEAR = 180;
+const midnight = (at) => new Date(at).setHours(0, 0, 0, 0);
+/** How many days a time is after today, by the calendar. */
+const daysTo = (at, now) => Math.round((midnight(at) - midnight(now)) / 864e5);
+
+/** "09:00", as the note's chip has it. */
+export const clock = (at) => formatDate(new Date(at), { timeStyle: 'short' });
+/** "Thu 31 Dec, 09:00", with the year when that is far off. */
+function dayAndTime(at, now) {
+  const year = Math.abs(daysTo(at, now)) > HALF_YEAR ? 'numeric' : undefined;
+  return t('{day}, {time}', { day: formatDate(new Date(at), { weekday: 'short', day: 'numeric', month: 'short', year }), time: clock(at) });
+}
+
+export function rangText(at, now) {
+  const days = daysTo(at, now);
+  if (days === 0) return t('Reminder from today, {time}', { time: clock(at) });
+  if (days === -1) return t('Reminder from yesterday, {time}', { time: clock(at) });
+  return t('Reminder from {date}', { date: dayAndTime(at, now) });
+}
+
+/** When a reminder that rang at `at` rings next, '' when it doesn't repeat. */
+export function nextText(note, at, now = Date.now()) {
+  const rule = parseRule(note.reminder_repeat);
+  if (!rule) return '';
+  const next = Date.parse(note.reminder_at);
+  return t('Next: {date}', { date: dayAndTime(next > now ? next : nextTime(rule, Math.max(at, now)), now) }); // (it may not have gone on yet)
+}
+
+export function snoozedText(until, now = Date.now()) {
+  const days = daysTo(until, now);
+  if (days === 0) return t('Snoozed until {time}', { time: clock(until) });
+  if (days === 1) return t('Snoozed until tomorrow, {time}', { time: clock(until) });
+  return t('Snoozed until {time}', { time: dayAndTime(until, now) });
+}

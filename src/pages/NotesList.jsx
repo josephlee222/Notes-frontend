@@ -241,7 +241,10 @@ export default function NotesList({ pane = false, activeId = null }) {
     else if (!archiveView) organise([n], { pinned: !n.pinned }, () => (n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' })));
   };
 
-  const reminderDone = (list) => organise(list, { reminder_at: null }, (count) => tn(count, 'Reminder cleared', '{n} reminders cleared'));
+  const reminderDone = (list) => {
+    organise(list, { reminder_at: null }, (count) => tn(count, 'Reminder cleared', '{n} reminders cleared'));
+    import('../reminderActions').then((r) => list.forEach((n) => r.closeReminder(n.id)), () => {});
+  };
   // The buttons on a card (CardTools, and "Done" on a reminder that has passed).
   const onAction = (action, n) => {
     if (action === 'select') addSel(n.id);

@@ -27,6 +27,7 @@ import { colorOf, useLabelPrefs } from '../labels';
 import { ColorDot } from './LabelsSection';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import { DateText, DueChip } from './DueChip';
+import RepeatMark from './RepeatMark';
 import { cardParts, inPictures, snippet, TITLE_LINES } from './noteCardParts';
 import { Highlight } from './highlight';
 import { useModule } from '../modules/useModules';
@@ -299,7 +300,8 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
   const title = note.title || (lines.length || locked ? '' : t('Untitled'));
   const moreLabels = cardLabels.slice(LABELS_SHOWN);
   const rings = reminders && note.reminder_at ? new Date(note.reminder_at) : null;
-  const rang = rings && hasPassed(rings);
+  const repeats = !!note.reminder_repeat;
+  const rang = rings && !repeats && hasPassed(rings); // (one that repeats goes on to its next time by itself)
   const pinSide = side > 0;
   const iconSx = { transform: 'scale(calc(0.8 + var(--swipe, 0) * 0.4))' };
 
@@ -446,7 +448,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                   size="small"
                   variant="outlined"
                   icon={rang ? <AlarmOnOutlined /> : <AlarmOutlined />}
-                  label={<DateText text={reminderTime(rings, today) || t('Reminder')} />}
+                  label={<DateText text={reminderTime(rings, today) || t('Reminder')} end={repeats && <RepeatMark />} />}
                   title={rang ? t('{date} (passed)', { date: dateTime(note.reminder_at) }) : dateTime(note.reminder_at)}
                   sx={rang ? passedChip : reminderChip}
                 />

@@ -130,7 +130,7 @@ function measureCard(note, room) {
     const size = imageSize(img, note.image_sizes);
     h += Math.min(180, size ? ((room + 34) * size[1]) / size[0] : 160);
   }
-  const chips = [...(note.reminder_at ? [14] : []), ...(note.tags || []).slice(0, 3).map((l) => l.length)];
+  const chips = [...(note.reminder_at ? [note.reminder_repeat ? 17 : 14] : []), ...(note.tags || []).slice(0, 3).map((l) => l.length)];
   if (chips.length) h += 4 + 28 * Math.ceil(chips.reduce((w, n) => w + n * 6.5 + 40, 0) / (room + 20));
   return h;
 }
