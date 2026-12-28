@@ -72,6 +72,7 @@ export const dayTime = (at, now = Date.now()) => formatDate(new Date(at), { week
 export const dateTime = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const dateOnly = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium' }) : '');
 
-/** A date for a narrow place, cut where it may go on to a second line: at spaces, and in Japanese and Chinese after the
- *  year and before the weekday. Every other part of the answer is the (maybe invisible) space between two. See DateText. */
-export const dateParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b').split(/([\s\u200b])/);
+/** A date for a narrow place, cut where it may go on to a second line: at spaces (but not in "9:00 AM"), and in Japanese
+ *  and Chinese after the year and before the weekday. Every other part of the answer is the (maybe invisible) space between
+ *  two. See DateText. */
+export const dateParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b').split(/(\s(?![ap]\.?m)|\u200b)/i);

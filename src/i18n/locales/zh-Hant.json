@@ -1695,7 +1695,7 @@
   "Every day": "每天",
   "Every {n} days": "每 {n} 天",
   "Every weekday": "每個工作日（週一至週五）",
-  "Every week on {days}": "每週的{days}",
+  "Every week on {days}": "每{days}",
   "Every {n} weeks on {days}": "每 {n} 週的{days}",
   "Every month on day {day}": "每月 {day} 日",
   "Every {n} months on day {day}": "每 {n} 個月的 {day} 日",

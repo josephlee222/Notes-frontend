@@ -131,8 +131,9 @@ const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel
 // Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
 const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
-// Has the rules of reminders that repeat with it.
+// Has the rules of reminders that repeat with it. (Fetched ahead: the first tap would wait a third of a second.)
 const ReminderDialog = lazyDialog(() => import('../components/ReminderDialog'));
+ReminderDialog.preload().catch(() => {});
 // The + button's menu, fetched ahead so that it opens at once.
 const InsertSheet = lazyDialog(() => import('../components/InsertSheet'));
 InsertSheet.preload().catch(() => {});

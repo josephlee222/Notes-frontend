@@ -21,6 +21,9 @@ const UNITS = [
   ['YEARLY', (n) => tn(n, 'year', 'years', { ctx: 'every' })],
 ];
 
+// Seven weekdays have no room side by side on a very small phone, or on any with large text (the em is the browser's text size).
+const NARROW = '@media (max-width: 22.4em)';
+
 const dialogSx = {
   // Seven weekdays side by side need the room on a phone, and so does the keyboard.
   '& .MuiDialog-paper': { m: { xs: 2, sm: 4 }, width: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' }, maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' } },
@@ -167,11 +170,11 @@ function Custom({ open, form, onChange }) {
     <Collapse in={open} onEntered={show}>
       {form.custom && (
         <Box ref={ref} role="group" aria-label={t('Repeat')} sx={{ pt: 2 }}>
-          <Typography component="div" sx={{ display: 'flex', alignItems: 'center', gap: 1, whiteSpace: 'nowrap' }}>
+          <Typography component="div" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, whiteSpace: 'nowrap' }}>
             {tx('Every {n} {unit}', {
               n: <EveryField every={every} onChange={(n) => onChange(withCustom(form, { every: n }))} />,
               unit: (
-                <TextField select size="small" value={freq} onChange={(e) => onChange(withCustom(form, { freq: e.target.value }))} slotProps={{ htmlInput: { 'aria-label': t('Days, weeks, months or years') } }} sx={{ flex: 1 }}>
+                <TextField select size="small" value={freq} onChange={(e) => onChange(withCustom(form, { freq: e.target.value }))} slotProps={{ htmlInput: { 'aria-label': t('Days, weeks, months or years') } }} sx={{ flex: '1 1 6.5rem' }}>
                   {UNITS.map(([value, name]) => (
                     <MenuItem key={value} value={value}>
                       {name(every)}
@@ -182,7 +185,7 @@ function Custom({ open, form, onChange }) {
             })}
           </Typography>
           <Collapse in={freq === 'WEEKLY'} onEntered={show}>
-            <Box role="group" aria-label={t('On these days')} sx={{ pt: 1.5, display: 'grid', gap: 0.5, gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', '@media (max-width: 359px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
+            <Box role="group" aria-label={t('On these days')} sx={{ pt: 1.5, display: 'grid', gap: 0.5, gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', [NARROW]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
               {DAYS.map((day) => (
                 <DayChip key={day} day={day} on={on.includes(day)} last={on.length === 1} onClick={() => onChange(withDay(form, day))} />
               ))}
