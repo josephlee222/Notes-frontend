@@ -5,8 +5,8 @@ import './due.css';
 
 const WHOLE = { whiteSpace: 'nowrap' };
 /** A date that goes on to a second line only between its parts, where it has to. (Not with `word-break: keep-all`: Safari
- *  would break "15:15" in two.) */
-export const DateText = ({ text }) => dateParts(text).map((part, i) => (i % 2 ? part : <span key={i} style={WHOLE}>{part}</span>));
+ *  would break "15:15" in two.) end: a mark that stays with the last of them. */
+export const DateText = ({ text, end }) => dateParts(text).map((part, i, all) => (i % 2 ? part : <span key={i} style={WHOLE}>{part}{i === all.length - 1 && end}</span>));
 
 // A task's due date ("📅 2026-12-24" or "due:2026-12-24" in the text) shown as a small date chip. A finished task
 // (done) is never late. The list of notes shows hundreds: plain elements draw five times as fast as MUI's Box and icon.
