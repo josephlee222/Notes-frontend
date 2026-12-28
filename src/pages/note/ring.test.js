@@ -49,6 +49,7 @@ describe('what the bar says', () => {
   // (How a day is written differs between versions of Node.)
   it('since when', () => {
     expect(rangText(time('2026-12-31T09:05'), now)).toMatch(/^Reminder from today, 0?9:05/);
+    expect(rangText(time('2027-01-01T00:00'), now)).toMatch(/^Reminder from today/); // it rings at midnight, before the page's day moves on
     expect(rangText(time('2026-12-30T23:59'), now)).toMatch(/^Reminder from yesterday, (23|11):59/);
     expect(rangText(time('2026-12-28T09:05'), now)).toMatch(/^Reminder from Mon.*28.*9:05/);
     expect(rangText(time('2026-12-28T09:05'), now)).not.toMatch(/2026/);

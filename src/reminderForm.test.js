@@ -188,6 +188,11 @@ describe('a rule that goes by other clocks', () => {
       reminder_repeat: rule('FREQ=WEEKLY;INTERVAL=2;BYDAY=WE,SU', '20261230T210000', 'Europe/London'),
     });
   });
+  it('counts from the day shown here when that is of another month', () => {
+    const first = open('2027-03-31T20:00-04:00', rule('FREQ=MONTHLY', '20270301T080000'), Date.parse('2027-03-09T10:00-05:00'), 'America/New_York');
+    expect([first.value, labels(first).month]).toEqual(['2027-03-31T20:00', 'Every month on day 31']);
+    expect(new Date(firstRing(first, Date.parse('2027-03-09T10:00-05:00'))).toISOString()).toBe('2027-04-01T00:00:00.000Z');
+  });
   it('says nothing where the clocks are the same', () => expect(open('2026-12-29T09:00+08:00', rule('FREQ=DAILY', undefined, 'Asia/Manila')).elsewhere).toBe(null));
   it('says so where they are the same in winter only', () => expect(open('2026-12-29T09:00Z', rule('FREQ=DAILY', undefined, 'Atlantic/Reykjavik'), NOW, 'Europe/London').elsewhere.zone).toBe('Atlantic/Reykjavik'));
 });

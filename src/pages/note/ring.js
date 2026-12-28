@@ -46,7 +46,7 @@ function dayAndTime(at, now) {
 }
 
 export function rangText(at, now) {
-  const days = daysTo(at, now);
+  const days = Math.min(daysTo(at, now), 0); // (at midnight `now` may still be the day before)
   if (days === 0) return t('Reminder from today, {time}', { time: clock(at) });
   if (days === -1) return t('Reminder from yesterday, {time}', { time: clock(at) });
   return t('Reminder from {date}', { date: dayAndTime(at, now) });
