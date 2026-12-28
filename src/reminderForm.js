@@ -123,7 +123,7 @@ export function formOf(note, now = Date.now(), zone = deviceZone()) {
   // (Where the clocks are the same the rule says the time: on the day they go forward it may ring an hour later.)
   const same = sameClocks(rule.zone, zone, next);
   const first = same ? dayOf(there) + (rule.start % DAY) : wallOf(next, zone);
-  // On other clocks it may be another day, which can also be of another week: then it counts from the one shown.
+  // On other clocks it may be another day, which can also be of another week or month: then it counts from the one shown.
   const shift = dayOf(first) - dayOf(there);
   const days = rule.days.map((d) => (d + shift / DAY + 7) % 7).sort();
   const way = { freq: rule.freq, every: rule.every, days: days.length && !onlyDay(days, first) ? days : null };
@@ -132,7 +132,7 @@ export function formOf(note, now = Date.now(), zone = deviceZone()) {
     ...withValue(form, toField(first)),
     repeat: simple || 'own',
     own: simple ? null : way,
-    was: { ...rule, days, start: shift && days.length ? first : dayOf(rule.start) + shift + (first % DAY), zone },
+    was: { ...rule, days, start: shift ? first : dayOf(rule.start) + (first % DAY), zone },
     first,
     snoozed: at > now && !own ? at : null,
     elsewhere: same ? null : { at: next, zone: rule.zone },
