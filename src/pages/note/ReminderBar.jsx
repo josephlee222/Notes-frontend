@@ -3,6 +3,7 @@ import { Box, Button, Divider, Menu, MenuItem, Typography } from '@mui/material'
 import AlarmOnOutlined from '@mui/icons-material/AlarmOnOutlined';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
+import { DateText } from '../../components/DueChip';
 import { atEnd } from '../../components/edges';
 import { useContained } from '../../components/pane';
 import { useShell } from '../../components/shell';
@@ -135,16 +136,16 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
               role="region"
               aria-label={t('Reminder')}
               onMouseDown={(e) => e.preventDefault()} // the caret stays where it is, and a phone's keyboard open
-              sx={{ pointerEvents: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: { xs: 1, sm: 1.5 }, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}
+              sx={{ pointerEvents: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: { xs: 1, sm: 1.5 }, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '@media (forced-colors: active)': { outline: '1px solid' } }}
             >
               <AlarmOnOutlined />
               <Box sx={{ flex: '1 1 150px', minWidth: 0 }}>
                 <Typography variant="body2" sx={{ fontWeight: 500, textWrap: 'balance' }}>
-                  {rangText(bar.at, today)}
+                  <DateText long text={rangText(bar.at, today)} />
                 </Typography>
                 {next && (
                   <Typography variant="caption" sx={{ display: 'block' }}>
-                    {next}
+                    <DateText long text={next} />
                   </Typography>
                 )}
               </Box>

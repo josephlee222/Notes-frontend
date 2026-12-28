@@ -25,6 +25,8 @@ const fontFamily = () => ['Roboto', '"Noto Sans"', own().fonts, 'system-ui', '-a
 const CHOSEN = ':is(.Mui-selected, [aria-current="page"], [aria-selected="true"], [aria-pressed="true"], [role="radio"][aria-checked="true"])';
 const forcedColors = {
   '@media (forced-colors: active)': {
+    // (First, as a weekday that is chosen is a filled chip too.)
+    ':is([role="search"], .MuiFab-root, .MuiButton-contained, .MuiChip-filled):not(.Mui-focusVisible)': { outline: '1px solid !important', outlineOffset: '-1px' },
     [CHOSEN]: { outline: '2px solid Highlight !important', outlineOffset: '-2px !important' },
     [`${CHOSEN}:is(:focus-visible, .Mui-focusVisible)`]: { outline: '4px double Highlight !important' },
     // Dots say something with their colour, so they keep it, with a line around them that shows on any background.
@@ -35,7 +37,6 @@ const forcedColors = {
     '.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { forcedColorAdjust: 'none', backgroundColor: 'Highlight' },
     // Where only a shade or a shadow showed the edge.
     '.MuiPaper-elevation:not(.MuiPaper-elevation0)': { border: '1px solid' },
-    ':is([role="search"], .MuiFab-root, .MuiButton-contained, .MuiChip-filled):not(.Mui-focusVisible)': { outline: '1px solid !important', outlineOffset: '-1px' },
   },
 };
 
