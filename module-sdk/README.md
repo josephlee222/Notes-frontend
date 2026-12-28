@@ -329,7 +329,7 @@ CSS: `[data-app-bar] .my-bar { display: none; }`. Both are known once `connect()
 | `image` | The address of the first picture, or null: only in lists. It loads when it was uploaded to Notes, or its host is in `network` |
 | `tasks`, `due` | `{ done, total }` checklist items, or null; and the earliest date of an open one ("2026-12-30"), or null |
 | `tags`, `color`, `pinned`, `archived` | How this person has organised the note. `color` is one of the names below, or null |
-| `reminder_at` | When they are reminded of it, or null. Always null while they have Reminders off (`connect()` says so in `features`), and setting it then is refused |
+| `reminder_at` | When they are reminded of it, or null. Always null while they have Reminders off (`connect()` says so in `features`), and setting it then is refused. A reminder may repeat: this is its next time then, setting it moves only that time, and null ends the reminder |
 | `updated_at`, `edited_at`, `created_at` | When it last changed in any way (for `updatedAt`), when its text did, and when it was made; ISO times in UTC |
 | `permission`, `shared` | `owner`, `edit` or `view`; and whether it belongs to someone else |
 | `locked` | The note is encrypted: it has no title, text, `tasks`, `due` or `reminder_at`, and modules can't open or change it |

@@ -1,6 +1,7 @@
 // A note as a Markdown file, and back.
 import { editedAt } from '../noteFields';
 import { addLabel, dedupeLabels, fitTitle, aboveText, NOTE_COLORS, owns } from '../notes';
+import { parseRule } from '../repeat';
 import { isNo, isYes, readFrontMatter, writeFrontMatter } from './frontMatter';
 import { splitName } from './fileNames';
 
@@ -16,6 +17,7 @@ export function toMarkdown(n, content = n.content || '') {
     locked: n.encrypted ? true : null,
     shared_by: owns(n) ? null : n.owner_name || null,
     reminder_at: n.reminder_at || null,
+    reminder_repeat: n.reminder_repeat || null,
     created_at: n.created_at,
     edited_at: editedAt(n),
     updated_at: n.updated_at,
@@ -63,6 +65,7 @@ const SETTINGS = {
   is_template: [['is_template'], flag],
   locked: [['locked'], flag],
   reminder_at: [['reminder_at'], date],
+  reminder_repeat: [['reminder_repeat'], (v) => (parseRule(v) ? v : undefined)],
   created_at: [['created_at', 'created', 'date created', 'creation date', 'date'], date],
   edited_at: [['edited_at', 'updated_at', 'updated', 'modified', 'date modified', 'last modified', 'lastmod', 'edited'], date],
 };
@@ -133,6 +136,7 @@ export function fromMarkdown(raw, { path = '', date: changed = null, byName = fa
       is_template: !!found.is_template,
       locked: !!found.locked,
       reminder_at: found.reminder_at || null,
+      reminder_repeat: (found.reminder_at && found.reminder_repeat) || null,
       // One from before the import has had its turn: it doesn't ring here, nor from the server (app/notes.py).
       reminder_sent: Date.parse(found.reminder_at) <= Date.now(),
       created_at: past(found.created_at || edited),

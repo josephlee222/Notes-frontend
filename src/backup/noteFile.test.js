@@ -106,7 +106,7 @@ describe('files of other apps', () => {
 });
 
 describe('an export and its import', () => {
-  const NOTE = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'A', content: 'text', tags: [], pinned: false, archived: false, is_template: false, color: null, reminder_at: null, created_at: '2026-01-01T00:00:00.000Z', edited_at: '2026-02-01T00:00:00.000Z', updated_at: '2026-05-01T00:00:00.000Z' };
+  const NOTE = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'A', content: 'text', tags: [], pinned: false, archived: false, is_template: false, color: null, reminder_at: null, reminder_repeat: null, created_at: '2026-01-01T00:00:00.000Z', edited_at: '2026-02-01T00:00:00.000Z', updated_at: '2026-05-01T00:00:00.000Z' };
   const back = (n) => fromMarkdown(toMarkdown({ ...NOTE, ...n }), { path: 'zip/Whatever.md' });
 
   test.each([
@@ -115,6 +115,7 @@ describe('an export and its import', () => {
     [{ title: '"Quotes" \\ and: #marks — 日本語 😀\u2028', content: '    indented\n\n\n  text  \n\n' }],
     [{ pinned: true, archived: true, is_template: true, color: 'teal', tags: ['a, b', '#x', 'Work/Projects', '"q"', "it's"] }],
     [{ reminder_at: '2026-01-05T08:00:00.000Z' }],
+    [{ reminder_at: '2026-01-05T08:00:00.000Z', reminder_repeat: 'FREQ=WEEKLY;BYDAY=MO,TH;DTSTART=20260105T160000;TZID=Asia/Singapore' }],
     [{ content: '\n\n# Heading\n---\ntext' }],
     [{ content: '---\nsource: https://example.com\ntags: [other]\n---\n\ntext' }],
     [{ content: '---\ntitle: mine\n---\ntext' }],

@@ -65,10 +65,14 @@ export function reminderTime(at, now = new Date()) {
   return formatDate(at, at.getFullYear() === now.getFullYear() ? DAY_TIME : DAY_YEAR);
 }
 
+/** A day to come with its weekday, "Mon 4 Jan, 9:00", and with the year when it is far off. */
+export const dayTime = (at, now = Date.now()) => formatDate(new Date(at), { weekday: 'short', ...DAY_TIME, ...(at - now > 300 * 864e5 && { year: 'numeric' }) });
+
 // A full date and time with the month in words, such as "9 Dec 2026, 6:34 AM".
 export const dateTime = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 export const dateOnly = (iso) => (iso ? formatDate(new Date(iso), { dateStyle: 'medium' }) : '');
 
-/** A date for a narrow place, cut where it may go on to a second line: at spaces, and in Japanese and Chinese after the
- *  year and before the weekday. Every other part of the answer is the (maybe invisible) space between two. See DateText. */
-export const dateParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b').split(/([\s\u200b])/);
+/** A date for a narrow place, cut where it may go on to a second line: at spaces (but not in "9:00 AM"), and in Japanese
+ *  and Chinese after the year and before the weekday. Every other part of the answer is the (maybe invisible) space between
+ *  two. See DateText. */
+export const dateParts = (date) => date.replace(/年(?=\d)|日(?=[(（週周])/g, '$&\u200b').split(/(\s(?![ap]\.?m)|\u200b)/i);

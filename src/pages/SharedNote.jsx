@@ -9,6 +9,7 @@ import Markdown from '../components/Markdown';
 import { dateTime } from '../format';
 import { t } from '../i18n';
 import EmptyState from '../components/EmptyState';
+import { usePageTitle } from '../usePageTitle';
 
 // Why there is nothing to read behind a link, and what can be done about it.
 const why = (e) =>
@@ -23,12 +24,10 @@ export default function SharedNote() {
   const [tries, setTries] = useState(0);
   useEffect(() => {
     Api.shared(shareId)
-      .then((n) => {
-        setNote(n);
-        document.title = `${n.title || t('Shared note')} · Cloud Notepad`;
-      })
+      .then(setNote)
       .catch(setError);
   }, [shareId, tries]);
+  usePageTitle(note ? note.title || t('Shared note') : error && why(error).title);
   const retry = () => {
     setError(null);
     setTries((n) => n + 1);

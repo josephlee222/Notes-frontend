@@ -66,7 +66,7 @@ import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
 import SearchBack from './components/SearchBack';
-import { FROM_TRASH, listNotes, updateNotes } from './notes';
+import { allNotes, FROM_TRASH, updateNotes } from './notes';
 import { NotesPausedContext, pausedFlag } from './hooks';
 import { useLocation, useNavigationType, useNavigate } from 'react-router-dom';
 import { PaneContext } from './components/pane';
@@ -343,9 +343,11 @@ function Shell({ themePref, setThemePref }) {
   const navigateRef = useLatest(navigate);
   useEffect(() => {
     if (!uid || !remindersOn) return;
-    const remind = () => listNotes().then(checkLocalReminders).catch(() => {});
+    const remind = () => allNotes().then(checkLocalReminders).catch(() => {});
     remind();
     const iv = setInterval(remind, 30000);
+    // And at once when the server had something new: it may have gone on with a reminder that hasn't rung here.
+    const unsubSync = subscribeSync((s) => s.status === 'synced' && remind());
     const stop = keepPush(uid, () =>
       setMsg({
         text: t('Reminder notifications stopped working on this device. Turn them on again in Settings.'),
@@ -355,21 +357,30 @@ function Shell({ themePref, setThemePref }) {
     );
     return () => {
       clearInterval(iv);
+      unsubSync();
       stop();
     };
   }, [uid, remindersOn, navigateRef]);
-  // A tapped notification opens its note here (public/push-sw.js), without loading the app anew.
+  // What the service worker asks of an open window (public/push-sw.js): to open the note of a notification that was tapped,
+  // without loading the app anew; to snooze or finish its reminder when that can't be done on the server; or to look what
+  // the server made of it.
   useEffect(() => {
     if (!uid || !navigator.serviceWorker) return undefined;
     const onMessage = (e) => {
-      if (e.data?.type !== 'open') return;
-      e.ports[0]?.postMessage('ok');
-      const to = new URL(e.data.url, window.location.href);
-      if (to.pathname + to.search !== window.location.pathname + window.location.search) navigate(to.pathname + to.search);
+      const { type, url } = e.data || {};
+      const answer = (what) => e.ports[0]?.postMessage(what);
+      if (type === 'open') {
+        answer('ok');
+        const to = new URL(url, window.location.href);
+        const here = window.location;
+        if (to.pathname + to.search !== here.pathname + here.search) navigate(to.pathname + to.search, { replace: to.pathname === here.pathname });
+      } else if (type === 'reminder' && remindersOn) {
+        import('./reminderActions').then((r) => r.pressed(e.data)).then(answer, () => answer(false));
+      } else if (type === 'reminder-changed') sync();
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, [uid, navigate]);
+  }, [uid, remindersOn, navigate]);
 
   // Global keyboard shortcuts (ignored while typing in a field, and while a menu or dialog has the keyboard).
   const newNote = useLatest(useNewNote());

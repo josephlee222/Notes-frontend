@@ -2,6 +2,7 @@
 // as it is in English and looks it up in locales/<language>.json otherwise, so English needs no extra file and a
 // text without a translation still reads as English. README.md says how to write texts and add a language.
 import { createElement, Fragment, useSyncExternalStore } from 'react';
+import { API_BASE } from '../config';
 import { languageOf, matchLanguage, pickLanguage } from './languages';
 import { msg } from './msg';
 
@@ -153,13 +154,15 @@ function setLanguage(id, found) {
 }
 
 // The service worker shows reminders and fetches the language's file along with an app update
-// (public/push-sw.js), and can't read localStorage: it finds the language and its few texts in a cache.
+// (public/push-sw.js), and can't read localStorage: it finds the language and its few texts in a cache, and
+// where the API is, for the buttons on a reminder.
+const WORDS = [msg('Reminder'), msg('Note reminder'), msg('Locked note'), msg('Snooze 1 hour'), msg('Done'), msg('No connection. Try again in a moment.')];
 function tellServiceWorker() {
   if (typeof caches === 'undefined') return;
-  const words = Object.fromEntries([msg('Reminder'), msg('Note reminder'), msg('Locked note')].map((k) => [k, lookUp(k)]));
+  const words = Object.fromEntries(WORDS.map((k) => [k, lookUp(k)]));
   caches
     .open('settings')
-    .then((c) => c.put('/__language', new Response(JSON.stringify({ lang, words }), { headers: { 'Content-Type': 'application/json' } })))
+    .then((c) => c.put('/__language', new Response(JSON.stringify({ lang, words, api: API_BASE }), { headers: { 'Content-Type': 'application/json' } })))
     .catch(() => {}); // private windows may refuse
 }
 

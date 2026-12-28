@@ -150,11 +150,12 @@ export function keepPush(userId, onLost) {
   };
 }
 
-// Which reminders this device has shown, one empty entry per note and time, in a cache because the service worker
+// Which reminders this device has shown, one entry per note and time ('done': dealt with too), in a cache because the service worker
 // (public/push-sw.js) can't read localStorage: a reminder alerts once, whether the server's push or the app comes first.
 const seen = new Set(); // where a private window refuses the cache
-async function firstTime(note, at) {
-  const key = `/__shown/${note.id}@${at}`;
+const shownKey = (id, at) => `/__shown/${id}@${at}`;
+export async function firstTime(note, at) {
+  const key = shownKey(note.id, at);
   if (seen.has(key)) return false;
   seen.add(key);
   try {
@@ -168,6 +169,16 @@ async function firstTime(note, at) {
   }
   return true;
 }
+/** It was snoozed or finished here: this device needn't ring for it any more, and a push of it that is still on its way
+ *  leaves the screen at once. */
+export async function dealtWith(id, at) {
+  seen.add(shownKey(id, at));
+  try {
+    await (await caches.open('reminders')).put(shownKey(id, at), new Response('done'));
+  } catch {
+    /* (as above) */
+  }
+}
 
 // The first line that says something the title doesn't, without Markdown signs (like first_words in the API's app/push.py).
 function firstWords(note) {
@@ -179,43 +190,71 @@ function firstWords(note) {
 
 // While the app is open (also offline), it shows due reminders itself. One the server has sent gets here as a push,
 // so it is only shown when it fell due just now: this device may have no push, or the push may be stuck.
-const MINUTE = 60e3;
+const JUST_NOW = 3 * 60e3;
+const TOO_LATE = 6 * 3600e3;
+const timeOf = (n) => Date.parse(n.reminder_at) || 0;
+
+// Those that repeat, by note id, as they were the last time: the server may go on to the next time before this device rang,
+// also a moment before the time itself where the clock is slow.
+let looked = new Map();
+const wentOn = (was, n, now) =>
+  was && !was.deleted && was.reminder_repeat === n.reminder_repeat && timeOf(was) < timeOf(n) && Math.abs(now - timeOf(was)) < JUST_NOW;
+
+/** Rings what is due among all notes of this device, and lets the reminders that repeat go on to their next time (also in
+ *  Trash, without a sound, and where notifications aren't allowed). */
 export async function checkLocalReminders(notes) {
-  if (!pushSupported() || Notification.permission !== 'granted') return;
-  const nowMs = Date.now();
-  const due = notes.filter((n) => {
-    const late = n.reminder_at && !n.deleted ? nowMs - Date.parse(n.reminder_at) : -1;
-    return late >= 0 && late < (n.reminder_sent ? 3 : 360) * MINUTE;
-  });
-  if (!due.length) return;
-  // Browsers wake background tabs at the same moment: one tab shows what is due, the others look again next time.
-  if (navigator.locks) await navigator.locks.request('reminders', { ifAvailable: true }, (mine) => mine && show(due));
-  else await show(due);
+  const now = Date.now();
+  const can = pushSupported() && Notification.permission === 'granted';
+  const set = notes.filter((n) => n.reminder_at);
+  const ring = can
+    ? async (n, at) => {
+        if (n.deleted || now - at >= TOO_LATE) return false;
+        if (await firstTime(n, at)) await show(n, at);
+        return true;
+      }
+    : null;
+  const once = can ? set.filter((n) => !n.reminder_repeat && !n.deleted && timeOf(n) <= now && now - timeOf(n) < (n.reminder_sent ? JUST_NOW : TOO_LATE)) : [];
+  const repeating = set.filter((n) => n.reminder_repeat).map((n) => [n, wentOn(looked.get(n.id), n, now) ? looked.get(n.id) : n]);
+  looked = new Map(repeating.map(([n, was]) => [n.id, was]));
+  const turns = repeating.filter(([, was]) => timeOf(was) <= now);
+  if (!once.length && !turns.length) return;
+  const work = async () => {
+    for (const n of once) await ring(n, timeOf(n));
+    if (turns.length) await (await import('./reminderTurns')).takeTurns(turns, now, ring);
+  };
+  // Browsers wake background tabs at the same moment: one tab does what is due, the others look again next time.
+  if (navigator.locks) await navigator.locks.request('reminders', { ifAvailable: true }, (mine) => mine && work());
+  else await work();
 }
 
-async function show(due) {
+async function show(n, at) {
   const reg = await navigator.serviceWorker.getRegistration();
-  for (const n of due) {
-    const at = Date.parse(n.reminder_at);
-    if (!(await firstTime(n, at))) continue;
-    const secret = n.locked || n.encrypted;
-    const title = secret ? t('Locked note') : n.title || t('Note reminder');
-    const opts = {
-      body: secret ? t('Reminder') : firstWords(n),
-      tag: `reminder-${n.id}`,
-      renotify: true, // an earlier reminder of this note may still be on screen
-      timestamp: at,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      data: { url: `/note/${n.id}` },
-    };
-    if (reg) reg.showNotification(title, opts);
+  const secret = n.locked || n.encrypted;
+  const title = secret ? t('Locked note') : n.title || t('Note reminder');
+  const opts = {
+    body: secret ? t('Reminder') : firstWords(n),
+    tag: `reminder-${n.id}`,
+    renotify: true, // an earlier reminder of this note may still be on screen
+    timestamp: at,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    // What the service worker needs for a press on it (public/push-sw.js).
+    data: { url: `/note/${n.id}?rang=${at}`, note: n.id, at, repeats: !!n.reminder_repeat },
+  };
+  try {
+    // (Only a service worker's may have buttons.)
+    if (reg?.active) await reg.showNotification(title, { ...opts, actions: [{ action: 'snooze', title: t('Snooze 1 hour') }, { action: 'done', title: t('Done') }] });
     else new Notification(title, opts);
+  } catch {
+    /* the browser doesn't want to: the note still says that it rang */
   }
 }
 
-// Sign-out: this device stops getting the account's reminders. The next account turns them on itself.
+// Sign-out: this device stops getting the account's reminders, and those on its screen go: they say what is in the notes, and
+// their buttons work without signing in. The next account turns reminders on itself.
 onSignOut('push', async () => {
   currentUser = null;
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  (await reg?.getNotifications?.().catch(() => null))?.forEach((n) => n.close());
   await disablePush();
 });

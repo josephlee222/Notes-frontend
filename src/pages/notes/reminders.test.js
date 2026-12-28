@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupReminders } from './reminders';
+import { groupReminders, lookAhead } from './reminders';
 
 const now = new Date(2026, 11, 27, 14, 0);
 const at = (...time) => new Date(...time).toISOString();
@@ -24,6 +24,21 @@ describe('groupReminders', () => {
       'later: in two days new year',
       'earlier: this morning last year',
     ]);
+  });
+
+  it('keeps one that repeats in Today until it has gone on to its next time', () => {
+    const repeats = { reminder_repeat: 'FREQ=DAILY;DTSTART=20261201T130000;TZID=UTC' };
+    const notes = [
+      note('tonight', at(2026, 11, 27, 20)),
+      note('waits', at(2026, 11, 27, 13), repeats),
+      note('waits for days', at(2026, 11, 24, 13), repeats),
+      note('has rung', at(2026, 11, 27, 13)),
+      note('goes on', at(2026, 11, 28, 13), repeats),
+    ];
+    const { groups, next } = lookAhead(notes, now);
+    expect(show(groups)).toEqual(['today: waits for days waits tonight', 'tomorrow: goes on', 'earlier: has rung']);
+    // The page looks again when the next one is due, also while others wait.
+    expect(new Date(next)).toEqual(new Date(2026, 11, 27, 20));
   });
 
   it('goes by time, whatever is pinned', () => {
