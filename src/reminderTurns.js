@@ -23,7 +23,8 @@ export async function takeTurns(turns, now, ring) {
     }
     due.push(n.id);
     // After days without the app, the time it had is an old one: it rings for the last there was, as a push would.
-    await ring?.(n, Math.max(timeOf(n), lastTime(rule, now) ?? 0));
+    // (One just imported from a backup is marked as sent: that was before.)
+    if (!n.reminder_sent) await ring?.(n, Math.max(timeOf(n), lastTime(rule, now) ?? 0));
   }
   if (!due.length) return;
   await changeNotes(due, (n) => goOn(n, now, !!ring));
