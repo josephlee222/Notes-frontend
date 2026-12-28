@@ -1,6 +1,9 @@
 // For tests: what the server makes of the settings in an edit (Notes-backend app/notes.py, changed_settings).
-export const SETTINGS = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'is_template', 'deleted'];
-const EMPTY = { color: null, reminder_at: null, tags: [] };
+import { nextTime, parseRule, ringsAt } from './repeat';
+
+export const SETTINGS = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'reminder_repeat', 'is_template', 'deleted'];
+const REMINDER = ['reminder_at', 'reminder_repeat'];
+const EMPTY = { color: null, reminder_at: null, reminder_repeat: null, tags: [] };
 const of = (n, k) => n[k] ?? (k in EMPTY ? EMPTY[k] : false);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const has = (list, l) => list.some((x) => x.toLowerCase() === l.toLowerCase());
@@ -9,7 +12,7 @@ const has = (list, l) => list.some((x) => x.toLowerCase() === l.toLowerCase());
 export function mergeSettings(held, sent, now = new Date().toISOString()) {
   const out = {};
   const at = [sent.settings_at || now, now].sort()[0];
-  for (const k of SETTINGS.filter((x) => x in sent)) {
+  for (const k of SETTINGS.filter((x) => x in sent && !REMINDER.includes(x))) {
     const [is, was, to] = [of(held, k), of(sent.base_settings, k), of(sent, k)];
     if (same(to, was)) continue;
     if (k !== 'tags') {
@@ -20,9 +23,29 @@ export function mergeSettings(held, sent, now = new Date().toISOString()) {
       out[k] = [...is.filter((l) => !has(was, l) || has(to, l)).map(spelled), ...to.filter((l) => !has(was, l) && !has(is, l))];
     }
   }
+  if (REMINDER.some((k) => k in sent)) Object.assign(out, mergeReminder(held, sent, at, now));
   for (const k of Object.keys(out)) if (same(out[k], of(held, k))) delete out[k];
   if (!Object.keys(out).length) return {};
-  return { ...out, ...('deleted' in out ? { deleted_at: out.deleted ? now : null } : {}), ...('color' in out || 'reminder_at' in out ? { settings_at: at } : {}), updated_at: [now, held.updated_at].sort()[1] };
+  return { ...out, ...('deleted' in out ? { deleted_at: out.deleted ? now : null } : {}), ...(['color', ...REMINDER].some((k) => k in out) ? { settings_at: at } : {}), updated_at: [now, held.updated_at].sort()[1] };
+}
+
+// Whether a repeating reminder is still the same one, and only rang since.
+const wentOn = (was, is) => !!(was[0] && is[0] && was[1]) && was[1] === is[1] && was[0] < is[0] && ringsAt(parseRule(is[1]), Date.parse(is[0]));
+
+function mergeReminder(held, sent, at, now) {
+  const from = (n) => {
+    const [when, rule] = REMINDER.map((k) => (n && k in n ? n[k] : of(held, k)));
+    return [when, when ? rule : null];
+  };
+  const [is, was, to] = [from(held), from(sent.base_settings), from(sent)];
+  if (same(to, was)) return {};
+  if (!same(is, was)) {
+    if (to[0] && to[0] <= now && wentOn(to, is)) return {};
+    if (!wentOn(was, is) && !(is[0] && is[0] <= now && wentOn(is, was)) && at < (held.settings_at || '')) return {};
+  }
+  // (A repeating one that has had its turn goes on to its next time.)
+  const past = to[0] && to[1] && (Date.parse(to[0]) < Date.parse(at) - 300e3 || (to[0] <= now && wentOn([to[0], is[1]], is)));
+  return { reminder_at: past ? new Date(nextTime(parseRule(to[1]), Date.parse(now))).toISOString() : to[0], reminder_repeat: to[1] };
 }
 
 /** POST /api/notes/settings on a Map of notes. allowed(note) gives an error's status, or nothing. */

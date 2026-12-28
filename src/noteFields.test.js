@@ -87,7 +87,7 @@ describe('carry', () => {
     expect(carry(trashed, trashed, before)).toEqual({ deleted: false, deleted_at: null });
   });
 
-  it('settingsOf has all seven, also of a note that lacks them', () => {
-    expect(settingsOf({})).toEqual({ pinned: false, archived: false, color: null, tags: [], reminder_at: null, is_template: false, deleted: false });
+  it('settingsOf has all eight, also of a note that lacks them', () => {
+    expect(settingsOf({})).toEqual({ pinned: false, archived: false, color: null, tags: [], reminder_at: null, reminder_repeat: null, is_template: false, deleted: false });
   });
 });

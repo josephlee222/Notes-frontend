@@ -111,7 +111,7 @@ describe('sync with a refused note', () => {
     mine.mockImplementation(async (id, body) => ({ ...note(id, { permission: 'view' }), ...body, dirty: undefined }));
     await sync();
     expect(put).not.toHaveBeenCalled();
-    expect(mine).toHaveBeenCalledWith('v', { pinned: false, archived: true, color: null, tags: [], reminder_at: null });
+    expect(mine).toHaveBeenCalledWith('v', { pinned: false, archived: true, color: null, tags: [], reminder_at: null, reminder_repeat: null });
     expect(store.get('v')).toMatchObject({ archived: true, dirty: false });
   });
 

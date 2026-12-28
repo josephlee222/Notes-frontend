@@ -54,7 +54,7 @@ export function onWrittenInTrash(fn) {
 }
 
 const goneNote = (n) => !!(n.purged || n.deleted);
-const mineOf = (n) => JSON.stringify([!!n.pinned, !!n.archived, n.color || null, n.tags || [], !!n.locked, !!n.is_template, n.reminder_at || null]);
+const mineOf = (n) => JSON.stringify([!!n.pinned, !!n.archived, n.color || null, n.tags || [], !!n.locked, !!n.is_template, n.reminder_at || null, n.reminder_repeat || null]);
 /** What a note from the server means next to this device's copy of it from before (sent: how it was sent up in
  *  this sync, if it was): created, updated, deleted, or null when there is nothing new about it. */
 export function changeType(before, now, sent) {
@@ -140,7 +140,7 @@ const SIGNED_OUT = new Error('Signed out');
 // Settings that belong to the note's owner. Collaborators don't send them (the server ignores them).
 // Pin, archive, colour, labels and reminder are each person's own (the server keeps a collaborator's apart).
 const OWNER_ONLY = ['folder', 'is_template', 'locked', 'encrypted', 'deleted'];
-const PERSONAL = ['pinned', 'archived', 'color', 'tags', 'reminder_at'];
+const PERSONAL = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'reminder_repeat'];
 
 // Text from before this device heard that the note was locked elsewhere, or a locked note edited on two devices.
 const needsKey = () => new ApiError(t('it was also changed on another device and has to be unlocked here first'), 409);
@@ -307,6 +307,7 @@ export const newNote = (init) => {
     deleted: false,
     tags: [],
     reminder_at: null,
+    reminder_repeat: null,
     archived: false,
     color: null,
     is_template: false,

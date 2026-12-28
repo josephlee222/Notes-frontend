@@ -12,14 +12,18 @@ export const labelKey = (t) => (t || '').trim().toLowerCase();
 export const editedAt = (n) => n.edited_at || n.updated_at || '';
 export const byEdited = (a, b) => editedAt(b).localeCompare(editedAt(a));
 
-const SETTINGS = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'is_template', 'deleted'];
-const read = (n, k) => (k === 'tags' ? n.tags || [] : k === 'color' || k === 'reminder_at' ? n[k] || null : !!n[k]);
+const SETTINGS = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'reminder_repeat', 'is_template', 'deleted'];
+// One setting in two fields: when a reminder rings next, and the rule it repeats by (repeat.js), which it has only while
+// it has a time. They always go up together.
+const REMINDER = ['reminder_at', 'reminder_repeat'];
+const OR_NULL = ['color', ...REMINDER];
+const read = (n, k) => (k === 'tags' ? n.tags || [] : OR_NULL.includes(k) ? n[k] || null : !!n[k]);
 export const settingsOf = (n) => Object.fromEntries(SETTINGS.map((k) => [k, read(n, k)]));
 
 const comparable = (n, k) => (k === 'tags' ? [...read(n, k)].sort().join('\n') : k === 'reminder_at' ? Date.parse(n[k]) || 0 : read(n, k));
 const same = (k, a, b) => comparable(a, k) === comparable(b, k);
 /** The settings that differ between two notes (or a note and a base). */
-export const changedSettings = (from, to) => SETTINGS.filter((k) => !same(k, from, to));
+export const changedSettings = (from, to) => SETTINGS.filter((k) => (REMINDER.includes(k) ? REMINDER : [k]).some((f) => !same(f, from, to)));
 
 /** The labels that went from one list to the other, put in and taken out of a third. */
 export function moveLabels(list, from, to) {
@@ -61,8 +65,9 @@ export function edit(n, fields) {
   const at = new Date(Math.max(Date.now(), (Date.parse(n.updated_at) || 0) + 1)).toISOString();
   const next = { ...n, edited_at: editedAt(n), ...fields, updated_at: at, dirty: true };
   if (!('edited_at' in fields) && written(n, next)) next.edited_at = at;
+  if (!next.reminder_at) next.reminder_repeat = null;
   // (The server goes by it when a colour or reminder was changed on two devices. Another setting would make it look later.)
-  if (changedSettings(n, next).some((k) => k === 'color' || k === 'reminder_at')) next.settings_at = at;
+  if (changedSettings(n, next).some((k) => OR_NULL.includes(k))) next.settings_at = at;
   const base = n.dirty ? n.base_settings : settingsOf(n);
   if (base) next.base_settings = baseAfter(base, n, next);
   // (Stored by a version of the app that didn't keep it: what the server has of a locked note without edits.)
