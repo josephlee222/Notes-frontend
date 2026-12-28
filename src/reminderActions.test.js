@@ -1,5 +1,5 @@
 // Snooze and Done on this device: from the bar in a note, and from a notification without a connection.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { edit } from './noteFields';
 
 const notes = new Map();
@@ -12,6 +12,7 @@ let screen; // the tags of what this device shows
 vi.stubGlobal('navigator', {
   serviceWorker: { getRegistration: async () => ({ getNotifications: async ({ tag }) => screen.filter((t) => t === tag).map(() => ({ close: () => (screen = screen.filter((t) => t !== tag)) })) }) },
 });
+const { firstTime } = await import('./push');
 const { closeReminder, finishReminder, isOccurrence, pressed, snoozeReminder } = await import('./reminderActions');
 
 const HOUR = 3600e3;
@@ -27,6 +28,7 @@ const put = (fields) => {
 const now = () => notes.get('a');
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: P + 5000 });
   notes.clear();
   screen = ['reminder-a', 'reminder-b'];
 });
@@ -92,6 +94,14 @@ describe('done', () => {
     expect(now()).toBe(note);
     await vi.waitFor(() => expect(screen).toEqual(['reminder-b']));
   });
+
+  it('gives one that repeats its next time when nobody has rung for it yet, so that nobody does', async () => {
+    const note = put({ reminder_repeat: DAILY, reminder_sent: false });
+    expect((await finishReminder(note)).count).toBe(0);
+    expect(now()).toMatchObject({ reminder_at: iso(NEXT), reminder_repeat: DAILY, dirty: true });
+    expect(await firstTime(note, P)).toBe(false); // (for checkLocalReminders, and the service worker)
+    expect(await firstTime(note, NEXT)).toBe(true);
+  });
 });
 
 describe('a button that the service worker hands over', () => {
@@ -116,6 +126,8 @@ describe('a button that the service worker hands over', () => {
     expect(now()).toBe(note);
   });
 });
+
+afterAll(() => void vi.useRealTimers());
 
 it('a browser without notifications has nothing to close', async () => {
   vi.stubGlobal('navigator', {});

@@ -44,7 +44,8 @@ import { HistoryDialog, LabelsDialog, ShareDialog } from '../components/NoteDial
 import { changeNote, noteNow } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
-import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote } from '../notes';
+import { aboveText, deleteNote, fitTitle, restoreNote, TITLE_MAX, updateNote, updateNotes } from '../notes';
+import { closeReminder } from '../reminderActions';
 import { MountOnOpen, noteVtProps, SPLIT_QUERY, useAfterTransition, useEnterClass, useMotionNav, useTransitionHold } from '../motion';
 import { darken, lighten, alpha, useTheme } from '@mui/material/styles';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
@@ -107,6 +108,7 @@ import { useNoteDoc } from './note/useNoteDoc';
 import { useNoteFiles } from './note/useNoteFiles';
 import { useShowText } from './note/useShowText';
 import { useRichState } from './note/useRichState';
+import { useRang, useRepeatLabel } from './note/rang';
 import EditorFooter from './note/EditorFooter';
 import { useLiveSession } from './note/useLiveSession';
 import { keepKeys, keepKeysFor, keysFor } from './note/keepKeys';
@@ -122,6 +124,7 @@ import { lazyDialog } from '../lazyDialog';
 import { lazyPart } from '../lazyPart';
 import ErrorBoundary, { DialogBoundary, Trouble } from '../components/ErrorBoundary';
 import { atEnd } from '../components/edges';
+import RepeatMark from '../components/RepeatMark';
 
 // The Comments module's panel is its own chunk, fetched ahead once a note can have comments (see canComment).
 const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel'));
@@ -144,6 +147,9 @@ if (getPref('editor') === 'rich') WysiwygEditor.preload().catch(() => {});
 const ChecklistEditor = lazyPart(() => import('../components/ChecklistEditor'));
 const TrashedNote = lazyPart(() => import('./notes/TrashedNote'));
 ChecklistEditor.preload().catch(() => {});
+// The bar about a reminder that rang has the rules of those that repeat with it. (Here in time to be drawn with the note.)
+const ReminderBar = lazyPart(() => import('./note/ReminderBar'));
+ReminderBar.preload().catch(() => {});
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
@@ -454,6 +460,8 @@ export default function Editor() {
     window.history.replaceState(window.history.state, '', loc.pathname); // the router needn't re-render for this
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note]);
+  const [rang, setRang] = useRang();
+  const repeats = useRepeatLabel(note?.reminder_repeat);
   const isOwner = !note?.permission || note.permission === 'owner';
   const shared = !!note && (note.collaborator_count > 0 || !isOwner);
 
@@ -530,6 +538,14 @@ export default function Editor() {
     const n = await updateNote(id, patch);
     if (n) setNote(n);
     setDialog(null);
+    if (!('reminder_at' in patch)) return;
+    closeReminder(id);
+    setRang((r) => ({ ...r, done: true }));
+  };
+  const removeReminder = async () => {
+    const { undo } = await updateNotes([id], { reminder_at: null });
+    closeReminder(id);
+    toast(note.reminder_repeat ? t('Repeating reminder removed') : t('Reminder removed'), { label: t('Undo'), onClick: undo });
   };
   const togglePin = () => saveMeta({ pinned: !note.pinned });
 
@@ -858,11 +874,23 @@ export default function Editor() {
       </Page>
     );
 
+  const tint = noteColor(note.color, theme.palette.mode);
+  const reminderBar = remindersOn && (
+    <MountOnOpen open={!!(note.reminder_at || rang.at)}>
+      <ErrorBoundary fallback={() => null}>
+        <Suspense fallback={null}>
+          <ReminderBar note={note} rang={rang} setRang={setRang} latest={latest} paper={tint || 'background.paper'} />
+        </Suspense>
+      </ErrorBoundary>
+    </MountOnOpen>
+  );
+
   if (note.locked && (!unlocked || !decrypted)) {
     // Locked on another device with a PIN that was changed or removed since.
     const old = doc.noKey ? unlocked : !hasPin(user) && hasOldPin(user);
     return (
       <Page header={<TopBar heading={t('Locked note')} back onBack={closeNote}>{syncTrouble}</TopBar>}>
+        <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, '& > :not(:empty)': { pt: 2 } }}>{reminderBar}</Box>
         {unlocked && !old ? (
           // (Opening it takes a moment: a spinner would only flash.)
           <Box sx={{ p: 4, textAlign: 'center', '@keyframes lockWait': { from: { opacity: 0 } }, animation: 'lockWait 200ms linear 400ms backwards' }}>
@@ -875,7 +903,6 @@ export default function Editor() {
     );
   }
 
-  const tint = noteColor(note.color, theme.palette.mode);
   // Comments are for notes other people can see.
   const canComment = commentsOn && !note.locked && !note.encrypted && (note.collaborator_count > 0 || (note.permission && note.permission !== 'owner') || hasComments(note));
   if (canComment) CommentsPanel.preload().catch(() => {}); // cached after the first call
@@ -1200,18 +1227,22 @@ export default function Editor() {
                 <Chip key={t} size="small" variant="outlined" icon={colorOf(t, labelColors) ? <ColorDot color={colorOf(t, labelColors)} size={10} /> : <LabelOutlined />} label={t.split('/').join(' › ')} onClick={() => setDialog('labels')} sx={{ '& .MuiChip-icon': { ml: '8px' } }} />
               ))}
               {remindersOn && note.reminder_at && (
-                <Chip
-                  size="small"
-                  icon={<AlarmOutlined />}
-                  label={dateTime(note.reminder_at) || t('Reminder')}
-                  variant="outlined"
-                  onClick={() => setDialog('reminder')}
-                  onDelete={() => saveMeta({ reminder_at: null })}
-                />
+                <Tooltip title={repeats}>
+                  <Chip
+                    aria-label={undefined} // (not the tooltip's words alone: the mark says them behind the time)
+                    size="small"
+                    icon={<AlarmOutlined />}
+                    label={<>{dateTime(note.reminder_at) || t('Reminder')}{note.reminder_repeat && <RepeatMark how={repeats} />}</>}
+                    variant="outlined"
+                    onClick={() => setDialog('reminder')}
+                    onDelete={removeReminder}
+                  />
+                </Tooltip>
               )}
               {note.share_id && <Chip size="small" icon={<ShareOutlined />} label={t('Shared')} variant="outlined" onClick={() => setDialog('share')} />}
             </Stack>
           )}
+          {reminderBar}
           {unsaved && (
             <Alert
               severity="error"
