@@ -543,6 +543,7 @@ export default function Editor() {
     setRang((r) => ({ ...r, done: true }));
   };
   const removeReminder = async () => {
+    setDialog(null);
     const { undo } = await updateNotes([id], { reminder_at: null });
     closeReminder(id);
     toast(note.reminder_repeat ? t('Repeating reminder removed') : t('Reminder removed'), { label: t('Undo'), onClick: undo });
@@ -1454,7 +1455,7 @@ export default function Editor() {
       <MountOnOpen open={dialog === 'labels'}>
       <LabelsDialog open={dialog === 'labels'} note={note} onClose={() => setDialog(null)} onSave={saveMeta} />
       </MountOnOpen>
-      <ReminderDialog open={dialog === 'reminder'} note={note} onClose={() => setDialog(null)} onSave={(reminder) => saveMeta({ ...reminder, reminder_sent: false })} />
+      <ReminderDialog open={dialog === 'reminder'} note={note} onClose={() => setDialog(null)} onSave={(reminder) => (reminder.reminder_at ? saveMeta({ ...reminder, reminder_sent: false }) : removeReminder())} />
       <MountOnOpen open={dialog === 'share' || dialog === 'people'}>
       <ShareDialog
         open={dialog === 'share' || dialog === 'people'}
