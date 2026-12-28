@@ -1664,6 +1664,7 @@
   "Someone else's notes": "ほかの人のノート",
   "Diagram": "図",
   "Note reminder": "ノートのリマインダー",
+  "Snooze 1 hour": "1時間スヌーズ",
   "Every day": "毎日",
   "Every {n} days": "{n}日ごと",
   "Every weekday": "毎週平日（月〜金）",
@@ -1761,5 +1762,6 @@
   "You're offline. The files go in the note when you're back online.": "オフラインです。オンラインに戻ると、ファイルがノートに入ります。",
   "Couldn't read {name}": "「{name}」を読み込めませんでした",
   "{a}, {b}": "{a}、{b}",
-  "{text} ({more})": "{text}（{more}）"
+  "{text} ({more})": "{text}（{more}）",
+  "No connection. Try again in a moment.": "接続できません。あとでお試しください。"
 }
