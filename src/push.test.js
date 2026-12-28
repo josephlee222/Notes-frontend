@@ -87,9 +87,15 @@ vi.mock('./notes', () => ({ addLabel: (l, x) => [...l, x], dedupeLabels: (l) => 
 vi.mock('./lock', () => ({}));
 const notes = new Map(); // the notes on this device
 let syncing;
+let sync; // what the app knows of its last sync
+let hearing; // who wants to know when that changes
 let told; // how often the lists were told that notes changed
-vi.mock('./db', () => ({ changeNotes: async (ids, fn) => ids.forEach((id) => ((next) => next && notes.set(id, next))(fn(notes.get(id)))) }));
-vi.mock('./sync', () => ({ emitNotesChanged: () => told++, getSyncState: () => ({ status: syncing ? 'syncing' : 'synced' }) }));
+vi.mock('./db', () => ({ getNote: async (id) => notes.get(id), changeNotes: async (ids, fn) => ids.forEach((id) => ((next) => next && notes.set(id, next))(fn(notes.get(id)))) }));
+vi.mock('./sync', () => ({
+  emitNotesChanged: () => told++,
+  getSyncState: () => ({ status: syncing ? 'syncing' : 'synced' }),
+  subscribeSync: (fn) => (hearing.add(fn), fn(sync), () => hearing.delete(fn)),
+}));
 
 const push = await import('./push');
 const settled = () => new Promise((r) => setTimeout(r, 5));
@@ -108,6 +114,8 @@ beforeEach(() => {
   boxes.clear();
   notes.clear();
   syncing = false;
+  sync = { status: 'offline' };
+  hearing = new Set();
   told = 0;
   windows = [];
   opened = [];
@@ -369,6 +377,44 @@ describe('a reminder that repeats', () => {
     const note = put(P - 5 * DAY);
     await look();
     expect([rang(), at(note)]).toEqual([[P], P + DAY]);
+  });
+
+  it('and by then was removed, moved, snoozed or put in Trash elsewhere waits for the server, and stays silent', async () => {
+    const server = (status, lastSync) => {
+      sync = { status, lastSync: iso(lastSync) };
+      hearing.forEach((fn) => fn(sync));
+    };
+    server('synced', P - DAY); // (the app was open all the time, but asleep)
+    const old = () => put(P - 5 * DAY);
+    const [stays, removed, moved, snoozed, binned, gone] = [old(), old(), old(), old(), old(), old()];
+    const looking = look();
+    await settled();
+    server('syncing', P - DAY);
+    await settled();
+    expect(shown).toEqual([]);
+    notes.set(stays.id, { ...stays, reminder_at: iso(P + DAY) });
+    notes.set(removed.id, { ...removed, reminder_at: null, reminder_repeat: null });
+    notes.set(moved.id, { ...moved, reminder_at: iso(P + 5 * HOUR), reminder_repeat: rule().replace('T09', 'T14') });
+    notes.set(snoozed.id, { ...snoozed, reminder_at: iso(P + 90 * MINUTE) });
+    notes.set(binned.id, { ...binned, reminder_at: iso(P + DAY), deleted: true });
+    notes.delete(gone.id);
+    server('synced', Date.now());
+    await looking;
+    expect(shown.map((s) => [s.tag, s.timestamp])).toEqual([[`reminder-${stays.id}`, P]]);
+    expect([at(stays), notes.get(removed.id).reminder_at, at(moved), at(snoozed), at(binned)]).toEqual([P + DAY, null, P + 5 * HOUR, P + 90 * MINUTE, P + DAY]);
+    expect(hearing.size).toBe(0);
+  });
+
+  it('rings all the same when the server does not answer', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'], now: NOW });
+    sync = { status: 'syncing' };
+    put(P - 5 * DAY);
+    const looking = look();
+    await vi.advanceTimersByTimeAsync(15e3);
+    expect(shown).toEqual([]);
+    await vi.advanceTimersByTimeAsync(6e3);
+    await looking;
+    expect(rang()).toEqual([P]);
   });
 
   it('rings for the time it was snoozed to, and then goes back to its rule', async () => {
