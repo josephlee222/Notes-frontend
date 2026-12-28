@@ -13,7 +13,7 @@ vi.stubGlobal('navigator', {
   serviceWorker: { getRegistration: async () => ({ getNotifications: async ({ tag }) => screen.filter((t) => t === tag).map(() => ({ close: () => (screen = screen.filter((t) => t !== tag)) })) }) },
 });
 const { firstTime } = await import('./push');
-const { closeReminder, finishReminder, isOccurrence, pressed, snoozeReminder } = await import('./reminderActions');
+const { closeReminder, finishReminder, isOccurrence, onFinished, pressed, snoozeReminder } = await import('./reminderActions');
 
 const HOUR = 3600e3;
 const DAILY = 'FREQ=DAILY;DTSTART=20261201T090000;TZID=UTC';
@@ -43,7 +43,8 @@ describe('whether a reminder is still the one that rang', () => {
     ['repeats and went on', { reminder_at: iso(NEXT), reminder_repeat: DAILY }, true],
     ['repeats and went on more than once', { reminder_at: iso(NEXT + 72 * HOUR), reminder_repeat: DAILY }, true],
     ['repeats and is snoozed', { reminder_at: iso(P + HOUR), reminder_repeat: DAILY }, false],
-    ['repeats and was put back to an earlier day', { reminder_at: iso(P - 24 * HOUR), reminder_repeat: DAILY }, false],
+    ['repeats, on a device that was off for days', { reminder_at: iso(P - 72 * HOUR), reminder_repeat: DAILY }, true],
+    ['repeats and was put back to before a time of its own', { reminder_at: iso(P - HOUR), reminder_repeat: DAILY.replace('T09', 'T08') }, false],
     ['repeats by a rule this app does not know', { reminder_at: iso(NEXT), reminder_repeat: 'FREQ=HOURLY' }, false],
   ])('%s', async (_, fields, yes) => expect(await isOccurrence(put(fields), P)).toBe(yes));
   it('and not without a note or a time', async () => {
@@ -116,6 +117,20 @@ describe('a button that the service worker hands over', () => {
     put({});
     expect(await pressed({ note: 'a', at: P, action: 'done' })).toBe(true);
     expect(now().reminder_at).toBe(null);
+  });
+  it('leaves one that repeats as it is, and tells the open note that it is done with', async () => {
+    const told = [];
+    const stop = onFinished((...args) => told.push(args));
+    const note = put({ reminder_at: iso(NEXT), reminder_repeat: DAILY });
+    expect(await pressed({ note: 'a', at: P, action: 'done' })).toBe(true);
+    stop();
+    expect([now(), told]).toEqual([note, [['a', P]]]);
+  });
+  it('is left when this window hears of it too late', async () => {
+    const note = put({ reminder_at: iso(NEXT), reminder_repeat: DAILY });
+    expect(await pressed({ note: 'a', at: P, action: 'snooze', by: Date.now() - 1 })).toBe(false);
+    expect(now()).toBe(note);
+    expect(await pressed({ note: 'a', at: P, action: 'snooze', by: Date.now() })).toBe(true);
   });
   it('is refused for a note that is not here, or a reminder that was moved', async () => {
     expect(await pressed({ note: 'a', at: P, action: 'done' })).toBe(false);
