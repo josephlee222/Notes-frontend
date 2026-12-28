@@ -141,7 +141,7 @@ export const listSx = (t) => ({
 
   '& .cl-add': { minHeight: 44, borderRadius: '22px', color: t.palette.text.secondary, fontWeight: 500, ml: '40px', pl: '9px', '& svg': { fontSize: 24 }, '& .MuiButton-startIcon': { ml: 0, mr: '9px' }, [MOUSE]: { ml: '11px' } },
   '& .cl-fold': { display: 'flex', alignItems: 'center', gap: '9px', minHeight: 48, ml: '11px', pl: '9px', pr: '16px', borderRadius: '24px', color: t.palette.text.secondary, ...t.typography.body2, fontWeight: 500 },
-  '& .cl-said': { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
+  '& .cl-said': { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
 
   // While a row is dragged (see useRowDrag).
   '& [data-flip-off]': { userSelect: 'none', cursor: 'grabbing', '& *': { cursor: 'inherit !important' } },
