@@ -20,5 +20,5 @@ it('nothing is called nothing', () => expect([repeatLabel(null), repeatLabel('FR
 describe('times offered with one tap', () => {
   const offered = (now) => quickTimes(new Date(now)).map((x) => [x.label, x.at.toString().slice(4, 21)]);
   it('in the morning', () => expect(offered('2026-12-31T10:15')).toEqual([['In 1 hour', 'Dec 31 2026 11:15'], ['This evening', 'Dec 31 2026 18:00'], ['Tomorrow 9 AM', 'Jan 01 2027 09:00']]));
-  it('in the evening', () => expect(offered('2026-12-31T18:00')[1]).toEqual(['Tomorrow evening', 'Jan 01 2027 18:00']));
+  it('in the evening, in the order they come', () => expect(offered('2026-12-31T18:00').slice(1)).toEqual([['Tomorrow 9 AM', 'Jan 01 2027 09:00'], ['Tomorrow evening', 'Jan 01 2027 18:00']]));
 });
