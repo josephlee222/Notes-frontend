@@ -10,10 +10,11 @@ const timeOf = (n) => Date.parse(n?.reminder_at) || 0;
 /**
  * turns: [note, was] of each that is due, `was` being the note itself. Or, when the server went on first and this device heard
  * of it before it looked, the note as it was the last time, whose time has just passed.
- * ring(note, at) shows it, or leaves it when it is too late; it is null on a device that can't.
+ * ring(note, at) shows it, unless this device did before; it resolves to false when it is too late, and is null on a device
+ * that can't.
  */
 export async function takeTurns(turns, now, ring) {
-  const due = [];
+  const due = new Map(); // note id -> whether it has rung here
   for (const [n, was] of turns) {
     const rule = parseRule(n.reminder_repeat);
     if (!rule) continue; // (this browser doesn't know its time zone, say: then the server goes on)
@@ -21,12 +22,11 @@ export async function takeTurns(turns, now, ring) {
       if (ringsAt(rule, timeOf(n))) await ring?.(n, timeOf(was));
       continue;
     }
-    due.push(n.id);
     // After days without the app, the time it had is an old one: it rings for the last there was, as a push would.
-    await ring?.(n, Math.max(timeOf(n), lastTime(rule, now) ?? 0));
+    due.set(n.id, await ring?.(n, Math.max(timeOf(n), lastTime(rule, now) ?? 0)));
   }
-  if (!due.length) return;
-  await changeNotes(due, (n) => goOn(n, now, !!ring));
+  if (!due.size) return;
+  await changeNotes([...due.keys()], (n) => goOn(n, now, due.get(n?.id)));
   emitNotesChanged();
 }
 
@@ -37,7 +37,8 @@ function goOn(n, now, rang) {
   if (!rule || !at || at > now) return undefined;
   const base = n.base_settings;
   const known = !n.dirty || (!!base && base.reminder_repeat === n.reminder_repeat && timeOf(base) === at); // to the server
-  // Set here and not sent yet, on a device that doesn't ring: the server still can, on the others, when it gets there.
+  // Set here and not sent yet, and it didn't ring (this device can't, or the app was closed): the server still can when it
+  // gets there.
   if (!known && !rang) return undefined;
   // On its way to the server right now: with the answer the next time would look like a change made since. Next look.
   if (n.dirty && getSyncState().status === 'syncing') return undefined;

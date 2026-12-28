@@ -195,7 +195,13 @@ export async function checkLocalReminders(notes) {
   const now = Date.now();
   const can = pushSupported() && Notification.permission === 'granted';
   const set = notes.filter((n) => n.reminder_at);
-  const ring = can ? async (n, at) => !n.deleted && now - at < TOO_LATE && (await firstTime(n, at)) && show(n, at) : null;
+  const ring = can
+    ? async (n, at) => {
+        if (n.deleted || now - at >= TOO_LATE) return false;
+        if (await firstTime(n, at)) await show(n, at);
+        return true;
+      }
+    : null;
   const once = can ? set.filter((n) => !n.reminder_repeat && !n.deleted && timeOf(n) <= now && now - timeOf(n) < (n.reminder_sent ? JUST_NOW : TOO_LATE)) : [];
   const repeating = set.filter((n) => n.reminder_repeat).map((n) => [n, wentOn(looked.get(n.id), n, now) ? looked.get(n.id) : n]);
   looked = new Map(repeating.map(([n, was]) => [n.id, was]));

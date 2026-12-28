@@ -86,7 +86,7 @@ async function device() {
   }));
   const [{ sync }, notes, { deleteLabel, renameLabel }, { getLabelPrefs, setLabelPrefs }, { takeTurns }] = await Promise.all([import('./sync'), import('./notes'), import('./labelChanges'), import('./labels'), import('./reminderTurns')]);
   await sync();
-  const goesOn = () => takeTurns([...rows.values()].map((n) => [n, n]), Date.now(), () => {}); // the reminder rings here
+  const goesOn = () => takeTurns([...rows.values()].map((n) => [n, n]), Date.now(), async () => true); // the reminder rings here
   return { rows, sync, goesOn, ...notes, deleteLabel, renameLabel, getLabelPrefs, setLabelPrefs, row: () => rows.get('n'), writes: () => writes, order: async () => (await notes.listNotes()).map((n) => n.id) };
 }
 

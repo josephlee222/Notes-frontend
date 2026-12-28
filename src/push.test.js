@@ -422,6 +422,13 @@ describe('a reminder that repeats', () => {
     expect(at(note)).toBe(P);
   });
 
+  it('nor does it go on without a sound here, when the app was closed for hours: the server may still ring', async () => {
+    const [unsent, sent] = [put(P - 7 * HOUR, { dirty: true, base_settings: { reminder_at: null, reminder_repeat: null } }), put(P - 7 * HOUR)];
+    for (const n of [unsent, sent]) n.reminder_repeat = rule().replace('T09', 'T02');
+    await look();
+    expect([shown, at(unsent), at(sent)]).toEqual([[], P - 7 * HOUR, P + 17 * HOUR]);
+  });
+
   it('by a rule this browser does not know rings on the server only', async () => {
     const note = put(P, { reminder_repeat: 'FREQ=DAILY;DTSTART=20261201T090000;TZID=Mars/Base' });
     await look();
