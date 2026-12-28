@@ -251,7 +251,7 @@ export default defineConfig({
         // are; KaTeX's everyday faces come with the Maths module. Other scripts and rarer maths faces
         // (fraktur, script...) are fetched by the browser only when text needs them, and cached then.
         globPatterns: ['**/*.{css,html,svg,png,js}', 'assets/roboto-latin-*.woff2'],
-        globIgnores: ['**/node_modules/**', '.vite/**'],
+        globIgnores: ['**/node_modules/**', '.vite/**', 'push-sw.js'], // (the browser keeps the worker's own scripts with it)
         manifestTransforms: [
           async (entries) => {
             const forInstalling = /^(pwa-512x512|maskable\S*|shortcut-\w+)\.\w+$/; // icons the browser itself fetches, to install the app
