@@ -26,6 +26,15 @@ describe('which ring the bar is about', () => {
     ['the one of the notification, although this device has an older time', { ...daily, reminder_at: iso(P - 72 * 60 * MINUTE) }, { at: P + 60 * MINUTE }, P + 61 * MINUTE, P + 60 * MINUTE],
     ['the one it was snoozed to', { ...daily, reminder_at: iso(P + 60 * MINUTE) }, none, P + 61 * MINUTE, P + 60 * MINUTE],
   ])('%s', (_, note, rang, now, at) => expect(ringAt(note, rang, now)).toBe(at));
+
+  it('none of an archived note that rang before it was opened, unless a notification opened it', () => {
+    const away = { ...once, archived: true };
+    expect(ringAt(away, none, P + 9000, P + 8000)).toBe(null);
+    expect(ringAt(away, { at: P }, P + 9000, P + 8000)).toBe(P);
+    expect(ringAt(away, none, P, P - 8000)).toBe(P); // it rings while the note is open
+    expect(ringAt(once, none, P + 9000, P + 8000)).toBe(P);
+    expect(ringAt({ ...away, reminder_repeat: DAILY }, none, P + 9000, P + 8000)).toBe(P); // (it hasn't gone on yet)
+  });
 });
 
 describe('a reminder that goes on while its note is open', () => {

@@ -35,6 +35,7 @@ const BUTTON = { px: { xs: 1, sm: 2 }, '& .MuiButton-icon': { display: { xs: 'no
 function useRing(note, rang, setRang) {
   const next = Date.parse(note.reminder_at);
   const [now, setNow] = useState(() => Date.now());
+  const [opened] = useState(now);
   useEffect(() => {
     let id;
     const look = () => {
@@ -55,7 +56,7 @@ function useRing(note, rang, setRang) {
   // Done on its notification.
   useEffect(() => onFinished((id, at) => id === note.id && setRang((r) => (r.at > at ? r : { at, done: true }))), [note.id, setRang]);
 
-  const at = ringAt(note, rang, now);
+  const at = ringAt(note, rang, now, opened);
   const [ring, setRing] = useState(undefined);
   useLayoutEffect(() => {
     let on = true;
