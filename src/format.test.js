@@ -42,6 +42,8 @@ it('a date is cut at spaces, and in Japanese or Chinese after the year and befor
   expect(parts('12月23日週三')).toEqual(['12月23日', '週三']);
   expect(parts('2025年11月22日')).toEqual(['2025年', '11月22日']);
   expect(parts('Tomorrow, 17:39')).toEqual(['Tomorrow,', '17:39']);
+  expect(parts('Tomorrow, 9:05 AM')).toEqual(['Tomorrow,', '9:05 AM']);
+  expect(parts('3 Jan, 9:05\u202fp.m.')).toEqual(['3', 'Jan,', '9:05\u202fp.m.']);
   expect(parts('明日 15:19')).toEqual(['明日', '15:19']);
   expect(parts('日曜日')).toEqual(['日曜日']);
 });
