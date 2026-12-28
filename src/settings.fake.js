@@ -42,13 +42,15 @@ function mergeReminder(held, sent, at, now) {
   const base = none ? { ...none, ...sent.base_settings } : sent.base_settings;
   const [is, was, to] = [from(held), from(base), from(sent)];
   if (same(to, was)) return {};
+  const rule = parseRule(is[1]);
+  // (Sent before, or its rule rang since. A snooze that arrives late still rings.)
+  if (to[0] && to[0] <= now && wentOn(to, is) && (at <= (held.settings_at || '') || nextTime(rule, Date.parse(to[0])) !== Date.parse(is[0]))) return {};
   if (!same(is, was)) {
-    if (to[0] && to[0] <= now && wentOn(to, is)) return {};
     if (!wentOn(was, is) && !(is[0] && is[0] <= now && wentOn(is, was)) && at < (held.settings_at || '')) return {};
   }
   // (A repeating one that has had its turn goes on to its next time; so does Undo of a snooze, back to a time that is over.)
   const past = to[0] && to[1] && (Date.parse(to[0]) < Date.parse(at) - 300e3 || (is[0] && to[0] < is[0] && to[0] <= at)
-    || (to[0] <= now && wentOn([to[0], is[1]], is)));
+    || (to[0] <= now && wentOn([to[0], is[1]], is) && ringsAt(rule, Date.parse(to[0]))));
   return { reminder_at: past ? new Date(nextTime(parseRule(to[1]), Date.parse(now))).toISOString() : to[0], reminder_repeat: to[1] };
 }
 
