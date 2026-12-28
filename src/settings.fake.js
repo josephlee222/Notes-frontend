@@ -37,14 +37,18 @@ function mergeReminder(held, sent, at, now) {
     const [when, rule] = REMINDER.map((k) => (n && k in n ? n[k] : of(held, k)));
     return [when, when ? rule : null];
   };
-  const [is, was, to] = [from(held), from(sent.base_settings), from(sent)];
+  // (A note changed before the web app knew rules: there was none then.)
+  const none = 'reminder_repeat' in sent && 'reminder_at' in (sent.base_settings || {}) && { reminder_repeat: null };
+  const base = none ? { ...none, ...sent.base_settings } : sent.base_settings;
+  const [is, was, to] = [from(held), from(base), from(sent)];
   if (same(to, was)) return {};
   if (!same(is, was)) {
     if (to[0] && to[0] <= now && wentOn(to, is)) return {};
     if (!wentOn(was, is) && !(is[0] && is[0] <= now && wentOn(is, was)) && at < (held.settings_at || '')) return {};
   }
-  // (A repeating one that has had its turn goes on to its next time.)
-  const past = to[0] && to[1] && (Date.parse(to[0]) < Date.parse(at) - 300e3 || (to[0] <= now && wentOn([to[0], is[1]], is)));
+  // (A repeating one that has had its turn goes on to its next time; so does Undo of a snooze, back to a time that is over.)
+  const past = to[0] && to[1] && (Date.parse(to[0]) < Date.parse(at) - 300e3 || (is[0] && to[0] < is[0] && to[0] <= at)
+    || (to[0] <= now && wentOn([to[0], is[1]], is)));
   return { reminder_at: past ? new Date(nextTime(parseRule(to[1]), Date.parse(now))).toISOString() : to[0], reminder_repeat: to[1] };
 }
 
