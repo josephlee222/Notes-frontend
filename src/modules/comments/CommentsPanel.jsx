@@ -31,6 +31,8 @@ import { keepCount } from './count';
 const POLL_MS = 10000;
 // Comments that were begun: what was typed is still there when the panel is closed, or another note opened, before sending.
 const begun = new Map(); // note id -> text
+// The one being sent, so that a panel opened again meanwhile doesn't offer to send it a second time.
+const leaving = new Map(); // note id -> promise of the comment, null when that failed
 onSignOut('comments', () => begun.clear());
 const ids = (list) => list.map((c) => c.id).join();
 
@@ -168,7 +170,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     begun.set(noteId, text);
   }, [noteId, text]);
   const [quote, setQuote] = useState(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(() => leaving.get(noteId));
   const [showResolved, setShowResolved] = useState(false);
   const [deleting, setDeleting] = useState(null); // the comment "Delete this comment?" is about
   const listRef = useRef(null);
@@ -224,25 +226,37 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
   const keepFocus = () => requestAnimationFrame(() => document.activeElement === document.body && listRef.current?.focus({ preventScroll: true }));
 
   const replace = (c) => setComments((list) => (list || []).map((x) => (x.id === c.id ? c : x)));
-  const send = async () => {
+  const send = () => {
     const body = text.trim();
     if (!body || sending) return;
-    setSending(true);
-    try {
-      const c = await Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null);
-      setComments((list) => [...(list || []), c]);
-      // (Only what was sent goes: the next one may have been begun while the server took its time.)
-      const rest = (now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now);
-      setText(rest);
-      begun.set(noteId, rest(begun.get(noteId) || '')); // (the panel may be closed by now)
+    const gone = Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null)
+      .catch((e) => void toast(e.message || t('Could not post the comment')))
+      .then((c) => {
+        leaving.delete(noteId);
+        // (Only what was sent goes: the next one may have been begun while the server took its time.)
+        const now = begun.get(noteId) || '';
+        if (c && now.startsWith(text)) begun.set(noteId, now.slice(text.length).trimStart());
+        return c;
+      });
+    leaving.set(noteId, gone);
+    setSending(gone);
+  };
+  useEffect(() => {
+    if (!sending) return undefined;
+    let alive = true;
+    sending.then((c) => {
+      if (!alive) return;
+      setSending(null);
+      if (!c) return;
+      setComments((list) => [...(list || []).filter((x) => x.id !== c.id), c]);
+      setText(begun.get(noteId));
       setQuote(null);
       requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
-    } catch (e) {
-      toast(e.message || t('Could not post the comment'));
-    } finally {
-      setSending(false);
-    }
-  };
+    });
+    return () => {
+      alive = false;
+    };
+  }, [noteId, sending]);
   const edit = async (c, body) => {
     try {
       replace(await Api.updateComment(noteId, c.id, { body }));
@@ -335,7 +349,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           />
           <Tooltip title={t('Send')}>
             <span>
-              <IconButton aria-label={t('Send comment')} onClick={send} disabled={!text.trim() || sending || !online} sx={{ bgcolor: text.trim() ? 'accent.main' : 'transparent', color: text.trim() ? 'accent.contrastText' : undefined, '&:hover': { bgcolor: 'accent.main' } }}>
+              <IconButton aria-label={t('Send comment')} onClick={send} disabled={!text.trim() || !!sending || !online} sx={{ bgcolor: text.trim() ? 'accent.main' : 'transparent', color: text.trim() ? 'accent.contrastText' : undefined, '&:hover': { bgcolor: 'accent.main' } }}>
                 {sending ? <CircularProgress size={20} color="inherit" /> : <SendRounded />}
               </IconButton>
             </span>
