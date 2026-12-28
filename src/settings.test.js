@@ -84,9 +84,10 @@ async function device() {
       listNotes: async () => ({ notes: plain([...server.values()]), server_time: at(0) }),
     },
   }));
-  const [{ sync }, notes, { deleteLabel, renameLabel }, { getLabelPrefs, setLabelPrefs }] = await Promise.all([import('./sync'), import('./notes'), import('./labelChanges'), import('./labels')]);
+  const [{ sync }, notes, { deleteLabel, renameLabel }, { getLabelPrefs, setLabelPrefs }, { takeTurns }] = await Promise.all([import('./sync'), import('./notes'), import('./labelChanges'), import('./labels'), import('./reminderTurns')]);
   await sync();
-  return { rows, sync, ...notes, deleteLabel, renameLabel, getLabelPrefs, setLabelPrefs, row: () => rows.get('n'), writes: () => writes, order: async () => (await notes.listNotes()).map((n) => n.id) };
+  const goesOn = () => takeTurns([...rows.values()].map((n) => [n, n]), Date.now(), () => {}); // the reminder rings here
+  return { rows, sync, goesOn, ...notes, deleteLabel, renameLabel, getLabelPrefs, setLabelPrefs, row: () => rows.get('n'), writes: () => writes, order: async () => (await notes.listNotes()).map((n) => n.id) };
 }
 
 let phone;
@@ -204,6 +205,58 @@ describe('a reminder that repeats', () => {
     expect([onServer().pinned, ...both(phone.row())]).toEqual([true, next, daily]);
     await laptop.sync();
     expect([onServer().pinned, ...both(onServer())]).toEqual([true, null, null]);
+  });
+
+  it('goes on by itself on a device without a connection, which is no change to send', async () => {
+    vi.setSystemTime(Date.parse(reminder) + 60e3);
+    await phone.goesOn();
+    expect(phone.row()).toMatchObject({ reminder_at: next, dirty: false });
+    await phone.updateNote('n', { pinned: true });
+    await phone.sync();
+    expect(requests.at(-1)).toMatchObject(['settings', [{ id: 'n', pinned: true, base_settings: { pinned: false } }]]);
+    expect(requests.at(-1)[1][0]).not.toHaveProperty('reminder_at');
+    expect(both(onServer())).toEqual([reminder, daily]); // the server rings it for the others, when it gets to it
+    rang();
+    await phone.sync();
+    expect([phone.row().pinned, ...both(phone.row())]).toEqual([true, next, daily]);
+  });
+
+  it('snoozed there rings then, and what goes up is what it is by now', async () => {
+    const snoozed = new Date(Date.parse(reminder) + 3600e3).toISOString();
+    vi.setSystemTime(Date.parse(reminder) + 60e3);
+    await phone.goesOn();
+    await phone.updateNote('n', { reminder_at: snoozed, reminder_sent: false });
+    rang();
+    vi.setSystemTime(Date.parse(snoozed) + 60e3);
+    await phone.goesOn();
+    expect(phone.row()).toMatchObject({ reminder_at: next, base_settings: { reminder_at: next } });
+    await phone.sync();
+    expect([both(onServer()), phone.row().dirty]).toEqual([[next, daily], false]);
+  });
+
+  it('snoozed on a device that rang it before the server did', async () => {
+    const snoozed = new Date(Date.parse(reminder) + 3600e3).toISOString();
+    vi.setSystemTime(Date.parse(reminder) + 5e3);
+    await phone.goesOn();
+    await phone.updateNote('n', { reminder_at: snoozed, reminder_sent: false });
+    await phone.sync();
+    expect(both(onServer())).toEqual([snoozed, daily]);
+  });
+
+  it('that rings while an edit of its note is on its way leaves nothing about it to send', async () => {
+    vi.setSystemTime(Date.parse(reminder) + 5e3);
+    await phone.updateNote('n', { content: 'Call them' });
+    let typed;
+    before = () => {
+      before = null;
+      typed = Promise.all([phone.updateNote('n', { content: 'Call them today' }), phone.goesOn()]);
+    };
+    await phone.sync();
+    await typed;
+    await phone.sync();
+    expect(requests.at(-1)[1]).toMatchObject({ content: 'Call them today', reminder_at: reminder, base_settings: { reminder_at: reminder } });
+    await phone.goesOn();
+    expect(both(phone.row())).toEqual([next, daily]);
   });
 });
 

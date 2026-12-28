@@ -1664,6 +1664,7 @@
   "Someone else's notes": "他人的笔记",
   "Diagram": "图表",
   "Note reminder": "笔记提醒",
+  "Snooze 1 hour": "1 小时后提醒",
   "Every day": "每天",
   "Every {n} days": "每 {n} 天",
   "Every weekday": "每个工作日（周一至周五）",
@@ -1761,5 +1762,6 @@
   "You're offline. The files go in the note when you're back online.": "你处于离线状态。恢复联网后，文件会加入笔记。",
   "Couldn't read {name}": "无法读取“{name}”",
   "{a}, {b}": "{a}、{b}",
-  "{text} ({more})": "{text}（{more}）"
+  "{text} ({more})": "{text}（{more}）",
+  "No connection. Try again in a moment.": "没有网络连接，请稍后重试。"
 }
