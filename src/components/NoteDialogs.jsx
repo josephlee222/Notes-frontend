@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -45,9 +45,8 @@ import SearchRounded from '@mui/icons-material/SearchRounded';
 import { Checkbox, IconButton, ListItemIcon } from '@mui/material';
 import AddRounded from '@mui/icons-material/AddRounded';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
-import { ensurePush, pushState } from '../push';
 import { sync } from '../sync';
-import { dateTime, formatDate } from '../format';
+import { dateTime } from '../format';
 import { isEnter } from '../keys';
 import { picture } from './picture';
 import { listOf, num, t } from '../i18n';
@@ -218,106 +217,6 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
         </List>
       </DialogContent>
     </FullScreenDialog>
-  );
-}
-
-function toLocalInput(iso) {
-  let d = new Date(iso || NaN);
-  if (isNaN(d)) d = new Date(Date.now() + 60 * 60 * 1000);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-const isEvening = () => new Date().getHours() >= 18; // when "this evening" is over and means tomorrow's
-
-export function ReminderDialog({ open, note, onClose, onSave }) {
-  const { toast } = useShell();
-  const [value, setValue] = useState('');
-  const [push, setPush] = useState('unknown');
-  useResetOn([open, note], () => {
-    if (open) setValue(toLocalInput(note?.reminder_at));
-  });
-  useEffect(() => {
-    if (open) pushState().then(setPush);
-  }, [open, note]);
-
-  const presets = [
-    { label: t('In 1 hour'), at: () => new Date(Date.now() + 3600e3) },
-    {
-      label: isEvening() ? t('Tomorrow evening') : t('This evening'),
-      at: () => {
-        const d = new Date();
-        d.setHours(18, 0, 0, 0);
-        if (d < new Date()) d.setDate(d.getDate() + 1);
-        return d;
-      },
-    },
-    {
-      label: t('Tomorrow 9 AM'),
-      at: () => {
-        const d = new Date();
-        d.setDate(d.getDate() + 1);
-        d.setHours(9, 0, 0, 0);
-        return d;
-      },
-    },
-  ];
-
-  const save = async () => {
-    const d = new Date(value);
-    if (isNaN(d)) return;
-    if (d < new Date()) {
-      toast(t('Pick a time in the future'));
-      return;
-    }
-    onSave(d.toISOString());
-    if (push !== 'subscribed') {
-      const r = await ensurePush();
-      if (r !== 'subscribed') toast(r === 'denied' ? t('Notifications are blocked for this site') : t('Reminder saved. Notifications will be set up when you are online.'));
-    }
-  };
-
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('Remind me')}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-            {presets.map((p) => (
-              <Chip key={p.label} label={p.label} onClick={() => setValue(toLocalInput(p.at().toISOString()))} />
-            ))}
-          </Stack>
-          <TextField
-            type="datetime-local"
-            label={t('Date and time')}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            // The field's own format depends on the browser, so spell the date out underneath.
-            helperText={value && !isNaN(new Date(value)) ? formatDate(new Date(value), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ' '}
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-          {push === 'denied' && (
-            <Alert severity="warning">{t('Notifications are blocked. Allow them in your browser settings to get reminders.')}</Alert>
-          )}
-          {push === 'unsupported' && (
-            <Alert severity="info">{t("This browser can't show push notifications. Install the app to get reminders.")}</Alert>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        {note?.reminder_at && (
-          <Button color="inherit" onClick={() => onSave(null)} sx={{ mr: 'auto' }}>
-            {t('Remove')}
-          </Button>
-        )}
-        <Button color="inherit" onClick={onClose}>
-          {t('Cancel')}
-        </Button>
-        <Button variant="contained" onClick={save}>
-          {t('Save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
   );
 }
 

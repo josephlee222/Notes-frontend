@@ -40,7 +40,7 @@ import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import { Alert, Chip, Divider, ListItemIcon, Menu, MenuItem, Skeleton } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { HistoryDialog, LabelsDialog, ReminderDialog, ShareDialog } from '../components/NoteDialogs';
+import { HistoryDialog, LabelsDialog, ShareDialog } from '../components/NoteDialogs';
 import { changeNote, noteNow } from '../db';
 import TopBar from '../components/TopBar';
 import Markdown from '../components/Markdown';
@@ -128,6 +128,8 @@ const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel
 // Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
 const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
+// Has the rules of reminders that repeat with it.
+const ReminderDialog = lazyDialog(() => import('../components/ReminderDialog'));
 // The + button's menu, fetched ahead so that it opens at once.
 const InsertSheet = lazyDialog(() => import('../components/InsertSheet'));
 InsertSheet.preload().catch(() => {});
@@ -1421,14 +1423,7 @@ export default function Editor() {
       <MountOnOpen open={dialog === 'labels'}>
       <LabelsDialog open={dialog === 'labels'} note={note} onClose={() => setDialog(null)} onSave={saveMeta} />
       </MountOnOpen>
-      <MountOnOpen open={dialog === 'reminder'}>
-      <ReminderDialog
-        open={dialog === 'reminder'}
-        note={note}
-        onClose={() => setDialog(null)}
-        onSave={(reminder_at) => saveMeta({ reminder_at, reminder_sent: false })}
-      />
-      </MountOnOpen>
+      <ReminderDialog open={dialog === 'reminder'} note={note} onClose={() => setDialog(null)} onSave={(reminder) => saveMeta({ ...reminder, reminder_sent: false })} />
       <MountOnOpen open={dialog === 'share' || dialog === 'people'}>
       <ShareDialog
         open={dialog === 'share' || dialog === 'people'}

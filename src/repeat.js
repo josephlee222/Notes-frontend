@@ -57,10 +57,19 @@ export function wallOf(at, zone) {
 }
 const ahead = (at, zone) => wallOf(at, zone) - Math.floor(at / 1000) * 1000;
 
+// The same at midnight UTC of a day, kept: asking the browser takes long, and a month in the calendar has thousands of times.
+const kept = new Map();
+function aheadOn(day, zone) {
+  const key = `${day} ${zone}`;
+  if (!kept.has(key)) kept.set(key, ahead(day * DAY, zone));
+  return kept.get(key);
+}
+
 /** When the clocks of a zone show that time: the first of two, and an hour later when they skip it. */
 export function momentOf(wall, zone) {
-  const before = ahead(wall - DAY, zone);
-  const after = ahead(wall + DAY, zone);
+  const day = Math.floor(wall / DAY);
+  const before = aheadOn(day - 1, zone);
+  const after = aheadOn(day + 2, zone);
   if (before === after || ahead(wall - before, zone) === before || ahead(wall - after, zone) !== after) return wall - before;
   return wall - after;
 }

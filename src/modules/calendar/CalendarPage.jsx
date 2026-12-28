@@ -1,35 +1,33 @@
-import { Children, useId, useMemo, useState } from 'react';
+import { Children, useCallback, useDeferredValue, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useToday } from '../../useLatest';
-import { Box, ButtonBase, Card, Checkbox, CardActionArea, CardContent, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
+import { Box, ButtonBase, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
-import AlarmOutlined from '@mui/icons-material/AlarmOutlined';
-import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import Today from '@mui/icons-material/Today';
 import TopBar from '../../components/TopBar';
+import RepeatMark from '../../components/RepeatMark';
 import { inReminders } from '../../components/noteFilters';
 import { useNotes } from '../../hooks';
 import { isLocked } from '../../lockedText';
-import { editedAt } from '../../noteFields';
-import { DUR, EASE, transition, useAfterTransition, useMotionNav } from '../../motion';
+import { DUR, EASE, transition } from '../../motion';
 import { inlinePlain } from '../../preview';
-import { collectTasks, setDone } from '../../tasks';
+import { collectTasks } from '../../tasks';
 import { useModule } from '../useModules';
-import InlineMarkdown from '../../components/InlineMarkdown';
-import { useShell } from '../../components/shell';
 import Page from '../../components/Page';
-import { formatDate, timeOf } from '../../format';
-import { struck } from '../../markdown/listLook';
+import { formatDate } from '../../format';
 import { commas, num, t, tn } from '../../i18n';
 import { useSearchParams } from 'react-router-dom';
+import DayPanel from './DayPanel';
 import { dayByKey } from './gridKeys';
+import { useRings } from './useRings';
+import { whenOf } from './whenOf';
 
-// A note shows on the day it was last edited or the day it was created.
-const whenOf = (n, by) => (by === 'edited' ? editedAt(n) : n.created_at);
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const sameDay = (a, b) => dayKey(a) === dayKey(b);
+const dayAfter = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+const hasText = (n) => !!(n.title || n.content || n.encrypted);
 
 function linkedDay(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
@@ -49,8 +47,7 @@ const inWeeks = (cells) => {
 };
 
 export default function Calendar() {
-  const notes = useNotes();
-  const { toast } = useShell();
+  const all = useNotes();
   // /calendar?date=YYYY-MM-DD (from an AI app's agenda card, or any link) opens on that day.
   const [params] = useSearchParams();
   const [start] = useState(() => linkedDay(params.get('date')) || new Date());
@@ -77,17 +74,19 @@ export default function Calendar() {
   // Tasks' due dates show here only while the Tasks module is on.
   const withTasks = useModule('tasks');
   const withReminders = useModule('reminders');
+  const reminding = useMemo(() => (withReminders && all ? all.filter((n) => inReminders(n) && hasText(n)) : []), [all, withReminders]);
+  const [rings, waiting] = useRings(reminding.some((n) => n.reminder_repeat));
+  const notes = waiting ? null : all;
   const index = useMemo(() => {
     const map = new Map();
     const add = (k, kind, n) => {
-      if (!map.has(k)) map.set(k, { notes: [], reminders: [], tasks: [] });
+      if (!map.has(k)) map.set(k, { notes: [], tasks: [] });
       map.get(k)[kind].push(n);
     };
     for (const n of notes || []) {
-      if (!n.title && !n.content && !n.encrypted) continue;
+      if (!hasText(n) || n.archived) continue;
       const at = whenOf(n, by);
-      if (at && !n.archived) add(dayKey(new Date(at)), 'notes', n);
-      if (withReminders && inReminders(n)) add(dayKey(new Date(n.reminder_at)), 'reminders', n);
+      if (at) add(dayKey(new Date(at)), 'notes', n);
     }
     // Tasks with a due date ("📅 2026-12-12") sit on that day.
     for (const t of withTasks ? collectTasks((notes || []).filter((n) => !n.archived)) : []) {
@@ -96,7 +95,7 @@ export default function Calendar() {
       add(dayKey(new Date(y, m - 1, d)), 'tasks', t);
     }
     return map;
-  }, [notes, by, withTasks, withReminders]);
+  }, [notes, by, withTasks]);
 
   const cells = useMemo(() => {
     const first = new Date(month);
@@ -112,6 +111,23 @@ export default function Calendar() {
       return d;
     });
   }, [month]);
+
+  // The reminders of the days from one to another, by day and time, as { n, at }: one that repeats is on each day it rings.
+  const remindersOf = useCallback(
+    (first, last) => {
+      const [from, to] = [first.getTime(), dayAfter(last).getTime()];
+      const days = new Map();
+      const found = waiting ? [] : rings ? rings.ringsBetween(reminding, from, to) : reminding.map((n) => ({ n, at: Date.parse(n.reminder_at) }));
+      for (const r of found.sort((a, b) => a.at - b.at)) {
+        const key = dayKey(new Date(r.at));
+        if (days.has(key)) days.get(key).push(r);
+        else days.set(key, [r]);
+      }
+      return days;
+    },
+    [reminding, rings, waiting],
+  );
+  const reminders = useMemo(() => remindersOf(cells[0], cells.at(-1)), [remindersOf, cells]);
 
   const today = useToday();
   const monthId = useId();
@@ -131,109 +147,30 @@ export default function Calendar() {
     });
     grid.querySelector('[tabindex="0"]')?.focus();
   };
-  const sel = index.get(dayKey(day)) || { notes: [], reminders: [], tasks: [] };
-  const motionNav = useMotionNav();
-  // The item grows into its note.
-  const open = (n, from) => motionNav.openNote(n, { from });
-  const openTask = (t, from) => motionNav.openNote(t.note, { from, state: { focusLine: t.line } });
-  const tick = async (task, done) => {
-    const res = await setDone(task, done);
-    if (!res) toast(t("Couldn't update that note. It may have changed or be view only."));
-  };
+  // The panel of a busy day takes longer to draw than the grid: the day is marked at once, its panel follows.
+  const panelDay = useDeferredValue(day);
+  const sel = index.get(dayKey(panelDay));
+  // (The day chosen may be in another month than the one shown.)
+  const selReminders = useMemo(() => {
+    const midnight = new Date(panelDay.getFullYear(), panelDay.getMonth(), panelDay.getDate());
+    return remindersOf(midnight, midnight).get(dayKey(panelDay));
+  }, [remindersOf, panelDay]);
+  const upcoming = useMemo(
+    () =>
+      (waiting ? [] : reminding)
+        .filter((n) => new Date(n.reminder_at) >= today)
+        .sort((a, b) => a.reminder_at.localeCompare(b.reminder_at))
+        .slice(0, 5),
+    [reminding, waiting, today],
+  );
+  const dayPanel = <DayPanel day={panelDay} tasks={sel?.tasks} reminders={selReminders} notes={sel?.notes} upcoming={upcoming} by={by} rings={rings} side={side} />;
   const weekdays = cells.slice(0, 7).map((d) => formatDate(d, { weekday: 'short' }));
-  const upcoming = (notes || [])
-    .filter((n) => withReminders && inReminders(n) && new Date(n.reminder_at) >= today)
-    .sort((a, b) => a.reminder_at.localeCompare(b.reminder_at))
-    .slice(0, 5);
-
-  const card = (n, reminder) => (
-    <Card key={(reminder ? 'r' : 'n') + n.id}>
-      <CardActionArea onClick={(e) => open(n, e.currentTarget.parentElement)}>
-        <CardContent sx={{ py: 1.25, '&:last-child': { pb: 1.25 } }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            {reminder && <AlarmOutlined fontSize="small" sx={{ color: 'primary.main' }} />}
-            <Typography sx={{ fontWeight: 600, flex: 1 }} noWrap>
-              {isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
-            </Typography>
-            {n.archived && <ArchiveOutlined fontSize="small" titleAccess={t('Archived', { ctx: 'state' })} sx={{ color: 'text.secondary' }} />}
-            <Typography variant="caption" color="textSecondary">
-              {timeOf(new Date(reminder ? n.reminder_at : whenOf(n, by)))}
-            </Typography>
-          </Stack>
-        </CardContent>
-      </CardActionArea>
-    </Card>
-  );
-
-  const taskRow = (task) => (
-    <Card key={task.key}>
-      <Stack direction="row" sx={{ alignItems: 'flex-start' }}>
-        <Checkbox
-          checked={task.done}
-          disabled={task.note.permission === 'view'}
-          onChange={(e) => tick(task, e.target.checked)}
-          slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: inlinePlain(task.text) }) } }}
-          sx={{ mt: 0.25 }}
-        />
-        <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
-          <Typography sx={{ overflowWrap: 'anywhere', ...(task.done ? { ...struck, color: 'text.secondary' } : {}) }}>
-            <InlineMarkdown>{task.text}</InlineMarkdown>
-          </Typography>
-          <Typography variant="caption" color="textSecondary" noWrap component="div">
-            {task.note.title || t('Untitled')}
-          </Typography>
-        </CardActionArea>
-      </Stack>
-    </Card>
-  );
-
-  // The chosen day's entries. A busy day can hold hundreds; while the page transition runs only the
-  // first screenful is drawn, the rest right after it (they are below the fold).
-  const settled = useAfterTransition();
-  const dayItems = [
-    ...sel.tasks.filter((t) => !t.done).map(taskRow),
-    ...sel.reminders.map((n) => card(n, true)),
-    ...sel.tasks.filter((t) => t.done).map(taskRow),
-    ...sel.notes.map((n) => card(n, false)),
-  ].slice(0, settled ? undefined : 12);
 
   const byToggle = (
     <ToggleButtonGroup exclusive size="small" value={by} onChange={(_, v) => v && setBy(v)} color="primary" sx={roomy ? {} : { mb: 1.5, display: 'flex', justifyContent: 'center' }}>
       <ToggleButton value="edited">{t('Edited')}</ToggleButton>
       <ToggleButton value="created">{t('Created')}</ToggleButton>
     </ToggleButtonGroup>
-  );
-  const dayPanel = (
-    <>
-        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600, mt: side ? 0 : 3, mb: 1 }}>
-          {formatDate(day, { weekday: 'long', month: 'long', day: 'numeric' })}
-        </Typography>
-        <Stack spacing={1}>
-          {dayItems}
-          {!sel.reminders.length && !sel.notes.length && !sel.tasks.length && (
-            <Typography variant="body2" color="textSecondary">
-              {t('Nothing on this day.')}
-            </Typography>
-          )}
-        </Stack>
-        {upcoming.length > 0 && (
-          <>
-            <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600, mt: 3, mb: 1 }}>
-              {t('Upcoming reminders')}
-            </Typography>
-            <Stack spacing={1}>
-              {upcoming.map((n) => (
-                <Box key={n.id}>
-                  <Typography variant="caption" color="textSecondary">
-                    {formatDate(new Date(n.reminder_at), { weekday: 'short', month: 'short', day: 'numeric' })}
-                  </Typography>
-                  {card(n, true)}
-                </Box>
-              ))}
-            </Stack>
-          </>
-        )}
-    </>
   );
 
   return (
@@ -297,6 +234,7 @@ export default function Calendar() {
           )))}
           {inWeeks(cells.map((d, i) => {
             const e = index.get(dayKey(d));
+            const ringing = reminders.get(dayKey(d)) || [];
             const inMonth = d.getMonth() === month.getMonth();
             const isSel = sameDay(d, day);
             const isToday = sameDay(d, today);
@@ -311,13 +249,13 @@ export default function Calendar() {
               'aria-label': commas([
                 date,
                 e?.notes.length && tn(e.notes.length, '{n} note', '{n} notes'),
-                e?.reminders.length && tn(e.reminders.length, '{n} reminder', '{n} reminders'),
+                ringing.length && tn(ringing.length, '{n} reminder', '{n} reminders'),
                 openTasks.length && tn(openTasks.length, '{n} task due', '{n} tasks due'),
               ].filter(Boolean)),
               onClick: () => setDay(d),
             };
             if (roomy) {
-              const items = [...openTasks.map((task) => ({ task })), ...(e?.reminders || []).map((n) => ({ n, r: true })), ...(e?.notes || []).map((n) => ({ n, r: false }))];
+              const items = [...openTasks.map((task) => ({ task })), ...ringing.map(({ n, at }) => ({ n, r: at })), ...(e?.notes || []).map((n) => ({ n }))];
               const shown = items.slice(0, perCell);
               const more = items.length - shown.length;
               return (
@@ -361,15 +299,16 @@ export default function Calendar() {
                     {d.getDate()}
                   </Box>
                   {shown.map(({ n, r, task }) => (
-                    <Stack key={task ? task.key : (r ? 'r' : 'n') + n.id} aria-hidden direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Stack key={task ? task.key : (r ? `r${r} ` : 'n') + n.id} aria-hidden direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0, fontSize: '0.75rem', ...(isSel && { '& svg': { color: 'inherit' } }) }}>
                       {task ? (
                         <Box sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '2px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary' }} />
                       ) : (
                         <Box className="own-colour" sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
                       )}
-                      <Typography component="span" noWrap sx={{ fontSize: '0.75rem', lineHeight: 1.5 }}>
+                      <Typography component="span" noWrap sx={{ fontSize: 'inherit', lineHeight: 1.5 }}>
                         {task ? inlinePlain(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
                       </Typography>
+                      {side && r && n.reminder_repeat && <RepeatMark />}
                     </Stack>
                   ))}
                   {more > 0 && (
@@ -400,7 +339,7 @@ export default function Calendar() {
                 </Typography>
                 <Stack direction="row" spacing={0.4} sx={{ height: 6 }}>
                   {e?.notes.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'text.secondary' }} />}
-                  {e?.reminders.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
+                  {ringing.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
                   {openTasks.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '1.5px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary', boxSizing: 'border-box' }} />}
                 </Stack>
               </ButtonBase>
