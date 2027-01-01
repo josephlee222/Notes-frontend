@@ -56,7 +56,7 @@ function explain(code, error) {
 
   const sign = [...(given(/^Unexpected character '(.+)'/u) || '')][0];
   if (sign) {
-    if (!WIDE[sign]) return here(t('“{sign}” is no sign of the language', { sign }));
+    if (!WIDE[sign]) return here(t('“{sign}” is no sign of JavaScript', { sign }));
     return at(pos, pos + sign.length, t('“{sign}” is a wide sign. Code needs the plain one: {plain}', { sign, plain: WIDE[sign] }), { label: t('Write {plain}', { plain: WIDE[sign] }), changes: narrow(code, pos) });
   }
   if (/^Unterminated string/.test(message)) return at(pos, lineEnd, t('This text has no end. A {quote} is missing.', { quote: code[pos] }));
@@ -68,7 +68,7 @@ function explain(code, error) {
   const lost = given(/^Export '(.+)' is not defined/);
   if (lost) return here(t('There is no “{name}” in this file to export', { name: lost }));
   if (/outside an async function|^Cannot use 'await'|^Cannot use keyword 'await'/.test(message)) return here(t('“await” only works in a function with “async” before it'), asyncFix(code, pos));
-  if (/keyword|reserved/i.test(message)) return here(t('“{name}” is a word of the language.', { name: wordAt(code, pos) }));
+  if (/keyword|reserved/i.test(message)) return here(t('“{name}” is a word of JavaScript.', { name: wordAt(code, pos) }));
   if (/^'return' outside/.test(message)) return here(t('“return” only works in a function'));
   if (/^Unsyntactic (break|continue)/.test(message)) return here(t('“{name}” only works in a loop', { name: given(/(break|continue)/) }));
   if (/^'import' and 'export' may only/.test(message)) return here(t('“{name}” has to be outside of all brackets. Is a } missing?', { name: wordAt(code, pos) }));

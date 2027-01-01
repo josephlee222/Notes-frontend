@@ -7,7 +7,7 @@ export const LOGIC = [
   { type: 'not', is: 'value', gives: 'yesno', text: 'not %1', args: [give('A', 'yesno')], guide: 'blocks-and-code', find: 'opposite', about: 'Yes when this is not so.' },
   { type: 'yes_no', is: 'value', gives: 'yesno', text: '%1', args: [one('YES', [['true', 'yes'], ['false', 'no']])], guide: 'blocks-and-code', find: 'true false on off', about: 'Yes or no.' },
   { type: 'either', is: 'value', gives: 'any', text: 'if %1 then %2 else %3', args: [give('IF', 'yesno'), give('A', 'any', txt('')), give('B', 'any', txt(''))], guide: 'if', find: 'condition choose otherwise', about: 'The first if this is so, else the second.' },
-  { type: 'nothing', is: 'value', gives: 'any', text: 'nothing', guide: 'blocks-and-code', find: 'null none empty', about: 'Such as the answer to a closed question.' },
+  { type: 'nothing', is: 'value', gives: 'any', text: 'nothing', guide: 'blocks-and-code', find: 'null none empty', about: 'Such as when a question is closed.' },
 
   { type: 'repeat', is: 'do', heading: 'Again and again', text: 'repeat %1 times', args: [give('N', 'number', num(3))], more: [['%1', [inside('DO')]]], guide: 'blocks-and-code', find: 'loop again', about: 'Does what is inside so many times.' },
   { type: 'for_each', is: 'do', text: 'for each %1 in %2', args: [write('VAR', 'name', 'item'), give('LIST', 'list', '#list')], more: [['%1', [inside('DO')]]], guide: 'blocks-and-code', find: 'loop every all', about: 'The name stands for the one whose turn it is.' },

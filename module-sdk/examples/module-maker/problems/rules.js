@@ -16,7 +16,7 @@ const WORDS = [
   [/^module\.json: "([\w-]+)" in "(name|summary)_localized"/, ([, l, key]) => [`${key} ${l}`, t('In {language} it is too long: up to {n} letters', { language: languageName(l), n: key === 'name' ? 60 : 200 }), 'words']],
   [/^module\.json: "([\w-]+)" in the (\w+) slot's "title_localized"/, ([, l, type]) => [`title ${TYPES[type]} ${l}`, t('In {language} the title for “{place}” is too long: up to {n} letters', { language: languageName(l), place: t(placeOf(TYPES[type]).name), n: 40 }), 'words']],
   [/^module\.json: the (\w+) slot's "title"/, ([, type]) => [`title ${TYPES[type]}`, t('The title for “{place}” needs 1 to {n} letters', { place: t(placeOf(TYPES[type]).name), n: 40 }), 'places']],
-  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t("Block name: small letters, digits and dashes, none of the app's"), 'places']],
+  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t("Block name: small letters, digits and dashes, not one of the app's"), 'places']],
   [/^module\.json: the codeblock slot's "template"/, () => ['template', t('A new block starts with up to 2,000 letters, and no ```'), 'places']],
   [/^module\.json: "network" lists/, () => ['network', t('A module can use up to {n} websites', { n: 10 }), 'permissions']],
   [/^module\.json: "(.*)" in "network"/, ([, site]) => [`network ${site}`, t('“{site}” is no website such as https://api.example.com', { site }), 'permissions']],

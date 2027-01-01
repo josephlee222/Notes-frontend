@@ -6,7 +6,7 @@ import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
   ['Week planner', '週間プランナー', '周计划', '週計畫'],
-  ['Your tasks on a board, and the days they are for', 'タスクをボードで進めて、いつやるかをカレンダーで確認', '在看板上推进任务，在月历上查看日期', '在看板上推進任務，在月曆上查看日期'],
+  ['Your tasks on a board and in a month', 'タスクをボードとカレンダーで管理', '用看板和月历安排任务', '用看板和月曆安排任務'],
   ['What needs doing?', 'やることは?', '要做什么？', '要做什麼？'],
   ['Add this task', 'このタスクを追加', '添加这项任务', '新增這項任務'],
   ['Board', 'ボード', '看板', '看板'],
@@ -15,11 +15,11 @@ const WORDS = inWords(
   ['Doing', '進行中', '进行中', '進行中'],
   ['Done', '完了', '已完成', '已完成'],
   ['Drop a card here', 'ここにカードをドロップ', '把卡片拖到这里', '把卡片拖到這裡'],
-  ['Nothing is planned for this day.', 'この日の予定はありません。', '这一天没有安排。', '這一天沒有安排。'],
-  ['Take away what is done', '完了したタスクを削除', '清除已完成的任务', '清除已完成的任務'],
+  ['Nothing planned.', '予定はありません。', '没有安排。', '沒有安排。'],
+  ['Clear what is done', '完了したタスクを削除', '清除已完成的任务', '清除已完成的任務'],
   ['Nothing is done yet.', '完了したタスクはまだありません。', '还没有已完成的任务。', '還沒有已完成的任務。'],
-  ['Take away everything that is done?', '完了したタスクをすべて削除しますか?', '要清除所有已完成的任务吗？', '要清除所有已完成的任務嗎？'],
-  ['Take away', '削除する', '清除', '清除'],
+  ['Clear all that is done?', '完了したタスクをすべて削除しますか?', '要清除所有已完成的任务吗？', '要清除所有已完成的任務嗎？'],
+  ['Clear', '削除', '清除', '清除'],
   ['All done. Well done!', '全部終わりました。お見事!', '全部完成了，真棒！', '全部完成了，做得好！'],
   ['Task', 'タスク', '任务', '任務'],
   ['Delete', '削除', '删除', '刪除'],
@@ -42,7 +42,7 @@ const isEmpty = (VALUE) => on('is_empty', { VALUE });
 
 const main = {
   title: '',
-  bar: [{ name: 'clear', icon: icon('CleaningServices'), label: 'Take away what is done' }],
+  bar: [{ name: 'clear', icon: icon('CleaningServices'), label: 'Clear what is done' }],
   parts: [
     part('row', 'newRow', { wrap: false }, [
       part('textField', 'newTask', { hint: 'What needs doing?', data: 'newTask' }),
@@ -58,7 +58,7 @@ const main = {
       part('tab', 'monthTab', { text: 'Month' }, [
         part('calendar', 'month', { marks: 'tasks', field: 'day', data: 'picked' }),
         part('heading', 'dayTitle', { text: '{dayText(picked)}', size: 'small' }),
-        part('list', 'dayTasks', { items: 'tasks', only: 'day = picked', opens: 'task', empty: 'Nothing is planned for this day.' }, [
+        part('list', 'dayTasks', { items: 'tasks', only: 'day = picked', opens: 'task', empty: 'Nothing planned.' }, [
           part('row', 'dayRow', { wrap: false }, [part('text', 'dayTask', { text: '{title}', grow: true }), part('text', 'dayState', { text: '{state}', look: 'small' })]),
         ]),
       ]),
@@ -92,7 +92,7 @@ const mainDoes = does(
     on('when_pressed', { PART: 'clear' }),
     oneOf(
       [isEmpty(DONE), [on('say', { TEXT: words('Nothing is done yet.') })]],
-      [on('ask_yes', { TITLE: words('Take away everything that is done?'), OK: words('Take away'), LOOK: 'danger' }), [on('remove_where', { DATA: 'tasks', FIELD: 'state', VALUE: text('Done') })]],
+      [on('ask_yes', { TITLE: words('Clear all that is done?'), OK: words('Clear'), LOOK: 'danger' }), [on('remove_where', { DATA: 'tasks', FIELD: 'state', VALUE: text('Done') })]],
     ),
   ],
 );
@@ -113,7 +113,7 @@ export default function week() {
   const field = (kind) => ({ kind });
   const project = newProject({
     name: 'Week planner',
-    summary: 'Your tasks on a board, and the days they are for',
+    summary: 'Your tasks on a board and in a month',
     color: '#b3386b',
     icon: icon('ViewKanban'),
     words: WORDS,

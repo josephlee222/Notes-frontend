@@ -72,6 +72,7 @@ export const LONGER = {
   'A month to mark and pick days.': 'A month with marks on its days.',
   'Days, or things with a day.': 'A list of days, or of things with a day in them.',
   'Counts down or up, even with the screen off.': 'Counts down or up, also while the screen is off.',
+  'Keeps its state in': 'Keeps how it stands in',
   'Goes on while the module is closed.': 'Then it goes on when the module is closed and opened again.',
   'A picture people take or choose.': 'A picture that the person adds, from their device or the camera.',
   'Shows its parts for each thing in a list.': 'The parts in it are drawn for each thing in a list.',

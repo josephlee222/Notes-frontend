@@ -58,7 +58,7 @@ export function ScreenFields({ end }) {
               {bar.length < MOST ? <Button size="small" startIcon={<AddRounded />} onClick={addButton} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Add a button')}</Button> : <Small sx={{ mt: 1 }}>{t('There is room for 6.')}</Small>}
             </Box>
             <Search typing={typing} />
-            <SwitchRow label={t('Wide page')} note={t('On a computer: wider than text')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
+            <SwitchRow label={t('Wide page')} note={t('Only on a computer')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
           </>
         )}
         {((!isPage && first) || parts.length > 0) && (

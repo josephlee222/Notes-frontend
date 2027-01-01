@@ -66,7 +66,7 @@ export default function DetailsTab() {
           <Section id="files" title={title('files')}>
             <Files />
           </Section>
-          <Section id="permissions" title={title('permissions')} about={t('Found by itself. People are asked before the first use.')}>
+          <Section id="permissions" title={title('permissions')} about={t('Found for you. People are asked before the first use.')}>
             <Permissions wrong={wrong} />
           </Section>
           <Section id="versions" title={title('versions')} about={t('Each packed version, to open again.')}>

@@ -29,6 +29,6 @@ export const SCREEN = [
   { type: 'value_of', is: 'value', gives: 'any', text: 'what is in %1', args: [pick('PART', 'part', { of: 'value' })], guide: 'part.value', find: 'field input typed filled', about: 'What is filled in or chosen there now.' },
   { type: 'set_value', is: 'do', text: 'fill in %2 in %1', args: [pick('PART', 'part', { of: 'edited' }), give('VALUE', 'any', { type: 'text', fields: { TEXT: '' } })], guide: 'part.value', find: 'field input clear empty', about: 'An empty text clears it.' },
   { type: 'focus', is: 'do', text: 'put the cursor in %1', args: [pick('PART', 'part', { of: 'edited' })], guide: 'part.focus', find: 'keyboard type select', about: 'The person can type there at once.' },
-  { type: 'timer_do', is: 'do', text: '%2 the timer %1', args: [pick('PART', 'part', { of: 'timer' }), one('HOW', [['start', 'start'], ['pause', 'pause'], ['reset', 'set back']])], guide: 'part.start', find: 'countdown stopwatch begin stop restart reset', about: 'Starts, pauses or resets a timer.' },
+  { type: 'timer_do', is: 'do', text: '%2 the timer %1', args: [pick('PART', 'part', { of: 'timer' }), one('HOW', [['start', 'start'], ['pause', 'pause'], ['reset', 'reset']])], guide: 'part.start', find: 'countdown stopwatch begin stop restart reset', about: 'Starts, pauses or resets a timer.' },
   { type: 'open_tab', is: 'do', text: 'open the tab %1', args: [pick('PART', 'part', { of: 'tab' })], guide: 'part.open', find: 'tabs page switch show', about: 'Shows this tab.' },
 ];

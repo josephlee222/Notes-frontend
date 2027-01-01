@@ -4,7 +4,7 @@ import { Box, ButtonBase, Skeleton, Typography } from '@mui/material';
 import { openPage, t } from 'notes-kit/react';
 import { Tag, Tile } from '../ui/controls.jsx';
 import { written } from '../words/languages.js';
-import { byText, cardOf, usedText, wordsOf } from './words.js';
+import { byText, cardOf, copiesText, wordsOf } from './words.js';
 
 /** The grid that they are in. */
 export const GRID = { listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' };
@@ -38,7 +38,7 @@ export function GalleryCard({ item }) {
         <Box id={`${id}-by`} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 24 }}>
           <Typography variant="caption" color="textSecondary" noWrap>{byText(item)}</Typography>
           {item.hidden && <Tag>{t('Hidden')}</Tag>}
-          <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', flex: 'none' }}>{usedText(item)}</Typography>
+          <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', flex: 'none' }}>{copiesText(item)}</Typography>
         </Box>
       </ButtonBase>
     </Box>

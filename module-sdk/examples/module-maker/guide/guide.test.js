@@ -14,6 +14,7 @@ import { BLOCKS } from '../blocks/catalogue.js';
 import { scopeOf } from '../code/scope.js';
 import { isGlobal } from '../code/names.js';
 import { manifestProblems } from '../../../rules.mjs';
+import { permissionLong, permissionShort } from '../../../../src/modules/custom/words.js';
 import { CATALOGUE, PLACES } from '../model/catalogue.js';
 import { isName } from '../model/names.js';
 import { NEEDS, ORDER } from '../model/uses.js';
@@ -71,6 +72,16 @@ describe('everything there is', () => {
     }
     expect(wrong).toEqual([]);
     expect([...ORDER, 'webhooks', 'network'].filter((name) => !entryOf(`permission:${name}`))).toEqual([]);
+  });
+  it('quotes the window of the app in its own words, in every language', async () => {
+    const quoted = ENTRIES.filter(({ says }) => says);
+    const asked = (id) => ({ network: 'network:{host}', webhooks: 'webhooks:ids:{host}' })[id.slice('permission:'.length)] || id.slice('permission:'.length);
+    expect(quoted.map(({ says }) => says)).toEqual(quoted.map(({ id }) => [permissionShort(asked(id)), permissionLong(asked(id))]));
+    for (const id of ['ja', 'zh-Hans', 'zh-Hant']) {
+      const own = (await import(`./texts-${id}.js`)).default;
+      const app = JSON.parse(readFileSync(join(ROOT, `src/i18n/locales/${id}.json`), 'utf8'));
+      expect(quoted.flatMap(({ says }) => says.map((text) => own[text]))).toEqual(quoted.flatMap(({ says }) => says.map((text) => app[text])));
+    }
   });
   it('has every error code of the SDK, of the app and of the server', () => {
     const codes = new Set();

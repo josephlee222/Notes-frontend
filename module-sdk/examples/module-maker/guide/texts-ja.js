@@ -1321,7 +1321,7 @@ export default {
   'For `packages.offer()`.': '`packages.offer()`に必要です。',
   'Use the gallery': 'ギャラリーを利用',
   'Show what others shared in this module, and let people share too.': 'このモジュールで共有されたものを表示し、使う人も共有できるようにします。',
-  'Show what others on this server shared, and let you share too. You decide each time whether something is shared': 'このサーバーのほかの人が共有した作品を表示し、自分の作品も共有できるようにします。共有するかどうかは、毎回自分で決められます',
+  'Show what others share, and ask before sharing yours': 'ほかの人が共有したものを表示し、自分のものは確認してから共有します',
   'For everything of [gallery](sharing).': '[gallery](sharing)のすべての機能に必要です。',
   'Connect to a website': 'ウェブサイトに接続',
   'Exchange data with a website, such as one that knows the weather. Each has to be named.': '天気を調べるサイトなど、ウェブサイトとデータをやり取りします。接続先は1件ずつ指定します。',
@@ -1713,7 +1713,7 @@ export default {
   'Notes can tell a server of yours when notes change, also while nobody has the app open.': 'ノートが変わったときに、アプリから自分のサーバーへ通知できます。誰もアプリを開いていない間も通知されます。',
   '`include` is `ids` for only which note, or `note` for all of it, which also needs `notes.read`. Locked notes go without their title and text.': '`include`を`ids`にすると、どのノートかだけが送られます。`note`にするとノート全体が送られますが、`notes.read`の権限も必要です。ロックされたノートは、タイトルと本文なしで送られます。',
   'Changes are gathered: a message goes out 10 seconds after the last one, and at most a minute after the first.': '変更はまとめて、最後の変更から10秒後、遅くとも最初の変更から1分後に送られます。',
-  'Each has the standard headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. Check the signature, with the secret from Admin, Features, Webhook.': 'どの通知にも、標準の`webhook-id`、`webhook-timestamp`、`webhook-signature`のヘッダーが付きます。「管理 › 機能」のWebhookにあるシークレットで、署名を確認してください。',
+  'Each has the standard headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. Check the signature, with the secret from Admin › Features, under Webhook.': 'どの通知にも、標準の`webhook-id`、`webhook-timestamp`、`webhook-signature`のヘッダーが付きます。「管理 › 機能」のWebhookにあるシークレットで、署名を確認してください。',
   'Answer within 10 seconds with 200 to 299. Otherwise it is sent again, up to six times in about nine hours. 410 means: no more.': '10秒以内に200～299で応答してください。応答がない場合は、約9時間の間に最大6回まで送り直されます。410で応答すると、以後は送られません。',
   'The same message can come twice, so remember the `webhook-id` for a day.': '同じ通知が2回届くこともあります。`webhook-id`を1日の間、記録しておいてください。',
 

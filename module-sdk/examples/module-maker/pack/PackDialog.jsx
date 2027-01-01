@@ -156,7 +156,7 @@ export function PackDialog({ open, close }) {
 const whyNot = (e) =>
   trouble(e, t("The app didn't take it. Try again."), {
     unknown_method: t('This app is too old to take modules. Reload it, or ask an admin to update it.'),
-    consent_needed: t('The module maker may not hand over modules. Allow it in Settings › Features.'),
+    consent_needed: t('“Hand over modules” is off. Allow it in Settings › Features.'),
     not_here: t("To pack, open the module maker from the app's menu."),
     busy: t('Close the other window with a module first.'),
     no_click: t('That took too long. Try again.'),

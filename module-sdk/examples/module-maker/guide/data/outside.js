@@ -62,7 +62,7 @@ export default [
     { list: [
       '`include` is `ids` for only which note, or `note` for all of it, which also needs `notes.read`. Locked notes go without their title and text.',
       'Changes are gathered: a message goes out 10 seconds after the last one, and at most a minute after the first.',
-      'Each has the standard headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. Check the signature, with the secret from Admin, Features, Webhook.',
+      'Each has the standard headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. Check the signature, with the secret from Admin › Features, under Webhook.',
       'Answer within 10 seconds with 200 to 299. Otherwise it is sent again, up to six times in about nine hours. 410 means: no more.',
       'The same message can come twice, so remember the `webhook-id` for a day.',
     ] },

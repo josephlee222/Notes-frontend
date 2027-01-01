@@ -74,7 +74,7 @@ function CodeFiles({ open }) {
       {t('Add a file')}
     </Button>
   );
-  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For functions that several screens use, and for styles.')}</Nothing></Box>;
+  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For shared functions, or styles (looks.css).')}</Nothing></Box>;
   return (
     <Box ref={list}>
       <Lines aria-label={t('Code files')}>

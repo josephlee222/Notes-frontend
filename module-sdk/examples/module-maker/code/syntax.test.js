@@ -26,7 +26,7 @@ describe('what is wrong with code', () => {
   });
   it('knows the usual slips', () => {
     expect(said('let a = 1;\nlet a = 2;')).toBe('2:5 “a” is there already. [a]');
-    expect(said('const class = 1;')).toContain('“class” is a word of the language');
+    expect(said('const class = 1;')).toContain('“class” is a word of JavaScript');
     expect(said('const a;')).toContain('“const” needs a value:');
     expect(said('f(a b)')).toBe('1:5 A comma, a sign or a bracket is missing before “b” [b]');
     expect(said('if (a) { b(); } } else { c(); }')).toContain('one too many');
