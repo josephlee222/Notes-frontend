@@ -1,0 +1,48 @@
+```
+=== module.json ===
+{
+  "name": "Reading",
+  "summary": "How long the open note takes to read, its most used words, and a word goal",
+  "icon": "MenuBook",
+  "color": "#1a73e8",
+  "language": "en",
+  "places": { "panel": ["stats"] },
+  "data": {
+    "goal": { "kind": "number", "start": 500 }
+  }
+}
+=== stats.json ===
+{
+  "title": "Reading",
+  "parts": [
+    { "type": "heading", "name": "head", "text": "Reading", "size": "small", "align": "start" },
+    { "type": "text", "name": "readTime", "text": "{ceil(words(note().content) / 200)} min to read", "look": "strong", "showWhen": "words(note().content) > 0" },
+    { "type": "text", "name": "wordCount", "text": "{words(note().content)} words", "look": "quiet" },
+    { "type": "progress", "name": "goalBar", "value": "words(note().content)", "most": "goal", "look": "bar", "label": "{words(note().content)} of {goal} words", "showWhen": "goal > 0" },
+    { "type": "divider", "name": "line1" },
+    { "type": "heading", "name": "topTitle", "text": "Most used words", "size": "small", "align": "start" },
+    { "type": "text", "name": "top", "text": "", "look": "normal" },
+    { "type": "divider", "name": "line2" },
+    { "type": "numberField", "name": "goalField", "label": "Word goal", "data": "goal", "min": 0, "max": 10000, "step": 50, "unit": "words" }
+  ]
+}
+=== stats.js ===
+when.noteChange((note) => {
+  const list = topWords(note.content);
+  part('top').set({ text: list.length ? list.join(', ') : 'Nothing yet' });
+});
+
+function topWords(text) {
+  const stopWords = ['the', 'and', 'for', 'that', 'with', 'this', 'from', 'are', 'was', 'were', 'have', 'has', 'had', 'but', 'not', 'you', 'your', 'they', 'them', 'their', 'there', 'what', 'when', 'will', 'would', 'can', 'could', 'should', 'about', 'into', 'just', 'its', 'also', 'than', 'then', 'who', 'how', 'our', 'out', 'all', 'any', 'one', 'been', 'being'];
+  const counts = {};
+  (lower(text || '').match(/[a-z][a-z']*/g) || []).forEach((word) => {
+    if (word.length < 3 || stopWords.includes(word)) return;
+    counts[word] = (counts[word] || 0) + 1;
+  });
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([word, n]) => `${word} (${n})`);
+}
+=== end ===
+```

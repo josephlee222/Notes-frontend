@@ -1,0 +1,89 @@
+```
+=== module.json ===
+{
+  "name": "Flash cards",
+  "summary": "Quiz yourself on the cards in your notes",
+  "icon": "Style",
+  "color": "#7b4fc9",
+  "language": "en",
+  "places": { "page": ["main"] },
+  "data": {
+    "cards": { "kind": "list", "keep": "open" },
+    "position": { "kind": "number", "keep": "open", "start": 0 },
+    "knew": { "kind": "number", "keep": "open", "start": 0 },
+    "revealed": { "kind": "yesno", "keep": "open", "start": false }
+  }
+}
+=== main.json ===
+{
+  "title": "Flash cards",
+  "parts": [
+    { "type": "text", "name": "intro", "text": "Flash cards from the notes labelled Cards. Write one card per line as front :: back", "look": "quiet", "align": "center", "showWhen": "count(cards) = 0" },
+    { "type": "button", "name": "start", "text": "Ask me ten", "icon": "PlayArrow", "look": "filled", "showWhen": "count(cards) = 0" },
+    { "type": "card", "name": "round", "look": "outlined", "gap": "medium", "showWhen": "count(cards) > 0 and position < count(cards)", "parts": [
+      { "type": "text", "name": "progress", "text": "Card {position + 1} of {count(cards)}", "look": "quiet", "align": "center" },
+      { "type": "heading", "name": "front", "text": " ", "size": "big", "align": "center" },
+      { "type": "divider", "name": "rule", "showWhen": "revealed" },
+      { "type": "text", "name": "back", "text": " ", "look": "strong", "align": "center", "showWhen": "revealed" },
+      { "type": "button", "name": "show", "text": "Show answer", "look": "tonal", "showWhen": "not revealed" },
+      { "type": "row", "name": "judge", "align": "center", "gap": "medium", "showWhen": "revealed", "parts": [
+        { "type": "button", "name": "missed", "text": "Not yet", "look": "outlined" },
+        { "type": "button", "name": "knownIt", "text": "I knew it", "look": "filled" }
+      ] }
+    ] },
+    { "type": "card", "name": "done", "look": "outlined", "gap": "medium", "showWhen": "count(cards) > 0 and position = count(cards)", "parts": [
+      { "type": "heading", "name": "score", "text": "You knew {knew} of {count(cards)}", "size": "medium", "align": "center" },
+      { "type": "progress", "name": "ring", "value": "knew", "most": "count(cards)", "look": "ring", "label": "Known" },
+      { "type": "button", "name": "again", "text": "Ask me ten again", "icon": "Refresh", "look": "filled" }
+    ] }
+  ]
+}
+=== main.js ===
+when.opens(() => {
+  if (data.cards.length > 0 && data.position < data.cards.length) showCard();
+});
+when.pressed('start', () => startRound());
+when.pressed('again', () => startRound());
+when.pressed('show', () => {
+  data.revealed = true;
+});
+when.pressed('knownIt', () => answer(true));
+when.pressed('missed', () => answer(false));
+
+async function startRound() {
+  const found = [];
+  const list = (await notes.list({ label: 'Cards' })).notes;
+  for (const note of list) {
+    const content = (await notes.get(note.id)).content;
+    for (const line of content.split('\n')) {
+      const pieces = line.replace(/^\s*[-*]\s*/, '').split('::');
+      if (pieces.length === 2 && trim(pieces[0]) !== '' && trim(pieces[1]) !== '') {
+        found.push(trim(pieces[0]) + ' :: ' + trim(pieces[1]));
+      }
+    }
+  }
+  if (found.length === 0) {
+    await tell('No cards yet', 'Write lines like "front :: back" in a note labelled Cards');
+    return;
+  }
+  data.cards = shuffle(found).slice(0, 10);
+  data.position = 0;
+  data.knew = 0;
+  data.revealed = false;
+  showCard();
+}
+
+function showCard() {
+  const [front, back] = data.cards[data.position].split('::').map((text) => trim(text));
+  part('front').set({ text: front });
+  part('back').set({ text: back });
+}
+
+function answer(knew) {
+  if (knew) data.knew += 1;
+  data.position += 1;
+  data.revealed = false;
+  if (data.position < data.cards.length) showCard();
+}
+=== end ===
+```

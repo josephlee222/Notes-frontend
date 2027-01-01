@@ -1,0 +1,237 @@
+```
+=== module.json ===
+{
+  "name": "Who pays next",
+  "summary": "See who has paid the least and should pay next time",
+  "icon": "Restaurant",
+  "color": "#c2571a",
+  "language": "en",
+  "places": { "page": ["main", "history", "entry", "friends"] },
+  "data": {
+    "friends": { "kind": "list", "start": [] },
+    "payments": { "kind": "records", "fields": { "who": "text", "amount": "number", "day": "date" } },
+    "totals": { "kind": "records", "fields": { "name": "text", "paid": "number", "last": "date" } },
+    "next": { "kind": "text" },
+    "payer": { "kind": "text", "keep": "open" },
+    "amount": { "kind": "number", "start": 0, "keep": "open" },
+    "draftName": { "kind": "text", "keep": "open" },
+    "editId": { "kind": "text", "keep": "open" },
+    "editWho": { "kind": "text", "keep": "open" },
+    "editAmount": { "kind": "number", "start": 0, "keep": "open" },
+    "editDay": { "kind": "date", "keep": "open" }
+  }
+}
+=== main.json ===
+{
+  "title": "Who pays next",
+  "bar": [
+    { "name": "openHistory", "icon": "History", "label": "History", "opens": "history" },
+    { "name": "openFriends", "icon": "Group", "label": "Friends", "opens": "friends" }
+  ],
+  "parts": [
+    { "type": "card", "name": "setupCard", "showWhen": "count(friends) < 2", "parts": [
+      { "type": "text", "name": "setupText", "text": "Add the names of everyone who eats together", "align": "center" },
+      { "type": "button", "name": "setup", "text": "Add friends", "icon": "GroupAdd", "look": "filled", "opens": "friends" }
+    ] },
+    { "type": "card", "name": "nextCard", "look": "filled", "showWhen": "count(friends) >= 2", "parts": [
+      { "type": "text", "name": "nextLabel", "text": "Next to pay", "look": "quiet", "align": "center" },
+      { "type": "text", "name": "nextName", "text": "{next}", "look": "huge", "align": "center" }
+    ] },
+    { "type": "card", "name": "addCard", "showWhen": "count(friends) >= 2", "parts": [
+      { "type": "heading", "name": "addHeading", "text": "Add a payment", "size": "small" },
+      { "type": "choice", "name": "payerChoice", "label": "Who paid", "data": "payer", "from": "friends", "look": "buttons" },
+      { "type": "numberField", "name": "amountField", "label": "Amount", "data": "amount", "min": "0", "step": 1 },
+      { "type": "button", "name": "addPayment", "text": "Add payment", "icon": "Add", "look": "filled", "wide": true }
+    ] },
+    { "type": "card", "name": "totalsCard", "showWhen": "count(friends) >= 2", "parts": [
+      { "type": "heading", "name": "totalsHeading", "text": "Paid so far", "size": "small" },
+      { "type": "list", "name": "totalsList", "items": "totals", "look": "lines", "parts": [
+        { "type": "row", "name": "totalRow", "align": "between", "parts": [
+          { "type": "text", "name": "totalName", "text": "{name}" },
+          { "type": "text", "name": "totalPaid", "text": "{num(paid)}", "look": "strong" }
+        ] }
+      ] }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('addPayment', () => addPayment());
+when.pressed('amountField', () => addPayment());
+
+function addPayment() {
+  if (!data.payer) {
+    toast('Choose who paid');
+    return;
+  }
+  if (!(data.amount > 0)) {
+    toast('Enter the amount first');
+    return;
+  }
+  const before = data.payments;
+  const who = data.payer;
+  data.payments = [...before, { who, amount: round(data.amount, 2), day: today() }];
+  reset('amount');
+  update();
+  toast('Payment by {who} added', { who, undo: () => { data.payments = before; update(); } });
+}
+=== history.json ===
+{
+  "title": "History",
+  "parts": [
+    { "type": "text", "name": "historyHint", "text": "Tap a payment to correct it", "look": "quiet", "showWhen": "count(payments) > 0" },
+    { "type": "list", "name": "entries", "items": "payments", "sortBy": "day", "down": true, "look": "cards", "empty": "Add your first payment and it shows up here", "parts": [
+      { "type": "row", "name": "entryRow", "align": "between", "parts": [
+        { "type": "column", "name": "entryInfo", "gap": "none", "parts": [
+          { "type": "text", "name": "entryWho", "text": "{who}", "look": "strong" },
+          { "type": "text", "name": "entryDay", "text": "{dayText(day)}", "look": "small" }
+        ] },
+        { "type": "text", "name": "entryAmount", "text": "{num(amount)}" }
+      ] }
+    ] }
+  ]
+}
+=== history.js ===
+when.pressed('entries', (item) => go('entry', item));
+=== entry.json ===
+{
+  "title": "Correct payment",
+  "parts": [
+    { "type": "choice", "name": "editWhoChoice", "label": "Who paid", "data": "editWho", "from": "friends", "look": "menu" },
+    { "type": "numberField", "name": "editAmountField", "label": "Amount", "data": "editAmount", "min": "0", "step": 1 },
+    { "type": "date", "name": "editDayField", "label": "Day", "data": "editDay" },
+    { "type": "button", "name": "saveEntry", "text": "Save", "look": "filled", "wide": true },
+    { "type": "button", "name": "deleteEntry", "text": "Delete payment", "icon": "Delete", "look": "text", "danger": true }
+  ]
+}
+=== entry.js ===
+when.opens('entry', (payment) => {
+  data.editId = String(payment.id);
+  data.editWho = payment.who;
+  data.editAmount = payment.amount;
+  data.editDay = payment.day;
+});
+
+when.pressed('saveEntry', () => {
+  if (!(data.editAmount > 0)) {
+    toast('Enter the amount first');
+    return;
+  }
+  data.payments = data.payments.map((one) => String(one.id) === data.editId
+    ? { ...one, who: data.editWho, amount: round(data.editAmount, 2), day: data.editDay || one.day }
+    : one);
+  update();
+  back();
+});
+
+when.pressed('deleteEntry', () => {
+  const before = data.payments;
+  data.payments = before.filter((one) => String(one.id) !== data.editId);
+  update();
+  back();
+  toast('Payment deleted', { undo: () => { data.payments = before; update(); } });
+});
+=== friends.json ===
+{
+  "title": "Friends",
+  "parts": [
+    { "type": "row", "name": "addingRow", "parts": [
+      { "type": "textField", "name": "nameField", "data": "draftName", "hint": "Name of a friend", "grow": true },
+      { "type": "iconButton", "name": "addFriend", "icon": "PersonAdd", "label": "Add", "look": "filled" }
+    ] },
+    { "type": "list", "name": "friendList", "items": "friends", "empty": "Write the first name above, yours too", "parts": [
+      { "type": "row", "name": "friendRow", "parts": [
+        { "type": "text", "name": "friendName", "text": "{item}", "grow": true },
+        { "type": "iconButton", "name": "renameFriend", "icon": "Edit", "label": "Rename" },
+        { "type": "iconButton", "name": "removeFriend", "icon": "Delete", "label": "Remove" }
+      ] }
+    ] }
+  ]
+}
+=== friends.js ===
+when.pressed('addFriend', () => addFriend());
+when.pressed('nameField', () => addFriend());
+
+function addFriend() {
+  const name = trim(data.draftName);
+  if (empty(name)) {
+    part('nameField').focus();
+    return;
+  }
+  if (isTaken(name)) return;
+  data.friends = [...data.friends, name];
+  reset('draftName');
+  update();
+}
+
+function isTaken(name) {
+  const taken = data.friends.includes(name);
+  if (taken) toast('That name is already there');
+  return taken;
+}
+
+when.pressed('renameFriend', async (item) => {
+  const answer = await ask('New name', { value: item });
+  const name = trim(answer || '');
+  if (empty(name) || name === item || isTaken(name)) return;
+  data.friends = data.friends.map((one) => (one === item ? name : one));
+  data.payments = data.payments.map((one) => (one.who === item ? { ...one, who: name } : one));
+  update();
+});
+
+when.pressed('removeFriend', (item) => {
+  const before = data.friends;
+  data.friends = before.filter((one) => one !== item);
+  update();
+  toast('{name} was removed', { name: item, undo: () => { data.friends = before; update(); } });
+});
+=== shared.js ===
+when.opens(() => update());
+
+function update() {
+  const totals = data.friends.map((name) => {
+    const theirs = where(data.payments, 'who', name);
+    const days = theirs.map((one) => one.day).sort();
+    return { name, paid: round(sum(theirs, 'amount'), 2), last: days.length ? last(days) : '' };
+  });
+  totals.sort((a, b) => a.paid - b.paid || a.last.localeCompare(b.last));
+  data.totals = totals;
+  data.next = totals.length ? totals[0].name : '';
+  data.payer = data.next;
+}
+=== words.json ===
+{
+  "ja": {
+    "Who pays next": "次は誰が払う？",
+    "See who has paid the least and should pay next time": "支払いがいちばん少ない、次に払う人がわかります",
+    "History": "履歴",
+    "Friends": "メンバー",
+    "Add the names of everyone who eats together": "一緒に食事する全員の名前を追加しましょう",
+    "Add friends": "メンバーを追加",
+    "Next to pay": "次に払う人",
+    "Add a payment": "支払いを記録",
+    "Who paid": "払った人",
+    "Amount": "金額",
+    "Add payment": "支払いを追加",
+    "Paid so far": "これまでの支払額",
+    "Choose who paid": "払った人を選んでください",
+    "Enter the amount first": "先に金額を入力してください",
+    "Payment by {who} added": "{who}さんの支払いを追加しました",
+    "Tap a payment to correct it": "支払いをタップすると修正できます",
+    "Add your first payment and it shows up here": "最初の支払いを追加すると、ここに表示されます",
+    "Correct payment": "支払いを修正",
+    "Day": "日付",
+    "Save": "保存",
+    "Delete payment": "支払いを削除",
+    "Payment deleted": "支払いを削除しました",
+    "Name of a friend": "メンバーの名前",
+    "Add": "追加",
+    "Write the first name above, yours too": "上に名前を入力しましょう。自分の名前も忘れずに",
+    "Rename": "名前を変更",
+    "Remove": "外す",
+    "That name is already there": "その名前はすでにあります",
+    "New name": "新しい名前",
+    "{name} was removed": "{name}さんを外しました"
+  }
+}
+=== end ===
+```

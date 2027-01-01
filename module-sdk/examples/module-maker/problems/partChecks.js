@@ -15,8 +15,9 @@ const MODES = { text: 'text', options: 'text', label: 'text', picture: 'text', s
 function dataAt(project, path, fields, inList) {
   const [first, second, ...more] = String(path).split('.').map((p) => p.trim());
   if (more.length || first === 'given' || first === 'note') return undefined;
-  if (first === 'item' && inList) return !second || !fields ? undefined : fields[second] || null;
-  const own = fields?.[first] || project.data[first];
+  const of = (all, name) => (all && Object.hasOwn(all, name) ? all[name] : null); // ("constructor" is a word, too)
+  if (first === 'item' && inList) return !second || !fields ? undefined : of(fields, second);
+  const own = of(fields, first) || of(project.data, first);
   return second ? (own ? undefined : null) : own || null;
 }
 
