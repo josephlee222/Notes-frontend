@@ -1,0 +1,285 @@
+// Runs a made module: start(project, 'page') says hello to the app, reads the data, draws the first screen and keeps it right.
+import BACK from 'notes-kit/icons/ArrowBack';
+import { bar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
+import { atMost, button, el, enter, makeNotice, oncePerFrame, retrying, start as begin, t as own, trouble } from 'notes-kit';
+import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, takeBlock } from './data.js';
+import { now } from './now.js';
+import { outline } from './parts/tools.js';
+import { makeScreen } from './screen.js';
+import { t } from './texts.js';
+import { fail, handlers, names, onWhen, run, when } from './when.js';
+import { WORDS } from './words.js';
+
+let project = { data: {}, screens: {}, places: {} };
+let place = '';
+let slot = '';
+let granted = [];
+let root = null;
+let draw = () => {};
+const stack = []; // the screens that are open, the one that shows last: { name, given, screen, scroll }
+const set = new Map(); // part -> what the code said about it: { hidden, disabled, props }
+const made = new Map(); // part -> its instances on the page (several in a list)
+
+// ---- Parts, from the code ----
+
+const allParts = (parts = []) => parts.flatMap((part) => [part, ...allParts(part.parts)]);
+const known = () => Object.values(project.screens).flatMap((screen) => [...allParts(screen.parts), ...(screen.bar || [])].map((part) => part.name));
+const say = (name, what) => {
+  set.set(name, { ...set.get(name), ...what });
+  draw();
+};
+/**
+ * A part of the screen, by its name: part('add').hide(). What can be set here stays until it is set again:
+ *   show(), hide(), enable(), disable()
+ *   set({ text: 'Hello' })    any of its properties, as they are called in the guide
+ *   value     what is filled in, also to change it; focus() puts the cursor there
+ *   node      its element on the page, to draw in yourself (null until it is there)
+ */
+export function part(name) {
+  if (root && !known().includes(name)) throw new Error(`There is no part called "${name}"`);
+  const view = () => [...(made.get(name) || [])][0]?.view;
+  return {
+    name,
+    show: () => say(name, { hidden: false }),
+    hide: () => say(name, { hidden: true }),
+    enable: () => say(name, { disabled: false }),
+    disable: () => say(name, { disabled: true }),
+    set: (props) => say(name, { props: { ...set.get(name)?.props, ...props } }),
+    get node() {
+      return view()?.el || null;
+    },
+    get value() {
+      return view()?.value;
+    },
+    set value(value) {
+      const it = view();
+      if (it && 'value' in it) it.value = value;
+      draw();
+    },
+    focus: () => requestAnimationFrame(() => view()?.focus?.()),
+  };
+}
+
+const world = {
+  data,
+  canChange,
+  file: (path) => project.files?.[path] || path,
+  changed: (name) => set.get(name),
+  listens: (name) => handlers('pressed', name).length > 0,
+  press: (one, event, scope) => run(handlers('pressed', one.name), scope?.item, scope?.index, event),
+  edited: (one, value, scope) => void run(handlers('edited', one.name), value, scope?.item, scope?.index),
+  open: (screen, given) => go(screen, given),
+  notes: (query) => findNotes(query),
+  made: (name, instance) => (made.get(name) || made.set(name, new Set()).get(name)).add(instance),
+  gone: (name, instance) => made.get(name)?.delete(instance),
+};
+
+// ---- Screens ----
+
+/** Open another screen: go('book', book). What it brings along is `given` there, in the sums of its parts too. */
+export function go(name, given) {
+  if (!Object.hasOwn(project.screens, name)) throw new Error(`There is no screen called "${name}"`);
+  const top = stack.at(-1);
+  if (top) top.scroll = document.scrollingElement.scrollTop;
+  stack.push({ name, given });
+  show(1);
+  run([...handlers('opens', name)], given);
+}
+/** Go back to the screen before this one. On the first one it does nothing, or closes a side panel or a dialog. */
+export function back() {
+  if (stack.length < 2) return void (slot === 'page' || slot === 'codeblock' || ui.close());
+  stack.pop().screen?.remove();
+  show(-1);
+}
+/** The name of the screen that shows. */
+export const screen = () => stack.at(-1)?.name || '';
+
+function show(way) {
+  const top = stack.at(-1);
+  now.given = top.given;
+  now.screen = top.name;
+  top.screen ||= makeScreen(project.screens[top.name].parts, world);
+  root.replaceChildren(top.screen.el);
+  update();
+  if (way) {
+    enter(top.screen.el, { way });
+    document.scrollingElement.scrollTop = way < 0 ? top.scroll || 0 : 0;
+  }
+}
+/** Everything as it should be now. Blocks and sums that go wrong leave the rest of the screen alone. */
+function update() {
+  const top = stack.at(-1);
+  if (!top) return;
+  try {
+    top.screen.update();
+  } catch (error) {
+    console.error(error);
+  }
+  head(top);
+}
+
+let notice = null;
+let line = null;
+function head({ name }) {
+  const { title, bar: buttons = [], search, searchHint, wide } = project.screens[name];
+  document.body.dataset.wide = String(!!wide);
+  const error = problems.storage || problems.block;
+  notice.show(error ? trouble(error) : '');
+  const shown = buttons.filter((b) => !set.get(b.name)?.hidden);
+  const press = (b) => {
+    const done = run(handlers('pressed', b.name));
+    if (b.opens) Promise.resolve(done).then(() => go(b.opens));
+  };
+  const words = title ? t(title) : '';
+  if (slot === 'page' && bar.here) {
+    bar.set({
+      title: words || undefined,
+      depth: stack.length - 1,
+      back,
+      search: search ? { value: String(data[search] ?? ''), placeholder: searchHint ? t(searchHint) : own('Search'), onInput: (text) => (data[search] = text) } : undefined,
+      actions: shown.slice(0, 6).map((b) => ({ id: b.name, icon: outline(b.icon), label: t(set.get(b.name)?.props?.label ?? b.label), disabled: !!set.get(b.name)?.disabled, onPress: () => press(b) })),
+    });
+    return;
+  }
+  // (Elsewhere there is no bar: a line over the screen, when there is something to put in it.)
+  const key = JSON.stringify([stack.length, words, shown.map((b) => [b.name, t(b.label), set.get(b.name)?.disabled])]);
+  line.hidden = stack.length < 2 && !shown.length && !(words && slot === 'page');
+  if (line.dataset.key === key) return;
+  line.dataset.key = key;
+  line.replaceChildren(
+    ...[
+      stack.length > 1 && button(own('Back'), { icon: BACK, round: true, onclick: back }),
+      el('h1', null, words),
+      ...shown.map((b) => button(t(b.label), { icon: outline(b.icon), round: true, disabled: !!set.get(b.name)?.disabled, onclick: () => press(b) })),
+    ].filter(Boolean),
+  );
+}
+
+// ---- Notes ----
+
+const found = new Map(); // what was asked for -> { notes, ready, error, load }
+const may = (permission) => granted.includes(permission);
+function findNotes({ label, query, nested, limit }) {
+  const key = JSON.stringify([label, query, nested, limit]);
+  let it = found.get(key);
+  if (!it) {
+    // (A search as it is typed: the ones before it aren't asked for again.)
+    if (found.size > 20) for (const [old] of found) if (found.size > 10) found.delete(old);
+    it = { notes: [...found.values()].at(-1)?.notes || [], ready: false, error: '' };
+    it.load = retrying(async () => {
+      ({ notes: it.notes } = await notes.list({ ...(label && { label, nested }), ...(query && { query }), limit }));
+      it.ready = true;
+    }, { onChange: () => ((it.error = it.load.error ? trouble(it.load.error) : ''), draw()) });
+    found.set(key, it);
+    it.load();
+  }
+  return it;
+}
+const refind = atMost(() => found.forEach((it, key) => (visible(key) ? it.load() : found.delete(key))), 3_000);
+const visible = (key) => [...found.keys()].at(-1) === key || found.size < 6;
+
+let noteStamp = '';
+async function readNote() {
+  const at = context().note;
+  const stamp = at ? `${at.id} ${at.updated_at}` : '';
+  if (stamp === noteStamp) return;
+  noteStamp = stamp;
+  if (!at) return void (now.note = undefined);
+  const note = may('notes.read') ? await notes.get(at.id).catch((e) => (fail(e), null)) : at;
+  if (noteStamp !== stamp) return; // (another one by now)
+  now.note = note || at;
+  draw();
+  run(handlers('noteChange'), now.note);
+}
+/** The note beside the side panel, or whose menu it was, with its text: note().title. Nothing elsewhere. */
+export const note = () => now.note;
+/** What go() brought along to this screen. */
+export const given = () => now.given;
+
+// ---- Changes ----
+
+const before = new Map(); // what data was, for when.changes
+let rounds = 0;
+function told(changed) {
+  draw();
+  const after = new Set(changed);
+  for (const name of names('changes')) {
+    if (!after.has(name)) continue;
+    const was = before.get(name);
+    const is = plain(data[name]);
+    if (JSON.stringify(was) === JSON.stringify(is)) continue;
+    before.set(name, is);
+    // (One that changes what it listens to would go on for ever.)
+    if (++rounds > 200) return void fail(new Error(`when.changes('${name}') changes "${name}" itself, round and round`));
+    run(handlers('changes', name), data[name], was);
+  }
+  if (rounds) setTimeout(() => (rounds = 0));
+  return undefined;
+}
+
+/**
+ * Begin: start(project, 'page'). project is what project.js holds; place is one of its places: 'page', 'panel', 'block' or 'action'.
+ */
+export async function start(what, where) {
+  project = { data: {}, words: {}, screens: {}, places: {}, ...what };
+  place = where;
+  beginData(project.data);
+  // (A language that the module has words for also gets the ones of the parts themselves.)
+  const texts = Object.fromEntries(Object.entries({ ...project.words, [project.language || 'en']: project.words[project.language || 'en'] || {} }).map(([id, words]) => [id, { ...WORDS[id], ...words }]));
+  root = el('main');
+  line = el('div', { class: 'line', hidden: true });
+  notice = makeNotice();
+  return begin({ title: project.title, texts, run: open });
+}
+
+async function open(hello) {
+  ({ granted } = hello);
+  slot = hello.slot?.type || 'page';
+  document.body.dataset.slot = slot;
+  document.body.append(line, notice.el, root);
+  draw = oncePerFrame(update);
+  onData(told);
+  if (handlers('newDay').length) onDay((day, last) => run(handlers('newDay'), day, last));
+  const isBlock = slot === 'codeblock';
+  onContext(({ code }) => {
+    if (isBlock) takeBlock(code);
+    else readNote().catch(fail);
+    draw();
+  });
+  // What is kept is mostly here before anyone could see that something is missing; else the screen waits for it, and doesn't jump.
+  const loading = load({ isBlock, told: draw });
+  const slow = await Promise.race([loading.then(() => false), new Promise((done) => setTimeout(done, 300, true))]);
+  if (slow) {
+    root.replaceChildren(el('div', { class: 'spinner loading', role: 'progressbar', 'aria-label': own('Loading') }));
+    await loading;
+  }
+  for (const name of names('changes')) before.set(name, plain(data[name]));
+  const [first] = project.places[place] || Object.keys(project.screens);
+  stack.push({ name: first });
+  show(0);
+  ticks();
+  onWhen((kind) => kind === 'every' && ticks());
+  if (may('events')) notes.onChange((changes) => (refind(), run(handlers('notesChange'), changes)));
+  const done = Promise.all([run(handlers('opens', '')), run(handlers('opens', first))]);
+  if (slot !== 'note_action') return;
+  // A menu action with nothing on its screen does its work and is gone; one with something opens in a dialog.
+  if (project.screens[first]?.parts?.length) fitHeight();
+  else {
+    await readNote().catch(fail);
+    await done;
+    setTimeout(() => stack.length === 1 && !document.querySelector('dialog[open]') && ui.close(), 50);
+  }
+}
+
+const ticking = new Set();
+function ticks() {
+  for (const fn of handlers('every')) {
+    if (ticking.has(fn)) continue;
+    ticking.add(fn);
+    const timer = setInterval(() => {
+      if (!handlers('every').includes(fn)) return void (clearInterval(timer), ticking.delete(fn));
+      if (document.visibilityState === 'visible') run([fn]);
+    }, fn.seconds * 1000);
+  }
+}
+export { when };

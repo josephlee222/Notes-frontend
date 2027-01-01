@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the package > can be read 1`] = `
+"// The screens and the data of Water tracker. The parts are described in the guide of the module maker.
+import words from './words.js';
+
+export default {
+  title: 'Water tracker',
+  language: 'en',
+  data: { glasses: { keep: 'person', start: 0, kind: 'number' }, goal: { keep: 'person', start: 8, kind: 'number' } },
+  places: { page: ['main'] },
+  screens: {
+    main: {
+      title: '',
+      parts: [
+        {
+          type: 'card',
+          name: 'card',
+          props: { look: 'outlined', gap: 'medium' },
+          parts: [
+            {
+              type: 'text',
+              name: 'text',
+              props: { text: '{glasses} of {goal} glasses', look: 'normal', align: 'start' },
+            },
+            { type: 'progress', name: 'progress', props: { most: 'goal', look: 'bar', value: 'glasses' } },
+            {
+              type: 'button',
+              name: 'button',
+              props: { text: 'Add a glass', look: 'filled', showWhen: 'glasses < goal' },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  words,
+};
+"
+`;

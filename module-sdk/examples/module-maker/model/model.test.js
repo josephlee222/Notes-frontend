@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { check } from '../../../rules.mjs';
+import { PARTS } from '../made/parts/index.js';
+import { CATALOGUE, propsOf } from './catalogue.js';
+import { manifestOf, packageFiles, textFiles } from './generate.js';
+import { print } from './print.js';
+import { addData, addPlace, addScreen, copyPart, copyScreen, findPart, movePart, newPart, newProject, partNames, putPart, renameData, renamePart, renameScreen, setLogic, setProps, stepPart, tidy } from './project.js';
+import { permissionsOf } from './uses.js';
+import { progressOf, sameHoles, textsInCode, textsOf } from './words.js';
+
+/** A small module with a bit of everything. */
+function water() {
+  let p = newProject({ name: 'Water tracker', summary: 'Count glasses' });
+  ({ project: p } = addData(p, 'glasses', { kind: 'number' }));
+  ({ project: p } = addData(p, 'goal', { kind: 'number', start: 8 }));
+  p = putPart(p, newPart(p, 'card'), { screen: 'main' });
+  p = putPart(p, newPart(p, 'text', { text: '{glasses} of {goal} glasses' }), { screen: 'main', inside: 'card' });
+  p = putPart(p, newPart(p, 'progress', { value: 'glasses', most: 'goal' }), { screen: 'main', inside: 'card' });
+  p = putPart(p, newPart(p, 'button', { text: 'Add a glass', showWhen: 'glasses < goal' }), { screen: 'main', inside: 'card' });
+  p = setLogic(p, 'main', { use: 'code', text: "import { data, toast, when } from './kit.js';\n\nwhen.pressed('button', () => {\n  data.glasses += 1;\n  if (data.glasses === data.goal) toast('Goal reached!');\n});\n" });
+  return { ...p, words: { ja: { 'Add a glass': '1杯追加', '{glasses} of {goal} glasses': '{goal}杯中{glasses}杯' } } };
+}
+
+describe('the catalogue', () => {
+  it('has the parts that modules have', () => {
+    expect(CATALOGUE.map((k) => k.type).sort()).toEqual(Object.keys(PARTS).filter((t) => t !== 'unknown').sort());
+  });
+  it('has no property twice', () => {
+    for (const { type } of CATALOGUE) expect(new Set(propsOf(type).map((p) => p.key)).size).toBe(propsOf(type).length);
+  });
+});
+
+describe('a project', () => {
+  it('comes through tidy as it was', () => {
+    expect(tidy(JSON.parse(JSON.stringify(water())))).toEqual(water());
+  });
+  it('is put right when it is not', () => {
+    const p = tidy({ format: 1, screens: { main: { parts: [{ type: 'text', name: 'a' }, { type: 'text', name: 'a' }, { type: 'nope' }, null] }, lost: {} }, places: { page: { screens: ['main', 'gone'] } } });
+    expect(partNames(p)).toEqual(['a', 'a2']);
+    expect(Object.keys(p.screens)).toEqual(['main']);
+    expect(Object.keys(tidy({}).places)).toEqual(['page']);
+    expect(() => tidy({ format: 99 })).toThrow('newer');
+  });
+  it('moves parts about', () => {
+    let p = water();
+    p = movePart(p, 'button', { screen: 'main', inside: 'card', at: 0 });
+    expect(findPart(p, 'card').part.parts.map((x) => x.name)).toEqual(['button', 'text', 'progress']);
+    p = movePart(p, 'button', { screen: 'main', inside: 'card', at: 2 });
+    expect(findPart(p, 'card').part.parts.map((x) => x.name)).toEqual(['text', 'button', 'progress']);
+    p = stepPart(stepPart(p, 'button', 1), 'button', 1);
+    expect(p.screens.main.parts.map((x) => x.name)).toEqual(['card', 'button']);
+    expect(movePart(p, 'card', { screen: 'main', inside: 'card' })).toBe(p);
+  });
+  it('makes copies with names of their own', () => {
+    const { project, name } = copyPart(water(), 'card');
+    expect(name).toBe('card2');
+    expect(partNames(project)).toEqual(['card', 'text', 'progress', 'button', 'card2', 'text2', 'progress2', 'button2']);
+    const again = copyScreen(water(), 'main');
+    expect(again.project.logic[again.name].text).toContain("when.pressed('button2'");
+  });
+  it('renames everywhere', () => {
+    let p = renameData(water(), 'glasses', 'cups');
+    expect(findPart(p, 'text').part.props.text).toBe('{cups} of {goal} glasses');
+    expect(p.words.ja['{cups} of {goal} glasses']).toBe('{goal}杯中{cups}杯');
+    expect(findPart(p, 'button').part.props.showWhen).toBe('cups < goal');
+    expect(p.logic.main.text).toContain('data.cups += 1');
+    p = renamePart(p, 'button', 'add');
+    expect(p.logic.main.text).toContain("when.pressed('add'");
+    p = addScreen(p, 'page', 'More about it').project;
+    p = setProps(p, 'add', { opens: 'moreAboutIt' });
+    p = renameScreen(p, 'moreAboutIt', 'about');
+    expect(findPart(p, 'add').part.props.opens).toBe('about');
+    expect(p.places.page.screens).toEqual(['main', 'about']);
+  });
+});
+
+describe('the package', () => {
+  const made = (p) => packageFiles(p, { kit: 'export {};', styles: '' });
+  it('is one that installs', () => {
+    let p = water();
+    for (const id of ['block', 'panel', 'action']) p = addPlace(p, id);
+    p = { ...p, icon: { name: 'Add', d: 'M19 13z' } };
+    expect(check(made(p))).toMatchObject({ errors: [], warnings: [] });
+  });
+  it('asks for what is used and no more', () => {
+    expect(permissionsOf(water())).toEqual(['storage']);
+    const p = water();
+    expect(permissionsOf(setLogic(p, 'main', { text: "// notes.create\nlabels.list(); say('notes.update')" }))).toEqual(['labels.read', 'storage']);
+    expect(permissionsOf(putPart(p, newPart(p, 'notes'), { screen: 'main' }))).toEqual(['notes.read', 'storage', 'events']);
+  });
+  it('has its names in other languages', () => {
+    const p = { ...water(), words: { ja: { 'Water tracker': '水分' } } };
+    expect(manifestOf(p).name_localized).toEqual({ ja: '水分' });
+  });
+  it('can be read', () => {
+    expect(textFiles(water()).get('project.js')).toMatchSnapshot();
+    expect(print({ 'a-b': ["it's", true], c: undefined, d: null })).toBe("{ 'a-b': ['it\\'s', true], d: null }");
+  });
+});
+
+describe('the words', () => {
+  it('are found in the layout and in the code', () => {
+    expect(textsOf(water()).map((t) => t.text)).toEqual(['Water tracker', 'Count glasses', '{glasses} of {goal} glasses', 'Add a glass', 'Goal reached!']);
+    expect(textsInCode("confirm('Sure?', { ok: 'Yes, go' }); tn(n, '{n} cup', '{n} cups'); choose('Size', ['S', \"L\"]); // t('no')\n// t('no')")).toEqual(['Sure?', 'Size', '{n} cups', 'S', 'L', 'Yes, go'].sort((a, b) => 0));
+  });
+  it('know how far they are', () => {
+    expect(progressOf(water(), 'ja')).toMatchObject({ done: 2, total: 5, wrong: [] });
+    expect(sameHoles('{a} of {b + 1}', '{b+1} {a}')).toBe(true);
+    expect(sameHoles('{a}', 'a')).toBe(false);
+  });
+});

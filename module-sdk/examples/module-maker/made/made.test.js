@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { compile, fillIn, holes, namesIn, renameIn, renameInText, work } from './expr.js';
+import * as functions from './functions.js';
+import { mergeData, readBlock, writeBlock } from './data.js';
+import * as kit from './kit.js';
+
+const values = { glasses: 5, goal: 8, done: false, name: 'Ken', none: null, week: [3, 4, 5], books: [{ title: 'B', pages: 10, done: true }, { title: 'A', pages: 5, done: false }], item: { title: 'Kitchen', tags: ['a', 'b'] }, 杯: 2 };
+const get = (name) => values[name];
+const is = (source) => work(source, get);
+
+describe('a sum', () => {
+  it('knows numbers and their order', () => {
+    expect([is('1 + 2 * 3'), is('(1 + 2) * 3'), is('-goal + 10'), is('7 % 4'), is('1 / 0'), is('0.5 + .5')]).toEqual([7, 9, 2, 3, 0, undefined]);
+    expect(is('glasses / goal')).toBe(0.625);
+    expect(is('杯 * 2')).toBe(4);
+  });
+  it('compares', () => {
+    expect([is('glasses < goal'), is('glasses >= goal'), is('glasses = 5'), is("name == 'Ken'"), is("name != 'Ken'"), is('none = ""'), is("'10' > 9"), is("item.tags contains 'b'")]).toEqual([true, false, true, true, false, true, true, true]);
+    expect([is('not done and glasses > 1'), is('done or not week'), is('!done && true'), is("done ? 'yes' : 'no'")]).toEqual([true, false, true, 'no']);
+  });
+  it('reaches into things, and not out of them', () => {
+    expect([is('item.title'), is('week[1]'), is('week.length'), is('item.nothing.more'), is('books[0].pages')]).toEqual(['Kitchen', 4, 3, undefined, 10]);
+    expect([is('item.constructor'), is('name.constructor'), is('week.map'), is('item.__proto__')]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(compile('constructor()').error).toContain('There is no');
+  });
+  it('has the functions', () => {
+    expect([is('round(2.345, 2)'), is('round(1.005, 2)'), is('sum(books, "pages")'), is('count(where(books, "done", true))'), is('first(sorted(books, "title")).title'), is('if(done, 1, 2)'), is('max(week)'), is('plural(1, "cup", "cups")')]).toEqual([2.35, 1.01, 15, 1, 'A', 2, 5, 'cup']);
+  });
+  it('says what is wrong with it', () => {
+    for (const wrong of ['', '1 +', '(1', 'a b', 'foo(1)', '1 @ 2', 'a.', ')']) expect(compile(wrong).error, wrong).not.toBe('');
+  });
+  it('fills in texts', () => {
+    expect(fillIn('{glasses} of {goal * 2}, {{x}}, {a b}', get)).toBe('5 of 16, {x}, {a b}');
+    expect(holes('a {b} {{c}} {d + 1}')).toEqual(['b', 'd + 1']);
+  });
+  it('can be searched for names, and a name in it changed', () => {
+    expect(namesIn('item.price * count(week) + goal and not done')).toEqual(['item', 'week', 'goal', 'done']);
+    expect(renameIn('goal + item.goal + goal(1) + "goal" + goals', 'goal', 'aim')).toBe('aim + item.goal + goal(1) + "goal" + goals');
+    expect(renameInText('goal {goal} {x + goal}', 'goal', 'aim')).toBe('goal {aim} {x + aim}');
+  });
+});
+
+describe('the small helpers', () => {
+  it('take what is missing for nothing', () => {
+    expect([functions.sum(null), functions.count(undefined), functions.round('x'), functions.average([]), functions.first([]), functions.addDays('', 1), functions.daysBetween('x', '2026-01-01'), functions.contains(null, 'a')]).toEqual([0, 0, 0, 0, undefined, '', 0, false]);
+    expect(functions.FUNCTIONS.dateText('nonsense')).toBe('nonsense');
+  });
+  it('count words in every language', () => {
+    expect(functions.words('Two words')).toBe(2);
+    expect(functions.words('今日はいい天気です')).toBeGreaterThan(2);
+  });
+  it('are in the kit as they are here', () => {
+    for (const [name, fn] of Object.entries(functions)) expect(kit[name], name).toBe(fn);
+  });
+});
+
+describe('data of two devices', () => {
+  it('goes together, thing by thing', () => {
+    const before = { n: 1, week: [1, 2], books: [{ id: 'a', t: 'A' }, { id: 'b', t: 'B' }] };
+    const mine = { n: 1, week: [1, 2, 3], books: [{ id: 'a', t: 'A!' }, { id: 'b', t: 'B' }, { id: 'c', t: 'C' }] };
+    const theirs = { n: 2, week: [1, 2], books: [{ id: 'a', t: 'A', done: true }, { id: 'd', t: 'D' }] };
+    expect(mergeData(mine, theirs, before)).toEqual({ n: 2, week: [1, 2, 3], books: [{ id: 'a', t: 'A!', done: true }, { id: 'c', t: 'C' }, { id: 'd', t: 'D' }] });
+  });
+});
+
+describe('data in a block', () => {
+  const fields = { goal: { kind: 'number' }, title: { kind: 'text' }, done: { kind: 'yesno' }, week: { kind: 'list' } };
+  it('is a line for each', () => {
+    const text = writeBlock('# mine\ngoal: 3\n', { goal: 8, title: ' two\nlines', done: true, week: [1, 2] }, fields);
+    expect(text).toBe('# mine\ngoal: 8\ntitle: " two\\nlines"\ndone: yes\nweek: [1,2]');
+    expect(readBlock(text, fields)).toEqual({ goal: 8, title: ' two\nlines', done: true, week: [1, 2] });
+  });
+  it('is read as people write it', () => {
+    expect(readBlock('goal: lots\ndone: no\nweek: a, b\nother: 1', fields)).toEqual({ goal: 0, done: false, week: ['a', 'b'] });
+  });
+});
