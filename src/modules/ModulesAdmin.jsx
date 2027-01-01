@@ -10,6 +10,7 @@ import { useLoad } from '../useReset';
 import { DUR, EASE, transition } from '../motion';
 import { moduleIcon, nameOf } from './features';
 import { changeQueue } from './changeQueue';
+import { translated } from './custom/info';
 import CustomModulesAdmin from './CustomModulesAdmin';
 import PolicyPicker from './PolicyPicker';
 import { moduleManifest } from './state';
@@ -37,7 +38,7 @@ export default function ModulesAdmin() {
   const change = useCallback((what, request) => send(view, what, request), [view]);
   const loaded = useLoad(online, () => change(null, () => Api.adminModules()), []);
   const list = all?.filter((m) => !m.custom);
-  const custom = all?.filter((m) => m.custom);
+  const custom = all?.filter((m) => m.custom).map(translated);
 
   const left = useRef(0);
   const setPolicy = async (m, policy) => {

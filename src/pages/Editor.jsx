@@ -76,7 +76,7 @@ import { lockNote, unlockNote } from '../lockedNotes';
 import { isLocked } from '../lockedText';
 import { useAuth } from '../AuthContext';
 import { moduleOn } from '../modules/state';
-import { CustomIcon, noteMenuItems } from '../modules/custom/info';
+import { CustomIcon, madeBy, noteMenuItems } from '../modules/custom/info';
 import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import SearchIcon from '@mui/icons-material/Search';
@@ -1092,7 +1092,7 @@ export default function Editor() {
     // Blocks custom modules draw, starting with the module's example text.
     ...Object.values(renderers).map(({ info, slot }) => ({
       id: `module:${slot.language}`,
-      label: slot.title || t('{name} block', { name: info.name }),
+      label: slot.title,
       icon: <CustomIcon info={info} fallback={ExtensionOutlined} />,
       run: () => insertBlock(slot.language, slot.template || ''),
     })),
@@ -1287,7 +1287,7 @@ export default function Editor() {
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1, mb: 1.5 }}>
               {note.is_template && <Chip size="small" variant="outlined" icon={<DashboardCustomizeOutlined />} label={t('Template')} />}
               {note.locked && <Chip size="small" icon={<LockOutlined />} label={t('Locked')} variant="outlined" />}
-              {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={t('Added by {name}', { name: note.created_by_app })} />}
+              {note.created_by_app && <Chip size="small" variant="outlined" icon={<SmartToyOutlined />} label={t('Added by {name}', { name: madeBy(note.created_by_app, user) })} />}
               {!isOwner && (
                 <Chip size="small" icon={<PersonAddAltOutlined />} label={`${note.owner_name || t('Shared')}${readOnly ? ` · ${t('view only')}` : ''}`} variant="outlined" onClick={() => setDialog('people')} />
               )}

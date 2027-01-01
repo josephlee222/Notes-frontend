@@ -38,6 +38,8 @@ sentences(t('Note locked.'), t('Only you can open it.'))
   file markers, keys). Text that becomes a note's content (templates, "Voice note" names) is fine.
 - **Dates and numbers** come from `src/format.js` and `num()`, never `toLocaleString([])`, which follows the browser's
   language instead of the app's.
+- **Texts that bring their own translations**, like the name of a custom module: `localized(from, 'name')` takes the best of
+  `from.name_localized`, else `from.name`. For modules it has been done in `translated()` (`src/modules/custom/info.js`).
 - **Server messages** are English. `ApiError` puts them through `serverText()`; list new ones that people can meet in
   `serverTexts.js`.
 - **Enter in text fields**: use `isEnter(e)` (`src/keys.js`). Japanese and Chinese are typed with an input method, where Enter

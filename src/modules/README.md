@@ -87,7 +87,9 @@ modules switchable and add editor features, settings pages and more slots; the m
 - A manifest is read before the app's language is known, so the texts people see (`name`, `summary`, `offText`,
   and a nav item's `label` and `short`) are marked with `msg()`, and the place that shows them translates them:
   `t(manifest.name)`, or `nameOf(id)` and `names(ids)` from `features.js` (see `src/i18n/README.md`). A custom
-  module's own name, summary and titles come from its author and are shown as they are.
+  module's name, summary and titles come from its author, who may bring translations (`name_localized` and so on in
+  `module.json`). Anything that shows one takes it from `translated(m)`, `customModules()` or `customEntry()` in
+  `custom/info.js`, not from `user.modules`, and they are never kept, compared or sent.
 - Each module's own code is reported by `npm run size` (from `dist/module-chunks.json`, written by
   the build) and checked against its budget in `scripts/perf/budget.json` (`modules`).
 
@@ -123,9 +125,10 @@ storage or sign-in.
 `user.modules` lists installed custom modules with a `custom` object (name, version, `base` URL, `entry`, `icon`,
 `permissions`, `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
 
-- `info.js` (start-up code, no MUI): `customNav()` adds a menu and rail item for each module that is on and
-  has a `page` slot (group "more", before Trash); `iconFor()` draws an .svg icon as a mask in the text colour
-  (a .png as it is); permission and slot words.
+- `info.js` (start-up code, no MUI): `translated()` gives a module its texts in the app's language, with `written` as the
+  title that the slot has in `module.json`, for keys and for the module itself. `customNav()` adds a menu and rail
+  item for each module that is on and has a `page` slot (group "more", before Trash); `iconFor()` draws an .svg icon
+  as a mask in the text colour (a .png as it is); permission and slot words.
 - `useModuleFrame.js`: one frame and its connection for any slot. Loading and giving up (a spinner only after
   400 ms, ready at hello, or 1.5 s after loading for pages without the SDK, given up after 15 s), theme and
   context changes, server calls, and a sync after a module changed something.

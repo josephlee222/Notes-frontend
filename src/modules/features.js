@@ -2,6 +2,7 @@
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { CATEGORIES } from './defineModule';
 import { moduleManifest } from './state';
+import { translated } from './custom/info';
 import { listOf, msg, t, tn } from '../i18n';
 
 export const moduleIcon = (id) => {
@@ -49,7 +50,7 @@ export function featureGroups(list) {
 
 /** One line for the Settings row: what is off. */
 export function featuresSummary(list) {
-  const off = (list || []).filter((m) => !m.enabled).map((m) => m.custom?.name || nameOf(m.id));
+  const off = (list || []).filter((m) => !m.enabled).map((m) => translated(m).custom?.name || nameOf(m.id));
   if (!list?.length) return t('Choose which parts of the app you use');
   if (!off.length) return t('Everything is on');
   const [first, second] = off;

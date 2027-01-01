@@ -1,5 +1,5 @@
-// The module's texts in the app's other languages (see words.js). The terms follow src/i18n/GLOSSARY.md; "Flashcards"
-// is the module's name and stays as it is. Texts with {n} have one form, as these languages don't tell one from many.
+// The module's texts in the app's other languages (see words.js). The terms follow src/i18n/GLOSSARY.md, and the module is
+// called what module.json calls it in that language. Texts with {n} have one form, as these languages don't tell one from many.
 export const TEXTS = {
   ja: {
     // Decks
@@ -29,7 +29,7 @@ export const TEXTS = {
     'Open note': 'ノートを開く',
     '{n} cards': '{n}枚',
     'Every line is a card. With three colons it is asked both ways. You can also add a Flashcards block to a note you have: in the editor, choose Insert.':
-      '1行が1枚のカードです。コロンを3つにすると両方向で出題されます。すでにあるノートにも、エディターの「挿入」からFlashcardsブロックを追加できます。',
+      '1行が1枚のカードです。コロンを3つにすると両方向で出題されます。すでにあるノートにも、エディターの「挿入」からフラッシュカードのブロックを追加できます。',
     // A new deck
     Name: '名前',
     'Name, like French words': '名前 (例: 英単語)',
@@ -87,7 +87,7 @@ export const TEXTS = {
     "Your answers aren't saved yet. Trying again…": '答えはまだ保存されていません。再試行しています…',
     'That was a lot at once. Wait a minute.': '操作が多すぎます。1分ほどお待ちください。',
     "There is no room left to keep what you've learnt.": '学習の記録を保存する空きがありません。',
-    'Allow Flashcards to use your notes first.': '先にFlashcardsにノートの使用を許可してください。',
+    'Allow Flashcards to use your notes first.': '先に「フラッシュカード」にノートの使用を許可してください。',
     "Locked notes can't have cards.": 'ロックされたノートではカードを使えません。',
     'You can only view this note.': 'このノートは閲覧のみです。',
     // A card, and what can be done with it
@@ -131,7 +131,7 @@ export const TEXTS = {
     'Add cards': 'カードを追加',
     'Added {n} cards': 'カードを{n}枚追加しました',
     'No cards yet': 'まだカードがありません',
-    'Add them here, or write one on each line of the Flashcards block in the note.': 'ここで追加するか、ノートのFlashcardsブロックに1行に1枚ずつ書いてください。',
+    'Add them here, or write one on each line of the Flashcards block in the note.': 'ここで追加するか、ノートのフラッシュカードのブロックに1行に1枚ずつ書いてください。',
     'Search cards': 'カードを検索',
     'No cards found': 'カードが見つかりません',
     Show: '表示',
@@ -246,7 +246,7 @@ export const TEXTS = {
     'Open note': '打开笔记',
     '{n} cards': '{n} 张卡片',
     'Every line is a card. With three colons it is asked both ways. You can also add a Flashcards block to a note you have: in the editor, choose Insert.':
-      '每行是一张卡片。用三个冒号就会双向提问。也可以给已有的笔记添加 Flashcards 块：在编辑器中选择“插入”。',
+      '每行是一张卡片。用三个冒号就会双向提问。也可以给已有的笔记添加抽认卡块：在编辑器中选择“插入”。',
     Name: '名称',
     'Name, like French words': '名称，例如：英语单词',
     'Cards, one on each line': '卡片，每行一张',
@@ -299,7 +299,7 @@ export const TEXTS = {
     "Your answers aren't saved yet. Trying again…": '答题记录尚未保存，正在重试…',
     'That was a lot at once. Wait a minute.': '操作太频繁，请等一分钟。',
     "There is no room left to keep what you've learnt.": '没有空间保存学习记录了。',
-    'Allow Flashcards to use your notes first.': '请先允许 Flashcards 使用你的笔记。',
+    'Allow Flashcards to use your notes first.': '请先允许“抽认卡”使用你的笔记。',
     "Locked notes can't have cards.": '锁定的笔记不能使用卡片。',
     'You can only view this note.': '你只能查看这条笔记。',
     // A card, and what can be done with it
@@ -343,7 +343,7 @@ export const TEXTS = {
     'Add cards': '添加卡片',
     'Added {n} cards': '已添加 {n} 张卡片',
     'No cards yet': '还没有卡片',
-    'Add them here, or write one on each line of the Flashcards block in the note.': '在这里添加，或在笔记的 Flashcards 块里每行写一张。',
+    'Add them here, or write one on each line of the Flashcards block in the note.': '在这里添加，或在笔记的抽认卡块里每行写一张。',
     'Search cards': '搜索卡片',
     'No cards found': '没有找到卡片',
     Show: '显示',
@@ -458,7 +458,7 @@ export const TEXTS = {
     'Open note': '開啟筆記',
     '{n} cards': '{n} 張字卡',
     'Every line is a card. With three colons it is asked both ways. You can also add a Flashcards block to a note you have: in the editor, choose Insert.':
-      '每行是一張字卡。用三個冒號就會雙向提問。也可以在現有的筆記加入 Flashcards 區塊：在編輯器中選擇「插入」。',
+      '每行是一張字卡。用三個冒號就會雙向提問。也可以在現有的筆記加入字卡區塊：在編輯器中選擇「插入」。',
     Name: '名稱',
     'Name, like French words': '名稱，例如：英文單字',
     'Cards, one on each line': '字卡，每行一張',
@@ -511,7 +511,7 @@ export const TEXTS = {
     "Your answers aren't saved yet. Trying again…": '作答記錄尚未儲存，正在重試…',
     'That was a lot at once. Wait a minute.': '操作太頻繁，請稍等一分鐘。',
     "There is no room left to keep what you've learnt.": '沒有空間儲存學習記錄了。',
-    'Allow Flashcards to use your notes first.': '請先允許 Flashcards 使用你的筆記。',
+    'Allow Flashcards to use your notes first.': '請先允許「字卡」使用你的筆記。',
     "Locked notes can't have cards.": '鎖定的筆記不能使用字卡。',
     'You can only view this note.': '你只能檢視這則筆記。',
     // A card, and what can be done with it
@@ -555,7 +555,7 @@ export const TEXTS = {
     'Add cards': '新增字卡',
     'Added {n} cards': '已新增 {n} 張字卡',
     'No cards yet': '還沒有字卡',
-    'Add them here, or write one on each line of the Flashcards block in the note.': '在這裡新增，或在筆記的 Flashcards 區塊裡每行寫一張。',
+    'Add them here, or write one on each line of the Flashcards block in the note.': '在這裡新增，或在筆記的字卡區塊裡每行寫一張。',
     'Search cards': '搜尋字卡',
     'No cards found': '找不到字卡',
     Show: '顯示',

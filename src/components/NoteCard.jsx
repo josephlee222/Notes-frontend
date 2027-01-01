@@ -31,6 +31,8 @@ import RepeatMark from './RepeatMark';
 import { cardParts, inPictures, snippet, TITLE_LINES } from './noteCardParts';
 import { Highlight } from './highlight';
 import { useModule } from '../modules/useModules';
+import { madeBy } from '../modules/custom/info';
+import { useAuth } from '../AuthContext';
 import ErrorBoundary from './ErrorBoundary';
 import { lazyPart } from '../lazyPart';
 import { MOUSE } from '../overlayScrollbars';
@@ -141,6 +143,7 @@ const OVER = { position: 'absolute', inset: 0, zIndex: 1, display: 'flex', justi
  */
 const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveView, selected, onLongPress, active, onToggleTask, onAction, done, today, openLabel, caption, tickedToBottom = getPref('tickedToBottom') }) {
   // Comment counts and reminder chips belong to their modules.
+  const { user } = useAuth();
   const comments = useModule('comments');
   const reminders = useModule('reminders');
   // Inside a label view, chips show only the part below the open label, and the open label itself is left out.
@@ -477,7 +480,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
               </Mark>
             )}
             {note.created_by_app && (
-              <Mark name={t('Added by {name}', { name: note.created_by_app })}>
+              <Mark name={t('Added by {name}', { name: madeBy(note.created_by_app, user) })}>
                 <SmartToyOutlined />
               </Mark>
             )}

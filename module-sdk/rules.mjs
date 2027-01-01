@@ -3,7 +3,7 @@
 // dependencies, and nothing here reads files, so rules.test.js can try it on made-up packages.
 import { posix } from 'node:path';
 
-export const LIMITS = { zipMB: 10, unpackedMB: 25, files: 500, path: 200 };
+export const LIMITS = { zipMB: 10, unpackedMB: 25, files: 500, path: 200, manifestKB: 100, languages: 30 };
 const FILE_TYPES = ['.html', '.js', '.mjs', '.css', '.json', '.map', '.txt', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.woff2', '.wasm'];
 const HOST_APIS = [1, 2];
 const PERMISSIONS = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'webhooks'];
@@ -19,6 +19,7 @@ const OWN_LANGUAGES = ['mermaid', 'math', 'latex', 'katex', 'tex'];
 const ID = /^[a-z][a-z0-9-]{2,31}$/;
 const VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(-[0-9A-Za-z.-]{1,20})?$/;
 const LANGUAGE = /^[a-z][a-z0-9-]{0,29}$/;
+const TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const ORIGIN = /^https:\/\/([a-z0-9.-]+)(?::([1-9]\d{0,4}))?$/;
 const HOOK = /^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::([1-9]\d{0,4}))?(?:\/[!-~]*)?$/;
 
@@ -35,16 +36,29 @@ export function manifestProblems(m, files) {
   const problems = [];
   const say = (text) => problems.push(`module.json: ${text}`);
   const has = new Set(files);
-  const text = (v, what, limit, required = true) => {
-    if (v == null && !required) return;
+  // A text people see: from[key], and in other languages from["<key>_localized"], where each has the same rules. whose: '' or
+  // "the panel slot's ".
+  const said = (from, key, whose, check, required = true) => {
+    const texts = from[`${key}_localized`];
+    const what = `${whose}"${key}_localized"`;
+    if (from[key] != null || required) check(from[key], `${whose}"${key}"`);
+    if (texts == null) return;
+    if (from[key] == null) say(`${what} needs a "${key}" too, for every other language`);
+    else if (!isObject(texts) || Object.keys(texts).length > LIMITS.languages || Object.keys(texts).some((tag) => !TAG.test(tag))) say(`${what} must hold a text for each language, like { "ja": "…", "zh-Hant": "…" }, for up to ${LIMITS.languages} of them`);
+    else for (const [tag, v] of Object.entries(texts)) check(v, `"${tag}" in ${what}`);
+  };
+  const upTo = (limit) => (v, what) => {
     if (typeof v !== 'string' || !v.trim() || lengthOf(v.trim()) > limit) say(`${what} must be text of 1 to ${limit} characters`);
+  };
+  const template = (v, what) => {
+    if (typeof v !== 'string' || lengthOf(v) > 2000 || v.includes('```')) say(`${what} must be text of up to 2000 characters without \`\`\``);
   };
   const page = (v, what) => (typeof v === 'string' && v.endsWith('.html') && has.has(v)) || say(`${what} must name an .html file in the folder${typeof v === 'string' ? ` (there is no "${v}")` : ''}`);
 
   if (typeof m.id !== 'string' || !ID.test(m.id)) say('"id" must be 3 to 32 lower case letters, digits or dashes, starting with a letter');
   else if (TAKEN.includes(m.id)) say(`"${m.id}" is taken by the app itself; choose another "id"`);
-  text(m.name, '"name"', 60);
-  text(m.summary, '"summary"', 200, false);
+  said(m, 'name', '', upTo(60));
+  said(m, 'summary', '', upTo(200), false);
   if (typeof m.version !== 'string' || !VERSION.test(m.version)) say('"version" must be three numbers in quotes, like "1.0.0"');
   if (!HOST_APIS.includes(m.hostApi)) say(`"hostApi" must be ${HOST_APIS.join(' or ')}, without quotes`);
   page(m.entry === undefined ? 'index.html' : m.entry, '"entry"');
@@ -64,10 +78,10 @@ export function manifestProblems(m, files) {
       }
       if (s.entry !== undefined) page(s.entry, `the ${s.type} slot's "entry"`);
       const titled = ['page', 'panel', 'note_action', 'command'].includes(s.type);
-      if (titled || s.type === 'codeblock') text(s.title, `the ${s.type} slot's "title"`, 40, titled && s.type !== 'page');
+      if (titled || s.type === 'codeblock') said(s, 'title', `the ${s.type} slot's `, upTo(40), titled && s.type !== 'page');
       if (s.type === 'codeblock') {
         if (typeof s.language !== 'string' || !LANGUAGE.test(s.language) || OWN_LANGUAGES.includes(s.language)) say(`a codeblock slot needs a "language" of its own (lower case letters, digits, dashes; not ${list(OWN_LANGUAGES)})`);
-        if (s.template != null && (typeof s.template !== 'string' || lengthOf(s.template) > 2000 || s.template.includes('```'))) say('a codeblock slot\'s "template" must be text of up to 2000 characters without ```');
+        said(s, 'template', "the codeblock slot's ", template, false);
       }
       const title = titled || s.type === 'codeblock' ? String(s.language || s.title || m.name).trim() : '';
       const key = s.type === 'page' || s.type === 'settings' ? s.type : `${s.type} ${title}`;
@@ -97,7 +111,38 @@ export function manifestProblems(m, files) {
       if (include === 'note' && !permissions.includes('notes.read')) say('a webhook that includes the note also needs notes.read');
     }
   }
+  if (sizeOf(JSON.stringify(m)) > LIMITS.manifestKB * 1024) say(`its texts are over ${LIMITS.manifestKB} KB together`);
   return problems;
+}
+
+/**
+ * The texts in module.json (one without problems) that lack a language which others there have: people who read it then see
+ * both mixed. As sentences, one for each text.
+ */
+export function missingLanguages(m) {
+  const texts = [
+    { from: m, key: 'name', what: '"name"' },
+    { from: m, key: 'summary', what: '"summary"' },
+    ...m.slots.flatMap((s) => ['title', 'template'].map((key) => ({ from: s, key, what: `"${key}" of the ${s.type} slot${s.language ? ` "${s.language}"` : ''}` }))),
+  ].filter(({ from, key }) => from[key] != null);
+  const tagsOf = ({ from, key }) => Object.keys(from[`${key}_localized`] || {});
+  // (As the app takes them, see src/i18n/languages.js: zh-TW also serves zh-Hant, and zh both kinds of Chinese.)
+  const script = (tag) => {
+    try {
+      const { language, script: kind } = new Intl.Locale(tag).maximize();
+      return `${language}-${kind}`;
+    } catch {
+      return tag;
+    }
+  };
+  const serves = (own, tag) => script(own) === script(tag) || own === tag.split('-')[0];
+  const all = [...new Set(texts.flatMap(tagsOf))];
+  return texts.flatMap((text) => {
+    // (A title that is the module's name is translated with it.)
+    const has = text.key === 'title' && text.from.title === m.name ? [...tagsOf(text), ...tagsOf(texts[0])] : tagsOf(text);
+    const missing = all.filter((tag) => !has.some((own) => serves(own, tag)));
+    return missing.length ? [`module.json: ${text.what} isn't in ${list(missing)}`] : [];
+  });
 }
 
 /** What the server refuses about the files themselves. `files`: Map of path -> bytes, module.json among them. */
@@ -165,21 +210,25 @@ export function pageProblems(path, html, files) {
 }
 
 /**
- * Everything about a package: { errors, warnings }. The server refuses one with errors; one with warnings installs, and then
- * part of it doesn't work. `files`: Map of path -> bytes.
+ * Everything about a package: { errors, warnings, hints }. The server refuses one with errors; one with warnings installs, and
+ * then part of it doesn't work; hints are what could be better. `files`: Map of path -> bytes.
  */
 export function check(files) {
   const errors = fileProblems(files);
   const warnings = [];
+  const hints = [];
   const decode = (body) => new TextDecoder().decode(body);
   if (!files.has('module.json')) errors.unshift('There is no module.json in this folder');
   else {
     try {
-      errors.push(...manifestProblems(JSON.parse(decode(files.get('module.json'))), files.keys()));
+      const manifest = JSON.parse(decode(files.get('module.json')));
+      const problems = manifestProblems(manifest, files.keys());
+      errors.push(...problems);
+      if (!problems.length) hints.push(...missingLanguages(manifest));
     } catch (e) {
       errors.push(`module.json isn't valid JSON: ${e.message}`);
     }
   }
   for (const [path, body] of files) if (ending(path) === '.html') warnings.push(...pageProblems(path, decode(body), files.keys()));
-  return { errors, warnings };
+  return { errors, warnings, hints };
 }
