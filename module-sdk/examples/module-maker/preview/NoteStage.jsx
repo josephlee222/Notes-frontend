@@ -9,7 +9,7 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import { Icon, openMenu, t } from 'notes-kit/react';
+import { Icon, openMenu, show, snack, t, trouble } from 'notes-kit/react';
 
 const SPOKEN = 400; // ms after the last key that the note is saved, and the module hears of it
 // (A field shows no lists and pictures: what stands for them in the text looks a little more like it, and goes back to what it was.)
@@ -142,17 +142,30 @@ function ActionNote({ of: preview, children }) {
 // ---- The note itself ----
 
 /** A note to read and to write in, so that one sees how the module follows it. menu: its menu is open, with the module in it. */
-function NotePage({ of: { player, project, store, set, setOpen }, menu }) {
+function NotePage({ of: { player, project, settings, store, setOpen }, menu }) {
   const { note } = player;
-  const notes = store.server.data.notes.filter((n) => !n.archived);
-  const other = (e) => openMenu(e, [{ heading: t('Another note') }, ...notes.map((n) => ({ label: n.locked ? t('Locked note') : n.title || n.content.slice(0, 40) || t('Untitled'), checked: n.id === note.id, disabled: n.locked, onPick: () => set({ note: n.id }) }))]);
+  const isMine = settings.notes === 'mine';
+  const fromMenu = (e) => {
+    const notes = store.server.data.notes.filter((n) => !n.archived);
+    openMenu(e, [{ heading: t('Another note') }, ...notes.map((n) => ({ label: n.locked ? t('Locked note') : n.title || n.content.slice(0, 40) || t('Untitled'), checked: n.id === note.id, disabled: n.locked, onPick: () => store.openNote(n.id) }))]);
+  };
+  // (Of the person's own there may be thousands: those are looked for.)
+  const look = async () => {
+    try {
+      const { WhichNote } = await import('./WhichNote.jsx');
+      const id = await show(WhichNote, { server: store.server });
+      if (id) await store.openNote(id);
+    } catch (error) {
+      snack(trouble(error, t("Couldn't load this. Try again.")));
+    }
+  };
   return (
     <>
       <NoteBar>
-        <Tool icon={StickyNote2Outlined} label={t('Another note')} aria-haspopup="menu" onClick={other} />
+        <Tool icon={StickyNote2Outlined} label={t('Another note')} aria-haspopup={isMine ? 'dialog' : 'menu'} disabled={!note} onClick={isMine ? look : fromMenu} />
         <Tool icon={MoreVert} label={t('Menu of the note')} disabled={menu} onClick={() => setOpen(false)} />
       </NoteBar>
-      <Writing key={note.id} note={note} store={store} />
+      {note && <Writing key={note.id} note={note} store={store} />}
       <Fade in={menu} unmountOnExit>
         <Paper elevation={8} sx={{ position: 'absolute', zIndex: 1, top: 48, right: 12, width: 'min(260px, calc(100% - 24px))', borderRadius: '16px' }}>
           <MenuList dense={false}>
@@ -175,7 +188,7 @@ function Writing({ note, store }) {
   const save = () => {
     clearTimeout(later.current);
     if (!last.current) return;
-    store.server.change(note.id, last.current);
+    store.write(note.id, last.current);
     last.current = null;
     setTyped(null);
   };

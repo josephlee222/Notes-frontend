@@ -1638,6 +1638,25 @@ export default {
   'Saves the picture “{name}”': '画像「{name}」を保存します',
   'It had nothing to show, so it closed.': '表示するものがなかったため、閉じました。',
 
+  // The preview: one's own notes
+  'Your notes, read only': '自分のノート（閲覧専用）',
+  'Only here, not in your notes.': '変更はここだけです。',
+  'Getting your notes…': 'ノートを読み込み中…',
+  'You have no notes yet.': 'ノートがまだありません。',
+  "Your notes can't be read now.": '今はノートを読み込めません。',
+  'It may not read your notes any more.': 'ノートを読む許可がなくなりました。',
+  'Made-up notes again: there is code from somebody else in it now.': 'ほかの人のコードが入ったため、架空のノートに戻しました。',
+  'Only the first 200 notes have the new label here.': 'ここで新しいラベルになったのは、最初の200件だけです。',
+  'Which note?': 'どのノート？',
+  'Search notes': 'ノートを検索',
+  'Not with this module': 'このモジュールでは使えません',
+  'The code of “{name}” is from somebody else and could pass on your notes. Install the module to use them.': '「{name}」のコードはほかの人が書いたもので、ノートの内容を外に送るおそれがあります。自分のノートで使うには、モジュールをインストールしてください。',
+  'Did you write it yourself?': '自分で書いたものですか？',
+  '“{name}” came in a file. Code from somebody else could pass on your notes.': '「{name}」はファイルから開いたものです。ほかの人のコードは、ノートの内容を外に送るおそれがあります。',
+  'Use made-up notes': '架空のノートを使う',
+  'Yes, it is mine': 'はい、自分のです',
+  'console.log() and mistakes show here, and what it asks of the app.': 'console.log()の内容、間違い、アプリへの要求がここに表示されます。',
+
   // The preview: the box under it
   'While it runs': '実行中',
   'This module has no data yet.': 'このモジュールにはまだデータがありません。',
