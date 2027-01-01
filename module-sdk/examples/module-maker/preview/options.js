@@ -17,7 +17,7 @@ export function otherItems({ project, settings, set, see, pickNotes, store, play
     player.again();
   };
   return [
-    { heading: t('Notes to try it with') },
+    { heading: t('Notes') },
     notes('many', t('Made-up notes')),
     (settings.notes === 'mine' || canTryOwn(project)) && notes('mine', t('Your notes, read only')),
     notes('none', t('No notes at all')),
@@ -30,7 +30,7 @@ export function otherItems({ project, settings, set, see, pickNotes, store, play
     { label: t('See it run'), checked: settings.steps, onPick: () => see(!settings.steps) },
     ...(settings.tab === 'steps' && store.trace ? [{ label: t('Clear what ran'), icon: DeleteSweepOutlined, onPick: store.trace.clear }] : []),
     { heading: t('Messages') },
-    { label: t('What it asks of the app, too'), checked: settings.calls, onPick: () => set({ calls: !settings.calls }) },
-    { label: t('Clear them'), icon: DeleteSweepOutlined, disabled: !store.log.rows.length, onPick: store.log.clear },
+    { label: t('Requests to the app'), checked: settings.calls, onPick: () => set({ calls: !settings.calls }) },
+    { label: t('Clear'), icon: DeleteSweepOutlined, disabled: !store.log.rows.length, onPick: store.log.clear },
   ];
 }

@@ -91,7 +91,7 @@ export function PackDialog({ open, close }) {
       : compareVersions(version, packed) === 0
         ? t('Packed before. A new number shows that it is newer.')
         : t('Packed last: {version}', { version: packed })
-    : t('This is the first time.');
+    : t('Not packed yet.');
   const places = PLACES.filter(({ id }) => project.places[id]).map(({ name }) => t(name));
   const size = ready?.size ? sizeText(ready.size) : !failed && !wrong && (!ready || ready.old) && !errors && <Skeleton component="span" width={44} sx={{ display: 'inline-block' }} />;
   return (
@@ -142,7 +142,7 @@ export function PackDialog({ open, close }) {
 
         <Divider />
         <SwitchRow
-          label={t('With the project, so it can be changed again')}
+          label={t('Include the project')}
           note={source ? t('Anyone with the zip can open it here.') : t('Only this copy can be changed then.')}
           checked={source}
           onChange={setSource}

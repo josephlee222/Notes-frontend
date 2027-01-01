@@ -348,7 +348,7 @@ export const KINDS = [
 /** Where data is kept. */
 export const KEEPS = [
   { keep: 'person', name: 'For each person', about: 'The same on all their devices.' },
-  { keep: 'block', name: 'In the note', about: 'In the block. Everyone who reads the note sees it.' },
+  { keep: 'block', name: 'In the note', about: 'Everyone who reads the note sees it.' },
   { keep: 'open', name: 'Only while it is open', about: 'Such as what is typed in a search.' },
 ];
 /** Where a module can show. id: what its files and the code call it; type: the same in module.json. */
