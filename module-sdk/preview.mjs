@@ -97,7 +97,7 @@ const pages = {
   name: 'module-preview',
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
-      const { pathname: address } = new URL(req.url, 'http://localhost');
+      const { pathname: address, searchParams } = new URL(req.url, 'http://localhost');
       const origin = `http://${req.headers.host}`;
       const send = (type, body, headers = {}) => {
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', ...headers });
@@ -123,7 +123,9 @@ const pages = {
         }
         if (!packed && pathname.startsWith(folder)) {
           const path = pathname.slice(folder.length);
-          let html = path.endsWith('.html') ? pageOf(root, { path, title: manifest.name }) : null;
+          // (Not a script that is written in the page, or a page that a script reads with ?raw: those Vite knows.)
+          const isPage = path.endsWith('.html') && !searchParams.has('html-proxy') && !searchParams.has('import');
+          let html = isPage ? pageOf(root, { path, title: manifest.name }) : null;
           if (html != null) {
             html = await server.transformIndexHtml(address, html);
             return send('text/html', html, { 'Content-Security-Policy': rules(`${origin}/`, origin, html) });
@@ -153,8 +155,13 @@ const standIn = {
 };
 
 const { config } = await viteConfig(root, manifest);
+// (Vite also prints what goes wrong in the browser. This is no mistake, only how browsers say that something grew while they measured it.)
+const customLogger = vite.createLogger(config.logLevel);
+const { error } = customLogger;
+customLogger.error = (text, options) => /ResizeObserver loop/.test(text) || error(text, options);
 const server = await vite.createServer({
   ...config,
+  customLogger,
   root: repo,
   base: '/',
   appType: 'custom',

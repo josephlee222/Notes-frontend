@@ -78,6 +78,8 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     // (Not on what can't be taken back: Enter would be too quick.)
     const first = root.querySelector('[data-focus]') || root.querySelector('input:checked, select') || buttons.findLast((b) => !b.matches('.danger')) || buttons[0];
     first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: 'nearest' }); // (in a low window it may be under the buttons, which Firefox doesn't mind)
+    first?.setAttribute('data-focus', ''); // (in a menu action it can't have it yet: see begin() in the SDK)
     if (first?.matches('input')) first.select(); // (a number as well; where there is nothing to select it does nothing)
     animate(root, [{ opacity: 0, transform: 'scale(0.95)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
   });

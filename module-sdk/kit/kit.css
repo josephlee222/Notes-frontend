@@ -498,8 +498,12 @@
     padding: 8px 16px 16px;
     background: var(--notes-paper);
   }
+  /* (Its words are in line with the ones above it.) */
   .dialog-actions .start {
-    margin: 0 auto 0 -4px;
+    margin: 0 auto 0 -8px;
+  }
+  .compact .dialog-actions .start {
+    margin-left: -2px;
   }
 
   /* ---- The message at the bottom ---- */

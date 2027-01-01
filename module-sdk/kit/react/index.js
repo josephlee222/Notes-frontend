@@ -11,7 +11,7 @@ export { goBack, openPage } from './stack.js';
 export { Empty, Load } from './states.jsx';
 export { Icon } from './icon.jsx';
 export { ask, confirm, hideSnack, openMenu, show, snack } from './feedback.js';
-export { useBlock, useLabels, useLoad, useModule, useNote, useNotes, useStored } from './data.js';
+export { useBlock, useLabels, useLoad, useModule, useNote, useNotes, useStored, useToday } from './data.js';
 
 export * from '../dates.js';
 export { copyText, say } from '../elements.js';

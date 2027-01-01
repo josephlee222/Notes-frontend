@@ -44,8 +44,8 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
   // (Copies, as the value may be changed in place: then it would no longer differ from what it was.)
   const nothing = copy(fallback);
   let base = nothing; // what the server has, as far as is known
-  let unheard; // what was sent last without an answer: it may have arrived
-  let stamp; // its updated_at; null when nothing is kept, undefined before it was read
+  let unheard = []; // what was sent since then and has no answer: one of these may have arrived
+  let stamp; // the updated_at of `base`; null when nothing is kept, undefined before it was read
   let readAt = 0;
   let dirty = false;
   let sending = null;
@@ -63,17 +63,18 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
     load: () => load(),
     set(next) {
       it.value = typeof next === 'function' ? next(it.value) : next;
+      if (!it.saving || FINAL.has(it.error?.code)) it.error = null; // (that was about reading it, or what was there before this)
       dirty = true;
       tries = 0;
-      // (Before it was read there is nothing to put it together with: load() goes on with it.)
-      if (it.ready) later(delay);
+      later(delay);
       tell();
     },
     flush() {
       clearTimeout(timer);
       timer = 0;
-      if (!dirty || !it.ready) return sending || Promise.resolve();
-      return sending ? sending.then(it.flush) : (sending = send().finally(sent)); // (what was changed while it was being saved goes after it)
+      if (!dirty) return sending || Promise.resolve();
+      if (!it.ready) return load().catch(() => {}); // (there is nothing yet to put it together with. It goes on with it)
+      return sending ? sending.then(it.flush) : send({ updatedAt: stamp }); // (what was changed while it was being saved goes after it)
     },
     onChange(fn) {
       listeners.add(fn);
@@ -96,13 +97,13 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
     clearTimeout(timer);
     timer = setTimeout(it.flush, ms);
   }
-  /** Take in what the server has, with what was changed here. */
+  const again = ({ code }) => FINAL.has(code) || later(RETRY[Math.min(tries++, RETRY.length - 1)]);
+  /** Take in what the server has, with what was changed here: since that was known, and since each of those that may have arrived. */
   function take(value, at) {
     const theirs = at ? value : copy(nothing);
-    const was = unheard !== undefined && same(theirs, unheard) ? unheard : base;
+    it.value = dirty ? [base, ...unheard].reduce((now, was) => merge(it.value, now, was), theirs) : theirs;
     base = copy(theirs);
-    unheard = undefined;
-    it.value = dirty ? merge(it.value, theirs, was) : theirs;
+    unheard = [];
     if (dirty && same(it.value, base)) dirty = false;
     stamp = at ?? null;
     readAt = Date.now();
@@ -120,57 +121,62 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
       if (dirty && !timer) later(0);
     } catch (e) {
       if (!quietly) it.error = e;
+      if (dirty) again(e);
       throw e;
     } finally {
       tell();
     }
   }
-  async function send() {
-    let mine;
+  /** over: { updatedAt } of what it may take the place of, or {} for whatever is there. */
+  function send(over) {
+    let sent;
     dirty = false;
     saves++;
+    const answer = (async () => {
+      unheard.push((sent = copy(it.value)));
+      return store.set(key, sent, over);
+    })();
+    // (In turn, when there is one on its way already.)
+    const mine = Promise.allSettled([sending, answer])
+      .then(([, { value, reason: error }]) => {
+        if (!error) {
+          stamp = value.updated_at;
+          base = sent;
+          unheard = unheard.slice(unheard.indexOf(sent) + 1);
+          readAt = Date.now();
+          tries = 0;
+          it.error = null;
+          return;
+        }
+        dirty = true;
+        if (sending !== mine) return; // (the last words went after it: the answer to those tells more)
+        if (error.code === 'conflict') {
+          take(error.data.value, error.data.updated_at);
+          if (dirty) later(0);
+          return;
+        }
+        // (Not without an end, for whoever goes on for hours without a connection. The first may have arrived before it was gone, or one of the last.)
+        if (unheard.length > 20) unheard.splice(1, 1);
+        it.error = error;
+        again(error);
+      })
+      .finally(() => {
+        if (sending === mine) sending = null;
+        tell();
+      });
+    sending = mine;
     tell();
-    try {
-      mine = copy(it.value);
-      stamp = (await store.set(key, mine, { updatedAt: stamp })).updated_at;
-      base = mine;
-      unheard = undefined;
-      readAt = Date.now();
-      tries = 0;
-      it.error = null;
-    } catch (e) {
-      dirty = true;
-      if (e.code === 'conflict') {
-        take(e.data.value, e.data.updated_at);
-        if (dirty) later(0);
-      } else {
-        unheard = mine;
-        it.error = e;
-        if (!FINAL.has(e.code)) later(RETRY[Math.min(tries++, RETRY.length - 1)]);
-      }
-    }
-  }
-  function sent() {
-    sending = null;
-    tell();
+    return mine;
   }
 
   // The last words when the page goes. (When something is on its way already, its updated_at isn't known here yet, and it was compared with what the server
-  // has: so this one goes without. The timer stays, for a page that is brought back as it was.)
-  let gone = false;
-  page?.addEventListener('pagehide', () => {
-    gone = true;
-    if (!dirty || !it.ready) return;
-    unheard = copy(it.value);
-    store.set(key, unheard, sending ? {} : { updatedAt: stamp }).catch(() => {});
-  });
+  // has: so this one goes without.)
+  page?.addEventListener('pagehide', () => dirty && it.ready && send(sending ? {} : { updatedAt: stamp }));
   page?.document?.addEventListener('visibilitychange', () => {
-    const back = page.document.visibilityState === 'visible';
     // (A phone may end a page that is out of sight without a word.)
-    if (!back && !gone) it.flush();
-    if (back) gone = false;
+    if (page.document.visibilityState !== 'visible') it.flush();
     // (Without a word when that fails: what there is still shows, and nothing is unsaved.)
-    if (back && it.ready && !dirty && Date.now() - readAt > STALE) load(true).catch(() => {});
+    else if (it.ready && !dirty && Date.now() - readAt > STALE) load(true).catch(() => {});
   });
   return it;
 }

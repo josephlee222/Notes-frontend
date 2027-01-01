@@ -26,16 +26,17 @@ export function snack(text, { undo, action = undo && { label: t('Undo'), run: un
   const from = mine.offsetTop < innerHeight / 2 ? -16 : 16; // (from the edge that it is at)
   animate(mine, [{ opacity: 0, transform: `translate(-50%, ${from}px)` }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 200 });
   let timer = 0;
-  const stay = () => clearTimeout(timer);
+  let pointed = false; // (by a mouse: what a finger touched counts as :hover until something else is)
   const wait = () => {
-    stay();
-    if (!keep) timer = setTimeout(() => shown === mine && hideSnack(), action ? 7000 : 4000);
+    clearTimeout(timer);
+    if (!keep) timer = setTimeout(over, action ? 7000 : 4000);
   };
-  // It stays while it is pointed at or has the focus.
-  mine.addEventListener('pointerenter', stay);
-  mine.addEventListener('focusin', (e) => (stay(), (before ||= e.relatedTarget)));
-  mine.addEventListener('pointerleave', () => mine.contains(document.activeElement) || wait());
-  mine.addEventListener('focusout', () => mine.matches(':hover') || wait());
+  // It stays while it is pointed at or has the focus. (Looked up then: nobody tells when it went from under the pointer, as with the dialog that it was in.)
+  const over = () => ((pointed && mine.matches(':hover')) || mine.contains(document.activeElement) ? wait() : shown === mine && hideSnack());
+  mine.addEventListener('pointerenter', (e) => (pointed = e.pointerType !== 'touch'));
+  mine.addEventListener('pointerleave', () => ((pointed = false), wait()));
+  mine.addEventListener('focusin', (e) => (before ||= e.relatedTarget));
+  mine.addEventListener('focusout', wait);
   wait();
   return () => shown === mine && hideSnack();
 }

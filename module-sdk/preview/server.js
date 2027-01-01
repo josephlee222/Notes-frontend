@@ -208,6 +208,9 @@ export async function upload(id, file) {
 export const allNotes = () => data.notes;
 /** Change a note as if it happened on another device. */
 export const changeNote = (id, fields) => METHODS['notes.update']({ id, ...fields });
+/** What this module keeps, { key: value }; and keep something as if it happened on another device (undefined takes it away). */
+export const keptBy = (id) => Object.fromEntries(Object.entries(data.storage[id] || {}).map(([key, { value }]) => [key, value]));
+export const keepFor = (id, key, value) => METHODS[value === undefined ? 'storage.delete' : 'storage.set']({ key, value }, (data.storage[id] ||= {}));
 
 // src/noteEvents.js
 export const watchNotes = (fn) => {

@@ -6,12 +6,16 @@ export { DUR, EASE, transition } from '../../src/motion/tokens.js';
 /** Whether the person prefers less motion. (A packed kit.css has 0s where it says 0ms here.) */
 export const reduced = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notes-medium')) === 0;
 
+// The last animation of each element stays for as long as that does. (Chromium may throw one away that is over, and then take up the styles from while it began:
+// after a dialog the page under it could no longer be pressed, one time in ten.)
+const last = new WeakMap();
 /**
  * Animate an element (Web Animations): animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }). Gives a promise that is
  * done when it is over, at once for who prefers less motion, and never fails. Its `animation` is the browser's, or null.
  */
 export function animate(node, frames, options) {
   const animation = reduced() || !node.animate ? null : node.animate(frames, { duration: DUR.medium1, easing: EASE.standard, ...options });
+  if (animation) last.set(node, animation);
   return Object.assign(animation ? animation.finished.then(() => {}, () => {}) : Promise.resolve(), { animation });
 }
 

@@ -63,7 +63,8 @@ change you save:
 node module-sdk/preview.mjs hello    # -> http://localhost:5199
 ```
 
-Then pack it. The script checks the folder first and says what is wrong with it:
+Then pack it. The script checks the folder first and says what is wrong with it. The zip
+is in the folder where you ran it, or where a second argument says:
 
 ```sh
 node module-sdk/pack.mjs hello    # -> hello-1.1.0.zip
@@ -95,6 +96,11 @@ its page under the app bar, and its code blocks, side panels and menu actions in
 dark, the app's languages, and a phone or a computer. Changes show as soon as they are saved; a mistake in the code shows where
 it is.
 
+A code block of yours is drawn where it is in a note. Under a note without one there is a sample with the `template` of its slot in it,
+which begins anew each time that the page loads. **Show code** opens what is in it: type there to be someone else who changes it.
+`http://localhost:5199/app/note/sample-1?view=1` has a block that can only be read (`editable` is false), as the notes have that are
+shared to read, and with `?ask=1` the module isn't allowed yet. That stays so for the tab until you say `?view=` or `?ask=`.
+
 The notes are made up (`preview/samples.js`), with all that a module may meet: no title, a very long one, locked, shared to read,
 archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. In the browser's console you can
 make things happen: choose the app's frame there, then
@@ -102,6 +108,7 @@ make things happen: choose the app's frame there, then
 | | |
 | --- | --- |
 | `preview.changeNote('sample-1', { title: 'Other' })` | A note changes, as if on another device |
+| `preview.keep('view', { sort: 'title' })` | So does what your module [keeps](#notes-sdkjs): also to fill it. `preview.kept()` gives all of it |
 | `preview.fail = 'rate_limited'` | Every call of the module fails with this [code](#error-codes); `''` ends it |
 | `preview.slow = 2000` | How long a call takes, in milliseconds |
 
@@ -189,7 +196,8 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
 - `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
-  otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
+  otherwise, which is `index.html` when left out, and has to be there even when every slot has its own).
+  See below. `settings` and `command` are accepted but not shown anywhere yet.
 
 ### Other languages
 
@@ -275,13 +283,17 @@ the app waits for that for a second at most.)
 **Note menu actions.** The page starts out of sight. Do the work, say so with `ui.toast` and call `ui.close()`;
 or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. Until you do either, a
 small line tells the person that it is working. A page that hasn't called `connect()` after 15 seconds is stopped.
+The dialog has your `title` above your page. Put `data-focus` on the field that is to have the focus (with MUI
+`slotProps={{ htmlInput: { 'data-focus': true } }}`): a page can't give it that by itself, as browsers don't allow it before the dialog is
+open. Escape closes the dialog, and a side panel, by itself.
 
 Panels and actions aren't offered on locked notes.
 
 ## The kit
 
 What modules have in common is in `module-sdk/kit`, in two halves. Import what you need by name; only that ends up in your
-package. [Packing](#packing) joins it with your own files.
+package. [Packing](#packing) joins it with your own files. The tables below say what there is; all that a function takes and
+gives stands above it in its file there.
 
 | Import | For |
 | --- | --- |
@@ -335,19 +347,20 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | `<TopBar title actions menu search …>` | The [app bar](#the-app-bar), for as long as this is on the page. Takes what `bar.set()` takes, and MUI's icons |
 | `<Page width fab>` | Room around what is in it, no wider than one can read (720 px). `fab`: a button that floats over it |
 | `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled |
-| `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array |
+| `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array. An object without fields isn't a list: show your `<Empty>` yourself then, as `examples/reading-list` does |
 | `<Empty icon title action>` | A page with nothing on it, and what to do about that |
 | `<Icon of={…}>` | An icon from MUI's component, an outline or an element |
 | `useNotes(query)` | `{ notes, total }` of `notes.list`, kept up to date (at once with the `events` permission) |
 | `useNote(id?)` | `{ note, change }`: the note beside a panel or a menu action, or the one with this id. `change((note) => fields)` saves, and tells the person when it couldn't |
 | `useLabels()` | `{ labels }` |
-| `useStored(key, fallback)` | `{ value, set }`: a value that is kept for the person. Shows at once, is saved a moment later, tried again when that fails, and put together when two devices changed it: an object field by field. So keep many things as `{ [id]: thing }`, not as a list |
+| `useToday({ endsAt })` | The day it is, `'2026-12-30'`, drawn again when it has become another one |
+| `useStored(key, fallback)` | `{ value, set }`: a value that is kept for the person. Shows at once, is saved a moment later, tried again when that fails, and put together when two devices changed it: an object field by field, each field as a whole. So keep many things as `{ [id]: thing }`, not as a list. What another device changed shows once the person comes back to the page, or changes something here |
 | `useBlock()` | `{ code, language, editable, change }` of a code block |
 | `useLoad(fetch, deps)` | `{ data }` of anything else. All of these also give `loading`, `error` and `reload()`, and try again by themselves while there is no connection |
 | `useModule()` | What `connect()` gave, with `context` as it is now |
 | `openMenu(event, items)` | A menu under what was pressed. The items are those of the app bar's menus, and `{ label, menu: items }` for one inside it |
 | `await confirm({ title, text, ok, danger })` | True or false |
-| `await ask({ title, ok, value, taken })` | A name, or null |
+| `await ask({ title, ok, value, taken })` | A name, or null. `value` is what is there already, and may stay; `taken` are names that it can't be |
 | `await show(MyDialog, props)` | A `<Dialog>` of your own: your component gets `open` and `close(value)` with the props, and the value is what you get |
 | `snack(text, { undo })` | A message for a moment, with Undo or another `action: { label, run }` |
 
@@ -360,18 +373,21 @@ along (22 KB for each weight), `import '@fontsource/roboto/latin-400.css'`, and 
 
 ### Both halves
 
+These come from `notes-kit/react` and from `notes-kit`. Take them from `notes-kit/react` in a page with React, and in the files that it
+imports: `notes-kit` brings `kit.css` along, which such a page doesn't need.
+
 | | |
 | --- | --- |
 | `t('Add a card')`, `tn(n, '{n} card', '{n} cards')` | [Your words](#words-in-the-apps-languages) |
 | `num`, `percent`, `amount(3, 'day')`, `commas(a, b)`, `compareText` | Numbers, lists and the order of names, as the language has them |
 | `titleOf(note)` | Its title in words: "Untitled" and "Locked note" where there is none |
 | `trouble(error, otherwise)` | What an error means for people, or `otherwise` |
-| `today({ endsAt })`, `dayOf`, `dateOf`, `addDays`, `daysBetween` | Days as `2026-12-30`, like in notes. With `endsAt: 4` a day ends at four in the morning |
-| `dayText`, `momentText`, `relativeText`, `dateText`, `timeText` | "Tomorrow", "Today 14:30", "3 days ago", and any other way |
-| `onNewDay(fn)` | Runs when it has become another day |
-| `isEnter(e)`, `isEscape(e)`, `onKeys`, `undoKey(e)`, `isTyping(e)` | Keys. Someone who writes Japanese or Chinese presses Enter to pick a word: `isEnter` knows, `e.key === 'Enter'` doesn't |
+| `today({ endsAt })`, `dayOf(date)`, `dateOf(day)`, `addDays(day, n)`, `daysBetween(from, to)` | Days as `2026-12-30`, like in notes. With `endsAt: 4` a day ends at four in the morning |
+| `dayText(day)`, `momentText(at)`, `relativeText(at)`, `timeText(at)`, `dateText(at, { weekday: 'long' })` | "Tomorrow", "Today 14:30", "3 days ago", "14:30", and any other way, with the options of `Intl.DateTimeFormat` |
+| `onNewDay((day) => …, { endsAt })` | Runs when it has become another day, also while the page was away. Gives a function that stops it, as `useEffect` wants |
+| `isEnter(e)`, `isEscape(e)`, `onKeys(field, { enter, escape })`, `undoKey(e)`, `isTyping(e)` | Keys. Someone who writes Japanese or Chinese presses Enter to pick a word: `isEnter` knows, `e.key === 'Enter'` doesn't |
 | `animate(node, frames, options)`, `enter`, `leave`, `transition`, `DUR`, `EASE` | Movement with the app's own curves, and none for who prefers less of it |
-| `kept(key, fallback)` | What is behind `useStored`, for a store of your own: a value that shows at once and is saved a moment later. Two devices' changes are put together field by field; a list counts as one thing, so the later one stands |
+| `kept(key, fallback)` | What is behind `useStored`, for a store of your own: a value that shows at once and is saved a moment later. Two devices' changes are put together field by field; a list counts as one thing, so the later one stands. Each code block of a note is a page of its own: it has what another one kept only after `load()`, so call that again when the window gets the focus |
 | `copyText(text)`, `say(text)` | The clipboard; telling a screen reader what happened |
 
 ### Without React
@@ -408,17 +424,19 @@ start({
 | `place(parent, nodes)`, `refill(node, key, make)`, `keepFocus(root, draw)`, `oncePerFrame(draw)` | Drawing again without losing the focus, the animations or a press |
 | `openMenu(anchor, items, { label })` | A menu, or a sheet from the bottom on phones. `still`: whether what it is about is still there when something is picked |
 | `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs |
-| `popover(anchor, children)`, `reveal(node)` | A card under something, also in a code block, where a menu has no room |
-| `field`, `select`, `choices`, `button`, `grow(textarea)` | Fields and buttons; a text area as tall as its text |
-| `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved |
-| `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back |
+| `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu and a dialog have no room |
+| `field({ label, value, check, onInput })`, `select`, `choices`, `button(label, { icon, class, onclick })`, `grow(textarea)` | Fields and buttons: put the `el` of a field in the page, `read()` gives what is in it. A text area as tall as its text |
+| `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved. In a code block `snack()` lies over your last line: take `ui.toast()` there, and a button of your own for Undo |
+| `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back. A change is a function from the text as it is to the text as it should be, or to null when what it is about is gone; `block.js` in `examples/parts` has all of it. `history.can('undo')`: whether there is something to take back |
 | `retrying(job)`, `atMost(fn, ms)`, `pageLife({ leave, back })`, `eachAtOnce(items, fn)` | Trying again, not asking too often, and what to do when the page goes and comes back |
 
 `kit.css` comes along with it and is in a cascade layer: whatever your own styles say wins. Its classes: `button` (with `primary`,
-`tonal`, `text`, `danger`, `round`), `field`, `chip`, `skeleton`, `spinner`, `notice`, `message`, `icon` and `sr`. A reset of your
-own (`button { color: inherit }`) wins over them too, so leave it out: the kit has one. So does `background: …` on a button of
-yours: write `background-color`, or it no longer shows that it is pressed. Keep to one file of styles for what several pages have:
-in the package those come first, whatever the order of your imports.
+`tonal`, `text`, `danger`, `round`; with `aria-pressed="true"` it looks like `tonal`), `field`, `chip`, `skeleton`, `spinner`,
+`notice`, `message`, `icon` and `sr`. A reset of your own (`button { color: inherit }`) wins over them too, so leave it out: the
+kit has one. So does `background: …` on a button of yours: write `background-color`, or it no longer shows that it is pressed.
+In a `compact` page a button beside text becomes narrower and cuts its words off when there is little room: give it `flex: none`, and
+let the text wrap. Keep to one file of styles for what several pages have: in the package those come first, whatever the order of
+your imports.
 
 ### Words in the app's languages
 
@@ -432,8 +450,9 @@ export const texts = {
 };
 ```
 
-A language may also be a function that fetches its words (`ja: () => import('./texts-ja.js')`). Without words of yours for a
-language, all of the module is in English. What the kit says itself (Cancel, Undo, Delete, Save, Today…, all in `kit/words.js`)
+Of `tn(n, '{n} card', '{n} cards')` they need only the second text. A language may also be a function that fetches its words
+(`ja: () => import('./texts-ja.js')`). Without words of yours for a language, all of the module is in English. What the kit says
+itself (Cancel, Undo, Delete, Save, Today…, all in `kit/words.js`)
 needs no translation. A test, `texts.test.js` in the module's folder, finds what is missing or left over. Run it with
 `npx vitest run --dir hello`:
 
@@ -444,6 +463,9 @@ import { texts } from './texts.js';
 
 it('has every word in every language', () => expect(checkWords(import.meta.dirname, texts)).toEqual([]));
 ```
+
+It looks for `t('…')` and `tn(n, '…', '…')`. Give it the words that get there in another way, like `t(SORTS[by])`, as a list behind
+`texts`: `checkWords(import.meta.dirname, texts, Object.values(SORTS))`.
 
 ### Without anything to install
 
@@ -478,9 +500,11 @@ await notes.create({ title: 'New card', tags: ['Board/To do'], reminder_at: '202
 await notes.list({ label: 'Board', nested: true, limit: 200 }); // with everything under Board/
 await notes.updateMany(ids, { add_labels: ['Board/Done'], remove_labels: ['Board/Doing'] }); // one change, up to 200 notes
 await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with the labels under it
+const all = await labels.list(); // [{ name, count }]
 bar.set({ title: 'Work', actions: [{ id: 'filter', icon, label: 'Filter', onPress: openFilter }] }); // a page's title and buttons
 ui.toast('Saved');
 ui.openNote(note.id);
+ui.navigate('/m/kanban'); // a page of the app: here your own, from a side panel (its id is connect()'s `module.id`)
 ui.close(); // a side panel or a note menu action
 ui.reveal(cell); // scroll the note until this element of a code block can be seen
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
@@ -488,6 +512,8 @@ await block.update(newCode); // a code block, while context().editable
 block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
+await storage.delete('view');
+const { items } = await storage.list('order/'); // [{ key, size, updated_at }] of the keys that start with this, or of all
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]

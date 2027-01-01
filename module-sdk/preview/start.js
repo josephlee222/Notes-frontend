@@ -21,7 +21,9 @@ if (location.pathname === '/') {
     import('../../src/motion/motion.css'),
     import('../../src/viewport.css'),
   ]);
+  const { id } = given.manifest;
   window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, fail: how.fail || '', slow: 40, allow: () => [] };
+  Object.assign(window.preview, { kept: () => server.keptBy(id), keep: (key, value) => server.keepFor(id, key, value) });
   Object.assign(Api, { moduleCall: server.call, moduleUpload: server.upload, moduleConsent: async () => window.preview.allow() });
   document.title = given.manifest.name;
   await startLanguage();

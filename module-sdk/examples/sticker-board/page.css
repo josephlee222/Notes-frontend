@@ -792,7 +792,7 @@ body {
 
 /* ---- Dialogs ---- */
 .dialog .tonal:not(.danger) {
-  background: var(--notes-accent);
+  background-color: var(--notes-accent);
   color: var(--notes-on-accent);
 }
 
@@ -892,6 +892,13 @@ body {
   bottom: max(calc(var(--foot) + 72px), calc(var(--covered, 0px) + 12px));
   left: calc(50% - var(--beside, 0px) / 2);
   max-width: calc(100vw - 32px - var(--beside, 0px));
+}
+/* (Over a dialog at the top: down there it would lie on the dialog's buttons.) */
+.dialog .snack {
+  top: 16px;
+  bottom: auto;
+  left: 50%;
+  max-width: calc(100vw - 32px);
 }
 
 @media (hover: hover) {

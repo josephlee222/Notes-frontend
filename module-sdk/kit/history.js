@@ -24,7 +24,7 @@ export function backIn(code, from, to) {
  */
 export function historyOf({ changes, change, took }) {
   const steps = { undo: [], redo: [] }; // what each of them can do, newest last
-  const asked = []; // what was asked for and not done yet: each waits for the changes from before it
+  let asked = []; // what was asked for and not done yet: each waits for the changes from before it. A new list once something was lost
 
   function step(way) {
     const last = steps[way].pop();
@@ -33,23 +33,27 @@ export function historyOf({ changes, change, took }) {
     change((code) => backIn(code, last.next, last.code), { way });
     took?.(last);
   }
-  const next = () =>
+  function next() {
+    const all = asked;
     changes().after(() => {
-      if (!asked.length) return;
-      step(asked[0]);
-      asked.shift();
-      if (asked.length) next();
+      if (asked !== all) return;
+      step(all[0]);
+      all.shift();
+      if (asked === all && all.length) next();
     });
+  }
   const ask = (way) => asked.push(way) === 1 && next();
   return {
     undo: () => ask('undo'),
     redo: () => ask('redo'),
+    /** Whether there is something to undo, or to redo: can('redo'). */
+    can: (way) => steps[way].length > 0,
     saved({ way }, code, next) {
       steps[way === 'undo' ? 'redo' : 'undo'].push({ code, next });
       if (!way) steps.redo.length = 0;
     },
     lost() {
-      asked.length = 0;
+      asked = [];
     },
   };
 }
