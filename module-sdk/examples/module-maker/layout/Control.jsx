@@ -11,7 +11,7 @@ import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
 import { ask, commas, language, snack, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { kindOf, KINDS } from '../model/catalogue.js';
-import { addScreen, fieldsOf, keepWords, placeOfScreen, renamePick, setProps } from '../model/project.js';
+import { addScreen, fieldsOf, isLeft, keepWords, placeOfScreen, renamePick, setProps } from '../model/project.js';
 import { textsOf } from '../model/words.js';
 import { useProject } from '../state/useProject.jsx';
 import { fingerRoom, Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
@@ -119,7 +119,7 @@ export function Control({ prop, part }) {
         return next === p ? p : keepWords(next, was, now, new Set(textsOf(next).map((one) => one.text)));
       });
       const after = editor.project;
-      if (after !== before) snack(t('Renamed everywhere'), { undo: () => editor.project === after && undo() });
+      if (after !== before) snack(isLeft(after, was) ? t('Renamed. Check the code.') : t('Renamed everywhere'), { undo: () => editor.project === after && undo() });
     };
     return (
       <OptionsInput

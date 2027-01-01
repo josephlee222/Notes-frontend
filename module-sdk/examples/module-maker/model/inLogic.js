@@ -34,7 +34,7 @@ export const ALONE = `(?<!${WORD}|(?<!\\.\\.)\\.)`;
 export const QUOTED = /(?<!\\)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*(?:(?!\/\*)[\s\S])*?\*\/|\/\/[^\n]*/g;
 // What goes along with a text: t('{a} of {b}', { b: 2 }), tn(n, '{n} book', '{n} books of {a}', { a })
 const GIVEN = /^\s*(?:,\s*(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*)?,\s*\{([^{}]*)/;
-const escape = (name) => name.replace(/[$]/g, '\\$&');
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Whether a value of this name goes along with a text. after: the code that follows it. */
 export const gives = (after, name) => new RegExp(`${ALONE}${escape(name)}\\s*(?:[,:]|$)`, 'u').test(GIVEN.exec(after)?.[1] ?? '');
 const NONE = { lists: new Map(), isField: () => false, kept: new Set() };
@@ -81,8 +81,9 @@ const taken = (one, name, from, to) => one.replace(new RegExp(`^(\\s*)${name}(?=
 const inTexts = (code, fn) =>
   code.replace(QUOTED, (all, at) => (/^['"].*\{/.test(all) ? all[0] + fn(all.slice(1, -1), code.slice(at + all.length, at + all.length + 500)) + all[0] : all));
 
-// What stands before and behind a text that is a value: state = 'Done', where(tasks, 'state', 'Done'), { state: 'Done' }, ['To do', 'Done']. Not what is only shown, nor the name of a part or a field.
-const BEFORE_VALUE = /(?:[=?]|(?<!\b(?:ok|text|label|hint)\s*):|(?<![\p{L}\p{N}_$)\].]\s*)\[|['"]\s*,)\s*$/u;
+// What stands before and behind a text that is a value: state = 'Done', where(tasks, 'state', 'Done'), { state: 'Done' }, ['To do', 'Done'], case 'Done', => 'Done', all.includes('Done'). Not what is only shown, nor the
+// name of a part or a field.
+const BEFORE_VALUE = /(?:[=?]|=>|\|\||&&|(?<![\p{L}\p{N}_$.])(?:case|return)|\.(?:push|unshift|includes|indexOf)\s*\(|(?<!\b(?:ok|text|label|hint)\s*):|(?<![\p{L}\p{N}_$)\].]\s*)\[|['"]\s*,)\s*$/u;
 const BEHIND_VALUE = /^\s*!?=/;
 /** Code, or a sum, with other values in it: change(text) gives what one becomes, or the same. */
 export function valuesInCode(code, change) {
@@ -106,3 +107,5 @@ export function valuesInLogic(logic, change) {
     }));
   return { ...logic, blocks: mapBlocks(logic.blocks, (block) => (block.fields ? { ...block, fields: inFields(block) } : block)), text: inSum(logic.text) };
 }
+/** Whether code still has this text: as a name in { Done: 1 }, say, or only to be shown. */
+export const isInCode = (code, text) => new RegExp(`(?<!${WORD})${escape(text)}(?!${WORD})`, 'u').test(code);

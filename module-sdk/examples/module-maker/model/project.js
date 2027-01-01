@@ -12,7 +12,7 @@
 // Names are what things are called everywhere: a part is 'addButton' in the layout, in blocks and in code. So renaming is a change in all of these.
 import { canHold, kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
 import { inHoles, namesIn, renameIn, renameInText } from '../made/expr.js';
-import { renameInCode, renameInLogic, valuesInCode, valuesInLogic } from './inLogic.js';
+import { isInCode, renameInCode, renameInLogic, valuesInCode, valuesInLogic } from './inLogic.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, nameFrom, RESERVED } from './names.js';
 import { asColumn, tidy } from './tidy.js';
 
@@ -206,8 +206,11 @@ export function copyScreen(project, from) {
     return { ...part, name, ...(part.parts && { parts: part.parts.map(again) }) };
   };
   const { parts, bar, ...rest } = project.screens[from];
-  const made = addScreen(project, placeOfScreen(project, from), rest.title || from, { ...rest, parts: parts.map(again), bar: bar.map(again) });
-  const logic = project.logic[from] && [...names].reduce((l, [a, b]) => renameInLogic(l, 'PART', a, b), valuesInLogic(project.logic[from], (text) => tabs.get(text) ?? text));
+  let it = { screens: { [from]: { ...rest, parts: parts.map(again), bar: bar.map(again) } }, logic: { ...(project.logic[from] && { [from]: project.logic[from] }) }, words: {} };
+  // (What its tabs give are their names, and what is asked about that goes along.)
+  if (tabs.size) it = withValues({ ...it, words: project.words, data: {}, files: {} }, (text) => tabs.get(text) ?? text);
+  const made = addScreen({ ...project, words: each(project.words, (all, l) => (it.words[l] ? { ...all, ...it.words[l] } : all)) }, placeOfScreen(project, from), rest.title || from, it.screens[from]);
+  const logic = it.logic[from] && [...names].reduce((l, [a, b]) => renameInLogic(l, 'PART', a, b), it.logic[from]);
   return { ...made, project: logic ? setLogic(made.project, made.name, logic) : made.project };
 }
 export function removeScreen(project, name) {
@@ -354,6 +357,9 @@ export function renamePick(project, name, from, to) {
   const now = others.reduce((p, other) => setProps(p, other, each(findPart(p, other).part.props, (value) => (Array.isArray(value) ? value.map((one) => (one === from ? to : one)) : value))), project);
   return renameValue(now, from, to);
 }
+/** Whether what somebody wrote as code still has the old one: not all that it may be there for can be told. */
+export const isLeft = ({ logic, files }, text) =>
+  [...Object.values(logic).map((one) => (one.use === 'code' ? one.text : '')), ...Object.keys(files).map((name) => (name.endsWith('.js') ? files[name] : ''))].some((code) => isInCode(code, text));
 /** The words of a text change: its translations stay with it, unless the old one is still used somewhere (used: all texts of the project after the change). */
 export function keepWords(project, from, to, used) {
   if (!from || from === to || !to) return project;

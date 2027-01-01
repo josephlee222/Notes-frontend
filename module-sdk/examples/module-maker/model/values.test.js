@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { b, data_, savedAs, txt, under, words } from '../blocks/testing.js';
 import { TEMPLATES } from '../templates/index.js';
 import { turnTo } from '../templates/turn.js';
-import { valuesInCode } from './inLogic.js';
+import { isInCode, valuesInCode } from './inLogic.js';
 import { codeOf } from './logic.js';
 import { addData, addPlace, copyScreen, findPart, newPart, newProject, putPart, renamePart, renamePick, setData, setFields, setFile, setLogic, setProps } from './project.js';
 
@@ -42,6 +42,14 @@ describe('another name for a column', () => {
     const none = put(newProject(), 'choice', 'size', { options: ['Small', 'Big'] });
     expect(renamePick(none, 'size', 'Large', 'Big')).toBe(none);
   });
+  it('goes along wherever code takes it for a value', () => {
+    for (const code of ["case 'Done':", "return 'Done'", "() => 'Done'", "x || 'Done'", "x && 'Done'", "all.push('Done')", "all.includes('Done')", "all.indexOf('Done')", "a ? 'Done' : b", "x ?? 'Done'"]) expect(valuesInCode(code, () => 'x')).toBe(code.replace('Done', 'x'));
+  });
+  it('says when code has it in another way', () => {
+    for (const code of ["COLORS = { Done: 1 }", "{ 'Done': 1 }", "toast('Done')"]) expect(isInCode(code, 'Done'), code).toBe(true);
+    for (const code of ['allDone()', "'Done2'", "'done'"]) expect(isInCode(code, 'Done'), code).toBe(false);
+    expect(isInCode("'A (b)?'", 'A (b)?')).toBe(true);
+  });
   it('is not taken for the name of something', () => {
     const same = "part('done').open(); when.pressed('done', () => go('done')); sorted(list, 'done'); t('done'); ok({ label: 'done', text: 'done' }); all['done'];";
     expect(valuesInCode(same, () => 'x')).toBe(same);
@@ -60,6 +68,18 @@ describe('the name of a tab', () => {
     const { project, name } = copyScreen(week, 'main');
     expect(codeIn(project, name)).toMatch(/part\('tabs2'\)\.value === 'monthTab2'/);
     expect(codeIn(project)).toBe(codeIn(week));
+  });
+  it('is that of the copy in what shows only there, and in its words', () => {
+    const open = "{if(open = 'history', 'Past', 'Now')}";
+    let p = addData(newProject({ words: { ja: { [open]: "{if(open = 'history', '過去', '今')}" } } }), 'open', { kind: 'text', start: 'today' }).project;
+    p = put(p, 'tabs', 'tabs', { data: 'open' });
+    for (const [from, to] of findPart(p, 'tabs').part.parts.map(({ name }, i) => [name, ['today', 'history'][i]])) p = renamePart(p, from, to);
+    p = put(p, 'text', 'says', { text: open, showWhen: "open = 'history'" });
+    const { project } = copyScreen(p, 'main');
+    expect(findPart(project, 'says2').part.props).toMatchObject({ text: open.replace('history', 'history2'), showWhen: "open = 'history2'" });
+    expect(project.words.ja).toEqual({ ...p.words.ja, [open.replace('history', 'history2')]: "{if(open = 'history2', '過去', '今')}" });
+    expect(findPart(project, 'says')).toEqual(findPart(p, 'says'));
+    expect(project.data).toEqual(p.data);
   });
 });
 
