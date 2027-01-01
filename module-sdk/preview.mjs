@@ -11,7 +11,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { pageOf, viteConfig } from './build.mjs';
+import { buildAlone, pageOf, viteConfig } from './build.mjs';
 import { filesOf } from './files.mjs';
 import { STANDS_IN } from './preview/stand-in.js';
 import { check } from './rules.mjs';
@@ -42,11 +42,11 @@ try {
   stop('The preview needs the libraries of this repository: run `npm ci` in its folder once');
 }
 
-// As the server says it (app/modules/custom/ext_host.py), for everything under `own`.
+// As the server says it (app/modules/custom/ext_host.py), for everything under `own`. (A module that makes modules may run what it made.)
 const rules = (own, origin, writing) =>
   [
     "default-src 'none'",
-    `script-src ${own} 'wasm-unsafe-eval'${writing ? " 'unsafe-inline'" : ''}`,
+    `script-src ${own} 'wasm-unsafe-eval'${manifest.permissions?.includes('packages') ? ' blob:' : ''}${writing ? " 'unsafe-inline'" : ''}`,
     `style-src ${own} 'unsafe-inline'`,
     `img-src ${own} data: blob: ${origin}/uploads/ ${(manifest.network || []).join(' ')}`,
     `font-src ${own} data:`,
@@ -64,6 +64,10 @@ async function pack() {
   packed = { base: `/packed/${randomUUID().slice(0, 8)}/`, files };
 }
 if (options.packed) await pack();
+
+// The scripts in "standalone" are made as in the package, when they are asked for and something has changed since.
+let alone = null;
+const aloneFile = async (path) => (await (alone ||= buildAlone(root, manifest))).get(path);
 
 const uploads = new Map();
 const own = (title) => `<!doctype html>
@@ -105,6 +109,10 @@ const pages = {
         if (packed && pathname.startsWith(packed.base)) {
           const body = packed.files.get(decodeURIComponent(pathname.slice(packed.base.length)));
           return body ? send(TYPES[extname(pathname)] || 'text/plain', body, { 'Content-Security-Policy': rules(origin + packed.base, origin) }) : (res.writeHead(404), res.end());
+        }
+        if (!packed && /^standalone\/[^/]+\.(?:js|css)$/.test(pathname.slice(folder.length)) && pathname.startsWith(folder)) {
+          const body = await aloneFile(pathname.slice(folder.length));
+          if (body) return send(TYPES[extname(pathname)], body);
         }
         if (!packed && pathname.startsWith(folder) && pathname.endsWith('.html')) {
           const html = pageOf(root, { path: decodeURIComponent(pathname.slice(folder.length)), title: manifest.name });
@@ -157,6 +165,7 @@ const [url] = server.resolvedUrls.local;
 console.log(`${manifest.name}: ${url}${packed ? '   (packed)' : ''}`);
 if (!packed) for (const file of ['module.json']) server.watcher.add(join(root, file));
 server.watcher.on('change', async (file) => {
+  if (resolve(file).startsWith(root)) alone = null;
   if (packed && resolve(file).startsWith(root)) await pack();
   if (packed || resolve(file) === join(root, 'module.json')) server.ws.send({ type: 'full-reload' });
 });
