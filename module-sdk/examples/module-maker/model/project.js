@@ -66,8 +66,13 @@ export function findPart(project, name) {
 export const listAround = (project, name) => findPart(project, name)?.path.findLast((p) => kindOf(p.type)?.repeats) || null;
 /** The fields of the things in a list of the data: { title: 'text' }, or null when it isn't one of things. `items` is a sum; its first name counts. */
 export function fieldsOf(project, items) {
+  const name = thingsIn(project, items);
+  return name && (project.data[name].fields || {});
+}
+/** The name of the list of things in the sum that gives a list: 'books' of sorted(books, 'title'). Null when there is none. */
+export function thingsIn(project, items) {
   const name = /[\p{L}_$][\p{L}\p{N}_$]*(?!\s*\()/u.exec(String(items || '').replace(/[\p{L}_$][\p{L}\p{N}_$]*\s*\(/gu, ''))?.[0];
-  return project.data[name]?.kind === 'records' ? project.data[name].fields || {} : null;
+  return project.data[name]?.kind === 'records' ? name : null;
 }
 
 // ---- Changing it ----

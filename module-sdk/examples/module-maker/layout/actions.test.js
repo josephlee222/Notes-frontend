@@ -32,6 +32,23 @@ test('a list that gets its data shows something of it', () => {
   expect(inList('').props).toEqual({});
   expect(tree(giveList(bare, 'full', 'books'))).toBe('list[] full[go]');
 });
+test('a board that gets its data knows where its cards keep their column', () => {
+  const records = (fields) => ({ kind: 'records', start: [], fields: Object.fromEntries(Object.entries(fields).map(([name, kind]) => [name, { kind }])) });
+  const data = { tasks: records({ title: 'text', done: 'yesno' }), plans: records({ Status: 'text', name: 'text' }), odd: records({ state: 'number' }), tags: { kind: 'list', start: [] } };
+  const bare = { ...project, data, screens: { main: { title: '', bar: [], parts: [part('board', 'board', [])] } } };
+  const given = (items, from = bare) => {
+    const made = giveList(from, 'board', items);
+    const { props, parts } = made.screens.main.parts[0];
+    return [props.field, parts.map((one) => one.props.text).join(), Object.keys(made.data[items]?.fields || {}).join()];
+  };
+  expect(given('tasks')).toEqual(['state', '{title}', 'title,done,state']);
+  expect(given('plans')).toEqual(['Status', '{name}', 'Status,name']);
+  expect(given('odd')).toEqual(['state2', '{state}', 'state,state2']);
+  expect(given('tags')).toEqual([undefined, '{item}', '']);
+  // (Another list: what its column was called stays when that is there, too.)
+  expect(given('tasks', giveList(bare, 'board', 'plans'))).toEqual(['state', '{name}', 'title,done,state']);
+  expect(given('tasks', giveList(bare, 'board', 'tasks'))).toEqual(['state', '{title}', 'title,done,state']);
+});
 test('copied parts get names of their own', () => {
   const made = paste(project, project.screens.main.parts[1], { screen: 'main' });
   expect(tree(made.project)).toBe('title card[text row[add undo]] end card2[text2 row2[add2 undo2]]');

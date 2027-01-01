@@ -119,6 +119,11 @@ function make() {
 
 export const usePreviewState = (store) => useSyncExternalStore(store.onChange, () => store.state);
 export const useLog = (log) => useSyncExternalStore(log.onChange, () => log.rows);
+/** What tells what runs in the project that is open, or null as long as nobody wanted to see it. */
+export function useTrace(key) {
+  const store = previewOf(key);
+  return useSyncExternalStore(store.onChange, () => store.trace);
+}
 const nothing = [];
 const never = () => () => {};
 /** The events of the trace, see trace.js. */

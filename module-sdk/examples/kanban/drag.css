@@ -1,19 +1,9 @@
-/* What is dragged and what flies over the page (drag.js, motion.js), for the page and for boards in notes. */
-.dragging :is(.card, .column) {
-  transition: transform var(--notes-short) var(--notes-ease);
-}
-.dragging .placeholder {
-  visibility: hidden;
-}
+/* What is dragged (sortable() of the kit) and what flies over the page (notes-kit/slide), for the page and for boards in notes. */
 .card {
   list-style: none;
 }
 /* (Two classes: it is still a card, and the styles of those may come after these.) */
 .ghost:is(.card, .column) {
-  position: fixed;
-  z-index: 10;
-  margin: 0;
-  pointer-events: none;
   box-shadow: var(--shadow);
   animation: lift var(--notes-short) var(--notes-ease) forwards;
 }
@@ -21,13 +11,4 @@
   to {
     transform: rotate(1.5deg) scale(1.02);
   }
-}
-.flying {
-  position: fixed;
-  z-index: 9;
-  pointer-events: none;
-  list-style: none;
-}
-.flying > * {
-  height: 100%;
 }

@@ -3,6 +3,7 @@ import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import AddCircleOutlineOutlined from '@mui/icons-material/AddCircleOutlineOutlined';
 import ArrowDropDownCircleOutlined from '@mui/icons-material/ArrowDropDownCircleOutlined';
 import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import CheckBoxOutlined from '@mui/icons-material/CheckBoxOutlined';
 import Crop169Outlined from '@mui/icons-material/Crop169Outlined';
 import DonutLargeOutlined from '@mui/icons-material/DonutLargeOutlined';
@@ -29,14 +30,15 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerticalSplitOutlined from '@mui/icons-material/VerticalSplitOutlined';
 import ViewAgendaOutlined from '@mui/icons-material/ViewAgendaOutlined';
 import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
+import ViewKanbanOutlined from '@mui/icons-material/ViewKanbanOutlined';
 import ViewWeekOutlined from '@mui/icons-material/ViewWeekOutlined';
 import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
 import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 
 const ICONS = {
-  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
+  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CalendarMonthOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
   ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, ShowChartOutlined, SmartButtonOutlined, StarBorderOutlined, StickyNote2Outlined, TableRowsOutlined },
-  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewWeekOutlined, WebAssetOutlined },
+  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewKanbanOutlined, ViewWeekOutlined, WebAssetOutlined },
 };
 /** The icon with this name in the catalogue. */
 export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;
