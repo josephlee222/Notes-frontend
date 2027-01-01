@@ -10,7 +10,7 @@ import ModuleBar from './ModuleBar';
 import { ModuleView } from './ModuleView';
 
 const ModuleOffPage = lazyPage(() => import('../ModuleOff'));
-const PackageOffer = lazyDialog(() => import('./PackageOffer'));
+const PackageOffer = lazyDialog(() => import('../PackageOffer'));
 
 /** A page for a custom module (its "page" slot), at /m/<id>. */
 export default function CustomModulePage() {

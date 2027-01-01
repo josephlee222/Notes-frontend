@@ -146,8 +146,8 @@ storage or sign-in.
   pressing the arrow or the back button again goes without it. `TopBar` has `face`, `over`, `inert`, `under` and
   `tinted` for all this. While a window of the app is open,
   frames under it get no taps (`src/viewport.css`): Chrome on Android gave them some of those on the window.
-- `PackageOffer.jsx` (lazy): the window for a module package that a page made and offers (`packages.offer` in the SDK, with the
-  `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
+- `../PackageOffer.jsx` (lazy, and outside the folder, so that it doesn't count as the module's download): the window for a module
+  package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
   themselves in one go.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
