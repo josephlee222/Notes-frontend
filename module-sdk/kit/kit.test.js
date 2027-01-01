@@ -164,12 +164,17 @@ describe('the focus', () => {
 describe('a dialog', () => {
   it('is sent with Ctrl+Enter, but not from its other buttons, nor while a word is being put together', async () => {
     const made = [];
-    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, scrollIntoView() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
+    const node = (tag) => ({ tag, on: {}, style: {}, offsetHeight: 64, setAttribute() {}, append() {}, focus() {}, scrollIntoView() { end('scrolled'); }, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
     Object.assign(document, { body: node('body'), documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0ms' }));
     const end = vi.fn();
     const gone = dialog({ title: 'Delete it?', actions: [{ label: 'Cancel', value: null }, { label: 'Delete', value: true, primary: true, danger: true }] }).then(end);
     const [cancel] = made.filter((n) => n.tag === 'button');
+    const root = made.find((n) => n.tag === 'dialog');
+    root.on.focusin({ target: {} }); // (a field: it is scrolled to above the buttons, and for the buttons the dialog stays where it is)
+    const padding = [root.style.scrollPaddingBottom];
+    root.on.focusin({ target: cancel });
+    expect([...padding, root.style.scrollPaddingBottom]).toEqual(['64px', '']);
     const press = async (target, more) => {
       made.find((n) => n.tag === 'dialog').on.keydown({ key: 'Enter', ctrlKey: true, target, preventDefault() {}, stopPropagation() {}, ...more });
       await new Promise((r) => setTimeout(r));

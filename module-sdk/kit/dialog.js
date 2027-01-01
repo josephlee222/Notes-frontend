@@ -87,16 +87,20 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     };
     root.addEventListener('pointerdown', (e) => (down = beside(e)));
     root.addEventListener('click', (e) => down && beside(e) && finish(null));
+    // A field that gets the focus is scrolled to above the buttons. (They themselves are always in sight: for one of those the title would be scrolled away.)
+    root.addEventListener('focusin', (e) => (root.style.scrollPaddingBottom = buttons.includes(e.target) ? '' : `${foot.offsetHeight}px`));
     document.body.append(root);
     root.showModal();
-    root.style.scrollPaddingBottom = `${foot.offsetHeight}px`; // (a field that gets the focus isn't under the buttons)
     const uncover = bar.cover('dim', () => finish(null));
     const leaveRoom = makeRoom(form);
     onOpen?.({ enable: (on) => primary && (buttons[actions.indexOf(primary)].disabled = !on), finish });
     // (Not on what can't be taken back: Enter would be too quick.)
     const first = root.querySelector('[data-focus]') || root.querySelector('input:checked, select') || buttons.findLast((b) => !b.matches('.danger')) || buttons[0];
     first?.focus({ preventScroll: true });
-    first?.scrollIntoView({ block: 'nearest' }); // (in a low window it may be under the buttons, which Firefox doesn't mind)
+    // It opens at its title. (showModal() itself went to the first thing that can have the focus, which in a long text is a button at its end.)
+    // A field may be further down in a low window, and then under the buttons, which Firefox doesn't mind.
+    root.scrollTop = 0;
+    if (!buttons.includes(first)) first?.scrollIntoView({ block: 'nearest' });
     first?.setAttribute('data-focus', ''); // (in a menu action it can't have it yet: see begin() in the SDK)
     if (first?.matches('input')) first.select(); // (a number as well; where there is nothing to select it does nothing)
     animate(root, [{ opacity: 0, transform: 'scale(0.95)' }, { opacity: 1, transform: 'none' }], { duration: 200 });

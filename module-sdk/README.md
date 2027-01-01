@@ -96,8 +96,8 @@ its page under the app bar, and its code blocks, side panels and menu actions in
 dark, the app's languages, and a phone or a computer. Changes show as soon as they are saved; a mistake in the code shows where
 it is.
 
-A code block of yours is drawn where it is in a note. Under a note without one there is a sample with the `template` of its slot in it,
-which begins anew each time that the page loads. **Show code** opens what is in it: type there to be someone else who changes it.
+A code block of yours is drawn where it is in a note (one in a list only by the app). Under a note without one there is a sample
+with the `template` of its slot in it, which begins anew each time that the page loads. **Show code** opens what is in it: type there to be someone else who changes it.
 `http://localhost:5199/app/note/sample-1?view=1` has a block that can only be read (`editable` is false), as the notes have that are
 shared to read, and with `?ask=1` the module isn't allowed yet. That stays so for the tab until you say `?view=` or `?ask=`.
 

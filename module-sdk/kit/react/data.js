@@ -152,9 +152,9 @@ export function useNote(id) {
 
 /** The day it is, as '2026-12-30', drawn again when it has become another one. endsAt: as in today(). */
 export function useToday({ endsAt = 0 } = {}) {
-  const [day, setDay] = useState(() => today({ endsAt }));
-  useEffect(() => onNewDay(setDay, { endsAt }), [endsAt]);
-  return day;
+  const [, draw] = useState(0);
+  useEffect(() => onNewDay(() => draw((n) => n + 1), { endsAt }), [endsAt]);
+  return today({ endsAt }); // (looked up each time: endsAt may be a setting that was read only now)
 }
 
 /** The person's labels, [{ name, count }]. Needs labels.read. */

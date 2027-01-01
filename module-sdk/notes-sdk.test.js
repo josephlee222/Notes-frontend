@@ -12,7 +12,7 @@ const answer = (i, error) => tell({ id: sent[i].id, ...(error ? { error: { messa
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)) });
+  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)), removeEventListener: (type, fn) => does[type] === fn && delete does[type] });
   sent.length = 0;
   vi.resetModules();
   sdk = await import('./notes-sdk.js');
@@ -75,7 +75,7 @@ describe('the focus in the dialog of a menu action', () => {
     page.activeElement = page.body;
     page.querySelectorAll = (what) => (what === '[data-focus]' ? ['first', 'last'].map((name) => ({ focus: () => (page.activeElement = name) })) : []);
     vi.stubGlobal('document', page);
-    delete does.focus;
+    for (const type of ['focus', 'keydown', 'pointerdown']) delete does[type];
     const said = sdk.connect();
     tell({ id: sent.at(-1).id, result: { hostApi: 2, slot: { type } } });
     await said;
@@ -96,6 +96,10 @@ describe('the focus in the dialog of a menu action', () => {
     does.focus({ type: 'focus' });
     does.keydown({ type: 'keydown', key: 'a' });
     expect(page.activeElement).toBe('button');
+    page.activeElement = page.body;
+    does.pointerdown({ type: 'pointerdown' }); // (on words of the page, to copy them)
+    for (const type of ['focus', 'keydown']) does[type]?.({ type, key: 'Control' });
+    expect(page.activeElement).toBe(page.body);
     await open('panel');
     expect(does.focus).toBe(undefined);
   });

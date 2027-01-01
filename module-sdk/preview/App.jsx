@@ -75,6 +75,13 @@ function Note({ user }) {
   const renderers = codeRenderers(user);
   const parts = partsOf(note.content, renderers);
   const editable = how.view !== '1' && note.permission !== 'view' && !note.locked;
+  // (In the note as it is by now: another block, the panel or another device may have changed it since this was drawn.)
+  const write = (i, code, was) => {
+    const now = partsOf(allNotes().find((n) => n.id === id).content, renderers)[i];
+    if (!now?.renderer || (was !== undefined && was !== now.code)) throw Object.assign(new Error('The block changed'), { code: 'conflict' });
+    changeNote(id, { content: now.withIt(code) });
+    refresh();
+  };
   const show = (i) => (i.type === 'panel' ? setPanel(panel === i.key ? null : i.key) : setAction({ key: i.key, n: Date.now() }));
   return (
     <Box sx={{ display: 'flex' }}>
@@ -90,7 +97,7 @@ function Note({ user }) {
           </Box>
           {parts.map((part, i) =>
             part.renderer ? (
-              <Block key={`${id} ${i}`} {...part} editable={editable} onCode={(code) => (changeNote(id, { content: part.withIt(code) }), refresh())} />
+              <Block key={`${id} ${i}`} {...part} editable={editable} onCode={(code, was) => write(i, code, was)} />
             ) : (
               <Typography key={`${id} ${i}`} component="div" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                 {part.text.replace(/!\[.*?\]\(.*?\)/g, '').trim()}
@@ -110,17 +117,24 @@ function Note({ user }) {
   );
 }
 
-const FENCE = /^(`{3,})([^\s`]*)[^\n]*\n([\s\S]*?)^\1`*[ \t]*$/gm;
+// (Not those in a list, which the app draws as well.)
+const FENCE = /^(`{3,}(?![^\n]*`)|~{3,}(?!~))[ \t]*(\S*)[^\n]*\n([\s\S]*?)^\1[`~]*[ \t]*$/gm;
 /** What is in a note: its text, and where the module draws a block { renderer, code, withIt(code) }, which gives the text of the note with another code in it. */
-function partsOf(content, renderers) {
+function partsOf(text, renderers) {
+  const content = text.replace(/\r\n?/g, '\n');
   const parts = [];
   let at = 0;
-  for (const { 0: all, 2: language, 3: lines, index } of content.matchAll(FENCE)) {
+  for (const { 0: all, 1: fence, 2: word, 3: lines, index } of content.matchAll(FENCE)) {
+    const language = word.toLowerCase();
     if (!renderers[language]) continue;
-    const from = index + all.indexOf('\n') + 1;
-    const withIt = (code) => `${content.slice(0, from)}${code && `${code}\n`}${content.slice(from + lines.length)}`;
+    const end = index + all.length;
+    const withIt = (code) => {
+      // (A longer fence around one that is in it, as the app makes it.)
+      const sign = fence[0].repeat(Math.max(fence.length, ...Array.from(code.matchAll(/`{3,}|~{3,}/g), ([run]) => run.length + 1)));
+      return `${content.slice(0, index)}${sign}${all.slice(fence.length, all.indexOf('\n'))}\n${code && `${code}\n`}${sign}${content.slice(end)}`;
+    };
     parts.push({ text: content.slice(at, index) }, { renderer: renderers[language], code: lines.replace(/\n$/, ''), withIt });
-    at = index + all.length;
+    at = end;
   }
   return [...parts, { text: content.slice(at) }];
 }
@@ -128,17 +142,18 @@ function partsOf(content, renderers) {
 /** One with the slot's template in it, for a note that has none. It isn't in the note, and begins anew with the page. */
 function Sample({ renderer, editable }) {
   const [code, setCode] = useState((renderer.slot.template || renderer.slot.language).replace(/\$0|\|$/, ''));
-  return <Block renderer={renderer} code={code} editable={editable} onCode={setCode} />;
+  const write = (next, was) => {
+    if (was !== undefined && was !== code) throw Object.assign(new Error('The block changed'), { code: 'conflict' });
+    setCode(next);
+  };
+  return <Block renderer={renderer} code={code} editable={editable} onCode={write} />;
 }
 
+/** onCode(code, was): another text for it, for the one it was; or without that from the person, who sees what it is. */
 function Block({ renderer, code, editable, onCode }) {
   const [open, setOpen] = useState(false);
-  const change = (next, was) => {
-    if (was !== code) throw Object.assign(new Error('The block changed'), { code: 'conflict' });
-    onCode(next);
-  };
   return (
-    <ModuleBlock renderer={renderer} code={code} open={open} onOpen={setOpen} onChange={editable ? change : undefined}>
+    <ModuleBlock renderer={renderer} code={code} open={open} onOpen={setOpen} onChange={editable ? onCode : undefined}>
       <Box component="textarea" aria-label="Code" value={code} readOnly={!editable} onChange={(e) => onCode(e.target.value)} rows={Math.min(20, code.split('\n').length + 1)} sx={{ display: 'block', width: '100%', p: 1.5, border: 0, bgcolor: 'transparent', color: 'inherit', font: '14px/1.5 monospace', resize: 'none' }} />
     </ModuleBlock>
   );

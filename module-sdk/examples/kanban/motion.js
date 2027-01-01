@@ -9,7 +9,7 @@ const inView = (r) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.le
 export function measure(nodes, lists = [], landed) {
   const at = new Map();
   for (const n of nodes) at.set(n, { rect: landed?.was.get(n) || n.getBoundingClientRect(), list: n.parentNode });
-  const heights = [...lists].map((l) => [l, landed?.was.get(l)?.height ?? l.offsetHeight]);
+  const heights = [...lists].map((l) => [l, Math.max(0, landed?.was.get(l)?.height ?? l.offsetHeight)]); // (less than nothing for one that only had what was lifted)
   return { at, heights, landed };
 }
 
