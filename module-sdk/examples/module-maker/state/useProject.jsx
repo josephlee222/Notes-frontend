@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { snack, t, trouble } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
+import { arrive } from '../ui/arrive.js';
 import { makeEditor } from './history.js';
 import { makeSaver, openProject } from './saver.js';
 
@@ -105,6 +106,7 @@ function useDialogs() {
           set((all) => all.map((d) => (d.id === id ? { ...d, open: false } : d)));
           setTimeout(() => set((all) => all.filter((d) => d.id !== id)), GONE);
           resolve(value);
+          arrive(); // (it may have been opened from the app bar: nothing here has the focus then)
         };
         set((all) => [...all, { id, Component, props, open: true, close }]);
       }),
