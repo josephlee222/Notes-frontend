@@ -11,6 +11,7 @@ import { useHasGallery } from '../gallery/here.js';
 import { useProjects } from '../state/store.js';
 import { goToOpened, remove } from './actions.js';
 import { aheadWhenIdle } from './ahead.js';
+import { DescribeCard } from './DescribeCard.jsx';
 import { useFileDrop } from './drop.js';
 import { ModuleCard, nameOf, summaryOf } from './ModuleCard.jsx';
 import { OpenDialog } from './OpenDialog.jsx';
@@ -64,6 +65,7 @@ export function Home() {
         <Box component="section" aria-labelledby="start" sx={{ mb: { xs: 3.5, sm: 4.5 } }}>
           <SectionName id="start">{t('Start something new')}</SectionName>
           <WideCards>
+            <DescribeCard />
             {canShare && <WideCard icon={GroupsOutlined} title={t('From others here')} text={t('Modules and parts to start from')} onClick={() => openPage('gallery')} />}
           </WideCards>
           <Start />

@@ -1,13 +1,14 @@
 // A wide card of the first page: another way to begin than the templates. They stand beside each other, on a phone under each other.
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import { t } from 'notes-kit/react';
 import { Tile } from '../ui/controls.jsx';
 
 /** What they are in. Nothing in it takes no room. */
 export const WideCards = ({ children }) => <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', '&:not(:empty)': { mb: 1.5 } }}>{children}</Box>;
 
-/** first: the one that stands out. */
-export function WideCard({ icon, title, text, onClick, first = false }) {
+/** first: the one that stands out; coming: what it opens is being fetched. */
+export function WideCard({ icon, title, text, onClick, first = false, coming = false }) {
   return (
     <ButtonBase
       onClick={onClick}
@@ -22,7 +23,10 @@ export function WideCard({ icon, title, text, onClick, first = false }) {
         <Typography component="div" variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.35 }}>{title}</Typography>
         <Typography component="div" variant="body2" sx={{ color: first ? 'inherit' : 'text.secondary' }}>{text}</Typography>
       </Box>
-      <ChevronRightRounded sx={{ flex: 'none', color: first ? 'inherit' : 'text.secondary' }} />
+      {/* (Only when it takes a while.) */}
+      <Box sx={{ flex: 'none', display: 'grid', placeItems: 'center', width: 24, height: 24, color: first ? 'inherit' : 'text.secondary' }}>
+        {coming ? <CircularProgress size={18} color="inherit" aria-label={t('Loading')} sx={{ animation: 'wait 200ms linear 300ms backwards', '@keyframes wait': { from: { opacity: 0 } } }} /> : <ChevronRightRounded />}
+      </Box>
     </ButtonBase>
   );
 }
