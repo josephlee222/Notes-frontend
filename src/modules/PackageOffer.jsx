@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, Skeleton, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, Skeleton, Typography } from '@mui/material';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
@@ -19,10 +18,10 @@ import { DUR, EASE, Morph, useMotionNav } from '../motion';
 import { saveFile } from '../saveFile';
 import { useLoad } from '../useReset';
 import { questionWords } from './installQuestions';
+import { Chips, Line, Permissions } from './PackageParts';
 import { useModuleSwitch } from './useModuleSwitch';
 import { modulePath, pageSlot, translated } from './custom/info';
-import { permissionIcon } from './custom/permissionIcons';
-import { permissionLong, permissionShort, slotText } from './custom/words';
+import { permissionShort, slotText } from './custom/words';
 
 // The window waits so long for the server's answer before it opens: a quick one is all there at once, and only a slow one
 // needs something to look at meanwhile.
@@ -305,62 +304,29 @@ function Tick() {
   );
 }
 
-/** One line on how it stands. tone: 'success', 'error' or nothing. */
-function Line({ tone, Icon, id, children }) {
-  return (
-    <Box
-      id={id}
-      sx={[
-        { display: 'flex', gap: 1.25, mt: 3, px: 1.75, py: 1.25, borderRadius: '12px', fontSize: '0.8125rem', lineHeight: '1.25rem', fontWeight: 500, overflowWrap: 'anywhere', bgcolor: 'action.hover' },
-        !!tone && (({ palette }) => ({ bgcolor: alpha(palette[tone].main, palette.mode === 'dark' ? 0.18 : 0.12), color: palette[tone][palette.mode === 'dark' ? 'light' : 'dark'] })),
-      ]}
-    >
-      <Icon fontSize="small" />
-      {children}
-    </Box>
-  );
-}
-
 /** What the module may do and where it shows. What its installed version doesn't ask for is marked. */
 function Asks({ info }) {
-  const { installed: was } = info;
+  const { installed: was, optional = [] } = info;
   const heading = { mt: 2.5, mb: 1, fontWeight: 600, color: 'text.secondary' };
   return (
     <>
       <Typography variant="body2" component="h3" sx={heading}>
         {info.permissions.length ? t('It may') : t('It asks for nothing')}
       </Typography>
-      <Box component="ul" hidden={!info.permissions.length} sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: 1.5, '&[hidden]': { display: 'none' } }}>
-        {info.permissions.map((p) => {
-          const Icon = permissionIcon(p);
-          return (
-            <Box component="li" key={p} sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-              <Icon sx={{ mt: 0.5, color: 'text.secondary' }} />
-              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 500 }}>{permissionShort(p)}</Typography>
-                <Typography variant="body2" color="textSecondary">
-                  {was && !was.permissions.includes(p) && (
-                    <Box component="span" sx={{ color: 'primary.main', fontWeight: 600 }}>
-                      {t('New since {version}', { version: was.version })}
-                      {' · '}
-                    </Box>
-                  )}
-                  {permissionLong(p)}
-                </Typography>
-              </Box>
-            </Box>
-          );
-        })}
-      </Box>
+      {info.permissions.length > 0 && <Permissions names={info.permissions} before={(p) => was && !was.permissions.includes(p) && t('New since {version}', { version: was.version })} />}
+      {optional.length > 0 && (
+        <>
+          <Typography variant="body2" component="h3" sx={heading}>
+            {t('It may ask for this later')}
+          </Typography>
+          <Chips words={optional.map(permissionShort)} />
+        </>
+      )}
       <Typography variant="body2" component="h3" sx={heading}>
         {t('Where it shows')}
       </Typography>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-        {info.slots.map((s, i) => (
-          // (A page that is called what the module is needs no name here.)
-          <Chip key={i} size="small" variant="outlined" label={slotText(s.type === 'page' && s.title === info.name ? { ...s, title: '' } : s)} />
-        ))}
-      </Box>
+      {/* (A page that is called what the module is needs no name here.) */}
+      <Chips words={info.slots.map((s) => slotText(s.type === 'page' && s.title === info.name ? { ...s, title: '' } : s))} />
     </>
   );
 }

@@ -102,13 +102,15 @@ with the `template` of its slot in it, which begins anew each time that the page
 shared to read, and with `?ask=1` the module isn't allowed yet. That stays so for the tab until you say `?view=` or `?ask=`.
 
 The notes are made up (`preview/samples.js`), with all that a module may meet: no title, a very long one, locked, shared to read,
-archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. In the browser's console you can
+archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. What the module [asks for later](#asking-later)
+is asked as in the app, and forgotten when the page loads anew. In the browser's console you can
 make things happen: choose the app's frame there, then
 
 | | |
 | --- | --- |
 | `preview.changeNote('sample-1', { title: 'Other' })` | A note changes, as if on another device |
 | `preview.keep('view', { sort: 'title' })` | So does what your module [keeps](#notes-sdkjs): also to fill it. `preview.kept()` gives all of it |
+| `preview.takeBack('notes.read')` | The person takes this back in Settings; without a name everything |
 | `preview.fail = 'rate_limited'` | Every call of the module fails with this [code](#error-codes); `''` ends it |
 | `preview.slow = 2000` | How long a call takes, in milliseconds |
 
@@ -190,8 +192,10 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
-- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `packages`, `events`, `webhooks`. Ask only
+- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `packages`, `gallery`, `events`, `webhooks`. Ask only
   for what you use: people see each one in plain words. A new version that asks for more is asked about again.
+- `optionalPermissions`: what only a part of your module needs, all but `webhooks` and none that is in `permissions` too. It runs without
+  them, and asks when somebody wants that part: see [Asking later](#asking-later). An app that is too old to ask takes the package and never allows them.
 - `network`: up to 10 https origins (`https://api.example.com`, no path) your pages may connect to and load pictures
   from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
@@ -491,7 +495,7 @@ Scripts can't be written in the page itself (see [above](#what-doesnt-work-in-th
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, uploads, packages, permissions, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', 'zh-Hans', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -519,6 +523,7 @@ const { items } = await storage.list('order/'); // [{ key, size, updated_at }] o
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
 await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save or install
+if (permissions.canAsk('events')) live.onclick = async () => (await permissions.ask('events')) && watch(); // what only a part of it needs
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
@@ -630,7 +635,7 @@ counts as one of the 30 changes a minute.
 | `uploads.add`, `packages.offer` | 30 a minute and 1,000 a day for each person, together; a picture up to 25 MB, as in a note, and a package up to 10 MB |
 | A code block | 100,000 characters |
 | `ui.toast` | 200 characters |
-| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes, `packages.offer` after 30 |
+| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes, `packages.offer` and `permissions.ask` after 30 |
 
 ### Error codes
 
@@ -639,8 +644,8 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `code` | Why |
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
-| `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile` or `packages.offer` without a click or a key press just before. Each press saves one picture |
+| `not_declared` | Your `module.json` doesn't ask for the permission, or `permissions.ask` got one that isn't in `optionalPermissions` |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile`, `packages.offer` or `permissions.ask` without a click or a key press just before. Each press saves one picture |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -652,11 +657,11 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `quota_full` | There is no room left for the person's files |
 | `gone` | `uploads.again` for an upload that this app doesn't know |
 | `not_here` | `packages.offer` in anything but a page |
-| `busy` | The window of an earlier `packages.offer` is still open |
+| `busy` | The window of an earlier `packages.offer` or `permissions.ask` is still open |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method` | This version of Notes doesn't know the call |
 | `no_bar` | Only a page has the app bar |
-| `-32600` | The call to `ui`, `block`, `bar` or `packages` got something it can't use (`bar.set` says what in the console) |
+| `-32600` | The call to `ui`, `block`, `bar`, `packages` or `permissions` got something it can't use (`bar.set` says what in the console) |
 | `network` | The server can't be reached |
 | `timeout` | No answer came in time. The change may still have been made |
 | `http_<status>` | Anything else: `http_404` for a note that is gone or no longer shared, `http_400` for a value that isn't right (the message says which) |
@@ -726,6 +731,30 @@ const { url } = await uploads.again('p1'); // rejects with code "gone" when the 
 with their downloads; an iPhone or iPad asks where it should go, as only that can put it among the photos. The answer is
 `{ saved, shared }`: `saved` is false when they changed their mind, and `shared` is true when they chose where it goes. That may
 have been a chat, so don't say then that it was saved. It needs no permission, but a click or a key press just before.
+
+## Asking later
+
+What is in `permissions` is asked for before your module opens: without all of it nobody gets in. When only a part of it needs something,
+list that in `optionalPermissions`. People get in without, and your module asks when they want that part:
+
+```js
+await connect();
+button.hidden = !permissions.has('notes.read') && !permissions.canAsk('notes.read');
+button.onclick = async () => {
+  if (await permissions.ask('notes.read')) fillFromNotes();
+};
+permissions.onChange((granted) => show(granted)); // also when they take it back, in Settings
+```
+
+- `permissions.ask` opens a window of the app, with the app's words for what you ask for. Say on your page, before, what it is good for:
+  the window can't. Several (`permissions.ask('notes.read', 'labels.read')`) come in one window, which answers for all of them together.
+- It gives `true` when all of them are allowed, also when nobody had to be asked, and `false` when they said "Not now". Then go on without, and don't ask again by
+  yourself: leave the button where it is.
+- It works just after a click or a key press (`no_click`), for what is in `optionalPermissions` (`not_declared`), and one window at a time (`busy`).
+- People see what your module may ask for before they install it, and can switch each one on and off in **Settings › Features**. So look with
+  `permissions.has` each time, or listen with `permissions.onChange`. A call without it fails with `consent_needed`.
+- In an app that is too old for this, `has` and `canAsk` are false and `ask` fails with `unknown_method`.
+- When a later version moves one from `optionalPermissions` to `permissions`, it counts for those who allowed it; the others are asked before it opens.
 
 ## Modules that make modules
 

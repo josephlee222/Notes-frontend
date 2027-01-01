@@ -96,7 +96,7 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
     }),
     [onHeight, finish, motionNav],
   );
-  const { phase, frameKey, frameRef, frameProps } = useModuleFrame({ module: item, ui, needsHello: true, ...note });
+  const { phase, question, frameKey, frameRef, frameProps } = useModuleFrame({ module: item, ui, needsHello: true, ...note });
   // 'ready' only means it said hello: it is still working until it shows something or closes.
   useEffect(() => {
     const spin = setTimeout(() => onSlow(true), SPINNER_DELAY);
@@ -119,6 +119,7 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
           <CircularProgress size={28} aria-label={t('Opening {name}', { name: item.label })} />
         </Box>
       )}
+      {question}
     </Box>
   );
 }

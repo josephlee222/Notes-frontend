@@ -1,6 +1,7 @@
 import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
@@ -18,6 +19,7 @@ const ICONS = {
   storage: StorageOutlined,
   uploads: AddPhotoAlternateOutlined,
   packages: Inventory2Outlined,
+  gallery: GroupsOutlined,
   events: NotificationsActiveOutlined,
   webhooks: SendOutlined,
   network: PublicOutlined,

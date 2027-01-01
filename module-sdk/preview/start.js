@@ -23,9 +23,9 @@ if (location.pathname === '/') {
     import('../../src/viewport.css'),
   ]);
   const { id } = given.manifest;
-  window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, fail: how.fail || '', slow: 40, allow: () => [] };
+  window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, fail: how.fail || '', slow: 40, consent: () => {}, takeBack: () => {} };
   Object.assign(window.preview, { kept: () => server.keptBy(id), keep: (key, value) => server.keepFor(id, key, value) });
-  Object.assign(Api, { moduleCall: server.call, moduleUpload: server.upload, offeredPackage: lookAt, moduleConsent: async () => window.preview.allow() });
+  Object.assign(Api, { moduleCall: server.call, moduleUpload: server.upload, offeredPackage: lookAt, moduleConsent: async (id, ...what) => (window.preview.consent(...what), []) });
   document.title = given.manifest.name;
   await startLanguage();
   installOverlayScrollbars();

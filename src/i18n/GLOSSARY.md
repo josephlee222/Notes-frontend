@@ -84,6 +84,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | quota | ストレージの上限 | 配额 | 配額 |
 | activity (log) | アクティビティ | 活动记录 | 活動記錄 |
 | install (a module) | インストール | 安装 | 安裝 |
+| gallery (modules that people share with each other) | ギャラリー | 作品库 | 作品庫 |
 | revoke (a token) | 無効化 | 撤销 | 撤銷 |
 | connect (an app) / connect (to the internet) | 接続 / 接続 | 连接 / 联网 | 連結 / 連線 |
 | needs (a feature needs another) | …が必要 | 依赖 | 需要 |

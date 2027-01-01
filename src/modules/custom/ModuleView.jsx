@@ -75,7 +75,7 @@ export function Consent({ id, info, onCancel, onDone }) {
   const allow = async () => {
     setBusy(true);
     try {
-      const list = await Api.moduleConsent(id, true, missing);
+      const list = await Api.moduleConsent(id, true, { permissions: missing });
       updateUser((u) => ({ ...u, modules: list }));
       onDone?.();
     } catch (e) {
@@ -165,7 +165,7 @@ export function Consent({ id, info, onCancel, onDone }) {
 /** The module's page in a sandboxed frame that fills its container, fading in once the module is ready. */
 function ModuleFrame({ module, onReady, ...host }) {
   const { info } = module;
-  const { phase, slow, retry, frameKey, frameRef, frameProps } = useModuleFrame({ module, ...host });
+  const { phase, slow, retry, question, frameKey, frameRef, frameProps } = useModuleFrame({ module, ...host });
   const ready = phase === 'ready';
   const told = useLatest(onReady);
   useEffect(() => {
@@ -222,6 +222,7 @@ function ModuleFrame({ module, onReady, ...host }) {
           </StateView>
         </Box>
       )}
+      {question}
     </>
   );
 }

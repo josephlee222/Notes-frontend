@@ -19,6 +19,7 @@ import { allNotes, changeNote, onNotesChanged } from './server.js';
 // /app/note/<note id> for all that shows in a note; ?theme=dark&lang=ja say how. For trying more in the console:
 //   preview.changeNote('sample-1', { title: 'Other' })   as if it happened on another device
 //   preview.keep('view', { sort: 'title' })              so does what the module keeps; preview.kept() shows all of it
+//   preview.takeBack('notes.read')                       the person takes this back in Settings (without a name: all of it)
 //   preview.fail = 'rate_limited'                        every call of the module fails with that code; '' ends it
 //   preview.slow = 2000                                  how long a call takes, in ms
 
@@ -27,17 +28,18 @@ const wide = '(min-width: 900px)';
 
 export default function App({ manifest, base }) {
   const [message, setMessage] = useState(null);
-  const [allowed, setAllowed] = useState(how.ask !== '1');
+  const [granted, setGranted] = useState(() => (how.ask === '1' ? [] : infoOf(manifest).permissions)); // (what is optional the module has to ask for)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const theme = useMemo(() => buildTheme(how.theme === 'dark' ? 'dark' : 'light', reduced), [reduced]);
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: false, taken: 0, toast: (text, action) => setMessage({ text, action, key: Date.now() }) }), []);
   const user = useMemo(() => {
     const info = infoOf(manifest);
-    return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...info, base, granted: allowed ? info.permissions : [] } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
-  }, [manifest, base, allowed]);
+    return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...info, base, granted } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
+  }, [manifest, base, granted]);
   const auth = useMemo(() => ({ user, updateUser: quiet }), [user]);
   useEffect(() => {
-    window.preview.allow = () => (setAllowed(true), []);
+    window.preview.consent = (allow, { permissions = [], optional = [] } = {}) => setGranted((now) => (allow ? [...new Set([...now, ...permissions, ...optional])] : now.filter((p) => optional.length && !optional.includes(p))));
+    window.preview.takeBack = (name) => window.preview.consent(false, name ? { optional: [name] } : {});
   }, []);
   return (
     <ThemeProvider theme={theme}>

@@ -58,7 +58,7 @@ const BOOK = [
   [{ id: 'language-days', title: 'Language and days', icon: 'TranslateOutlined', about: 'Write things the way the language does.' }, language],
   [{ id: 'keys-motion', title: 'Keys, movement, timing', icon: 'KeyboardOutlined', about: 'Shortcuts, animation, trying again.' }, keys],
   [{ id: 'places', title: 'Places', icon: 'DashboardOutlined', about: 'Page, block, panel and menu: what each can do.' }, places],
-  [{ id: 'permissions', title: 'Permissions', icon: 'VerifiedUserOutlined', about: 'What a module asks for, and what people read.' }, permissions],
+  [{ id: 'what-it-may', title: 'Permissions', icon: 'VerifiedUserOutlined', about: 'What a module asks for, and what people read.' }, permissions],
   [{ id: 'errors', title: 'Errors', icon: 'ErrorOutlineOutlined', about: 'All codes, and what to do.' }, errors],
   [{ id: 'limits', title: 'Limits', icon: 'SpeedOutlined', about: 'How much, how often, and what doesn\'t work at all.' }, limits],
   [{ id: 'tips', title: 'Tips', icon: 'TipsAndUpdatesOutlined', about: 'Quick, friendly, private, in every language.' }, tips],

@@ -123,7 +123,7 @@ production `https://notes-ext.cat2.link`), so a module never runs inside the app
 storage or sign-in.
 
 `user.modules` lists installed custom modules with a `custom` object (name, version, `base` URL, `entry`, `icon`,
-`permissions`, `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
+`permissions`, `optional` (what it may ask for later), `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
 
 - `info.js` (start-up code, no MUI): `translated()` gives a module its texts in the app's language, with `written` as the
   title that the slot has in `module.json`, for keys and for the module itself. `customNav()` adds a menu and rail
@@ -150,6 +150,9 @@ storage or sign-in.
   package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
   themselves in one go.
+- `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
+  `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
+  answer after `host.granted`, so what it asked for works at once. `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
   block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in
@@ -167,13 +170,13 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close` and `packages.offer` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer` and `permissions.ask` are answered here (the last two open one window at a time); `notes.*`, `labels.*` and `storage.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
-  sent as `host.theme`, changes of the block's code or the open note as `host.context`. `ui.openNote` and `ui.navigate`
+  sent as `host.theme`, changes of the block's code or the open note as `host.context`, what the person allowed or took back as `host.granted`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
 
-Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, Take back,
-and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
+Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, a switch for each thing it can do
+without, Take back, and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
 the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
 are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
 a webhook receiver) is in `/module-sdk`.
