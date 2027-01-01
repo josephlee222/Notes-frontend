@@ -246,6 +246,9 @@ export function Grip({ onClose }) {
 }
 
 const SIDE = 380;
+const SIDE_WIDTH = `clamp(300px, 38vw, ${SIDE}px)`;
+const MOST = '100vw - 64px'; // (MUI leaves 32px around a dialog)
+const slowly = (what) => (reduced() ? 'none' : `${what} 250ms cubic-bezier(0.2, 0, 0, 1)`);
 /**
  * Something that opens over the page: from below on a phone, as a dialog where there is room. title: its heading; actions: buttons at its end; head: beside the title; back: an arrow before it. Its content
  * scrolls. show(Sheet, …) works, too: it takes open and onClose. tall: it is always equally high, whatever is in it; then there can be something at its side, too, where there is room.
@@ -268,15 +271,15 @@ export function Sheet({ open, onClose, title, head, back, actions, width = 560, 
       {actions && <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, [LOW]: { py: 1 }, flex: 'none', borderTop: 1, borderColor: 'divider' }}>{actions}</Box>}
     </>
   );
-  // (What is beside it comes in as it gets wider, and neither of the two is squeezed meanwhile.)
+  // (What is beside it comes in as it gets wider. Neither of the two is squeezed meanwhile, and what there was stays as wide as it is, unless the window is too narrow for both.)
   const beside = tall && (
     <>
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{inner}</Box>
-      {side && <Box sx={{ flex: 'none', width: `clamp(300px, 38vw, ${SIDE}px)`, minHeight: 0, bgcolor: 'action.hover' }}>{side}</Box>}
+      <Box sx={{ flex: 'none', width, maxWidth: side ? `calc(${MOST} - ${SIDE_WIDTH})` : `calc(${MOST})`, transition: slowly('max-width'), display: 'flex', flexDirection: 'column' }}>{inner}</Box>
+      {side && <Box sx={{ flex: 'none', width: SIDE_WIDTH, minHeight: 0, bgcolor: 'action.hover' }}>{side}</Box>}
     </>
   );
   return wide ? (
-    <Dialog open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { sx: { width: tall && side ? width + SIDE : width, maxWidth: 'calc(100vw - 48px)', maxHeight: 'min(780px, calc(100vh - 48px))', borderRadius: '24px', display: 'flex', ...(tall && { flexDirection: 'row', height: 680, transition: reduced() ? 'none' : 'width 250ms cubic-bezier(0.2, 0, 0, 1)' }) } } }}>
+    <Dialog open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { sx: { width: tall && side ? width + SIDE : width, maxWidth: `calc(${MOST})`, maxHeight: 'min(780px, calc(100vh - 48px))', borderRadius: '24px', display: 'flex', ...(tall && { flexDirection: 'row', height: 680, overflow: 'hidden', transition: slowly('width') }) } } }}>
       {beside || inner}
     </Dialog>
   ) : (
