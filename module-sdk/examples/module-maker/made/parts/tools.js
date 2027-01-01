@@ -21,6 +21,20 @@ export function say(node, text) {
 export const outline = (icon) => (typeof icon === 'string' ? icon : icon?.d) || '';
 /** The gap between parts. */
 export const gapOf = ({ gap = 'medium' }) => `gap-${gap}`;
+/** What a part that is filled in has: its value, from the data that it shows (props.data) or, without any, of its own. empty: what stands for nothing. */
+export function keeper(p, empty) {
+  let own;
+  return {
+    get: () => (p.props.data ? (p.read() ?? empty) : (own ?? p.props.value ?? empty)),
+    /** quiet: see p.write() */
+    set(value, options) {
+      if (!p.props.data) own = value;
+      p.write(value, options);
+    },
+  };
+}
+/** What a sum says as a number. One that is none, or empty, is `none`. */
+export const numberOf = (value, none) => (value === '' || value == null || Number.isNaN(+value) ? none : +value);
 
 const CONTROLS = 'button, input, textarea, select, a';
 /** What is written in an element, without what its buttons and menus say. */

@@ -5,6 +5,7 @@ import ArrowDropDownCircleOutlined from '@mui/icons-material/ArrowDropDownCircle
 import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
 import CheckBoxOutlined from '@mui/icons-material/CheckBoxOutlined';
 import Crop169Outlined from '@mui/icons-material/Crop169Outlined';
+import DonutLargeOutlined from '@mui/icons-material/DonutLargeOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import FormatListBulletedOutlined from '@mui/icons-material/FormatListBulletedOutlined';
 import GridViewOutlined from '@mui/icons-material/GridViewOutlined';
@@ -15,13 +16,16 @@ import LinearScaleOutlined from '@mui/icons-material/LinearScaleOutlined';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import PinOutlined from '@mui/icons-material/PinOutlined';
 import RadioButtonCheckedOutlined from '@mui/icons-material/RadioButtonCheckedOutlined';
+import ShowChartOutlined from '@mui/icons-material/ShowChartOutlined';
 import SmartButtonOutlined from '@mui/icons-material/SmartButtonOutlined';
+import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import TableRowsOutlined from '@mui/icons-material/TableRowsOutlined';
 import TextFieldsOutlined from '@mui/icons-material/TextFieldsOutlined';
 import TitleOutlined from '@mui/icons-material/TitleOutlined';
 import ToggleOnOutlined from '@mui/icons-material/ToggleOnOutlined';
 import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerticalSplitOutlined from '@mui/icons-material/VerticalSplitOutlined';
 import ViewAgendaOutlined from '@mui/icons-material/ViewAgendaOutlined';
 import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
@@ -30,9 +34,9 @@ import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
 import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 
 const ICONS = {
-  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
-  ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, SmartButtonOutlined, StickyNote2Outlined, TableRowsOutlined },
-  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewWeekOutlined, WebAssetOutlined },
+  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
+  ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, ShowChartOutlined, SmartButtonOutlined, StarBorderOutlined, StickyNote2Outlined, TableRowsOutlined },
+  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewWeekOutlined, WebAssetOutlined },
 };
 /** The icon with this name in the catalogue. */
 export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;

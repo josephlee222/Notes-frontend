@@ -7,6 +7,7 @@ const { begin, canChange, data } = await import('./data.js');
 const { makeScreen } = await import('./screen.js');
 const { now } = await import('./now.js');
 const { WORDS } = await import('./words.js');
+const { WORDS: MORE } = await import('./parts/moreWords.js');
 const { PARTS } = await import('./parts/index.js');
 const { speak } = await import('notes-kit');
 
@@ -62,7 +63,7 @@ describe('a screen', () => {
     await speak('en');
   });
   it('has no word of its own for what people write on their buttons in another sense', () => {
-    for (const all of Object.values(WORDS)) expect(Object.keys(all)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(?:More|Less|Open|Close|Start|Next|Read)$/)]));
+    for (const all of [...Object.values(WORDS), ...Object.values(MORE)]) expect(Object.keys(all)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(?:More|Less|Open|Close|Start|Next|Read)$/)]));
   });
   it('knows what is in a field that does not show', () => {
     const { views } = screen(part('textField', 'name', { value: 'Mei', showWhen: 'glasses > 5' }), part('numberField', 'n', { data: 'glasses', showWhen: 'false' }), part('date', 'day', { showWhen: 'false' }), part('checkbox', 'yes', { showWhen: 'false' }));

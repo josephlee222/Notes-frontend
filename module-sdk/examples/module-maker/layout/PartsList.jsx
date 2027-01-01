@@ -80,7 +80,7 @@ function PartTile({ tile, tall, best, isStop, onStop, onAdded }) {
   const { type, name, about } = tile;
   const icon = iconNamed(tile.icon);
   return (
-    <Tooltip describeChild title={t(about)} placement={tall ? 'bottom' : 'right'} enterDelay={600} enterNextDelay={300} disableTouchListener>
+    <Tooltip describeChild title={t(about)} placement={tall ? 'bottom' : 'right'} enterDelay={600} enterNextDelay={300} disableTouchListener disableInteractive>
       <ButtonBase
         data-tile={type}
         tabIndex={isStop ? 0 : -1}

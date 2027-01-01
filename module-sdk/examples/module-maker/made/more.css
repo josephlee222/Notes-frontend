@@ -1,1 +1,62 @@
 /* The large parts (parts/more.js). It comes after made.css, and is only there when one of them is. */
+@layer notes-made {
+  /* ---- Stars ---- */
+  /* (The first star is in line with the name over it: each has more room than it fills, as long as there is any.) */
+  .stars {
+    display: flex;
+    margin-inline-start: calc((2rem - clamp(2rem, 100% / var(--all), 2.75rem)) / 2);
+    border-radius: 12px;
+  }
+  .stars > * {
+    position: relative;
+    flex: 0 1 2.75rem;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 2.75rem;
+    border-radius: 12px;
+  }
+  .stars label {
+    cursor: pointer;
+  }
+  .stars input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .stars .icon {
+    width: min(2rem, 100%);
+    height: 2rem;
+    fill: transparent;
+    stroke: var(--notes-text-muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    overflow: visible;
+    transition: fill var(--notes-short) linear, stroke var(--notes-short) linear;
+  }
+  .stars .on .icon {
+    fill: var(--notes-accent);
+    stroke: var(--notes-primary);
+  }
+  @media (hover: hover) {
+    .stars label:not(.on):is(:hover, :has(~ label:hover)) .icon {
+      fill: color-mix(in srgb, var(--notes-accent) 50%, transparent);
+    }
+  }
+  .stars label:active .icon {
+    transform: scale(0.85);
+  }
+  .stars label:has(:focus-visible) {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: active) {
+    .stars .icon {
+      stroke: CanvasText;
+    }
+    .stars .on .icon {
+      fill: Highlight;
+    }
+  }
+}
