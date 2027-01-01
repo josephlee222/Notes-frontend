@@ -75,8 +75,27 @@ describe('the package', () => {
       p = { ...p, languages: ['ja'], words: { ja: { [name]: name } } };
       const files = made(p);
       expect(check(files).errors, name).toEqual([]);
-      expect([...files.keys()], name).toContain(`${more.name}.js`);
+      expect([...files.keys()], name).toContain(/^[ -~]+$/.test(more.name) ? `${more.name}.js` : 'file.js');
     }
+  });
+  it('has only files that the app finds: with plain letters in their names', () => {
+    const files = { '週.js': "import { b } from './kit2.js';\nexport const a = b;", 'kit2.js': 'export const b = 1;', 'ｋｉｔ.js': '', 'été.css': 'p {}', 'thing2.js': '' };
+    let p = { ...water(), files };
+    for (const [title, text] of [['設定', "import { a } from './週.js';\nwhen.opens(() => toast('./週', a));"], ['設定', 'let b;'], ['今日2', 'let c;']]) {
+      const more = addScreen(p, 'page', title);
+      p = setLogic(more.project, more.name, { use: 'code', text });
+    }
+    expect(Object.keys(p.screens)).toEqual(['main', '設定', '設定2', '今日2']);
+    const all = new Map([...made(p)].map(([path, body]) => [path, new TextDecoder().decode(body)]));
+    const names = [...all.keys()].filter((path) => !/^(?:page|project|kit|main|module|maker|words|icon)\./.test(path));
+    expect(names).toEqual(['file.js', 'file2.js', 'file3.js', 'file4.js', 'kit2.js', 'kit3.js', 'ete.css', 'thing2.js']);
+    expect(all.get('page.js')).toContain("import './file.js';\nimport './file2.js';\nimport './file3.js';\n");
+    expect(all.get('page.html')).toContain('href="./ete.css"');
+    expect(all.get('file.js')).toContain("from './file4.js'");
+    expect(all.get('file4.js')).toContain("from './kit2.js'");
+    // (Everything else is called as it was.)
+    expect(all.get('project.js')).toContain('設定');
+    expect(made(water())).toEqual(made({ ...water(), files: {} }));
   });
   it('is one that installs', () => {
     let p = water();

@@ -3,6 +3,7 @@ import { t } from '../../../kit/texts.js';
 import { writeBlock } from '../made/blockText.js';
 import { codeOf } from './logic.js';
 import { placeOf, PLACES } from './catalogue.js';
+import { freeName, lower, RESERVED } from './names.js';
 import { print, quote } from './print.js';
 import { permissionsOf } from './uses.js';
 import { ownWord, packedWords } from './words.js';
@@ -143,13 +144,26 @@ export function textFiles(project) {
   return files;
 }
 
+/** The same files with plain letters in their names, wherever one is named: the app finds no others (設定.js, for a screen called 設定). */
+function withPlainNames(files) {
+  const names = new Map();
+  for (const path of files.keys()) {
+    if (/^[\x21-\x7e]+$/.test(path)) continue;
+    const [, base, end] = /^(.*?)(\.\w+)$/.exec(path);
+    const plain = base.normalize('NFKD').replace(/[^\w$-]/g, '').replace(/^[^a-z]+/i, '') || 'file';
+    names.set(path, freeName(plain, [...RESERVED, ...[...files.keys(), ...names.values()].map((one) => one.replace(/\.\w+$/, ''))], lower) + end);
+  }
+  const inText = (text) => [...names].reduce((all, [from, to]) => all.replaceAll(`./${from}`, `./${to}`), text);
+  return names.size ? new Map([...files].map(([path, text]) => [names.get(path) ?? path, inText(text)])) : files;
+}
+
 /**
  * The whole package: Map of path -> bytes. kit, styles: the text of what made modules run on (standalone/made.js and .css). source: also put the project in, so that the
  * zip can be opened here again.
  */
 export function packageFiles(project, { kit, styles, source = true }) {
   const text = new TextEncoder();
-  const files = new Map([...textFiles(project)].map(([path, body]) => [path, text.encode(body)]));
+  const files = new Map([...withPlainNames(textFiles(project))].map(([path, body]) => [path, text.encode(body)]));
   files.set('kit.js', text.encode(kit));
   files.set('kit.css', text.encode(styles));
   for (const [name, url] of Object.entries(project.pictures)) files.set(`pictures/${name}`, bytesOf(url));
