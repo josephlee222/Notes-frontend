@@ -73,7 +73,7 @@ export function usesOf(project, name) {
       for (const part of list) {
         const fields = kindOf(part.type)?.repeats ? Object.keys(fieldsOf(project, part.props.items) || {}) : [];
         const inside = hidden || fields.includes(name);
-        const used = propsOf(part.type).some(({ key, kind }) => !(part.type === 'list' && key === 'only' ? inside : hidden) && inSums(sumsIn(part.props[key], kind), name));
+        const used = propsOf(part.type).some(({ key, kind }) => !(key === 'only' ? inside : hidden) && inSums(sumsIn(part.props[key], kind), name));
         if (used) uses.push({ kind: 'part', name: part.name, screen, part, at: atPart(screen, part.name) });
         if (part.parts) look(part.parts, inside);
       }

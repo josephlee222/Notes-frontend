@@ -27,7 +27,7 @@ import ViewAgendaOutlined from '@mui/icons-material/ViewAgendaOutlined';
 import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
 import ViewWeekOutlined from '@mui/icons-material/ViewWeekOutlined';
 import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
-import { kindOf, KINDS, placeOf } from '../model/catalogue.js';
+import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 
 const ICONS = {
   ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
@@ -36,6 +36,6 @@ const ICONS = {
 };
 /** The icon with this name in the catalogue. */
 export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;
-export const iconOfPart = (type) => iconNamed(kindOf(type)?.icon);
+export const iconOfPart = (part) => iconNamed(tileOf(part).icon);
 export const iconOfData = (kind) => iconNamed(KINDS.find((k) => k.kind === kind)?.icon);
 export const iconOfPlace = (id) => iconNamed(placeOf(id)?.icon);

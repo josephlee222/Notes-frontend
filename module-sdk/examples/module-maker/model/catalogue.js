@@ -9,11 +9,25 @@
 //   list     a sum that gives a list     field: the name of a field of the things in that list (`in`: the property that names the list)
 //   choice   one of `options`    icon    { name, d }    yesno    number    screen: the name of a screen
 //   options  a list of texts, translated    picture: pictures/cat.webp or an address, sums in {…}    label: a label of the person's notes
+// And what else a property may say: start, help, more (it stands under "More"), when(props): only asked for then, min and max of a number, of (on a field too: the kinds of
+// fields that fit), optional: true or a function of the properties, for data, a list or a field that may be left empty.
+//
+// What a part may say besides its props:
+//   pressed, edited, done, moved   what can happen to it, see EVENTS: true, or how the planner says it here
+//   valued   what part('name').value is: 'number', 'text', 'yesno' or 'date'      does: ['start', …]   what else code and blocks can do with it: part('name').start()
+//   holds    other parts can be in it      repeats: they are drawn for each thing of props.items, and a press is about one of them
+//   only     ['tab']: what it can hold, when not anything      inside: 'tabs': the only kind it can be in, which has it in its `only`. Elsewhere it becomes a column
+//   starts   [{ type, props }]: the parts that a new one has in it
+//   tiles    [{ name, icon, about, props }]: its entries in the list of parts, when one isn't enough, or none ([]). What is set in `props.look` tells which one a part is
+//   wide     nobody wants it between the buttons of a row      large: only in the bigger of the two builds of what modules run on, see pack/kitFiles.js
 const word = (value, name) => ({ value, name });
 const GAP = { key: 'gap', kind: 'choice', name: 'Space between', options: [word('none', 'None'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true };
 const ALIGN = { key: 'align', kind: 'choice', name: 'Side', options: [word('start', 'Left'), word('center', 'Middle'), word('end', 'Right')], start: 'start' };
 const OPENS = { key: 'opens', kind: 'screen', name: 'Opens screen', help: 'Goes there when it is pressed. Without any blocks or code.' };
 const LABEL = { key: 'label', kind: 'text', name: 'Label' };
+
+/** What can happen to a part, when.pressed('add', …), and how the planner says it. In this order: what a field is there for comes first. */
+export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card was moved' };
 
 export const GROUPS = [
   { id: 'show', name: 'Show' },
@@ -64,10 +78,10 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'chart', group: 'show', name: 'Bar chart', icon: 'BarChartOutlined', about: 'The numbers of a list as bars.',
+    type: 'chart', group: 'show', name: 'Bar chart', icon: 'BarChartOutlined', about: 'The numbers of a list as bars.', wide: true,
     props: [
       { key: 'values', kind: 'list', name: 'Numbers', help: 'A list of numbers, or of things with a number in them.' },
-      { key: 'field', kind: 'field', in: 'values', name: 'Field with the number' },
+      { key: 'field', kind: 'field', in: 'values', of: ['number'], name: 'Field with the number' },
       { key: 'most', kind: 'number', name: 'How many bars', start: 7, min: 1, max: 60 },
       { key: 'labels', kind: 'choice', name: 'Under the bars', help: 'With weekdays the last bar is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none' },
       { key: 'now', kind: 'sum', name: 'The number of today', help: 'The last bar, when the list only has the days before, such as glasses.', when: (props) => props.labels === 'weekdays' },
@@ -77,7 +91,7 @@ export const CATALOGUE = [
       { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true },
     ],
   },
-  { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', props: [] },
+  { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', wide: true, props: [] },
 
   // ---- Press and fill in
   {
@@ -101,7 +115,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'textField', group: 'press', name: 'Text field', icon: 'TextFieldsOutlined', about: 'A line or several lines to write in.', pressed: true, edited: true,
+    type: 'textField', group: 'press', name: 'Text field', icon: 'TextFieldsOutlined', about: 'A line or several lines to write in.', edited: true, pressed: 'When Enter is pressed', valued: 'text',
     props: [
       LABEL,
       { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its text in' },
@@ -110,7 +124,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'numberField', group: 'press', name: 'Number', icon: 'PinOutlined', about: 'A number with minus and plus.', edited: true, pressed: true,
+    type: 'numberField', group: 'press', name: 'Number', icon: 'PinOutlined', about: 'A number with minus and plus.', edited: true, pressed: 'When Enter is pressed', valued: 'number',
     props: [
       LABEL,
       { key: 'data', kind: 'data', of: ['number'], name: 'Keeps its number in' },
@@ -121,7 +135,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'checkbox', group: 'press', name: 'Checkbox', icon: 'CheckBoxOutlined', about: 'Done or not done.', edited: true,
+    type: 'checkbox', group: 'press', name: 'Checkbox', icon: 'CheckBoxOutlined', about: 'Done or not done.', edited: true, valued: 'yesno',
     props: [
       { ...LABEL, start: 'Done' },
       { key: 'data', kind: 'data', of: ['yesno'], name: 'Keeps it in' },
@@ -130,7 +144,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'switch', group: 'press', name: 'Switch', icon: 'ToggleOnOutlined', about: 'On or off, such as a setting.', edited: true,
+    type: 'switch', group: 'press', name: 'Switch', icon: 'ToggleOnOutlined', about: 'On or off, such as a setting.', edited: true, valued: 'yesno',
     props: [
       { ...LABEL, start: 'Switch' },
       { key: 'data', kind: 'data', of: ['yesno'], name: 'Keeps it in' },
@@ -138,7 +152,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'choice', group: 'press', name: 'Choice', icon: 'ArrowDropDownCircleOutlined', about: 'One of several.', edited: true,
+    type: 'choice', group: 'press', name: 'Choice', icon: 'ArrowDropDownCircleOutlined', about: 'One of several.', edited: true, valued: 'text',
     props: [
       LABEL,
       { key: 'options', kind: 'options', name: 'To choose from', start: ['One', 'Two', 'Three'], when: (props) => !props.from },
@@ -148,13 +162,13 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'date', group: 'press', name: 'Date', icon: 'EventOutlined', about: 'A day from the calendar.', edited: true,
+    type: 'date', group: 'press', name: 'Date', icon: 'EventOutlined', about: 'A day from the calendar.', edited: true, valued: 'date',
     props: [LABEL, { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the day in' }],
   },
 
   // ---- Arrange
   {
-    type: 'row', group: 'arrange', name: 'Row', icon: 'ViewWeekOutlined', about: 'Parts beside each other.', holds: true,
+    type: 'row', group: 'arrange', name: 'Row', icon: 'ViewWeekOutlined', about: 'Parts beside each other.', holds: true, wide: true,
     props: [
       { ...ALIGN, options: [...ALIGN.options, word('between', 'To both sides')] },
       GAP,
@@ -166,7 +180,7 @@ export const CATALOGUE = [
     props: [{ ...ALIGN, options: [word('fill', 'Full width'), ...ALIGN.options], start: 'fill' }, { ...GAP, start: 'small' }],
   },
   {
-    type: 'card', group: 'arrange', name: 'Card', icon: 'Crop169Outlined', about: 'Parts that belong together, on a card.', holds: true, pressed: true,
+    type: 'card', group: 'arrange', name: 'Card', icon: 'Crop169Outlined', about: 'Parts that belong together, on a card.', holds: true, pressed: true, wide: true,
     props: [
       { key: 'look', kind: 'choice', name: 'Look', options: [word('outlined', 'Card'), word('filled', 'Coloured'), word('plain', 'Plain')], start: 'outlined' },
       OPENS,
@@ -174,11 +188,11 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'grid', group: 'arrange', name: 'Grid', icon: 'GridViewOutlined', about: 'Parts beside and under each other, as many as fit.', holds: true,
+    type: 'grid', group: 'arrange', name: 'Grid', icon: 'GridViewOutlined', about: 'Parts beside and under each other, as many as fit.', holds: true, wide: true,
     props: [{ key: 'cells', kind: 'choice', name: 'Width of each', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium' }, GAP],
   },
   {
-    type: 'list', group: 'arrange', name: 'List', icon: 'FormatListBulletedOutlined', about: 'The parts in it are drawn for each thing in a list. {item} is the thing, {title} one of its fields.', holds: true, pressed: true, repeats: true,
+    type: 'list', group: 'arrange', name: 'List', icon: 'FormatListBulletedOutlined', about: 'The parts in it are drawn for each thing in a list. {item} is the thing, {title} one of its fields.', holds: true, pressed: 'When one of them is pressed', repeats: true, wide: true,
     props: [
       { key: 'items', kind: 'list', name: 'The list' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('lines', 'Lines'), word('cards', 'Cards'), word('plain', 'Plain')], start: 'lines' },
@@ -191,7 +205,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true,
+    type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true, wide: true,
     props: [
       { key: 'label', kind: 'label', name: 'With the label' },
       { key: 'nested', kind: 'yesno', name: 'And the labels under it', when: (props) => !!props.label },
@@ -206,6 +220,25 @@ export const CATALOGUE = [
 ];
 
 export const kindOf = (type) => CATALOGUE.find((k) => k.type === type);
+/** What there is to take from the list of parts: { type, group, name, icon, about, props }. Most parts are there once. */
+export const TILES = CATALOGUE.flatMap(({ type, group, name, icon, about, tiles = [{}] }) => tiles.map((tile) => ({ type, group, name, icon, about, props: {}, ...tile })));
+/** What a part is called and its icon, wherever it shows: those of the tile with its look, or its own. */
+export const tileOf = (part) => TILES.findLast(({ type, props }) => type === part.type && (!props.look || props.look === part.props?.look)) || kindOf(part.type) || { name: part.type };
+/** What can happen to a part of this kind, as [{ event, name }]. Without a kind it is a button in the app bar: that can only be pressed. */
+export const eventsOf = (type) => {
+  const kind = type ? kindOf(type) : { pressed: true };
+  return Object.keys(EVENTS).filter((event) => kind?.[event]).map((event) => ({ event, name: kind[event] === true ? EVENTS[event] : kind[event] }));
+};
+export const canHappen = (type, event) => eventsOf(type).some((one) => one.event === event);
+/** Whether part('name').start() and the like is of any use with a part of this kind. (Everything that isn't here can be done with any part.) */
+const ONLY_SOME = ['start', 'pause', 'reset', 'open'];
+export const canDo = (type, what) => !ONLY_SOME.includes(what) || !!kindOf(type)?.does?.includes(what);
+/** Whether a part of this kind can be right in one of that kind, or (without one) on the screen itself. */
+export const canHold = (outer, type) => {
+  const [around, { inside } = {}] = [outer && kindOf(outer), kindOf(type)];
+  if (inside && inside !== outer) return false;
+  return !around || (around.only ? around.only.includes(type) : !!around.holds);
+};
 /** All properties of a part, its own and the common ones. */
 export const propsOf = (type) => [...(kindOf(type)?.props || []), ...COMMON];
 /** What a new one starts with. */
@@ -239,5 +272,8 @@ export const placeOf = (id) => PLACES.find((p) => p.id === id);
 export const catalogueWords = () => {
   const props = [...COMMON, ...CATALOGUE.flatMap((part) => part.props)];
   const starts = props.filter(({ kind, start }) => start && ['text', 'options'].includes(kind)).flatMap(({ start }) => start);
-  return [...new Set([...[...GROUPS, ...CATALOGUE, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, options = [] }) => [name, help, ...options.map((o) => o.name)]), ...starts])].filter(Boolean);
+  // (Also what is set in the tiles and in the parts that a new one has in it.)
+  const given = CATALOGUE.flatMap(({ type, tiles = [], starts: inner = [] }) => [...tiles.map((tile) => ({ type, ...tile })), ...inner]).flatMap(({ type, props: set = {} }) => kindOf(type).props.filter(({ key, kind }) => set[key] && ['text', 'options'].includes(kind)).flatMap(({ key }) => set[key]));
+  const events = CATALOGUE.flatMap(({ type }) => eventsOf(type).map(({ name }) => name));
+  return [...new Set([...[...GROUPS, ...CATALOGUE, ...TILES, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, options = [] }) => [name, help, ...options.map((o) => o.name)]), ...starts, ...given, ...Object.values(EVENTS), ...events])].filter(Boolean);
 };

@@ -9,6 +9,8 @@ export function eventText(project, { when, of, name }) {
   const is = {
     pressed: () => (isEnter(project, of) ? partTitle(project, of, 'pressed') : t('“{name}” was pressed', { name: partTitle(project, of) })),
     edited: () => t('“{name}” was changed', { name: partTitle(project, of) }),
+    done: () => t('The time of “{name}” was up', { name: partTitle(project, of) }),
+    moved: () => t('A card in “{name}” was moved', { name: partTitle(project, of) }),
     opens: () => (of && project.screens[of] ? t('The screen “{name}” opened', { name: screenTitle(project, of) }) : t('The module opened')),
     changes: () => t('“{name}” changed', { name: of }),
     every: () => (of ? tn(of, 'Every {n} second', 'Every {n} seconds') : t('Time went by')),

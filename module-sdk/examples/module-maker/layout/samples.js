@@ -1,5 +1,6 @@
 // What stands on the canvas where there is no data yet: a list with nothing in it shows a few made-up things, so that one sees the parts that are drawn for each.
 import { language, t, today } from 'notes-kit';
+import { kindOf } from '../model/catalogue.js';
 import { allParts, fieldsOf } from '../model/project.js';
 import { lookUp } from '../words/dictionary.js';
 
@@ -23,7 +24,7 @@ export function samplesOf(project, items) {
 export function givenTo(project, screen) {
   for (const { parts } of Object.values(project.screens)) {
     for (const part of allParts(parts)) {
-      if (part.props.opens !== screen || part.type !== 'list') continue;
+      if (part.props.opens !== screen || !kindOf(part.type).repeats) continue;
       const fields = fieldsOf(project, part.props.items);
       if (fields) return { fields, sample: startsOf(project, part.props.items)?.[0] || samplesOf(project, part.props.items)[0] };
     }

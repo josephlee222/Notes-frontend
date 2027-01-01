@@ -1,6 +1,6 @@
 // Pieces of code to put in, made for this module: with its own parts, screens and data in them where there are any. ${…} is a gap to fill in, and Tab goes to the next.
 import { language, t } from '../../../kit/texts.js';
-import { kindOf } from '../model/catalogue.js';
+import { canHappen } from '../model/catalogue.js';
 import { allParts } from '../model/project.js';
 import { partWords } from './complete.js';
 
@@ -13,8 +13,8 @@ function first(project, screen) {
   return {
     parts,
     // (Buttons first: those are what one presses.)
-    pressed: parts.filter((p) => !p.type || kindOf(p.type)?.pressed).sort((a, b) => /utton$/.test(b.type || '') - /utton$/.test(a.type || '')),
-    edited: parts.filter((p) => p.type && kindOf(p.type)?.edited),
+    pressed: parts.filter((p) => canHappen(p.type, 'pressed')).sort((a, b) => /utton$/.test(b.type || '') - /utton$/.test(a.type || '')),
+    edited: parts.filter((p) => canHappen(p.type, 'edited')),
     number: kind('number'),
     list: kind('list', 'records'),
     records: kind('records'),

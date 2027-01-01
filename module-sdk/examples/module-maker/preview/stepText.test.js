@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { project } from '../blocks/testing.js';
+import { EVENTS } from '../model/catalogue.js';
 import { eventText, outcome } from './stepText.js';
 
 it('says what happened', () => {
@@ -7,6 +8,8 @@ it('says what happened', () => {
   expect([say({ when: 'pressed', of: 'add' }), say({ when: 'pressed', of: 'title' }), say({ when: 'edited', of: 'title' }), say({ when: 'pressed', of: 'gone' })]).toEqual(['“Add a glass” was pressed', 'Enter in “A new book”', '“A new book” was changed', '“gone” was pressed']);
   expect([say({ when: 'opens' }), say({ when: 'opens', of: 'book' }), say({ when: 'changes', of: 'glasses' })]).toEqual(['The module opened', 'The screen “Book” opened', '“glasses” changed']);
   expect([say({ when: 'every', of: 1 }), say({ when: 'every', of: 300 }), say({ when: 'every' })]).toEqual(['Every 1 second', 'Every 300 seconds', 'Time went by']);
+  // (Whatever there is for a part has words of its own.)
+  for (const when of Object.keys(EVENTS)) expect(say({ when, of: 'add' })).toContain('“Add a glass”');
   expect([say({ name: 'addGlass' }), say({}), say({ when: 'toString' })]).toEqual(['addGlass() ran', 'Other code ran', 'Other code ran']);
 });
 it('says what came of a step', () => {

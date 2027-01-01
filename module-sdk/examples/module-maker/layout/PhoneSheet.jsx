@@ -7,7 +7,7 @@ import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import DragIndicatorRounded from '@mui/icons-material/DragIndicatorRounded';
 import { isComposing, openMenu, t } from 'notes-kit/react';
-import { findPart } from '../model/project.js';
+import { canRemove, findPart } from '../model/project.js';
 import { canStep } from './actions.js';
 import { kindName, useDragging, usePlanner } from './Planner.jsx';
 import { Properties } from './Properties.jsx';
@@ -99,7 +99,7 @@ function Buttons({ onClose }) {
         { label: t('Move up'), disabled: !canStep(project, selected, -1), onPick: () => act.step(selected, -1) },
         { label: t('Move down'), disabled: !canStep(project, selected, 1), onPick: () => act.step(selected, 1) },
         around && { divider: true },
-        around && { label: t('Select what it is in: {part}', { part: kindName(around.type) }), onPick: () => select(around.name) },
+        around && { label: t('Select what it is in: {part}', { part: kindName(around) }), onPick: () => select(around.name) },
       ].filter(Boolean),
       { label: t('Move') },
     );
@@ -107,7 +107,7 @@ function Buttons({ onClose }) {
     <Box sx={{ display: 'flex', ml: 'auto', flex: 'none', mr: -1 }}>
       <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => drag.grab(e, whatIs(at.part), { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
       <IconButton size="small" aria-label={t('Copy')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
-      <IconButton size="small" aria-label={t('Delete')} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
+      <IconButton size="small" aria-label={t('Delete')} disabled={!canRemove(project, selected)} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
       {close}
     </Box>
   );

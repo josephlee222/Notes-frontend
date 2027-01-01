@@ -3,6 +3,7 @@
 import { parse } from 'acorn';
 import { describe, expect, it } from 'vitest';
 import { newPart, putPart, renameData, renamePart, renameScreen, setLogic } from '../model/project.js';
+import { putMadeUp, withMadeUp } from '../model/testing.js';
 import { textsInCode } from '../model/words.js';
 import { codeFrom } from './generate.js';
 import { b, data_, item, n, project, run, savedAs, txt, under, words } from './testing.js';
@@ -326,4 +327,29 @@ it('leaves out what lies about, and what is switched off', () => {
   const out = make([b('say', { TEXT: words('Loose') }), b('number', { NUM: 1 }), b('when_pressed', { PART: 'add' }), pressed(b('say', { TEXT: words('Off') }, { disabledReasons: ['x'] }), b('back'))]);
   expect(out.code).not.toMatch(/Loose|Off/);
   expect(out.problems.map((p) => p.level)).toEqual(['hint', 'hint', 'hint']);
+});
+
+describe('timers, tabs and boards', () => {
+  withMadeUp();
+  const all = (...tops) => make(tops, { p: putMadeUp(P) });
+  it('run when the time is up, and when a card was moved', async () => {
+    const out = all(
+      under(b('when_done', { PART: 'rest' }), b('timer_do', { PART: 'rest', HOW: 'reset' }), b('timer_do', { PART: 'rest', HOW: 'start' })),
+      under(b('when_moved', { PART: 'board' }), b('log', { VALUE: b('field', { THING: item(), FIELD: 'title' }) }), b('log', { VALUE: item('value') }), b('log', { VALUE: item('before') }), b('open_tab', { PART: 'second' })),
+    );
+    expect(out.problems).toEqual([]);
+    expect(out.code).toContain("when.done('rest', () => {\n  part('rest').reset();\n  part('rest').start();\n});");
+    expect(out.code).toContain("when.moved('board', (item, value, before) => {\n  console.log(item.title);\n  console.log(value);\n  console.log(before);\n  part('second').open();\n});");
+    const world = await run(out.code);
+    await world.fire('done');
+    await world.fire('moved', world.data.books[0], 'Done', 'To do');
+    expect(world.did).toEqual([['rest.reset'], ['rest.start'], ['log', 'Snow Country'], ['log', 'Done'], ['log', 'To do'], ['second.open']]);
+  });
+  it('know the thing that a timer in a list is about', () => {
+    const p = putPart(putMadeUp(P), { ...newPart(P, 'clock'), name: 'each' }, { screen: 'main', inside: 'list' });
+    expect(make([under(b('when_done', { PART: 'each' }), b('log', { VALUE: item() }))], { p }).code).toContain("when.done('each', (item) => {");
+  });
+  it('say which part is missing', () => {
+    expect(all(under(b('when_done', { PART: 'gone' }), b('open_tab', { PART: 'rest2' }))).problems.length).toBeGreaterThan(0);
+  });
 });

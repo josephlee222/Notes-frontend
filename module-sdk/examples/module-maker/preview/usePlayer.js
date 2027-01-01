@@ -135,7 +135,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
       Object.assign(last.current, { player, project, turn });
       try {
         const [tools, { prepare }, long, seeing] = await Promise.all([
-          kitFiles(),
+          kitFiles(project),
           import('../code/transform.js'),
           lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null,
           tracing ? store.seeing().catch(() => null) : null, // (without it, it runs all the same)

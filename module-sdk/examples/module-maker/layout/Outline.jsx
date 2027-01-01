@@ -127,7 +127,7 @@ export function Outline({ onPicked }) {
           <Row
             key={row.key}
             {...{ row, on, words }}
-            kind={row.part ? kindName(row.part.type) : row.button ? '' : t('At the top')}
+            kind={row.part ? kindName(row.part) : row.button ? '' : t('At the top')}
             focusable={row.key === at}
             mark={drop && !drop.same && drop.row === row.name && row.part ? drop : null}
             lit={drop?.where === 'in' && drop.inside === row.name && !!row.part}
@@ -151,7 +151,7 @@ export function Outline({ onPicked }) {
 /** mark: the drop that shows at this row; lit: something would go into it; away: it is the one that is dragged. */
 function Row({ row, on, words, kind, focusable, mark, lit, away, onFold, onPick, onGrab, onRename }) {
   const { depth, holds, open, part, button, size, index } = row;
-  const icon = part ? iconOfPart(part.type) : button ? button.icon?.d || HighlightAltOutlined : WebAssetOutlined;
+  const icon = part ? iconOfPart(part) : button ? button.icon?.d || HighlightAltOutlined : WebAssetOutlined;
   return (
     <Box
       role="treeitem"

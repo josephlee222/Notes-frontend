@@ -2,6 +2,7 @@
 import { theme } from 'notes-sdk';
 import kit from '../../../kit/kit.css?inline';
 import made from '../made/made.css?inline';
+import more from '../made/more.css?inline';
 import { lookOf } from '../../../../src/look.js';
 
 // What is the page for the module is a <div> here.
@@ -27,7 +28,7 @@ const PLANNED = `
   .found { cursor: inherit; }
 `;
 let text = '';
-export const styles = () => (text ||= `${inside(kit)}\n${inside(made)}\n${PLANNED}`);
+export const styles = () => (text ||= `${inside(kit)}\n${inside(made)}\n${inside(more)}\n${PLANNED}`);
 
 const kebab = (key) => `--notes-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 /** The colours and the rest as CSS variables for a style={…}, as applyTheme() of the SDK sets them for a module. mode: 'light' or 'dark'. */

@@ -18,6 +18,8 @@ export default [
       p('set(props)', 'command', 'Change any of its properties.'),
       p('value', 'any value', 'What is filled in.'),
       p('focus()', 'command', 'Put the cursor there.'),
+      p('start(), pause(), reset()', 'command', 'Let a timer run, stand still, or begin again.'),
+      p('open()', 'command', 'Show this one of the tabs.'),
       p('node', 'element', 'The element on the page.'),
       p('name', 'text', 'Its name.'),
     ]),
@@ -59,6 +61,26 @@ export default [
   {
     id: 'part.focus', kind: 'command', group: 'Parts', code: 'part(name).focus()', text: 'Puts the cursor in a field, or the keyboard on a button.', find: 'cursor keyboard select',
     example: "when.pressed('add', () => {\n  data.names.push(data.draft);\n  data.draft = '';\n  part('name').focus();\n});", see: ['part.value'],
+  },
+  {
+    id: 'part.start', kind: 'command', group: 'Parts', code: 'part(name).start()', find: 'timer run begin go on resume countdown stopwatch',
+    text: 'Starts a timer, or lets it go on after `pause()`.',
+    body: ['Only a timer can do this. With any other part it is an error, and while the timer isn\'t on the screen nothing happens.'],
+    example: "when.pressed('begin', () => part('rest').start());", see: ['part.pause', 'part.reset', 'when.done'],
+  },
+  {
+    id: 'part.pause', kind: 'command', group: 'Parts', code: 'part(name).pause()', text: 'Lets a timer stand still, at the time it is at.', find: 'timer stop wait hold',
+    example: "when.pressed('wait', () => part('rest').pause());", see: ['part.start', 'part.reset'],
+  },
+  {
+    id: 'part.reset', kind: 'command', group: 'Parts', code: 'part(name).reset()', text: 'Sets a timer back to where it began. It stands still then.', find: 'timer again zero restart clear',
+    example: "// Begin from the start again, at once.\nwhen.pressed('again', () => {\n  part('rest').reset();\n  part('rest').start();\n});", see: ['part.start', 'part.pause'],
+  },
+  {
+    id: 'part.open', kind: 'command', group: 'Parts', code: 'part(name).open()', find: 'tab tabs switch show',
+    text: 'Opens one of the tabs, as if someone had pressed it.',
+    body: ['The name is the one of the tab, and not of the tabs around it. With any other part this is an error.'],
+    example: "when.pressed('next', () => part('second').open());", see: ['part', 'go'],
   },
   {
     id: 'part.node', kind: 'value', group: 'Parts', code: 'part(name).node', find: 'element dom html canvas draw area drag drop swipe pointer mouse touch',

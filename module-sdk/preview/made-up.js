@@ -154,6 +154,7 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
       tell('updated', changed);
       return { changed: changed.length };
     },
+    'packages.asked': () => ({ asked: [] }),
     'storage.get': ({ key }, kept) => ({ value: null, updated_at: null, ...(Object.hasOwn(kept, keyIn(key)) && kept[key]) }),
     'storage.set'({ key, value, updated_at }, kept) {
       const was = METHODS['storage.get']({ key }, kept);

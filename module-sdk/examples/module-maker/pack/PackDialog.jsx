@@ -1,4 +1,4 @@
-// The last step: which version this is, whether all is well, and what people will be asked. "Pack" hands the zip to the app, which saves or installs it.
+// The last step: which version this is, whether all is well, and what people will be asked. "Pack" hands the zip to the app, which saves it, installs it or asks an admin for it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Divider, Skeleton, Typography } from '@mui/material';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
@@ -70,10 +70,10 @@ export function PackDialog({ open, close }) {
         if (newer) it.undo();
         await kept.takeBack();
       };
-      const { saved, installed } = await offered.catch((e) => back().then(() => Promise.reject(e)));
-      if (!saved && !installed) return void (await back()); // (They looked at it and went back.)
+      const { saved, installed, asked } = await offered.catch((e) => back().then(() => Promise.reject(e)));
+      if (!saved && !installed && !asked) return void (await back()); // (They looked at it and went back.)
       const words = { name: project.name, version };
-      snack(installed ? t('“{name}” {version} is installed', words) : t('“{name}” {version} is packed', words));
+      snack(installed ? t('“{name}” {version} is installed', words) : asked ? t('You asked for “{name}” {version}', words) : t('“{name}” {version} is packed', words));
       close(true);
       await kept.done.catch((e) => snack(trouble(e, t('This version could not be put under “Earlier versions”.'))));
     } catch (e) {

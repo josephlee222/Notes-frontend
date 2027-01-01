@@ -4,10 +4,10 @@ import { Box, ButtonBase, IconButton, InputAdornment, Tooltip, Typography } from
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { Icon, isEnter, t } from 'notes-kit/react';
-import { CATALOGUE, GROUPS } from '../model/catalogue.js';
+import { GROUPS, TILES } from '../model/catalogue.js';
 import { goByArrows } from '../ui/arrows.js';
 import { GroupName, TextInput } from '../ui/controls.jsx';
-import { iconOfPart } from './icons.js';
+import { iconNamed } from './icons.js';
 import { usePlanner } from './Planner.jsx';
 
 /** The groups with the parts that fit, and the one that fits best: { groups, best }. */
@@ -20,9 +20,9 @@ function found(asked) {
     const names = [name.toLowerCase(), t(name).toLowerCase()];
     return names.some((n) => n.startsWith(word)) ? 3 : names.some(inside) ? 2 : begins(t(about).toLowerCase()) ? 1 : 0;
   };
-  const fitting = CATALOGUE.filter((part) => !word || score(part));
+  const fitting = TILES.filter((tile) => !word || score(tile));
   return {
-    groups: GROUPS.map((group) => ({ ...group, parts: fitting.filter((part) => part.group === group.id) })).filter((group) => group.parts.length),
+    groups: GROUPS.map((group) => ({ ...group, tiles: fitting.filter((tile) => tile.group === group.id) })).filter((group) => group.tiles.length),
     best: word ? fitting.toSorted((a, b) => score(b) - score(a))[0] : null,
   };
 }
@@ -35,8 +35,8 @@ export function PartsList({ tall = false, search = true, onAdded }) {
   const [asked, setAsked] = useState('');
   const planner = usePlanner();
   const { groups, best } = useMemo(() => found(asked), [asked]);
-  const [stop, setStop] = useState(null); // the kind of part that Tab goes to: one of them, or there would be twenty stops before the canvas
-  const shown = groups.flatMap((group) => group.parts.map((part) => part.type));
+  const [stop, setStop] = useState(null); // the tile that Tab goes to: one of them, or there would be twenty stops before the canvas
+  const shown = groups.flatMap((group) => group.tiles);
   const at = shown.includes(stop) ? stop : shown[0];
   const list = useRef(null);
   const onKeyDown = (e) => {
@@ -46,7 +46,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
     } else if (e.key === 'ArrowDown' && shown.length) {
       e.preventDefault();
       list.current.querySelector(TILE).focus();
-    } else if (isEnter(e) && best) planner.do.add(best.type);
+    } else if (isEnter(e) && best) planner.do.add(best);
   };
   return (
     <Box ref={list} onKeyDown={(e) => goByArrows(e, TILE)}>
@@ -65,7 +65,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
         <Box key={group.id} component="section" aria-label={t(group.name)} sx={{ mb: 2 }}>
           <GroupName sx={{ mb: 1 }}>{t(group.name)}</GroupName>
           <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: tall ? 'repeat(auto-fill, minmax(76px, 1fr))' : 'repeat(auto-fill, minmax(max(calc(50% - 5px), 6.75rem), 1fr))' }}>
-            {group.parts.map((part) => <PartTile key={part.type} part={part} tall={tall} best={part === best} isStop={part.type === at} onStop={setStop} onAdded={onAdded} />)}
+            {group.tiles.map((tile) => <PartTile key={tile.name} tile={tile} tall={tall} best={tile === best} isStop={tile === at} onStop={setStop} onAdded={onAdded} />)}
           </Box>
         </Box>
       ))}
@@ -74,19 +74,20 @@ export function PartsList({ tall = false, search = true, onAdded }) {
   );
 }
 
-/** best: Enter in the search would take this one. isStop: Tab goes to this one; onStop(type): it got the focus. */
-function PartTile({ part: { type, name, about }, tall, best, isStop, onStop, onAdded }) {
+/** best: Enter in the search would take this one. isStop: Tab goes to this one; onStop(tile): it got the focus. */
+function PartTile({ tile, tall, best, isStop, onStop, onAdded }) {
   const planner = usePlanner();
-  const icon = iconOfPart(type);
+  const { type, name, about } = tile;
+  const icon = iconNamed(tile.icon);
   return (
     <Tooltip describeChild title={t(about)} placement={tall ? 'bottom' : 'right'} enterDelay={600} enterNextDelay={300} disableTouchListener>
       <ButtonBase
         data-tile={type}
         tabIndex={isStop ? 0 : -1}
-        onFocus={() => onStop(type)}
-        onPointerDown={(e) => planner.drag.grab(e, { type, label: t(name), icon })}
+        onFocus={() => onStop(tile)}
+        onPointerDown={(e) => planner.drag.grab(e, { tile, label: t(name), icon })}
         onClick={() => {
-          planner.do.add(type);
+          planner.do.add(tile);
           onAdded?.();
         }}
         onContextMenu={(e) => e.preventDefault()}

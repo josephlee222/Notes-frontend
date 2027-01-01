@@ -2,7 +2,7 @@
 // the others. Whenever data changes the whole screen is gone through once per frame, and each part changes on the page only what is different: a
 // hundred parts take about a millisecond. The maker's canvas draws with this, too: what is planned there is what people get.
 import { animate, el, place, reduced } from 'notes-kit';
-import { compile, fillIn, isYes } from './expr.js';
+import { compile, fillIn, isYes, namesIn } from './expr.js';
 import { namesOf, show, t } from './texts.js';
 import { PARTS } from './parts/index.js';
 
@@ -18,12 +18,14 @@ const asPlanned = (world) => (text, values) => {
 /**
  * A screen of these parts: makeScreen(parts, world) gives { el, update(parts?) }. world is what is around it:
  *   press(part, event, scope), edited(part, value, scope)   something was done
+ *   happened(part, kind, given, scope)   something else did: 'done' when a time was up, 'moved' when a card was; given: what the code for it gets first
  *   open(screen, given)                                     a part leads to another screen
  *   changed(name)      what the code set for this part: { hidden, disabled, props } or nothing
  *   canChange(what)    whether this data, by its name, or this thing in a list can be changed here
  *   file(path)         the address of a picture of the module's own
  *   design             true on the maker's canvas: nothing can be pressed, and what is empty shows where it is. With it:
- *                      wordFor(text) a word that the parts have themselves ('Choose') in the project's language; samples(items) things to show in a list that has none
+ *                      wordFor(text) a word that the parts have themselves ('Choose') in the project's language; samples(items) things to show in a list that has none;
+ *                      paneOf(name) (optional) the part in this one that is to show, where only one does (tabs)
  *   made(part, instance), gone(part)   (optional) to find them again
  */
 export function makeScreen(parts, world) {
@@ -70,6 +72,8 @@ const isThing = (v) => !!v && typeof v === 'object';
 /** (What is for the app or the browser, and not for people, isn't translated, and a number stays as it is.) */
 const asItIs = (v) => (v == null ? '' : String(v));
 const splitPath = (path) => String(path || '').split('.').map((p) => p.trim()).filter(Boolean);
+/** What a path begins with, or the first name in a sum. */
+const firstName = (source) => (/^[\p{L}\p{N}_$.\s]*$/u.test(source ?? '') ? splitPath(source) : namesIn(source))[0];
 
 /** One part on the page. */
 function makePart(first, world) {
@@ -81,6 +85,8 @@ function makePart(first, world) {
   const get = (name) => namesOf(scope)(name);
   const words = world.design ? asPlanned(world) : t;
   const inThing = (name) => isThing(scope?.item) && Object.hasOwn(scope.item, name);
+  /** Whether something keeps a part from showing: the code, which goes first, or "Show only when". */
+  const hides = ({ props }, says) => says?.hidden ?? (props?.showWhen ? !isYes(compile(props.showWhen).error || compile(props.showWhen).run(get)) : false);
 
   // What a part gets to work with.
   const p = {
@@ -113,19 +119,29 @@ function makePart(first, world) {
     isYes: (key) => isYes(p.value(key)),
     /** The data that this part shows and changes: props.data is its name, or a path such as item.done. */
     read: () => splitPath(p.props.data).reduce((from, key, i) => (i ? from?.[key] : get(key)), null),
-    write(value) {
+    /** Puts a value there, and runs the code for it. quiet: only the first, for what is still on its way (a slider that is being pulled). */
+    write(value, { quiet = false } = {}) {
       const keys = splitPath(p.props.data);
       const last = keys.pop();
-      if (last == null) return world.edited(part, value, scope);
+      const tell = () => (quiet ? undefined : world.edited(part, value, scope));
+      if (last == null) return tell();
       // (One that a thing in a list doesn't have yet is still its own, unless the module has data of that name.)
       const thing = inThing(last) || (isThing(scope?.item) && !(last in world.data)) ? scope.item : world.data;
       const from = keys.length ? keys.reduce((at, key, i) => (i ? at?.[key] : get(key)), null) : thing;
       if (isThing(from)) from[last] = value;
-      return world.edited(part, value, scope);
+      return tell();
+    },
+    /** Something happened that is no press and no change of a value: runs the code for it. given: what that gets, before the thing and its place in a list. */
+    happened: (kind, ...given) => world.happened(part, kind, given, scope),
+    /** Whether what this names can be changed here: data, a path such as item.done, or the first data in a sum. */
+    canChange(source) {
+      const name = firstName(source);
+      if (!name) return true;
+      const thing = name === 'item' || inThing(name) ? scope?.item : name === 'given' ? get(name) : null;
+      return world.canChange(isThing(thing) ? thing : name);
     },
     get locked() {
-      const [name] = splitPath(p.props.data);
-      return !!set?.disabled || (!!name && !world.canChange((name === 'item' && isThing(scope?.item)) || inThing(name) ? scope.item : name));
+      return !!set?.disabled || !p.canChange(p.props.data);
     },
     get disabled() {
       return !!set?.disabled;
@@ -153,11 +169,26 @@ function makePart(first, world) {
     get pressable() {
       return !!part.props?.opens || world.listens?.(part.name) || false;
     },
-    /** Its parts, in this element: call it from update(). more: what they know besides, { item, index } for the things of a list. */
-    children(host, more) {
+    /** The parts in it, as the project has them. */
+    get parts() {
+      return part.parts || [];
+    },
+    /** Whether one of these doesn't show now. */
+    isHidden: (one) => hides(one, world.changed?.(one.name)),
+    /** (On the canvas.) The name of the one of these that is to show, where only one does. */
+    get pane() {
+      return world.paneOf?.(part.name);
+    },
+    /**
+     * Its parts, in this element: call it from update(). more: what they know besides, { item, index } for the things of a list. parts: only some of them.
+     * (On the canvas: it also says whose room this is, for dragging.)
+     */
+    children(host, more, parts = p.parts) {
       if (!holders.has(host)) holders.set(host, holder(host, world));
-      holders.get(host).update(part.parts, more ? { ...scope, ...more } : scope);
-      if (p.design) host.toggleAttribute('data-empty', !part.parts?.length);
+      holders.get(host).update(parts, more ? { ...scope, ...more } : scope);
+      if (!p.design) return;
+      host.dataset.room = part.name;
+      host.toggleAttribute('data-empty', !parts.length);
     },
     /** An element with the parts in it isn't there any more. */
     drop(host) {
@@ -179,12 +210,11 @@ function makePart(first, world) {
       part = next;
       scope = where;
       set = world.changed?.(part.name) || null;
-      const showWhen = part.props?.showWhen;
-      const hidden = set?.hidden ?? (showWhen ? !isYes(compile(showWhen).error || compile(showWhen).run(get)) : false);
+      const hidden = hides(part, set);
       toggle(view.el, hidden && !p.design);
       view.el.dataset.part = part.name;
       if (p.design) {
-        view.el.toggleAttribute('data-sometimes', !!showWhen);
+        view.el.toggleAttribute('data-sometimes', !!part.props?.showWhen);
         view.el.toggleAttribute('data-away', hidden);
       }
       for (const name of LAYOUT) view.el.toggleAttribute(`data-${name}`, !!part.props?.[name]);

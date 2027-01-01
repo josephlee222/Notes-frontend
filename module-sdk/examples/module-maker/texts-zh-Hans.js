@@ -1600,6 +1600,8 @@ export default {
   'The note changed': '旁边的笔记变化了',
   '{name}() ran': '{name}() 已运行',
   'Other code ran': '其他代码已运行',
+  'The time of “{name}” was up': '“{name}”的时间到了',
+  'A card in “{name}” was moved': '“{name}”中的卡片被移动了',
 
   // The preview: made-up notes
   Groceries: '买菜清单',
@@ -1633,6 +1635,7 @@ export default {
   'All is well. There are {n} ideas.': '一切正常，另有 {n} 条建议。',
   'All is well. It can be packed.': '一切正常，可以打包。',
   '“{name}” {version} is installed': '已安装“{name}”{version}',
+  'You asked for “{name}” {version}': '已请管理员安装“{name}”{version}',
   '“{name}” {version} is packed': '已打包“{name}”{version}',
   'This version could not be put under “Earlier versions”.': '无法将此版本保存到“早期版本”中。',
   'That is older than {version}, which was packed last.': '这比上次打包的 {version} 还旧。',
@@ -2217,4 +2220,23 @@ export default {
   '{name}: {text}': '{name}：{text}',
   optional: '选填',
   'What it holds': '包含的内容',
+
+  // What a timer, tabs and a board can do: events, blocks and checks
+  'When the time is up': '时间到时',
+  'When a card was moved': '卡片被移动时',
+  'when the time of %1 is up': '当 %1 的时间到了时',
+  'Runs when a timer has come to its end, also when that was while the module was closed.': '计时器结束时运行，即使那时模块是关闭的。',
+  'when a card in %1 is moved': '当 %1 中的卡片被移动时',
+  'Runs when a card was moved. “item” is the card, “value” the column it is in now and “before” the one it came from.': '卡片被移动时运行。“item”是那张卡片，“value”是它现在所在的列，“before”是它原来的列。',
+  '%2 the timer %1': '%2计时器 %1',
+  'Starts a timer, lets it stand still, or sets it back to where it began.': '启动计时器、让它暂停，或把它恢复到开始时的样子。',
+  start: '启动',
+  pause: '暂停',
+  'set back': '重置',
+  'open the tab %1': '打开标签页 %1',
+  'Shows this one of the tabs.': '显示这个标签页。',
+  "“{name}” isn't a timer, so this never runs": '“{name}”不是计时器，所以这永远不会运行',
+  '“{name}” has no cards to move, so this never runs': '“{name}”没有可以移动的卡片，所以这永远不会运行',
+  "“{name}” isn't a tab, so it can't be opened": '“{name}”不是标签页，所以无法打开',
+  "“{name}” isn't a timer, so this does nothing": '“{name}”不是计时器，所以这没有任何作用',
 };

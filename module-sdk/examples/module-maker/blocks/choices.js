@@ -12,7 +12,11 @@ const FITS = {
   used: (kind) => kind.pressed || kind.edited,
   props: (kind) => kind.props?.some((p) => SETTABLE.has(p.kind)) || kind === BAR,
   looks: (kind) => kind.props?.some((p) => p.key === 'look'),
-  value: (kind) => kind.edited,
+  value: (kind) => kind.valued,
+  done: (kind) => kind.done,
+  moved: (kind) => kind.moved,
+  timer: (kind) => kind.does?.includes('start'),
+  tab: (kind) => kind.does?.includes('open'),
 };
 /** What blocks can set of a part: what names data or the list it is drawn for is decided in the layout. */
 const SETTABLE = new Set(['text', 'number', 'yesno', 'choice', 'picture', 'label', 'options']);

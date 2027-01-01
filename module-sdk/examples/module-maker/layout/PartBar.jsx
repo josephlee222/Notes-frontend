@@ -6,7 +6,7 @@ import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import SelectAllRounded from '@mui/icons-material/SelectAllRounded';
 import { t } from 'notes-kit/react';
-import { findPart } from '../model/project.js';
+import { canRemove, findPart } from '../model/project.js';
 import { ToolButton } from '../ui/controls.jsx';
 import { canStep } from './actions.js';
 import { kindName, useDragging, usePlanner } from './Planner.jsx';
@@ -33,10 +33,10 @@ export function PartBar() {
     >
       <ToolButton icon={ArrowUpwardRounded} label={keys(t('Move up'), `${ALT}↑`)} disabled={!shown || !canStep(project, selected, -1)} onClick={() => act.step(selected, -1)} />
       <ToolButton icon={ArrowDownwardRounded} label={keys(t('Move down'), `${ALT}↓`)} disabled={!shown || !canStep(project, selected, 1)} onClick={() => act.step(selected, 1)} />
-      <ToolButton icon={SelectAllRounded} label={around ? t('Select what it is in: {part}', { part: kindName(around.type) }) : t('Select what it is in')} disabled={!around} onClick={() => select(around.name)} />
+      <ToolButton icon={SelectAllRounded} label={around ? t('Select what it is in: {part}', { part: kindName(around) }) : t('Select what it is in')} disabled={!around} onClick={() => select(around.name)} />
       <Divider orientation="vertical" flexItem sx={{ my: 1, mx: 0.25 }} />
       <ToolButton icon={ContentCopyOutlined} label={keys(t('Copy'), 'Ctrl+D')} onClick={() => act.copy(selected)} />
-      <ToolButton icon={DeleteOutlineRounded} label={keys(t('Delete'), 'Del')} onClick={() => act.remove(selected)} />
+      <ToolButton icon={DeleteOutlineRounded} label={keys(t('Delete'), 'Del')} disabled={!shown || !canRemove(project, selected)} onClick={() => act.remove(selected)} />
     </Box>
   );
 }

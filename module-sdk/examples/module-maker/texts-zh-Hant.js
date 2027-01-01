@@ -1630,6 +1630,8 @@ export default {
   'The note changed': '旁邊的筆記已變更',
   '{name}() ran': '{name}() 已執行',
   'Other code ran': '其他程式碼已執行',
+  'The time of “{name}” was up': '「{name}」的時間到了',
+  'A card in “{name}” was moved': '「{name}」中的卡片已移動',
 
   // The preview: made-up notes
   Groceries: '採買清單',
@@ -1664,6 +1666,7 @@ export default {
   'All is well. There are {n} ideas.': '一切正常。另外有 {n} 項建議。',
   'All is well. It can be packed.': '一切正常，可以打包。',
   '“{name}” {version} is installed': '已安裝「{name}」{version}',
+  'You asked for “{name}” {version}': '已請管理員安裝「{name}」{version}',
   '“{name}” {version} is packed': '已打包「{name}」{version}',
   'This version could not be put under “Earlier versions”.': '無法將這個版本存到「先前版本」。',
   'That is older than {version}, which was packed last.': '這比上次打包的 {version} 更舊。',
@@ -2245,4 +2248,23 @@ export default {
   'icon: Memory': '晶片',
   'icon: Storage': '伺服器儲存空間',
   'icon: Battery charging full': '電池充電',
+
+  // What a timer, tabs and a board can do: events, blocks and checks
+  'When the time is up': '時間到時',
+  'When a card was moved': '卡片被移動時',
+  'when the time of %1 is up': '當 %1 的時間到了時',
+  'Runs when a timer has come to its end, also when that was while the module was closed.': '計時器結束時執行，即使當時模組是關閉的。',
+  'when a card in %1 is moved': '當 %1 中的卡片被移動時',
+  'Runs when a card was moved. “item” is the card, “value” the column it is in now and “before” the one it came from.': '卡片被移動時執行。「item」是那張卡片，「value」是它現在所在的欄，「before」是它原本的欄。',
+  '%2 the timer %1': '%2計時器 %1',
+  'Starts a timer, lets it stand still, or sets it back to where it began.': '啟動計時器、讓它暫停，或把它恢復到開始時的樣子。',
+  start: '啟動',
+  pause: '暫停',
+  'set back': '重設',
+  'open the tab %1': '開啟分頁 %1',
+  'Shows this one of the tabs.': '顯示這個分頁。',
+  "“{name}” isn't a timer, so this never runs": '「{name}」不是計時器，所以這不會執行',
+  '“{name}” has no cards to move, so this never runs': '「{name}」沒有可以移動的卡片，所以這不會執行',
+  "“{name}” isn't a tab, so it can't be opened": '「{name}」不是分頁，所以無法開啟',
+  "“{name}” isn't a timer, so this does nothing": '「{name}」不是計時器，所以這沒有任何作用',
 };

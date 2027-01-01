@@ -149,7 +149,7 @@ storage or sign-in.
 - `../PackageOffer.jsx` (lazy, and outside the folder, so that it doesn't count as the module's download): the window for a module
   package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
-  themselves in one go.
+  themselves in one go. Everybody else can ask an admin for it, see "Asking an admin" below.
 - `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
   `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
   answer after `host.granted`, so what it asked for works at once. `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
@@ -170,7 +170,7 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer` and `permissions.ask` are answered here (the last two open one window at a time); `notes.*`, `labels.*` and `storage.*` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer` and `permissions.ask` are answered here (the last two open one window at a time); `notes.*`, `labels.*`, `storage.*` and `packages.asked` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
   sent as `host.theme`, changes of the block's code or the open note as `host.context`, what the person allowed or took back as `host.granted`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
@@ -180,3 +180,19 @@ without, Take back, and how much it saved for this person with a way to delete i
 the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
 are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
 a webhook receiver) is in `/module-sdk`.
+
+### Asking an admin
+
+Somebody who is no admin can ask for a module that a page made. The zip and a few words go to the server
+(`app/modules/custom/asked.py` in the backend), and an admin installs it or declines it. `packageAsks.js` has the calls, the
+shapes, and what is said about a package that was asked for before.
+
+- `PackageOffer.jsx` has the field for the words and "Ask the admin" (`AskStep.jsx`), and the module hears `asked: true`.
+- `user.asked`, from sign-in and `/api/auth/me`, holds what this person asked for and what came of it. `YouAskedFor.jsx` shows it at
+  the top of Settings › Features, with a way to take it back. `askedNews.js` says it once in a toast when an admin answered; the server
+  keeps what was seen, so it is said on one device only.
+- `user.asks_waiting`, for admins: how many wait. It is the badge on Admin in the menu and on the Features tab.
+- `AskedFor.jsx` is the list at the top of Admin › Features, and `AskQuestions.jsx` has its two questions: to install, with everything the
+  module may do and a switch to turn it on for who asked, and to decline, with a word to them.
+
+`YouAskedFor.jsx` and `askedNews.js` are fetched when there is something to show (`NOT_OFFLINE` in `vite.config.js`), as all of this needs a connection.

@@ -10,11 +10,11 @@
 //   files       { 'week.js': 'text' }, pictures { 'cat.webp': 'data:…' }, network: ['https://…'], asks: ['notes.read'] (besides what it is found to use)
 //
 // Names are what things are called everywhere: a part is 'addButton' in the layout, in blocks and in code. So renaming is a change in all of these.
-import { kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
+import { canHold, kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
 import { namesIn, renameIn, renameInText } from '../made/expr.js';
 import { renameInCode, renameInLogic } from './inLogic.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, nameFrom, RESERVED } from './names.js';
-import { tidy } from './tidy.js';
+import { asColumn, tidy } from './tidy.js';
 
 export * from './names.js';
 export { mapBlocks } from './inLogic.js';
@@ -90,10 +90,31 @@ function inList(project, name, fn) {
 /** Change some properties of a part. One that is set to undefined goes. */
 export const setProps = (project, name, props) =>
   inList(project, name, (list) => list.map((p) => (p.name === name ? { ...p, props: Object.fromEntries(Object.entries({ ...p.props, ...props }).filter(([, v]) => v !== undefined)) } : p)));
-export const removePart = (project, name) => inList(project, name, (list, index) => list.filter((_, i) => i !== index));
+const isLastOfThose = ({ path, list }) => list.length === 1 && !!kindOf(path.at(-1)?.type)?.only;
+/** Whether a part can go: the last one in what only holds such (tabs without a tab) stays. */
+export const canRemove = (project, name) => {
+  const at = findPart(project, name);
+  return !!at && !isLastOfThose(at);
+};
+export const removePart = (project, name) => (canRemove(project, name) ? inList(project, name, (list, index) => list.filter((_, i) => i !== index)) : project);
 
-/** Where something is put: { screen, inside?: a part that holds others, at?: the place in it (the end without one) }. */
-export function putPart(project, part, { screen, inside, at }) {
+/**
+ * Where a part of this kind comes to be when it is to go `to` a place as in putPart: there, or at the end of the one that shows where only such can be (of tabs the open one, or
+ * else the first). Null where it can't be as what it is: a tab is only one in tabs. panes: { tabs: 'second' }, which one shows in the planner.
+ */
+export function fitPlace(project, to, type, panes = {}) {
+  const outer = to.inside ? findPart(project, to.inside)?.part : null;
+  if (canHold(outer?.type, type)) return to;
+  const pane = kindOf(outer?.type)?.only && (outer.parts.find((p) => p.name === panes[outer.name]) || outer.parts[0]);
+  return pane && canHold(pane.type, type) ? { screen: to.screen, inside: pane.name } : null;
+}
+/**
+ * Where something is put: { screen, inside?: a part that holds others, at?: the place in it (the end without one) }. It goes where it can be (fitPlace), and what can't be there as
+ * what it is becomes a column with the same parts.
+ */
+export function putPart(project, given, to) {
+  const part = fitPlace(project, to, given.type) || !kindOf(given.type).inside ? given : asColumn(given);
+  const { screen, inside, at } = fitPlace(project, to, part.type) || to;
   const put = (list) => {
     const out = [...list];
     out.splice(at ?? out.length, 0, part);
@@ -102,16 +123,35 @@ export function putPart(project, part, { screen, inside, at }) {
   const go = (list) => list.map((p) => (p.name === inside ? { ...p, parts: put(p.parts || []) } : p.parts ? { ...p, parts: go(p.parts) } : p));
   return setScreen(project, screen, { parts: inside ? go(project.screens[screen].parts) : put(project.screens[screen].parts) });
 }
-/** A new part of this kind, with a free name. */
-export const newPart = (project, type, props = {}) => ({ type, name: freeName(type, partNames(project)), props: { ...startProps(type), ...props }, ...(kindOf(type).holds && { parts: [] }) });
-/** A part moves: to a place as in putPart. Into itself it can't. */
-export function movePart(project, name, to) {
+/** A new part of this kind with what it has in it at first, under free names. */
+export function newPart(project, kind, given = {}) {
+  const taken = partNames(project);
+  const make = (type, props) => {
+    const name = freeName(type, taken);
+    taken.push(name);
+    const { holds, starts = [] } = kindOf(type);
+    return { type, name, props: { ...startProps(type), ...props }, ...(holds && { parts: starts.map((one) => make(one.type, one.props)) }) };
+  };
+  return make(kind, given);
+}
+/** A part moves: to a place as in putPart. Into itself it can't, and the last one in what only holds such stays. */
+export function movePart(project, name, wanted) {
   const from = findPart(project, name);
-  if (!from || name === to.inside || allParts(from.part.parts).some((p) => p.name === to.inside)) return project;
+  if (!from || isLastOfThose(from)) return project;
+  const to = fitPlace(project, wanted, from.part.type) || wanted;
+  if (name === to.inside || allParts(from.part.parts).some((p) => p.name === to.inside)) return project;
   // (Its own place counts while it is still there.)
   const same = (from.path.at(-1)?.name ?? null) === (to.inside ?? null) && from.screen === to.screen;
   const at = same && to.at != null && to.at > from.index ? to.at - 1 : to.at;
   return putPart(removePart(project, name), from.part, { ...to, at });
+}
+/** Out of what a part is in, right before (-1) or after (1) that: a place as in putPart. Further out where it can't be there, and null where it can't be anywhere. */
+export function placeOut(project, name, way = 1) {
+  const { screen, part, path } = findPart(project, name);
+  const at = path.findLastIndex((_, i) => canHold(path[i - 1]?.type, part.type));
+  if (at < 0) return null;
+  const around = path[at - 1];
+  return { screen, inside: around?.name, at: (around?.parts || project.screens[screen].parts).indexOf(path[at]) + (way > 0 ? 1 : 0) };
 }
 /** One place up (-1) or down (1) among the parts beside it, and out of what it is in at the end of that. */
 export function stepPart(project, name, way) {
@@ -119,10 +159,8 @@ export function stepPart(project, name, way) {
   if (!from) return project;
   const to = from.index + way;
   if (to >= 0 && to < from.list.length) return inList(project, name, (list, index) => moved(list, index, to));
-  const around = from.path.at(-1);
-  if (!around) return project;
-  const outer = findPart(project, around.name);
-  return movePart(project, name, { screen: from.screen, inside: outer.path.at(-1)?.name, at: outer.index + (way > 0 ? 1 : 0) });
+  const out = placeOut(project, name, way);
+  return out ? movePart(project, name, out) : project;
 }
 const freshNames = (part, taken) => {
   const name = freeName(part.name, taken);
@@ -202,13 +240,14 @@ const inAllLogic = (project, field, from, to, more) => ({
   logic: Object.fromEntries(Object.entries(project.logic).map(([name, l]) => [name, renameInLogic(l, field, from, to, more)])),
   files: Object.fromEntries(Object.entries(project.files).map(([name, body]) => [name, name.endsWith('.js') ? renameInCode(body, field, from, to, more) : body])),
 });
-/** Which list each part that is drawn for its things belongs to: part -> the name of the list. That is where a button's "item" comes from. */
+/** Which list each part belongs to that is drawn for its things, or that draws them: part -> the name of the list. That is where a button's "item" comes from. */
 export function listsOfParts(project) {
   const lists = new Map();
   const look = (parts, of) =>
     parts.forEach((part) => {
-      if (of) lists.set(part.name, of);
-      if (part.parts) look(part.parts, kindOf(part.type).repeats ? namesIn(part.props?.items).find((name) => Object.hasOwn(project.data, name)) || of : of);
+      const own = (kindOf(part.type).repeats && namesIn(part.props?.items).find((name) => Object.hasOwn(project.data, name))) || of;
+      if (own) lists.set(part.name, own);
+      if (part.parts) look(part.parts, own);
     });
   for (const { parts } of Object.values(project.screens)) look(parts);
   return lists;
@@ -252,7 +291,7 @@ export function renameData(project, from, to) {
     let { props } = part;
     const own = !inside && !!kindOf(part.type).repeats && !!fieldsOf(project, props?.items)?.[from];
     if (inside) keep(props);
-    else props = own ? { ...props, ...change({ items: props.items, empty: props.empty ?? '' }, part.type) } : change(props, part.type);
+    else props = { ...change(props, part.type), ...(own && props.only && { only: props.only }) }; // (only is about its things)
     return { ...part, props, ...(part.parts && { parts: part.parts.map((p) => go(p, inside || own)) }) };
   };
   const screens = Object.fromEntries(

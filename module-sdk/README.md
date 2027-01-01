@@ -110,6 +110,7 @@ make things happen: choose the app's frame there, then
 | --- | --- |
 | `preview.changeNote('sample-1', { title: 'Other' })` | A note changes, as if on another device |
 | `preview.keep('view', { sort: 'title' })` | So does what your module [keeps](#notes-sdkjs): also to fill it. `preview.kept()` gives all of it |
+| `preview.decide('water', 'installed')` | An admin answers what was [asked for](#modules-that-make-modules) with the module `water`. Or `'declined', 'a few words'` |
 | `preview.takeBack('notes.read')` | The person takes this back in Settings; without a name everything |
 | `preview.fail = 'rate_limited'` | Every call of the module fails with this [code](#error-codes); `''` ends it |
 | `preview.slow = 2000` | How long a call takes, in milliseconds |
@@ -522,7 +523,8 @@ await storage.delete('view');
 const { items } = await storage.list('order/'); // [{ key, size, updated_at }] of the keys that start with this, or of all
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
-await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save or install
+await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save, install or ask for
+const asked = await packages.asked(); // what they asked an admin for, and how that stands
 if (permissions.canAsk('events')) live.onclick = async () => (await permissions.ask('events')) && watch(); // what only a part of it needs
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
@@ -760,17 +762,28 @@ permissions.onChange((granted) => show(granted)); // also when they take it back
 
 With the `packages` permission, a page may offer a module package that it made: a zip of up to 10 MB, as a `Blob`. It can't save or
 install anything itself. The app opens a window that says what the server found in the zip: its name and version, what it asks
-for and where it shows, or what is wrong with it. There the person saves the zip, or installs it if they are an admin.
+for and where it shows, or what is wrong with it. There the person saves the zip, installs it if they are an admin, or asks an admin for it if they aren't.
 
 ```js
 button.onclick = async () => {
-  const { saved, installed } = await packages.offer(zip, { name: 'water-1.3.0.zip' });
-  // once the window is closed. saved: they saved the zip; installed: the version that an admin installed, or null
+  const { saved, installed, asked } = await packages.offer(zip, { name: 'water-1.3.0.zip' });
+  // once the window is closed. saved: they saved the zip; installed: the version that an admin installed, or null;
+  // asked: the version that somebody who is no admin asked for, or null (an older app leaves it out)
 };
 ```
 
 It works only in a page (`not_here`), just after a click or a key press (`no_click`), and one window at a time (`busy`). So have
 the zip ready, or make it within a few seconds of the press.
+
+What was asked for waits in **Admin › Features** until an admin installs or declines it. The app tells the person, and your module can say it too:
+
+```js
+const list = await packages.asked().catch(() => []); // (`unknown_method` in an older app)
+// [{ id, name, version, state: 'waiting' | 'installed' | 'declined', answer, asked_at, decided_at }], the newest first
+```
+
+It is only what came from your module, and `answer` is what the admin wrote. Look when your page opens or is looked at again, not on a timer. In the
+[preview](#the-preview) you can ask too, and answer in the console: `preview.decide('water', 'declined', 'Not before March')`.
 
 Such a module may also run scripts from `blob:` addresses, to try what it makes in a frame of its own inside its page:
 `<iframe sandbox="allow-scripts" srcdoc="…">`. That frame has no origin either, and may load and reach no more than your page.
