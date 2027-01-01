@@ -21,14 +21,20 @@ export function nameFrom(words, otherwise = 'thing') {
   const short = [...name].slice(0, 30).join(''); // (as letters: some are two of JavaScript's)
   return isName(short) ? short : otherwise;
 }
-/** The same name, or with the first number behind it that is free. as(name): what has to be different, lower for names of files. */
-export function freeName(name, taken, as = (one) => one) {
-  const has = new Set([...taken].map(as));
+const same = (name) => name;
+const counted = new WeakMap(); // a Set of names -> how far the numbers behind each are taken
+/** The same name, or with the first number behind it that is free. as(name): what has to be different, lower for names of files. (A Set that only grows is quick, also with thousands in it.) */
+export function freeName(name, taken, as = same) {
+  const has = taken instanceof Set && as === same ? taken : new Set([...taken].map(as));
   if (!has.has(as(name)) && isName(name)) return name;
   // (With room for the number: a name can only be so long.)
   const short = [...name.replace(/\d+$/, '')].slice(0, 34).join('');
   const base = isName(`${short}2`) ? short : 'thing';
-  for (let n = 2; ; n++) if (!has.has(as(`${base}${n}`))) return `${base}${n}`;
+  if (!counted.has(has)) counted.set(has, new Map());
+  let n = counted.get(has).get(base) || 2;
+  while (has.has(as(`${base}${n}`))) n++;
+  counted.get(has).set(base, n);
+  return `${base}${n}`;
 }
 export const lower = (name) => name.toLowerCase();
 /** An id for module.json: 'Water tracker' -> 'water-tracker'. */

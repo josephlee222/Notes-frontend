@@ -11,7 +11,7 @@ const OF = {
 };
 /** { share(): shares it again, note(shared): see sharing.js }, or nothing. */
 export function useOriginal({ id, kind, mine }) {
-  const { store, share, note } = OF[kind];
+  const { store, share, note } = OF[kind] || OF.module; // (one of a kind that isn't known here was not shared from here)
   const all = useSyncExternalStore(store.onChange, () => store.value);
   useEffect(() => void (mine && !store.ready && store.load().catch(() => {})), [mine, store]);
   const key = mine && Object.keys(all).find((one) => all[one].shared?.id === id);

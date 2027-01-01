@@ -7,6 +7,7 @@ import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import VolunteerActivismOutlined from '@mui/icons-material/VolunteerActivismOutlined';
 import { Empty, goBack, isEscape, Load, Page, say, t, tn, TopBar } from 'notes-kit/react';
+import { BusyButton } from '../ui/BusyButton.jsx';
 import { Segments, ToggleChip } from '../ui/controls.jsx';
 import { Note } from '../ui/Note.jsx';
 import { GalleryCard, GRID, PaleCard } from './GalleryCard.jsx';
@@ -72,7 +73,7 @@ export default function GalleryPage({ kind: first = 'module' }) {
                   </Box>
                   {from.isMore ? (
                     <Box sx={{ display: 'grid', placeItems: 'center', mt: 2.5 }}>
-                      <Button variant="outlined" loading={from.isComing} onClick={more}>{t('Show more')}</Button>
+                      <BusyButton variant="outlined" busy={from.isComing} onClick={more}>{t('Show more')}</BusyButton>
                     </Box>
                   ) : (
                     <ShareYours />
