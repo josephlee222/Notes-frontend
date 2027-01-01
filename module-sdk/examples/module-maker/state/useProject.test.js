@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Dialogs that work with the open project: where the keys are once one of them is gone.
-import { act, createElement } from 'react';
+import { act, createElement, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import { storage } from './testing.js';
@@ -15,7 +15,8 @@ const { Sheet } = await import('../ui/controls.jsx');
 
 let show;
 function Inside() {
-  ({ show } = useProject());
+  const open = useProject();
+  useEffect(() => void (show = open.show));
   return [createElement('button', { key: 'button' }), createElement('div', { key: 'page', 'data-canvas': '', tabIndex: -1 })];
 }
 const Dialog = ({ open, close }) => createElement(Sheet, { open, onClose: () => close(), title: 'Hello' });
