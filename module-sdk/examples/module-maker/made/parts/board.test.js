@@ -32,6 +32,7 @@ function setUp(props, { tasks = TASKS, around, data, parts = [part('text', 'titl
     card: (title) => [...it.el.querySelectorAll('.ticket')].find((card) => words(card) === title),
     /** 'a c e | b | d' */
     columns: () => lanes().map((lane) => cardsIn(lane).map(words).join(' ')).join(' | '),
+    titles: () => lanes().map((lane) => cardsIn(lane).map((card) => card.querySelector('p').textContent).join(' ')).join(' | '),
     names: () => lanes().map((lane) => `${lane.querySelector('h3').textContent} ${lane.querySelector('small').textContent}`),
     /** The order in the data, each with its column. */
     kept: () => it.data.tasks.map((task) => `${task.title}:${task.state ?? ''}`).join(' '),
@@ -114,10 +115,16 @@ describe('a board', () => {
     const it = setUp({ from: 'lanes' }, { data: { lanes: [{ id: 1, title: 'New' }, { id: 2, title: 'Old' }, { id: 2, title: 'Twice' }] }, tasks: [['a', 2], ['b']] });
     expect([it.names(), it.columns()]).toEqual([['New 1', 'Old 1'], 'b | a']);
     it.let('b', 1, 0);
-    expect(it.data.tasks.map((task) => task.state)).toEqual([2, 2]);
+    expect(it.data.tasks.map((task) => task.state)).toEqual(['2', 2]);
     it.data.lanes = [];
     it.update();
     expect([it.names(), it.columns()]).toEqual([[' 2'], 'b a']);
+  });
+  it('has a text in the cards also where the columns are numbers, as that is what is kept', () => {
+    const it = setUp({ from: 'weeks' }, { data: { weeks: [1, 2, 3] }, tasks: [['a', '3'], ['b', '']] });
+    expect(it.columns()).toBe('b |  | a');
+    it.let('b', 1, 0);
+    expect([it.columns(), it.kept(), it.told()[0].slice(3)]).toEqual([' | b | a', 'a:3 b:2', ['2', '1']]);
   });
   it('keeps the words of the project, and shows them in the language of the app', async () => {
     await speak('de', { de: { 'To do': 'Offen', Doing: 'In Arbeit' } });
@@ -151,6 +158,14 @@ describe('without dragging', () => {
     it.key('c', 'ArrowLeft', { shiftKey: false });
     it.key('c', 'ArrowLeft', { altKey: true });
     expect(it.columns()).toBe('e | a b | d c');
+  });
+  it('Shift and the arrows do that only, whatever is in the card', () => {
+    const inside = [part('rating', 'stars', { data: 'item.stars' }), part('tabs', 'tabs', {}, [part('tab', 'one', { text: 'One' }), part('tab', 'two', { text: 'Two' })])];
+    const it = setUp({}, { tasks: [['a', 'To do', { stars: 3 }]], parts: [part('text', 'title', { text: '{title}' }), ...inside] });
+    for (const [at, column] of [['.stars input:checked', ' | a | '], ['[role=tab]', ' |  | a']]) {
+      it.el.querySelector(at).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }));
+      expect([at, it.titles(), it.data.tasks[0].stars, it.view('tabs').value]).toEqual([at, column, 3, 'one']);
+    }
   });
   it('so does its menu, which says where it is', () => {
     const it = setUp();

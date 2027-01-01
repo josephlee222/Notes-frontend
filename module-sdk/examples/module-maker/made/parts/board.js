@@ -9,6 +9,8 @@ import { put, say } from './tools.js';
 const GAP = 8; // px between the cards, as in more.css
 const MINE = 'button, input, textarea, select, a'; // what is pressed for itself, and not to drag the card that it is on
 const isThing = (item) => !!item && typeof item === 'object';
+/** What a card keeps of its column: a text, also where the columns are numbers. */
+const nameOf = (value) => (value == null ? null : String(value));
 /** Puts a thing of a list right before another one of it, or right behind one. */
 export function moveThing(list, thing, { before, after }) {
   const beside = before ?? after;
@@ -36,7 +38,7 @@ export const board = {
       const { from } = p.props;
       const some = from ? p.value('from', []) : p.props.columns;
       const all = Array.isArray(some) ? some : [];
-      const both = (all.length || !p.design || !from ? all : p.samples(from)).map((c) => (isThing(c) ? { value: c.id ?? c.title ?? c.name, label: String(c.title ?? c.name ?? '') } : { value: c, label: from ? String(c) : p.words(String(c)) }));
+      const both = (all.length || !p.design || !from ? all : p.samples(from)).map((c) => (isThing(c) ? { value: nameOf(c.id ?? c.title ?? c.name), label: String(c.title ?? c.name ?? '') } : { value: nameOf(c), label: from ? String(c) : p.words(String(c)) }));
       return both.length ? both.filter(({ value }, i) => both.findIndex((c) => c.value === value) === i) : [{ value: null, label: '' }];
     }
     function laneFor({ value }) {
@@ -118,7 +120,7 @@ export const board = {
       const lanesNow = columns().map((column) => Object.assign(laneFor(column), column, { rows: [] }));
       const all = rows.draw(p.design ? planned(p, things(p), 6) : things(p));
       // (On the canvas there is something in each. A card whose column isn't there stands in the first.)
-      all.forEach((it, i) => (lanesNow.find(({ value }) => value != null && value === it.at.item?.[p.props.field]) || lanesNow[p.design ? i % lanesNow.length : 0]).rows.push(it));
+      all.forEach((it, i) => (lanesNow.find(({ value }) => value != null && value === nameOf(it.at.item?.[p.props.field])) || lanesNow[p.design ? i % lanesNow.length : 0]).rows.push(it));
       shown = lanesNow;
       const old = all.filter((it) => it.el.isConnected).map((it) => it.el);
       const isOther = shown.some(({ list, rows: some }) => some.some((it, i) => list.children[i] !== it.el));

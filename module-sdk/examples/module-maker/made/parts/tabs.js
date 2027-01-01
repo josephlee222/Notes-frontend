@@ -42,7 +42,7 @@ export const tabs = {
     }
     bar.addEventListener('keydown', (e) => {
       const at = { Home: 0, End: all.length - 1 }[e.key] ?? (WAYS[e.key] && (indexOf(open) + WAYS[e.key] + all.length) % all.length);
-      if (at == null || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (at == null || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; // (with Shift they move the card of a board that they are on)
       e.preventDefault();
       bar.classList.add('by-keys'); // (WebKit has no ring for what gets the focus here after a press)
       go(all[at].name);
