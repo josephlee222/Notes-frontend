@@ -277,6 +277,23 @@ describe('the first page', () => {
     expect(await go(nameIn(key))).toBe('Two');
     one.close();
   });
+  it('has the card of a new one, or there is no new one', async () => {
+    const a = await device();
+    await go(a.store.addProject(a.newProject({ name: 'One' })));
+    expect(Object.values(server.kept.get('projects').value).map((card) => card.name)).toEqual(['One']);
+    const before = [...server.kept.keys()];
+    const room = JSON.stringify(a.store.index.value).length + 20;
+    server.fails = (method, at) => method === 'set' && at === 'projects' && JSON.stringify(a.store.index.value).length > room && error('storage_full');
+    await expect(go(a.store.addProject(a.newProject({ name: 'Two' })))).rejects.toThrow('storage_full');
+    await wait();
+    expect([[...server.kept.keys()], Object.values(a.store.index.value).map((card) => card.name), a.store.index.error]).toEqual([before, ['One'], null]);
+    // (What gets better by itself is no reason to give it up.)
+    server.fails = (method, at) => method === 'set' && at === 'projects' && error('unavailable');
+    await go(a.store.addProject(a.newProject({ name: 'Two' })));
+    server.fails = null;
+    await wait();
+    expect(Object.values(server.kept.get('projects').value).map((card) => card.name).sort()).toEqual(['One', 'Two']);
+  });
   it('brings one back with its versions', async () => {
     const a = await device();
     await go(a.store.index.load());

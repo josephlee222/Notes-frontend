@@ -9,8 +9,8 @@ import { pickIcon } from '../ui/pickIcon.js';
 import { createFrom, namesNow } from './actions.js';
 import { freeTitle } from './names.js';
 
-/** project: what it begins as. */
-export function NewModule({ open, close, project }) {
+/** project: what it begins as; isCopy: see createFrom(). */
+export function NewModule({ open, close, project, isCopy }) {
   const wide = useWide();
   const [name, setName] = useState(() => freeTitle(project.name, namesNow()));
   const [color, setColor] = useState(project.color);
@@ -24,7 +24,7 @@ export function NewModule({ open, close, project }) {
     if (!fine) return;
     setBusy(true);
     try {
-      close(await createFrom({ ...project, color, icon }, name.trim()));
+      close(await createFrom({ ...project, color, icon }, name.trim(), { isCopy }));
     } catch (e) {
       setBusy(false);
       snack(trouble(e, t("Couldn't create it. Try again.")));

@@ -8,26 +8,25 @@ import { codeOf } from './logic.js';
 import { PLACES, propsOf } from './catalogue.js';
 import { allParts } from './project.js';
 
-const STRING = `'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*"|\`[^\`$\\\\]*\``;
+const STRING = `(?<!\\\\)(?:'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*"|\`[^\`$\\\\]*\`)`; // (see QUOTED in inLogic.js)
 const read = (s) => s.slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');
 const ONE = new RegExp(`\\b(?:t|toast|confirm|ask|tell|choose)\\(\\s*(${STRING})(?:\\s*,\\s*(${STRING}))?`, 'g');
 const WHOLE = new RegExp(`^(?:${STRING})$`);
 const MORE = new RegExp(`\\b(?:ok|text|label|hint)\\s*:\\s*(${STRING})`, 'g');
 
 const withoutComments = (code) => String(code || '').replace(PIECES, (all) => (all[0] === '/' ? ' ' : all));
-/** What a function is given wherever it is called, each as it is written: tn(n, 'a', 'b') is ['n', "'a'", "'b'"]. (Any of it may have brackets and words of its own.) */
+/** What a function is given wherever it is called, each as it is written: tn(n, 'a', 'b') is ['n', "'a'", "'b'"]. (Any of it may have brackets and words of its own. All in one go: there may be thousands in each other.) */
 function givenTo(plain, called) {
-  return [...plain.matchAll(new RegExp(`\\b${called}\\(`, 'g'))].map(({ index, 0: start }) => {
-    const given = [''];
-    let deep = 0;
-    for (const [piece] of plain.slice(index + start.length).matchAll(new RegExp(`${STRING}|[\\s\\S]`, 'g'))) {
-      if (!deep && piece === ')') break;
-      if (!deep && piece === ',') given.push('');
-      else given[given.length - 1] += piece;
-      deep += '([{'.includes(piece) ? 1 : ')]}'.includes(piece) ? -1 : 0;
-    }
-    return given.map((one) => one.trim());
-  });
+  const calls = [];
+  const open = []; // the brackets that are open: { given, from: where what comes next begins } of a call, and nothing for any other
+  const take = (call, to, from) => call && (call.given.push(plain.slice(call.from, to).trim()), (call.from = from));
+  for (const { 0: piece, index } of plain.matchAll(new RegExp(`${STRING}|\\b${called}\\(|[()[\\]{},]`, 'g'))) {
+    if (piece === ',') take(open.at(-1), index, index + 1);
+    else if (')]}'.includes(piece)) take(open.pop(), index);
+    else if ('([{'.includes(piece)) open.push(null);
+    else if (piece.startsWith(called)) open.push(calls[calls.push({ given: [], from: index + piece.length }) - 1]);
+  }
+  return calls.map(({ given }) => given);
 }
 /** What every tn() in the code is given: [one, several]. */
 const pairsIn = (plain) => givenTo(plain, 'tn').map((given) => given.slice(1, 3)).filter((words) => words.length === 2 && words.every((one) => WHOLE.test(one))).map((words) => words.map(read));

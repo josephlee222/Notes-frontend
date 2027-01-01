@@ -1,6 +1,6 @@
 // The last step: which version this is, whether all is well, and what people will be asked. "Pack" hands the zip to the app, which saves it, installs it or asks an admin for it.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Divider, Skeleton, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, Skeleton, Typography } from '@mui/material';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
@@ -19,6 +19,7 @@ import { ruleProblems } from '../problems/rules.js';
 import { problemsNow, useProblems } from '../problems/useProblems.js';
 import { packAs } from '../state/store.js';
 import { useProject } from '../state/useProject.jsx';
+import { BusyButton } from '../ui/BusyButton.jsx';
 import { GroupName, Sheet, SwitchRow, Tile, useWide } from '../ui/controls.jsx';
 import { Checked } from './Checked.jsx';
 import { usePackage } from './usePackage.js';
@@ -103,9 +104,7 @@ export function PackDialog({ open, close }) {
       actions={
         <>
           <Button color="inherit" onClick={() => close()}>{t('Cancel')}</Button>
-          <Button ref={button} variant="contained" disabled={!can && !busy} aria-busy={busy} onClick={pack} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : <Inventory2Outlined />} sx={{ flex: wide ? 'none' : 1, ...(busy && { pointerEvents: 'none' }) }}>
-            {t('Pack')}
-          </Button>
+          <BusyButton ref={button} variant="contained" disabled={!can && !busy} busy={busy} onClick={pack} startIcon={<Inventory2Outlined />} sx={{ flex: wide ? 'none' : 1 }}>{t('Pack')}</BusyButton>
         </>
       }
     >

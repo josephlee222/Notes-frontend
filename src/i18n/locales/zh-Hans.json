@@ -953,6 +953,7 @@
   "Shared||gallery": "已分享",
   "Share “{title}” again?": "要再次分享“{title}”吗？",
   "Share “{title}”?": "要分享“{title}”吗？",
+  "An admin hid this. Others can't see it.": "管理员已将它隐藏，其他人看不到。",
   "Everyone with {module} can see and copy it.": "使用“{module}”的所有人都能查看和复制。",
   "Your name is shown: {name}.": "会显示你的名字：{name}。",
   "Everything in it is shared, pictures too.": "其中所有内容都会分享，包括图片。",

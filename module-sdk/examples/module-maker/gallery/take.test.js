@@ -50,7 +50,7 @@ describe('a copy', () => {
 it('a module is asked about, then it is there, and back from it is the first page', async () => {
   kit.show.mockResolvedValue('abc');
   await startWith(item, project);
-  expect(kit.show.mock.calls[0][1]).toMatchObject({ project: { version: '1.0.0' } });
+  expect(kit.show.mock.calls[0][1]).toMatchObject({ project: { version: '1.0.0' }, isCopy: true });
   expect(kit.openPage).toHaveBeenCalledWith('project', { id: 'abc' }, { alone: true });
   await vi.waitFor(() => expect(made.all[0].takes).toBe(2));
 });

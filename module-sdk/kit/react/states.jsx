@@ -40,7 +40,8 @@ export function Failed({ error, onRetry, title = t("Couldn't load this. Try agai
       title={trouble(error, title)}
       action={
         onRetry && (
-          <Button variant="contained" loading={busy} onClick={again}>
+          // (Not disabled meanwhile: it would lose the focus.)
+          <Button variant="contained" aria-busy={busy} startIcon={busy && <CircularProgress size={18} color="inherit" />} onClick={() => busy || again()}>
             {t('Try again')}
           </Button>
         )

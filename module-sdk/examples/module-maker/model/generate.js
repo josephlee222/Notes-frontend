@@ -2,6 +2,7 @@
 import { t } from '../../../kit/texts.js';
 import { writeBlock } from '../made/blockText.js';
 import { codeOf } from './logic.js';
+import { bare } from './bare.js';
 import { placeOf, PLACES } from './catalogue.js';
 import { print, quote } from './print.js';
 import { permissionsOf } from './uses.js';
@@ -152,7 +153,7 @@ export function packageFiles(project, { kit, styles, source = true }) {
   const files = new Map([...textFiles(project)].map(([path, body]) => [path, text.encode(body)]));
   files.set('kit.js', text.encode(kit));
   files.set('kit.css', text.encode(styles));
-  for (const [name, url] of Object.entries(project.pictures)) files.set(`pictures/${name}`, bytesOf(url));
+  for (const [name, url] of Object.entries(project.pictures)) files.set(`pictures/${name}`, bare(bytesOf(url)));
   if (source) files.set('maker.json', text.encode(sourceFile(project)));
   return files;
 }

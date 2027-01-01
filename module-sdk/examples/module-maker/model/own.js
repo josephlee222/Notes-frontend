@@ -131,9 +131,11 @@ function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, r
   return small;
 }
 
+/** The first text in a thing of a list, or the first number. */
+const firstIn = (one) => [(value) => typeof value === 'string' && value.trim(), (value) => typeof value === 'number'].map((fits) => Object.entries(one).find(([key, value]) => key !== 'id' && fits(value))?.[1]).find((value) => value !== undefined);
 /** What data starts with that somebody wrote: { words: the first three, more: how many there are besides }. Nothing for a number or a switch. */
 export function startOf({ kind, start }) {
-  const all = kind === 'text' ? [start] : kind === 'list' ? start : kind === 'records' ? start.map((one) => Object.entries(one).find(([key, value]) => key !== 'id' && typeof value === 'string' && value.trim())?.[1] ?? '…') : [];
+  const all = kind === 'text' ? [start] : kind === 'list' ? start : kind === 'records' ? start.map((one) => firstIn(one) ?? '…') : [];
   const words = all.map((one) => String(one).replace(/\s+/g, ' ').trim()).filter(Boolean);
   return { words: words.slice(0, 3), more: Math.max(words.length - 3, 0) };
 }

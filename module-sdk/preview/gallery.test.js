@@ -51,6 +51,14 @@ it('takes in what the person shares, again in the same place, and lets go of it'
   expect(titles({ query: 'trees' })).toEqual([]);
   expect(keep).toHaveBeenCalledTimes(3);
 });
+it('has what goes by the same key once', () => {
+  const item = { key: 'deck-1', kind: 'deck', title: 'Trees', description: '', languages: ['en'], card: {}, content: 1 };
+  const { id } = server.share(item);
+  expect(server.share({ ...item, title: 'Old trees' })).toEqual({ id, revision: 2 });
+  expect(server.share({ ...item, key: 'deck-2' }).id).not.toBe(id);
+  expect(titles({ query: 'trees' })).toHaveLength(2);
+  expect(server.answer('gallery.get', { id }).item).not.toHaveProperty('key');
+});
 it('is empty where nobody shared anything, and after starting afresh', () => {
   expect(madeUpServer().answer('gallery.list', {})).toEqual({ items: [], total: 0 });
   server.startAfresh();

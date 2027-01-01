@@ -953,6 +953,7 @@
   "Shared||gallery": "共有しました",
   "Share “{title}” again?": "「{title}」をもう一度共有しますか?",
   "Share “{title}”?": "「{title}」を共有しますか?",
+  "An admin hid this. Others can't see it.": "管理者が非表示にしました。ほかの人には見えません。",
   "Everyone with {module} can see and copy it.": "「{module}」を使う全員が見てコピーできます。",
   "Your name is shown: {name}.": "名前「{name}」も表示されます。",
   "Everything in it is shared, pictures too.": "画像も含め、中身はすべて共有されます。",

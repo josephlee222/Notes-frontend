@@ -84,7 +84,7 @@ const Spinner = () => (
 );
 
 /** What is the matter, over the place of the module. over: it is still there under this. */
-function Says({ icon, title, text, where, onGo, over, small, children }) {
+export function Says({ icon, title, text, where, onGo, over, small, children }) {
   return (
     <Box role="status" sx={{ position: 'absolute', inset: 0, zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: small ? 0.5 : 1, p: small ? 1 : 3, textAlign: 'center', overflowY: 'auto', bgcolor: over ? 'background.default' : undefined, opacity: over ? 0.96 : 1 }}>
       {!small && (
