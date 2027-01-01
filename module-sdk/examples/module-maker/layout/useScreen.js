@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { begin, data } from '../made/data.js';
 import { now } from '../made/now.js';
+import '../made/parts/more.js';
 import { makeScreen } from '../made/screen.js';
 import { WORDS } from '../made/words.js';
 import { animate, t } from 'notes-kit/react';
@@ -51,6 +52,7 @@ export function useScreen(project, name, { mode, layoutKey }) {
       notes: ({ limit }) => ({ notes: sampleNotes(limit), ready: true, error: '' }),
       press() {},
       edited() {},
+      happened() {},
       open() {},
     }),
     [],

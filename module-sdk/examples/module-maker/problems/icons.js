@@ -9,7 +9,8 @@ import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import SmartButtonOutlined from '@mui/icons-material/SmartButtonOutlined';
 import TranslateOutlined from '@mui/icons-material/TranslateOutlined';
-import { iconOfPart } from '../layout/icons.js';
+import { iconNamed } from '../layout/icons.js';
 
 const ICONS = { about: InfoOutlined, places: WebAssetOutlined, data: StorageOutlined, files: AttachFileOutlined, permissions: ShieldOutlined, words: TranslateOutlined, blocks: ExtensionOutlined, code: CodeRounded, screen: SmartphoneOutlined, bar: SmartButtonOutlined };
-export const problemIcon = (icon) => ICONS[icon] || iconOfPart(icon);
+/** icon: one of these, or the name of an icon as the catalogue has it. */
+export const problemIcon = (icon) => ICONS[icon] || iconNamed(icon);

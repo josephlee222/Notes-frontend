@@ -49,7 +49,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
   const vars = useMemo(() => varsOf(mode), [mode]);
   const { host, layer, boxes, now } = useScreen(project, screen, { mode, layoutKey: `${width} ${scale}` });
   const node = useCallback((name) => host.current?.shadowRoot && elementsIn(host.current.shadowRoot).get(name), [host]);
-  const label = selected && boxes?.all.has(selected) ? kindName(boxes.all.get(selected).type) : '';
+  const label = selected && boxes?.all.has(selected) ? kindName(findPart(project, selected).part) : '';
 
   // ---- Where something can be put ----
   useEffect(

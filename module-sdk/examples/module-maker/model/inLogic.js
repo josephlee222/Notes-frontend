@@ -1,5 +1,6 @@
 // What the screens do, seen from outside: where names stand in their blocks and in their code, and how they become others.
 import { renameIn, renameInText } from '../made/expr.js';
+import { EVENTS } from './catalogue.js';
 
 /**
  * Go through all blocks of a workspace as Blockly saves it: fn(block, known) gives the same one or a changed one. about(block, input, known) says what is known in what is put into
@@ -61,7 +62,7 @@ export function renameInLogic(logic, field, from, to, more = NONE) {
 export function renameInCode(code, field, from, to, more = NONE) {
   const name = escape(from);
   const quoted = (before) => new RegExp(`(${before}\\s*\\(\\s*)(['"])${name}\\2`, 'gu');
-  if (field === 'PART') return code.replace(quoted('\\b(?:part|when\\.(?:pressed|edited))'), `$1$2${to}$2`);
+  if (field === 'PART') return code.replace(quoted(`\\b(?:part|when\\.(?:${Object.keys(EVENTS).join('|')}))`), `$1$2${to}$2`);
   if (field === 'SCREEN') return code.replace(quoted('\\b(?:go|when\\.opens)'), `$1$2${to}$2`);
   return inTexts(code, (text, after) => {
     if (!gives(after, from) && !(gives(after, 'item') && more.isField())) return renameInText(text, from, to);

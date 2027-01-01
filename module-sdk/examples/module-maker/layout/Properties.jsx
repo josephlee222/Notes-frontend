@@ -102,7 +102,7 @@ function PartFields({ at: { part, path }, end }) {
   const more = props.filter((p) => p.more);
   return (
     <>
-      <Head icon={iconOfPart(part.type)} title={kindName(part.type)} name={part.name} end={end} />
+      <Head icon={iconOfPart(part)} title={kindName(part)} name={part.name} end={end} />
       <Box data-fields sx={{ display: 'contents' }}>
         {!props.length && <Typography variant="body2" color="textSecondary">{t(kindOf(part.type).about)}</Typography>}
         <Fields props={first} part={part} />

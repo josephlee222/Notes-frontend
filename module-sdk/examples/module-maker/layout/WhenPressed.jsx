@@ -1,11 +1,11 @@
-// The row that says what happens when a part is pressed or filled in, and leads there.
+// The rows that say what happens when a part is pressed or filled in, and lead there.
 import { useEffect, useState } from 'react';
 import { ButtonBase, Typography } from '@mui/material';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import CodeRounded from '@mui/icons-material/CodeRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Icon, t, tn } from 'notes-kit/react';
-import { kindOf } from '../model/catalogue.js';
+import { eventsOf } from '../model/catalogue.js';
 import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { Labelled } from '../ui/controls.jsx';
@@ -28,16 +28,7 @@ const countOf = (logic, kind, name) => {
 
 /** part: one of the screen, or a button in its app bar ({ name, opens }). */
 export function WhenPressed({ part }) {
-  const { pressed, edited } = part.type ? kindOf(part.type) : { pressed: true };
-  if (!pressed && !edited) return null;
-  const name = { pressed: part.type === 'textField' || part.type === 'numberField' ? t('When Enter is pressed') : t('When pressed'), edited: t('When it is changed') };
-  return (
-    <>
-      {/* (What a field is there for comes first.) */}
-      {edited && <Row part={part} kind="edited" label={name.edited} />}
-      {pressed && <Row part={part} kind="pressed" label={part.type === 'list' ? t('When one of them is pressed') : name.pressed} />}
-    </>
-  );
+  return eventsOf(part.type).map(({ event, name }) => <Row key={event} part={part} kind={event} label={t(name)} />);
 }
 
 function Row({ part, kind, label }) {

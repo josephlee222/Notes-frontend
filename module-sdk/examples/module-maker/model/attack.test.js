@@ -5,6 +5,7 @@ import { b, project as sample, savedAs, under, words } from '../blocks/testing.j
 import { prepare } from '../code/transform.js';
 import { problemsOf } from './problems.js';
 import { usesOf } from '../data/uses.js';
+import { FORMAT } from './names.js';
 import { makeRun } from '../preview/run.js';
 import { packageFiles, textFiles } from './generate.js';
 import { addPlace, addScreen, copyScreen, partNames, renameData, renamePart, renameScreen, setFile, setLogic, setPicture, tidy } from './project.js';
@@ -53,7 +54,7 @@ describe('a broken project', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const raw = broken(first, seed);
       const says = () => `seed ${seed}`;
-      if (raw.format > 1) continue;
+      if (raw.format > FORMAT) continue;
       let p;
       try {
         p = tidy(raw);
