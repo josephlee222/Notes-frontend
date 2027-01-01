@@ -102,6 +102,16 @@ export const CATALOGUE = [
       { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true },
     ],
   },
+  {
+    type: 'calendar', group: 'show', name: 'Month calendar', icon: 'CalendarMonthOutlined', about: 'A month with marks on its days. A press picks a day.', edited: 'When a day is picked', valued: 'date', wide: true, large: true,
+    props: [
+      { key: 'marks', kind: 'list', name: 'Marked days', optional: true, help: 'A list of days, or of things with a day in them.' },
+      { key: 'field', kind: 'field', in: 'marks', of: ['date', 'text'], name: 'Field with the day' },
+      { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the picked day in', optional: true },
+      { key: 'look', kind: 'choice', name: 'Marks', options: [word('dots', 'Dots'), word('filled', 'Filled')], start: 'dots' },
+      { key: 'days', kind: 'choice', name: 'Can be picked', options: [word('all', 'All days'), word('past', 'Until today'), word('future', 'From today')], start: 'all', more: true },
+    ],
+  },
   { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', wide: true, props: [] },
 
   // ---- Press and fill in
