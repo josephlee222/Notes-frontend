@@ -1519,7 +1519,7 @@ export default {
   'Title in the menu': 'メニューでのタイトル',
   'Such as Count the words.': '例：単語を数える',
   'Name of the block in the text': '本文の中でのブロックの名前',
-  'Blocks that are in notes already stop working when this changes.': '変えると、ノートにすでにあるブロックは動かなくなります。',
+  'Changing it breaks blocks already in notes.': '変えると、ノートにすでにあるブロックは動かなくなります。',
   'A new block starts with': '新しいブロックの内容',
   Version: 'バージョン',
   'Next version': '次のバージョン',

@@ -1494,7 +1494,7 @@ export default {
   'Title in the menu': '菜单中的标题',
   'Such as Count the words.': '例如：统计字数。',
   'Name of the block in the text': '块在文本中的名称',
-  'Blocks that are in notes already stop working when this changes.': '更改后，笔记中已有的块会失效。',
+  'Changing it breaks blocks already in notes.': '更改后，笔记中已有的块会失效。',
   'A new block starts with': '新块的初始内容',
   Version: '版本',
   'Next version': '下一个版本',

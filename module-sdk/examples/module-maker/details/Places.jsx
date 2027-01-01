@@ -82,7 +82,7 @@ function PlaceFields({ id, now, wrong }) {
         <>
           <TextInput
             label={t('Name of the block in the text')}
-            help={t('Blocks that are in notes already stop working when this changes.')}
+            help={t('Changing it breaks blocks already in notes.')}
             mono
             value={now.language ?? ''}
             placeholder={languageOf(project)}

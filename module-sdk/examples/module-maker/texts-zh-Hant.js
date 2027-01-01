@@ -1523,7 +1523,7 @@ export default {
   'Title in the menu': '選單中的標題',
   'Such as Count the words.': '例如：計算字數。',
   'Name of the block in the text': '區塊在文字中的名稱',
-  'Blocks that are in notes already stop working when this changes.': '變更後，筆記中已有的區塊會失效。',
+  'Changing it breaks blocks already in notes.': '變更後，筆記中已有的區塊會失效。',
   'A new block starts with': '新區塊的初始內容',
   Version: '版本',
   'Next version': '下一個版本',
