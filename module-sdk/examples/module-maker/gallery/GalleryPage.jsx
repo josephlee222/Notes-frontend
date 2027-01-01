@@ -36,6 +36,16 @@ export default function GalleryPage({ kind: first = 'module' }) {
   const isFound = !!query && about?.query === query;
   useEffect(() => void (isFound && say(tn(total, 'One found', '{n} found'))), [isFound, total]);
 
+  // (Who stopped sharing something and comes back is where that was, and doesn't begin at the top.)
+  const results = useRef(null);
+  const last = useRef(null); // what had the focus in there
+  const buttons = () => [...results.current.querySelectorAll('button')];
+  useEffect(() => {
+    if (!results.current || !last.current || last.current.button.isConnected || document.activeElement !== document.body) return;
+    const left = buttons();
+    (left[last.current.at] || left.at(-1))?.focus({ preventScroll: true });
+  }, [items]);
+
   const all = () => {
     setTyped('');
     setQuery('');
@@ -60,30 +70,32 @@ export default function GalleryPage({ kind: first = 'module' }) {
             <Segments label={t('Order')} value={sort} onChange={setSort} options={[{ value: 'popular', label: t('Popular') }, { value: 'new', label: t('New') }]} />
             <ToggleChip on={mine} onClick={() => setMine(!mine)} sx={{ minHeight: 40 }}>{t('Shared by you')}</ToggleChip>
           </Box>
-          {(from.loading && !error) || isOther ? (
-            <Box component="ul" aria-label={t('Loading')} sx={{ ...GRID, '@keyframes late': { from: { opacity: 0 } }, animation: 'late 200ms linear 200ms backwards' }}>
-              {Array.from({ length: 6 }, (_, i) => <PaleCard key={i} />)}
-            </Box>
-          ) : (
-            <Load from={from}>
-              {items.length ? (
-                <>
-                  <Box ref={list} component="ul" aria-busy={isLate} sx={{ ...GRID, opacity: isLate ? 0.5 : 1, transition: `opacity 200ms ${isLate ? '200ms' : '0ms'}` }}>
-                    {items.map((item) => <GalleryCard key={item.id} item={item} />)}
-                  </Box>
-                  {from.isMore ? (
-                    <Box sx={{ display: 'grid', placeItems: 'center', mt: 2.5 }}>
-                      <BusyButton variant="outlined" busy={from.isComing} onClick={more}>{t('Show more')}</BusyButton>
+          <Box ref={results} onFocus={(e) => (last.current = { button: e.target, at: buttons().indexOf(e.target) })}>
+            {(from.loading && !error) || isOther ? (
+              <Box component="ul" aria-label={t('Loading')} sx={{ ...GRID, '@keyframes late': { from: { opacity: 0 } }, animation: 'late 200ms linear 200ms backwards' }}>
+                {Array.from({ length: 6 }, (_, i) => <PaleCard key={i} />)}
+              </Box>
+            ) : (
+              <Load from={from}>
+                {items.length ? (
+                  <>
+                    <Box ref={list} component="ul" aria-busy={isLate} sx={{ ...GRID, opacity: isLate ? 0.5 : 1, transition: `opacity 200ms ${isLate ? '200ms' : '0ms'}` }}>
+                      {items.map((item) => <GalleryCard key={item.id} item={item} />)}
                     </Box>
-                  ) : (
-                    <ShareYours />
-                  )}
-                </>
-              ) : (
-                <Nothing {...{ query, mine, all }} />
-              )}
-            </Load>
-          )}
+                    {from.isMore ? (
+                      <Box sx={{ display: 'grid', placeItems: 'center', mt: 2.5 }}>
+                        <BusyButton variant="outlined" busy={from.isComing} onClick={more}>{t('Show more')}</BusyButton>
+                      </Box>
+                    ) : (
+                      <ShareYours />
+                    )}
+                  </>
+                ) : (
+                  <Nothing {...{ query, mine, all }} />
+                )}
+              </Load>
+            )}
+          </Box>
         </>
       )}
     </Page>

@@ -39,7 +39,7 @@ describe('what the app is given', () => {
     });
   });
   it('what it is called and does is not in what goes along: the person may still write something else for that', async () => {
-    const { content } = await itemOf({ kind: 'module', key: 'abc' }, { ...water, id: 'water', places: { page: { ...water.places.page, title: 'Water' } } });
+    const { content } = await itemOf({ kind: 'module', key: 'abc' }, { ...water, id: 'water', places: { page: { ...water.places.page, title: 'Water' } }, screens: { main: { ...water.screens.main, title: 'Water' } } });
     for (const word of ['Water', 'water', 'Counts', '水', '数えます', 'Mei']) expect(content.json).not.toContain(word);
     expect((await openShared({ kind: 'module', title: 'Drinks', description: '', content })).project).toMatchObject({ name: 'Drinks', summary: '' });
   });

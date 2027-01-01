@@ -105,6 +105,7 @@ export function forOthers(project, { start = true } = {}) {
     ...(from.length && { from }),
     data: withoutStarts(project.data, (name) => starts.includes(name)),
     places: each(project.places, (place) => withoutName(place, project)),
+    screens: each(project.screens, (screen) => (screen.title === project.name ? { ...screen, title: '' } : screen)), // (it is the same there)
     logic: each(project.logic, (logic) => (logic.use === 'code' ? { ...logic, blocks: null } : { ...logic, blocks: withoutComments(logic.blocks), text: '' })),
     pictures: each(project.pictures, bareUrl),
   };
