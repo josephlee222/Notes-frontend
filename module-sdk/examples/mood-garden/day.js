@@ -1,6 +1,6 @@
 // The card of one day: how it was, in one tap, and a few words about it.
 import DELETE from 'notes-kit/icons/DeleteOutlined';
-import { button, commas, el, enter, onKeys, t } from 'notes-kit';
+import { button, commas, el, enter, grow, onKeys, t } from 'notes-kit';
 import { dayName, isLate, yearOf } from './days.js';
 import { plantPicture } from './garden.js';
 import { MOODS, moodOf } from './moods.js';
@@ -19,7 +19,7 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
     el('button', { class: 'mood', type: 'button', onclick: (e) => onMood(day, m.id, e.currentTarget) }, el('span', { class: 'pot' }, plantPicture(m.id, 'picker')), el('span', { class: 'name' }, t(m.name))),
   );
   const moods = el('div', { class: 'moods', role: 'group' }, buttons);
-  const words = el('textarea', { class: 'words', rows: '1', maxlength: String(MOST_WORDS), enterkeyhint: 'enter' });
+  const words = grow(el('textarea', { class: 'words', rows: '1', maxlength: String(MOST_WORDS), enterkeyhint: 'enter' }));
   const about = el('div', { class: 'about' }, el('div', { class: 'about-inner field' }, words));
   const hint = el('p', { class: 'hint' }, t('One tap plants something for the day. Only you see your garden: it is never part of a note.'));
   const node = el('section', { class: 'card day-card' }, el('div', { class: 'card-head' }, el('div', null, title, date), remove), moods, about, hint);
@@ -27,11 +27,6 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
   let sent = ''; // the words as the store has them
   let letter = 0; // when the last one was typed
 
-  // (Not the kit's grow(): it has to fit as well when other words come, and when the card gets wider.)
-  const fit = () => {
-    words.style.height = 'auto';
-    words.style.height = `${words.scrollHeight + words.offsetHeight - words.clientHeight}px`;
-  };
   const send = (soon) => {
     if (words.value === sent) return;
     sent = words.value;
@@ -39,12 +34,10 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
   };
   words.addEventListener('input', () => {
     letter = Date.now();
-    fit();
     send(SOON);
   });
   words.addEventListener('blur', () => onLeave());
   onKeys(words, { escape: () => words.blur() });
-  new ResizeObserver(fit).observe(about);
 
   return {
     node,
@@ -83,7 +76,7 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
       const stored = entry?.words || '';
       if (other || stored !== sent) {
         words.value = sent = stored;
-        fit();
+        grow(words);
       }
       about.classList.toggle('open', !!entry);
       about.inert = !entry;

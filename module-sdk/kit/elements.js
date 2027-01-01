@@ -45,18 +45,26 @@ export function place(parent, nodes) {
   want.slice(still + 1).forEach(put);
 }
 
-/** A text area as tall as its text. Gives it back. */
+/** A text area as tall as its text, also when its width changes. Gives it back. After setting its value, call it once more: grow(area). */
 export function grow(area) {
+  if (growing.has(area)) {
+    growing.get(area)();
+    return area;
+  }
   const fit = () => {
     if (!area.isConnected) return; // (nothing to measure)
     area.style.height = 'auto';
     // (With its border, if it has one.)
     area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
   };
+  growing.set(area, fit);
   area.addEventListener('input', fit);
-  requestAnimationFrame(fit);
+  // (It tells of the first width, too, when the area is on the page.)
+  let width = 0;
+  new ResizeObserver(() => width !== (width = area.clientWidth) && fit()).observe(area);
   return area;
 }
+const growing = new WeakMap();
 
 /**
  * A function that draws at most once a frame, however often it is called. hold: not between pressing a button and letting it
@@ -129,7 +137,10 @@ export function say(text, after = 0) {
     wait = Math.max(after, 100); // (it has to be there before there is something in it)
   }
   line.textContent = ''; // (the same words twice are news too)
-  saying = setTimeout(() => (line.textContent = text), wait || 20);
+  saying = setTimeout(() => {
+    line.textContent = text;
+    saying = setTimeout(() => (line.textContent = ''), 10_000); // (or whoever reads on from there would find old news)
+  }, wait || 20);
 }
 
 /** Put a text on the clipboard, right after a click or a key press. Gives whether that worked. (navigator.clipboard isn't for a

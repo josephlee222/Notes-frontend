@@ -48,6 +48,6 @@ export function select(label, options, value, onPick, props) {
 }
 
 /** A button: button(t('Add'), { icon: ADD, onclick: add, class: 'primary' }). round: only its icon, with the label for whoever can't see it. Other
- *  classes that there are: tonal, text, danger. */
-export const button = (label, { icon: path, round, class: name = '', ...props } = {}) =>
-  el('button', { type: 'button', class: `button ${round ? 'round ' : ''}${name}`.trim(), ...(round && { 'aria-label': label, title: label }), ...props }, path && icon(path), !round && el('span', null, label));
+ *  classes that there are: tonal, text, danger. What comes after that goes in it, behind the label: a hint, a spinner. */
+export const button = (label, { icon: path, round, class: name = '', ...props } = {}, ...more) =>
+  el('button', { type: 'button', class: `button ${round ? 'round ' : ''}${name}`.trim(), ...(round && { 'aria-label': label, title: label }), ...props }, path && icon(path), !round && el('span', null, label), more);

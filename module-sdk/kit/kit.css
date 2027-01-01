@@ -149,6 +149,31 @@
     opacity: 0.45;
     cursor: default;
   }
+  /* Smaller ones, for a code block or a narrow panel: inside anything with the class "compact" (the page itself with start({ compact: true })). */
+  .compact {
+    --control: 2rem;
+  }
+  @media (pointer: coarse) {
+    .compact {
+      --control: 2.5rem;
+    }
+  }
+  .compact .button {
+    gap: 6px;
+    min-width: var(--control);
+    min-height: var(--control);
+    padding: 4px 10px;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  .compact .button.round {
+    width: var(--control);
+    padding: 0;
+  }
+  .compact .button .icon {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
   /* (A picture, so that it lies over any colour and leaves the ring alone.) */
   @media (hover: hover) {
     .button:hover:not(:disabled) {
@@ -282,10 +307,16 @@
     position: absolute;
     top: calc(50% - 0.625rem);
     right: 8px;
+    color: var(--notes-text-muted);
     pointer-events: none;
   }
+  .compact .select select {
+    min-height: var(--control);
+    font-size: 0.8125rem;
+  }
   @media (pointer: coarse) {
-    .select select {
+    .select select,
+    .compact .select select {
       font-size: max(16px, 1rem);
     }
   }
@@ -423,6 +454,7 @@
     color: var(--notes-text);
     box-shadow: var(--shadow);
     overscroll-behavior: contain;
+    scroll-padding-bottom: 72px;
   }
   .dialog.wide {
     width: min(560px, calc(100vw - 32px));
@@ -453,12 +485,17 @@
     margin: 0;
     color: var(--notes-text-muted);
   }
+  /* (They stay in sight where the dialog is higher than the screen.) */
   .dialog-actions {
+    position: sticky;
+    bottom: 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-    margin-right: -8px;
+    margin: -8px -24px -16px;
+    padding: 8px 16px 16px;
+    background: var(--notes-paper);
   }
   .dialog-actions .start {
     margin: 0 auto 0 -12px;
@@ -604,7 +641,7 @@
     }
     /* (On a button that has the focus too, the ring that says so shows instead.) */
     .button:is([aria-pressed='true'], [aria-checked='true']):not(:focus-visible),
-    .choices label:has(:checked) {
+    .choices label:has(:checked):not(:has(:focus-visible)) {
       outline: 2px solid Highlight;
       outline-offset: -3px;
     }

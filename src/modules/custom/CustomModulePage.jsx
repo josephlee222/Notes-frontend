@@ -37,9 +37,10 @@ function Page({ id, info, slot }) {
     if (offer && !offer.open) offer.done(offer.answer);
   }, [offer]);
   return (
-    <Box sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
+    // (An iPhone's keyboard lies over the page. The module ends above it, since it can't know of it: see keyboardInset.js.)
+    <Box sx={{ height: 'calc(var(--app-h) - var(--kb-inset, 0px))', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <ModuleBar name={slot.title || info.name} bar={bar} onLeave={() => nav('/')} />
-      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'env(safe-area-inset-bottom)', mr: 'var(--edge-r)' }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px))', mr: 'var(--edge-r)' }}>
         <ModuleView module={module} ui={ui} onCancel={() => nav('/')} />
       </Box>
       {offer && <PackageOffer key={offer.n} open={offer.open} from={id} file={offer.file} name={offer.name} onClose={(answer) => setOffer({ ...offer, open: false, answer })} />}

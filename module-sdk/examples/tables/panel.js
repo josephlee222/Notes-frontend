@@ -450,6 +450,7 @@ function fold({ title, hint, intro, sample, examples, note }, isOpen) {
 start({
   title: 'Tables and charts',
   texts: TEXTS,
+  compact: true,
   run() {
     writeAsHere();
     cheats = makeCheats();

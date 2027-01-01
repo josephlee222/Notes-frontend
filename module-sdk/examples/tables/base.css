@@ -1,42 +1,10 @@
 /* What every page of the module has of its own, over the kit's styles. */
 
-/* ---- Smaller than the kit's buttons and lists: these stand in the middle of a note, or in a narrow panel ---- */
-:root {
-  --size: 2rem;
-}
-@media (pointer: coarse) {
-  :root {
-    --size: 2.5rem;
-  }
-}
 .button {
-  gap: 6px;
-  min-width: var(--size);
-  min-height: var(--size);
-  padding: 4px 10px;
-  font-size: 0.8125rem;
   font-weight: 500;
-  white-space: nowrap;
 }
 .button:focus-visible {
-  outline-offset: 0;
-}
-.button.round {
-  width: var(--size);
-  padding: 0;
-}
-.button .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-.select select {
-  min-height: var(--size);
-}
-/* (On a phone as large as the kit has it, or Safari zooms in.) */
-@media not all and (pointer: coarse) {
-  .select select {
-    font-size: 0.8125rem;
-  }
+  outline-offset: 0; /* (they stand close together) */
 }
 
 /* ---- On paper, which is white ---- */

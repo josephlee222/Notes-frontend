@@ -8,6 +8,7 @@ export default {
   'Couldn’t save that. Try again.': '無法儲存。請再試一次。',
   Total: '總計',
   Table: '表格',
+  'Tables and charts': '表格與圖表',
   'Table with sums': '計算表格',
   Chart: '圖表',
   Calculation: '計算',

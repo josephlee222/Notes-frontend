@@ -797,22 +797,11 @@ body {
 }
 
 /* Writing: at the top, so that the keys of a phone don't cover it. */
-.writing {
-  scroll-padding-bottom: 72px;
-}
 .writing form {
   padding-top: 18px;
 }
 .writing textarea {
   resize: none;
-}
-/* (They stay in sight where it is higher than the screen.) */
-.writing .dialog-actions {
-  position: sticky;
-  bottom: 0;
-  margin: -8px -24px -16px;
-  padding: 8px 16px 16px;
-  background: var(--notes-paper);
 }
 .preview {
   position: relative;
