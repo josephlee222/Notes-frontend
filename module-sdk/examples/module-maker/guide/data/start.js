@@ -127,6 +127,25 @@ export default [
     'The maker writes the rest: `page.html` and `page.js` start a place, `project.js` has the layout, `words.js` the translations, and `kit.js` is all that this guide is about.',
   ], { find: 'import export module file run start order lifecycle shared function css style library', see: ['when.opens', 'blocks-and-code', 'start', 'outside-files'] }),
 
+  topic('own-parts', 'Your own parts', 'A part that you made once can be kept with all it does, and put into any of your modules.', [
+    { heading: 'Save one' },
+    { steps: [
+      'Select it on the screen: a button, or a card with all that is in it.',
+      'Press "Save as your own part" in the bar under the screen. On a phone it is at the end of what can be set.',
+      'Look at what goes along, and give it a name.',
+    ] },
+    'It takes along what happens when it is pressed or changed, and the data, the shared functions, the screens and the pictures that it uses. It is a copy: what you change in the module later doesn\'t change it. Save it again under the same name, and it is replaced.',
+    { heading: 'Put one in' },
+    'Your parts come first in the list of parts, under "Yours". Press one, or drag it onto the screen. One step back takes out all that came with it.',
+    { heading: 'When a name is there already' },
+    { list: [
+      'Parts, functions and screens get a new one, in the blocks and in the code, too: `add` becomes `add2`.',
+      'About data you are asked. With "Use what is here" both work with the same `count`, with "Keep it apart" the new one gets `count2`.',
+    ] },
+    'A part that was made with code can go onto a screen with blocks. You are asked before those blocks have to become code.',
+    { tip: 'Your parts are kept like your modules: for you alone, on all your devices.' },
+  ], { find: 'reuse library save copy template snippet favorite', see: ['screens-parts-data', 'the-parts', 'blocks-and-code'] }),
+
   topic('try-and-pack', 'Try it and pack it', 'The preview runs the real module with made-up notes. Packing makes a file that Notes can install.', [
     { heading: 'Try it' },
     { list: [

@@ -66,7 +66,7 @@ export default [
     id: 'part.start', kind: 'command', group: 'Parts', code: 'part(name).start()', find: 'timer run begin go on resume countdown stopwatch',
     text: 'Starts a timer, or lets it go on after `pause()`.',
     body: ['Only a timer can do this. With any other part it is an error, and while the timer isn\'t on the screen nothing happens.'],
-    example: "when.pressed('begin', () => part('rest').start());", see: ['part.pause', 'part.reset', 'when.done'],
+    example: "when.pressed('begin', () => part('rest').start());", see: ['parts.timer', 'part.pause', 'part.reset', 'when.done'],
   },
   {
     id: 'part.pause', kind: 'command', group: 'Parts', code: 'part(name).pause()', text: 'Lets a timer stand still, at the time it is at.', find: 'timer stop wait hold',

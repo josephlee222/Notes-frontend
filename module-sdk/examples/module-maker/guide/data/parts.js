@@ -16,7 +16,7 @@ const row = (prop) => ({
   ...((prop.min != null || prop.max != null) && { range: [prop.min, prop.max] }),
 });
 
-// What code does with each: [example, what else to read, more words to find it by].
+// What code does with each: [example, what else to read, more words to find it by, and what else there is to know (this is translated with the guide)].
 const MORE = {
   heading: ["part('title').set({ text: 'Well done' });", [], 'title h1'],
   text: ["when.pressed('tip', () => part('hint').set({ text: 'Drink one before lunch' }));", ['sums-in-texts'], 'paragraph label words'],
@@ -30,7 +30,16 @@ const MORE = {
   calendar: [
     "// The days of things in a list, such as { title, day }, have marks\npart('month').set({ marks: 'plans', field: 'day', look: 'dots' });\nwhen.edited('month', (day) => {\n  // At each press, also on the day that is picked already\n  go('day', day);\n});",
     ['when.edited', 'go', 'dayText', 'parts.date'],
-    'month days dates events appointments plan',
+    'month calendar days dates events appointments plan',
+  ],
+  timer: [
+    "// A pause after each set: the button \"Set done\" begins it, and it says when it is over.\nwhen.pressed('set', () => {\n  data.sets += 1;\n  part('rest').reset();\n  part('rest').start();\n});\nwhen.done('rest', () => toast('Go on'));",
+    ['when.done', 'part.start', 'part.pause', 'part.reset'],
+    'countdown stopwatch clock pomodoro alarm minutes seconds',
+    [
+      'It is worked out from the clock, so it is right again after the phone slept or the module was closed.',
+      { tip: 'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.' },
+    ],
   ],
   divider: ["when.changes('compact', (compact) => (compact ? part('line').hide() : part('line').show()));", [], 'line separator hr'],
   button: ["when.pressed('add', () => {\n  data.glasses += 1;\n});", ['when.pressed', 'part.disable'], 'press click action'],
@@ -59,10 +68,10 @@ const MORE = {
 
 const groupName = (id) => GROUPS.find((group) => group.id === id)?.name;
 const partEntry = (kind) => {
-  const [example, see, find] = MORE[kind.type] || ['', [], ''];
+  const [example, see, find, body] = MORE[kind.type] || ['', [], ''];
   return {
     id: `parts.${kind.type}`, kind: 'field', auto: true, group: groupName(kind.group), title: kind.name, code: kind.type, icon: kind.icon, text: kind.about, find: `part element ${find}`,
-    fields: [...kind.props, ...COMMON].map(row), pressed: !!kind.pressed, edited: !!kind.edited, holds: !!kind.holds, example: example || undefined, see: [...see, 'part.set'],
+    fields: [...kind.props, ...COMMON].map(row), pressed: !!kind.pressed, edited: !!kind.edited, holds: !!kind.holds, body, example: example || undefined, see: [...see, 'part.set'],
   };
 };
 
