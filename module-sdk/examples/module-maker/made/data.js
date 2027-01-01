@@ -300,6 +300,12 @@ export function canChange(what) {
   const name = typeof what === 'string' ? what : homes.get(raws.get(what));
   return !Object.hasOwn(fields, name ?? '') || keepOf(name) !== 'block' || !!context().editable;
 }
+/** Whether a thing is still in the data, however deep. (One that never was in it can't be gone.) */
+export function isThere(thing) {
+  const own = raws.get(thing);
+  const has = (value) => value === own || (!!value && typeof value === 'object' && Object.values(value).some(has));
+  return !own || has(values[homes.get(own)]);
+}
 /** What is known about a field, or nothing. */
 export const fieldOf = (name) => (Object.hasOwn(fields, name) ? fields[name] : undefined);
 

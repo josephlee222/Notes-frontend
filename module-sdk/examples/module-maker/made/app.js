@@ -2,7 +2,7 @@
 import BACK from 'notes-kit/icons/ArrowBack';
 import { bar as appBar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
 import { atMost, button, el, enter, makeNotice, oncePerFrame, retrying, start as begin, t as own, trouble } from 'notes-kit';
-import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, readAgain, takeBlock } from './data.js';
+import { begin as beginData, canChange, data, isThere, load, onData, onDay, plain, problems, readAgain, takeBlock } from './data.js';
 import { now } from './now.js';
 import { outline } from './parts/tools.js';
 import { makeScreen } from './screen.js';
@@ -97,9 +97,18 @@ function beginAt(node) {
   field?.setAttribute('data-focus', '');
 }
 
+/** Runs the code for a part, with the thing it is about. given() is there what the screen of the part was opened with (until the code waits for something): a picture may come,
+ *  or a time be up, when another one shows. */
+function runFor(scope, list, ...told) {
+  const [top, was] = [stack.at(-1), now.given];
+  now.given = scope?.given;
+  void run(list, ...told, scope?.item, scope?.index);
+  now.given = top === stack.at(-1) ? was : stack.at(-1).given; // (the code may have opened another one)
+}
 const world = {
   data,
   canChange,
+  isThere,
   file: (path) => project.files?.[path] || path,
   changed: (name) => set.get(name),
   listens: (name) => handlers('pressed', name).length > 0,
@@ -109,11 +118,11 @@ const world = {
     if (one.type === 'notes' && !own.length && !one.props?.opens) return run([() => ui.openNote(scope.item.id)]);
     return run(own, scope?.item, scope?.index, event);
   },
-  edited: (one, value, scope) => void run(handlers('edited', one.name), value, scope?.item, scope?.index),
+  edited: (one, value, scope) => runFor(scope, handlers('edited', one.name), value),
   // (Found while the first screen is drawn, such as a time that was up before the module was opened again: the code for when it opens comes first.)
   happened(one, kind, given, scope) {
     if (!opened) return void waiting.push(() => world.happened(one, kind, given, scope));
-    return void run(handlers(kind, one.name), ...given, scope?.item, scope?.index);
+    return runFor(scope, handlers(kind, one.name), ...given);
   },
   open: (screen, given) => go(screen, given),
   notes: (query) => findNotes(query),
@@ -151,7 +160,7 @@ function show(way) {
   const top = stack.at(-1);
   now.given = top.given;
   now.screen = top.name;
-  top.screen ||= makeScreen(project.screens[top.name].parts, world);
+  top.screen ||= makeScreen(project.screens[top.name].parts, world, { given: top.given });
   root.replaceChildren(top.screen.el);
   update();
   if (way) {
