@@ -52,8 +52,20 @@ export function picturesUse(project, name) {
   for (const [file, body] of Object.entries(project.files)) if (body.includes(wanted)) found.push({ kind: 'code', name: file });
   return found;
 }
+const textsIn = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []);
+const IN_TEXT = /pictures\/((?:\$?\{[^{}]*\}|[\p{L}\p{N}_$.-])*)/gu;
+/**
+ * How pictures are called in a project: [{ fits(name), open }]. open: one of several is meant, as it has a sum in it ('pictures/dice-{dice}.svg') or is put together of several texts.
+ * It may say one that isn't there, rather than miss one.
+ */
+export const picturesIn = (project) =>
+  [project.screens, project.logic, project.files, project.data].flatMap(textsIn).flatMap((text) => [...text.matchAll(IN_TEXT)]).map(([, name]) => {
+    const isWhole = /\.(?:webp|png|jpe?g|gif|svg)$/i.test(name);
+    const pattern = new RegExp(`^${name.split(/\$?\{[^{}]*\}/).map((piece) => piece.replace(/[.$]/g, '\\$&')).join('.*')}${isWhole ? '$' : ''}`, 'u');
+    return { fits: (one) => pattern.test(one), open: !isWhole || name.includes('{') };
+  });
 /** Everywhere that it stands, another path; in data, too. */
-function repath(value, from, to) {
+export function repath(value, from, to) {
   if (typeof value === 'string') return value.includes(from) ? value.replaceAll(from, to) : value;
   if (!value || typeof value !== 'object') return value;
   let changed = false;

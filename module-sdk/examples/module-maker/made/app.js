@@ -8,7 +8,7 @@ import { outline } from './parts/tools.js';
 import { makeScreen } from './screen.js';
 import { t } from './texts.js';
 import { fail, handlers, isSeen, names, onWhen, run, when } from './when.js';
-import { WORDS } from './words.js';
+import { wordsIn } from './words.js';
 
 let project = { data: {}, screens: {}, places: {} };
 let place = '';
@@ -303,7 +303,7 @@ export async function start(what, where) {
   place = where;
   beginData(project.data);
   // (A language that the module has words for also gets the ones of the parts themselves.)
-  const texts = Object.fromEntries(Object.entries({ ...project.words, [project.language || 'en']: project.words[project.language || 'en'] || {} }).map(([id, words]) => [id, { ...WORDS[id], ...words }]));
+  const texts = Object.fromEntries(Object.entries({ ...project.words, [project.language || 'en']: project.words[project.language || 'en'] || {} }).map(([id, words]) => [id, { ...wordsIn(id), ...words }]));
   root = el('main');
   line = el('div', { class: 'line', hidden: true });
   notice = makeNotice();
