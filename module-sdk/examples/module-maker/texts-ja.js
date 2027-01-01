@@ -1628,6 +1628,8 @@ export default {
   'Other code ran': 'その他のコードが実行されました',
   'The time of “{name}” was up': '「{name}」の時間になりました',
   'A card in “{name}” was moved': '「{name}」のカードが移動されました',
+  'It runs in “{name}”': '「{name}」で動いています',
+  'It runs further away': '離れた場所で動いています',
 
   // The preview: made-up notes
   Groceries: '買い物',

@@ -1602,6 +1602,8 @@ export default {
   'Other code ran': '其他代码已运行',
   'The time of “{name}” was up': '“{name}”的时间到了',
   'A card in “{name}” was moved': '“{name}”中的卡片被移动了',
+  'It runs in “{name}”': '正在“{name}”中运行',
+  'It runs further away': '在看不到的位置运行',
 
   // The preview: made-up notes
   Groceries: '买菜清单',
