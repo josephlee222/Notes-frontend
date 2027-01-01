@@ -1,9 +1,11 @@
 // How the words look. One sheet for all of them, on what is around: there may be a thousand fields, and a style of its own for each would cost more than the field.
 const PAD = '10px';
 
+// (As maker.css has it for what one writes in: both need the same letters, or the last line is cut.)
+const TOUCHED = { '@media (pointer: coarse)': { fontSize: 'max(16px, 1rem)' } };
 /** A field that grows with what is in it: the same text stands behind it, unseen, and gives the height. So nothing has to be measured. */
 const GROWS = {
-  '& .grow': { display: 'grid', minWidth: 0, fontSize: '0.875rem', lineHeight: 1.5, '@supports (-webkit-touch-callout: none)': { fontSize: '16px' } },
+  '& .grow': { display: 'grid', minWidth: 0, fontSize: '0.875rem', lineHeight: 1.5, ...TOUCHED },
   '& .grow::after, & .grow > textarea': { gridArea: '1 / 1', font: 'inherit', letterSpacing: 'inherit', padding: `7px ${PAD}`, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', wordBreak: 'normal', textWrap: 'wrap', minWidth: 0, width: '100%', boxSizing: 'border-box' },
   '& .grow::after': { content: 'attr(data-words) " "', visibility: 'hidden', pointerEvents: 'none' },
   '& .grow > textarea': { resize: 'none', border: 0, margin: 0, outline: 'none', background: 'none', color: 'inherit', overflow: 'hidden', borderRadius: 'inherit', display: 'block' },
@@ -71,7 +73,7 @@ export const cardsStyle = {
   '& .from .where': { maxWidth: '45%' },
   // (Its words stand under those of the original until one is on it.)
   '& .cell:not(.missing, .on, .wrong) .grow::after, & .cell:not(.missing, .on, .wrong) textarea': { px: 0 },
-  '& .grow': { ...GROWS['& .grow'], fontSize: '0.9375rem' },
+  '& .grow': { ...GROWS['& .grow'], fontSize: '0.9375rem', ...TOUCHED },
   '& .cell.missing .grow::after, & .cell.missing textarea': { py: '10px' },
   '& .cell.missing': { ...CELL['& .cell.missing'], mt: '8px' },
   '& .cell.missing .pencil': { ...CELL['& .cell.missing .pencil'], top: 12 },
