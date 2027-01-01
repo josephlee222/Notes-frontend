@@ -1,20 +1,20 @@
 // A ```table or ```chart code block: a table that can be sorted, added up and drawn as a chart (sheet.js reads its text).
 // Where the note can be edited, everything can be changed right there, and each change goes back into the block's text.
 // Someone else may change that text at any moment, so every change says which row and column it is about, not where they are
-// (changes.js).
+// (changesTo).
+import ADD from 'notes-kit/icons/Add';
+import CHART from 'notes-kit/icons/BarChart';
+import TABLE from 'notes-kit/icons/TableChartOutlined';
+import { button, changesTo, closePopover, compareText, el, historyOf, language, place, popoverOpen, start, t, undoKey } from 'notes-kit';
+import { block, context, onContext, ui } from 'notes-sdk';
 import { chartView } from './chart.js';
-import { changesTo } from './changes.js';
-import { h, place } from './dom.js';
 import { fieldView } from './field.js';
 import { FormulaError, nameKey } from './formula.js';
 import { gridView } from './grid.js';
-import { historyOf } from './history.js';
-import { compareText, speak, speaksEnglish, t, tn, troubleText } from './i18n.js';
+import { TEXTS, tn, troubleText, writeAsHere } from './i18n.js';
 import { columnMenu, rowMenu } from './menus.js';
-import { block, connect, context, onContext, ui } from './notes-sdk.js';
 import { writeNumber } from './numbers.js';
 import * as sheets from './sheet.js';
-import { button, closePopover, popoverOpen } from './ui.js';
 
 const FEW = 20; // a long table starts folded, so the note stays readable
 const SLOW = 24; // ms for drawing the table that would get in the way of typing
@@ -159,13 +159,13 @@ function placeNow({ r, c }, had, were) {
 function drawNothing() {
   // (Someone else took the table away.)
   if (typing) return finish(true);
-  const start = () => {
+  const begin = () => {
     change((code) => sheets.addColumn(sheets.addColumn(code, 0, t('Item')), 1, t('Amount')));
     addRow();
   };
   const had = root.contains(document.activeElement);
   const text = sheet.big ? t('This table is too big to draw here. Its code has all of it.') : t('There is nothing in this table yet.');
-  place(root, [h('div', { class: 'nothing' }, h('p', {}, text), !sheet.big && editable() && button(t('Start a table'), { icon: 'add', class: 'tonal', onclick: start }))]);
+  place(root, [el('div', { class: 'nothing' }, el('p', null, text), !sheet.big && editable() && button(t('Start a table'), { icon: ADD, class: 'tonal', onclick: begin }))]);
   // (Someone who took everything back can still bring it back again.)
   if (had) root.querySelector('.nothing button')?.focus({ preventScroll: true });
   return undefined;
@@ -173,24 +173,24 @@ function drawNothing() {
 
 // ---- The bar under the table -------------------------------------------------------------------------------------------
 
-const more = button('', { class: 'more', onclick: () => {
+const more = button('', { class: 'text more', onclick: () => {
   const had = more.matches(':focus-visible');
   all = true;
   draw();
   if (had) table.select({ r: FEW, c: 0 });
 } });
-const rowButton = button('', { icon: 'add', onclick: () => addRow() });
-const columnButton = button('', { icon: 'add', onclick: () => addColumn(grid.cols.length) });
-const status = h('p', { class: 'status', role: 'status' });
-const undoButton = button('', { class: 'undo', onclick: () => {
+const rowButton = button('', { icon: ADD, class: 'text', onclick: () => addRow() });
+const columnButton = button('', { icon: ADD, class: 'text', onclick: () => addColumn(grid.cols.length) });
+const status = el('p', { class: 'status', role: 'status' });
+const undoButton = button('', { class: 'text undo', onclick: () => {
   const had = undoButton.matches(':focus');
   history.undo();
   if (had) table.focus();
 } });
-const tableButton = button('', { icon: 'table', round: true, onclick: () => toggle('table') });
-const chartButton = button('', { icon: 'chart', round: true, onclick: () => toggle('chart') });
-const views = h('span', { class: 'views' }, tableButton, chartButton); // in the bar, or over the chart when that is alone
-const bar = h('footer', { class: 'bar' }, rowButton, columnButton, status, undoButton);
+const tableButton = button('', { icon: TABLE, round: true, onclick: () => toggle('table') });
+const chartButton = button('', { icon: CHART, round: true, onclick: () => toggle('chart') });
+const views = el('span', { class: 'views' }, tableButton, chartButton); // in the bar, or over the chart when that is alone
+const bar = el('footer', { class: 'bar' }, rowButton, columnButton, status, undoButton);
 bar.hidden = true;
 
 /** What a button says (`says` for whoever only hears it). */
@@ -748,8 +748,7 @@ const field = fieldView(
 const chart = chartView({ set: setting });
 
 root.addEventListener('keydown', (e) => {
-  const key = e.key.toLowerCase();
-  if (grid || !editable() || !(e.ctrlKey || e.metaKey) || !(key === 'y' || (key === 'z' && e.shiftKey))) return;
+  if (grid || !editable() || undoKey(e) !== 'redo') return;
   e.preventDefault();
   history.redo();
   if (grid) table.focus();
@@ -760,14 +759,17 @@ root.addEventListener('focusout', () =>
     if (!typing && !popoverOpen() && !table.hasFocus()) draw();
   }),
 );
-connect().then(async ({ language }) => {
-  const spoken = speak(language);
-  onContext(() => {
-    changes.heard();
-    draw({ theirs: true });
-    clashed();
-    keep();
-  });
-  await spoken;
-  if (!speaksEnglish()) draw();
+start({
+  title: 'Table',
+  texts: TEXTS,
+  run() {
+    writeAsHere();
+    onContext(() => {
+      changes.heard();
+      draw({ theirs: true });
+      clashed();
+      keep();
+    });
+  },
+  again: () => language() !== 'en' && draw(),
 });

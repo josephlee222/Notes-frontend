@@ -1,46 +1,27 @@
-// Days as texts like "2026-12-27", and months as "2026-12": the same day everywhere, whatever the time zone. Nothing here
-// touches the page.
+// Days as texts like "2026-12-27" and months as "2026-12", the same everywhere whatever the time zone, and how they are written.
+import { dateOf, dateText, dayOf, language } from 'notes-kit';
 
 // Someone who is still up at two is telling of the day before. As in Flashcards, a day ends at four in the morning.
 export const DAY_ENDS = 4;
 
 const two = (n) => String(n).padStart(2, '0');
-const textOf = (date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-/** Noon of that day, here: a time that every day has, also when the clocks change. */
-export const dateOf = (day) => {
-  const [y, m, d = 1] = day.split('-').map(Number);
-  return new Date(y, m - 1, d, 12);
-};
 
-/** The day it is at `now` (milliseconds). */
-export function today(now) {
-  const date = new Date(now);
-  // (Not four hours less: on a night when the clocks change that is another time.)
-  if (date.getHours() < DAY_ENDS) date.setDate(date.getDate() - 1);
-  return textOf(date);
-}
-/** Whether that day is no longer the one in the calendar: it is past midnight, and before four. */
-export const isLate = (now) => new Date(now).getHours() < DAY_ENDS;
+/** Whether the day it is is no longer the one in the calendar: it is past midnight, and before four. */
+export const isLate = (now = new Date()) => now.getHours() < DAY_ENDS;
 export const monthOf = (day) => day.slice(0, 7);
 export const yearOf = (day) => day.slice(0, 4);
 export const dayIn = (day) => Number(day.slice(8, 10));
 
-/** `n` days later, or earlier. */
-export function addDays(day, n) {
-  const date = dateOf(day);
-  date.setDate(date.getDate() + n);
-  return textOf(date);
-}
 /** `n` months later, or earlier. */
 export function addMonths(month, n) {
-  const date = dateOf(month);
+  const date = dateOf(`${month}-01`);
   date.setMonth(date.getMonth() + n);
-  return textOf(date).slice(0, 7);
+  return monthOf(dayOf(date));
 }
 /** The same day a month (12: a year) ago, or null when that month didn't have it. */
 export function monthsBefore(day, n) {
   const other = `${addMonths(monthOf(day), -n)}-${day.slice(8, 10)}`;
-  return textOf(dateOf(other)) === other ? other : null;
+  return dateOf(other) && other;
 }
 /** 0 for Monday to 6 for Sunday. */
 export const weekdayOf = (day) => (dateOf(day).getDay() + 6) % 7;
@@ -58,3 +39,18 @@ export function weeksOf(month) {
   while (cells.length % 7) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }
+
+// ---- In words --------------------------------------------------------------------------------------------------------
+
+/** "Sunday 27 December", with the year when that isn't `year`. */
+export const dayName = (day, year) => dateText(day, { weekday: 'long', day: 'numeric', month: 'long', ...(yearOf(day) !== year && { year: 'numeric' }) });
+/** "December 2026" */
+export const monthName = (month) => dateText(`${month}-01`, { month: 'long', year: 'numeric' });
+/** "Dec" */
+export const monthShort = (month) => dateText(`${month}-01`, { month: 'short' });
+/** "December". (The long name in Chinese is 十二月, which nobody writes beside 27日.) */
+export const monthLong = (month) => dateText(`${month}-01`, { month: language().startsWith('zh') ? 'short' : 'long' });
+/** "2026", or "2026年" */
+export const yearName = (year) => dateText(`${year}-06-01`, { year: 'numeric' });
+/** Monday (0) to Sunday (6): "M" as narrow, "Mon" as short, "Monday" as long. */
+export const weekdayName = (i, width) => dateText(`2024-01-0${i + 1}`, { weekday: width }); // (that month began on a Monday)

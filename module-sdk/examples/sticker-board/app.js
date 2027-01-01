@@ -1,30 +1,33 @@
 // The Sticker board page: which boards there are, the open one, and what the app bar shows of it.
+import ADD from 'notes-kit/icons/AddRounded';
+import DELETE from 'notes-kit/icons/DeleteOutlineRounded';
+import RENAME from 'notes-kit/icons/DriveFileRenameOutlineOutlined';
+import SAVE from 'notes-kit/icons/FileDownloadOutlined';
+import MORE from 'notes-kit/icons/MoreVert';
+import REDO from 'notes-kit/icons/RedoRounded';
+import PAPER from 'notes-kit/icons/TextureRounded';
+import UNDO from 'notes-kit/icons/UndoRounded';
+import { ask, confirm, kept, makeNotice, mergeFields, oncePerFrame, pageLife, retrying, snack, start, t } from 'notes-kit';
+import { bar, onTheme, storage, theme, ui } from 'notes-sdk';
 import { createBoard } from './board.js';
-import { askName, confirm } from './dialog.js';
-import { el, ICONS, oncePerFrame } from './dom.js';
-import { setLanguage, t, trouble } from './i18n.js';
-import { bar, connect, onTheme, storage, theme, ui } from './notes-sdk.js';
 import { createPage } from './page.js';
 import { pictureOf } from './picture.js';
-import { snack } from './snack.js';
 import { createList, newId } from './store.js';
+import { TEXTS } from './texts.js';
+import { trouble } from './trouble.js';
 import { measureAgain, WRITING } from './writing.js';
 
 /** The board that everyone has; it is only kept once there is something to keep of it. */
 const FIRST = 'first';
-const root = document.getElementById('root');
-const notice = el('div', { class: 'notice', role: 'status' });
+const notice = makeNotice();
 const dark = () => theme()?.mode === 'dark';
 
 const opened = new Map(); // id -> { list, board }: kept while the page is here, so that everything gets saved
 let page = null;
 let current = null; // the id of the open board
-let view = { board: null, recent: [] };
-let viewTimer = 0;
-let failed = null; // why something couldn't be read
+// What was open and used last, on whichever device: the board where something was done last, whatever another device has open.
+const view = kept('view', { board: null, recent: [] }, { delay: 2_000, merge: (mine, theirs, before) => ({ ...mergeFields(mine, theirs, before), board: mine.board }) });
 const unsaved = new Map(); // the key of a list -> why it couldn't be saved
-let again = 0;
-let tries = 0;
 let above = 0; // how high the notice is, in pixels
 let saving = false; // a picture of the board is being made
 
@@ -86,10 +89,15 @@ function show(id) {
   document.title = nameOf(id);
   remember({ board: id });
   drawBar();
-  if (boards.ready) load();
+  if (!boards.ready) return;
+  // (At once: load() may still be busy with another board, or wait a while because that one couldn't be read.)
+  list.look().then(() => current === id && page.ready(), () => {});
+  load();
 }
+/** So long may a board's name be. */
+const LETTERS = 40;
 async function newBoard() {
-  const name = await askName({ title: t('New board'), ok: t('Create') });
+  const name = await ask({ title: t('New board'), ok: t('Create'), maxLength: LETTERS });
   if (!name) return;
   const id = newId();
   const { list } = openBoard(id);
@@ -101,7 +109,7 @@ async function newBoard() {
 }
 async function renameBoard() {
   const id = current;
-  const name = await askName({ title: t('Rename the board'), value: nameOf(id), ok: t('Save') });
+  const name = await ask({ title: t('Rename the board'), value: nameOf(id), ok: t('Save'), maxLength: LETTERS });
   if (!name) return;
   boards.set({ [id]: { made: Date.now(), ...boards.get(id), name } });
   drawBar();
@@ -114,18 +122,19 @@ async function deleteBoard() {
   if (!(list.ready && !board.items.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Everything on it goes with it, on all your devices.'), ok: t('Delete'), danger: true }))) return;
   if (current !== id) return;
   forget(id);
+  let said = t('{name} was deleted', { name });
   try {
     await list.close(); // (a save that is on its way would bring it back)
     await storage.delete(`b:${id}`);
     boards.set({ [id]: null });
     unsaved.delete(`b:${id}`);
     flush(); // (there may be room for the others now)
-    snack(t('{name} was deleted', { name }));
   } catch (e) {
-    snack(trouble(e, t('The board could not be deleted.')));
+    said = trouble(e, t('The board could not be deleted.'));
   }
   current = null;
   show(allBoards()[0].id);
+  snack(said); // (a board that opens takes away what was said before)
 }
 function forget(id) {
   page.photos.leftAlone(opened.get(id).board);
@@ -151,18 +160,8 @@ async function clearUp() {
   for (const { key } of items) if (!known.has(key) && boards.gone(key.slice(2))) await storage.delete(key);
 }
 
-/** What was open and used last, on whichever device. */
-function remember(what) {
-  view = { ...view, ...what };
-  clearTimeout(viewTimer);
-  viewTimer = setTimeout(keepView, 2_000);
-}
-function keepView() {
-  clearTimeout(viewTimer);
-  if (!viewTimer) return;
-  viewTimer = 0;
-  storage.set('view', view).catch(() => {});
-}
+const remember = (what) => view.set((now) => ({ ...now, board: current, ...what }));
+const recent = () => (Array.isArray(view.value?.recent) ? view.value.recent.filter((it) => typeof it?.name === 'string') : []);
 
 /** Photos that were uploaded after the page was left, at that time. */
 async function bring(id, things, at) {
@@ -184,29 +183,29 @@ const drawBar = oncePerFrame(() => {
   if (!page || !current) return;
   const { board } = page;
   const steps = [
-    { id: 'undo', icon: ICONS.undo, label: t('Undo'), onPress: page.undo, disabled: !board.canUndo, stay: true },
-    { id: 'redo', icon: ICONS.redo, label: t('Redo'), onPress: page.redo, disabled: !board.canRedo, stay: true },
+    { id: 'undo', icon: UNDO, label: t('Undo'), onPress: page.undo, disabled: !board.canUndo, stay: true },
+    { id: 'redo', icon: REDO, label: t('Redo'), onPress: page.redo, disabled: !board.canRedo, stay: true },
   ];
   if (page.drawing) bar.set({ title: t('Drawing'), depth: 1, back: page.stopDrawing, actions: steps });
   else {
     const list = allBoards();
-    const picture = { icon: ICONS.save, label: t('Save as a picture'), disabled: saving || !board.items.length };
+    const picture = { icon: SAVE, label: t('Save as a picture'), disabled: saving || !board.items.length };
     bar.set({
       title: nameOf(current),
       menuLabel: t('Boards'),
-      menu: [...list.map((b) => ({ label: b.name || t('My board'), checked: b.id === current, onPick: () => show(b.id) })), { divider: true }, { label: t('New board…'), icon: ICONS.add, onPick: newBoard }],
+      menu: [...list.map((b) => ({ label: b.name || t('My board'), checked: b.id === current, onPick: () => show(b.id) })), { divider: true }, { label: t('New board…'), icon: ADD, onPick: newBoard }],
       actions: [
         ...steps,
         ...(roomy.matches ? [{ id: 'save', ...picture, onPress: savePicture }] : []),
         {
           id: 'board',
-          icon: ICONS.more,
+          icon: MORE,
           label: t('This board'),
           menu: [
-            { label: t('Paper…'), icon: ICONS.paper, onPick: page.papers },
+            { label: t('Paper…'), icon: PAPER, onPick: page.papers },
             ...(roomy.matches ? [] : [{ ...picture, onPick: savePicture }]),
-            { label: t('Rename…'), icon: ICONS.rename, onPick: renameBoard },
-            { label: t('Delete…'), icon: ICONS.delete, danger: true, onPick: deleteBoard },
+            { label: t('Rename…'), icon: RENAME, onPick: renameBoard },
+            { label: t('Delete…'), icon: DELETE, danger: true, onPick: deleteBoard },
           ],
         },
       ],
@@ -216,13 +215,12 @@ const drawBar = oncePerFrame(() => {
 });
 function drawNotice() {
   let text = '';
-  if (failed) text = trouble(failed, t("Your board can't be read right now. Trying again…"));
+  if (load.error) text = trouble(load.error, t("Your board can't be read right now. Trying again…"));
   else if (unsaved.size) text = trouble([...unsaved.values()].at(-1), t("Your last changes aren't saved yet. Trying again…"));
   else if (page.photos.stuck) text = t("A photo isn't uploaded yet. Trying again…");
   else if (page.photos.slow) text = t('Uploading photos…');
-  if (notice.textContent === text) return;
-  notice.replaceChildren(...(text ? [el('p', null, text)] : []));
-  above = text ? notice.offsetHeight + 12 : 0;
+  if (!notice.show(text)) return;
+  above = text ? notice.el.offsetHeight + 12 : 0;
   page.redraw(); // (the buttons of a thing stay clear of it)
 }
 /** Whether a list was saved the last time: its onState (store.js). */
@@ -241,9 +239,9 @@ async function savePicture() {
   try {
     const { blob, missing } = await pictureOf(page.board.items, page.paper);
     const name = `${nameOf(current)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
-    const { saved: kept, shared } = await ui.saveFile(blob, name);
+    const { saved: done, shared } = await ui.saveFile(blob, name);
     if (missing) snack(t('Some photos could not be put in the picture.'));
-    else if (kept && !shared) snack(t('The picture was saved.')); // (where it was sent to, the person knows best)
+    else if (done && !shared) snack(t('The picture was saved.')); // (where it was sent to, the person knows best)
   } catch (e) {
     snack(trouble(e, t('The picture could not be made.')));
   }
@@ -254,47 +252,35 @@ async function savePicture() {
 // ---- Reading -----------------------------------------------------------------------------------------------------------------
 
 let found = false; // whether the photos from last time were looked for
-async function load({ fresh = false } = {}) {
-  clearTimeout(again);
-  const id = current;
-  try {
-    const { list } = opened.get(id);
-    await Promise.all([boards.look({ again: fresh }), list.look({ again: fresh })]);
-    failed = null;
-    tries = 0;
+const load = retrying(
+  async () => {
+    const id = current;
+    if (!view.ready) view.load().catch(() => {});
+    await Promise.all([boards.look(), opened.get(id)?.list.look()]);
     enlistAll();
     if (current === id) page.ready();
-    if (!found) {
-      found = true;
-      page.photos.find(bring).catch(() => (found = false)); // (the next look tries again)
-    }
-  } catch (e) {
-    failed = e;
-    clearTimeout(again);
-    again = setTimeout(load, e.code === 'rate_limited' ? 60_000 : Math.min(3_000 * 2 ** tries++, 60_000));
-  }
-  drawBar();
-}
-function flush(how) {
-  boards.flush(how);
-  for (const { list } of opened.values()) list.flush(how);
-  keepView();
+    if (found) return;
+    found = true;
+    page.photos.find(bring).catch(() => (found = false)); // (the next look tries again)
+  },
+  { onChange: drawBar },
+);
+/** now: the page may be about to go; gone: it goes. */
+function flush({ now, gone } = {}) {
+  boards.flush({ now });
+  for (const { list } of opened.values()) list.flush({ now });
+  if (!gone) view.flush(); // (then it does that by itself)
 }
 
 // ---- Start -------------------------------------------------------------------------------------------------------------------
 
-async function start() {
-  const { language } = await connect();
-  setLanguage(language);
-  document.title = t('Sticker board');
+async function run() {
   // What the first look at the board needs, all at once.
-  const [kept] = await Promise.all([storage.get('view', null).catch(() => null), boards.look().catch(() => {})]);
-  if (Array.isArray(kept?.recent)) view = { board: kept.board, recent: kept.recent.filter((r) => r && typeof r.name === 'string') };
-  page = createPage({ dark, recent: { get: () => view.recent, set: (recent) => remember({ recent }) }, onChange: drawBar, top: () => above });
-  root.replaceWith(page.node);
-  document.body.append(notice);
+  await Promise.all([view.load(), boards.look()].map((it) => it.catch(() => {})));
+  page = createPage({ dark, recent: { get: recent, set: (list) => remember({ recent: list }) }, onChange: drawBar, top: () => above });
+  document.body.append(page.node, notice.el);
   const list = allBoards();
-  current = list.find((b) => b.id === view.board)?.id || list[0].id;
+  current = list.find((b) => b.id === view.value?.board)?.id || list[0].id;
   page.open(openBoard(current).board, false);
   document.title = nameOf(current);
   drawBar();
@@ -305,28 +291,27 @@ async function start() {
     measureAgain();
     page.remeasure();
   }, () => {});
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') load();
-    else flush({ now: true });
+  pageLife({
+    back: load,
+    leave(gone) {
+      flush({ now: true, gone });
+      if (gone) page.photos.leave();
+    },
+    online() {
+      flush();
+      page.photos.again();
+      load();
+    },
   });
   // (A window can be in sight all the time while someone goes on with the board on their phone.)
-  for (const back of ['focus', 'pointerenter']) (back === 'focus' ? window : page.node).addEventListener(back, () => load());
+  addEventListener('focus', load);
+  page.node.addEventListener('pointerenter', load);
   // Closing the window is the end of what is still waiting for its turn to be saved. Before that the mouse leaves the page, or a hand goes
   // to the keys.
   document.documentElement.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && flush());
   addEventListener('blur', () => flush());
   addEventListener('keydown', (e) => ['Control', 'Meta'].includes(e.key) && !e.repeat && flush());
-  addEventListener('pagehide', () => {
-    flush({ now: true });
-    page.photos.leave();
-  });
-  addEventListener('online', () => {
-    flush();
-    page.photos.again();
-    load();
-  });
   await load();
-  if (!boards.ready) return;
-  clearUp().catch(() => {});
+  if (boards.ready) clearUp().catch(() => {});
 }
-start().catch(() => root.replaceChildren(el('div', { class: 'message' }, el('h2', null, 'Sticker board'), el('p', null, 'Open this page from the Notes app.'))));
+start({ title: 'Sticker board', texts: TEXTS, run });

@@ -27,8 +27,8 @@ export function retrying(job, { first = 3_000, most = 60_000, onChange } = {}) {
       }
       running = null;
       // (A locked note stays locked: whoever opens it asks again.)
-      const pause = run.error?.code === 'locked' ? null : run.error?.code === 'rate_limited' ? 60_000 : Math.min(first * 2 ** tries++, most);
-      if (run.error ? pause : stale) timer = setTimeout(run, run.error ? pause : 0);
+      const pause = !run.error ? 0 : run.error.code === 'locked' ? null : run.error.code === 'rate_limited' ? 60_000 : Math.min(first * 2 ** tries++, most);
+      if (run.error ? pause : stale) timer = setTimeout(run, pause);
       onChange?.();
     })();
     return running;

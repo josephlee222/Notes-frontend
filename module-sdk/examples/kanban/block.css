@@ -21,7 +21,7 @@
   gap: 8px;
   align-items: baseline;
   margin: 0 4px 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -31,7 +31,7 @@
 .count {
   color: var(--notes-text-muted);
   font-weight: 500;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .lane ul {
   list-style: none;
@@ -53,7 +53,7 @@
   border-radius: 10px;
   background: var(--notes-paper);
   box-shadow: 0 0 0 1px var(--notes-divider);
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
 }
 .card[tabindex] {
@@ -81,16 +81,16 @@
 }
 .card input {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   margin: 1px 0 0;
   accent-color: var(--notes-primary);
 }
 .card time {
   flex: none;
   color: var(--notes-text-muted);
-  font-size: 12px;
-  line-height: 19px;
+  font-size: 0.75rem;
+  line-height: 1.1875rem;
 }
 .card time.late {
   color: var(--notes-error);
@@ -107,7 +107,7 @@ textarea {
   border-radius: 10px;
   background: var(--notes-paper);
   box-shadow: 0 0 0 2px var(--notes-primary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.45;
   resize: none;
   overflow: hidden;
@@ -123,44 +123,36 @@ ul:not(:empty) + textarea {
 }
 @media (pointer: coarse) {
   textarea {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
 }
 .add {
-  display: flex;
-  align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
-  min-height: 32px;
+  min-height: 2rem;
   margin-top: 4px;
   padding: 4px 8px;
-  border: 0;
   border-radius: 10px;
-  background: none;
+  background-color: transparent;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+  text-align: start;
 }
 .add .icon {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
 }
 @media (hover: hover) {
   .add:hover {
-    background: var(--notes-hover);
     color: var(--notes-text);
   }
-}
-.add:focus-visible {
-  outline: 2px solid var(--notes-primary);
 }
 .lane p {
   margin: 2px 4px 4px;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .dragging p {
   visibility: hidden;

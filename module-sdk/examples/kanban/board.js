@@ -7,6 +7,8 @@
 //   { id, name, columns: [{ id, name, color?, limit?, done? }] }
 //
 // done: cards here are finished, so their dates no longer count as overdue. limit: more cards than this is too many.
+import { addDays, dayOf } from 'notes-kit';
+
 export const COLORS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
 export const MAX_NAME = 30; // a label holds 64 characters: the board, a slash and the column
 export const MAX_COLUMNS = 20;
@@ -147,8 +149,6 @@ export function sorted(ids, cards, by, compare = (a, b) => a.localeCompare(b)) {
   return [...ids].sort((a, b) => cmp(key(cards.get(a) || {}), key(cards.get(b) || {})));
 }
 
-const pad = (n) => String(n).padStart(2, '0');
-export const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 /** A card's date: its reminder's local day, or the first open checklist item's, whichever comes first. */
 export function dateOf(card) {
   const days = [card.reminder_at && dayOf(new Date(card.reminder_at)), card.due].filter(Boolean);
@@ -171,10 +171,8 @@ export function matches(card, board, filter, now = new Date()) {
   if (date === 'late' && !isLate(card, now)) return false;
   if (date === 'none' && dateOf(card)) return false;
   if (date === 'week') {
-    const week = new Date(now);
-    week.setDate(week.getDate() + 7);
     const day = dateOf(card);
-    if (!day || day > dayOf(week)) return false;
+    if (!day || day > addDays(dayOf(now), 7)) return false;
   }
   return true;
 }

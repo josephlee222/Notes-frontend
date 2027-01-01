@@ -6,7 +6,7 @@
     "zh-Hans": "表格和图表",
     "zh-Hant": "表格與圖表"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "hostApi": 2,
   "summary": "Tables that calculate, charts of their numbers, and lines of sums, right in your notes",
   "summary_localized": {

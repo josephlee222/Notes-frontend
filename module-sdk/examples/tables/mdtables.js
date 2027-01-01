@@ -1,8 +1,8 @@
 // The tables in a note's text: the Markdown ones and this module's own ```table and ```chart blocks. Where they are, and how
 // one turns into the other. Everything here is plain functions of the text, so mdtables.test.js can test them; panel.js
 // draws them. At the end: the examples of the panel's cheat sheet.
+import { t } from 'notes-kit';
 import { isTotal, nodes, read } from './formula.js';
-import { t } from './i18n.js';
 import { number, readNumber, writeNumber } from './numbers.js';
 import { compute, formulaOf, namesOf, order, parse, setSetting, sortOf, toMarkdown } from './sheet.js';
 import { sameUnit } from './units.js';

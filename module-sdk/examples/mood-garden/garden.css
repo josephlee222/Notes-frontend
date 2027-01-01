@@ -211,7 +211,6 @@
   border-radius: 12px;
   background: none;
   color: var(--ink);
-  font: inherit;
   cursor: pointer;
   pointer-events: auto;
   touch-action: pan-y pinch-zoom;

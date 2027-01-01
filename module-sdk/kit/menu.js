@@ -20,9 +20,9 @@ export const closeMenu = (options) => menu?.close(options);
  *   { label, menu: items }   a menu inside this one
  *   { custom: (pick) => element }   a row of your own: pick(fn) closes the menu and runs fn
  * anchor: the element it belongs to; point: { x, y } to open at instead (a right click). label: its title on a phone, and its name for
- * screen readers.
+ * screen readers. still: says whether what the menu is about is still there, asked when something is picked: if not, the menu only closes.
  */
-export function openMenu(anchor, items, { label = '', point } = {}) {
+export function openMenu(anchor, items, { label = '', point, still = () => true } = {}) {
   menu?.close({ focus: false });
   const before = anchor || document.activeElement;
   const sheet = innerWidth < 600;
@@ -46,7 +46,7 @@ export function openMenu(anchor, items, { label = '', point } = {}) {
       return rows()[i]?.focus();
     }
     close();
-    return item.onPick?.();
+    return still() && item.onPick?.();
   };
   const row = (item, inset) => {
     if (item.divider) return el('hr');
@@ -135,7 +135,9 @@ export function openMenu(anchor, items, { label = '', point } = {}) {
   anchor?.setAttribute('aria-expanded', 'true');
   document.body.append(scrim, root);
   draw();
-  (rows().find((r) => r.getAttribute('aria-checked') === 'true') || rows()[0])?.focus({ preventScroll: true });
+  // (A list to pick from begins at what is picked, any other menu at its first row, whatever is ticked further down.)
+  const [top] = rows();
+  (top?.hasAttribute('aria-checked') && rows().find((r) => r.getAttribute('aria-checked') === 'true') || top)?.focus({ preventScroll: true });
   animate(root, sheet ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: sheet ? 250 : 150 });
   if (sheet) animate(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
 }

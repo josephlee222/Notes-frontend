@@ -24,12 +24,17 @@ const script = (locale) => {
  */
 export async function speak(language, all = {}) {
   const given = Object.hasOwn(all, language) ? all[language] : null;
-  const found = typeof given === 'function' ? await given().catch(() => null) : given;
-  texts = found?.default || found;
-  id = texts ? language : 'en';
-  tag = undefined;
-  made.clear();
-  document.documentElement.lang = id;
+  const take = (found) => {
+    texts = found?.default || found;
+    id = texts ? language : 'en';
+    tag = undefined;
+    made.clear();
+    document.documentElement.lang = id;
+  };
+  if (typeof given !== 'function') return take(given);
+  // (What is drawn before its words are there has the language already: the letters of its font, its numbers and the order of its names.)
+  take({});
+  return take(await given().catch(() => null));
 }
 const made = new Map();
 /** One of Intl's for this language: intl('ListFormat', { type: 'unit' }). Making one takes long, so they are kept. */

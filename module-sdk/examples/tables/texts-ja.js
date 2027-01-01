@@ -2,10 +2,8 @@
 export default {
   Yes: 'はい',
   No: 'いいえ',
-  Undo: '元に戻す',
   Undone: '元に戻しました',
   Copy: 'コピー',
-  Copied: 'コピーしました',
   'Couldn’t copy it': 'コピーできませんでした',
   'Couldn’t save that. Try again.': '保存できませんでした。もう一度お試しください。',
   Total: '合計',
@@ -44,7 +42,6 @@ export default {
   'Show all {n} rows': '{n}行すべてを表示',
   '{n} cells': '{n}個のセル',
   'Not counted: this isn’t read as a number': '合計に入りません：数字として読めない書き方です',
-  Name: '名前',
   Sort: '並べ替え',
 
   // Typing in it
@@ -86,7 +83,6 @@ export default {
   'Latest first': '新しい順',
   'A to Z': '昇順',
   'Z to A': '降順',
-  Rename: '名前を変更',
   'Change formula': '数式を変更',
   'Add a formula': '数式を追加',
   'Move left': '左へ移動',
@@ -154,7 +150,6 @@ export default {
   // The side panel
   'The table was changed or deleted meanwhile, so it stays as it is.': 'その間に表が変更または削除されたため、そのままにしました。',
   'That was a lot of changes at once. Wait a minute and try again.': '一度に多くの変更がありました。1分ほど待ってからもう一度お試しください。',
-  'You can only view this note.': 'このノートは閲覧のみです。',
   'Couldn’t change the note. Try again.': 'ノートを変更できませんでした。もう一度お試しください。',
   'Let it calculate': '計算できるようにする',
   'Add a chart': 'グラフを追加',

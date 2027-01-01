@@ -1,10 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { checkWords } from 'notes-kit/testing';
+import { describe, expect, it } from 'vitest';
 import { arrange, boardOf, checkBoards, cleanName, columnOf, dateOf, insertAt, isLate, makeBoard, matches, moveLabels, otherLabels, restoreLabels, sorted, splitCard, strayColumns, withLabels } from './board.js';
-import { changesTo } from './changes.js';
 import { append, itemsIn, tick } from './checklist.js';
-import { dayText } from './i18n.js';
 import { addCard, cardNow, laneNow, moveCard, namesIn, parse, setDone, setText, setTextOf } from './lanes.js';
+import ja from './texts-ja.js';
+import hans from './texts-zh-Hans.js';
+import hant from './texts-zh-Hant.js';
 
 const board = { id: 'b', name: 'Work', columns: [{ id: 't', name: 'To do' }, { id: 'd', name: 'Doing' }, { id: 'x', name: 'Done', done: true }] };
 const note = (id, tags, more) => ({ id, tags, title: id, excerpt: '', ...more });
@@ -54,12 +55,6 @@ describe('boards', () => {
     expect(title.length).toBeLessThanOrEqual(121);
     expect(title.endsWith('word…')).toBe(true);
     expect(splitCard('😀'.repeat(150)).title.isWellFormed()).toBe(true);
-  });
-
-  it('writes days, and leaves ones that don’t exist', () => {
-    const now = new Date(2026, 5, 10, 12);
-    expect(dayText('2026-06-10', now)).toBe('Today');
-    for (const odd of ['2026-13-01', '2026-06-31', '0000-00-00']) expect(dayText(odd, now)).toBe(odd);
   });
 
   it('notices labels under the board without a column', () => {
@@ -221,146 +216,8 @@ describe('boards in a code block', () => {
   });
 });
 
-describe('changes to a code block', () => {
-  // The app's side: it takes a change only when the text is still the one it was made from, and tells the block about other
-  // people's typing a little later.
-  function app(code) {
-    const a = { real: code, told: code, saved: [], lost: [] };
-    a.write = vi.fn(async (next) => {
-      const was = a.told;
-      a.told = next;
-      await null;
-      const error = a.real !== was ? 'conflict' : a.refuse;
-      if (!error) a.real = next;
-      else if (a.told === next) a.told = was;
-      if (error) throw Object.assign(new Error(error), { code: error });
-    });
-    a.board = changesTo({ read: () => a.told, write: a.write, saved: (c, was, now) => a.saved.push([was, now]), lost: (c, e) => a.lost.push([c.typed, e.code]), patience: 1000 });
-    a.typed = (next) => (a.real = next);
-    a.tell = () => {
-      a.told = a.real;
-      a.board.heard();
-    };
-    return a;
-  }
-  const add = (text, names = ['To do'], i = 0) => ({ edit: (code) => addCard(code, laneNow(code, names, i), text), typed: text });
-  const settle = () => new Promise((r) => setTimeout(r));
-
-  it('makes a change again on the newest text when someone else typed meanwhile', async () => {
-    const a = app('To do\n- a\nDone');
-    a.typed('Later\n- x\nTo do\n- a\n- theirs\nDone');
-    a.board.make(add('mine'));
-    expect(a.board.text()).toBe('To do\n- a\n- mine\nDone');
-    await settle();
-    expect(a.lost).toEqual([]);
-    expect(a.board.text()).toBe('To do\n- a\n- mine\nDone'); // refused by now, and still on screen
-    a.tell();
-    expect(a.board.text()).toBe('Later\n- x\nTo do\n- a\n- theirs\n- mine\nDone');
-    await settle();
-    expect(a.real).toBe('Later\n- x\nTo do\n- a\n- theirs\n- mine\nDone');
-    expect(a.board.waiting).toEqual([]);
-    expect(a.saved).toHaveLength(1);
-  });
-
-  it('keeps the order of several changes, and what someone types all the while', async () => {
-    const a = app('To do\nDone\n- ');
-    for (let i = 0; i < 12; i++) {
-      a.typed(`${a.real}${i}`);
-      a.board.make(add(`c${i}`));
-      expect(a.board.text()).toContain(`- c${i}\n`);
-      if (i % 3 === 0) a.tell();
-      await null;
-      if (i % 4 === 1) a.tell();
-      if (i % 5 === 0) await settle();
-    }
-    for (let i = 0; i < 30 && a.board.waiting.length; i++) {
-      a.tell();
-      await settle();
-    }
-    expect(a.real).toBe(`To do\n${Array.from({ length: 12 }, (_, i) => `- c${i}`).join('\n')}\nDone\n- 01234567891011`);
-  });
-
-  it('puts a card in its column while someone is typing that column’s name', async () => {
-    const a = app('To do\nDoing\nDone\n- old');
-    a.typed('To do\nDoing n\nDone\n- old');
-    a.board.make(add('mine', ['To do', 'Doing', 'Done'], 1));
-    a.tell();
-    await settle();
-    expect(a.real).toBe('To do\nDoing n\n- mine\nDone\n- old');
-  });
-
-  it('gives a card back when its column is gone, and goes on with the next one', async () => {
-    const a = app('To do\nDoing\nDone\n- old');
-    a.typed('To do\nDone\n- old');
-    a.board.make(add('mine', ['To do', 'Doing', 'Done'], 1));
-    a.board.make(add('next', ['To do', 'Doing', 'Done'], 0));
-    a.tell();
-    expect(a.board.text()).toBe('To do\n- next\nDone\n- old');
-    await settle();
-    expect(a.lost).toEqual([['mine', 'gone']]);
-    expect(a.real).toBe('To do\n- next\nDone\n- old');
-  });
-
-  it('hears of the newer text before it hears of the refusal', async () => {
-    const a = app('To do');
-    a.typed('To do\n- theirs');
-    a.board.make(add('mine'));
-    a.tell();
-    expect(a.board.text()).toBe('To do\n- theirs\n- mine');
-    await settle();
-    expect(a.real).toBe('To do\n- theirs\n- mine');
-    expect(a.write).toHaveBeenCalledTimes(2);
-  });
-
-  it('says so when a change can’t be saved, and goes on with the next one', async () => {
-    const a = app('To do');
-    a.refuse = 'read_only';
-    a.board.make(add('one'));
-    await settle();
-    expect(a.lost).toEqual([['one', 'read_only']]);
-    expect(a.board.text()).toBe('To do');
-    a.refuse = null;
-    a.board.make(add('two'));
-    await settle();
-    expect(a.real).toBe('To do\n- two');
-  });
-
-  it('gives up when the newer text never comes', async () => {
-    vi.useFakeTimers();
-    const a = app('To do');
-    a.typed('something else');
-    a.board.make(add('one'));
-    await vi.advanceTimersByTimeAsync(900);
-    expect(a.lost).toEqual([]);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(a.lost).toEqual([['one', 'conflict']]);
-    vi.useRealTimers();
-  });
-
-  it('sends nothing for a change with nothing to do any more', async () => {
-    const a = app('To do\n- a');
-    a.board.make({ edit: (code) => code });
-    a.board.make(add('b'));
-    await settle();
-    expect(a.write).toHaveBeenCalledTimes(1);
-    expect(a.saved).toEqual([['To do\n- a', 'To do\n- a\n- b']]);
-  });
-});
-
 describe('texts', () => {
-  const here = new URL('./', import.meta.url);
-  const code = readdirSync(here).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js') && !f.startsWith('texts-')).map((f) => readFileSync(new URL(f, here), 'utf8')).join('\n');
-  const str = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"`;
-  const texts = new Set();
-  for (const m of code.matchAll(new RegExp(String.raw`\bt\((?:${str})`, 'g'))) texts.add(JSON.parse(`"${(m[1] ?? m[2]).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`));
-  for (const m of code.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*(?:${str}),\s*(?:${str})`, 'g'))) texts.add((m[3] ?? m[4]).replace(/\\'/g, "'"));
-  for (const id of ['ja', 'zh-Hans', 'zh-Hant']) {
-    it(`are all in ${id}, with the same {names}`, async () => {
-      const { default: words } = await import(`./texts-${id}.js`);
-      expect(Object.keys(words).filter((k) => !texts.has(k))).toEqual([]);
-      expect([...texts].filter((k) => !words[k])).toEqual([]);
-      const names = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
-      expect([...texts].filter((k) => names(k) !== names(words[k]))).toEqual([]);
-    });
-  }
+  it('are all there in every language, with the same {names}', () => {
+    expect(checkWords(import.meta.dirname, { ja, 'zh-Hans': hans, 'zh-Hant': hant })).toEqual([]);
+  });
 });

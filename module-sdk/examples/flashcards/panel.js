@@ -1,23 +1,29 @@
 // The side panel: the open note's cards. Study them here, add, change or look one up, or turn pairs the note already has
 // (a table of words, "word - meaning" lines) into cards.
+import { button, el, hideSnack, keepFocus, makeNotice, oncePerFrame, pageLife, place, retrying, start, t, tn } from 'notes-kit';
+import ADD from 'notes-kit/icons/Add';
+import PLAY from 'notes-kit/icons/PlayArrowOutlined';
+import SETTINGS from 'notes-kit/icons/Tune';
+import { notes, onContext, storage, ui } from 'notes-sdk';
+import './base.css';
 import { addCards, asks, findPairs } from './cards.js';
 import { openCard } from './cardform.js';
 import { createCardList } from './cardlist.js';
 import { createStore } from './decks.js';
-import { el, icon, isComposing, oncePerFrame } from './dom.js';
 import { cardFields } from './fields.js';
-import { connect, notes, onContext, storage, ui } from './notes-sdk.js';
-import { iconButton, now } from './parts.js';
+import './panel.css';
+import { dueAndNew, now } from './parts.js';
 import { createSession, gather } from './session.js';
 import { deckSettings } from './settings.js';
 import { wake } from './speech.js';
 import { startStudy } from './study.js';
-import { hideSnack } from './ui.js';
-import { list, noneLeft, relative, setLanguage, t, tn, trouble } from './words.js';
+import { TEXTS } from './texts.js';
+import { list, noneLeft, relative, trouble } from './words.js';
 
 const root = document.getElementById('root');
-const drawSoon = oncePerFrame(() => draw());
-const unsaved = () => store.problem && trouble(store.problem, t("Your answers aren't saved yet. Trying again…"));
+// (hold: drawing makes new buttons.)
+const drawSoon = oncePerFrame(() => draw(), { hold: true });
+const unsaved = () => (store.problem ? trouble(store.problem, t("Your answers aren't saved yet. Trying again…")) : '');
 const store = createStore({
   notes,
   storage,
@@ -29,50 +35,42 @@ const store = createStore({
 });
 
 let id = null; // the open note
-let latest = null; // as the app last told of it: { id, permission, updated_at }
+let load = null; // reads it
 let deck = null; // the open note as a deck, once it was read
-let problem = null;
 let study = null;
-let stale = null; // a newer version of the note came while studying
+let missed = false; // whether a newer version of the note came while studying
 let saving = null; // the note a card is being added to
-let again = 0;
-let tries = 0;
 let cards = null; // the list of them (cardlist.js)
 
 // ---- The note --------------------------------------------------------------------------------------------------------
 
-async function load(open) {
-  latest = open;
-  clearTimeout(again);
-  if (open.id !== id) {
-    stale = null; // (that was about the note before)
+/** The app told which note is open, or of a new version of it. */
+function opened({ note }) {
+  if (note && note.id !== id) {
+    missed = false; // (that was about the note before)
     leave();
-    id = open.id;
-    deck = problem = null;
+    load?.stop();
+    id = note.id;
+    deck = null;
+    load = retrying(() => read(note.id), { first: 5_000, most: 300_000, onChange: drawSoon });
     cards?.stop();
     cards = createCardList({ store, deck: () => deck, onOpen: (card) => openCard({ store, deck, card, canWrite: canWrite() }) });
     hideSnack();
     fields.fill(null);
     draw();
-  } else if (study) {
-    stale = open;
-    return;
   }
-  stale = null;
-  try {
-    const read = await notes.get(open.id);
-    if (open.id !== id || saving === id || deck?.read > read.updated_at) return;
-    const opened = await store.loadNote(read);
-    if (open.id !== id) return;
-    deck = opened;
-    problem = null;
-    tries = 0;
-  } catch (e) {
-    if (open.id !== id) return;
-    if (!deck) problem = e;
-    if (e.code !== 'locked') again = setTimeout(() => load(latest), e.code === 'rate_limited' ? 60_000 : Math.min(5_000 * 2 ** tries++, 300_000));
-  }
-  drawSoon();
+  if (note) load();
+}
+
+async function read(mine) {
+  if (mine !== id) return;
+  // (The cards that are being asked have to stay as they are.)
+  missed = !!study;
+  if (missed) return;
+  const note = await notes.get(mine);
+  if (mine !== id || saving === id || deck?.read > note.updated_at) return;
+  const made = await store.loadNote(note);
+  if (mine === id) deck = made;
 }
 
 const canWrite = () => deck.note.permission !== 'view';
@@ -129,50 +127,50 @@ function leave() {
   store.flush();
   draw();
   root.querySelector('.summary p')?.focus({ preventScroll: true }); // (not a button: the key that left may still be down)
-  if (stale) load(stale);
+  if (missed) load();
 }
 
 // ---- Drawing ---------------------------------------------------------------------------------------------------------
 
-const parts = { notice: el('div'), top: el('div'), form: el('div'), offer: el('div'), head: el('div'), cards: el('div') };
+const notice = makeNotice();
+const parts = { top: el('div'), form: el('div'), offer: el('div'), head: el('div'), cards: el('div') };
 
 function draw() {
   if (study) return;
-  if (!parts.top.isConnected) root.replaceChildren(...Object.values(parts));
-  const fill = (part, ...nodes) => part.replaceChildren(...nodes.flat().filter(Boolean));
+  place(root, [notice.el, ...Object.values(parts)]);
   if (!deck) {
-    fill(parts.top, problem ? el('p', { class: 'muted' }, trouble(problem, t("Couldn't read this note. Trying again…"))) : [0, 1, 2].map(() => el('div', { class: 'skeleton row' })));
-    for (const p of [parts.form, parts.offer, parts.head, parts.cards]) fill(p);
+    place(parts.top, load?.error ? [el('p', { class: 'muted' }, trouble(load.error, t("Couldn't read this note. Trying again…")))] : [0, 1, 2].map(() => el('div', { class: 'skeleton row' })));
+    for (const p of [parts.form, parts.offer, parts.head, parts.cards]) place(p, []);
     return;
   }
+  notice.show(unsaved());
+  keepFocus(root, drawDeck);
+}
+
+function drawDeck() {
   const c = store.counts(deck);
   const fresh = Math.min(c.fresh, store.freshFor(deck));
-  const ready = c.due + fresh;
-  const focus = document.activeElement?.dataset?.key;
-  fill(parts.notice, unsaved() && el('p', { class: 'unsaved', role: 'status' }, unsaved()));
-  fill(
-    parts.top,
+  const ready = c.due + fresh > 0;
+  const some = deck.cards.length > 0;
+  place(parts.top, [
     c.total > 0 &&
       el(
         'section',
         { class: 'summary' },
-        el('p', { tabIndex: -1 }, ready ? list([c.due && t('{n} due', { n: c.due }), fresh && t('{n} new', { n: fresh })]) : c.next ? t('Next cards {when}', { when: relative(c.next, now()) }) : noneLeft(store.newPerDay)),
-        el('button', { class: `button ${ready ? 'primary' : ''}`, type: 'button', 'data-key': 'study', onclick: begin }, icon('play'), ready ? t('Study') : t('Practise')),
+        el('p', { tabIndex: -1 }, ready ? list(dueAndNew(c.due, fresh)) : c.next ? t('Next cards {when}', { when: relative(c.next, now()) }) : noneLeft(store.newPerDay)),
+        button(ready ? t('Study') : t('Practise'), { icon: PLAY, class: ready ? 'primary' : '', 'data-key': 'study', onclick: begin }),
       ),
-  );
-  if (canWrite() !== !!parts.form.firstChild) fill(parts.form, canWrite() && form);
+  ]);
+  place(parts.form, [canWrite() && form]);
   addButton.disabled = !!saving;
-  fill(parts.offer, canWrite() && offer(pairsIn(deck)));
-  const some = deck.cards.length > 0;
-  fill(
-    parts.head,
+  place(parts.offer, [canWrite() && offer(pairsIn(deck))]);
+  place(parts.head, [
     some
-      ? el('header', { class: 'cards-head' }, el('h2', null, tn(deck.cards.length, '{n} card', '{n} cards')), iconButton('settings', t('How to study this deck'), () => deckSettings(store, deck), { 'data-key': 'settings' }))
+      ? el('header', { class: 'cards-head' }, el('h2', null, tn(deck.cards.length, '{n} card', '{n} cards')), button(t('How to study this deck'), { icon: SETTINGS, round: true, 'data-key': 'settings', onclick: () => deckSettings(store, deck) }))
       : !canWrite() && el('p', { class: 'muted' }, t('This note has no cards.')),
-  );
-  if (some !== !!parts.cards.firstChild || (some && parts.cards.firstChild !== cards.node)) fill(parts.cards, some && cards.node);
+  ]);
+  place(parts.cards, [some && cards.node]);
   cards.draw();
-  if (focus && document.activeElement?.dataset?.key !== focus) root.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 
 /** Pairs in the note's own text that aren't cards yet. (Looked for once: the text stays the same between two drawings.) */
@@ -192,7 +190,7 @@ function offer(pairs) {
     { class: `offer${parts.offer.firstChild ? '' : ' in'}` }, // (moves in when it first appears)
     el('p', null, tn(pairs.length, 'This note has a pair that can be a card:', 'This note has {n} pairs that can be cards:')),
     el('p', { class: 'muted' }, pairs.slice(0, 3).map((p) => `${p.front} · ${p.back}`).map((line) => el('span', null, line)), pairs.length > 3 && el('span', null, '…')),
-    el('button', { class: 'button tonal', type: 'button', disabled: !!saving, 'data-key': 'offer', onclick: () => write((content) => addCards(content, pairs)) }, tn(pairs.length, 'Make {n} card', 'Make {n} cards')),
+    button(tn(pairs.length, 'Make {n} card', 'Make {n} cards'), { class: 'tonal', disabled: !!saving, 'data-key': 'offer', onclick: () => write((content) => addCards(content, pairs)) }),
   );
 }
 
@@ -204,8 +202,8 @@ let form = null;
 
 /** Made once the language is known. */
 function makeForm() {
-  fields = cardFields(null, { onDone: () => form.requestSubmit() });
-  addButton = el('button', { class: 'button tonal', type: 'submit', 'data-key': 'add' }, icon('add'), t('Add'));
+  fields = cardFields(null, { onDone: () => form.requestSubmit(), named: false });
+  addButton = button(t('Add'), { icon: ADD, type: 'submit', class: 'tonal', 'data-key': 'add' });
   form = el(
     'form',
     {
@@ -230,20 +228,13 @@ function makeForm() {
 
 // ---- Start -----------------------------------------------------------------------------------------------------------
 
-connect()
-  .then(({ language }) => {
-    setLanguage(language);
+start({
+  texts: TEXTS,
+  run() {
     makeForm();
-    onContext((c) => c.note && load(c.note));
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') store.flush();
-      else if (latest) load(latest);
-    });
-    addEventListener('online', () => store.flush());
+    onContext(opened);
+    pageLife({ leave: store.flush, back: () => load?.(), online: store.flush });
     // The next card may be due by now.
     setInterval(drawSoon, 60_000);
-    // Escape closes the panel (notes-sdk.js), but not one an input method uses, nor holding down the one that ended a
-    // sitting.
-    addEventListener('keydown', (e) => e.key === 'Escape' && (e.repeat || isComposing(e)) && e.preventDefault(), true);
-  })
-  .catch(() => root.replaceChildren(el('p', null, 'Open this page from the Notes app.')));
+  },
+});

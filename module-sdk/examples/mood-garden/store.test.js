@@ -381,7 +381,7 @@ it('merge() keeps the later mood and the later words of each day, in whatever or
 });
 
 it('three devices end up with the same garden, whatever happens on the way', async () => {
-  for (let seed = 0; seed < 150; seed++) {
+  for (let seed = 0; seed < Number(process.env.RUNS || 150); seed++) {
     const r = random(`devices ${seed}`);
     const w = world();
     const slow = () => new Promise((go) => w.later(go, between(r, 5, 900)));

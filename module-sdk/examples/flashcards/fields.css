@@ -1,14 +1,7 @@
 /* The fields of a card (fields.js), and small print. */
-.named {
-  display: grid;
-  gap: 6px;
-}
-.named > span {
-  font-size: 13px;
-  font-weight: 600;
-}
-.named textarea {
+label.field textarea {
   max-height: 40vh;
+  padding-block: 11px;
   resize: none;
 }
 .note {

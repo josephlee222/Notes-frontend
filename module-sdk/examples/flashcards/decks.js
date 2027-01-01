@@ -12,6 +12,7 @@
 //   (each also has `_`, the mark of the save that wrote it: see createDoc())
 //
 // createStore() takes the SDK's notes and storage, so decks.test.js can hand it its own.
+import { eachAtOnce } from 'notes-kit';
 import { addCards, asks, cardsIn, editCard, LANGUAGE, parse, sameCard, scriptOf, topicsOf, toText } from './cards.js';
 import { dayOf, daysBetween, dayStart, KEEP, known, REVIEW } from './fsrs.js';
 import { seedOf } from './session.js';
@@ -36,7 +37,6 @@ const FRESH_FOR = 3_000;
 // ...and before it is studied, in case another device was used meanwhile.
 const LOOK_AGAIN = 30_000;
 const RETRY = [2_000, 5_000, 15_000, 30_000];
-const AT_ONCE = 6;
 
 // ---- One card's memory, as stored ------------------------------------------------------------------------------------
 
@@ -230,15 +230,6 @@ function createDoc({ storage, key, start, wait, onState }) {
 }
 
 // ---- The store -------------------------------------------------------------------------------------------------------
-
-async function eachAtOnce(items, fn) {
-  const rest = [...items];
-  await Promise.all(
-    Array.from({ length: Math.min(AT_ONCE, rest.length) }, async () => {
-      while (rest.length) await fn(rest.shift());
-    }),
-  );
-}
 
 /**
  * onChange() runs whenever something to show changed; onState(error?) when a save worked or failed, with why something

@@ -102,8 +102,9 @@ export function keepFocus(root, draw, fallback) {
   const was = root.contains(document.activeElement) && document.activeElement;
   const key = was && was.closest('[data-key]')?.dataset.key;
   draw();
-  if (!was || was.isConnected) return;
-  const now = (key != null && root.querySelector(`[data-key="${CSS.escape(key)}"]`)) || fallback?.(key);
+  if (!was || (was.isConnected && document.activeElement !== document.body)) return;
+  // (What only went to another place lost it, too.)
+  const now = (was.isConnected && was) || (key != null && root.querySelector(`[data-key="${CSS.escape(key)}"]`)) || fallback?.(key);
   now?.focus({ preventScroll: true });
 }
 
@@ -141,11 +142,15 @@ export function copyText(text) {
     e.clipboardData.setData('text/plain', text);
     done = true;
   };
+  // (Safari doesn't even ask for it while the caret is in a field with nothing selected, unless someone stands up before.)
+  const ready = (e) => e.preventDefault();
   addEventListener('copy', put, true);
+  addEventListener('beforecopy', ready, true);
   try {
     document.execCommand('copy');
   } finally {
     removeEventListener('copy', put, true);
+    removeEventListener('beforecopy', ready, true);
   }
   return done;
 }

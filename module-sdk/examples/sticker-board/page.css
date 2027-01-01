@@ -1,30 +1,7 @@
-/* The Sticker board. Colours, font, radius and timing come from the app (notes-sdk.js applyTheme); these are fallbacks. */
+/* The Sticker board. Colours, type, dialogs, fields, buttons and the message come from the kit (kit.css); here is what only a board has, and
+   what is another way here. */
 :root {
-  --notes-background: #f5f5f5;
-  --notes-paper: #fff;
-  --notes-text: rgba(0, 0, 0, 0.87);
-  --notes-text-muted: rgba(0, 0, 0, 0.6);
-  --notes-divider: rgba(0, 0, 0, 0.12);
-  --notes-hover: rgba(0, 0, 0, 0.04);
-  --notes-primary: #8a5a00;
-  --notes-on-primary: #fff;
-  --notes-accent: #ffb300;
-  --notes-on-accent: #1f1a00;
-  --notes-primary-container: #ffe082;
-  --notes-on-primary-container: #261900;
-  --notes-error: #d32f2f;
-  --notes-font: system-ui, sans-serif;
-  --notes-radius: 16px;
-  --notes-ease: cubic-bezier(0.2, 0, 0, 1);
-  --notes-short: 200ms;
-  --notes-medium: 300ms;
-  --field: rgba(0, 0, 0, 0.045);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.14), 0 6px 20px rgba(0, 0, 0, 0.14);
   --foot: max(14px, env(safe-area-inset-bottom));
-}
-[data-theme='dark'] {
-  --field: rgba(255, 255, 255, 0.07);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 @font-face {
   font-family: Mali;
@@ -38,11 +15,6 @@
   src: url(fonts/mali-latin-ext.woff2) format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-*,
-::before,
-::after {
-  box-sizing: border-box;
-}
 html,
 body {
   height: 100%;
@@ -50,53 +22,35 @@ body {
   overscroll-behavior: none;
 }
 body {
-  margin: 0;
   background: var(--notes-background);
-  color: var(--notes-text);
-  font: 14px/1.45 var(--notes-font);
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-button {
-  cursor: pointer;
-}
-h2,
-h3,
-p {
-  margin: 0;
-}
-[hidden] {
-  display: none !important;
-}
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .icon {
   display: block;
   width: 24px;
   height: 24px;
-  fill: currentColor;
 }
-button:focus-visible {
-  outline: 2px solid var(--notes-primary);
-  outline-offset: 2px;
+/* Buttons that are what is on them. */
+.thing,
+.tool,
+.dot,
+.scale,
+.tab,
+.pick,
+.style,
+.papers-list button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
-.message {
-  padding: 48px 24px;
-  text-align: center;
+/* (In px, as the bars that they are in: they have no room to grow with the text size that someone set in the browser.) */
+.round {
+  width: 44px;
+  min-height: 44px;
+  border-radius: 14px;
+}
+.round:not([aria-pressed='true']) {
+  color: inherit;
 }
 .notice {
   position: fixed;
@@ -109,10 +63,6 @@ button:focus-visible {
   pointer-events: none;
 }
 .notice p {
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: var(--notes-primary-container);
-  color: var(--notes-on-primary-container);
   box-shadow: var(--shadow);
   font-weight: 500;
 }
@@ -197,9 +147,6 @@ button:focus-visible {
   top: 0;
   left: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
   text-align: start;
   -webkit-user-drag: none;
 }
@@ -345,29 +292,7 @@ button:focus-visible {
   align-items: center;
   border-radius: 18px;
   background: var(--notes-paper);
-  color: var(--notes-text);
-  box-shadow: 0 0 0 1px var(--notes-divider), var(--shadow);
-}
-.round {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  transition: background-color var(--notes-short) linear;
-}
-.round[aria-pressed='true'] {
-  background: var(--notes-primary-container);
-  color: var(--notes-on-primary-container);
-}
-.round:disabled {
-  opacity: 0.38;
-  cursor: default;
+  box-shadow: var(--shadow);
 }
 .tools-of {
   top: 0;
@@ -404,9 +329,7 @@ button:focus-visible {
   min-width: 72px;
   height: 52px;
   padding: 0 8px;
-  border: 0;
   border-radius: 14px;
-  background: none;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
@@ -478,8 +401,11 @@ button:focus-visible {
   margin: 0 4px;
   background: var(--notes-divider);
 }
-.row .text {
+.pens .primary {
+  min-height: 40px;
   margin-left: 6px;
+  padding-inline: 16px;
+  font-size: 14px;
 }
 .dot {
   position: relative;
@@ -487,10 +413,7 @@ button:focus-visible {
   width: 36px;
   min-width: 28px;
   height: 40px;
-  padding: 0;
-  border: 0;
   border-radius: 12px;
-  background: none;
 }
 .dot::before,
 .dot::after {
@@ -541,16 +464,14 @@ button:focus-visible {
   min-width: 56px;
   height: 40px;
   padding: 0 4px;
-  border: 0;
   border-radius: 12px;
-  background: none;
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .zoomer .round {
   width: 40px;
-  height: 40px;
+  min-height: 40px;
 }
 .zoomer .round:last-child .icon {
   width: 20px;
@@ -587,12 +508,12 @@ button:focus-visible {
   opacity: 0;
 }
 .empty h2 {
-  margin-top: 12px;
+  margin: 12px 0 0;
   font-size: 20px;
   font-weight: 600;
 }
 .empty p {
-  margin-top: 4px;
+  margin: 4px 0 0;
   opacity: 0.75;
 }
 .some {
@@ -629,7 +550,7 @@ button:focus-visible {
   width: 336px;
   border-radius: 20px;
   background: var(--notes-paper);
-  box-shadow: 0 0 0 1px var(--notes-divider), var(--shadow);
+  box-shadow: var(--shadow);
 }
 .panel header {
   position: relative;
@@ -640,6 +561,7 @@ button:focus-visible {
 }
 .panel h2 {
   flex: 1;
+  margin: 0;
   font-size: 17px;
   font-weight: 600;
 }
@@ -719,10 +641,7 @@ button:focus-visible {
   place-items: center;
   max-width: 56px;
   height: 40px;
-  padding: 0;
-  border: 0;
   border-radius: 12px;
-  background: none;
   transition: background-color var(--notes-short) linear;
 }
 .tab img {
@@ -763,9 +682,7 @@ button:focus-visible {
   place-items: center;
   height: 76px;
   padding: 2px;
-  border: 0;
   border-radius: 14px;
-  background: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -813,15 +730,8 @@ button:focus-visible {
 .set.recent .pick.wide img {
   height: auto;
 }
-.any-emoji {
-  width: calc(100% - 16px);
-  height: 44px;
+.set .field {
   margin: 2px 8px 8px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: var(--field);
-  font-size: 16px;
 }
 /* While a sticker is carried off, the tray lets the board be seen. */
 .tray {
@@ -854,10 +764,7 @@ button:focus-visible {
 .papers-list button {
   display: grid;
   gap: 6px;
-  padding: 0;
-  border: 0;
   border-radius: 14px;
-  background: none;
   font-size: 13px;
   text-align: center;
 }
@@ -884,119 +791,28 @@ button:focus-visible {
 }
 
 /* ---- Dialogs ---- */
-dialog {
-  width: min(420px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
-  scroll-padding-bottom: 72px; /* (its buttons stay at the bottom) */
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: var(--notes-paper);
-  color: var(--notes-text);
-  box-shadow: var(--shadow);
-}
-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4);
-  animation: fade var(--notes-short) linear;
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-dialog form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  padding: 24px 24px 16px;
-}
-dialog h2 {
-  font-size: 18px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-dialog .body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  min-width: 0;
-}
-dialog .body > p {
-  color: var(--notes-text-muted);
-}
-/* (They stay in sight where a dialog is higher than the screen.) */
-.actions {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: -8px -24px -16px;
-  padding: 8px 16px 16px;
-  background: var(--notes-paper);
-}
-button.text {
-  min-height: 40px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: 20px;
-  background: none;
-  color: var(--notes-primary);
-  font-weight: 600;
-}
-button.text.primary {
+.dialog .tonal:not(.danger) {
   background: var(--notes-accent);
   color: var(--notes-on-accent);
 }
-button.text.danger {
-  background: var(--notes-error);
-  color: #fff;
-}
-[data-theme='dark'] button.text.danger {
-  color: #2b0b08;
-}
-button.text:disabled {
-  background: var(--field);
-  color: var(--notes-text-muted);
-  cursor: default;
-}
-::placeholder {
-  color: var(--notes-text-muted);
-  opacity: 1;
-}
-.field {
-  display: grid;
-  gap: 6px;
-}
-.field .name {
-  font-size: 13px;
-  font-weight: 600;
-}
-.field input,
-dialog textarea {
-  width: 100%;
-  min-height: 48px;
-  padding: 11px 14px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: var(--field);
-  font-size: 16px;
-  resize: none;
-}
-.field input:focus,
-dialog textarea:focus,
-.any-emoji:focus {
-  border-color: var(--notes-primary);
-  outline: 1px solid var(--notes-primary);
-  outline-offset: 0;
-}
 
 /* Writing: at the top, so that the keys of a phone don't cover it. */
+.writing {
+  scroll-padding-bottom: 72px;
+}
 .writing form {
   padding-top: 18px;
+}
+.writing textarea {
+  resize: none;
+}
+/* (They stay in sight where it is higher than the screen.) */
+.writing .dialog-actions {
+  position: sticky;
+  bottom: 0;
+  margin: -8px -24px -16px;
+  padding: 8px 16px 16px;
+  background: var(--notes-paper);
 }
 .preview {
   position: relative;
@@ -1027,9 +843,7 @@ dialog textarea:focus,
   justify-items: center;
   gap: 4px;
   padding: 6px 2px;
-  border: 0;
   border-radius: 14px;
-  background: none;
   font-size: 12px;
   line-height: 1.25;
   text-align: center;
@@ -1065,13 +879,15 @@ dialog textarea:focus,
   .writing {
     width: min(680px, calc(100vw - 32px));
   }
-  .writing .body {
+  .writing .dialog-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px 16px;
   }
-  .writing textarea {
+  .writing .field {
     grid-row: span 2;
-    height: 100%;
+  }
+  .writing textarea {
+    height: auto;
   }
 }
 /* And all of the pens are in one row. */
@@ -1082,59 +898,20 @@ dialog textarea:focus,
   }
 }
 
-/* ---- The message at the bottom ---- */
+/* ---- The message: over the bar at the bottom or a sheet, and beside a panel ---- */
 .snack {
-  position: fixed;
-  z-index: 30;
   bottom: max(calc(var(--foot) + 72px), calc(var(--covered, 0px) + 12px));
   left: calc(50% - var(--beside, 0px) / 2);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: max-content;
   max-width: calc(100vw - 32px - var(--beside, 0px));
-  min-height: 48px;
-  padding: 6px 16px;
-  border-radius: 14px;
-  background: #322f28;
-  color: #f6f0e4;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.16);
-  transform: translate(-50%, 0);
-}
-[data-theme='dark'] .snack {
-  background: #e8e4dc;
-  color: #1d1b16;
-}
-.snack button {
-  flex: none;
-  min-height: 36px;
-  margin-right: -8px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 18px;
-  background: none;
-  color: #ffd75e;
-  font-weight: 600;
-}
-[data-theme='dark'] .snack button {
-  color: #6b4700;
-}
-.snack button:focus-visible {
-  outline-color: currentColor;
 }
 
 @media (hover: hover) {
-  .round:hover:not(:disabled, [aria-pressed='true']),
   .tool:hover:not([aria-expanded='true']),
   .tab:hover:not([aria-current='true']),
   .scale:hover,
   .pick:hover,
-  .style:hover:not([aria-pressed='true']),
-  button.text:hover:not(:disabled, .primary, .danger) {
+  .style:hover:not([aria-pressed='true']) {
     background: var(--notes-hover);
-  }
-  .snack button:hover {
-    background: rgba(128, 128, 128, 0.25);
   }
 }
 @media (max-width: 359px) {
@@ -1145,8 +922,8 @@ dialog textarea:focus,
   .pens .round {
     width: 34px;
   }
-  .pens .text {
-    padding: 6px 12px;
+  .pens .primary {
+    padding-inline: 12px;
   }
 }
 
@@ -1162,11 +939,7 @@ dialog textarea:focus,
     forced-color-adjust: none;
   }
   .float,
-  .notice p,
-  dialog,
-  .any-emoji,
-  .field input,
-  dialog textarea {
+  .notice p {
     border: 1px solid CanvasText;
   }
   .width span {
@@ -1180,10 +953,6 @@ dialog textarea:focus,
     background: Highlight;
     color: HighlightText;
   }
-  button.primary {
-    border: 1px solid ButtonText;
-  }
-  .round[aria-pressed='true'],
   .style[aria-pressed='true'],
   .tab[aria-current='true'],
   .tool[aria-expanded='true'],

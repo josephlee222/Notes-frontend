@@ -1,6 +1,6 @@
 /* The Flashcards page: what its views share, and the first one (home.js). deck.css and stats.css have the others. */
 html,
-body.page {
+body {
   height: 100%;
   background: var(--notes-background);
 }
@@ -9,24 +9,8 @@ body.page {
   margin: 0 auto;
   padding: 8px 16px 32px;
 }
-.notice:empty,
 .view > div:empty {
   display: none;
-}
-.notice .unsaved {
-  margin: 0 0 12px;
-  animation: none;
-}
-
-/* For people who hear the page: what everyone else reads in the app bar. */
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* The heading of a deck and of the statistics, where the app has no bar for it. */
@@ -289,20 +273,13 @@ body.studying,
 
 .message {
   max-width: 480px;
-  margin: 32px auto;
-  text-align: center;
+  padding: 32px 0;
 }
 .message.in {
   animation: rise var(--notes-medium) var(--notes-ease) both;
 }
-.message h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-  font-weight: 600;
-}
-.message p {
-  margin: 0 0 20px;
-  color: var(--notes-text-muted);
+.message .button {
+  margin-top: 20px;
 }
 .example {
   display: inline-block;
@@ -312,6 +289,7 @@ body.studying,
   border-radius: 12px;
   background: var(--notes-paper);
   box-shadow: 0 0 0 1px var(--notes-divider);
+  color: var(--notes-text);
   font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-align: start;
   overflow-x: auto;
@@ -321,7 +299,7 @@ body.studying,
   margin: 16px 0;
   padding: 16px;
   border-radius: var(--notes-radius);
-  background: var(--column);
+  background: var(--fill);
   box-shadow: 0 0 0 1px var(--notes-divider);
   animation: rise var(--notes-medium) var(--notes-ease) both;
 }
@@ -333,10 +311,10 @@ body.studying,
   padding: 0;
   border: 0;
 }
-.found {
-  margin: 0 4px;
-  color: var(--notes-text-muted);
-  font-size: 13px;
+.cards-form textarea,
+.cards-form input,
+.search input {
+  background: var(--notes-paper);
 }
 .form-foot {
   display: flex;
@@ -360,20 +338,12 @@ body.studying,
   height: 14px;
   margin: 4px 0;
 }
-.spinner {
+.button .spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid currentColor;
+  border: 2px solid;
   border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 800ms linear infinite;
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (max-width: 599px) {
   :root {
     --edge: 12px;

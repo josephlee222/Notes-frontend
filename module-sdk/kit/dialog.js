@@ -2,6 +2,7 @@
 import { bar } from '../notes-sdk.js';
 import { el, giveBack } from './elements.js';
 import { field } from './fields.js';
+import { isEnter } from './keys.js';
 import { animate } from './motion.js';
 import { t } from './texts.js';
 
@@ -48,7 +49,9 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     for (const type of ['copy', 'cut', 'paste', 'keyup']) root.addEventListener(type, (e) => e.stopPropagation());
     root.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !primary || buttons[actions.indexOf(primary)].disabled) return;
+      const main = buttons[actions.indexOf(primary)];
+      // (On another button it is for that one, as Enter is: whoever is on Cancel doesn't mean Delete.)
+      if (!isEnter(e) || !(e.ctrlKey || e.metaKey) || !main || main.disabled || (e.target !== main && buttons.includes(e.target))) return;
       e.preventDefault();
       take(primary);
     });
@@ -80,10 +83,10 @@ export const confirm = async ({ title, text, ok, danger }) =>
 /**
  * Ask for a name, or another line of text: null when it was dismissed.
  *   ask({ title: t('New board'), ok: t('Create'), taken: boards.map((b) => b.name) })
- * value: what is there already; taken: names that are in use; clean: what is made of the text (spaces at its ends go anyway); the rest goes
- * to field(): label, hint, placeholder, maxLength, check.
+ * value: what is there already; taken: names that are in use; clean: what is made of the text (spaces at its ends go anyway); more: elements
+ * under the field; the rest goes to field(): label, hint, placeholder, maxLength, check.
  */
-export function ask({ title, ok, value = '', taken = [], clean = (text) => text.replace(/\s+/g, ' ').trim(), label = t('Name'), check = () => '', ...rest }) {
+export function ask({ title, ok, value = '', taken = [], clean = (text) => text.replace(/\s+/g, ' ').trim(), label = t('Name'), check = () => '', more = [], ...rest }) {
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
   let enable = () => {};
   const line = field({
@@ -98,7 +101,7 @@ export function ask({ title, ok, value = '', taken = [], clean = (text) => text.
   });
   return dialog({
     title,
-    body: [line.el],
+    body: [line.el, more],
     actions: [{ label: t('Cancel'), value: null }, { label: ok, primary: true, value: () => (line.read() === undefined ? undefined : clean(line.input.value)) }],
     onOpen: (d) => {
       enable = d.enable;

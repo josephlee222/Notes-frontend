@@ -12,6 +12,7 @@
 // order the copies come in, and a device that sees its own missing sends it again.
 //
 // createStore() takes the SDK's storage, so store.test.js can hand it its own.
+import { eachAtOnce } from 'notes-kit';
 import { dayIn, monthOf } from './days.js';
 import { moodOf } from './moods.js';
 
@@ -20,7 +21,6 @@ const NOTED = 'n:';
 /** How long the words about a day may be. */
 export const MOST_WORDS = 500;
 const RETRY = [2_000, 5_000, 15_000, 30_000];
-const AT_ONCE = 6;
 // A copy this old is read again before it is written over, as another device may have added a day.
 const FRESH_FOR = 5_000;
 // Two devices that both began a month at the same moment are this close, at most.
@@ -204,21 +204,12 @@ export function createStore({ storage, onChange = () => {}, onState = () => {}, 
   };
 
   async function openAll(names, early = {}) {
-    const rest = names.filter((name) => !months.get(name)?.days || months.get(name).stamp !== (stamps?.get(name) ?? null));
-    let error = null;
-    await Promise.all(
-      Array.from({ length: Math.min(AT_ONCE, rest.length) }, async () => {
-        for (let name; (name = rest.shift()); ) {
-          try {
-            await of(name).sync(stamps?.get(name) ?? null, early[name]);
-            onChange();
-          } catch (e) {
-            error = e;
-          }
-        }
-      }),
-    );
-    if (error) throw error;
+    const stampOf = (name) => stamps?.get(name) ?? null;
+    const old = names.filter((name) => !months.get(name)?.days || months.get(name).stamp !== stampOf(name));
+    await eachAtOnce(old, async (name) => {
+      await of(name).sync(stampOf(name), early[name]);
+      onChange();
+    });
   }
 
   /** Put what a page noted down before it was left where it belongs. */

@@ -11,10 +11,8 @@
   color: var(--notes-text-muted);
   pointer-events: none;
 }
-.search .field {
+.search input {
   padding-left: 42px;
-  -webkit-appearance: none;
-  appearance: none;
 }
 .filters {
   display: flex;
@@ -24,10 +22,6 @@
   padding: 8px var(--edge, 16px);
   overflow-x: auto;
   scrollbar-width: none;
-}
-.filters[hidden],
-.search[hidden] {
-  display: none;
 }
 .filters::-webkit-scrollbar {
   display: none;
@@ -134,6 +128,7 @@
   min-width: 84px;
 }
 .both svg {
+  display: block;
   width: 18px;
   height: 18px;
   color: var(--notes-text-muted);
@@ -145,7 +140,7 @@
 .none:empty {
   display: none;
 }
-.end {
+.last {
   height: 1px;
 }
 .none {
