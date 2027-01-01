@@ -1,9 +1,14 @@
 // What may be private in a project that somebody is about to share, and the project as others get it. Plain: nothing of it draws.
+import { t } from 'notes-kit';
 import { allBlocks, topBlocks } from '../blocks/edit.js';
+import { bare } from '../model/bare.js';
+import { placeOf } from '../model/catalogue.js';
+import { bytesOf } from '../model/generate.js';
 import { startOf, textsIn, withoutStarts } from '../model/own.js';
-import { partsOf } from '../model/project.js';
+import { mapBlocks, partsOf } from '../model/project.js';
 import { textsOf } from '../model/words.js';
-import { screenName } from '../problems/titles.js';
+import { languageName, screenName } from '../problems/titles.js';
+import { base64 } from '../state/packed.js';
 
 /** What looks like a key or a password. Where only a piece of it is that, it stands in the brackets. */
 const KEYS = [
@@ -22,15 +27,19 @@ const MAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+/g;
 const isMadeUp = (mail) => /@(?:[\w-]+\.)*example(?:\.\w+)?$/i.test(mail);
 
 const isDrawing = (text) => /^(?:data:|[Mm]-?[\d.]+[\s,.\d-])/.test(text); // a picture, or the outline of an icon
-const inBlocks = (saved) => topBlocks(saved).flatMap(allBlocks).flatMap(({ fields, icons }) => textsIn([fields, icons?.comment?.text]));
-/** Every text in it, with the name of where it stands. */
+const inBlocks = (saved) => topBlocks(saved).flatMap(allBlocks).flatMap(({ fields }) => textsIn(fields));
+/** Every text that goes along, with the name of where it stands. */
 function placesIn(project) {
+  const made = forOthers(project);
   const called = (name) => screenName(project, name);
   return [
-    ...Object.entries(project.data).map(([name, { start }]) => [name, textsIn(start)]),
-    ...Object.entries(project.screens).map(([name, screen]) => [called(name), textsIn(screen)]),
-    ...Object.entries(project.logic).map(([name, { use, text, blocks }]) => [called(name), use === 'code' ? [text] : inBlocks(blocks)]),
-    ...Object.entries(project.files).map(([name, body]) => [name, [body]]),
+    ...Object.entries(made.data).map(([name, { start }]) => [name, textsIn(start)]),
+    ...Object.entries(made.screens).map(([name, screen]) => [called(name), textsIn(screen)]),
+    ...Object.entries(made.logic).map(([name, { use, text, blocks }]) => [called(name), use === 'code' ? [text] : inBlocks(blocks)]),
+    ...Object.entries(made.files).map(([name, body]) => [name, [body]]),
+    ...Object.entries(made.places).map(([id, { title, template }]) => [t(placeOf(id).name), textsIn([title, template])]),
+    ...Object.entries(made.words).map(([l, words]) => [languageName(l), Object.values(words)]),
+    [t('Websites'), made.network],
     [project.name, [project.name, project.summary]],
   ].map(([where, texts]) => [where, texts.filter((text) => !isDrawing(text))]);
 }
@@ -41,12 +50,15 @@ function found(places, patterns, fits = () => true) {
   return [...all.values()];
 }
 
-/** Words, or a long number. (Single numbers and days say nothing about anybody, nor does one of the things that can be picked anyway.) */
-const says = (start) => [start].flat().flatMap((one) => (one && typeof one === 'object' ? textsIn({ ...one, id: null }) : [String(one)])).some((text) => /\p{L}|\d{5}/u.test(text));
+/** Words, a long number, or a list of anything. (Single numbers and days say nothing about anybody, nor do numbers that are only there while it is open, nor one of the things that can be picked anyway.) */
+function says({ start, keep }) {
+  const all = [start].flat().flatMap((one) => (one && typeof one === 'object' ? Object.entries(one).filter(([key]) => key !== 'id').flatMap(([, value]) => value) : [one]));
+  return all.some((one) => /\p{L}|\d{5}/u.test(typeof one === 'boolean' ? '' : one)) || (Array.isArray(start) && keep !== 'open' && all.some((one) => (typeof one === 'string' ? one.trim() : one)));
+}
 /** The names of data that starts with something that somebody wrote. */
 function startsOf(project) {
   const options = new Set(partsOf(project).flatMap(({ props }) => [props.options, props.columns]).flatMap((all) => (Array.isArray(all) ? all : [])));
-  return Object.entries(project.data).filter(([, field]) => says(field.start) && startOf(field).words.length && !(field.kind === 'text' && options.has(field.start))).map(([name]) => name);
+  return Object.entries(project.data).filter(([, field]) => says(field) && startOf(field).words.length && !(field.kind === 'text' && options.has(field.start))).map(([name]) => name);
 }
 
 /**
@@ -67,17 +79,35 @@ export function insideOf(project) {
 }
 export const isPrivate = (inside) => Object.values(inside).some((all) => all.length > 0);
 
-/** The project as others get it: without who made it, the names of files it came in, what isn't used any more, and, if that is wanted, what its data starts with. */
-export function forOthers({ from, ...project }, { start = true } = {}) {
+const without = (object, ...keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+/** What is written on blocks and beside them is only for whoever wrote it. */
+const withoutComments = (saved) => mapBlocks(saved && without(saved, 'workspaceComments'), (block) => without(block, 'icons'));
+/** Called as the module, or by its id: both are only in the item (share.js), as the person wants to have it called there. */
+const withoutName = (place, { id, name }) => without(place, place.title === name && 'title', place.language === id && 'language');
+/** A picture without where and when it was taken. */
+function bareUrl(url) {
+  const bytes = bytesOf(url);
+  const now = bare(bytes);
+  return now === bytes ? url : `${/^data:[^;,]*/.exec(url)[0]};base64,${base64(now)}`;
+}
+const each = (object, fn) => Object.fromEntries(Object.entries(object).map(([name, value]) => [name, fn(value)]));
+
+/**
+ * The project as others get it: without what it is called and for, who made it, what is written on its blocks, the names of files it came in, what isn't used any more, and, if that is
+ * wanted, what its data starts with.
+ */
+export function forOthers(project, { start = true } = {}) {
   const starts = start ? [] : startsOf(project);
-  const left = from?.filter(({ kind }) => kind !== 'file') || [];
+  const from = project.from?.filter(({ kind }) => kind !== 'file') || [];
   const now = {
-    ...project,
+    ...without(project, 'id', 'name', 'summary', 'from'),
     author: '',
-    ...(left.length && { from: left }),
+    ...(from.length && { from }),
     data: withoutStarts(project.data, (name) => starts.includes(name)),
-    logic: Object.fromEntries(Object.entries(project.logic).map(([name, logic]) => [name, { ...logic, ...(logic.use === 'code' ? { blocks: null } : { text: '' }) }])),
+    places: each(project.places, (place) => withoutName(place, project)),
+    logic: each(project.logic, (logic) => (logic.use === 'code' ? { ...logic, blocks: null } : { ...logic, blocks: withoutComments(logic.blocks), text: '' })),
+    pictures: each(project.pictures, bareUrl),
   };
   const used = new Set(textsOf(now).map(({ text }) => text));
-  return { ...now, words: Object.fromEntries(Object.entries(now.words).map(([l, all]) => [l, Object.fromEntries(Object.entries(all).filter(([text]) => used.has(text)))])) };
+  return { ...now, words: each(now.words, (all) => Object.fromEntries(Object.entries(all).filter(([text]) => used.has(text)))) };
 }

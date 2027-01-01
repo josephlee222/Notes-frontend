@@ -31,27 +31,42 @@ describe('what may be private', () => {
   it('takes no ordinary code for one', () => {
     for (const code of ["part('token').set({ text: '' })", 'const key = item.key;', "if (password === '') return;", "when.pressed('showTheSecondPageOfTheList2026and27', go);", "import { aVeryLongNameOfAFunctionThatCounts } from './kit.js';", "const url = `https://a.net/?key=${data.key}`;", "const path = 'M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5';"]) expect(keys(inCode(code)), code).toEqual([]);
   });
-  it('looks into blocks and what is written on them, files, data and texts', () => {
+  it('looks into blocks, files, data and texts', () => {
     const key = 'sk-abcdefghijklmnop1234';
-    const comment = { ...b('say', { TEXT: txt('Hi') }), icons: { comment: { text: `my key is ${key}` } } };
-    expect(keys(setLogic(newProject(), 'main', { use: 'blocks', blocks: savedAs(under(b('when_opens'), comment)) }))).toEqual([key]);
+    expect(keys(setLogic(newProject(), 'main', { use: 'blocks', blocks: savedAs(under(b('when_opens'), b('say', { TEXT: txt(`my key is ${key}`) }))) }))).toEqual([key]);
     expect(insideOf(setFile(newProject(), 'week.js', `const a = '${key}';`)).keys).toEqual([{ text: key, where: 'week.js' }]);
     expect(insideOf(newProject({ data: { mine: { kind: 'text', start: key } } })).keys).toEqual([{ text: key, where: 'mine' }]);
   });
   it('finds addresses, websites and pictures', () => {
-    const picture = 'data:image/png;base64,mei@home.net';
+    const picture = 'data:image/png;base64,AAAA';
     const all = insideOf({ ...setPicture(withText('Write to mei@home.net, not to you@example.com'), 'cat.png', picture), network: ['https://api.home.net'] });
     expect(all).toMatchObject({ mails: [{ text: 'mei@home.net', where: 'Main screen' }], sites: ['https://api.home.net'], pictures: [{ name: 'cat.png', url: picture }], keys: [], starts: [] });
+  });
+  it('finds addresses in translations, in titles, in what a new block starts with and in websites', () => {
+    const project = withText('Write to me', newProject({ name: 'Water', places: { page: { screens: ['main'], title: 'For a@home.net' }, block: { screens: ['inNote'], template: 'from: b@home.net' } }, words: { ja: { 'Write to me': 'c@home.net まで', Gone: 'd@home.net' } }, network: ['https://e@home.net'] }));
+    expect(insideOf(project).mails).toEqual([['a', 'Page'], ['b', 'Block in a note'], ['c', 'Japanese'], ['e', 'Websites']].map(([one, where]) => ({ text: `${one}@home.net`, where })));
   });
   it('says what data starts with, where somebody wrote something', () => {
     const project = newProject({
       data: {
         books: { kind: 'records', start: ['Dune', 'Emma', 'Ulysses', 'Ada'].map((title) => ({ title })), fields: { title: { kind: 'text' } } },
-        week: { kind: 'list', start: [1, 2, 3] }, phone: { kind: 'list', start: [5551234] }, pot: { kind: 'text', start: 'Food' }, mark: { kind: 'text', start: '?' },
+        phone: { kind: 'list', start: [5551234] }, pot: { kind: 'text', start: 'Food' }, mark: { kind: 'text', start: '?' },
       },
     });
     const picked = putPart(project, { type: 'choice', name: 'which', props: { options: ['Food', 'Home'], data: 'pot' } }, { screen: 'main' });
     expect(insideOf(picked).starts).toEqual([{ name: 'books', words: ['Dune', 'Emma', 'Ulysses'], more: 1 }, { name: 'phone', words: ['5551234'], more: 0 }]);
+  });
+  it('says so of lists of numbers and days, too', () => {
+    const fields = { day: { kind: 'date' }, kg: { kind: 'number' }, done: { kind: 'yesno' } };
+    const project = newProject({
+      data: {
+        weights: { kind: 'records', start: [{ id: 'a', day: '2027-01-01', kg: 71.5 }], fields }, pulse: { kind: 'list', start: [61, 64] }, sizes: { kind: 'records', start: [{ kg: 3 }], fields },
+        none: { kind: 'list', start: [0, 0, ''] }, blank: { kind: 'records', start: [{ id: 'b', day: '', done: false }], fields }, dice: { kind: 'list', start: [5, 6], keep: 'open' },
+      },
+    });
+    expect(insideOf(project).starts).toEqual([['weights', '2027-01-01'], ['pulse', '61', '64'], ['sizes', '3']].map(([name, ...words]) => ({ name, words, more: 0 })));
+    const { data } = forOthers(project, { start: false });
+    expect([data.weights.start, data.pulse.start, data.dice.start]).toEqual([[], [], [5, 6]]);
   });
   it('is quick, also with very long texts', () => {
     const before = performance.now();
@@ -61,6 +76,20 @@ describe('what may be private', () => {
 });
 
 describe('what others get', () => {
+  it('has nothing of what it is called here and what for, nor of what is written on its blocks', () => {
+    const named = { name: 'Toms diary', id: 'toms-diary', summary: 'For Tom', places: { page: { title: 'Toms diary', screens: ['main'] }, block: { title: 'Days', language: 'toms-diary', screens: ['inNote'] } }, words: { ja: { 'Toms diary': 'Tomの日記', 'For Tom': 'Tomのため', Hello: 'こんにちは' } } };
+    const note = { icons: { comment: { text: 'Tom must not see this' } } };
+    const blocks = { ...savedAs(under({ ...b('when_opens'), ...note }, { ...b('say', { TEXT: { ...txt('Hi'), ...note } }), ...note })), workspaceComments: [{ text: 'ask Tom' }] };
+    const made = forOthers(setLogic(setLogic(withText('Hello', newProject(named)), 'main', { blocks }), 'shared', { blocks }));
+    expect(JSON.stringify(made)).not.toMatch(/tom/i);
+    expect([made.words.ja, made.places.block.title, made.logic.main.blocks.blocks.blocks[0].next.block.type]).toEqual([{ Hello: 'こんにちは' }, 'Days', 'say']);
+  });
+  it('has its pictures without where they were taken', () => {
+    const as = (...text) => `data:image/png;base64,${btoa(text.join(''))}`;
+    const piece = (name, text) => `\0\0\0${String.fromCharCode(text.length)}${name}${text}sum!`;
+    const [start, end] = ['\x89PNG\r\n\x1a\n', piece('IEND', '')];
+    expect(forOthers(setPicture(newProject(), 'cat.png', as(start, piece('eXIf', '35N 135E'), piece('IDAT', 'cat'), end))).pictures).toEqual({ 'cat.png': as(start, piece('IDAT', 'cat'), end) });
+  });
   it('has no name of whoever made it, and none of a file that it came in', () => {
     const made = forOthers(withFrom(newProject({ name: 'Water', author: 'Mei Lee' }), [{ kind: 'file', what: 'module', name: 'For Anna' }, { kind: 'gallery', what: 'module', name: 'Glasses', by: 'Sam' }]));
     expect(made.author).toBe('');
@@ -83,7 +112,7 @@ describe('what others get', () => {
     for (const template of TEMPLATES) {
       const project = await template.load();
       const made = forOthers(project, { start: false });
-      expect(tidy(structuredClone(made)), template.name).toEqual(made);
+      expect(tidy(structuredClone(made)), template.name).toEqual({ ...made, id: 'my-module', name: 'My module', summary: '' });
       expect(insideOf(project).keys, template.name).toEqual([]);
     }
   });

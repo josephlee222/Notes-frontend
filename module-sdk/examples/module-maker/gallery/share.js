@@ -2,22 +2,23 @@
 import { gallery } from 'notes-sdk';
 import { confirm, outlineOf, snack, t, trouble } from 'notes-kit/react';
 import { iconOfPart } from '../layout/icons.js';
-import { idFrom } from '../model/project.js';
+import { ownWord } from '../model/words.js';
 import { shrink } from '../state/packed.js';
 import { isMissing, noteMissing } from './here.js';
 import { forOthers } from './inside.js';
 
-/** What the app is given: { kind, title, description, languages, card, content } and the words in other languages. start: also what the data starts with. */
-export async function itemOf({ kind, name, icon }, project, { start } = {}) {
+/** What the app is given: { key, kind, title, description, languages, card, content } and the words in other languages. start: also what the data starts with. */
+export async function itemOf({ kind, key, name, icon }, project, { start } = {}) {
   const isPart = kind === 'part';
-  const made = forOthers(isPart ? { ...project, name, id: idFrom(name) } : project, { start });
-  const inOthers = (text) => Object.fromEntries(made.languages.map((l) => [l, made.words[l]?.[text]]).filter(([, word]) => word));
-  const description = isPart ? '' : made.summary;
+  const made = forOthers(project, { start });
+  const called = isPart ? name : project.name;
+  const description = isPart ? '' : project.summary;
+  const inOthers = (text) => Object.fromEntries(made.languages.map((l) => [l, ownWord(project, l, text)]).filter(([, word]) => word));
+  const [title_localized, description_localized] = [inOthers(called), inOthers(description)];
   return {
-    kind,
-    title: made.name.trim() || t('Untitled'), title_localized: inOthers(made.name),
-    description, description_localized: inOthers(description),
-    languages: [made.language, ...made.languages.filter((l) => Object.keys(made.words[l] || {}).length)],
+    key: `${kind}-${key}`, kind,
+    title: called.trim() || t('Untitled'), title_localized, description, description_localized,
+    languages: [made.language, ...made.languages.filter((l) => Object.keys(made.words[l] || {}).length || title_localized[l] || description_localized[l])],
     card: { icon: icon || (isPart ? outlineOf(iconOfPart(made.screens.main.parts[0])) : made.icon?.d) || '', color: isPart ? null : made.color, tags: isPart ? [made.screens.main.parts[0].type] : Object.keys(made.places) },
     content: await shrink(made),
   };

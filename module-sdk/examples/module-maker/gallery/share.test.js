@@ -12,6 +12,7 @@ const { takePart } = await import('../model/own.js');
 const { newProject, putPart } = await import('../model/project.js');
 const { addProject, index, writeProject } = await import('../state/store.js');
 const { parts, savePart } = await import('../state/parts.js');
+const { openShared } = await import('./opened.js');
 const { itemOf, stop } = await import('./share.js');
 const { shareModule } = await import('./sharing.js');
 const { sharePart } = await import('./sharePart.js');
@@ -32,15 +33,19 @@ beforeEach(async () => {
 
 describe('what the app is given', () => {
   it('of a module: its name and what it does, in all its languages, and a card', async () => {
-    expect(await itemOf({ kind: 'module' }, water)).toMatchObject({
-      kind: 'module', title: 'Water', title_localized: { ja: '水' }, description: 'Counts', description_localized: { ja: '数えます' }, languages: ['en', 'ja'],
+    expect(await itemOf({ kind: 'module', key: 'abc' }, water)).toMatchObject({
+      key: 'module-abc', kind: 'module', title: 'Water', title_localized: { ja: '水' }, description: 'Counts', description_localized: { ja: '数えます' }, languages: ['en', 'ja'],
       card: { icon: 'M1 1h1', color: '#1a73e8', tags: ['page'] },
     });
-    expect(JSON.parse((await itemOf({ kind: 'module' }, water)).content.json)).toMatchObject({ name: 'Water', author: '' });
+  });
+  it('what it is called and does is not in what goes along: the person may still write something else for that', async () => {
+    const { content } = await itemOf({ kind: 'module', key: 'abc' }, { ...water, id: 'water', places: { page: { ...water.places.page, title: 'Water' } } });
+    for (const word of ['Water', 'water', 'Counts', '水', '数えます', 'Mei']) expect(content.json).not.toContain(word);
+    expect((await openShared({ kind: 'module', title: 'Drinks', description: '', content })).project).toMatchObject({ name: 'Drinks', summary: '' });
   });
   it('of a part: what it is called here, and nothing of the module it is from', async () => {
-    const item = await itemOf({ kind: 'part', name: 'Big button', icon: '' }, takePart(water, 'add').own);
-    expect(item).toMatchObject({ kind: 'part', title: 'Big button', title_localized: {}, description: '', languages: ['en'], card: { icon: expect.stringMatching(/^M/), color: null, tags: ['button'] } });
+    const item = await itemOf({ kind: 'part', key: 'abc', name: 'Big button', icon: '' }, takePart(water, 'add').own);
+    expect(item).toMatchObject({ key: 'part-abc', kind: 'part', title: 'Big button', title_localized: {}, description: '', languages: ['en'], card: { icon: expect.stringMatching(/^M/), color: null, tags: ['button'] } });
     expect(item.content.json).not.toContain('Water');
     expect(item.content.json).not.toContain('water');
   });
@@ -102,7 +107,7 @@ describe('sharing again', () => {
     const { give } = await import('./share.js');
     made.calls = [];
     const note = vi.fn();
-    await give({ note, shared: { id: 'a', at: 1, said: ['Water', 'Counts'] } }, await itemOf({ kind: 'module' }, project), before);
+    await give({ note, shared: { id: 'a', at: 1, said: ['Water', 'Counts'] } }, await itemOf({ kind: 'module', key: 'abc' }, project), before);
     return shared()[0];
   };
   it('keeps what was written in the window of the app, until it is called another thing here', async () => {
