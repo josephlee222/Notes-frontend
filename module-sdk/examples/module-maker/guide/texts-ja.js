@@ -1597,4 +1597,8 @@ export default {
   'Sets a timer back to where it began. It stands still then.': 'タイマーを最初の時間に戻します。戻した後は止まっています。',
   'Opens one of the tabs, as if someone had pressed it.': 'タブの1つを、押されたときと同じように開きます。',
   'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '名前は、まわりのタブ全体ではなく、そのタブのものです。ほかのパーツではエラーになります。',
+
+  // What else there is to know of a part
+  'It is worked out from the clock, so it is right again after the phone slept or the module was closed.': '時計をもとに計算しているので、スマートフォンがスリープした後や、モジュールを閉じた後でも、正しい時間になります。',
+  'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.': 'モジュールを閉じている間は、音は鳴りません。逃したくないことには、ノートのリマインダーをお使いください。',
 };

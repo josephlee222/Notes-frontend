@@ -1598,4 +1598,8 @@ export default {
   'Sets a timer back to where it began. It stands still then.': '把計時器恢復到開始時的樣子。之後它是停著的。',
   'Opens one of the tabs, as if someone had pressed it.': '切換到某個分頁，就像有人按了它一樣。',
   'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '這裡的名稱是那個分頁的名稱，而不是外層那組分頁的名稱。用在其他元件上會出錯。',
+
+  // What else there is to know of a part
+  'It is worked out from the clock, so it is right again after the phone slept or the module was closed.': '時間是依時鐘計算的，所以手機休眠或模組關閉之後，仍然是準確的。',
+  'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.': '模組關閉時不會發出聲音。不能錯過的事，請使用筆記的提醒。',
 };

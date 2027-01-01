@@ -1577,4 +1577,8 @@ export default {
   'Sets a timer back to where it began. It stands still then.': '把计时器恢复到开始时的样子。之后它是停着的。',
   'Opens one of the tabs, as if someone had pressed it.': '切换到某个标签页，就像有人点击了它一样。',
   'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '这里的名称是那个标签页的名称，而不是外层那组标签页的名称。用在其他组件上会出错。',
+
+  // What else there is to know of a part
+  'It is worked out from the clock, so it is right again after the phone slept or the module was closed.': '时间是根据时钟算出来的，所以手机休眠或模块关闭之后，仍然是准确的。',
+  'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.': '模块关闭时不会发出声音。不能错过的事情，请使用笔记的提醒。',
 };

@@ -19,6 +19,7 @@ export const FIND = {
   clean: '清理', trim: '去掉空格 去除空白', strip: '去除', separate: '分開', concat: '串接 相加',
 
   // Parts and what is on a screen
+  appointments: '行程 預約', plan: '計畫 安排', alarm: '鬧鐘', pomodoro: '番茄鐘', dates: '日期',
   trend: '趨勢 走勢', donut: '環圈圖 圓環圖', pull: '拖曳 滑動', volume: '音量', rating: '評分', score: '分數 評分 得分', review: '評價 評論', favourite: '最愛 收藏 喜歡',
   area: '區域', backdrop: '背景遮罩', bars: '長條', box: '方塊', choice: '選擇 選項', choices: '選項 選擇', codeblock: '程式碼區塊 區塊', columns: '欄', custom: '自訂 自己做', description: '說明 描述', diagram: '圖表', div: '容器', form: '表單', free: '自由', gallery: '圖庫 相簿', graph: '圖表 統計圖', grey: '灰色', group: '群組 分組', hr: '分隔線', img: '圖片', inline: '行內',
   horizontal: '水平 左右', vertical: '垂直 上下', label: '標籤 顯示文字', navigation: '導覽 切換畫面', node: '元素', paragraph: '段落', picker: '選擇器', places: '顯示位置 位置', place: '位置', popover: '彈出卡片', ring: '圓環', rows: '列', separator: '分隔線 分隔符號', setting: '設定', snack: '提示訊息', stack: '堆疊', statistics: '統計', stepper: '加減按鈕', template: '範本 樣板', tiles: '磚', ui: '介面',

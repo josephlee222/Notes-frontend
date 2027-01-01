@@ -135,7 +135,7 @@ export const calendar = {
     return {
       el: node,
       update() {
-        put(node, { className: `part calendar ${p.props.look === 'filled' ? 'filled' : 'dots'}` });
+        put(node, { className: `part calendar look-${p.props.look || 'dots'}` });
         draw();
       },
       get value() {

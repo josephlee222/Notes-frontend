@@ -64,11 +64,11 @@
   .week .out .marks {
     opacity: 0.6;
   }
-  .filled .week .has > span {
+  .look-filled .week .has > span {
     background: var(--notes-primary-container);
     color: var(--notes-on-primary-container);
   }
-  .filled .week .out.has > span {
+  .look-filled .week .out.has > span {
     background: color-mix(in srgb, var(--notes-primary-container) 50%, transparent);
     color: inherit;
   }
@@ -86,7 +86,7 @@
     font-weight: 600;
   }
   .week [aria-selected='true'] > span,
-  .filled .week .has[aria-selected='true'] > span {
+  .look-filled .week .has[aria-selected='true'] > span {
     background-color: var(--notes-accent);
     color: var(--notes-on-accent);
     font-weight: 600;
@@ -106,7 +106,7 @@
     display: flex;
     gap: 2px;
   }
-  .filled .marks {
+  .look-filled .marks {
     display: none;
   }
   .marks i {
@@ -117,6 +117,105 @@
   }
   .week [aria-selected='true'] .marks i {
     background: var(--notes-on-accent);
+  }
+
+  /* ---- A timer ---- */
+  .timer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .row > .timer {
+    flex: 1 1 10rem;
+  }
+  .timer.look-ring {
+    flex-direction: column;
+  }
+  .timer .face {
+    min-width: 0;
+  }
+  .timer b {
+    display: block;
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .timer small {
+    display: block;
+    color: var(--notes-text-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .timer svg {
+    display: none;
+  }
+  .timer .keys {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .timer .keys svg {
+    display: block;
+  }
+  .timer .button.round {
+    width: 3rem;
+    height: 3rem;
+  }
+  .timer .button.round:not(.primary) {
+    background-color: var(--fill);
+  }
+  .timer.look-ring .primary {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .look-plain .face {
+    flex: 1;
+  }
+  .look-ring .face {
+    position: relative;
+    container-type: inline-size;
+    width: min(100%, 200px);
+  }
+  .look-ring .face svg {
+    display: block;
+    transform: rotate(-90deg);
+  }
+  .look-ring .face > div {
+    position: absolute;
+    inset: 14%;
+    display: grid;
+    place-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .look-ring b {
+    font-size: min(2.5rem, calc(120cqw / var(--letters)));
+  }
+  .look-ring small {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .face circle {
+    fill: none;
+    stroke: var(--notes-divider);
+    stroke-width: 7;
+  }
+  .face .done {
+    stroke: var(--notes-accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--notes-medium) var(--notes-ease);
+  }
+  /* (From one second to the next: a second is 3.33 times as long, and nothing with less motion.) */
+  [data-runs] .done {
+    transition: stroke-dashoffset calc(var(--notes-medium) * 3.33) linear;
+  }
+  .up .done {
+    opacity: 0.35;
+  }
+  .up[data-runs] .done {
+    opacity: 1;
   }
 
   /* ---- Stars ---- */
@@ -172,11 +271,11 @@
 
   @media (forced-colors: active) {
     .week [aria-current] > span,
-    .filled .week .has > span {
+    .look-filled .week .has > span {
       border: 2px solid;
     }
     .week [aria-selected='true'] > span,
-    .filled .week .has[aria-selected='true'] > span {
+    .look-filled .week .has[aria-selected='true'] > span {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
@@ -184,6 +283,12 @@
     .marks i {
       forced-color-adjust: none;
       background: CanvasText;
+    }
+    .face circle {
+      stroke: GrayText;
+    }
+    .face .done {
+      stroke: Highlight;
     }
     .stars .icon {
       stroke: CanvasText;
