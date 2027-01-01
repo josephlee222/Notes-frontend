@@ -12,11 +12,12 @@ const onVisible = (fn) => {
   document.addEventListener('visibilitychange', fn);
   return () => document.removeEventListener('visibilitychange', fn);
 };
+const NOWHERE = {}; // (the view of what isn't being worked on)
 const between = (least, n, most) => Math.min(Math.max(n, least), most);
 
 /**
- * language: another one than what is set here (the words tab chooses its own). paused: it can't be seen now. away: it is open in the full preview: two of them would do
- * everything twice. alone: there is nothing under it. Gives
+ * of: { project, store } when it isn't the project that is open (store: makePreview() of store.js). language: another one than what is set here (the words tab chooses its own). paused: it
+ * can't be seen now. away: it is open in the full preview: two of them would do everything twice. alone: there is nothing under it. Gives
  *   project, store, settings (see store.js), set(fields), places: [{ id, name, icon }], place, pick(place)
  *   look, tokens (look.js), player (usePlayer.js), lang
  *   toast: { text, n } or null, say(text)
@@ -24,9 +25,10 @@ const between = (least, n, most) => Math.min(Math.max(n, least), most);
  *   see(yes): see it run, or not any more
  *   stage: a ref for the element that it all is in
  */
-export function usePreview({ language, paused = false, away = false, alone = false }) {
-  const { key, project, view } = useProject();
-  const store = previewOf(key);
+export function usePreview({ of, language, paused = false, away = false, alone = false }) {
+  const opened = useProject();
+  const { project, view = NOWHERE } = of || opened;
+  const store = of ? of.store : previewOf(opened.key);
   const settings = usePreviewState(store);
   const set = store.set;
   const places = PLACES.filter(({ id }) => project.places[id]);

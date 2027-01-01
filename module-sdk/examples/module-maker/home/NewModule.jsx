@@ -1,4 +1,4 @@
-// A new module from one of the templates: what it is called, its colour and its icon. Closes with the key that it is kept under.
+// A new module from a template, or from what somebody shared: what it is called, its colour and its icon. Closes with the key that it is kept under.
 import { useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -10,8 +10,8 @@ import { pickIcon } from '../ui/pickIcon.js';
 import { namesNow } from './actions.js';
 import { freeTitle, idFor, numberedWords } from './names.js';
 
-/** project: what the template gave. */
-export function NewModule({ open, close, template, project }) {
+/** project: what it begins as; from: what that is called. */
+export function NewModule({ open, close, from, project }) {
   const wide = useWide();
   const [name, setName] = useState(() => freeTitle(project.name, namesNow()));
   const [color, setColor] = useState(project.color);
@@ -51,7 +51,7 @@ export function NewModule({ open, close, template, project }) {
       }
     >
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2.5 }}>
-        {t('It starts from “{template}”. You can change all of this later.', { template: t(template.name) })}
+        {t('It starts from “{template}”. You can change all of this later.', { template: from })}
       </Typography>
       <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'flex-start' }}>
         <ButtonBase aria-label={t('Choose an icon')} title={t('Choose an icon')} onClick={choose} sx={{ borderRadius: '20px', flex: 'none', mt: '4px', position: 'relative' }}>
