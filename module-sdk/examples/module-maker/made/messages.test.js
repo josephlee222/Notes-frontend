@@ -9,9 +9,10 @@ const buttons = () => [...document.querySelectorAll('dialog .picks button')];
 const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 beforeEach(() => {
   document.body.replaceChildren();
-  // (jsdom has no windows of its own.)
+  // (jsdom has no windows of its own, and nothing that scrolls.)
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
+  Element.prototype.scrollIntoView = () => {};
 });
 
 describe('choose', () => {

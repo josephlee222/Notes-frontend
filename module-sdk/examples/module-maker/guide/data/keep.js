@@ -76,6 +76,7 @@ export default [
       p('state', 'object', '`{ value, ready, error, saving }`, a new one after each change.'),
     ]),
     example: "const old = kept('archive', { years: {} });\nwhen.opens(() => old.load());\nwhen.pressed('store', () => {\n  old.set((now) => ({ ...now, years: { ...now.years, 2026: plain(data.days) } }));\n});",
+    body: ['Each block of a note is a page of its own, and so is a panel. What another one kept is here only after `load()`.'],
     see: ['data', 'storage', 'mergeFields', 'trouble'],
   },
   {

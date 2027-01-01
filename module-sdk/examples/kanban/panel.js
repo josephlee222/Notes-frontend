@@ -1,5 +1,5 @@
 // The side panel: which column the open note is in, and what else is there. Picking a column moves the note.
-import { animate, el, icon, keepFocus, refill, start, t, titleOf } from 'notes-kit';
+import { animate, el, icon, keepFocus, oncePerFrame, refill, start, t, titleOf } from 'notes-kit';
 import LOCK from 'notes-kit/icons/LockOutlined';
 import { notes, onContext, ui } from 'notes-sdk';
 import { columnOf, moveLabels, withLabels } from './board.js';
@@ -18,14 +18,19 @@ let drawn = ''; // the board and the column whose cards are listed
 
 const columnNow = () => board.columns[columnOf(board, note.tags)];
 
-function draw() {
-  const onBoard = (b) => {
-    board = b;
-    draw();
-    drawOthers().catch(() => {});
-  };
-  keepFocus(where, () => where.replaceChildren(...pickers(boards, { board, column: columnNow() }, { onBoard, onColumn: move, busy: saving })), () => where.querySelector('.pick button'));
-}
+// (The buttons are made anew: not in the middle of a press, which would be lost.)
+const draw = oncePerFrame(
+  () => {
+    if (!note) return; // (another one was opened since)
+    const onBoard = (b) => {
+      board = b;
+      draw();
+      drawOthers().catch(() => {});
+    };
+    keepFocus(where, () => where.replaceChildren(...pickers(boards, { board, column: columnNow() }, { onBoard, onColumn: move, busy: saving })), () => where.querySelector('.pick button'));
+  },
+  { hold: true },
+);
 
 async function drawOthers() {
   const column = columnNow();

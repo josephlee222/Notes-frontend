@@ -37,6 +37,7 @@ header {
   min-height: 2rem;
 }
 .jump {
+  flex: none; /* (the words beside it can wrap, its own would be cut off) */
   margin-right: -10px;
   color: var(--notes-primary);
 }
@@ -74,6 +75,10 @@ h3 {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+/* (With large letters they wrap, instead of losing their end.) */
+.acts .button {
+  white-space: normal;
 }
 .said {
   display: flex;

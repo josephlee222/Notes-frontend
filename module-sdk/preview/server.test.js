@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-let call, changeNote;
+let call, changeNote, keepFor, keptBy;
 beforeAll(async () => {
   const kept = {};
   globalThis.localStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => (kept[key] = value) };
   globalThis.window = { preview: { slow: 0 } };
-  ({ call, changeNote } = await import('./server.js'));
+  ({ call, changeNote, keepFor, keptBy } = await import('./server.js'));
 });
 /** What a module gets: the answer, or the code it was refused with. */
 const ask = (method, params = {}, id = 'tee') => call(id, method, params).then(({ result }) => result, (e) => e.code);
@@ -20,6 +20,16 @@ describe('the made-up server', () => {
     expect([await ask('storage.set', { key: 'a', value: 1, updated_at: null }), await ask('storage.set', { key: 'b', value: 1, updated_at: null })]).toEqual(['conflict', expect.objectContaining({ limit: 2 ** 20 })]);
     expect(await ask('storage.set', { key: 'c', value: 'x'.repeat(2 ** 20) })).toBe('storage_full');
     expect((await ask('storage.list')).items.map((item) => item.key)).toEqual(['a', 'b']);
+  });
+
+  it('keeps something as if it happened on another device', async () => {
+    const { updated_at } = await ask('storage.set', { key: 'view', value: 1 }, 'two');
+    await new Promise((done) => setTimeout(done, 2));
+    keepFor('two', 'view', { sort: 'title' });
+    expect(await ask('storage.set', { key: 'view', value: 2, updated_at }, 'two')).toBe('conflict');
+    expect(keptBy('two')).toEqual({ view: { sort: 'title' } });
+    keepFor('two', 'view');
+    expect([keptBy('two'), keptBy('three')]).toEqual([{}, {}]);
   });
 
   it('refuses what the real one refuses', async () => {

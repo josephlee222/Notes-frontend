@@ -164,7 +164,7 @@ describe('the focus', () => {
 describe('a dialog', () => {
   it('is sent with Ctrl+Enter, but not from its other buttons, nor while a word is being put together', async () => {
     const made = [];
-    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
+    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, scrollIntoView() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
     Object.assign(document, { body: node('body'), documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0ms' }));
     const end = vi.fn();
@@ -232,7 +232,9 @@ describe('changes to a code block', () => {
     a.write = vi.fn(async (next) => {
       const was = a.told;
       a.told = next;
+      a.over = was;
       await null;
+      a.over = null;
       const error = a.real !== was ? 'conflict' : a.refuse;
       if (!error) a.real = next;
       else if (a.told === next) a.told = was;
@@ -368,7 +370,13 @@ describe('changes to a code block', () => {
       const changes = changesTo({ read: () => a.told, write: a.write, saved: (...all) => history.saved(...all), lost: () => history.lost() });
       const change = (edit, more) => changes.make({ edit, ...more });
       const history = historyOf({ changes: () => changes, change });
-      return { a, change, history };
+      let known = code;
+      const tell = () => {
+        if (a.real === known || a.real === a.over) return; // (the app only tells of something new, and of one's own change the SDK does nothing with)
+        a.told = known = a.real;
+        changes.heard();
+      };
+      return { a, change, history, tell };
     }
     const through = async () => {
       for (let i = 0; i < 9; i++) await settle();
@@ -377,9 +385,10 @@ describe('changes to a code block', () => {
       const { a, change, history } = pair('a');
       for (const line of ['b', 'c', 'd']) change((code) => `${code}\n${line}`);
       await through();
+      expect([history.can('undo'), history.can('redo')]).toEqual([true, false]);
       for (let i = 0; i < 3; i++) history.undo();
       await through();
-      expect(a.real).toBe('a');
+      expect([a.real, history.can('undo'), history.can('redo')]).toEqual(['a', false, true]);
     });
     it('the one that was last then, not one that is made later', async () => {
       const one = pair('a\nb\nc');
@@ -399,15 +408,70 @@ describe('changes to a code block', () => {
       await through();
       expect(two.a.real).toBe('x\na');
     });
+    it('in turn, however quickly, while someone else types', async () => {
+      for (let run = 1; run <= 200; run++) {
+        let seed = run * 7919;
+        const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+        const { a, change, history, tell } = pair('mine\ntheirs');
+        let [now, back, theirs] = ['mine', false, 'theirs'];
+        const done = { undo: [], redo: [] };
+        const rest = async () => {
+          for (let i = 0; i < 200; i++) await (i % 20 ? null : tell());
+          back = false;
+        };
+        const go = (way, other) => {
+          if (done[way].length) [now] = [done[way].pop(), done[other].push(now)];
+          history[way]();
+          back = true;
+        };
+        for (let i = 0; i < 15; i++) {
+          const what = random();
+          if (what < 0.2) a.typed(`${a.real}${i}`, (theirs += i));
+          else if (what < 0.55) {
+            if (back) await rest(); // (one sees first what was taken back)
+            done.undo.push(now);
+            done.redo.length = 0;
+            now += `\nm${i}`;
+            change((code) => code.replace('\ntheirs', `\nm${i}\ntheirs`));
+          } else if (what < 0.85) go('undo', 'redo');
+          else go('redo', 'undo');
+          if (random() < 0.3) tell();
+          for (let wait = random() * 12 - 4; wait > 0; wait--) await null;
+        }
+        await rest();
+        expect(a.real, `run ${run}`).toBe(`${now}\n${theirs}`);
+      }
+    });
+    it('not any more when something was lost, and the next one is asked for anew', async () => {
+      let code = 'a';
+      let answer;
+      const write = (next) => new Promise((ok, no) => (answer = (refused) => (refused ? no({ code: 'read_only' }) : ok((code = next)))));
+      const changes = changesTo({ read: () => code, write, saved: (...all) => history.saved(...all), lost: () => history.lost() });
+      const add = (text) => changes.make({ edit: (now) => now + text });
+      const history = historyOf({ changes: () => changes, change: (edit, more) => changes.make({ edit, ...more }) });
+      add('1');
+      add('2');
+      history.undo();
+      answer(true);
+      await settle();
+      add('3');
+      history.undo();
+      for (let i = 0; i < 5; i++) {
+        answer();
+        await settle();
+      }
+      expect(code).toBe('a2');
+    });
   });
 });
 
-/** A server's storage for one key, that several devices use, and that can be slow and fail. lost: its next answer doesn't arrive. */
+/** A server's storage for one key, that several devices use, and that can be slow and fail. lost: its next answer doesn't arrive; blind: whether something went
+ *  over what another device had put there, unseen (the last words of a page that had something on its way). */
 function serverOf(value = null) {
   const s = { value, at: value == null ? null : 'T0', n: 0, fail: null, lost: false, slow: () => Promise.resolve(), sets: 0 };
   const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict', data: { value: clone(s.value), updated_at: s.at } });
-  s.device = () => ({
+  s.device = (me = {}) => ({
     async entry() {
       await s.slow();
       if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail });
@@ -420,6 +484,8 @@ function serverOf(value = null) {
       await s.slow();
       if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail });
       if (updatedAt !== undefined && updatedAt !== s.at) throw conflict();
+      s.blind ||= updatedAt === undefined && s.by !== me;
+      s.by = me;
       s.sets++;
       s.value = sent;
       s.at = `T${++s.n}`;
@@ -621,36 +687,99 @@ describe('what is kept', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(it.value).toEqual({ a: 2 });
   });
-  it('comes to the same on every device, whatever happens in between', async () => {
+  it('is what was said last, also when several answers got lost and another device went on with the one that arrived', async () => {
     vi.useFakeTimers();
-    const RUNS = Number(process.env.RUNS) || 60;
-    for (let run = 1; run <= RUNS; run++) {
+    const s = serverOf({ on: false });
+    const it = keep(s);
+    await it.load();
+    s.lost = true;
+    it.set({ on: true });
+    await vi.advanceTimersByTimeAsync(30);
+    s.fail = 'network';
+    it.set({ on: true, size: 1 });
+    await vi.advanceTimersByTimeAsync(30);
+    s.fail = null;
+    [s.value, s.at] = [{ ...s.value, theirs: 1 }, 'T9'];
+    it.set({ on: false, size: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([it.value, s.value]).toEqual([{ on: false, size: 1, theirs: 1 }, { on: false, size: 1, theirs: 1 }]);
+  });
+  it('is on its way until the server has it, and that it isn’t saved is no news each time that it is tried', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const it = keep(s);
+    await it.load();
+    const saving = [];
+    it.onChange(() => saving.push(it.saving));
+    s.slow = () => new Promise((r) => setTimeout(r, 300));
+    s.fail = 'network';
+    it.set({ a: 1 });
+    await vi.advanceTimersByTimeAsync(30_000);
+    s.fail = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([saving.pop(), new Set(saving)]).toEqual([false, new Set([true])]);
+  });
+  it('is saved also when it couldn’t be read at first', async () => {
+    vi.useFakeTimers();
+    const s = serverOf({ a: 1 });
+    const it = keep(s);
+    s.fail = 'network';
+    await it.load().catch(() => {});
+    it.set((v) => ({ ...v, b: 2 }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([it.error.code, it.saving]).toEqual(['network', true]);
+    s.fail = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([s.value, it.error, it.saving]).toEqual([{ a: 1, b: 2 }, null, false]);
+  });
+  // Each device has two fields of its own, and all of them share one. What is changed goes back to what it was, too, which is where a device may take its own
+  // change for someone else's. RUNS=5000 npx vitest run module-sdk/kit/kit.test.js
+  it('loses nothing that was said last and brings nothing back, and comes to rest, whatever happens in between', async () => {
+    vi.useFakeTimers();
+    for (let run = 1; run <= (Number(process.env.RUNS) || 100); run++) {
       let seed = run * 7919;
       const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-      const s = serverOf(random() < 0.5 ? null : { start: 1 });
+      const some = (list) => list[Math.floor(random() * list.length)];
+      const s = serverOf(random() < 0.5 ? null : { all: 0 });
       s.slow = () => new Promise((r) => setTimeout(r, random() * 400));
-      const all = [0, 1, 2].map(() => keep(s, {}));
-      const last = {}; // each device has a field of its own, and all of them share one
-      for (let i = 0; i < 40; i++) {
-        const d = Math.floor(random() * 3);
-        if (random() < 0.2) s.fail = s.fail ? null : 'timeout';
-        if (random() < 0.3) all[d].load().catch(() => {});
-        else {
-          all[d].set((v) => ({ ...v, [`d${d}`]: i, both: i }));
-          last[`d${d}`] = i;
+      const pages = Array.from({ length: some([1, 2, 3]) }, pageOf);
+      const all = pages.map((page) => keep(s, { all: 0 }, { page }));
+      for (let part = 1; part <= 2; part++) {
+        const rest = async () => {
+          const loads = all.map((it) => it.load());
+          await vi.advanceTimersByTimeAsync(60_000);
+          await Promise.all(loads);
+        };
+        await rest();
+        const last = all.map(() => ({}));
+        s.blind = false;
+        for (let i = 0; i < 20; i++) {
+          const d = Math.floor(random() * all.length);
+          const what = random();
+          s.fail = random() < 0.3 ? 'timeout' : null;
+          s.lost = random() < 0.3;
+          if (what < 0.1) all[d].load().catch(() => {});
+          else if (what < 0.2) pages[d].show('hidden');
+          else if (what < 0.3) pages[d].show('visible');
+          else if (what < 0.4) pages[d].leave();
+          else {
+            const key = some([`a${d}`, `b${d}`, 'all']);
+            last[d][key] = some([0, 1, 2, undefined]);
+            const put = (v) => (last[d][key] === undefined ? delete v[key] : (v[key] = last[d][key]), v);
+            all[d].set((v) => put(random() < 0.5 ? v : { ...v }));
+          }
+          await vi.advanceTimersByTimeAsync(random() * (what < 0.4 ? 2000 : 500));
         }
-        await vi.advanceTimersByTimeAsync(random() * 500);
+        [s.fail, s.lost] = [null, false];
+        await rest();
+        await rest();
+        const { sets } = s;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(s.sets, `run ${run}.${part}`).toBe(sets);
+        for (const it of all) expect([it.value, it.saving, it.error], `run ${run}.${part}`).toEqual([s.value ?? { all: 0 }, false, null]);
+        if (s.blind) continue;
+        for (const key of new Set(last.flatMap(Object.keys))) expect(last.filter((l) => key in l).map((l) => l[key]), `run ${run}.${part}: ${key}`).toContain(s.value?.[key]);
       }
-      s.fail = null;
-      const loading = Promise.all(all.map((it) => it.load()));
-      await vi.advanceTimersByTimeAsync(5000);
-      await loading;
-      await vi.advanceTimersByTimeAsync(120_000);
-      const again = Promise.all(all.map((it) => it.load()));
-      await vi.advanceTimersByTimeAsync(5000);
-      await again;
-      for (const it of all) expect([it.value, it.saving, it.error], `run ${run}`).toEqual([s.value, false, null]);
-      expect(s.value, `run ${run}`).toMatchObject(last);
     }
   });
   it('merges field by field, and takes mine of anything else', () => {

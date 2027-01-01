@@ -87,10 +87,10 @@ export function updateCard(node, card, column) {
       ),
     card.shared && el('span', { class: 'chip plain', title: card.permission === 'view' ? t('Shared with you to view') : t('Shared with you') }, icon(PEOPLE)),
   ]);
-  // The ring runs to where it is now.
-  const part = tasks?.total ? tasks.done / tasks.total : 0;
-  if (node.part != null && node.part !== part) animate(parts.meta.querySelector('.ring') || node, [{ '--part': node.part }, { '--part': part }], { duration: 300 });
-  node.part = part;
+  // The ring runs to where it is now. (Not `part`: every element has one of its own.)
+  const ticked = tasks?.total ? tasks.done / tasks.total : 0;
+  if (node.ticked != null && node.ticked !== ticked) animate(parts.meta.querySelector('.ring') || node, [{ '--part': node.ticked }, { '--part': ticked }], { duration: 300 });
+  node.ticked = ticked;
   updateList(node, card, open);
 }
 

@@ -658,6 +658,7 @@ export default {
   "Whether something isn't on the server yet.": 'まだサーバーに保存されていないものがあるかどうか。',
   error: 'エラー',
   "Why it couldn't be read or saved last, or `null`.": '最後に読み込みか保存に失敗した理由、または`null`。',
+  'Each block of a note is a page of its own, and so is a panel. What another one kept is here only after `load()`.': 'ノートのブロックは、それぞれが独立したページです。パネルも同じです。ほかのページが保存した内容は、`load()`のあとに初めてここに届きます。',
   '`{ value, ready, error, saving }`, a new one after each change.': '`{ value, ready, error, saving }`。変更のたびに新しいオブジェクトになります。',
   'Puts together what two devices made of the same object: each field from the one that changed it.': '同じオブジェクトを2台のデバイスで変更したときに、1つにまとめます。フィールドごとに、変更したほうの値を使います。',
   'How it is here.': 'ここでの値。',
@@ -866,6 +867,7 @@ export default {
   'One step back, or forward again. What others changed in other lines stays.': '1つ元に戻す、またはやり直す。ほかの人が別の行で変更した内容は残ります。',
   'Tell it what was saved.': '保存されたことを知らせる。',
   'Tell it that one was lost.': '変更が失われたことを知らせる。',
+  'Whether there is something to take back, `can(\'undo\')`, or to bring back, `can(\'redo\')`.': '元に戻せるものがあるかどうか（`can(\'undo\')`）、やり直せるものがあるかどうか（`can(\'redo\')`）。',
   'Takes over into a text what is different between two others, line by line.': '2つのテキストの違いを、行ごとに別のテキストに取り込みます。',
   'The text as it is now.': '現在のテキスト。',
   'The text before.': '前のテキスト。',
@@ -1144,6 +1146,7 @@ export default {
   'Without parts it is over when your functions are done. A window stays until `ui.close()`, or until the person closes it.': 'パーツがない場合は、関数が終わると終了します。ウィンドウは、`ui.close()`を呼び出すか、使う人が閉じるまで残ります。',
   'Say what you did with `toast()`. From a window, use `ui.toast()` before `ui.close()`: it stays when the window is gone, and `toast()` would go with it.': '何をしたかを`toast()`で知らせてください。ウィンドウから知らせる場合は、`ui.close()`の前に`ui.toast()`を使います。`toast()`のメッセージと違い、ウィンドウを閉じた後も残ります。',
   'Going to another page works here without a press.': 'ここでは、押された直後でなくても別のページへ移動できます。',
+  'To begin with the cursor in a field, say `part(\'name\').focus()` in `when.opens()`.': '最初から入力欄にカーソルを置くには、`when.opens()`の中で`part(\'name\').focus()`を使います。',
 
   // Permissions
   Permissions: '権限',
@@ -1535,6 +1538,7 @@ export default {
   'An icon': 'アイコン',
   'Notes and labels that stay up to date': '常に最新の状態に保たれるノートとラベル',
   'A value that is kept for the person': '使う人ごとに保存される値',
+  'The day it is, drawn again when it has become another one': '今日の日付。日付が変わると描き直されます',
   '`{ code, language, editable, change }` of a block': 'ブロックの`{ code, language, editable, change }`',
   'Anything else that loads': 'そのほかの読み込むもの',
   'What `connect()` gave': '`connect()`が返したもの',

@@ -63,9 +63,16 @@ export function part(name) {
       if (!opened) return void waiting.push(() => part(name).focus());
       // (At once: what was changed just now may be what makes it show, and a phone opens its keyboard only right after a press.)
       update();
-      return void view()?.focus?.();
+      view()?.focus?.();
+      if (slot === 'note_action') beginAt(view()?.el);
     },
   };
+}
+/** The window of a menu action isn't open yet when its code begins, and then nothing can have the focus: the SDK gives it to what is marked once it is. */
+function beginAt(node) {
+  const field = node?.matches('button') ? node : node?.querySelector('input:checked') || node?.querySelector('input, textarea, select, button');
+  root.querySelectorAll('[data-focus]').forEach((other) => other.removeAttribute('data-focus'));
+  field?.setAttribute('data-focus', '');
 }
 
 const world = {

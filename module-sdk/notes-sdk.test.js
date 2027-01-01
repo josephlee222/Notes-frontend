@@ -69,6 +69,38 @@ describe('a code block’s text', () => {
   });
 });
 
+describe('the focus in the dialog of a menu action', () => {
+  const page = { body: {}, documentElement: { dataset: {} } };
+  const open = async (type) => {
+    page.activeElement = page.body;
+    page.querySelectorAll = (what) => (what === '[data-focus]' ? ['first', 'last'].map((name) => ({ focus: () => (page.activeElement = name) })) : []);
+    vi.stubGlobal('document', page);
+    delete does.focus;
+    const said = sdk.connect();
+    tell({ id: sent.at(-1).id, result: { hostApi: 2, slot: { type } } });
+    await said;
+  };
+  it('goes to what asks for it, as soon as the page may move it', async () => {
+    await open('note_action');
+    does.focus({ type: 'focus' });
+    expect(page.activeElement).toBe('last'); // (of a page with a dialog of its own over it, that one's)
+    page.activeElement = page.body; // (Safari: nothing yet)
+    for (const key of ['Tab', 'Escape']) does.keydown({ type: 'keydown', key });
+    expect(page.activeElement).toBe(page.body);
+    does.keydown({ type: 'keydown', key: 'a' });
+    expect(page.activeElement).toBe('last');
+  });
+  it('stays where the person put it, and is left alone elsewhere', async () => {
+    await open('note_action');
+    page.activeElement = 'button';
+    does.focus({ type: 'focus' });
+    does.keydown({ type: 'keydown', key: 'a' });
+    expect(page.activeElement).toBe('button');
+    await open('panel');
+    expect(does.focus).toBe(undefined);
+  });
+});
+
 it('asks the app to scroll, whatever it answers', async () => {
   const done = sdk.ui.reveal({ getBoundingClientRect: () => ({ top: 5, bottom: 9, left: 1 }) });
   expect(sent.at(-1)).toMatchObject({ method: 'ui.reveal', params: { top: 5, bottom: 9 } });

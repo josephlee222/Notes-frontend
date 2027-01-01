@@ -204,7 +204,15 @@ export async function connect() {
   if (type === 'panel' || type === 'note_action') {
     window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !e.repeat && ui.close());
   }
+  if (type === 'note_action') for (const when of ['focus', 'keydown']) window.addEventListener(when, begin);
   return hello;
+}
+/** In the dialog of a menu action the element with `data-focus` has the focus from the start. (The page can't give it that by itself: browsers refuse until the
+ *  app shows the page, and Safari until a key is pressed in it. That key still goes to the field.) */
+function begin({ key }) {
+  const on = document.activeElement;
+  if (key === 'Tab' || key === 'Escape' || (on && on !== document.body)) return;
+  [...document.querySelectorAll('[data-focus]')].at(-1)?.focus({ preventScroll: true });
 }
 
 export const notes = {

@@ -68,6 +68,11 @@ describe('the note beside', () => {
     await wait();
     expect([times, app.note.content, app.closed]).toEqual([1, 'Tickets!', 1]);
   });
+  it('begins with the cursor in the field that a menu action asks for: its window is not open yet then', async () => {
+    const parts = ['first', 'second'].map((name) => ({ type: 'textField', name, props: { label: name } }));
+    await run('action', ({ when, part }) => when.opens(() => part('second').focus()), { parts });
+    expect([...document.querySelectorAll('[data-focus]')]).toEqual([document.querySelectorAll('main input')[1]]);
+  });
   it('lets the app say what a menu action that shows nothing has to say: nobody sees its page', async () => {
     const { app } = await run('action', ({ when, toast }) => when.opens(() => (toast('Added'), Promise.reject(new Error('no')))));
     await wait();

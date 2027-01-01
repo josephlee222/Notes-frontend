@@ -164,7 +164,7 @@
   padding: 4px 12px 4px 10px;
 }
 .setup .column[aria-pressed='true'] {
-  background: var(--fill);
+  background-color: var(--fill); /* (not `background`, or the kit's picture over it under the pointer would be gone) */
   color: var(--notes-text);
 }
 

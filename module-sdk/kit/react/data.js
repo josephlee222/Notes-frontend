@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { block, context, labels, notes, onContext, storage } from '../../notes-sdk.js';
 import { changesTo } from '../changes.js';
+import { onNewDay, today } from '../dates.js';
 import { kept } from '../kept.js';
 import { t, trouble } from '../texts.js';
 import { snack } from './feedback.js';
@@ -62,6 +63,7 @@ export function useLoad(load, deps = [], also = []) {
       start(next) {
         if (!about || next.some((d, i) => !Object.is(d, about[i]))) {
           about = next;
+          tries = 0;
           setState((s) => (s.error ? { ...s, error: null } : s)); // (that was about the one before)
         }
         it.reload();
@@ -130,17 +132,29 @@ export function useNote(id) {
   const read = data?.id === which ? data : null;
   // (Someone else's note keeps its time when its labels or its colour change.)
   const note = mine && mine.note.id === which && (mine.note.updated_at > (read?.updated_at ?? '') || mine.over === read) ? mine.note : read;
-  const change = async (edit) => {
-    try {
-      const now = await notes.change(note, edit);
-      setMine({ note: now, over: latest.current });
-      return now;
-    } catch (e) {
-      snack(trouble(e, t("Couldn't save that. Try again.")));
-      return null;
-    }
-  };
+  const newest = useLatest(note);
+  const last = useRef(null);
+  // (One after the other, each on what the one before made of it: the server can't tell that someone else's note changed.)
+  const change = (edit) =>
+    (last.current = Promise.resolve(last.current).then(async () => {
+      try {
+        const now = await notes.change(newest.current?.id === note?.id ? newest.current : note, edit);
+        newest.current = now;
+        setMine({ note: now, over: latest.current });
+        return now;
+      } catch (e) {
+        snack(trouble(e, t("Couldn't save that. Try again.")));
+        return null;
+      }
+    }));
   return { note, change, ...rest, loading: !!which && !note };
+}
+
+/** The day it is, as '2026-12-30', drawn again when it has become another one. endsAt: as in today(). */
+export function useToday({ endsAt = 0 } = {}) {
+  const [day, setDay] = useState(() => today({ endsAt }));
+  useEffect(() => onNewDay(setDay, { endsAt }), [endsAt]);
+  return day;
 }
 
 /** The person's labels, [{ name, count }]. Needs labels.read. */
@@ -155,10 +169,10 @@ function valueOf(key, fallback, options) {
   if (!values.has(key)) {
     const it = kept(key, fallback, { store: storage, ...options });
     values.set(key, it);
-    // (Once, as it is tried again and again. Not when it only couldn't be read anew: then nothing is missing.)
+    // (Once, as it is tried again and again. Not when it only couldn't be read: then nothing is missing.)
     let told = false;
     it.onChange(() => {
-      const unsaved = !!it.error && it.ready && it.saving;
+      const unsaved = !!it.error && it.saving;
       if (unsaved && !told) snack(trouble(it.error, t("This isn't saved yet. It is tried again by itself.")));
       told = unsaved;
     });

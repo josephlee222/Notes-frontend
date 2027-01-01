@@ -13,11 +13,12 @@ import { buildTheme } from '../../src/theme.js';
 import { Auth } from './auth.js';
 import { how } from './how.js';
 import { infoOf } from './packages.js';
-import { allNotes, onNotesChanged } from './server.js';
+import { allNotes, changeNote, onNotesChanged } from './server.js';
 
 // The app around the module: its own components, with a made-up server. Opened by itself it is at /app/m/<id> for a page and
 // /app/note/<note id> for all that shows in a note; ?theme=dark&lang=ja say how. For trying more in the console:
 //   preview.changeNote('sample-1', { title: 'Other' })   as if it happened on another device
+//   preview.keep('view', { sort: 'title' })              so does what the module keeps; preview.kept() shows all of it
 //   preview.fail = 'rate_limited'                        every call of the module fails with that code; '' ends it
 //   preview.slow = 2000                                  how long a call takes, in ms
 
@@ -71,6 +72,9 @@ function Note({ user }) {
   const refresh = useCallback(() => again((n) => n + 1), []);
   const host = { note, flush: async () => {}, refresh };
   if (!note) return <Typography sx={{ p: 3 }}>There is no such note.</Typography>;
+  const renderers = codeRenderers(user);
+  const parts = partsOf(note.content, renderers);
+  const editable = how.view !== '1' && note.permission !== 'view' && !note.locked;
   const show = (i) => (i.type === 'panel' ? setPanel(panel === i.key ? null : i.key) : setAction({ key: i.key, n: Date.now() }));
   return (
     <Box sx={{ display: 'flex' }}>
@@ -84,12 +88,20 @@ function Note({ user }) {
               </Button>
             ))}
           </Box>
-          <Typography component="div" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {note.content.replace(/!\[.*?\]\(.*?\)/g, '')}
-          </Typography>
-          {Object.values(codeRenderers(user)).map((renderer) => (
-            <Block key={renderer.slot.language} renderer={renderer} />
-          ))}
+          {parts.map((part, i) =>
+            part.renderer ? (
+              <Block key={`${id} ${i}`} {...part} editable={editable} onCode={(code) => (changeNote(id, { content: part.withIt(code) }), refresh())} />
+            ) : (
+              <Typography key={`${id} ${i}`} component="div" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                {part.text.replace(/!\[.*?\]\(.*?\)/g, '').trim()}
+              </Typography>
+            ),
+          )}
+          {Object.values(renderers)
+            .filter((renderer) => !parts.some((part) => part.renderer === renderer))
+            .map((renderer) => (
+              <Sample key={renderer.slot.language} renderer={renderer} editable={editable} />
+            ))}
         </Box>
       </Box>
       {panel && <ModulePanel key={panel} open item={panel} inline={beside} onClose={() => setPanel(null)} {...host} />}
@@ -98,16 +110,36 @@ function Note({ user }) {
   );
 }
 
-function Block({ renderer }) {
+const FENCE = /^(`{3,})([^\s`]*)[^\n]*\n([\s\S]*?)^\1`*[ \t]*$/gm;
+/** What is in a note: its text, and where the module draws a block { renderer, code, withIt(code) }, which gives the text of the note with another code in it. */
+function partsOf(content, renderers) {
+  const parts = [];
+  let at = 0;
+  for (const { 0: all, 2: language, 3: lines, index } of content.matchAll(FENCE)) {
+    if (!renderers[language]) continue;
+    const from = index + all.indexOf('\n') + 1;
+    const withIt = (code) => `${content.slice(0, from)}${code && `${code}\n`}${content.slice(from + lines.length)}`;
+    parts.push({ text: content.slice(at, index) }, { renderer: renderers[language], code: lines.replace(/\n$/, ''), withIt });
+    at = index + all.length;
+  }
+  return [...parts, { text: content.slice(at) }];
+}
+
+/** One with the slot's template in it, for a note that has none. It isn't in the note, and begins anew with the page. */
+function Sample({ renderer, editable }) {
   const [code, setCode] = useState((renderer.slot.template || renderer.slot.language).replace(/\$0|\|$/, ''));
+  return <Block renderer={renderer} code={code} editable={editable} onCode={setCode} />;
+}
+
+function Block({ renderer, code, editable, onCode }) {
   const [open, setOpen] = useState(false);
   const change = (next, was) => {
     if (was !== code) throw Object.assign(new Error('The block changed'), { code: 'conflict' });
-    setCode(next);
+    onCode(next);
   };
   return (
-    <ModuleBlock renderer={renderer} code={code} open={open} onOpen={setOpen} onChange={how.view === '1' ? undefined : change}>
-      <Box component="textarea" aria-label="Code" value={code} onChange={(e) => setCode(e.target.value)} rows={Math.min(20, code.split('\n').length + 1)} sx={{ display: 'block', width: '100%', p: 1.5, border: 0, bgcolor: 'transparent', color: 'inherit', font: '14px/1.5 monospace', resize: 'none' }} />
+    <ModuleBlock renderer={renderer} code={code} open={open} onOpen={setOpen} onChange={editable ? change : undefined}>
+      <Box component="textarea" aria-label="Code" value={code} readOnly={!editable} onChange={(e) => onCode(e.target.value)} rows={Math.min(20, code.split('\n').length + 1)} sx={{ display: 'block', width: '100%', p: 1.5, border: 0, bgcolor: 'transparent', color: 'inherit', font: '14px/1.5 monospace', resize: 'none' }} />
     </ModuleBlock>
   );
 }

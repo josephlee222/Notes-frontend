@@ -46,6 +46,7 @@ export default [
         'Without parts it is over when your functions are done. A window stays until `ui.close()`, or until the person closes it.',
         'Say what you did with `toast()`. From a window, use `ui.toast()` before `ui.close()`: it stays when the window is gone, and `toast()` would go with it.',
         'Going to another page works here without a press.',
+        'To begin with the cursor in a field, say `part(\'name\').focus()` in `when.opens()`.',
       ] },
       { code: '{ "type": "note_action", "title": "Add the date", "entry": "action.html" }', kind: 'json' },
     ],

@@ -659,6 +659,7 @@ export default {
   "Whether something isn't on the server yet.": '是否還有內容尚未存到伺服器。',
   error: '錯誤',
   "Why it couldn't be read or saved last, or `null`.": '上次無法讀取或儲存的原因，或 `null`。',
+  'Each block of a note is a page of its own, and so is a panel. What another one kept is here only after `load()`.': '筆記中的每個區塊都是獨立的頁面，面板也是。其他頁面儲存的內容，要在 `load()` 之後才會出現在這裡。',
   '`{ value, ready, error, saving }`, a new one after each change.': '`{ value, ready, error, saving }`，每次變更後都是新的物件。',
   'Puts together what two devices made of the same object: each field from the one that changed it.': '合併兩部裝置對同一個物件所做的變更：每個欄位都採用有變更的那一邊。',
   'How it is here.': '這裡的內容。',
@@ -867,6 +868,7 @@ export default {
   'One step back, or forward again. What others changed in other lines stays.': '復原一步，或重做一步。其他人在其他行所做的變更會保留。',
   'Tell it what was saved.': '告訴它已儲存的內容。',
   'Tell it that one was lost.': '告訴它有一項變更已遺失。',
+  'Whether there is something to take back, `can(\'undo\')`, or to bring back, `can(\'redo\')`.': '是否有可以復原的內容（`can(\'undo\')`），或可以重做的內容（`can(\'redo\')`）。',
   'Takes over into a text what is different between two others, line by line.': '逐行比較兩段文字，將差異套用到另一段文字。',
   'The text as it is now.': '目前的文字。',
   'The text before.': '變更前的文字。',
@@ -1145,6 +1147,7 @@ export default {
   'Without parts it is over when your functions are done. A window stays until `ui.close()`, or until the person closes it.': '沒有元件時，函式執行完畢就會結束。視窗則會保持開啟，直到呼叫 `ui.close()` 或使用者自行關閉。',
   'Say what you did with `toast()`. From a window, use `ui.toast()` before `ui.close()`: it stays when the window is gone, and `toast()` would go with it.': '請用 `toast()` 告訴使用者做了什麼。從視窗中則請在 `ui.close()` 之前使用 `ui.toast()`：視窗關閉後訊息仍會顯示，而 `toast()` 會隨視窗一起消失。',
   'Going to another page works here without a press.': '在這裡不必先按下任何東西，就能前往其他頁面。',
+  'To begin with the cursor in a field, say `part(\'name\').focus()` in `when.opens()`.': '如果想讓游標一開始就在輸入欄中，請在 `when.opens()` 裡使用 `part(\'name\').focus()`。',
 
   // Permissions
   Permissions: '權限',
@@ -1536,6 +1539,7 @@ export default {
   'An icon': '圖示',
   'Notes and labels that stay up to date': '會隨時更新的筆記和標籤',
   'A value that is kept for the person': '為使用者保存的值',
+  'The day it is, drawn again when it has become another one': '今天的日期，到了新的一天會重新繪製',
   '`{ code, language, editable, change }` of a block': '區塊的 `{ code, language, editable, change }`',
   'Anything else that loads': '其他需要載入的內容',
   'What `connect()` gave': '`connect()` 傳回的內容',

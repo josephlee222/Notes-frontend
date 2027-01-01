@@ -48,6 +48,7 @@ export default [
       ['`<Icon of={…}>`', 'An icon'],
       ['`useNotes(query)`, `useNote(id)`, `useLabels()`', 'Notes and labels that stay up to date'],
       ['`useStored(key, fallback)`', 'A value that is kept for the person'],
+      ['`useToday()`', 'The day it is, drawn again when it has become another one'],
       ['`useBlock()`', '`{ code, language, editable, change }` of a block'],
       ['`useLoad(fetch, deps)`', 'Anything else that loads'],
       ['`useModule()`', 'What `connect()` gave'],

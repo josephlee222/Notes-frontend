@@ -39,7 +39,7 @@ export default [
     id: 'historyOf', code: 'historyOf(options)', find: 'history undo redo ctrl z back',
     text: 'Undo and redo for changes that are made with `changesTo()`.',
     params: inside('options', need('changes', 'function', 'Gives what `changesTo()` gave.'), need('change', 'function', 'Makes a change: `(edit, { way })`. Give `way` on to `make()`.'), p('took', 'function', 'Runs when one was taken back or brought back, with `{ code, next }`: the text before and after it.')),
-    gives: gives('object', '', [p('undo(), redo()', 'command', 'One step back, or forward again. What others changed in other lines stays.'), p('saved(change, was, now)', 'command', 'Tell it what was saved.'), p('lost()', 'command', 'Tell it that one was lost.')]),
+    gives: gives('object', '', [p('undo(), redo()', 'command', 'One step back, or forward again. What others changed in other lines stays.'), p('saved(change, was, now)', 'command', 'Tell it what was saved.'), p('lost()', 'command', 'Tell it that one was lost.'), p('can(way)', 'yes or no', 'Whether there is something to take back, `can(\'undo\')`, or to bring back, `can(\'redo\')`.')]),
     example: "const changes = changesTo({\n  read: () => context().code,\n  write: block.update,\n  saved: (...what) => steps.saved(...what),\n  lost: () => steps.lost(),\n});\nconst steps = historyOf({ changes: () => changes, change: (edit, { way }) => changes.make({ edit, way }) });\nwhen.pressed('undo', () => steps.undo());",
     see: ['changesTo', 'undoKey', 'backIn'],
   },

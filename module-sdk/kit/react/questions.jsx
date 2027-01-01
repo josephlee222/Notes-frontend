@@ -17,10 +17,10 @@ export function Confirming({ open, close, title, text, ok, danger }) {
       {/* (Whoever still holds down the key that brought this up hasn't answered it.) */}
       <DialogActions onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
         {/* (Not on what can't be taken back: Enter would be too quick.) */}
-        <Button autoFocus={danger} color="inherit" onClick={() => close()}>
+        <Button autoFocus={danger} data-focus={danger || undefined} color="inherit" onClick={() => close()}>
           {t('Cancel')}
         </Button>
-        <Button autoFocus={!danger} variant="contained" color={danger ? 'error' : 'primary'} onClick={() => close(true)}>
+        <Button autoFocus={!danger} data-focus={!danger || undefined} variant="contained" color={danger ? 'error' : 'primary'} onClick={() => close(true)}>
           {ok}
         </Button>
       </DialogActions>
@@ -59,7 +59,7 @@ export function Asking({ open, close, title, ok, value = '', taken = [], multili
             if (!e.repeat) done();
           }}
           {...field}
-          slotProps={{ ...field.slotProps, htmlInput: { ...(!multiline && { maxLength: 60, enterKeyHint: 'done' }), ...field.slotProps?.htmlInput } }}
+          slotProps={{ ...field.slotProps, htmlInput: { 'data-focus': true, ...(!multiline && { maxLength: 60, enterKeyHint: 'done' }), ...field.slotProps?.htmlInput } }}
         />
       </DialogContent>
       <DialogActions>

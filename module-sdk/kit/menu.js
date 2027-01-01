@@ -133,7 +133,12 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   scrim.addEventListener('click', () => close());
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
   // (The page stays where it is, or the menu would no longer be beside what it belongs to.)
-  for (const node of [scrim, root]) node.addEventListener('wheel', (e) => !e.ctrlKey && (e.deltaY < 0 ? node.scrollTop <= 0 : node.scrollTop + node.clientHeight >= node.scrollHeight - 1) && e.preventDefault(), { passive: false });
+  const wheel = (e) => {
+    const { scrollTop: y, clientHeight, scrollHeight } = e.currentTarget;
+    const scrolls = Math.abs(e.deltaX) <= Math.abs(e.deltaY) && (e.deltaY < 0 ? y > 0 : y + clientHeight < scrollHeight - 1);
+    if (!scrolls && !e.ctrlKey) e.preventDefault(); // (with Ctrl it makes the page larger)
+  };
+  for (const node of [scrim, root]) node.addEventListener('wheel', wheel, { passive: false });
   addEventListener('resize', spot); // (the keyboard of a phone goes when a menu opens)
   menu = { root, close };
   const uncover = bar.cover(sheet ? 'dim' : 'clear', () => close());
