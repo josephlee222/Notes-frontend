@@ -13,10 +13,11 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import UpdateRounded from '@mui/icons-material/UpdateRounded';
 import { gallery } from 'notes-sdk';
 import { Empty, goBack, Load, snack, t, TopBar, trouble, useLoad } from 'notes-kit/react';
+import { PlaceSegments } from '../preview/PlaceSegments.jsx';
 import { makePreview } from '../preview/store.js';
 import { Stage } from '../preview/Stage.jsx';
 import { usePreview } from '../preview/usePreview.js';
-import { Segments, Tag, useWide } from '../ui/controls.jsx';
+import { Tag, useWide } from '../ui/controls.jsx';
 import { About } from './About.jsx';
 import { ItemTile } from './GalleryCard.jsx';
 import { NoGallery } from './GalleryPage.jsx';
@@ -69,7 +70,7 @@ function Look({ item, project, isLess }) {
   );
   const stage = (
     <>
-      <Where of={preview} />
+      <PlaceSegments of={preview} />
       <Stage of={preview} sx={{ flex: 1, width: 1, maxWidth: 380, minHeight: 0, maxHeight: 720, borderRadius: '28px', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.14)' }} />
       <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is kept.')}</Typography>
     </>
@@ -101,16 +102,6 @@ function Look({ item, project, isLess }) {
         </Box>
       )}
     </>
-  );
-}
-
-/** Where it shows, when there is something to choose. (On a phone the line goes on at the side.) */
-function Where({ of: { places, place, pick } }) {
-  if (places.length < 2) return null;
-  return (
-    <Box sx={{ flex: 'none', maxWidth: 1, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      <Segments small label={t('Where it shows')} value={place} onChange={pick} options={places.map((p) => ({ value: p.id, label: t(p.name) }))} sx={{ maxWidth: 'none' }} />
-    </Box>
   );
 }
 

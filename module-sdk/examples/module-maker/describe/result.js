@@ -12,10 +12,11 @@ import { wrongFor } from './wrong.js';
  *   problems        as ProblemsDialog shows them, the worst first
  *   things, asCode  how many things happen in it, and how many of those have code in them; left: the places, see blocks/read/index.js
  *   wrong           the text for the same chat, or ''
- * files: those of all answers so far; options: as for projectFrom.
+ * files: those of all answers so far; options: as for projectFrom, and known: problems that the base has anyway, and that nobody asked to put right.
  */
 export async function resultOf(files, options = {}) {
   const { project: code, notes, called } = projectFrom(files, options);
-  const problems = sortProblems([...problemsOf(code), ...(await codeProblems(code))]);
+  const known = new Set((options.known || []).map(({ id }) => id));
+  const problems = sortProblems([...problemsOf(code), ...(await codeProblems(code))]).filter(({ id, level }) => level === 'error' || !known.has(id));
   return { ...asBlocks(code, options.base), code, notes, problems, wrong: wrongFor({ project: code, files, notes, problems, called }) };
 }
