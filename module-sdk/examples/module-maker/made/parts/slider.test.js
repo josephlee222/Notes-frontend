@@ -28,6 +28,7 @@ describe('a slider', () => {
     data.goal = 60;
     update();
     expect([input.max, input.value, input.style.getPropertyValue('--at')]).toEqual(['60', '40', '50%']);
+    expect(input.getAttribute('aria-label')).toBe('Number');
     pull(input, 25, 'change');
     expect(data.pages).toBe(25);
   });

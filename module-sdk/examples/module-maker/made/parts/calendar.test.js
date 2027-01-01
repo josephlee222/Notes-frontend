@@ -76,10 +76,10 @@ describe('a calendar', () => {
   it('goes on with its arrows, and back to today', () => {
     const { press, title, at, el } = setUp({ data: 'day' });
     const back = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Today');
-    expect(back.style.visibility).toBe('hidden');
+    expect(back.hidden).toBe(true);
     press('Next month');
     press('Next month');
-    expect([title(), back.style.visibility, el.querySelector('[tabindex="0"]').dataset.day]).toEqual(['March 2027', '', '2027-03-01']);
+    expect([title(), back.hidden, el.querySelector('[tabindex="0"]').dataset.day]).toEqual(['March 2027', false, '2027-03-01']);
     press('Today');
     expect([title(), at()]).toEqual(['January 2027', '2027-01-14']);
     press('Previous month');

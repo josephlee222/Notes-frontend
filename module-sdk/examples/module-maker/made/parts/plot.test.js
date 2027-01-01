@@ -1,6 +1,6 @@
 // The numbers of a chart: the scale of a line, its gaps, and the slices of a pie.
 import { describe, expect, it } from 'vitest';
-import { everyOf, pathsOf, scale, slicesOf } from './plot.js';
+import { everyOf, isLow, pathsOf, scale, slicesOf } from './plot.js';
 
 describe('the scale of a line', () => {
   it('goes between round numbers, from 0 on unless all lie close together', () => {
@@ -31,6 +31,10 @@ describe('a line', () => {
     expect(area).toBe('M0 100L0 100L0 100ZM66.667 100L66.667 0L100 50L100 100Z');
     expect(pathsOf([-5, 5], { min: -5, max: 5 }).ground).toBe(50);
     expect([pathsOf([70], { min: 69, max: 71 }).at, pathsOf([], { min: 0, max: 1 }).d]).toEqual([[{ x: 50, y: 50 }], '']);
+  });
+  it('has the number of a dot below it where the line comes down to it, and there is room', () => {
+    const low = (values, i = values.length - 1) => isLow(pathsOf(values, { min: 0, max: 10 }).at, i);
+    expect([low([8, 5]), low([2, 5]), low([5, 5]), low([8, 1]), low([5]), low([8, null, 5]), low([8, 5, 9], 1), low([8, 5, 2], 1)]).toEqual([true, false, false, false, false, false, true, false]);
   });
   it('has no more than seven names below', () => {
     for (const many of [1, 7, 8, 31, 366]) expect(Math.ceil(many / everyOf(many)), many).toBeLessThanOrEqual(7);
