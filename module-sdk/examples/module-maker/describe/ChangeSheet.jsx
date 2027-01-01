@@ -29,9 +29,9 @@ function ChangeSheet({ open, close, talk }) {
     change(next);
     const after = editor.project;
     setView({ part: null });
-    talk.end();
+    const bringBack = talk.end();
     close(true);
-    snack(t('Applied'), { undo: () => editor.project === after && undo() });
+    snack(t('Applied'), { undo: () => editor.project === after && (undo(), bringBack()) });
   }
   return (
     <TalkSheet

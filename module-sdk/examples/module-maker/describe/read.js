@@ -6,7 +6,7 @@ import { LANGUAGES } from '../model/names.js';
 import { allParts, newProject, removePlace, removeScreen, setFile, setLogic, tidy } from '../model/project.js';
 import { languageName } from '../problems/titles.js';
 import { takeBack } from '../words/exchange.js';
-import { readLoosely } from '../words/loosely.js';
+import { jsonOf } from '../words/loosely.js';
 import { readAnswer } from '../words/readAnswer.js';
 import { aboutFrom } from './about.js';
 import { codeFrom, withImports } from './code.js';
@@ -21,15 +21,6 @@ import { shared } from './share.js';
 
 export { filesIn } from './filesIn.js';
 
-/** What a file says: { value, whole }. */
-function jsonOf(text) {
-  try {
-    return { value: JSON.parse(text) ?? {}, whole: true };
-  } catch {
-    const at = text.search(/[{[]/);
-    return at < 0 ? { value: {}, whole: false } : readLoosely(text, at);
-  }
-}
 /** What a screen has that a file of it says. */
 const SCREEN = ['title', 'parts', 'bar', 'search', 'searchHint', 'wide'];
 /** Files that every package has itself. */

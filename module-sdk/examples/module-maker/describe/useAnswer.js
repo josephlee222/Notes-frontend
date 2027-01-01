@@ -36,7 +36,7 @@ export function useAnswer(talk, { base = null, known = null } = {}) {
       .then((answer) => {
         if (!here) return;
         setRead({ answer, now, had, base });
-        if (answer.all && now.trim()) talk.came(answer.all);
+        if (answer.all && now.trim()) talk.came(answer.all, now);
       });
     return () => (here = false);
   }, [reader, isThere, now, had, more, sent, base, known, places, languages, talk]);

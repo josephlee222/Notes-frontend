@@ -2,8 +2,8 @@
 import { makeIcons } from '../ui/icons/find.js';
 import { changesOf, titleOf } from './changes.js';
 import { filesIn } from './filesIn.js';
+import { laidOver } from './laid.js';
 import { resultOf } from './result.js';
-import { laidOver } from './talk.js';
 import { restFor } from './wrong.js';
 
 let icons = null;

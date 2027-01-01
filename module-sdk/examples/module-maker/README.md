@@ -32,7 +32,7 @@ home, layout, blocks, code, words, details
   isn't right, and `describe/changes.js` what is different from before.
   Its windows are `describe/DescribeSheet.jsx` for a new module and `describe/ChangeSheet.jsx` for an open one. Both only say what is asked for and what becomes of the answer: the steps, the field and the
   preview beside it are `describe/TalkSheet.jsx`. What goes on between the two apps is a talk (`describe/talk.js`). It outlives its window, and one is kept in the storage under `describe`, as phones throw a page
-  away while somebody is in another app. `describe/answer.js` makes of a talk what the window shows, and `describe/requests.js` the texts for the clipboard. It is fetched as the window opens: between the press and the
+  away while somebody is in another app. `describe/answer.js` makes of a talk what the window shows, with what came laid over what came before (`describe/laid.js`), and `describe/requests.js` the texts for the clipboard. It is fetched as the window opens: between the press and the
   clipboard nothing may be waited for.
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
   (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has

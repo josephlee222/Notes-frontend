@@ -116,3 +116,13 @@ export function readLoosely(source, from = 0) {
   }
   return { value: inside(source[at] === '[' ? list : things), end: at, whole };
 }
+
+/** What a whole file says: { value, whole }. */
+export function jsonOf(text) {
+  try {
+    return { value: JSON.parse(text) ?? {}, whole: true };
+  } catch {
+    const at = text.search(/[{[]/);
+    return at < 0 ? { value: {}, whole: false } : readLoosely(text, at);
+  }
+}

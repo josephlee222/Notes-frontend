@@ -26,7 +26,7 @@ it('goes on where it was after the page was thrown away', async () => {
   talk.asked();
   await vi.waitFor(() => expect(kept()).toMatchObject({ of: null, wish: 'A water tracker', had: null }));
   talk.set({ text: 'The answer' });
-  talk.came(had);
+  talk.came(had, 'The answer');
   await vi.waitFor(() => expect(kept().had).toEqual(had));
 
   const later = await (await opened()).begin();
@@ -67,14 +67,46 @@ it('opens without the storage, and keeps nothing that is very long', async () =>
   await vi.waitFor(() => expect(kept()).toMatchObject({ had: null, more: false }));
   expect(talk.state.had.files['main.js']).toHaveLength(200_000);
 });
-it('lays an answer over those before it only when more was asked for', async () => {
-  const { laidOver } = await opened();
-  const next = { files: { 'main.js': 'b();' }, gone: ['old.json'], cut: 'main.js' };
-  expect(laidOver({ had: null }, next)).toEqual(next);
-  expect(laidOver({ had, more: false }, next)).toEqual(next);
-  expect(laidOver({ had, more: true }, null)).toBe(had);
-  expect(laidOver({ had: { files: { ...files, 'old.json': '{}' }, gone: ['main.js', 'far.json'] }, more: true }, next)).toEqual({ files: { ...files, 'main.js': 'b();' }, gone: ['far.json', 'old.json'], cut: 'main.js' });
-  const called = (name) => ({ files: { 'module.json': `{ "name": "${name}" }` }, gone: [], cut: null });
-  expect(laidOver({ had: { ...had, files: { ...files, ...called('Water').files } }, more: true }, called('Tea'))).toEqual(called('Tea'));
-  expect(laidOver({ had: { ...had, files: { ...files, ...called('Water').files } }, more: true }, called('Water')).files['main.js']).toBe('a();');
+it('keeps what came before when another answer is pasted in its place', async () => {
+  const talk = await (await opened()).begin();
+  const [first, next] = ['=== module.json ===\n{}\n=== main.js ===\na();', '=== main.js ===\nb();'];
+  talk.asked();
+  talk.set({ text: first });
+  talk.came(had, first);
+  // (It is still the same one when something is put right by hand, or more of it is pasted behind.)
+  for (const text of [first.replace('a()', 'ab()'), `${first}\n${next}`, '']) talk.set({ text });
+  expect(talk.state.had).toBe(null);
+  talk.set({ text: next });
+  expect(talk.state).toMatchObject({ text: next, had, more: false });
+  const both = { ...had, files: { ...files, 'main.js': 'b();' } };
+  talk.came(both, next);
+  talk.set({ text: first });
+  expect(talk.state.had).toBe(both);
+
+  const bringBack = talk.end();
+  talk.set({ text: next });
+  expect(talk.state.had).toBe(null);
+  bringBack();
+  talk.set({ text: next });
+  expect(talk.state.had).toBe(both);
+  talk.asked();
+  talk.set({ text: first });
+  expect(talk.state.had).toBe(null);
+});
+it('leaves the one that another window waits for', async () => {
+  const [one, other] = [await opened(), await opened()];
+  const [mine, theirs] = [await one.begin(), await other.begin()];
+  mine.set({ wish: 'Tea' });
+  mine.asked();
+  await vi.waitFor(() => expect(kept()).toMatchObject({ wish: 'Tea' }));
+  await other.waiting.load();
+  theirs.set({ wish: 'Water' });
+  theirs.asked();
+  await vi.waitFor(() => expect(kept()).toMatchObject({ wish: 'Water' }));
+  mine.end();
+  await vi.waitFor(() => expect(one.waiting.saving).toBe(false));
+  expect(kept()).toMatchObject({ wish: 'Water' });
+  theirs.end();
+  await vi.waitFor(() => expect(other.waiting.saving).toBe(false));
+  expect(kept()).toBe(null);
 });
