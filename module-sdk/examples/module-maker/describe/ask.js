@@ -3,7 +3,7 @@
 import { ENTRIES } from '../guide/data/index.js';
 import { briefOf, unlinked } from '../guide/entry.js';
 import { CATALOGUE, COMMON, EVENTS, KINDS, PLACES } from '../model/catalogue.js';
-import { COLORS, RESERVED, TAKEN } from '../model/names.js';
+import { COLORS, LANGUAGES, RESERVED, TAKEN } from '../model/names.js';
 import { NAMES, STYLE } from '../words/exchange.js';
 import { AT, BRIEFS, MORE } from './briefs.js';
 import { EXAMPLE, EXAMPLE_WISH } from './example.js';
@@ -75,12 +75,20 @@ function functionLines() {
 
 const placeLine = ({ id, about }) => `  - ${id}: ${AT[id] || about}`;
 
+/** The file with the translations. Somebody may want to have some, where there are none yet. */
+function translations([own, ...others], isNew) {
+  const wanted = others.length ? others : LANGUAGES.filter((language) => language !== own);
+  const line = (what, languages) => [`- ${WORDS}: ${what}: { ${languages.map((language) => `"${language}": { "Add a glass": "…" }`).join(', ')} }. What is in {…} stays as it is.`];
+  if (others.length) return line(`${isNew ? 'every text that people read' : 'the texts that are new or changed'}, translated`, wanted);
+  return isNew ? [] : line(`only when translations are wanted. Every text that people read, in ${wanted.join(', ')}`, wanted.slice(0, 1));
+}
+
 /** How the files are written, and all that can stand in them. isNew: a whole module, and not a change of one. */
 const rules = ({ places, languages, isNew }) => [
   `Answer with exactly one code block and nothing in it but ${isNew ? 'the files' : 'the files that change, each of them whole'}, each after a line with its name, like ${isNew ? 'in the example below' : 'above'}:`,
   `- ${HEAD}${isNew ? ' first' : ''}: name, summary, icon, color, language, places, data.`,
   `- NAME.json for each screen, and NAME.js when something happens on it. ${SHARED} runs everywhere: for functions that several screens use, and for when.newDay when there are several places.`,
-  ...(languages.length > 1 ? [`- ${WORDS}: ${isNew ? 'every text that people read' : 'the texts that are new or changed'}, translated: { ${languages.slice(1).map((language) => `"${language}": { "Add a glass": "…" }`).join(', ')} }. What is in {…} stays as it is.`] : []),
+  ...translations(languages, isNew),
   ...(isNew ? [] : [`- To delete a screen: ${mark('delete NAME.json')}`]),
   `- The last line is ${END}`,
   '',

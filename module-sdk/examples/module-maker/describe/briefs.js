@@ -22,7 +22,7 @@ export const BRIEFS = {
   data: null, newId: null, plain: null,
   reset: "reset('glasses'): back to what it starts with.",
   // Messages (with \' in t and tn, or texts.test.js takes what is in them for texts of the maker)
-  toast: "toast('{title} was deleted', { title: item.title, undo: () => (data.books = before) }): a short message, with Undo when there is undo. (First const before = data.books; then the change.)",
+  toast: "toast('{title} was deleted', { title: item.title, undo: () => (data.books = before) }): a short message, with Undo when there is undo.",
   tell: "await tell('Title', 'Text')",
   confirm: "await confirm('Delete it?', { ok: 'Delete', danger: true }): true or false.",
   ask: "await ask('What is it called?', { value: item.title }): the text, or null.",
