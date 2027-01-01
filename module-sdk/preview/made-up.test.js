@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { freshNotes, madeUpServer } from './made-up.js';
+import { fits, freshNotes, madeUpServer, view, wanted } from './made-up.js';
 
 const code = (fn) => {
   try {
@@ -63,4 +63,28 @@ it('tells of changes a moment later, all at once', async () => {
   await vi.waitFor(() => expect(heard).toHaveBeenCalled());
   expect(heard.mock.calls[0][0].map((c) => [c.id, c.type])).toEqual([['sample-1', 'updated'], ['sample-2', 'updated']]);
   stop();
+});
+
+it('finds words in labels too, and no note twice at the same time', () => {
+  const server = madeUpServer({ notes: freshNotes([{ id: 'a', title: 'Kyoto', tags: ['Travel/Japan'] }, { id: 'b', title: 'Milk' }, { id: 'c', title: 'Japan', locked: true }]) });
+  expect(server.answer('notes.list', { query: 'japan kyo' }).notes.map(({ id }) => id)).toEqual(['a']);
+  const times = Array.from({ length: 20 }, () => server.answer('notes.update', { id: 'b', content: 'x' }).note.updated_at);
+  expect(new Set(times).size).toBe(20);
+  expect(times.toSorted()).toEqual(times);
+});
+it('says which notes were changed', () => {
+  const keep = vi.fn();
+  const server = madeUpServer({ notes: freshNotes([{ id: 'a', tags: ['Old'] }, { id: 'b' }]), keep });
+  server.answer('labels.rename', { from: 'Old', to: 'New' });
+  expect(keep).toHaveBeenLastCalledWith(server.data, [expect.objectContaining({ id: 'a', tags: ['New'] })]);
+  server.answer('storage.set', { key: 'a', value: 1 });
+  expect(keep).toHaveBeenLastCalledWith(server.data);
+});
+it('takes a note as a list has it', () => {
+  const [note] = freshNotes([{ title: 'Trip', content: '# Trains\n- [ ] Book 📅 2027-02-01' }]);
+  const short = view(note);
+  expect(short).toMatchObject({ excerpt: 'Trains', due: '2027-02-01', tasks: { done: 0, total: 1 } });
+  expect(view(short)).toEqual(short);
+  expect(fits(short, wanted({ query: 'trains' }))).toBe(true);
+  expect(fits(short, wanted({ query: 'plane' }))).toBe(false);
 });

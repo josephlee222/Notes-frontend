@@ -33,5 +33,13 @@ export function canReadNotes(project) {
   if (!kinds.length || !hasOwnCode(project)) return 'yes';
   return kinds.includes('gallery') ? 'no' : 'ask';
 }
+/** What had code of somebody else's the last time, for the one who asks why: 'gallery' or 'file'. */
+export const foreign = (project, kind) => project.from?.findLast((one) => one.kind === kind && one.code);
+/** The project once somebody said that the code out of files is their own. */
+export function madeByMe(project) {
+  const { from = [], ...rest } = project;
+  const left = from.filter(({ kind, code }) => kind !== 'file' || !code);
+  return left.length ? { ...rest, from: left } : rest;
+}
 /** The module that it was at first, when it was taken out of the gallery: { name, by? }. */
 export const startedFrom = (project) => project.from?.findLast(({ kind, what }) => kind === 'gallery' && what === 'module');
