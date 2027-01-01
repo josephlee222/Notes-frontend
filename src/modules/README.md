@@ -158,7 +158,8 @@ storage or sign-in.
   It asks for anything only when a module has a gallery. Removing a module deletes its gallery, and the question before says so.
 - `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
   `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
-  answer after `host.granted`, so what it asked for works at once. `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
+  answer after `host.granted`, so what it asked for works at once. Presses don't count in it, in the two windows above and in the question before a module opens until somebody can have read them (`heldPresses.js`): a module
+  may have a button of its own just there. And who closes such a window isn't asked again without another press (`inWindow()` in `bridge.js`). `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
   block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in

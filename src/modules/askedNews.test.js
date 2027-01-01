@@ -17,6 +17,7 @@ describe('what is said about an answer', () => {
   it('has no button when there is nowhere to go', () => {
     expect(newsOf([ask()], person({}, [{ type: 'codeblock', language: 'water' }]))).toHaveLength(1);
     expect(newsOf([ask()], { modules: [] })).toHaveLength(1); // (it was removed again)
+    expect(newsOf([ask()], person({ enabled: false, locked: true }))).toEqual(['Water is installed']); // (it is still off for everyone)
   });
 });
 
@@ -30,7 +31,7 @@ it('is said once, when the app is looked at', () => {
   expect(toast).not.toHaveBeenCalled();
   document.visibilityState = 'visible';
   heard[0]();
-  expect([toast.mock.calls.length, seen.mock.calls.length, heard.length]).toEqual([1, 1, 0]);
+  expect([toast.mock.calls.length, seen.mock.calls, heard.length]).toEqual([1, [[['a1']]], 0]); // (only that one: another may have been answered since)
   tellNews(now); // (the server's answer isn't here yet)
   expect(toast).toHaveBeenCalledOnce();
   vi.unstubAllGlobals();

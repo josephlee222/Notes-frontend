@@ -12,7 +12,7 @@ const CODES = [
   fail('rate_limited', 'That was too much in a short time.', 'Wait a minute and try again, as `retrying()` does. Better ask for less: see [the limits](limits-calls).', { find: 'too many requests often quota 429', see: ['limits-calls', 'retrying', 'atMost'] }),
   fail('storage_full', 'The module has used up its storage.', 'Keep less, or delete what is old. See [the limits](limits-storage).', { find: 'space room quota', see: ['limits-storage', 'storage.delete'] }),
   fail('not_a_picture', 'The file isn\'t a picture that can be used.', 'PNG, JPEG, WebP and GIF can be. Let the file chooser show only those.', { find: 'file type image', see: ['uploads.add'] }),
-  fail('too_big', 'The file is over 25 MB.', 'Make the picture smaller first, on a canvas.', { find: 'size large', see: ['uploads.add', 'tip-pictures'] }),
+  fail('too_big', 'The file is over 25 MB, or what is to be shared over 300 KB.', 'Make the picture smaller first, on a canvas. Share only what others need.', { find: 'size large', see: ['uploads.add', 'tip-pictures', 'limits-gallery'] }),
   fail('quota_full', 'The person\'s own storage on this server is full.', 'Only they can make room, under Settings, Storage. Say so.', { find: 'space room disk', see: ['uploads.add'] }),
   fail('gone', 'What was asked for isn\'t there any more.', 'With `uploads.again()`: the upload isn\'t known, so send the picture again. With the gallery: it isn\'t shared any more.', { find: 'missing deleted', see: ['uploads.again', 'changesTo', 'gallery.get'] }),
   fail('not_here', 'This can\'t be done in this place.', '`packages.offer()`, `gallery.share()` and `gallery.report()` work on a page only.', { find: 'place page', see: ['packages.offer', 'gallery.share'] }),

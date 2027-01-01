@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+// The app's windows that a module can open: what a press in them does, and when.
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const server = vi.hoisted(() => ({ api: vi.fn(), consent: vi.fn() }));
+vi.mock('../api', () => ({ api: server.api }));
+vi.mock('../AuthContext', () => ({ useAuth: () => ({ user: { username: 'mina' }, updateUser: () => {} }) }));
+vi.mock('./custom/server', async () => ({ ServerContext: (await import('react')).createContext({ consent: server.consent }) }));
+const { default: GalleryShare } = await import('./GalleryShare');
+const { default: PermissionQuestion } = await import('./PermissionQuestion');
+const { default: ReportTemplate } = await import('../components/ReportTemplate');
+const { itemToShare } = await import('./custom/gallery');
+
+let root;
+const show = (what, props) => act(async () => root.render(createElement(what, { open: true, onClose: () => {}, ...props })));
+const text = () => document.querySelector('[role=dialog]').textContent;
+const button = (name) => [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent === name);
+const press = (el) => act(async () => el.click());
+const pass = (ms) => act(async () => void vi.advanceTimersByTime(ms));
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.clearAllMocks();
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  document.body.replaceChildren();
+  vi.useRealTimers();
+});
+
+it('is allowed by nobody who was still pressing what the module had there', async () => {
+  const onClose = vi.fn();
+  await show(PermissionQuestion, { id: 'kanban', info: { name: 'Kanban' }, names: ['labels.read'], onClose });
+  await press(button('Allow'));
+  await pass(300);
+  await press(button('Not now'));
+  expect([server.consent.mock.calls, onClose.mock.calls]).toEqual([[], []]);
+  await pass(400);
+  await press(button('Allow'));
+  expect([server.consent.mock.calls, onClose.mock.calls]).toEqual([[['kanban', true, { optional: ['labels.read'] }]], [[true]]]);
+});
+
+it('shows all texts that are shared, and shares what was written', async () => {
+  const item = itemToShare({ kind: 'deck', title: 'Words', title_localized: { en: 'Words of Mina', ja: 'ことば' }, description_localized: { 'zh-Hant': '給米娜' }, languages: ['en', 'ja'], content: 1 });
+  server.api.mockResolvedValue({ result: { shared: { id: 'a', revision: 1 } } });
+  const onClose = vi.fn();
+  await show(GalleryShare, { from: 'cards', module: 'Cards', item, onClose });
+  expect(text()).toMatch(/日本語ことば.*繁體中文給米娜/);
+  expect(text()).not.toContain('Mina');
+  await pass(700);
+  await press(button('Share'));
+  expect(server.api.mock.calls[0][1].body).toMatchObject({ title: 'Words', title_localized: { ja: 'ことば' }, description_localized: { 'zh-Hant': '給米娜' } });
+  expect(onClose).toHaveBeenCalledWith({ id: 'a', revision: 1 });
+});
+
+it('can’t be taken back while it is on its way', async () => {
+  let arrive;
+  const onClose = vi.fn();
+  await show(ReportTemplate, { title: 'Report “Words”', send: () => new Promise((done) => (arrive = done)), onClose });
+  await press(document.querySelector('[role=dialog] input[type=radio]'));
+  await press(button('Send report'));
+  await press(button('Cancel'));
+  await act(async () => document.querySelector('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => arrive());
+  expect(onClose.mock.calls).toEqual([[true]]);
+});

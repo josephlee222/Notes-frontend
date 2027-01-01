@@ -656,7 +656,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission, or `permissions.ask` got one that isn't in `optionalPermissions` |
-| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile`, `packages.offer`, `gallery.share`, `gallery.report`, `gallery.remove` or `permissions.ask` without a click or a key press just before. Each press saves one picture |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile`, `packages.offer`, `gallery.share`, `gallery.report`, `gallery.remove` or `permissions.ask` without a click or a key press just before. Each press saves one picture, and the one that closed a window of the app doesn't open the next |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -664,7 +664,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
 | `not_a_picture` | `uploads.add` got something else than a PNG, JPEG, WebP or GIF picture |
-| `too_big` | The picture is over 25 MB |
+| `too_big` | The picture is over 25 MB, or what you give to `gallery.share` is over its limits |
 | `quota_full` | There is no room left for the person's files |
 | `gone` | `uploads.again` for an upload that this app doesn't know, or something in the gallery that isn't shared any more |
 | `not_yours` | `gallery.remove` for what somebody else shared |

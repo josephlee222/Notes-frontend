@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material';
+import { aboveKeyboard } from './edges';
 import { useShell } from './shell';
 import { t } from '../i18n';
 import { OTHER, REASONS, reportOf, TEXT_MAX } from '../templateReports';
@@ -29,10 +30,12 @@ export default function ReportTemplate({ title, send, open, onClose }) {
     }
     setBusy(false);
   };
-  const close = () => onClose(false);
+  const close = () => !busy && onClose(false);
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="xs" aria-labelledby="report-title" slotProps={{ paper: { component: 'form', onSubmit: submit } }}>
-      <DialogTitle id="report-title">{title}</DialogTitle>
+    <Dialog open={open} onClose={close} fullWidth maxWidth="xs" sx={aboveKeyboard} aria-labelledby="report-title" slotProps={{ paper: { component: 'form', onSubmit: submit } }}>
+      <DialogTitle id="report-title" sx={{ overflowWrap: 'anywhere' }}>
+        {title}
+      </DialogTitle>
       <DialogContent>
         <RadioGroup aria-labelledby="report-title" value={reason} onChange={(e) => setReason(e.target.value)}>
           {REASONS.map((r) => (
@@ -61,7 +64,7 @@ export default function ReportTemplate({ title, send, open, onClose }) {
         )}
       </DialogContent>
       <DialogActions>
-        <Button color="inherit" onClick={close}>
+        <Button color="inherit" onClick={close} disabled={busy}>
           {t('Cancel')}
         </Button>
         <Button type="submit" variant="contained" disabled={busy || !reason || (reason === OTHER && !text.trim())}>
