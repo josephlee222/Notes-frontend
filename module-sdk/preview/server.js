@@ -18,11 +18,13 @@ async function onTheWay() {
   const { fail } = window.preview || {};
   if (fail) throw new RefusedError(`The preview was told to fail: ${fail}`, fail);
 }
-/** One call of the module's. (Each keeps its own.) */
-export async function call(id, method, params) {
+/** What `answer` gives, as if it came from the server. */
+export async function reply(answer) {
   await onTheWay();
-  return { result: server.answer(method, params, (server.data.storage[id] ||= {})) };
+  return { result: answer() };
 }
+/** One call of the module's. (Each keeps its own.) */
+export const call = (id, method, params) => reply(() => server.answer(method, params, (server.data.storage[id] ||= {})));
 /** A picture of the module's, kept by preview.mjs as long as that runs. */
 export async function upload(id, file) {
   await onTheWay();

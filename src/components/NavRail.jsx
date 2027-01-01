@@ -12,7 +12,7 @@ import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 import { usePresence } from './usePresence';
 import { lazyDialog } from '../lazyDialog';
 import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
-import { t, tn } from '../i18n';
+import { num, t, tn } from '../i18n';
 // Fetched when first opened.
 const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 
@@ -94,7 +94,8 @@ export default function NavRail({ onMenu, menuOpen }) {
   const dest = (d) => {
     const isLabels = d.id === 'labels';
     const on = isLabels ? labels || inLabel : !(labels && !dock) && isHere(loc, d);
-    const count = d.count === 'trash' ? trashCount : 0;
+    const asks = d.count === 'asks';
+    const count = (asks ? user?.asks_waiting : d.count && trashCount) || 0;
     const name = t(d.label);
     const button = (
       <ButtonBase
@@ -106,7 +107,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         }}
         aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}
-        aria-label={count ? tn(count, '{name}, {n} note', '{name}, {n} notes', { name }) : name}
+        aria-label={!count ? name : asks ? t('{name}, {n} waiting', { name, n: num(count) }) : tn(count, '{name}, {n} note', '{name}, {n} notes', { name })}
         className="rail-dest"
         sx={{
           flexDirection: 'column',
@@ -147,7 +148,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           }}
         >
           {count ? (
-            <Badge badgeContent={count} max={99} color="default" sx={{ '& .MuiBadge-badge': { bgcolor: 'text.secondary', color: 'background.paper', fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
+            <Badge badgeContent={count} max={99} color={asks ? 'accent' : 'default'} sx={{ '& .MuiBadge-badge': { ...(!asks && { bgcolor: 'text.secondary', color: 'background.paper' }), fontSize: 10, height: 16, minWidth: 16, px: 0.5 } }}>
               {navIcon(d)}
             </Badge>
           ) : (

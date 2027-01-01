@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormHelperText, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import SnoozeRounded from '@mui/icons-material/SnoozeRounded';
+import { aboveKeyboard } from './edges';
 import { useShell } from './shell';
 import { ensurePush, pushState } from '../push';
 import { dayTime, formatDate } from '../format';
@@ -27,8 +28,7 @@ const NARROW = '@media (max-width: 22.4em)';
 const dialogSx = {
   // Seven weekdays side by side need the room on a phone, and so does the keyboard.
   '& .MuiDialog-paper': { m: { xs: 2, sm: 4 }, width: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' }, maxHeight: { xs: 'calc(100% - 32px)', sm: 'calc(100% - 64px)' } },
-  // It stays in what an iPhone's keyboard leaves of the screen (keyboardInset.js).
-  '& .MuiDialog-container': { height: 'calc(100% - var(--kb-inset, 0px) - var(--kb-top, 0px))', mt: 'var(--kb-top, 0px)' },
+  ...aboveKeyboard,
 };
 
 // When a rule rings that goes by the clocks of another zone.

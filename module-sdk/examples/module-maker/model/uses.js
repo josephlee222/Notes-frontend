@@ -16,7 +16,7 @@ export const NEEDS = [
   [/\buploads\s*\.\s*(?:add|again)\b/, 'uploads'],
   [/\bnotes\s*\.\s*onChange\b|\bwhen\s*\.\s*notesChange\b/, 'events'],
   [/\bwhen\s*\.\s*noteChange\b|\bnote\s*\(\s*\)/, 'notes.read'],
-  [/\bpackages\s*\.\s*offer\b/, 'packages'],
+  [/\bpackages\s*\.\s*(?:offer|asked)\b/, 'packages'],
 ];
 export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages'];
 

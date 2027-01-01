@@ -201,3 +201,14 @@ it('changes its data, and gets all of one', async () => {
   player.stop();
   expect(await name).toBe(undefined); // (it goes without having answered)
 });
+it('tells what runs, also before it can be seen', async () => {
+  const ran = vi.fn();
+  player = makePlayer({ box, runner: '/runner.js', onLog: () => {}, onRan: ran, words: {}, host: () => ({ theme: {}, context: {}, answer: async () => null, ui: {} }) });
+  const run = { ...RUN, count: 3 };
+  const frame = await begin(run);
+  expect(asked(frame, 'run')[0].count).toBe(3);
+  say(frame, 'ran', { rows: [[0, 1]], pressed: [] });
+  say(frame, 'drawn');
+  say(frame, 'ran', { rows: [], pressed: ['add'] });
+  expect(ran.mock.calls).toEqual([[[[0, 1]], [], run], [[], ['add'], run]]);
+});

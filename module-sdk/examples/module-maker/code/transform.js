@@ -72,10 +72,12 @@ function cut(code, puts) {
  *   order    [{ path, parts: [text | { importOf: path }] }]: the scripts, each after those that it imports
  *   errors   [{ path, line, column, text }]: what isn't right; a script with one isn't in the order, nor is one that imports it
  *   cycles   [['a.js', 'b.js']]: scripts that import each other, so that none can be the first. (Each is an error, too)
- * guard: true has each loop call __loop('main.js:12'), see loops.js.
+ *   sites    with marks, what the numbers in them stand for
+ * guard: true has each loop call __loop('main.js:12'), see loops.js. marks: { add: marks() of marks.js, of: (path) => whether this script gets them }.
  */
-export function prepare(files, { guard = true, whole = WHOLE } = {}) {
+export function prepare(files, { guard = true, marks = null, whole = WHOLE } = {}) {
   const errors = [];
+  const sites = [];
   const cycles = [];
   const scripts = new Map();
   for (const [path, code] of files) {
@@ -91,6 +93,7 @@ export function prepare(files, { guard = true, whole = WHOLE } = {}) {
       continue;
     }
     const puts = guard ? guards(tree, code, path) : [];
+    if (marks?.of(path)) puts.push(...marks.add(tree, code, path, sites));
     const needs = [];
     for (const { source, from, to } of importsIn(tree)) {
       const target = pathOf(path, source);
@@ -123,7 +126,7 @@ export function prepare(files, { guard = true, whole = WHOLE } = {}) {
     return fine;
   }
   for (const path of scripts.keys()) add(path, []);
-  return { order, errors, cycles };
+  return { order, errors, cycles, ...(marks && { sites }) };
 }
 
 /** Why something can't be imported, in plain words. */

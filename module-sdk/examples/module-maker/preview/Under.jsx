@@ -1,4 +1,4 @@
-// The box under the preview: what the module said, and its data as it is just now. One of them at a time and all equally high, so that nothing moves when another one is chosen.
+// The box under the preview: what the module said, its data as it is just now, and each step as it runs. One of them at a time and all equally high, so that nothing moves when another one is chosen.
 import { lazy, Suspense, useId } from 'react';
 import { Box, ButtonBase, Collapse } from '@mui/material';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
@@ -6,13 +6,16 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import { reduced, t, tn } from 'notes-kit/react';
 import { goByArrows } from '../ui/arrows.js';
 import { ToolButton } from '../ui/controls.jsx';
+import { runs } from '../ui/runs.js';
 import { Messages } from './Messages.jsx';
-import { useLog } from './store.js';
+import { useEvents, useLog } from './store.js';
 
 const LiveData = lazy(() => import('../data/Live.jsx').then((m) => ({ default: m.LiveData })));
+const Steps = lazy(() => import('./Steps.jsx').then((m) => ({ default: m.Steps })));
 const TABS = [
   { id: 'messages', name: () => t('Messages'), Shows: Messages },
   { id: 'data', name: () => t('Data'), Shows: LiveData },
+  { id: 'steps', name: () => t('See it run'), Shows: Steps },
 ];
 
 /** Each tab shows one element, which is as high as the box and moves in it. height: of what shows when it is open; fill: as high as there is room. onGo(fields): to the place in the editor. */
@@ -23,7 +26,8 @@ export function Under({ of, onGo, height = 'clamp(88px, 19vh, 176px)', fill = fa
   const errors = store.log.errors;
   const open = settings.shown;
   const { Shows, id: chosen } = TABS.find((tab) => tab.id === settings.tab) || TABS[0];
-  const clear = chosen === 'messages' && rows.length > 0 && store.log.clear;
+  const events = useEvents(store);
+  const clear = (chosen === 'messages' && rows.length > 0 && store.log.clear) || (chosen === 'steps' && events.length > 0 && store.trace.clear);
   return (
     <Box sx={[{ flex: 'none', borderRadius: '16px', border: 1, borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden', ...(fill && { display: 'flex', flexDirection: 'column', alignSelf: open ? 'stretch' : 'flex-start' }) }, sx].flat()}>
       <Box sx={{ containerType: 'inline-size', flex: 'none', mx: 0.75, boxShadow: (th) => (open ? `inset 0 -1px ${th.palette.divider}` : 'none') }}>
@@ -49,6 +53,7 @@ export function Under({ of, onGo, height = 'clamp(88px, 19vh, 176px)', fill = fa
                   {tab === 'messages' && errors > 0 && (
                     <Box component="span" aria-label={tn(errors, '{n} mistake', '{n} mistakes')} sx={{ minWidth: 20, px: 0.75, borderRadius: '10px', bgcolor: 'error.main', color: 'background.paper', fontSize: '0.75rem', fontWeight: 700, lineHeight: '20px', textAlign: 'center' }}>{errors > 99 ? '99+' : errors}</Box>
                   )}
+                  {tab === 'steps' && settings.steps && !on && <Box component="span" role="img" aria-label={t('On')} sx={{ width: 8, height: 8, ml: -0.25, borderRadius: '50%', bgcolor: (th) => runs(th.palette) }} />}
                 </ButtonBase>
               );
             })}
