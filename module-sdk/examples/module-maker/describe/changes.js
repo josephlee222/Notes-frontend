@@ -1,5 +1,5 @@
 // What is different between two projects, as their files are (files.js): for people to look at before an answer takes the place of what they have.
-import { t } from '../../../kit/texts.js';
+import { commas, t } from '../../../kit/texts.js';
 import { MOST, sameLines } from '../code/text.js';
 import { allParts } from '../model/project.js';
 import { ownWord, textsOf } from '../model/words.js';
@@ -66,9 +66,25 @@ function wordLines(before, after) {
   );
 }
 
-/** What a file is called for people: "Settings · Layout". */
-export function titleOf(project, file) {
-  if (file === HEAD) return [t('Details'), t('Data')].join(' · ');
+/** What was done to the data in module.json, as with the parts of a screen: { new: ['goal', 'habits (group)'], changed, gone }, or nothing when it is the same. In brackets: fields of its things. */
+function dataOf(...files) {
+  const [was, now] = files.map((text) => JSON.parse(text).data || {});
+  const fieldsIn = (data) => Object.entries(data?.fields || {});
+  const only = (these, those) =>
+    Object.entries(these).flatMap(([name, data]) => {
+      if (!Object.hasOwn(those, name)) return [name];
+      const fields = fieldsIn(data).map(([field]) => field).filter((field) => !those[name].fields?.[field]);
+      return fields.length ? [`${name} (${commas(fields)})`] : [];
+    });
+  // (Without the fields that are only in one of them.)
+  const own = (data, other) => JSON.stringify({ ...data, fields: fieldsIn(data).filter(([field]) => other.fields?.[field]) });
+  const all = { new: only(now, was), changed: Object.keys(now).filter((name) => Object.hasOwn(was, name) && own(was[name], now[name]) !== own(now[name], was[name])), gone: only(was, now) };
+  return Object.values(all).some(({ length }) => length) ? all : null;
+}
+
+/** What a file is called for people: "Settings · Layout". isData: it is about the data in module.json. */
+export function titleOf(project, file, isData = false) {
+  if (file === HEAD) return [t('Details'), ...(isData ? [t('Data')] : [])].join(' · ');
   const name = nameOf(file);
   if (name === 'shared') return screenName(project, name);
   return project.screens[name] && !Object.hasOwn(project.files, file) ? [screenName(project, name), isCode(file) ? t('Logic') : t('Layout')].join(' · ') : file;
@@ -78,7 +94,7 @@ export function titleOf(project, file) {
  * [{ file, title, what, parts?, plus, minus, lines, more, byHand? }], in the order of the files; none for what is the same.
  *   title    "Settings · Layout", in the language of the app
  *   what     'new', 'changed' or 'gone'
- *   parts    of a screen: { new: ['Button “Add”', …], changed, gone }
+ *   parts    of a screen or of the data: { new: ['Button “Add”', …], changed, gone }
  *   plus, minus   how many lines came and went
  *   lines    [{ sign: '+' | '-' | ' ' | '…', text }]: what is different with a few lines around it; '…' stands for those left out. more: how many aren't in it, of very many
  *   byHand   it isn't as it was when it was sent (sent: printsOf() of then), so what came in between goes
@@ -89,8 +105,8 @@ export function changesOf(before, after, sent = null) {
   const files = names.map((file) => {
     const project = Object.hasOwn(now, file) ? after : before;
     const [old, own] = [before, after].map(({ screens }) => screens[nameOf(file)]);
-    const isScreen = file.endsWith('.json') && file !== HEAD;
-    return { file, title: titleOf(project, file), what: !Object.hasOwn(was, file) ? 'new' : !Object.hasOwn(now, file) ? 'gone' : 'changed', ...(isScreen && { parts: partsOf(old, own) }), ...shown(linesOf(was[file], now[file])), ...(sent && Object.hasOwn(was, file) && sent[file] !== printOf(was[file]) && { byHand: true }) };
+    const parts = file === HEAD ? dataOf(was[file], now[file]) : file.endsWith('.json') ? partsOf(old, own) : null;
+    return { file, title: titleOf(project, file, !!parts), what: !Object.hasOwn(was, file) ? 'new' : !Object.hasOwn(now, file) ? 'gone' : 'changed', ...(parts && { parts }), ...shown(linesOf(was[file], now[file])), ...(sent && Object.hasOwn(was, file) && sent[file] !== printOf(was[file]) && { byHand: true }) };
   });
   const words = wordLines(before, after);
   return [...files, ...(words.length ? [{ file: WORDS, title: t('Words'), what: 'changed', ...shown(words) }] : [])];

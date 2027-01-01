@@ -9,6 +9,8 @@ export const LAST = `Answer with one code block that holds the files, and ends w
 
 /** Files that a module has besides its screens: what they are called can't be a screen. */
 export const HEAD = 'module.json';
+/** What that says besides the data. */
+export const ABOUT = ['name', 'summary', 'icon', 'color', 'language', 'places', 'network'];
 export const WORDS = 'words.json';
 export const SHARED = 'shared.js';
 export const nameOf = (file) => file.replace(/\.[a-z]+$/i, '');

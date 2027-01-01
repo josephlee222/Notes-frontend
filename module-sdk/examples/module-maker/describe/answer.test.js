@@ -78,3 +78,10 @@ it('leaves out what was not right before, unless that was to be put right', asyn
   expect((await read(answer, { base: project })).wrong).toContain('"send"');
   expect(changeRequest(project, { wish: '', problems: known }).text).toMatch(/Put right what does not work\.[\s\S]*wrong in it now[\s\S]*"send"/);
 });
+it('says a thing once, with all the places where it is so', async () => {
+  const { told } = await read(readFileSync(join(import.meta.dirname, 'answers/cards.sonnet.txt'), 'utf8'));
+  expect(told.filter(({ text }) => text.includes('“back”'))).toEqual([{ level: 'hint', text: '“back” can\'t be a name. It is “backText” now.', where: 'Details · Data' }]);
+  const twice = await read(water.replaceAll('"parts": [', '"parts": [\n    { "type": "compass" },'));
+  expect(twice.told.filter(({ text }) => text.includes('compass'))).toMatchObject([{ where: expect.stringMatching(/Layout, .*Layout$/) }]);
+  expect((await read(water.replace(/"icon": "\w+"/, '"icon": "Nonsense"'))).told[0].where).toBe('Details');
+});
