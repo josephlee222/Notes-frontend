@@ -21,7 +21,7 @@ export const slider = {
     // (The browser moves it as soon as a finger comes down on it, also when that goes on to scroll the page. So until it goes sideways, or is let go, that is only shown.)
     input.addEventListener('pointerdown', (e) => {
       finger = e.pointerType === 'mouse' ? null : { x: e.clientX, was: keep.get() };
-      pulls = false;
+      [pulls, scrolled] = [false, false];
     });
     input.addEventListener('pointermove', (e) => finger && !pulls && Math.abs(e.clientX - finger.x) > 5 && pull(true));
     input.addEventListener('pointercancel', () => {
