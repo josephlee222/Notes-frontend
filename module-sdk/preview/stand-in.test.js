@@ -46,8 +46,8 @@ describe('the preview, when the app changes', () => {
   });
   it('answers all calls to the server that the app makes for a module', () => {
     const start = files.get(join(import.meta.dirname, 'start.js'));
-    const answered = [...start.matchAll(/\bObject\.assign\((Api|Asks), \{(.*)\}\);/g)].flatMap(([, of, all]) => [...all.matchAll(/(?<=^ |, )(module\w+|offeredPackage|ask|takeBack)\b/g)].map(([name]) => `${of}.${name}`)).sort();
-    const asked = [...files].filter(([file]) => short(file).startsWith('src/modules/')).flatMap(([, text]) => text.match(/\b(?:Api|Asks)\.\w+/g) || []);
+    const answered = [...start.matchAll(/\bObject\.assign\((Api|Asks|Gallery), \{(.*)\}\);/g)].flatMap(([, of, all]) => [...all.matchAll(/(?<=^ |, )(module\w+|offeredPackage|ask|takeBack|share|report)\b/g)].map(([name]) => `${of}.${name}`)).sort();
+    const asked = [...files].filter(([file]) => short(file).startsWith('src/modules/')).flatMap(([, text]) => text.match(/\b(?:Api|Asks|Gallery)\.\w+/g) || []);
     // (Only an admin is asked whether to install a package that a module offers, and nobody is one in the preview.)
     const forAdmins = ['Api.installModule', 'Api.setModulePolicy', 'Api.setModule', 'Api.modules'];
     expect([...new Set(asked)].filter((name) => !forAdmins.includes(name)).sort()).toEqual(answered);

@@ -29,6 +29,7 @@ home, layout, blocks, code, words, details
 - **A part of one's own** is a small project: one page, its screen `main` with the part and nothing else, and only the data, screens, pictures, files and words that it uses. So everything that works on a
   project works on it. `model/own.js` takes one out of a project (a copy, cut down), `model/putOwn.js` puts it into another (names become others until none meets one that is there, then the two are laid
   together). What a screen does is taken and joined in pieces, each handler and each function one: `model/pieces.js` for blocks, `model/ownCode.js` for code, which is only fetched where there is some.
+  Code that comes to a screen with blocks is made into blocks (`blocks/read/`), and only where that can't be done the blocks there become code, which is asked first.
   They are kept like the projects (`state/parts.js`: a key for each and one for the list). `layout/SavePart.jsx` is the sheet that saves one, `layout/OwnTiles.jsx` has those in the list of parts, and
   `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the

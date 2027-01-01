@@ -20,6 +20,10 @@ export const SERVER_METHODS = {
   'storage.set': 'storage',
   'storage.delete': 'storage',
   'packages.asked': 'packages',
+  'gallery.list': 'gallery',
+  'gallery.get': 'gallery',
+  'gallery.take': 'gallery',
+  'gallery.remove': 'gallery',
 };
 const INVALID = -32600;
 const NOT_FOUND = -32601;
@@ -134,6 +138,15 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
       need('packages');
       throw rpcError(APP_ERROR, "The preview can't take a package. Installed, the app shows its window here.", { code: 'not_here' });
     },
+    // (Nor is there anybody to share it with.)
+    'gallery.share'() {
+      need('gallery');
+      throw rpcError(APP_ERROR, "The preview can't share anything. Installed, the app asks in a window here.", { code: 'not_here' });
+    },
+    'gallery.report'() {
+      need('gallery');
+      throw rpcError(APP_ERROR, "The preview can't report anything. Installed, the app asks in a window here.", { code: 'not_here' });
+    },
     'permissions.ask'({ names } = {}) {
       if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');
       const other = names.find((name) => !granted.includes(name));
@@ -171,6 +184,7 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
       if (handlers[method]) result = await handlers[method](params);
       else if (SERVER_METHODS[method]) {
         need(SERVER_METHODS[method]);
+        if (method === 'gallery.remove') afterAct();
         result = await fromServer(() => answer(method, params || {}));
       } else throw rpcError(NOT_FOUND, `Unknown method ${String(method).slice(0, 40)}`);
       onCall?.({ method, params, result });

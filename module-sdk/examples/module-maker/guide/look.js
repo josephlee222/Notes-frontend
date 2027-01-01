@@ -12,6 +12,7 @@ import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import FunctionsOutlined from '@mui/icons-material/FunctionsOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import ImageOutlined from '@mui/icons-material/ImageOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import KeyboardOutlined from '@mui/icons-material/KeyboardOutlined';
@@ -35,7 +36,7 @@ import WidgetsOutlined from '@mui/icons-material/WidgetsOutlined';
 /** By name, as the data has them. */
 export const ICONS = {
   ...{ AddPhotoAlternateOutlined, BoltOutlined, BrushOutlined, ChatBubbleOutlineOutlined, CodeOutlined, DashboardOutlined, DataObjectOutlined, DatasetOutlined, EditOutlined, ErrorOutlineOutlined, ExtensionOutlined },
-  ...{ FlagOutlined, FunctionsOutlined, ImageOutlined, Inventory2Outlined, KeyboardOutlined, LabelOutlined, NotificationsNoneOutlined, PictureInPictureAltOutlined, PublicOutlined, SaveOutlined, SpeedOutlined },
+  ...{ FlagOutlined, FunctionsOutlined, GroupsOutlined, ImageOutlined, Inventory2Outlined, KeyboardOutlined, LabelOutlined, NotificationsNoneOutlined, PictureInPictureAltOutlined, PublicOutlined, SaveOutlined, SpeedOutlined },
   ...{ StickyNote2Outlined, TipsAndUpdatesOutlined, TouchAppOutlined, TranslateOutlined, VerifiedUserOutlined, ViewDayOutlined, VisibilityOutlined, WebAssetOutlined, WebhookOutlined, WidgetsOutlined },
 };
 

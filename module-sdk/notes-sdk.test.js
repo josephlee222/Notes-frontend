@@ -174,6 +174,28 @@ it('offers a package under its name, and waits for as long as the person looks a
   expect(pack.focus).toHaveBeenCalled();
 });
 
+it('asks for what is shared, and lets the app ask before something is', async () => {
+  vi.stubGlobal('document', { body: {}, activeElement: null });
+  const { gallery } = sdk;
+  const all = [gallery.list(), gallery.get('a'), gallery.take('a'), gallery.remove('b'), gallery.share({ kind: 'deck', title: 'Words', content: { cards: [] } }), gallery.report({ id: 'a', title: 'Spam', more: 1 })];
+  expect(sent.map(({ method, params }) => [method, params])).toEqual([
+    ['gallery.list', {}],
+    ['gallery.get', { id: 'a' }],
+    ['gallery.take', { id: 'a' }],
+    ['gallery.remove', { id: 'b' }],
+    ['gallery.share', { kind: 'deck', title: 'Words', content: { cards: [] } }],
+    ['gallery.report', { id: 'a', title: 'Spam' }],
+  ]);
+  vi.advanceTimersByTime(20 * 60_000); // (the last two wait for the person, and the others don't)
+  for (const one of all.slice(0, 4)) await expect(one).rejects.toMatchObject({ code: 'timeout' });
+  tell({ id: sent[4].id, result: null });
+  tell({ id: sent[5].id, result: true });
+  expect(await Promise.all(all.slice(4))).toEqual([null, true]);
+  const item = gallery.get('a');
+  tell({ id: sent[6].id, result: { item: { id: 'a', content: 1 } } });
+  expect(await item).toEqual({ id: 'a', content: 1 });
+});
+
 it('says who it is as the page goes, while browsers no longer do', async () => {
   vi.stubGlobal('document', { documentElement: { style: {}, dataset: {} }, addEventListener: () => {} });
   const ready = sdk.connect();

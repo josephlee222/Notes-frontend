@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { b, savedAs, under, words } from '../blocks/testing.js';
 import { FORMAT, findPart, setLogic } from '../model/project.js';
+import { codeOf } from '../model/logic.js';
 import { takePart } from '../model/own.js';
 import { makeEditor } from '../state/history.js';
 import { TEMPLATES } from '../templates/index.js';
@@ -20,6 +21,7 @@ vi.mock('./DataThere.jsx', () => ({ DataThere: 'DataThere' }));
 const { putIn } = await import('./putting.js');
 
 const [count, tasks] = await Promise.all(['counter', 'reading'].map((id) => TEMPLATES.find((one) => one.id === id).load()));
+const here = setLogic(tasks, 'main', { use: 'blocks', blocks: savedAs(under(b('when_opens'), b('say', { TEXT: words('Hello') }))) });
 const undo = () => {};
 /** Puts a part in as the planner does, and says what came of it. */
 async function put(project, own, { selected = null, from = 'other', meanwhile } = {}) {
@@ -74,9 +76,15 @@ describe('putting in a part of one’s own', () => {
     expect(editor.project.name).toBe('Other');
     expect(findPart(editor.project, 'today2')).toBeTruthy();
   });
+  it('makes blocks of code that comes to blocks', async () => {
+    const { own } = takePart(count, 'today');
+    const { code } = codeOf(own, 'main');
+    const { isIn, editor } = await put(here, setLogic(own, 'main', { use: 'code', blocks: null, text: code }));
+    expect([isIn, asked, editor.project.logic.main.use]).toEqual([true, [], 'blocks']);
+    expect(codeOf(editor.project, 'main').code).toContain("when.pressed('less'");
+  });
   it('asks before blocks become code', async () => {
     const own = setLogic(takePart(count, 'today').own, 'main', { use: 'code', text: "import { on } from './kit.js';\n\non('add', () => {});\n" });
-    const here = setLogic(tasks, 'main', { use: 'blocks', blocks: savedAs(under(b('when_opened'), b('say', { TEXT: words('Hello') }))) });
     const refused = await put(here, own);
     expect([refused.isIn, refused.editor.project]).toEqual([false, here]);
     expect(asked[0].title).toMatch(/^This turns the blocks of “.+” into code$/);
