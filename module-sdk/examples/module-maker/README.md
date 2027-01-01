@@ -64,7 +64,7 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
   entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
   in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
 - **A large part**, which only few modules have and which would make all others larger:
-  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 36 KB zipped, and is 35.5 KB now.
+  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 39 KB zipped, and is 37.6 KB now.
   2. Draw it in a file of its own, `made/parts/<type>.js`: `export const timer = { make(p) { … return { el, update, value, focus, does, remove } } }`, of which only `el` and `update` have to be there.
      What `p` has is in `made/screen.js`, and `does: { start() { … } }` is what `part('rest').start()` runs (a part that holds others can answer for them: `does: { open(name) { … } }`).
   3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`, and the words that it has itself into `made/parts/moreWords.js`.

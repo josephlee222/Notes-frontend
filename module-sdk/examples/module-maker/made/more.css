@@ -64,11 +64,11 @@
   .week .out .marks {
     opacity: 0.6;
   }
-  .filled .week .has > span {
+  .look-filled .week .has > span {
     background: var(--notes-primary-container);
     color: var(--notes-on-primary-container);
   }
-  .filled .week .out.has > span {
+  .look-filled .week .out.has > span {
     background: color-mix(in srgb, var(--notes-primary-container) 50%, transparent);
     color: inherit;
   }
@@ -86,7 +86,7 @@
     font-weight: 600;
   }
   .week [aria-selected='true'] > span,
-  .filled .week .has[aria-selected='true'] > span {
+  .look-filled .week .has[aria-selected='true'] > span {
     background-color: var(--notes-accent);
     color: var(--notes-on-accent);
     font-weight: 600;
@@ -106,7 +106,7 @@
     display: flex;
     gap: 2px;
   }
-  .filled .marks {
+  .look-filled .marks {
     display: none;
   }
   .marks i {
@@ -117,6 +117,105 @@
   }
   .week [aria-selected='true'] .marks i {
     background: var(--notes-on-accent);
+  }
+
+  /* ---- A timer ---- */
+  .timer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .row > .timer {
+    flex: 1 1 10rem;
+  }
+  .timer.look-ring {
+    flex-direction: column;
+  }
+  .timer .face {
+    min-width: 0;
+  }
+  .timer b {
+    display: block;
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+  .timer small {
+    display: block;
+    color: var(--notes-text-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .timer svg {
+    display: none;
+  }
+  .timer .keys {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .timer .keys svg {
+    display: block;
+  }
+  .timer .button.round {
+    width: 3rem;
+    height: 3rem;
+  }
+  .timer .button.round:not(.primary) {
+    background-color: var(--fill);
+  }
+  .timer.look-ring .primary {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .look-plain .face {
+    flex: 1;
+  }
+  .look-ring .face {
+    position: relative;
+    container-type: inline-size;
+    width: min(100%, 200px);
+  }
+  .look-ring .face svg {
+    display: block;
+    transform: rotate(-90deg);
+  }
+  .look-ring .face > div {
+    position: absolute;
+    inset: 14%;
+    display: grid;
+    place-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .look-ring b {
+    font-size: min(2.5rem, calc(120cqw / var(--letters)));
+  }
+  .look-ring small {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .face circle {
+    fill: none;
+    stroke: var(--notes-divider);
+    stroke-width: 7;
+  }
+  .face .done {
+    stroke: var(--notes-accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--notes-medium) var(--notes-ease);
+  }
+  /* (From one second to the next: a second is 3.33 times as long, and nothing with less motion.) */
+  [data-runs] .done {
+    transition: stroke-dashoffset calc(var(--notes-medium) * 3.33) linear;
+  }
+  .up .done {
+    opacity: 0.35;
+  }
+  .up[data-runs] .done {
+    opacity: 1;
   }
 
   /* ---- Stars ---- */
@@ -170,13 +269,185 @@
     outline-offset: -2px;
   }
 
+  /* ---- Board ---- */
+  /* (Each column is its pile and half of the gap on both sides, as tall as the board: so there is no place in it that belongs to none. What is wider than the room scrolls out to the edges of the page.) */
+  .board {
+    --side: 0px;
+    width: 100%;
+  }
+  .screen > .board {
+    --side: 16px;
+  }
+  body[data-slot='codeblock'] .screen > .board {
+    --side: 12px;
+  }
+  .lanes {
+    position: relative;
+    display: flex;
+    margin-inline: calc(-1 * max(var(--side), 6px));
+    padding-inline: calc(max(var(--side), 6px) - 6px);
+    scroll-padding-inline: calc(max(var(--side), 6px) - 6px);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  /* (On a phone the next one peeks out. Where there is more room they share it.) */
+  .lane {
+    flex: 1 0 clamp(200px, (480px - 100%) * 999, 80%);
+    min-width: 0;
+    padding-inline: 6px;
+    scroll-snap-align: start;
+  }
+  .look-under > .lanes {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .look-under > .lanes > .lane {
+    flex: none;
+  }
+  .pile {
+    min-height: 7.75rem;
+    padding: 8px;
+    border-radius: var(--notes-radius);
+    background: var(--fill);
+    transition: background-color var(--notes-short) linear;
+  }
+  .lane.drop > .pile {
+    background: color-mix(in srgb, var(--notes-accent) 18%, transparent);
+  }
+  .lane-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 2px 6px 8px;
+  }
+  .lane-head h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .lane-head h3:empty + small {
+    margin-inline-start: auto;
+  }
+  .lane-head small {
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .lane-cards {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: var(--less, 0);
+    padding-bottom: var(--room, 0);
+  }
+  /* (Where it will land.) */
+  .lane.drop > .pile > .lane-cards::after {
+    content: '';
+    position: absolute;
+    inset: var(--at, 0) 0 auto;
+    box-sizing: border-box;
+    height: var(--size, 0);
+    border: 2px dashed var(--notes-accent);
+    border-radius: 12px;
+    transition: top var(--notes-short) var(--notes-ease);
+  }
+  .lane.drop > .pile > .nothing {
+    display: none;
+  }
+  .ticket {
+    display: flex;
+    align-items: flex-start;
+    border-radius: 12px;
+    background: var(--notes-paper);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .ticket:focus-visible,
+  .ticket > :focus-visible {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
+  .ticket > .column {
+    flex: 1;
+    min-height: 2.75rem;
+    justify-content: center;
+    padding: 12px;
+    border-radius: inherit;
+  }
+  .ticket > .button:not([hidden]) {
+    margin-inline-start: -14px;
+  }
+  @media (hover: hover) {
+    .ticket > .pressable:hover {
+      background-image: linear-gradient(var(--notes-hover), var(--notes-hover));
+    }
+    .lanes:not(.dragging) > .lane .ticket:not([data-copy]) {
+      cursor: grab;
+    }
+  }
+  .ticket > .pressable:active {
+    background-image: linear-gradient(var(--notes-divider), var(--notes-divider));
+  }
+  .ticket.ghost {
+    cursor: grabbing;
+    rotate: 2deg;
+    animation: lift var(--notes-short) var(--notes-ease);
+  }
+  @keyframes lift {
+    from {
+      rotate: 0deg;
+    }
+  }
+  .lane-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 14px;
+  }
+  .lane-dots[hidden] {
+    display: none;
+  }
+  .lane-dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--notes-divider);
+    transition: width var(--notes-short) var(--notes-ease), background-color var(--notes-short) linear;
+  }
+  .lane-dots .on {
+    width: 22px;
+    background: var(--notes-accent);
+  }
+  /* (With a mouse there is a bar to pull.) */
+  @media (hover: hover) {
+    .lane-dots {
+      display: none;
+    }
+  }
+  @media (hover: none) {
+    .lanes {
+      scrollbar-width: none;
+    }
+    .lanes::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
   @media (forced-colors: active) {
     .week [aria-current] > span,
-    .filled .week .has > span {
+    .look-filled .week .has > span {
       border: 2px solid;
     }
     .week [aria-selected='true'] > span,
-    .filled .week .has[aria-selected='true'] > span {
+    .look-filled .week .has[aria-selected='true'] > span {
       forced-color-adjust: none;
       background: Highlight;
       color: HighlightText;
@@ -185,11 +456,26 @@
       forced-color-adjust: none;
       background: CanvasText;
     }
+    .face circle {
+      stroke: GrayText;
+    }
+    .face .done {
+      stroke: Highlight;
+    }
     .stars .icon {
       stroke: CanvasText;
     }
     .stars .on .icon {
       fill: Highlight;
+    }
+    .pile,
+    .ticket {
+      outline: 1px solid;
+      outline-offset: -1px;
+    }
+    .lane-dots .on {
+      forced-color-adjust: none;
+      background: Highlight;
     }
   }
 }

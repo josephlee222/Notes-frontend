@@ -9,8 +9,8 @@
 //   list     a sum that gives a list     field: the name of a field of the things in that list (`in`: the property that names the list)
 //   choice   one of `options`    icon    { name, d }    yesno    number    screen: the name of a screen
 //   options  a list of texts, translated    picture: pictures/cat.webp or an address, sums in {…}    label: a label of the person's notes
-// And what else a property may say: start, help, more (it stands under "More"), when(props): only asked for then, min and max of a number, of (on a field too: the kinds of
-// fields that fit), optional: true or a function of the properties, for data, a list or a field that may be left empty.
+// And what else a property may say: start, help, more (it stands under "More"), when(props): only asked for then, min and max of a number, of (on a field and a list
+// too: the kinds that fit), optional: true or a function of the properties, for data, a list or a field that may be left empty.
 //
 // What a part may say besides its props:
 //   pressed, edited, done, moved   what can happen to it, see EVENTS: true, or how the planner says it here
@@ -29,6 +29,7 @@ const UNIT = { key: 'unit', kind: 'text', name: 'Unit', help: 'Stands after the 
 const STEP = { key: 'step', kind: 'number', name: 'Each step', start: 1, more: true };
 const isPie = ({ look }) => look === 'pie';
 const notPie = (props) => !isPie(props);
+const isDown = ({ way }) => way !== 'up';
 
 /** What can happen to a part, when.pressed('add', …), and how the planner says it. In this order: what a field is there for comes first. */
 export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card was moved' };
@@ -110,6 +111,18 @@ export const CATALOGUE = [
       { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the picked day in', optional: true },
       { key: 'look', kind: 'choice', name: 'Marks', options: [word('dots', 'Dots'), word('filled', 'Filled')], start: 'dots' },
       { key: 'days', kind: 'choice', name: 'Can be picked', options: [word('all', 'All days'), word('past', 'Until today'), word('future', 'From today')], start: 'all', more: true },
+    ],
+  },
+  {
+    type: 'timer', group: 'show', name: 'Timer', icon: 'TimerOutlined', about: 'Counts down or up, also while the screen is off.', done: true, valued: 'number', does: ['start', 'pause', 'reset'], wide: true, large: true,
+    props: [
+      LABEL,
+      { key: 'way', kind: 'choice', name: 'Counts', options: [word('down', 'Down'), word('up', 'Up')], start: 'down' },
+      { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'A number or a sum, such as rest / 60.', when: isDown },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('ring', 'Ring'), word('plain', 'Only the time')], start: 'ring' },
+      { key: 'sound', kind: 'yesno', name: 'Sound when the time is up', start: true, when: isDown },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Then it goes on when the module is closed and opened again.' },
+      { key: 'buttons', kind: 'yesno', name: 'Show its buttons', start: true, more: true },
     ],
   },
   { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', wide: true, props: [] },
@@ -244,6 +257,20 @@ export const CATALOGUE = [
       { key: 'sortBy', kind: 'field', in: 'items', name: 'In order of', more: true },
       { key: 'down', kind: 'yesno', name: 'The other way round', help: 'The last or the highest first.', more: true },
       { key: 'most', kind: 'number', name: 'At most', min: 0, max: 1000, more: true },
+    ],
+  },
+  {
+    type: 'board', group: 'arrange', name: 'Board', icon: 'ViewKanbanOutlined', about: 'Cards in columns, to be dragged from one to the other.', holds: true, pressed: 'When a card is pressed', moved: true, repeats: true, wide: true, large: true,
+    props: [
+      { key: 'items', kind: 'list', of: ['records'], name: 'The cards', help: 'A list of things. Each is a card.' },
+      { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'A card that is dragged gets the name of its new column there.' },
+      { key: 'columns', kind: 'options', name: 'Columns', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
+      OPENS,
+      { key: 'look', kind: 'choice', name: 'Columns stand', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
+      { key: 'empty', kind: 'text', name: 'In an empty column', start: 'Nothing here' },
+      { key: 'from', kind: 'list', name: 'Columns from data', help: "A list of the module's own instead of the texts above.", more: true },
+      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
+      { key: 'menu', kind: 'yesno', name: 'Button to move a card', start: true, help: "For people who can't drag.", more: true },
     ],
   },
   {

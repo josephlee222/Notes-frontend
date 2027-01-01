@@ -82,6 +82,18 @@ describe('the parts', () => {
     expect(ids({ ...p, pictures: { 'cat.webp': 'data:image/webp;base64,AA' } })).toEqual([]);
     expect(fixes(setProps(p, 'picture', { from: 'https://Example.com/cat.png' }), 'site picture').network).toEqual(['https://example.com']);
   });
+  it('that are boards: where a card keeps its column, and columns that are called the same', () => {
+    const p = putPart(good(), newPart(good(), 'board', {}), { screen: 'main' });
+    expect(ids(p)).toEqual(['list board']);
+    expect(ids(fixes(p, 'list board'))).toEqual(['column board']);
+    const books = setProps(p, 'board', { items: 'books' });
+    const made = fixes(books, 'column board');
+    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Make a field for it', 'state', { kind: 'text' }, []]);
+    expect(one(setProps(made, 'board', { field: undefined }), 'column board').fix.label).toBe('Take state');
+    const twice = setProps(made, 'board', { columns: ['New', 'Old', 'New'] });
+    expect([ids(twice), one(twice, 'columns board').text, ids(setProps(twice, 'board', { from: 'books' }))]).toEqual([['columns board'], 'Two columns are called “New”', []]);
+    expect(ids(setProps(made, 'board', { items: 'goal' }))).toEqual(['kind board']);
+  });
   it('that show a list nobody made', () => {
     const p = putPart(good(), newPart(good(), 'chart', {}), { screen: 'main' });
     expect(fixes(p, 'list chart').data.chart).toMatchObject({ kind: 'list' });

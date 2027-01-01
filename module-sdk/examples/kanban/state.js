@@ -1,9 +1,8 @@
 // The board on screen: what is known about it, loading it, and saving changes one after the other. The views
 // (toolbar.js, columns.js, cards.js) draw from `state`; actions.js changes it.
-import { atMost, hideSnack, kept, snack, t } from 'notes-kit';
+import { atMost, dragging, hideSnack, kept, snack, t } from 'notes-kit';
 import { notes } from 'notes-sdk';
 import { arrange, matches } from './board.js';
-import { dragging } from './drag.js';
 import { MAX_CARDS, problem, readBoards, readCards, readOrder, saveOrder } from './store.js';
 
 export const state = {
