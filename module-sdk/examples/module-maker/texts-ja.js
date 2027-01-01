@@ -1523,6 +1523,8 @@ export default {
   'It can do more, and what was there stays': 'できることが増え、これまでのものはそのままです',
   'Big change': '大きな変更',
   'People have to get used to it': '使う人が慣れる必要があります',
+  'Started from “{name}” by {by}': '{by}さんの「{name}」をもとに作成',
+  'Started from “{name}”': '「{name}」をもとに作成',
 
   // The preview
   '{n} mistakes': '間違い{n}件',

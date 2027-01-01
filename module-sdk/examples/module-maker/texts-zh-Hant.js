@@ -1527,6 +1527,8 @@ export default {
   'It can do more, and what was there stays': '增加了功能，原有的部分不變',
   'Big change': '重大變更',
   'People have to get used to it': '使用者需要重新適應',
+  'Started from “{name}” by {by}': '以 {by} 的「{name}」為基礎製作',
+  'Started from “{name}”': '以「{name}」為基礎製作',
 
   // The preview
   '{n} mistakes': '{n} 個錯誤',

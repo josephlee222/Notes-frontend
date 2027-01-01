@@ -89,7 +89,7 @@ const HEAD = /\0\0([^\0]*)\0\0/g;
 const EMPTY_HEAD = '\0\0\0\0';
 export function marked(line, id) {
   if (!id) return line;
-  const own = String(id).replaceAll('\0', '');
+  const own = String(id).replace(/[\0\r\n\u2028\u2029]/g, ''); // (Lines are cut and put together while it is in there.)
   const headed = line.replace(EMPTY_HEAD, () => `\0\0${own}\0\0`);
   return headed.replace(HEAD, '').includes('\0') ? headed : headed.replace(/^[^\n]*/, (first) => `${first}\0${own}\0`);
 }
