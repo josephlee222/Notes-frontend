@@ -12,6 +12,7 @@ import { duplicate } from './actions.js';
 
 /** What it is called in the language of the person, when it has a name in that. */
 export const nameOf = (project) => project.names?.[language()] || project.name;
+export const summaryOf = (project) => project.summaries?.[language()] || project.summary;
 
 const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
@@ -52,7 +53,7 @@ export function ModuleCard({ project, onDelete }) {
           <Tile color={project.color} icon={project.icon} />
           <Box sx={{ minWidth: 0 }}>
             <Typography component="div" variant="subtitle1" title={name} sx={{ fontWeight: 600, lineHeight: 1.35, ...oneLine }}>{name}</Typography>
-            <Typography id={`${id}-about`} component="div" variant="body2" color="textSecondary" sx={oneLine}>{project.summary || t('No description yet')}</Typography>
+            <Typography id={`${id}-about`} component="div" variant="body2" color="textSecondary" sx={oneLine}>{summaryOf(project) || t('No description yet')}</Typography>
           </Box>
         </Box>
         <Box id={`${id}-more`} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, rowGap: 1 }}>

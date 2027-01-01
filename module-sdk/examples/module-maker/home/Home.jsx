@@ -10,14 +10,14 @@ import { useProjects } from '../state/store.js';
 import { goToOpened, remove } from './actions.js';
 import { aheadWhenIdle } from './ahead.js';
 import { useFileDrop } from './drop.js';
-import { ModuleCard, nameOf } from './ModuleCard.jsx';
+import { ModuleCard, nameOf, summaryOf } from './ModuleCard.jsx';
 import { OpenDialog } from './OpenDialog.jsx';
 import { Room } from './Room.jsx';
 import { Start } from './Start.jsx';
 
 const SEARCH_FROM = 7; // with fewer, one sees them all
 const fits = (project, words) => {
-  const all = `${nameOf(project)} ${project.name} ${project.summary}`.toLowerCase();
+  const all = `${nameOf(project)} ${project.name} ${summaryOf(project)} ${project.summary}`.toLowerCase();
   return words.every((word) => all.includes(word));
 };
 
