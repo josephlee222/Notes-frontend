@@ -52,8 +52,8 @@ export function usePlayer({ project, store, state: settings, place, language, to
   const blockName = run?.slot.language;
   const may = !!run?.granted.includes('notes.write');
   // (It is there before the module runs: what is in a menu waits for a press.)
-  const getting = settings.mine === 'getting' && besideNote(place) && !paused;
-  useEffect(() => void (getting && store.ready(true).catch(() => {})), [getting, store]);
+  const missing = !note && settings.notes === 'mine' && !['failed', 'ended'].includes(settings.mine) && besideNote(place) && !paused;
+  useEffect(() => void (missing && store.ready(true).catch(() => {})), [missing, store]);
   const noteKey = JSON.stringify(contextOf(note));
   const context = useMemo(() => (place === 'block' ? { code, language: blockName, editable: may && !reading } : JSON.parse(noteKey)), [place, code, blockName, may, reading, noteKey]);
   // (As it is on the page: what the module asks is answered with this.)
@@ -186,5 +186,5 @@ export function usePlayer({ project, store, state: settings, place, language, to
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: trouble.ownNotes ? t("Your notes can't be read now.") : t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('It may not read your notes any more.') : t("Your notes can't be read now."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

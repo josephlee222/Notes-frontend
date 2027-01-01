@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { b, project as water, savedAs, txt, under } from '../blocks/testing.js';
 import { copyOf } from '../home/rename.js';
-import { canReadNotes, fromList, hasOwnCode, startedFrom, withFrom } from './from.js';
+import { canReadNotes, foreign, fromList, hasOwnCode, madeByMe, startedFrom, withFrom } from './from.js';
 import { sourceFile } from './generate.js';
 import * as code from './ownCode.js';
 import { putOwn, takePart } from './own.js';
@@ -58,6 +58,18 @@ describe('code of its own', () => {
     expect(canReadNotes(withFrom(written(), [coded(gallery), coded(file)]))).toBe('no');
     expect(canReadNotes(withFrom(written(), { ...coded(gallery), what: 'part' }))).toBe('no');
     expect(canReadNotes(withFrom(newProject(), [coded(gallery), coded(file)]))).toBe('yes'); // (nothing of that is left)
+  });
+  it('says whose it is, and takes what is out of files for one of theirs once they say so', () => {
+    const both = withFrom(written(), [coded(gallery), coded(file), { ...file, name: 'Stars' }]);
+    expect(foreign(both, 'gallery').name).toBe('Reading list');
+    expect(foreign(both, 'file').name).toBe('Dice'); // (the other one came without code)
+    expect(foreign(newProject(), 'file')).toBe(undefined);
+    expect(madeByMe(both).from).toEqual([coded(gallery), { ...file, name: 'Stars' }]);
+    expect(canReadNotes(madeByMe(both))).toBe('no');
+    const mine = madeByMe(withFrom(written(), coded(file)));
+    expect(mine).not.toHaveProperty('from');
+    expect(canReadNotes(mine)).toBe('yes');
+    expect(madeByMe(newProject())).toEqual(newProject());
   });
   it('is not forgotten when a part of it goes into another project', () => {
     const from = [gallery, coded({ ...gallery, name: 'Dice' })];

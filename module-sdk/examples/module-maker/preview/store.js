@@ -101,8 +101,10 @@ function make() {
       const mine = realNotes({ sdk, made });
       mine.onWrite(({ left }) => {
         if (real !== mine) return;
-        if (left) it.log.add({ level: 'note', text: t('Only the first 200 notes have the new label here.') });
-        if (!told) it.log.add({ level: 'note', text: t('Only here, not in your notes.') });
+        // (Under the line with what the module did, which comes when it has its answer.)
+        const say = (text) => setTimeout(() => it.log.add({ level: 'note', text }));
+        if (left) say(t('Only the first 200 notes have the new label here.'));
+        if (!told) say(t('Only here, not in your notes.'));
         told = true;
         it.set({ wrote: it.state.wrote + 1 });
       });
@@ -123,9 +125,10 @@ function make() {
       if (!real) return;
       const mine = real;
       try {
+        const was = mine.beside;
         const { empty } = await mine.begin(one);
         const now = empty ? 'empty' : 'here';
-        if (real === mine && it.state.mine !== now) it.set({ mine: now });
+        if (real === mine && (it.state.mine !== now || mine.beside !== was)) it.set({ mine: now });
       } catch (error) {
         if (real !== mine) return;
         if (it.state.mine !== 'ended') it.set({ mine: 'failed' });
