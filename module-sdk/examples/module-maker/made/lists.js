@@ -30,17 +30,23 @@ function keyed(list) {
     return [`${times.get(key)} ${key}`, item];
   });
 }
-/** What both did to a list: what each added and took away, and each thing as whoever changed it left it. */
+/** What both did to a list: what each added and took away, each thing as whoever changed it left it, and the order of whoever moved some of them (of both: mine). */
 export function mergeLists(mine, theirs, before) {
   const says = (list) => JSON.stringify(list);
   if (says(mine) === says(before)) return theirs;
   if (says(theirs) === says(before) || says(mine) === says(theirs)) return mine;
-  const [was, other] = [new Map(keyed(before)), new Map(keyed(theirs))];
-  const result = new Map();
-  for (const [key, item] of keyed(mine)) {
-    if (was.has(key) && !other.has(key)) continue; // (it was taken away there)
-    result.set(key, isPlain(item) && other.has(key) ? mergeFields(item, other.get(key), was.get(key)) : item);
-  }
-  for (const [key, item] of other) if (!result.has(key) && !was.has(key)) result.set(key, item);
-  return [...result.values()];
+  const [was, own, other] = [before, mine, theirs].map((list) => new Map(keyed(list)));
+  const inBoth = (one, two) => says([...one.keys()].filter((key) => two.has(key)));
+  const wasMoved = (side) => inBoth(side, was) !== inBoth(was, side);
+  const [first, second] = wasMoved(other) && !wasMoved(own) ? [other, own] : [own, other];
+  const stays = (key) => !was.has(key) || (own.has(key) && other.has(key));
+  const order = [...first.keys()].filter(stays);
+  // (What is new on the other side goes behind what it stands behind there. What was put at the end stays at the end.)
+  const there = [...second.keys()].filter(stays);
+  const end = there.findLastIndex((key) => first.has(key));
+  there.forEach((key, i) => first.has(key) || order.splice(i > end ? order.length : order.indexOf(there[i - 1]) + 1, 0, key));
+  return order.map((key) => {
+    const [a, b] = [own.get(key), other.get(key)];
+    return isPlain(a) && isPlain(b) ? mergeFields(a, b, was.get(key)) : own.has(key) ? a : b;
+  });
 }

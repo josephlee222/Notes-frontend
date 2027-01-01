@@ -433,6 +433,7 @@ start({
 | `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu has no room |
 | `field({ label, value, check, onInput })`, `select`, `choices`, `button(label, { icon, class, onclick })`, `grow(textarea)` | Fields and buttons: put the `el` of a field in the page, `read()` gives what is in it. A text area as tall as its text |
 | `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved. In a code block `snack()` lies over your last line: take `ui.toast()` there, and a button of your own for Undo |
+| `sortable({ root, item, list, zone, onDrop })`, `dragging()` | Dragging things within a list, from one to another (cards between columns) or along a row, with a mouse or a finger. The others make room, and what scrolls goes on by itself near its edges. `onDrop(node, { list, at })` says where it was let go; keys and a menu for who can't drag are yours to add, as `examples/kanban` does |
 | `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back. A change is a function from the text as it is to the text as it should be, or to null when what it is about is gone; `block.js` in `examples/parts` has all of it. `history.can('undo')`: whether there is something to take back |
 | `retrying(job)`, `atMost(fn, ms)`, `pageLife({ leave, back })`, `eachAtOnce(items, fn)` | Trying again, not asking too often, and what to do when the page goes and comes back |
 
@@ -897,10 +898,10 @@ Where to look, for a module of your own:
 | `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill` |
 | `menus.js` | Menus and dialogs of the kit: one menu inside another, a row of colours of its own, and looking a card up again once the answer is there |
 | `block.js` | A code block that several people change at once, with `changesTo` and `historyOf`; what was typed is never dropped |
-| `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
+| `motion.js` | Cards that slide to their places once they were dragged (`sortable` of the kit) or moved with the arrow keys |
 | `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
 | `texts.js`, `texts-*.js` | Texts in the app's language, each fetched only where it is spoken, with English as the key |
-| `colours.css`, `drag.css` | The colours of columns and notes, and what is dragged, for the pages that need them; the rest of the look is the kit's |
+| `colours.css`, `drag.css` | The colours of columns and notes, and how what is dragged looks, for the pages that need them; the rest of the look is the kit's |
 
 What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
 `view` (the open board, folded columns).

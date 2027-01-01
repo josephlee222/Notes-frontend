@@ -1,37 +1,47 @@
-// Dragging a card between lists, or a column along the board. With a mouse, press and move; on touch screens, press and
-// hold first, so scrolling still works. The dragged thing follows the pointer as a copy while the others make room, and
-// nothing changes until it is let go.
+// Dragging things between lists, or along a row: cards between columns, a column along its board. With a mouse, press and move; on touch screens,
+// press and hold first, so scrolling still works. The dragged thing follows the pointer as a copy while the others make room, and nothing changes until
+// it is let go.
 let drag = null;
+let taken = null; // the last press: what is in something that can be dragged too has it first
+/** Whether something is being dragged now. What is drawn anew meanwhile would take it out of the person's hand: wait until onDrop. */
 export const dragging = () => !!drag;
 
 const HOLD = 350;
 const EDGE = 48; // near an edge of what scrolls, scroll
 const speed = (pos, start, end) => (pos < start + EDGE ? -Math.min(10, Math.ceil((start + EDGE - pos) / 6)) : pos > end - EDGE ? Math.min(10, Math.ceil((pos - end + EDGE) / 6)) : 0);
 
+// (A little beside what it is dragged in still counts as in it: to scroll there, one goes right to the edge.)
+const hold = (pos, start, end) => (pos < start - EDGE || pos > end + EDGE ? pos : Math.max(start + 1, Math.min(pos, end - 1)));
+
 /**
- * Listen for presses on `item`s inside `root`.
+ * sortable({ root, item: 'li', list: 'ul', zone: 'section', onDrop(node, { list, at }) { … } }) listens for presses on `item`s inside `root`.
  *   item       CSS selector of what can be dragged; ignore: selector of parts that don't start a drag
- *   list       selector of the lists items live in (inside `zone`s: hovering anywhere in one counts for its list)
+ *   list       selector of the lists items live in. zone: of what is around each, when more than the list itself counts for it: hovering anywhere in it
+ *              is hovering over its list
  *   axis       'y': items stack in several lists; 'x': one row of items
  *   gap        between items, in px
- *   scroller   element to scroll sideways near its edges (may be null)
+ *   scroller   element to scroll sideways near its edges (may be null). Near the top and the bottom a list that scrolls does so, or else the page
  *   canDrag(node), onTap(node, event), onHold(node, point): held without moving
  *   onDrop(node, { list, at, rect, was }): list is null when let go outside; rect: where the copy was; was: where the
  *              others were drawn, by node, and how tall the lists looked. Always called once a drag started; what it
  *              draws replaces the room that was made
  *
- * While something is dragged, a list it would join gets --room (in px, for its bottom padding) and the one it leaves
- * --less (for a negative margin), so what comes after the list moves along.
+ * While something is dragged, root has the class `dragging`, its own place `placeholder`, the copy `ghost` and the zone it is over `drop`. A list it would
+ * join gets --room (in px, for its bottom padding) and the one it leaves --less (for a negative margin), so what comes after the list moves along. The one it
+ * is over also gets --at and --size: where the room is that was made, counted from the first thing in it, and how tall that is.
  */
-export function sortable({ root, item, ignore = 'button, input, textarea, a, label', list, zone, axis = 'y', gap = 8, scroller = null, canDrag = () => true, onTap, onHold, onDrop }) {
+export function sortable({ root, item, ignore = 'button, input, textarea, a, label', list, zone = list, axis = 'y', gap = 8, scroller = null, canDrag = () => true, onTap, onHold, onDrop }) {
   let over = false; // a drag or a long press just ended
   root.addEventListener('pointerdown', (ev) => {
     over = false;
     if (ev.button !== 0 || drag || !ev.isPrimary) return;
     const node = ev.target.closest(item);
-    if (!node || !root.contains(node) || ev.target.closest(ignore)) return;
+    if (!node || !root.contains(node) || ev.target.closest(ignore) || taken === ev) return;
+    taken = ev;
     press(ev, node);
   });
+  // (A picture in it would be dragged by the browser, as a file.)
+  root.addEventListener('dragstart', (e) => e.target.closest?.(item) && !e.target.closest(ignore) && e.preventDefault());
   // While something is dragged on a touch screen the page mustn't scroll. (Always there: Safari decides whether a touch
   // scrolls before a listener added on the way could stop it.)
   root.addEventListener('touchmove', (e) => drag && e.cancelable && e.preventDefault(), { passive: false });
@@ -49,12 +59,15 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       const copy = node.cloneNode(true);
       copy.removeAttribute('id');
       copy.classList.add('ghost');
-      Object.assign(copy.style, { width: `${rect.width}px`, height: `${rect.height}px`, left: `${rect.left}px`, top: `${rect.top}px` });
+      Object.assign(copy.style, { position: 'fixed', zIndex: 10, margin: 0, pointerEvents: 'none', width: `${rect.width}px`, height: `${rect.height}px`, left: `${rect.left}px`, top: `${rect.top}px` });
       document.body.append(copy);
       node.classList.add('placeholder');
       root.classList.add('dragging');
       // (Entrance animations would win over the transforms that make room.)
-      root.querySelectorAll(item).forEach((n) => n.getAnimations?.().forEach((a) => a.finish?.()));
+      root.querySelectorAll(item).forEach((n) => {
+        n.getAnimations?.().forEach((a) => a.finish?.());
+        n.style.transition = 'transform var(--notes-short) var(--notes-ease)';
+      });
       try {
         node.setPointerCapture(ev.pointerId);
       } catch {
@@ -123,12 +136,12 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
           ...lists.map((l) => [l, { height: l.offsetHeight + parseFloat(getComputedStyle(l).marginBottom) }]),
         ]),
       };
-      lists.forEach((l) => (l.style.removeProperty('--room'), l.style.removeProperty('--less')));
+      lists.forEach((l) => ['--room', '--less', '--at', '--size'].forEach((name) => l.style.removeProperty(name)));
       drag.copy.remove();
       node.classList.remove('placeholder');
       root.classList.remove('dragging');
       root.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop'));
-      root.querySelectorAll(item).forEach((n) => (n.style.transform = ''));
+      root.querySelectorAll(item).forEach((n) => (n.style.transform = n.style.transition = ''));
       if (scroller) scroller.style.scrollSnapType = '';
       drag = null;
     }
@@ -171,13 +184,16 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
   /** Slide the others apart where it would land, and together where it came from. */
   function makeRoom() {
     for (const l of axis === 'x' ? [root] : root.querySelectorAll(list)) {
+      const items = itemsOf(l);
       let shift = 0;
       let k = 0;
-      for (const n of itemsOf(l)) {
+      let end = 0; // of the one before the room
+      for (const n of items) {
         if (n === drag.node) {
           shift = -drag.size;
           continue;
         }
+        if (k < drag.at) end = n.offsetTop - items[0].offsetTop + n.offsetHeight + gap + shift;
         const by = shift + (l === drag.list && k >= drag.at ? drag.size : 0);
         n.style.transform = by ? (axis === 'y' ? `translateY(${by}px)` : `translateX(${by}px)`) : '';
         k++;
@@ -186,6 +202,9 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
         const from = l.contains(drag.node);
         l.style.setProperty('--room', `${l === drag.list && !from ? drag.size : 0}px`);
         l.style.setProperty('--less', `${from && l !== drag.list ? -drag.size : 0}px`);
+        if (l !== drag.list) continue;
+        l.style.setProperty('--at', `${end}px`);
+        l.style.setProperty('--size', `${drag.h}px`);
       }
     }
   }
@@ -194,8 +213,9 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
     drag.x = x;
     drag.y = y;
     Object.assign(drag.copy.style, { left: `${x - drag.dx}px`, top: axis === 'x' ? drag.copy.style.top : `${y - drag.dy}px` });
-    const over = axis === 'x' ? root : document.elementFromPoint(Math.max(0, Math.min(x, innerWidth - 1)), Math.max(0, Math.min(y, innerHeight - 1)))?.closest(zone);
-    const l = axis === 'x' ? root : over && root.contains(over) ? over.querySelector(list) : null;
+    const box = (scroller || root).getBoundingClientRect();
+    const over = axis === 'x' ? root : document.elementFromPoint(hold(Math.max(0, Math.min(x, innerWidth - 1)), box.left, box.right), Math.max(0, Math.min(y, innerHeight - 1)))?.closest(zone);
+    const l = axis === 'x' ? root : over && root.contains(over) ? (over.matches(list) ? over : over.querySelector(list)) : null;
     const at = l ? placeAt(l) : 0;
     if (l !== drag.list || at !== drag.at) {
       if (l !== drag.list && axis === 'y') {
@@ -207,17 +227,23 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
     }
     cancelAnimationFrame(drag.raf);
     const area = l && axis === 'y' ? l.getBoundingClientRect() : null;
-    const wide = scroller?.getBoundingClientRect();
-    const side = wide ? speed(x, wide.left, wide.right) : 0;
+    const side = scroller ? speed(x, box.left, box.right) : 0;
     const down = area && l.scrollHeight > l.clientHeight ? speed(y, area.top, area.bottom) : 0;
+    const page = axis === 'y' && !down ? pageBy(speed(y, 0, innerHeight)) : 0;
     if (scroller) scroller.style.scrollSnapType = 'none';
-    if (side || down) {
+    if (side || down || page) {
       drag.raf = requestAnimationFrame(() => {
         if (!drag) return;
         if (scroller) scroller.scrollLeft += side;
         if (down) l.scrollTop += down;
+        if (page) document.scrollingElement.scrollTop += page;
         track(drag.x, drag.y);
       });
     }
   }
+}
+/** As far as the page can still go that way. */
+function pageBy(by) {
+  const { scrollTop = 0, clientHeight = 0, scrollHeight = 0 } = document.scrollingElement || {};
+  return by < 0 ? Math.max(by, -scrollTop) : Math.min(by, Math.max(scrollHeight - clientHeight - Math.ceil(scrollTop), 0));
 }

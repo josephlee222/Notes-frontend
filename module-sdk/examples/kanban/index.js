@@ -1,9 +1,8 @@
 // The board page: draws `state`, animates what moved, and turns clicks, drags and keys into actions.
-import { animate, el, isEnter, isTyping, keepFocus, menuOpen, onNewDay, reduced, refill, say, snack, start, t, titleOf } from 'notes-kit';
+import { animate, dragging, el, isEnter, isTyping, keepFocus, menuOpen, onNewDay, reduced, refill, say, snack, sortable, start, t, titleOf } from 'notes-kit';
 import { addColumn, archive, discard, fold, moveCards, moveColumn, openNote, sendAgain } from './actions.js';
 import { canWrite, toggleList } from './cards.js';
 import { cardNodes, startAdding, tail, updateColumns } from './columns.js';
-import { dragging, sortable } from './drag.js';
 import { cardMenu, columnMenu, dateDialog, newColumn } from './menus.js';
 import { measure, slide } from './motion.js';
 import { canEdit, drawWith, follow, isFolded, render, settled, state } from './state.js';

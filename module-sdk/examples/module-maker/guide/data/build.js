@@ -76,6 +76,23 @@ export default [
     example: "const draw = oncePerFrame(() => {\n  part('area').node.textContent = `${data.x}, ${data.y}`;\n});\naddEventListener('pointermove', (e) => {\n  data.x = e.clientX;\n  data.y = e.clientY;\n  draw();\n});", see: ['atMost', 'refill'],
   },
   {
+    id: 'sortable', group: 'Drag', code: 'sortable(options)', find: 'drag drop reorder sort move order cards kanban touch',
+    text: 'Lets people drag things to another place in a list, or into another list. With a finger they hold them first, so that the page still scrolls.',
+    params: inside('options',
+      need('root', 'element', 'What the lists are in. It is listened to once, so this is called once.'), need('item', 'text', 'CSS for what can be dragged, such as `li`.'), need('list', 'text', 'CSS for the lists that these are in.'),
+      need('onDrop', 'function', 'Runs when it is let go, with `(node, { list, at })`: what was dragged, the list it is in now, and its place there. `list` is `null` when it was let go somewhere else. Then draw it all again.'),
+      p('zone', 'text', 'CSS for what is around each list and counts for it, too, such as its heading.', 'list'), p('ignore', 'text', 'CSS for what doesn\'t start dragging.', "'button, input, textarea, a, label'"), p('gap', 'number', 'How far the things are from each other, in px.', '8'),
+      p('axis', 'text', '`x` when they stand in one row.', "'y'"), p('scroller', 'element', 'What scrolls sideways near its edges.'), p('canDrag', 'function', 'Gives whether this one can be dragged: `(node)`.'), p('onTap', 'function', 'It was only pressed: `(node, event)`.'), p('onHold', 'function', 'It was held and not moved: `(node, { x, y })`.')),
+    body: ['What is dragged has the class `placeholder` where it was and `ghost` where it is. What it is over has `drop`.', { tip: 'Not everybody can drag. Give them another way, such as a button that moves it up. [A board](parts.board) has one.' }],
+    example: "const list = el('ul');\nconst draw = () => place(list, data.books.map((book) => el('li', { 'data-id': book.id }, book.title)));\nwhen.opens(() => {\n  const root = part('area').node;\n  root.append(list);\n  draw();\n  sortable({\n    root,\n    item: 'li',\n    list: 'ul',\n    onDrop(node, { list: to, at }) {\n      const from = data.books.findIndex((book) => book.id === node.dataset.id);\n      if (to) data.books.splice(at, 0, ...data.books.splice(from, 1));\n      draw();\n    },\n  });\n});",
+    see: ['parts.board', 'dragging', 'animate'],
+  },
+  {
+    id: 'dragging', group: 'Drag', code: 'dragging()', find: 'drag busy wait',
+    text: 'Whether something is being dragged now.', gives: gives('yes or no', ''), body: ['Don\'t draw its list again meanwhile: what is dragged would be gone from under the finger.'],
+    example: "when.changes('books', () => {\n  if (!dragging()) part('area').node.textContent = data.books.map((book) => book.title).join(', ');\n});", see: ['sortable'],
+  },
+  {
     id: 'grow', group: 'Little helpers', code: 'grow(textarea)', find: 'textarea auto height size lines',
     text: 'Makes a `textarea` as tall as the text in it.', params: [need('textarea', 'element', 'The `textarea`.')], gives: gives('element', 'The same one.'),
     example: "when.opens(() => {\n  part('area').node.append(grow(el('textarea', { 'aria-label': 'Ideas' })));\n});", see: ['el', 'parts.textField'],
