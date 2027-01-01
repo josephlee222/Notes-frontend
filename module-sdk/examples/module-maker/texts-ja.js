@@ -2316,6 +2316,12 @@ export default {
   '“{name}” has no cards to move, so this never runs': '「{name}」には動かせるカードがないため、これは実行されません',
   "“{name}” isn't a tab, so it can't be opened": '「{name}」はタブではないため、開けません',
   "“{name}” isn't a timer, so this does nothing": '「{name}」はタイマーではないため、これは何もしません',
+  // Code as blocks, and building with an AI app
+  "Line {line} imports “{file}”. Blocks can't do that.": '{line}行目で「{file}」を読み込んでいます。ブロックではできません。',
+  "Line {line}: “{name}” is a name that blocks can't have. Call it something else.": '{line}行目：「{name}」はブロックでは使えない名前です。別の名前にしてください。',
+  "Line {line}: blocks can't do anything with what this is given.": '{line}行目：ここで受け取る値は、ブロックでは使えません。',
+  'There is a mistake in line {line}. Put that right first.': '{line}行目に間違いがあります。先に直してください。',
+  'Line {line}: blocks can only begin with “when …” or a function.': '{line}行目：ブロックは「…とき」か関数からしか始められません。',
   Board: 'ボード',
   'Cards in columns, to be dragged from one to the other.': '列に並んだカード。ドラッグして別の列に移せます。',
   'When a card is pressed': 'カードが押されたとき',
@@ -2386,4 +2392,7 @@ export default {
   'Keeps how it stands in': '状態の保存先',
   'Then it goes on when the module is closed and opened again.': 'モジュールを閉じて開き直しても、続きから進みます。',
   'Show its buttons': 'ボタンを表示',
+  Photo: '写真',
+  'A picture that the person adds, from their device or the camera.': '使う人が端末やカメラから追加する画像。',
+  'Keeps its address in': 'アドレスの保存先',
 };

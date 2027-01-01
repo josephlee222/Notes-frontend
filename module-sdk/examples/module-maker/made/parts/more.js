@@ -5,8 +5,9 @@ import { board } from './board.js';
 import { calendar } from './calendar.js';
 import { PARTS } from './index.js';
 import { WORDS } from './moreWords.js';
+import { photo } from './photo.js';
 import { rating } from './rating.js';
 import { timer } from './timer.js';
 
-Object.assign(PARTS, { board, calendar, rating, timer });
+Object.assign(PARTS, { board, calendar, photo, rating, timer });
 addWords(WORDS);

@@ -33,6 +33,12 @@ home, layout, blocks, code, words, details
   `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
+- **Watching it run**: with "See it run" switched on, `code/marks.js` puts a call (`__at(12)`, `__saw(13, …)`) before each statement of the screens and files when they are made ready for the frame, and
+  never into a package. `standalone/watch.js` counts them there and sends at most every 50 ms what ran, so an endless loop costs no more than any other. `preview/trace.js` makes of it what people see: events
+  with their steps (`preview/Steps.jsx`), and what lights up in the blocks (`blocks/editor/lights.js`) and in the lines of code (`code/runs.js`), one after the other. Which block a line comes from is what
+  `codeOf()` says. The tab "Data" works without marks: `standalone/watch.js` hands out `kit.data` and sets it, so a change by hand goes the way of any other. All of this is fetched when it is first used.
+- **Where it came from**: what is in a project and wasn't made here is in its `from` (`model/from.js`). Code from somebody else could pass on what it reads, so
+  `canReadNotes()` says whether a project may ever see somebody's real notes. Blocks can't do that, and `blocks/fields.test.js` holds it: no field of any block becomes code.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
   `state/saver.js` saves a moment after the last change. Of two devices that changed the same project, the one before goes under "Earlier versions".
 
@@ -48,11 +54,11 @@ home, layout, blocks, code, words, details
 | `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |
 | `data/`, `details/` | What the module remembers; its name, icon, version, places, permissions, pictures and files |
 | `problems/` | What to look at before packing, each with a way to go there or to repair it |
-| `preview/`, `standalone/` | The module as it runs, its messages, and what of it runs in a frame of its own |
+| `preview/`, `standalone/` | The module as it runs, and under it its messages, its data and what of it runs. `standalone/` is what is in the frame, each file joined into one |
 | `pack/` | The last step: the version, the check, and handing the zip to the app |
 | `guide/` | The documentation of everything a module can do. `data/` has the entries; completion and help in the code editor read them too |
 | `templates/` | What one can start from |
-| `model/` | The project, what there is to choose from, and the files that come out |
+| `model/` | The project, where it came from, what there is to choose from, and the files that come out |
 | `state/`, `ui/` | Keeping and undoing; fields, sheets, the icon picker and the field for sums |
 
 Blockly, CodeMirror, the guide, the icons and the preview are only fetched when they are needed.

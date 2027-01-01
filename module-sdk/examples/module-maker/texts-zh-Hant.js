@@ -2314,6 +2314,12 @@ export default {
   '“{name}” has no cards to move, so this never runs': '「{name}」沒有可以移動的卡片，所以這不會執行',
   "“{name}” isn't a tab, so it can't be opened": '「{name}」不是分頁，所以無法開啟',
   "“{name}” isn't a timer, so this does nothing": '「{name}」不是計時器，所以這沒有任何作用',
+  // Code as blocks, and building with an AI app
+  "Line {line} imports “{file}”. Blocks can't do that.": '第 {line} 行匯入了「{file}」。積木做不到這件事。',
+  "Line {line}: “{name}” is a name that blocks can't have. Call it something else.": '第 {line} 行：積木不能使用「{name}」這個名稱。請換一個名稱。',
+  "Line {line}: blocks can't do anything with what this is given.": '第 {line} 行：積木無法使用這裡得到的內容。',
+  'There is a mistake in line {line}. Put that right first.': '第 {line} 行有錯誤。請先改正。',
+  'Line {line}: blocks can only begin with “when …” or a function.': '第 {line} 行：積木只能以「當……時」或函式開頭。',
   Board: '看板',
   'Cards in columns, to be dragged from one to the other.': '依欄排列的卡片，可以在各欄之間拖曳。',
   'When a card is pressed': '按下卡片時',
@@ -2384,4 +2390,7 @@ export default {
   'Keeps how it stands in': '狀態儲存到',
   'Then it goes on when the module is closed and opened again.': '這樣關閉模組再開啟後，計時也會繼續。',
   'Show its buttons': '顯示按鈕',
+  Photo: '相片',
+  'A picture that the person adds, from their device or the camera.': '由使用者加入的圖片，來自裝置或相機。',
+  'Keeps its address in': '網址儲存到',
 };

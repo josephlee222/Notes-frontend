@@ -1,5 +1,6 @@
 // The icons of parts, data and places: the catalogue only has their names, so that it can be read without any of this.
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import AddAPhotoOutlined from '@mui/icons-material/AddAPhotoOutlined';
 import AddCircleOutlineOutlined from '@mui/icons-material/AddCircleOutlineOutlined';
 import ArrowDropDownCircleOutlined from '@mui/icons-material/ArrowDropDownCircleOutlined';
 import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
@@ -37,7 +38,7 @@ import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
 import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 
 const ICONS = {
-  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CalendarMonthOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
+  ...{ AccountTreeOutlined, AddAPhotoOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CalendarMonthOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
   ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, ShowChartOutlined, SmartButtonOutlined, StarBorderOutlined, StickyNote2Outlined, TableRowsOutlined },
   ...{ TextFieldsOutlined, TimerOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewKanbanOutlined, ViewWeekOutlined, WebAssetOutlined },
 };

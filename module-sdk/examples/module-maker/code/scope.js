@@ -2,7 +2,8 @@
 // about code has to be right, rather than complete.
 import { walk } from './parse.js';
 
-function namesIn(pattern, add) {
+/** What a pattern makes names for: add(node) for each, also those in { a, b: [c] }. */
+export function namesIn(pattern, add) {
   if (!pattern) return;
   if (pattern.type === 'Identifier') add(pattern);
   else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((p) => namesIn(p.value || p.argument, add));
@@ -12,7 +13,7 @@ function namesIn(pattern, add) {
 }
 
 /** Whether this is a name that stands for a value here (and not a key, a field or a label). */
-function isUse(node, parent) {
+export function isUse(node, parent) {
   if (!parent) return true;
   switch (parent.type) {
     case 'MemberExpression':
