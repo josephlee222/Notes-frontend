@@ -1188,6 +1188,7 @@
   "A Settings panel": "設定パネル",
   "A note side panel ({title})": "ノートのサイドパネル（{title}）",
   "“{language}” code blocks": "「{language}」のコードブロック",
+  "A block in a note": "ノート内のブロック",
   "Note menu: {title}": "ノートのメニュー：{title}",
   "Command: {title}": "コマンド：{title}",
   "Diagram error": "図のエラー",

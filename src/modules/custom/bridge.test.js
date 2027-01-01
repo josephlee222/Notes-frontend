@@ -367,6 +367,11 @@ describe('module slots inside notes', () => {
     }
   });
 
+  it('the word for a block is told, but not one that the module maker made up', () => {
+    const says = (language) => slotText({ type: 'codeblock', language });
+    expect(['kanban', 'my-modules', 'my-module-5r0k', 'my-module-5r0k-a1b2'].map(says)).toEqual(['“kanban” code blocks', '“my-modules” code blocks', 'A block in a note', 'A block in a note']);
+  });
+
   it('lists panels and actions for the note menu, naming the module when titles clash', () => {
     const items = noteMenuItems(user(['a', [slot, panel, action]], ['b', [panel]], ['c', [action], { enabled: false }]));
     expect(items.map((i) => [i.type, i.label])).toEqual([['panel', 'Board (a)'], ['note_action', 'Add to board'], ['panel', 'Board (b)']]);

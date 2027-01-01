@@ -1188,6 +1188,7 @@
   "A Settings panel": "設定面板",
   "A note side panel ({title})": "筆記側邊面板（{title}）",
   "“{language}” code blocks": "「{language}」程式碼區塊",
+  "A block in a note": "筆記中的區塊",
   "Note menu: {title}": "筆記選單：{title}",
   "Command: {title}": "指令：{title}",
   "Diagram error": "圖表錯誤",

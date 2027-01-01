@@ -40,12 +40,14 @@ function words(p) {
 export const permissionShort = (p) => words(p).short;
 export const permissionLong = (p) => words(p).long;
 
+// (What the module maker makes up where a name has no letters for it says nothing to anyone: idFor() in its home/names.js.)
+const isMadeUp = (language) => /^my-module(-[a-z0-9]{4})*$/.test(language);
 const SLOT_WORDS = {
   __proto__: null,
   page: (s) => (s.title ? t('A page ({title})', { title: s.title }) : t('A page')),
   settings: () => t('A Settings panel'),
   panel: (s) => t('A note side panel ({title})', { title: s.title }),
-  codeblock: (s) => t('“{language}” code blocks', { language: s.language }),
+  codeblock: (s) => (isMadeUp(s.language) ? t('A block in a note') : t('“{language}” code blocks', { language: s.language })),
   note_action: (s) => t('Note menu: {title}', { title: s.title }),
   command: (s) => t('Command: {title}', { title: s.title }),
 };
