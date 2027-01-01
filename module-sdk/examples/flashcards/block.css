@@ -71,6 +71,7 @@ li.in {
   margin: 4px 0;
 }
 .way svg {
+  display: block;
   width: 18px;
   height: 18px;
   color: var(--notes-text-muted);
@@ -79,7 +80,7 @@ li.in {
   margin: 4px 0;
   padding: 8px 12px;
   border-radius: 12px;
-  background: var(--column);
+  background: var(--fill);
   color: var(--notes-text-muted);
   font-size: 13px;
 }
@@ -130,11 +131,10 @@ li.in {
   gap: 10px;
   padding: 10px 0 6px;
 }
-.edit .field {
-  background: var(--notes-paper);
-}
-.edit textarea {
+/* (.field: or the height of fields.css would win, which goes by the frame's.) */
+.edit .field textarea {
   max-height: 320px;
+  background: var(--notes-paper);
 }
 .edit-foot {
   display: flex;
@@ -144,7 +144,7 @@ li.in {
 .edit-foot .space {
   flex: 1;
 }
-.edit-foot .icon-button {
+.edit-foot .round {
   margin-left: -8px;
 }
 @media (min-width: 480px) {
@@ -167,6 +167,8 @@ li.in {
 
 footer {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 4px;
   min-height: 40px;
@@ -183,7 +185,7 @@ footer .button {
   padding: 4px 12px;
   font-size: 13px;
 }
-footer svg.icon {
+footer .icon {
   width: 18px;
   height: 18px;
 }

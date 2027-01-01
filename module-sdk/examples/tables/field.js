@@ -1,9 +1,12 @@
 // Typing in a cell or a name: a field that lies over it, and under it, for formulas, what they come to and buttons with the
 // names and functions to put in.
-import { h, isEnter, isEscape } from './dom.js';
+import DOWN from 'notes-kit/icons/ArrowDownward';
+import RIGHT from 'notes-kit/icons/ArrowForward';
+import CALCULATE from 'notes-kit/icons/CalculateOutlined';
+import EDIT from 'notes-kit/icons/EditOutlined';
+import { button, el, isEnter, isEscape, reveal, t } from 'notes-kit';
 import { cellName, quoted } from './formula.js';
-import { t, troubleText } from './i18n.js';
-import { button, intoView, reveal } from './ui.js';
+import { troubleText } from './i18n.js';
 
 const FUNCTIONS = ['sum', 'average', 'min', 'max', 'count', 'round', 'if', 'percent'];
 const SIGNS = ['+', '-', '*', '/'];
@@ -20,13 +23,13 @@ export function fieldView(app, { plane, sheet }) {
   let quiet = 0;
   let telling = 0;
   let tall = 0; // how tall the help was
-  const area = h('textarea', { class: 'field', rows: 1, autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false' });
-  const ghost = h('div', { 'aria-hidden': 'true' }); // the same text in the same clothes, to measure it
-  const says = h('p', { class: 'says' });
-  const chips = h('div', { class: 'chips' });
+  const area = el('textarea', { class: 'editor', rows: 1, autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false' });
+  const ghost = el('div', { 'aria-hidden': 'true' }); // the same text in the same clothes, to measure it
+  const says = el('p', { class: 'says' });
+  const chips = el('div', { class: 'chips' });
   // (What a screen reader says of it: once the fingers rest, not at every key.)
-  const news = h('p', { class: 'sr', role: 'status' });
-  const help = h('div', { class: 'help' }, says, chips, news);
+  const news = el('p', { class: 'sr', role: 'status' });
+  const help = el('div', { class: 'help' }, says, chips, news);
   // (A press here leaves the caret, and a phone's keyboard, where they are. Stopping pointerdown would lose the click in Safari.)
   help.addEventListener('mousedown', (e) => e.preventDefault());
 
@@ -48,7 +51,7 @@ export function fieldView(app, { plane, sheet }) {
     area.placeholder = hint?.shown || '';
     // (The = button brings the letters back.)
     area.inputMode = finger && pad && !formula() ? 'decimal' : 'text';
-    area.className = ['field', right && 'number', head && 'head'].filter(Boolean).join(' ');
+    area.className = ['editor', right && 'number', head && 'head'].filter(Boolean).join(' ');
     if (!area.isConnected) plane.append(area);
     draw();
     if (!begun) {
@@ -59,9 +62,9 @@ export function fieldView(app, { plane, sheet }) {
   }
   /** Lie over a cell out of sight, with the focus, for a word that someone may begin there. label: the cell and what is in it. */
   function wait(cell, label) {
-    const [a, b] = [cell, plane].map((el) => el.getBoundingClientRect());
+    const [a, b] = [cell, plane].map((node) => node.getBoundingClientRect());
     area.value = '';
-    area.className = 'field waiting';
+    area.className = 'editor waiting';
     area.inputMode = 'text';
     area.enterKeyHint = 'done';
     area.placeholder = '';
@@ -87,7 +90,7 @@ export function fieldView(app, { plane, sheet }) {
     if (!now) return;
     const cell = app.cover();
     if (!cell) return;
-    const [a, b, all] = [cell, plane, sheet].map((el) => el.getBoundingClientRect());
+    const [a, b, all] = [cell, plane, sheet].map((node) => node.getBoundingClientRect());
     // As wide as its cell, or as what is typed in it: a long formula lies over the cells beside it.
     ghost.textContent = `${area.value}\u200b`;
     ghost.className = area.className;
@@ -131,7 +134,7 @@ export function fieldView(app, { plane, sheet }) {
     }
     // (Also when it grows: "Calculate" brings the names. What is typed in stays in sight, whatever fits under it.)
     if (help.offsetHeight > tall + 8) {
-      intoView(help);
+      setTimeout(() => help.isConnected && reveal(help), 200); // (once the app has made the frame as tall as the page)
       setTimeout(() => now && reveal(area), 210);
     }
     tall = help.offsetHeight;
@@ -151,20 +154,20 @@ export function fieldView(app, { plane, sheet }) {
     if (!calculates) {
       chips.replaceChildren(
         ...[
-          area.inputMode === 'decimal' && button('−', { class: 'plain sign-key', 'aria-label': t('Minus'), onclick: minus }),
-          area.inputMode === 'decimal' && button(t('Calculate'), { icon: 'calculate', class: 'plain', onclick: letters }),
+          area.inputMode === 'decimal' && button('−', { class: 'sign-key', 'aria-label': t('Minus'), onclick: minus }),
+          area.inputMode === 'decimal' && button(t('Calculate'), { icon: CALCULATE, onclick: letters }),
           // (An iPhone's number pad has no keys for these.)
-          area.inputMode === 'decimal' && button(t('Next'), { icon: 'right', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'tab' }) }),
-          area.inputMode === 'decimal' && button(t('Below'), { icon: 'down', round: true, class: 'plain', onclick: () => app.done({ save: true, go: 'down' }) }),
-          now.hint?.action && button(now.hint.action, { icon: 'rename', class: 'plain', onclick: now.hint.onAction }),
+          area.inputMode === 'decimal' && button(t('Next'), { icon: RIGHT, round: true, onclick: () => app.done({ save: true, go: 'tab' }) }),
+          area.inputMode === 'decimal' && button(t('Below'), { icon: DOWN, round: true, onclick: () => app.done({ save: true, go: 'down' }) }),
+          now.hint?.action && button(now.hint.action, { icon: EDIT, onclick: now.hint.onAction }),
         ].filter(Boolean),
       );
       return;
     }
     chips.replaceChildren(
-      ...names.map((name) => button(name, { class: 'plain', onclick: () => putName(name) })),
-      ...SIGNS.map((sign) => button({ '-': '−', '*': '×', '/': '÷' }[sign] || sign, { class: 'plain sign-key', 'aria-label': { '+': t('Plus'), '-': t('Minus'), '*': t('Times'), '/': t('Divided by') }[sign], onclick: () => put(sign) })),
-      ...FUNCTIONS.map((name) => button(name, { class: 'function', onclick: () => put(`${name}()`, -1) })),
+      ...names.map((name) => button(name, { onclick: () => putName(name) })),
+      ...SIGNS.map((sign) => button({ '-': '−', '*': '×', '/': '÷' }[sign] || sign, { class: 'sign-key', 'aria-label': { '+': t('Plus'), '-': t('Minus'), '*': t('Times'), '/': t('Divided by') }[sign], onclick: () => put(sign) })),
+      ...FUNCTIONS.map((name) => button(name, { class: 'text function', onclick: () => put(`${name}()`, -1) })),
     );
   }
   /** From the number pad to letters, with a formula begun. */

@@ -1,12 +1,11 @@
 // Everything that changes boards, columns and cards: shown at once, saved after, undone when saving fails, and offered to
 // be undone where a slip would be a nuisance.
+import { compareText, hideSnack, momentText, snack, t, titleOf, tn } from 'notes-kit';
+import { labels, notes, ui } from 'notes-sdk';
 import { arrange, cleanName, columnOf, insertAt, labelOf, makeBoard, MAX_BOARDS, MAX_COLUMNS, moveLabels, newId, restoreLabels, sorted, splitCard, withLabels } from './board.js';
 import { append, tick } from './checklist.js';
-import { compareText, momentText, t, titleOf, tn } from './i18n.js';
-import { labels, notes, ui } from './notes-sdk.js';
-import { canEdit, enqueue, isShown, keepOrder, keepView, openBoard, problem, refresh, render, reorder, saved, state, touched } from './state.js';
-import { changeBoards, tidy } from './store.js';
-import { hideSnack, snack } from './ui.js';
+import { canEdit, enqueue, folded, isShown, keepOrder, openBoard, refresh, render, reorder, saved, state, touched, view } from './state.js';
+import { changeBoards, problem, tidy } from './store.js';
 
 // ---- Cards -----------------------------------------------------------------------------------------------------------
 
@@ -52,7 +51,7 @@ async function organise(ids, fields, { local, revert, text, undo, landed, failed
   local?.();
   wait(ids);
   render({ landed });
-  if (text) snack(text, undo && { action: t('Undo'), onAction: undo });
+  if (text) snack(text, { undo });
   try {
     const saved = [];
     let lost = 0;
@@ -301,7 +300,7 @@ async function send(id) {
   } catch (e) {
     // It stays on the board, to try again.
     patchDraft(id, { saving: 0, failed: true });
-    said = snack(problem(e, t("Couldn't add the card. Try again.")), { action: t('Try again'), onAction: () => sendAgain() });
+    said = snack(problem(e, t("Couldn't add the card. Try again.")), { action: { label: t('Try again'), run: sendAgain } });
   }
   if (!unsent().length) said?.();
 }
@@ -328,13 +327,13 @@ export async function openNote(id) {
   const all = await saved();
   clearTimeout(slow);
   if (mine !== opening) return;
-  hideSnack(true);
+  hideSnack({ kept: true });
   if (failures !== before) return; // something was just taken back, and the message says so
   const left = [...[...state.drafts.values()].map((d) => d.card), ...(all ? [] : [...state.cards.values()].filter((c) => c.saving && !c.temp))];
   const ask = [id, ...left.map((c) => c.id)].join();
   if (!left.length || asked === ask) return ui.openNote(id); // (asked twice, it opens)
   asked = ask;
-  said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(left[0]) }), { action: t('Open the note anyway'), onAction: () => ui.openNote(id) });
+  said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(left[0]) }), { action: { label: t('Open the note anyway'), run: () => ui.openNote(id) } });
 }
 
 /** Notes to offer while a new card is typed: ones that match and aren't on the board. */
@@ -460,12 +459,12 @@ export function sortColumn(column, by) {
     put([...was.filter((id) => now.includes(id)), ...now.filter((id) => !was.includes(id))]);
   };
   put(sorted(was, state.cards, by, compareText));
-  snack(t('Sorted “{column}”', { column: column.name }), { action: t('Undo'), onAction: undo });
+  snack(t('Sorted “{column}”', { column: column.name }), { undo });
 }
 
 export function fold(column, on) {
-  const now = state.view.folded[state.board.id] || [];
-  keepView({ folded: { ...state.view.folded, [state.board.id]: on ? [...now, column.id] : now.filter((id) => id !== column.id) } });
+  const now = folded();
+  view.set((all) => ({ ...all, folded: { ...all.folded, [state.board.id]: on ? [...now, column.id] : now.filter((id) => id !== column.id) } }));
   render();
 }
 
@@ -486,8 +485,7 @@ export function renameBoard(name) {
   return renameLabel(from, name, (b) => ({ ...b, name }), (b) => ({ ...b, name: from }));
 }
 /** The board goes; its notes stay as they are, with their labels. */
-export async function deleteBoard() {
-  const gone = state.board;
+export async function deleteBoard(gone) {
   try {
     state.boards = await enqueue(() => changeBoards((all) => (all.length > 1 ? all.filter((b) => b.id !== gone.id) : null)));
   } catch (e) {
@@ -495,8 +493,5 @@ export async function deleteBoard() {
     return;
   }
   openBoard(state.boards[0]);
-  snack(t('Deleted the board “{name}”. Its notes are still there.', { name: gone.name }), {
-    action: t('Undo'),
-    onAction: () => bring(gone),
-  });
+  snack(t('Deleted the board “{name}”. Its notes are still there.', { name: gone.name }), { undo: () => bring(gone) });
 }

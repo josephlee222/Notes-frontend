@@ -1,9 +1,10 @@
 // The form for a lot of cards at once, typed, pasted or from a file: a new deck, or more cards for one there is.
+import { button, el, isEnter, isEscape, language, t, tn } from 'notes-kit';
+import UPLOAD from 'notes-kit/icons/UploadFileOutlined';
+import { ui } from 'notes-sdk';
 import { asks, fromText } from './cards.js';
-import { el, icon, isComposing } from './dom.js';
 import { decode, fromFile } from './import.js';
-import { ui } from './notes-sdk.js';
-import { language, list, t, tn } from './words.js';
+import { list } from './words.js';
 
 const MOST = 2_000_000; // characters in a file: more than fits in a note
 
@@ -15,12 +16,6 @@ export const example = () => t('bonjour :: hello\nle chat ::: the cat\nParis is 
  * with. The form has `text`, what is typed now, and `saving`.
  */
 export function cardsForm({ title, named = false, action, save, onClose, start = '' }) {
-  const name = named ? el('input', { class: 'field', type: 'text', maxLength: 200, placeholder: t('Name, like French words'), 'aria-label': t('Name') }) : null;
-  const text = el('textarea', { class: 'field', rows: 6, placeholder: example(), 'aria-label': t('Cards, one on each line'), spellcheck: 'false', dir: 'auto' }, start);
-  const found = el('p', { class: 'found', role: 'status' });
-  const submit = el('button', { class: 'button primary', type: 'submit' }, action);
-  const file = el('input', { type: 'file', hidden: true, accept: '.txt,.csv,.tsv,.md,text/plain,text/csv,text/tab-separated-values' });
-  const read = () => fromText(text.value);
   const count = () => {
     const { cards, odd } = read();
     submit.disabled = !cards.length && !name?.value.trim();
@@ -30,12 +25,12 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
   };
   // (Not on every letter: a file can bring thousands of lines.)
   let soon = 0;
-  text.oninput = () => {
+  const countSoon = () => {
     clearTimeout(soon);
     if (text.value.length < 20_000) count();
     else soon = setTimeout(count, 300);
   };
-  file.onchange = async () => {
+  const open = async () => {
     const [picked] = file.files;
     file.value = '';
     if (!picked) return;
@@ -51,28 +46,20 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
       ui.toast(t("Couldn't read this file. Try a text or CSV file."));
     }
   };
-  if (name) {
-    name.oninput = count;
-    name.onkeydown = (e) => {
-      if (e.key !== 'Enter' || isComposing(e)) return;
-      e.preventDefault();
-      text.focus();
-    };
-  }
+  const name = named ? el('input', { type: 'text', maxLength: 200, placeholder: t('Name, like French words'), 'aria-label': t('Name'), oninput: count, onkeydown: (e) => isEnter(e) && (e.preventDefault(), text.focus()) }) : null;
+  const text = el('textarea', { rows: 6, placeholder: example(), 'aria-label': t('Cards, one on each line'), spellcheck: 'false', dir: 'auto', oninput: countSoon }, start);
+  const found = el('p', { class: 'note', role: 'status' });
+  const submit = button(action, { type: 'submit', class: 'primary' });
+  const file = el('input', { type: 'file', hidden: true, accept: '.txt,.csv,.tsv,.md,text/plain,text/csv,text/tab-separated-values', onchange: open });
+  const read = () => fromText(text.value);
   const fields = el(
     'fieldset',
-    null,
+    { class: 'field' },
     name,
     text,
     found,
     file,
-    el(
-      'div',
-      { class: 'form-foot' },
-      el('button', { class: 'button text file', type: 'button', onclick: () => file.click() }, icon('file'), t('Open a file')),
-      el('button', { class: 'button text', type: 'button', onclick: onClose }, t('Cancel')),
-      submit,
-    ),
+    el('div', { class: 'form-foot' }, button(t('Open a file'), { icon: UPLOAD, class: 'text file', onclick: () => file.click() }), button(t('Cancel'), { class: 'text', onclick: onClose }), submit),
   );
   const form = el(
     'form',
@@ -80,11 +67,10 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
       class: 'cards-form',
       'aria-label': title,
       onkeydown: (e) => {
-        if (isComposing(e)) return;
-        if (e.key === 'Escape') {
+        if (isEscape(e)) {
           e.stopPropagation();
           onClose();
-        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !submit.disabled) form.requestSubmit();
+        } else if (isEnter(e) && (e.ctrlKey || e.metaKey) && !submit.disabled) form.requestSubmit();
       },
       onsubmit: async (e) => {
         e.preventDefault();

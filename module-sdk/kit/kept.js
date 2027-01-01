@@ -68,7 +68,8 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
     flush() {
       clearTimeout(timer);
       timer = 0;
-      return dirty && it.ready ? (sending ||= send().finally(sent)) : sending || Promise.resolve();
+      if (!dirty || !it.ready) return sending || Promise.resolve();
+      return sending ? sending.then(it.flush) : (sending = send().finally(sent)); // (what was changed while it was being saved goes after it)
     },
     onChange(fn) {
       listeners.add(fn);
@@ -95,7 +96,7 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
   }
   async function read() {
     try {
-      if (sending) await sending;
+      while (sending) await sending;
       const asked = saves;
       const entry = await store.entry(key);
       // (Something was saved meanwhile: then this may be from before that.)

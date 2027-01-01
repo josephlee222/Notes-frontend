@@ -9,14 +9,25 @@ body {
   flex-direction: column;
   overflow: hidden;
 }
+@property --part {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 @keyframes grow-in {
   from {
     opacity: 0;
     transform: scale(0.8);
   }
 }
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 
-/* ---- The bar ---- */
+/* ---- The bar, where the app has none for modules ---- */
 .bar {
   flex: none;
   display: flex;
@@ -25,19 +36,11 @@ body {
   padding: 8px 16px 4px;
 }
 .boards {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
-  min-height: 40px;
   padding: 6px 10px 6px 12px;
-  border: 0;
   border-radius: 12px;
-  background: none;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--notes-short) linear;
+  background-color: transparent;
+  font-size: 1rem;
 }
 .boards .icon {
   color: var(--notes-text-muted);
@@ -54,10 +57,10 @@ body {
   margin-left: auto;
   display: flex;
   align-items: center;
-  height: 40px;
+  height: 2.5rem;
   border-radius: 99px;
   background: var(--fill);
-  transition: flex-basis var(--notes-medium) var(--notes-ease), box-shadow var(--notes-short) linear;
+  transition: box-shadow var(--notes-short) linear;
 }
 .search > .icon {
   position: absolute;
@@ -91,61 +94,35 @@ body {
 .search .clear {
   position: absolute;
   right: 4px;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  min-height: 2rem;
 }
-.round,
-.more,
-.clear {
-  flex: none;
+.bar > .round {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--notes-text-muted);
-  cursor: pointer;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear, opacity var(--notes-short) linear;
+  width: 2.5rem;
+  min-height: 2.5rem;
 }
-.round.on {
-  background: var(--notes-primary-container);
+.bar > .on {
+  background-color: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
 }
 .badge {
   position: absolute;
   top: 2px;
   right: 2px;
-  min-width: 16px;
+  min-width: 1rem;
   padding: 0 4px;
   border-radius: 99px;
   background: var(--notes-primary);
   color: var(--notes-on-primary);
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
-  line-height: 16px;
-  text-align: center;
+  line-height: 1rem;
   animation: grow-in var(--notes-short) var(--notes-ease);
 }
-@media (hover: hover) {
-  .boards:hover,
-  .round:not(.on):hover,
-  .more:hover,
-  .clear:hover {
-    background: var(--notes-hover);
-    color: var(--notes-text);
-  }
-}
-[aria-expanded='true']:is(.boards, .round, .more) {
-  background: var(--notes-hover);
+.button[aria-expanded='true']:not(.on) {
+  background-color: var(--notes-hover);
   color: var(--notes-text);
-}
-:is(.boards, .round, .more, .clear, .chip, .stray, .add-column, .column header):focus-visible {
-  outline: 2px solid var(--notes-primary);
-  outline-offset: 0;
 }
 .chips {
   flex: none;
@@ -155,13 +132,15 @@ body {
   gap: 4px 8px;
   padding: 4px 20px 0;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .chips .chip {
-  min-height: 28px;
+  min-height: 1.75rem;
   padding: 2px 6px 2px 12px;
   background: var(--notes-primary-container);
   color: var(--notes-on-primary-container);
+  text-align: start;
+  white-space: normal;
   animation: grow-in var(--notes-short) var(--notes-ease);
 }
 
@@ -197,7 +176,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 3rem;
   padding: 4px 6px 0 16px;
   border-radius: 14px;
   cursor: grab;
@@ -212,7 +191,7 @@ body {
   flex: 0 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -220,15 +199,15 @@ body {
 }
 .count {
   flex: none;
-  min-width: 22px;
+  min-width: 1.375rem;
   padding: 0 7px;
   border-radius: 99px;
   background: var(--notes-hover);
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 20px;
+  line-height: 1.25rem;
   text-align: center;
   white-space: nowrap;
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
@@ -238,8 +217,8 @@ body {
   color: var(--notes-paper);
 }
 .column header .more {
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  min-height: 2.25rem;
   margin-left: auto;
 }
 .cards {
@@ -258,7 +237,7 @@ body {
 .empty {
   margin: 8px 16px;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: center;
   text-wrap: balance;
 }
@@ -271,8 +250,8 @@ body {
 
 /* A folded column: a strip with its name down the side. */
 .column.folded {
-  flex: 0 0 48px;
-  min-width: 48px;
+  flex: 0 0 3rem;
+  min-width: 3rem;
 }
 .folded header {
   flex: 1;
@@ -344,9 +323,9 @@ body {
   border-radius: 99px;
   background: var(--notes-hover);
   color: var(--notes-text-muted);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 1.125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -355,19 +334,21 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  padding-right: 24px;
+  /* (Room for the ⋯, unless that is beside the labels.) */
+  --more: 24px;
+  padding-right: var(--more);
   font-weight: 600;
 }
 .card .labels:not([hidden]) + .title {
-  padding-right: 0;
+  --more: 0px;
 }
 .card .title span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .card .title .icon {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   margin-top: 3px;
   color: var(--notes-text-muted);
 }
@@ -376,9 +357,9 @@ body {
   font-weight: 500;
 }
 .card .title textarea {
-  display: block;
-  width: calc(100% + 40px);
-  margin: -5px -32px -5px -8px;
+  flex: 1;
+  min-width: 0;
+  margin: -5px calc(-8px - var(--more)) -5px -8px;
   padding: 5px 8px;
   border: 0;
   border-radius: 8px;
@@ -392,7 +373,7 @@ body {
 .card .excerpt {
   margin-top: 2px;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -407,22 +388,14 @@ body {
   margin: 8px -4px -2px;
 }
 .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
   padding: 1px 8px;
   border: 0;
-  border-radius: 99px;
-  background: var(--notes-hover);
-  color: var(--notes-text-muted);
-  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .chip .icon {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 button.chip {
   position: relative;
@@ -485,11 +458,11 @@ button.chip::before {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  min-height: 1.875rem;
 }
 .card .cover:not([hidden]) ~ .more {
-  background: var(--notes-paper);
+  background-color: var(--notes-paper);
   color: var(--notes-text);
 }
 @media (hover: hover) {
@@ -513,7 +486,7 @@ button.chip::before {
   gap: 8px;
   padding: 4px 4px 4px calc(4px + var(--depth, 0) * 16px);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 .checklist li label span {
@@ -524,7 +497,7 @@ button.chip::before {
 .checklist time {
   flex: none;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .checklist time.late {
   color: var(--notes-error);
@@ -539,8 +512,8 @@ button.chip::before {
 }
 .checklist input[type='checkbox'] {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   margin: 1px 0 0;
   accent-color: var(--notes-primary);
   cursor: inherit;
@@ -556,7 +529,7 @@ button.chip::before {
 .checklist .rest {
   margin: 2px 4px;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .checklist .skeleton {
   height: 14px;
@@ -570,7 +543,7 @@ button.chip::before {
   border: 0;
   border-radius: 8px;
   background: none;
-  font-size: 13px;
+  font-size: 0.8125rem;
   outline: none;
 }
 .add-item::placeholder {
@@ -590,8 +563,16 @@ button.chip::before {
   background: linear-gradient(90deg, transparent, var(--notes-primary), transparent);
   background-size: 200% 100%;
   opacity: 0;
-  /* (Only for a change that takes a while.) */
-  animation: saving 1s linear 400ms infinite, show 200ms linear 400ms forwards;
+  /* (Only for a change that takes a while. Of no length for who prefers less motion: then it stands still.) */
+  animation: saving calc(var(--notes-medium) * 3) linear 400ms infinite, show 200ms linear 400ms forwards;
+}
+@keyframes saving {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 @keyframes show {
   to {
@@ -619,30 +600,22 @@ button.chip::before {
 }
 .add,
 .add-column {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: flex-start;
   width: 100%;
-  min-height: 40px;
   padding: 8px 12px;
-  border: 0;
   border-radius: 12px;
-  background: none;
+  background-color: transparent;
   color: var(--notes-text-muted);
   font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+  text-align: start;
+}
+.add:focus-visible {
+  outline-offset: -2px;
 }
 @media (hover: hover) {
   :is(.add, .add-column):hover {
-    background: var(--notes-hover);
     color: var(--notes-text);
   }
-}
-.add:focus-visible {
-  outline: 2px solid var(--notes-primary);
-  outline-offset: -2px;
 }
 .new {
   animation: card-in var(--notes-short) var(--notes-ease) both;
@@ -666,13 +639,13 @@ button.chip::before {
   .add-item,
   .card .title textarea,
   .search input {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
 }
 .new .hint {
   margin: 6px 4px 0;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 @media (pointer: coarse) {
   .new .hint {
@@ -693,12 +666,12 @@ button.chip::before {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 34px;
+  min-height: 2.125rem;
   padding: 4px 8px;
   border: 0;
   border-radius: 8px;
   background: none;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .found button:is(:hover, :focus-visible) {
@@ -711,8 +684,8 @@ button.chip::before {
   white-space: nowrap;
 }
 .found .icon {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   color: var(--notes-text-muted);
 }
 
@@ -724,7 +697,7 @@ button.chip::before {
   gap: 6px;
 }
 .add-column {
-  min-height: 48px;
+  min-height: 3rem;
   border-radius: min(var(--notes-radius), 16px);
   box-shadow: inset 0 0 0 1px var(--notes-divider);
 }
@@ -732,13 +705,13 @@ button.chip::before {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 2.75rem;
   padding: 6px 12px;
   border: 1px dashed var(--notes-divider);
   border-radius: min(var(--notes-radius), 16px);
   background: none;
   color: var(--notes-text-muted);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 @media (hover: hover) {
@@ -755,14 +728,88 @@ button.chip::before {
 .stray small {
   white-space: nowrap;
 }
-
 .skeleton {
   flex: none;
-  height: 56px;
+  height: 3.5rem;
+}
+
+/* ---- In menus and dialogs ---- */
+.menu .dot {
+  margin: 0 5px;
+}
+.swatches {
+  display: flex;
+  gap: 5px;
+  padding: 8px 10px;
+}
+.sheet .swatches {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dot, none);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  color: #000;
+  cursor: pointer;
+  transition: transform var(--notes-short) var(--notes-ease);
+}
+.sheet .swatch {
+  width: 36px;
+  height: 36px;
+}
+.swatch[data-color='none'] {
+  box-shadow: inset 0 0 0 2px var(--notes-divider);
+  color: var(--notes-text);
+}
+@media (hover: hover) {
+  .swatch:hover {
+    transform: scale(1.12);
+  }
+}
+.swatch .icon {
+  width: 16px;
+  height: 16px;
+}
+.dialog-body > .name {
+  margin-bottom: -4px;
+  color: var(--notes-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dialog-body > .note {
+  font-size: 0.75rem;
+}
+.choices {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 2px 8px;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick .button {
+  display: block;
+  padding: 8px 14px;
   border-radius: 12px;
-  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--fill) 50%, var(--notes-hover) 75%);
-  background-size: 200% 100%;
-  animation: saving 1.4s linear infinite;
+  background-color: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  font-weight: 500;
+  text-align: start;
+}
+.quick small {
+  display: block;
+  color: var(--notes-text-muted);
+  font-size: 0.75rem;
 }
 
 /* ---- Phones: one column at a time, with a look at the next ---- */
@@ -770,9 +817,6 @@ button.chip::before {
   .bar {
     padding: 6px 8px 2px;
     gap: 4px;
-  }
-  .boards {
-    flex: 0 1 auto;
   }
   .search {
     flex: 1 1 96px;
@@ -797,11 +841,5 @@ button.chip::before {
   .tail {
     flex: 0 0 60%;
     scroll-snap-align: end;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton,
-  .card.saving::after {
-    animation: none;
   }
 }

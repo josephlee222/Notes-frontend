@@ -1,13 +1,16 @@
 // The first page: the garden of a month, the card of a day, and what the month was like.
-import { addMonths, monthOf, monthsBefore, yearOf } from './days.js';
+import BEFORE from 'notes-kit/icons/ChevronLeft';
+import AFTER from 'notes-kit/icons/ChevronRight';
+import YEAR from 'notes-kit/icons/GridViewOutlined';
+import TODAY from 'notes-kit/icons/TodayOutlined';
+import { commas, el, enter, num, place, reduced, refill, say, snack, t, tn } from 'notes-kit';
 import { createDayCard } from './day.js';
-import { el, ICONS, picture, place, reduced, rise, say } from './dom.js';
+import { addMonths, dayName, monthLong, monthName, monthOf, monthsBefore, yearOf } from './days.js';
 import { tally } from './figures.js';
 import { createGarden, plantPicture } from './garden.js';
 import { MOODS, moodOf } from './moods.js';
-import { snack } from './snack.js';
+import { picture } from './picture.js';
 import { nextVisitor, visitorsFor, VISITOR_BOX, VISITORS } from './visitors.js';
-import { dayName, monthLong, monthName, num, t, tn, together } from './words.js';
 
 /** The five plants with how many days each has. */
 export function bouquet(days) {
@@ -27,7 +30,6 @@ export function createMonthPage({ store, go, today, openYear }) {
   let selected = today();
   let turned = 0; // which way the month that is drawn next comes from
   let arrive = false;
-  let cards = ''; // what the cards below were drawn from
 
   const garden = createGarden({
     onPick(day) {
@@ -64,15 +66,17 @@ export function createMonthPage({ store, go, today, openYear }) {
     onRemove(day, keys) {
       const back = store.remove(day);
       draw();
-      const undo = snack(t('Taken out of the garden'), () => {
-        back();
-        if (monthOf(day) === month) selected = day;
-        draw();
-        garden.grow(day);
-        if (selected === day) card.focus();
+      snack(t('Taken out of the garden'), {
+        undo() {
+          back();
+          if (monthOf(day) === month) selected = day;
+          draw();
+          garden.grow(day);
+          if (selected === day) card.focus();
+        },
       });
       // (With the keyboard the way there would take longer than it stays.)
-      if (keys) undo.focus();
+      if (keys) document.querySelector('.snack:not([inert]) button').focus();
       else card.focus();
     },
   });
@@ -123,7 +127,7 @@ export function createMonthPage({ store, go, today, openYear }) {
         'button',
         { class: 'card memory', type: 'button', onclick: () => goTo(day) },
         el('span', { class: 'pot' }, plantPicture(entry.mood, day)),
-        el('span', { class: 'memory-text' }, el('small', null, together(label, dayName(day, yearOf(today())))), el('span', null, entry.words || t(moodOf(entry.mood).day))),
+        el('span', { class: 'memory-text' }, el('small', null, commas(label, dayName(day, yearOf(today())))), el('span', null, entry.words || t(moodOf(entry.mood).day))),
       );
     }
     return null;
@@ -131,7 +135,7 @@ export function createMonthPage({ store, go, today, openYear }) {
 
   function about(days) {
     if (!days.length) {
-      return [el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Tap a day in the garden to plant something for it.')))];
+      return el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Tap a day in the garden to plant something for it.')));
     }
     const here = visitorsFor(days.length);
     const next = nextVisitor(days.length);
@@ -195,14 +199,10 @@ export function createMonthPage({ store, go, today, openYear }) {
     // (Without the words of the open day: no card says them, and they change with every letter.)
     const said = days.map((d) => (d.day === selected ? { ...d, words: '' } : d));
     const is = JSON.stringify([month, selected, ready, now, said, go.loaded, selected && [store.ready(addMonths(monthOf(selected), -1)), store.ready(addMonths(monthOf(selected), -12))]]);
-    if (is !== cards) {
-      cards = is;
-      const seen = ready ? recall() : null;
-      memory.replaceChildren(...(seen ? [seen] : []));
-      below.replaceChildren(...(ready ? about(days).filter(Boolean) : []));
-    }
+    refill(memory, is, () => ready && recall());
+    refill(below, is, () => ready && about(days));
     place(side, [selected && card.node, memory, below]);
-    if (other) rise(side);
+    if (other) enter(side);
     go.bar();
   }
 
@@ -227,11 +227,11 @@ export function createMonthPage({ store, go, today, openYear }) {
     },
     bar() {
       const tell = () => say(monthName(month));
-      const now = month !== monthOf(today()) && { id: 'today', icon: ICONS.today, label: t('Today'), onPress: () => (show(monthOf(today()), 1), tell()) };
+      const now = month !== monthOf(today()) && { id: 'today', icon: TODAY, label: t('Today'), onPress: () => (show(monthOf(today()), 1), tell()) };
       const actions = [
-        { id: 'before', icon: ICONS.before, label: t('Previous month'), stay: true, onPress: () => turn(-1) && tell() },
-        { id: 'after', icon: ICONS.after, label: t('Next month'), stay: true, disabled: !canTurn(1), onPress: () => turn(1) && tell() },
-        { id: 'year', icon: ICONS.year, label: t('The whole year'), onPress: () => openYear(yearOf(month)) },
+        { id: 'before', icon: BEFORE, label: t('Previous month'), stay: true, onPress: () => turn(-1) && tell() },
+        { id: 'after', icon: AFTER, label: t('Next month'), stay: true, disabled: !canTurn(1), onPress: () => turn(1) && tell() },
+        { id: 'year', icon: YEAR, label: t('The whole year'), onPress: () => openYear(yearOf(month)) },
       ];
       // It comes and goes, so it is where it moves none of the others; a phone puts the last ones in a menu.
       return { title: monthName(month), depth: 0, actions: innerWidth < 480 ? [...actions, now] : [now, ...actions] };

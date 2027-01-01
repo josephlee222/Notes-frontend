@@ -1,22 +1,18 @@
+import { today } from 'notes-kit';
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, dayIn, daysOf, isLate, monthOf, monthsBefore, monthsOf, today, weekdayOf, weeksOf } from './days.js';
+import { addMonths, DAY_ENDS, dayIn, daysOf, isLate, monthOf, monthsBefore, monthsOf, weekdayOf, weeksOf } from './days.js';
 
-const at = (...parts) => new Date(...parts).getTime();
+const at = (...parts) => new Date(...parts);
 
 describe('days', () => {
   it('end at four in the morning', () => {
-    expect(today(at(2026, 11, 27, 20))).toBe('2026-12-27');
-    expect(today(at(2026, 11, 28, 3, 59))).toBe('2026-12-27');
-    expect(today(at(2026, 11, 28, 4))).toBe('2026-12-28');
-    expect(today(at(2027, 0, 1, 1))).toBe('2026-12-31');
+    expect(today({ endsAt: DAY_ENDS, now: at(2026, 11, 27, 20) })).toBe('2026-12-27');
+    expect(today({ endsAt: DAY_ENDS, now: at(2026, 11, 28, 3, 59) })).toBe('2026-12-27');
+    expect(today({ endsAt: DAY_ENDS, now: at(2026, 11, 28, 4) })).toBe('2026-12-28');
+    expect(today({ endsAt: DAY_ENDS, now: at(2027, 0, 1, 1) })).toBe('2026-12-31');
     expect([isLate(at(2026, 11, 28, 2)), isLate(at(2026, 11, 28, 4)), isLate(at(2026, 11, 28, 23))]).toEqual([true, false, false]);
   });
-  it('go on over the ends of months and years, and over the nights when clocks change', () => {
-    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-    expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
-    let day = '2026-01-01';
-    for (let i = 0; i < 365; i++) day = addDays(day, 1);
-    expect(day).toBe('2027-01-01');
+  it('go on over the ends of years', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01');
     expect(addMonths('2026-01', -1)).toBe('2025-12');
     expect(monthsOf('2026')).toHaveLength(12);

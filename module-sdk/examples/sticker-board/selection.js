@@ -1,8 +1,13 @@
 // What is around the selected thing: its outline with one handle, which turns it and makes it bigger, and its buttons. They lie over
 // the board and not in it, so they are the same size from near and far.
-import { animate, el, icon, iconButton } from './dom.js';
+import COPY from 'notes-kit/icons/ContentCopyRounded';
+import DELETE from 'notes-kit/icons/DeleteOutlineRounded';
+import FLIP from 'notes-kit/icons/FlipRounded';
+import BACK from 'notes-kit/icons/FlipToBackRounded';
+import FRONT from 'notes-kit/icons/FlipToFrontRounded';
+import PULL from 'notes-kit/icons/OpenInFullRounded';
+import { animate, button, el, icon, keepFocus, refill, t } from 'notes-kit';
 import { boundsOf, clamp } from './geometry.js';
-import { t } from './i18n.js';
 import { kindOf } from './kinds.js';
 
 const GAP = 8; // between a thing and its outline
@@ -13,34 +18,29 @@ const AWAY = 14; // between the outline and the buttons
  * room(): what covers the screen on each side.
  */
 export function createSelection({ canvas, run, room }) {
-  const handle = el('span', { class: 'handle', 'aria-hidden': 'true' }, icon('pull'));
+  const handle = el('span', { class: 'handle', 'aria-hidden': 'true' }, icon(PULL));
   const outline = el('div', { class: 'outline', hidden: true }, handle);
-  const tools = el('div', { class: 'float tools-of', role: 'group', hidden: true });
+  const tools = el('div', { class: 'float tools-of', role: 'group', 'aria-label': t('What to do with it'), hidden: true });
   const node = el('div', { class: 'over' }, outline, tools);
   let id = null;
-  let shown = ''; // which buttons there are
   let quiet = false;
   let size = null;
 
-  const button = (name, label, what, props) => iconButton(name, label, () => run(what), props);
+  const one = (what, path, label, { own, on } = {}) => button(label, { icon: path, round: true, 'data-key': what, 'aria-pressed': on == null ? null : String(on), onclick: () => run(what, own) });
   function buttons(item) {
     const kind = kindOf(item);
     const own = kind.tools(item);
-    const next = JSON.stringify([id, item.kind, own.map((x) => [x.id, x.label, x.on])]);
-    if (next === shown) return;
-    const focused = tools.contains(document.activeElement) && document.activeElement.dataset.what;
-    shown = next;
-    tools.setAttribute('aria-label', t('What to do with it'));
-    tools.replaceChildren(
-      ...own.map((x) => iconButton(x.icon, x.label, () => run(x.id, x), { 'data-what': x.id, 'aria-pressed': x.on == null ? null : String(x.on) })),
-      ...(kind.flips ? [button('flip', t('Mirror'), 'flip', { 'data-what': 'flip' })] : []),
-      button('copy', t('Duplicate'), 'copy', { 'data-what': 'copy' }),
-      button('front', t('To the front'), 'front', { 'data-what': 'front' }),
-      button('back', t('To the back'), 'back', { 'data-what': 'back' }),
-      button('delete', t('Remove'), 'delete', { 'data-what': 'delete' }),
-    );
-    size = null;
-    if (focused) tools.querySelector(`[data-what="${focused}"]`)?.focus();
+    const make = () => [
+      ...own.map((x) => one(x.id, x.icon, x.label, { own: x, on: x.on })),
+      kind.flips && one('flip', FLIP, t('Mirror')),
+      one('copy', COPY, t('Duplicate')),
+      one('front', FRONT, t('To the front')),
+      one('back', BACK, t('To the back')),
+      one('delete', DELETE, t('Remove')),
+    ];
+    keepFocus(tools, () => {
+      if (refill(tools, JSON.stringify([id, item.kind, own.map((x) => [x.id, x.label, x.on])]), make)) size = null;
+    });
   }
 
   const selection = {
@@ -54,7 +54,6 @@ export function createSelection({ canvas, run, room }) {
       canvas.nodeOf(id)?.classList.remove('selected');
       id = next;
       canvas.nodeOf(id)?.classList.add('selected');
-      shown = '';
       selection.draw();
       if (id && !outline.hidden) {
         animate(outline, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 });

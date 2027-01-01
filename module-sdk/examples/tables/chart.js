@@ -2,14 +2,26 @@
 // and, where the block may be changed, a strip with the kind of chart and its columns. What it shows is worked out in
 // chartdata.js. Everything but the drawing stays on the page from one text to the next, so typing in the table or someone
 // else's change takes away no focus, no open card and no open strip.
+import AREA from 'notes-kit/icons/AreaChart';
+import COLUMNS from 'notes-kit/icons/BarChart';
+import PIE from 'notes-kit/icons/PieChart';
+import LINES from 'notes-kit/icons/ShowChart';
+import TUNE from 'notes-kit/icons/Tune';
+import { animate, button, el, isEscape, language, leave, place, say, select, svg, t } from 'notes-kit';
 import { chartOf, dayTicks, endsOf, firstOf, isWhole, MOST_SERIES, placesIn, plotsOf, rangeOf, ROWS, stackOf, textOf, thin, ticks, totalText, TYPES, writeType } from './chartdata.js';
-import { animate, h, icon, isEscape, place, rich, s } from './dom.js';
-import { t, tn } from './i18n.js';
+import { count, tn } from './i18n.js';
 import { writeNumber } from './numbers.js';
-import { select } from './ui.js';
-import { NONE, PERCENT } from './units.js';
+import { rich } from './rich.js';
+import { PERCENT } from './units.js';
 
-const language = () => document.documentElement.lang || 'en';
+const ICONS = {
+  columns: COLUMNS,
+  bars: 'M4 4h11v4H4zm0 6h16v4H4zm0 6h7v4H4z',
+  line: LINES,
+  area: AREA,
+  pie: PIE,
+  dots: 'M7 11.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5m4-8a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5m5.6 10.6a3 3 0 1 0 0 6 3 3 0 0 0 0-6m2.9-7.1a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+};
 
 // ---- Words -----------------------------------------------------------------------------------------------------------
 
@@ -19,7 +31,6 @@ function words(text) {
   const plain = rich(text.slice(0, 1000)).map((part) => (typeof part === 'string' ? part : part.textContent || ' '));
   return plain.join('').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
-const count = (n) => writeNumber({ n, unit: NONE, places: 0, fixed: true });
 
 const formats = new Map();
 function format(Kind, options) {
@@ -104,15 +115,15 @@ let pen = null;
 let face = ''; // the font it measures
 let digit = 0; // how wide a digit is
 /** Measure in this drawing's font from now on. */
-function dip(svg) {
+function dip(node) {
   pen ||= document.createElement('canvas').getContext('2d');
-  const { fontFamily } = getComputedStyle(svg);
+  const { fontFamily } = getComputedStyle(node);
   if (digit && fontFamily === face) return;
   face = fontFamily;
   pen.font = `12px ${face}`;
   // Digits are all as wide as each other here, which a canvas knows nothing of.
-  const text = s('text', {}, '0000000000');
-  svg.append(text);
+  const text = svg('text', null, '0000000000');
+  node.append(text);
   digit = text.getComputedTextLength() / 10;
   text.remove();
 }
@@ -163,8 +174,8 @@ const px = (n) => Math.round(n * 100) / 100;
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const colour = (slot) => ({ '--c': slot < 0 ? 'var(--s-other)' : `var(--s${slot + 1})` });
 /** Text at a place; y is its middle. */
-const label = (x, y, text, { at = 'middle', class: cls = '' } = {}) => s('text', { x: px(x), y: px(y), dy: '0.35em', 'text-anchor': at, class: cls || null }, text);
-const rule = (x1, y1, x2, y2, cls) => s('line', { x1: px(x1), y1: px(y1), x2: px(x2), y2: px(y2), class: cls });
+const label = (x, y, text, { at = 'middle', class: cls = '' } = {}) => svg('text', { x: px(x), y: px(y), dy: '0.35em', 'text-anchor': at, class: cls || null }, text);
+const rule = (x1, y1, x2, y2, cls) => svg('line', { x1: px(x1), y1: px(y1), x2: px(x2), y2: px(y2), class: cls });
 
 /** A box as a path, with round corners at one end: where its value is. */
 function box(x, y, w, tall, end) {
@@ -347,7 +358,7 @@ function upright(chart, width) {
         });
         return best;
       },
-      spot: (k) => ({ clear: { x: all[k].x - 8, y: all[k].y - 8, w: 16, h: 16 }, over: [s('circle', { cx: px(all[k].x), cy: px(all[k].y), r: 6.5, class: 'dot', style: colour(all[k].one.slot) })] }),
+      spot: (k) => ({ clear: { x: all[k].x - 8, y: all[k].y - 8, w: 16, h: 16 }, over: [svg('circle', { cx: px(all[k].x), cy: px(all[k].y), r: 6.5, class: 'dot', style: colour(all[k].one.slot) })] }),
       told: (k) => {
         const { one, i } = all[k];
         const name = points[i].name && words(points[i].name);
@@ -374,9 +385,9 @@ function upright(chart, width) {
       if (columns) {
         const w = Math.min(step, 160);
         const clear = { x: at(i) - w / 2, y: top, w, h: bottom - top };
-        return { clear, under: plots.map((plot) => s('rect', { x: px(clear.x), y: px(plot.top - 4), width: px(w), height: px(plot.foot - plot.top + 4), rx: Math.min(6, w / 3), class: 'hover' })) };
+        return { clear, under: plots.map((plot) => svg('rect', { x: px(clear.x), y: px(plot.top - 4), width: px(w), height: px(plot.foot - plot.top + 4), rx: Math.min(6, w / 3), class: 'hover' })) };
       }
-      const dot = (one, y) => s('circle', { cx: px(at(i)), cy: px(y), r: 5, class: 'dot', style: colour(one.slot) });
+      const dot = (one, y) => svg('circle', { cx: px(at(i)), cy: px(y), r: 5, class: 'dot', style: colour(one.slot) });
       const dots = plots.flatMap(({ y, stack, series: all }) => all.map((one, k) => one.values[i] && dot(one, y(stack ? stack[k][i][1] : one.values[i].n))));
       return { clear: { x: at(i) - 6, y: top, w: 12, h: bottom - top }, over: [rule(at(i), top - 4, at(i), bottom, 'cross'), ...dots] };
     },
@@ -403,7 +414,7 @@ function lanes(room, k, most) {
 function uprights({ series, stack, y }, { n, at, step }) {
   const k = stack ? 1 : series.length;
   const { thick, gap } = lanes(step * 0.78, k, k === 1 && step > 90 ? 32 : 24);
-  return s('g', {}, series.map((one, j) => {
+  return svg('g', null, series.map((one, j) => {
     const paths = range(n).map((i) => {
       const value = one.values[i];
       if (!value?.n) return '';
@@ -412,7 +423,7 @@ function uprights({ series, stack, y }, { n, at, step }) {
       const [from, to] = stack[j][i];
       return piece(x, thick, y(from), y(to), { outer: isOuter(stack, j, i), gap: from ? 2 : 0 });
     });
-    return s('path', { d: paths.join(''), class: 'fill', style: colour(one.slot) });
+    return svg('path', { d: paths.join(''), class: 'fill', style: colour(one.slot) });
   }));
 }
 /** Whether nothing lies further out than this part of a stack. */
@@ -435,23 +446,23 @@ function drawn({ series, stack, y }, { filled, n, at, most, ending }) {
     }
     const path = (list, to) => list.map((i) => `${px(at(i))} ${px(to(i))}`).join('L');
     const long = runs.filter((list) => list.length > 1);
-    if (filled) fills.push(s('path', { d: long.map((list) => `M${path(list, top)}L${path([...list].reverse(), floor)}Z`).join(''), class: stack ? 'wash stacked' : 'wash', style: colour(one.slot) }));
-    lines.push(s('path', { d: long.map((list) => `M${path(list, top)}`).join(''), class: 'line', style: colour(one.slot) }));
+    if (filled) fills.push(svg('path', { d: long.map((list) => `M${path(list, top)}L${path([...list].reverse(), floor)}Z`).join(''), class: stack ? 'wash stacked' : 'wash', style: colour(one.slot) }));
+    lines.push(svg('path', { d: long.map((list) => `M${path(list, top)}`).join(''), class: 'line', style: colour(one.slot) }));
     // A point on its own between gaps is no line, and the end has a dot beside its number.
     const dots = runs.filter((list) => list.length === 1).map(([i]) => i);
     if (ending && !dots.includes(n - 1)) dots.push(n - 1);
-    lines.push(dots.map((i) => s('circle', { cx: px(at(i)), cy: px(top(i)), r: 4, class: 'fill', style: colour(one.slot) })));
+    lines.push(dots.map((i) => svg('circle', { cx: px(at(i)), cy: px(top(i)), r: 4, class: 'fill', style: colour(one.slot) })));
   });
-  return s('g', {}, fills, lines);
+  return svg('g', null, fills, lines);
 }
 /** Dots, or a cloud of smaller ones when there are many (one path, so thousands are no trouble). */
 function scattered({ series, y }, { at }) {
   const lists = series.map((one) => one.values.flatMap((v, i) => (v ? [[px(at(i)), px(y(v.n))]] : [])));
   const all = lists.flat();
-  if (all.length > 400) return s('g', {}, lists.map((list, j) => s('path', { d: list.map(([x, y0]) => `M${x} ${y0}h0`).join(''), class: 'cloud', style: colour(series[j].slot) })));
+  if (all.length > 400) return svg('g', null, lists.map((list, j) => svg('path', { d: list.map(([x, y0]) => `M${x} ${y0}h0`).join(''), class: 'cloud', style: colour(series[j].slot) })));
   // A ring in the colour of the paper only where dots touch: the note may have a colour of its own.
   const touches = (dot) => all.some((other) => other !== dot && Math.hypot(other[0] - dot[0], other[1] - dot[1]) < 10);
-  return s('g', {}, lists.map((list, j) => list.map((dot) => s('circle', { cx: dot[0], cy: dot[1], r: touches(dot) ? 5 : 4, class: touches(dot) ? 'dot' : 'fill', style: colour(series[j].slot) }))));
+  return svg('g', null, lists.map((list, j) => list.map((dot) => svg('circle', { cx: dot[0], cy: dot[1], r: touches(dot) ? 5 : 4, class: touches(dot) ? 'dot' : 'fill', style: colour(series[j].slot) }))));
 }
 
 /** How much of a page one row of bars takes. */
@@ -521,7 +532,7 @@ function lying(chart, width) {
     marks.push({
       from: 'scaleX(0)',
       origin: `${px(x(0))}px 0`,
-      node: s('g', {}, all.map((one, j) => {
+      node: svg('g', null, all.map((one, j) => {
         const paths = range(n).map((i) => {
           if (!one.values[i]?.n) return '';
           const y = middle(i) - (k * (thick + 2) - 2) / 2 + (stack ? 0 : j * (thick + 2));
@@ -529,7 +540,7 @@ function lying(chart, width) {
           const [a, b] = stack[j][i];
           return piece(y, thick, x(a), x(b), { lying: true, outer: isOuter(stack, j, i), gap: a ? 2 : 0 });
         });
-        return s('path', { d: paths.join(''), class: 'fill', style: colour(one.slot) });
+        return svg('path', { d: paths.join(''), class: 'fill', style: colour(one.slot) });
       })),
     });
     said.forEach(({ n: value, text }, i) => {
@@ -557,7 +568,7 @@ function lying(chart, width) {
     },
     spot: (i) => ({
       clear: { x: here.start(i), y: here.top + i * tall, w: here.end(i) - here.start(i), h: tall },
-      under: plots.map((plot) => s('rect', { x: 0, y: px(plot.top + i * tall), width, height: tall, rx: 6, class: 'hover' })),
+      under: plots.map((plot) => svg('rect', { x: 0, y: px(plot.top + i * tall), width, height: tall, rx: 6, class: 'hover' })),
     }),
     told: (i) => pointTold(chart, i),
   };
@@ -572,18 +583,18 @@ function ring(chart) {
   const centre = size / 2;
   const ends = []; // where each part ends, of a whole turn
   let turn = 0;
-  const node = s('g', {}, parts.map((part) => {
+  const node = svg('g', null, parts.map((part) => {
     const [a, b] = [turn, (turn += part.share)];
     const angle = (by) => by * 2 * Math.PI - Math.PI / 2;
     const on = (r, way) => `${px(centre + r * Math.cos(way))} ${px(centre + r * Math.sin(way))}`;
     ends.push(b);
-    if (parts.length === 1) return s('circle', { cx: centre, cy: centre, r: (outer + inner) / 2, class: 'whole', 'stroke-width': outer - inner, style: colour(part.slot) });
+    if (parts.length === 1) return svg('circle', { cx: centre, cy: centre, r: (outer + inner) / 2, class: 'whole', 'stroke-width': outer - inner, style: colour(part.slot) });
     // The gap between two parts is as wide outside as inside; a very small part is mostly gap, but never nothing.
     const edge = (r, gap) => [angle(a) + gap / r, angle(b) - gap / r];
     const tiny = (b - a) * 2 * Math.PI * inner < 3;
     const [[o1, o2], [i1, i2]] = [edge(outer, tiny ? 0 : 1), edge(inner, tiny ? 0 : 1)];
     const arc = (r, way, to) => `A${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} ${way} ${on(r, to)}`;
-    return s('path', { d: `M${on(outer, o1)}${arc(outer, 1, o2)}L${on(inner, i2)}${arc(inner, 0, i1)}Z`, class: 'fill part', style: colour(part.slot) });
+    return svg('path', { d: `M${on(outer, o1)}${arc(outer, 1, o2)}L${on(inner, i2)}${arc(inner, 0, i1)}Z`, class: 'fill part', style: colour(part.slot) });
   }));
   const sum = textOf(one, total);
   const short = wide(sum) * 1.5 <= inner * 2 - 16 ? sum : shortText(total.n, one.unit);
@@ -619,21 +630,20 @@ const GROWS = 320; // how long the first drawing takes, in ms
  */
 export function chartView({ set }) {
   const id = `chart-${++ids}`;
-  const title = h('p', { class: 'chart-title' });
-  const legend = h('div', { class: 'legend', role: 'group' });
-  const tune = h('button', { type: 'button', class: 'button round', 'aria-expanded': 'false', 'aria-controls': `${id}-setup`, onclick: () => fold(!open) }, icon('tune'));
-  const head = h('div', { class: 'chart-head' });
+  const title = el('p', { class: 'chart-title' });
+  const legend = el('div', { class: 'legend', role: 'group' });
+  const tune = button('', { icon: TUNE, round: true, 'aria-expanded': 'false', 'aria-controls': `${id}-setup`, onclick: () => fold(!open) });
+  const head = el('div', { class: 'chart-head' });
   const strip = setup({ id: `${id}-setup`, set });
-  const drawing = s('g', { 'aria-hidden': 'true' });
-  const svg = s('svg', { class: 'drawing', role: 'application', tabindex: 0, 'aria-describedby': `${id}-hint` }, drawing);
-  const parts = h('ul', { class: 'parts' });
-  const card = h('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
-  const body = h('div', { class: 'chart-body' }, svg);
-  const nothing = h('p', { class: 'no-chart' });
-  const notes = h('div', { class: 'chart-notes' });
-  const hint = h('p', { class: 'sr', id: `${id}-hint` });
-  const live = h('p', { class: 'sr', 'aria-live': 'polite' });
-  const node = h('section', { class: 'chart' }, head, strip.node, body, nothing, notes, hint, live);
+  const drawing = svg('g', { 'aria-hidden': 'true' });
+  const surface = svg('svg', { class: 'drawing', role: 'application', tabindex: 0, 'aria-describedby': `${id}-hint` }, drawing);
+  const parts = el('ul', { class: 'parts' });
+  const card = el('div', { class: 'tip', 'aria-hidden': 'true', hidden: true });
+  const body = el('div', { class: 'chart-body' }, surface);
+  const nothing = el('p', { class: 'no-chart' });
+  const notes = el('div', { class: 'chart-notes' });
+  const hint = el('p', { class: 'sr', id: `${id}-hint` });
+  const node = el('section', { class: 'chart' }, head, strip.node, body, nothing, notes, hint);
 
   const hidden = new Set(); // names of columns that are out of the drawing for the moment
   const keys = new Map(); // name -> its button in the legend
@@ -649,13 +659,14 @@ export function chartView({ set }) {
   let look = ''; // what kind of drawing it is, and of which columns
   let marks = null; // the group with its columns, lines or dots
   let active = null; // the point that the card is about: { i, name }
+  let spoken = false; // and whether a screen reader was told of it
   let layers = [];
 
   // ---- Drawing
 
   function draw(grid, { order, editable = false, type, aside = null } = {}) {
-    // (The words and the way to write numbers may still have to come.)
-    const now = [grid, order, editable, type, language(), t('Chart'), count(12_345), aside];
+    // (The words may still have to come.)
+    const now = [grid, order, editable, type, t('Chart'), aside];
     if (now.every((v, i) => v === given[i])) return;
     given = now;
     const next = chartOf(grid, { order, type });
@@ -694,14 +705,14 @@ export function chartView({ set }) {
       hide();
     } else drawPicture(visible);
     const list = (shown || chart).notes.map((note) => noteText(note, chart));
-    if (list.join('\n') !== [...notes.children].map((p) => p.textContent).join('\n')) notes.replaceChildren(...list.map((text) => h('p', {}, text)));
+    if (list.join('\n') !== [...notes.children].map((p) => p.textContent).join('\n')) notes.replaceChildren(...list.map((text) => el('p', null, text)));
   }
 
   function drawPicture(visible) {
     const { type } = chart;
     zoom = larger(width);
     const room = Math.floor(width / zoom);
-    dip(svg);
+    dip(surface);
     shown = { ...chart, series: visible };
     const had = picture;
     // Columns and bars that there is room for.
@@ -712,23 +723,23 @@ export function chartView({ set }) {
     picture = type === 'pie' ? ring(shown) : type === 'bars' ? lying(shown, room) : upright(shown, room);
 
     const [across, down] = [picture.width, Math.ceil(picture.height)];
-    svg.setAttribute('width', across * zoom);
-    svg.setAttribute('height', down * zoom);
-    svg.setAttribute('viewBox', `0 0 ${across} ${down}`);
-    svg.setAttribute('aria-label', nameOf(shown));
-    layers = [s('g', {}), s('g', {})];
+    surface.setAttribute('width', across * zoom);
+    surface.setAttribute('height', down * zoom);
+    surface.setAttribute('viewBox', `0 0 ${across} ${down}`);
+    surface.setAttribute('aria-label', nameOf(shown));
+    layers = [svg('g'), svg('g')];
     // Another kind of chart or other columns: the new marks come while the old ones go, if they were in as large a drawing.
     // (New numbers just show.)
     const looked = look;
     look = [type, shown.stacked, shown.x.col, ...visible.map(({ col }) => col)].join();
     const fades = look !== looked && !growing();
     const old = fades && had?.width === picture.width && had.height === picture.height ? marks : null;
-    marks = s('g', {}, picture.marks.map((mark) => mark.node));
+    marks = svg('g', null, picture.marks.map((mark) => mark.node));
     drawing.replaceChildren(...picture.back, layers[0], ...(old ? [old] : []), marks, ...picture.front, layers[1]);
     if (fades) animate(marks, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-    if (old) leave(old);
+    if (old) leave(old, { duration: 200 });
     if (type === 'pie') drawParts();
-    place(body, [svg, type === 'pie' && parts, card]);
+    place(body, [surface, type === 'pie' && parts, card]);
     body.classList.toggle('pie', type === 'pie');
     grow();
     if (active) {
@@ -741,19 +752,14 @@ export function chartView({ set }) {
   const tens = (n) => Math.max(5, n > 20 ? Math.floor(n / 10) * 10 : Math.floor(n));
 
   const growing = () => !begun || performance.now() - begun < GROWS;
-  function leave(old) {
-    const run = animate(old, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-    if (run) run.finished.then(() => old.remove(), () => {});
-    else old.remove();
-  }
   /** The first time, columns grow and lines fade in. (A text that comes meanwhile goes on with it.) */
   function grow() {
     if (!growing()) return;
     begun ||= performance.now();
     const at = performance.now() - begun;
     const go = (part, frames) => {
-      const run = animate(part, frames, { duration: GROWS });
-      if (run) run.currentTime = at;
+      const { animation } = animate(part, frames, { duration: GROWS });
+      if (animation) animation.currentTime = at;
     };
     for (const { node: mark, from, origin } of picture.marks) {
       if (origin) mark.style.transformOrigin = origin;
@@ -774,7 +780,7 @@ export function chartView({ set }) {
           if (chart.series.every(({ ref }) => hidden.has(ref))) hidden.clear();
           render();
         };
-        keys.set(one.ref, h('button', { type: 'button', class: 'key', onclick: toggle }, h('i', {}), h('span', {})));
+        keys.set(one.ref, el('button', { type: 'button', class: 'key', onclick: toggle }, el('i'), el('span')));
       }
       const key = keys.get(one.ref);
       const [mark, name] = key.children;
@@ -788,13 +794,13 @@ export function chartView({ set }) {
   }
   /** A pie's parts, with what each is and its share. */
   function drawParts() {
-    parts.replaceChildren(...shown.parts.map((part) => h(
+    parts.replaceChildren(...shown.parts.map((part) => el(
       'li',
-      {},
-      h('i', { style: colour(part.slot) }),
-      h('span', { class: 'part-name' }, partName(shown, part)),
-      h('span', { class: 'part-value' }, textOf(shown.series[0], part.value)),
-      h('span', { class: 'part-share' }, share(part.share)),
+      null,
+      el('i', { style: colour(part.slot) }),
+      el('span', { class: 'part-name' }, partName(shown, part)),
+      el('span', { class: 'part-value' }, textOf(shown.series[0], part.value)),
+      el('span', { class: 'part-share' }, share(part.share)),
     )));
   }
 
@@ -827,24 +833,25 @@ export function chartView({ set }) {
     drawing.querySelector('.pick')?.classList.remove('pick');
     pick?.classList.add('pick');
     card.replaceChildren(
-      ...(told.title ? [h('p', {}, told.title)] : []),
-      ...told.rows.map((row) => h('div', {}, h('i', { style: row.slot == null ? { '--c': 'transparent' } : colour(row.slot) }), h('span', {}, row.name), h('b', {}, row.text ?? '–'))),
-      ...(told.total ? [h('div', { class: 'sum' }, h('span', {}, t('Total')), h('b', {}, told.total))] : []),
+      ...(told.title ? [el('p', null, told.title)] : []),
+      ...told.rows.map((row) => el('div', null, el('i', { style: row.slot == null ? { '--c': 'transparent' } : colour(row.slot) }), el('span', null, row.name), el('b', null, row.text ?? '–'))),
+      ...(told.total ? [el('div', { class: 'sum' }, el('span', null, t('Total')), el('b', null, told.total))] : []),
     );
     const fresh = card.hidden;
     card.hidden = false;
     put(clear);
     if (fresh) animate(card, [{ opacity: 0 }, { opacity: 1 }], { duration: 100 });
     if (speak && moved) {
+      spoken = true;
       const rows = told.rows.filter((row) => row.text != null).map((row) => `${row.name}: ${row.text}`);
-      live.textContent = [told.title, ...(rows.length ? rows : [t('No number')]), told.total && `${t('Total')}: ${told.total}`].filter(Boolean).join(', ');
+      say([told.title, ...(rows.length ? rows : [t('No number')]), told.total && `${t('Total')}: ${told.total}`].filter(Boolean).join(', '));
     }
     return undefined;
   }
   /** Put the card beside what it is about, inside the page: the frame ends there. */
   function put({ x, y, w = 0, h: tall = 0 }) {
     const frame = body.getBoundingClientRect();
-    const own = svg.getBoundingClientRect();
+    const own = surface.getBoundingClientRect();
     const page = document.documentElement.getBoundingClientRect();
     const [cw, ch] = [card.offsetWidth, card.offsetHeight];
     [x, y, w, tall] = [x, y, w, tall].map((n) => n * zoom);
@@ -864,27 +871,28 @@ export function chartView({ set }) {
     card.style.transform = `translate(${Math.round(Math.max(0, Math.min(at, most)))}px, ${Math.round(down)}px)`;
   }
   function hide() {
+    if (spoken) say(''); // (what is over isn't to be read any more)
+    spoken = false;
     active = null;
     card.hidden = true;
     layers.forEach((layer) => layer.replaceChildren());
     drawing.classList.remove('picked');
-    live.textContent = '';
   }
 
   const nearest = (e) => {
-    const own = svg.getBoundingClientRect();
+    const own = surface.getBoundingClientRect();
     return picture ? picture.near((e.clientX - own.left) / zoom, (e.clientY - own.top) / zoom) : -1;
   };
   // A finger: a tap opens the card, one more closes it, and moving sideways takes it along. (Up and down scrolls the note.)
   let finger = null;
-  svg.addEventListener('pointerdown', (e) => {
+  surface.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') finger = { x: e.clientX, was: active?.i, moved: false };
   });
-  svg.addEventListener('pointermove', (e) => {
+  surface.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'touch') show(nearest(e));
     else if (finger && (finger.moved ||= Math.abs(e.clientX - finger.x) > 8)) show(nearest(e));
   });
-  svg.addEventListener('pointerup', (e) => {
+  surface.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch' && finger && !finger.moved) {
       const i = nearest(e);
       if (i === finger.was) hide();
@@ -892,12 +900,12 @@ export function chartView({ set }) {
     }
     finger = null;
   });
-  svg.addEventListener('pointercancel', () => (finger = null));
-  svg.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && hide());
-  document.addEventListener('pointerdown', (e) => !svg.contains(e.target) && hide());
-  svg.addEventListener('focus', () => !active && svg.matches(':focus-visible') && show(0, { speak: true }));
-  svg.addEventListener('blur', hide);
-  svg.addEventListener('keydown', (e) => {
+  surface.addEventListener('pointercancel', () => (finger = null));
+  surface.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && hide());
+  document.addEventListener('pointerdown', (e) => !surface.contains(e.target) && hide());
+  surface.addEventListener('focus', () => !active && surface.matches(':focus-visible') && show(0, { speak: true }));
+  surface.addEventListener('blur', hide);
+  surface.addEventListener('keydown', (e) => {
     if (!picture || e.ctrlKey || e.metaKey || e.altKey) return;
     if (isEscape(e)) {
       if (!active) return;
@@ -932,19 +940,18 @@ export function chartView({ set }) {
 function setup({ id, set }) {
   let chart = null;
   const pick = (type) => type !== chart.type && set('chart', writeType(type, chart.stacked));
-  const kinds = TYPES.map((type) => h('button', { type: 'button', class: 'button round', role: 'radio', onclick: () => pick(type) }, icon(type)));
-  const kind = h('div', { class: 'kinds', role: 'radiogroup' }, kinds);
-  const stack = h('button', { type: 'button', class: 'button plain', onclick: () => set('chart', writeType(chart.type, !chart.stacked)) });
-  const labels = h('div', { class: 'setting' });
-  const values = h('div', { class: 'setting' });
-  const chips = h('div', { class: 'picks', role: 'group' });
-  const valuesName = h('span', { class: 'setting-name', 'aria-hidden': 'true' });
-  const labelsName = h('span', { class: 'setting-name', 'aria-hidden': 'true' });
-  const node = h('div', { class: 'setup', id, role: 'group', hidden: true }, h('div', { class: 'setting' }, kind, stack), labels, values);
+  const kinds = TYPES.map((type) => button('', { icon: ICONS[type], round: true, role: 'radio', onclick: () => pick(type) }));
+  const kind = el('div', { class: 'kinds', role: 'radiogroup' }, kinds);
+  const stack = button('', { onclick: () => set('chart', writeType(chart.type, !chart.stacked)) });
+  const chips = el('div', { class: 'picks', role: 'group' });
+  const list = select('', [], '', pickLabels);
+  const valuesName = el('span', { class: 'setting-name', 'aria-hidden': 'true' });
+  const labelsName = el('span', { class: 'setting-name', 'aria-hidden': 'true' });
+  const labels = el('div', { class: 'setting' }, labelsName, list.el);
+  const values = el('div', { class: 'setting' }, valuesName, chips);
+  const node = el('div', { class: 'setup', id, role: 'group', hidden: true }, el('div', { class: 'setting' }, kind, stack), labels, values);
   const chipOf = new Map(); // a column's name -> its chip
-  let list = null; // the list of columns, and what is in it
-  let listed = '';
-  values.append(valuesName, chips);
+  let listed = ''; // what is in the list of columns
 
   kind.addEventListener('keydown', (e) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -980,29 +987,26 @@ function setup({ id, set }) {
       kinds[i].title = kindText({ type });
       kinds[i].setAttribute('aria-label', kinds[i].title);
     });
-    stack.textContent = t('Stacked');
+    stack.lastChild.textContent = t('Stacked');
     stack.setAttribute('aria-pressed', String(chart.stacked));
     stack.hidden = !chart.stacks;
 
     const { columns, x } = chart;
-    const options = [...columns.filter((c) => chart.type !== 'dots' || c.kind !== 'text').map((c) => [c.ref, words(c.name)]), [ROWS, t('Row numbers')]];
+    const options = [...columns.filter((c) => chart.type !== 'dots' || c.kind !== 'text').map((c) => ({ value: c.ref, label: words(c.name) })), { value: ROWS, label: t('Row numbers') }];
     const value = x.col < 0 ? ROWS : columns[x.col].ref;
     labelsName.textContent = t('Labels');
-    if (JSON.stringify(options) !== listed) {
-      listed = JSON.stringify(options);
-      const focused = list?.contains(document.activeElement);
-      list = select(t('Labels'), options, value, pickLabels);
-      labels.replaceChildren(labelsName, list);
-      if (focused) list.firstChild.focus();
-    }
-    list.firstChild.value = value;
+    list.input.setAttribute('aria-label', t('Labels'));
+    // (Left alone when nothing changed: it may be open.)
+    const now = JSON.stringify([value, options]);
+    if (now !== listed) list.set(value, options);
+    listed = now;
 
     valuesName.textContent = t('Values');
     chips.setAttribute('aria-label', t('Values'));
     const able = columns.map((c, i) => ({ ...c, i })).filter(({ kind: of, i }) => of === 'number' && (i !== x.col || chart.series.some(({ col }) => col === i)));
     for (const ref of chipOf.keys()) if (!able.some((c) => c.ref === ref)) chipOf.delete(ref);
     place(chips, able.map(({ ref, name, slot, i }) => {
-      if (!chipOf.has(ref)) chipOf.set(ref, h('button', { type: 'button', class: 'button chip' }, h('i', {}), h('span', {})));
+      if (!chipOf.has(ref)) chipOf.set(ref, el('button', { type: 'button', class: 'button text column' }, el('i'), el('span')));
       const chip = chipOf.get(ref);
       chip.onclick = () => pickValue(i);
       chip.firstChild.style.setProperty('--c', `var(--s${slot + 1})`);

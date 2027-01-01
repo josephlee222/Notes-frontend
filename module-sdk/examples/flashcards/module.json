@@ -6,7 +6,7 @@
     "zh-Hans": "抽认卡",
     "zh-Hant": "字卡"
   },
-  "version": "2.1.1",
+  "version": "2.2.0",
   "hostApi": 2,
   "summary": "Study cards written in your notes, each one asked again just before you would forget it",
   "summary_localized": {

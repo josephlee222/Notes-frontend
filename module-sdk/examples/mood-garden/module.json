@@ -6,7 +6,7 @@
     "zh-Hans": "心情花园",
     "zh-Hant": "心情花園"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "hostApi": 2,
   "summary": "Say how your day was with one tap, and something grows for it in a garden you can look back on",
   "summary_localized": {

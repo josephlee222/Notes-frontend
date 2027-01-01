@@ -1,8 +1,6 @@
 // Writing words for the board, in a dialog that shows them as they will be.
+import { dialog, el, t } from 'notes-kit';
 import { SHEETS } from './colours.js';
-import { dialog } from './dialog.js';
-import { el, isComposing } from './dom.js';
-import { t } from './i18n.js';
 import { KINDS, STYLES } from './kinds.js';
 import { nodesOf } from './parts.js';
 import { MOST_LETTERS } from './writing.js';
@@ -43,21 +41,17 @@ export function askWords(item) {
     on(!!text.trim());
   }
   field.addEventListener('input', draw);
-  field.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || isComposing(e)) return;
-    e.preventDefault();
-    field.form.requestSubmit();
-  });
   const done = dialog({
     title: item ? t('Change the words') : t('Add words'),
     name: 'writing',
-    body: [preview, field, el('div', { class: 'styles', role: 'group', 'aria-label': t('Written on') }, styles), el('div', { class: 'row colours', role: 'group', 'aria-label': t('Colour') }, colours)],
+    body: [preview, el('div', { class: 'field' }, field), el('div', { class: 'styles', role: 'group', 'aria-label': t('Written on') }, styles), el('div', { class: 'row colours', role: 'group', 'aria-label': t('Colour') }, colours)],
     actions: [
       { label: t('Cancel'), value: null },
       { label: item ? t('Save') : t('Add'), primary: true, value: () => (read().trim() ? { text: read(), style, colour } : undefined) },
     ],
-    ready: (fn) => (on = fn),
+    onOpen: ({ enable }) => (on = enable),
   });
+  field.select(); // (whoever opens words again often writes something else)
   draw();
   return done.then((value) => {
     if (value) last = { style, colour };

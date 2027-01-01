@@ -1,6 +1,6 @@
 // Choosing what the board lies on. Each paper is tried as soon as it is pressed.
-import { el, icon } from './dom.js';
-import { t } from './i18n.js';
+import CHECK from 'notes-kit/icons/CheckRounded';
+import { el, icon, t } from 'notes-kit';
 import { createPanel } from './panel.js';
 import { paperOf, PAPERS } from './papers.js';
 
@@ -13,7 +13,7 @@ export function createPaperPanel({ current, onPick, onMove, dark }) {
       ...PAPERS.map((p) => {
         const look = paperOf(p.id, dark());
         const on = p.id === now;
-        const swatch = el('span', { class: 'swatch', style: { 'background-color': look.colour, 'background-image': look.tile ? `url("${look.tile}")` : 'none', 'background-size': `${Math.min(look.size, 90)}px`, color: look.ink } }, on && icon('check'));
+        const swatch = el('span', { class: 'swatch', style: { 'background-color': look.colour, 'background-image': look.tile ? `url("${look.tile}")` : 'none', 'background-size': `${Math.min(look.size, 90)}px`, color: look.ink } }, on && icon(CHECK));
         return el('button', { type: 'button', role: 'radio', 'aria-checked': String(on), tabIndex: on ? 0 : -1, 'data-paper': p.id, onclick: () => pick(p.id) }, swatch, el('span', null, t(p.name)));
       }),
     );

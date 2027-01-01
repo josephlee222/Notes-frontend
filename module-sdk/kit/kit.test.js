@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, atMost, backIn, commas, compareText, dateOf, dayOf, dayText, daysBetween, eachAtOnce, kept, mergeFields, named, num, percent, relativeText, retrying, speak, t, tn, titleOf, today, trouble, undoKey } from 'notes-kit';
+import { addDays, atMost, backIn, changesTo, commas, compareText, copyText, dateOf, dayOf, dayText, daysBetween, dialog, eachAtOnce, keepFocus, kept, language, mergeFields, named, num, percent, relativeText, retrying, speak, t, tn, titleOf, today, trouble, undoKey } from 'notes-kit';
 import { checkWords } from 'notes-kit/testing';
 import { LANGUAGES } from '../../src/i18n/languages.js';
 import { OWN } from './words.js';
@@ -35,7 +36,14 @@ describe('words', () => {
     await speak('ja', { ja: async () => ({ default: { Hello: 'こんにちは' } }) });
     expect(t('Hello')).toBe('こんにちは');
     await speak('ja', { ja: () => Promise.reject(new Error('offline')) });
-    expect([t('Hello'), t('Cancel')]).toEqual(['Hello', 'Cancel']);
+    expect([t('Hello'), t('Cancel'), document.documentElement.lang]).toEqual(['Hello', 'Cancel', 'en']);
+  });
+  it('can be on their way while the page is drawn: it has the language already', async () => {
+    await speak('en');
+    const spoken = speak('ja', { ja: async () => ({ default: { Hello: 'こんにちは' } }) });
+    expect([t('Hello'), language(), document.documentElement.lang, commas('a', 'b')]).toEqual(['Hello', 'ja', 'ja', 'a、b']);
+    await spoken;
+    expect(t('Hello')).toBe('こんにちは');
   });
   it('take values, and what is missing stays in sight', async () => {
     await speak('en');
@@ -75,7 +83,7 @@ describe('dates', () => {
     const now = new Date(2026, 11, 30, 10);
     expect(['2026-12-30', '2026-12-31', '2026-12-29', '2027-01-02', '2027-01-20', '2026-12-01', 'soon'].map((d) => dayText(d, now))).toEqual(['Today', 'Tomorrow', 'Yesterday', 'Sat', '20 Jan 2027', '1 Dec', 'soon']);
     const from = (hours) => relativeText(new Date(+now + hours * 3600_000), now);
-    expect([0.5, -5, 20, -50, 24 * 90, -24 * 700].map(from)).toEqual(['in 30 minutes', '5 hours ago', 'tomorrow', '2 days ago', 'in 3 months', '2 years ago']);
+    expect([0.5, -5, 20, -50, 24 * 90, 24 * 400, -24 * 700].map(from)).toEqual(['in 30 minutes', '5 hours ago', 'tomorrow', '2 days ago', 'in 3 months', 'in 13 months', '2 years ago']);
   });
 });
 
@@ -91,6 +99,196 @@ describe('what changed in a text', () => {
     expect(backIn('a\nb\nc', 'a\nb\nc', 'a\nc')).toBe('a\nc');
     expect(backIn('new\na\nB\nc', 'a\nB\nc', 'a\nb\nc')).toBe('new\na\nb\nc');
     expect(backIn('a\nother\nc', 'a\nB\nc', 'a\nb\nc')).toBe(null);
+    // Taken back already, in the editor: nothing to do any more.
+    expect(backIn('a\nb\nc', 'a\nc', 'a\nb\nc')).toBe('a\nb\nc');
+    expect(backIn('a\nb', 'a\nb\nc', 'a\nb')).toBe('a\nb');
+  });
+});
+
+describe('the focus', () => {
+  it('goes back to what was drawn anew, or only moved, and nowhere else', () => {
+    const body = { name: 'body' };
+    const item = (key) => ({ key, isConnected: true, dataset: { key }, closest: () => item(key), focus: () => (document.activeElement = made.get(key)) });
+    const made = new Map(['a', 'b'].map((key) => [key, item(key)]));
+    const root = { contains: (n) => [...made.values()].includes(n), querySelector: (s) => made.get(/"(.+)"/.exec(s)[1]) || null };
+    vi.stubGlobal('CSS', { escape: (s) => s });
+    Object.assign(document, { body, activeElement: made.get('a') });
+    const without = (key) => () => {
+      made.get(key).isConnected = false;
+      made.delete(key);
+      document.activeElement = body;
+    };
+    keepFocus(root, () => {
+      without('a')();
+      made.set('a', item('a'));
+    });
+    expect(document.activeElement).toBe(made.get('a')); // another one with the same key
+    keepFocus(root, () => (document.activeElement = body));
+    expect(document.activeElement).toBe(made.get('a')); // the same one, in another place
+    keepFocus(root, () => made.get('b').focus());
+    expect(document.activeElement).toBe(made.get('b')); // the drawing gave it to something
+    keepFocus(root, without('b'), (key) => key === 'b' && made.get('a'));
+    expect(document.activeElement).toBe(made.get('a'));
+    document.activeElement = body;
+    keepFocus(root, () => {}, () => made.get('a'));
+    expect(document.activeElement).toBe(body); // it was not in there
+  });
+});
+
+describe('a dialog', () => {
+  it('is sent with Ctrl+Enter, but not from its other buttons, nor while a word is being put together', async () => {
+    const made = [];
+    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, addEventListener(name, fn) { this.on[name] = fn; } });
+    Object.assign(document, { body: node('body'), documentElement: { dataset: {} }, createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0ms' }));
+    const end = vi.fn();
+    const gone = dialog({ title: 'Delete it?', actions: [{ label: 'Cancel', value: null }, { label: 'Delete', value: true, primary: true, danger: true }] }).then(end);
+    const [cancel] = made.filter((n) => n.tag === 'button');
+    const press = async (target, more) => {
+      made.find((n) => n.tag === 'dialog').on.keydown({ key: 'Enter', ctrlKey: true, target, preventDefault() {}, stopPropagation() {}, ...more });
+      await new Promise((r) => setTimeout(r));
+    };
+    await press(cancel);
+    await press({}, { ctrlKey: false });
+    await press({}, { isComposing: true });
+    expect(end).not.toHaveBeenCalled();
+    await press({});
+    await gone;
+    expect(end).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('copying', () => {
+  it('works while the caret is in a field, where Safari first asks whether there is something', () => {
+    const page = new EventTarget();
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    vi.stubGlobal('removeEventListener', (name, fn, capture) => page.removeEventListener(name, fn, { capture })); // (Node doesn't know it in short)
+    let held = '';
+    const event = (name) => Object.assign(new Event(name, { cancelable: true }), { clipboardData: { setData: (type, text) => (held = text) } });
+    document.execCommand = () => !page.dispatchEvent(event('beforecopy')) && !page.dispatchEvent(event('copy'));
+    expect([copyText('1,200'), held]).toEqual([true, '1,200']);
+    // (And what someone copies later is theirs again.)
+    expect([document.execCommand(), held]).toEqual([false, '1,200']);
+  });
+});
+
+describe('changes to a code block', () => {
+  // The app's side: it takes a change only when the text is still the one it was made from, and tells the block about other
+  // people's typing a little later.
+  function app(code) {
+    const a = { real: code, told: code, saved: [], lost: [] };
+    a.write = vi.fn(async (next) => {
+      const was = a.told;
+      a.told = next;
+      await null;
+      const error = a.real !== was ? 'conflict' : a.refuse;
+      if (!error) a.real = next;
+      else if (a.told === next) a.told = was;
+      if (error) throw Object.assign(new Error(error), { code: error });
+    });
+    a.block = changesTo({ read: () => a.told, write: a.write, saved: (c, was, now) => a.saved.push([was, now]), lost: (c, e) => a.lost.push([c.typed, e.code]), patience: 1000 });
+    a.typed = (next) => (a.real = next);
+    a.tell = () => {
+      a.told = a.real;
+      a.block.heard();
+    };
+    return a;
+  }
+  /** A line at the end of the list under `name`, or null when that is gone. */
+  const add = (text, name = 'To do') => ({
+    typed: text,
+    edit(code) {
+      const lines = code.split('\n');
+      let at = lines.indexOf(name) + 1;
+      if (!at) return null;
+      while (lines[at]?.startsWith('- ')) at++;
+      return lines.toSpliced(at, 0, `- ${text}`).join('\n');
+    },
+  });
+  const settle = () => new Promise((r) => setTimeout(r));
+
+  it('makes a change again on the newest text when someone else typed meanwhile', async () => {
+    const a = app('To do\n- a\nDone');
+    a.typed('Later\n- x\nTo do\n- a\n- theirs\nDone');
+    a.block.make(add('mine'));
+    expect(a.block.text()).toBe('To do\n- a\n- mine\nDone');
+    await settle();
+    expect(a.lost).toEqual([]);
+    expect(a.block.text()).toBe('To do\n- a\n- mine\nDone'); // refused by now, and still on screen
+    a.tell();
+    expect(a.block.text()).toBe('Later\n- x\nTo do\n- a\n- theirs\n- mine\nDone');
+    await settle();
+    expect(a.real).toBe('Later\n- x\nTo do\n- a\n- theirs\n- mine\nDone');
+    expect(a.block.waiting).toEqual([]);
+    expect(a.saved).toHaveLength(1);
+  });
+  it('keeps the order of several changes, and what someone types all the while', async () => {
+    const a = app('To do\nDone\n- ');
+    for (let i = 0; i < 12; i++) {
+      a.typed(`${a.real}${i}`);
+      a.block.make(add(`c${i}`));
+      expect(a.block.text()).toContain(`- c${i}\n`);
+      if (i % 3 === 0) a.tell();
+      await null;
+      if (i % 4 === 1) a.tell();
+      if (i % 5 === 0) await settle();
+    }
+    for (let i = 0; i < 30 && a.block.waiting.length; i++) {
+      a.tell();
+      await settle();
+    }
+    expect(a.real).toBe(`To do\n${Array.from({ length: 12 }, (_, i) => `- c${i}`).join('\n')}\nDone\n- 01234567891011`);
+  });
+  it('gives a change back that can’t be made any more, and goes on with the next one', async () => {
+    const a = app('To do\nDoing\nDone\n- old');
+    a.typed('To do\nDone\n- old');
+    a.block.make(add('mine', 'Doing'));
+    a.block.make(add('next'));
+    a.tell();
+    expect(a.block.text()).toBe('To do\n- next\nDone\n- old');
+    await settle();
+    expect(a.lost).toEqual([['mine', 'gone']]);
+    expect(a.real).toBe('To do\n- next\nDone\n- old');
+  });
+  it('hears of the newer text before it hears of the refusal', async () => {
+    const a = app('To do');
+    a.typed('To do\n- theirs');
+    a.block.make(add('mine'));
+    a.tell();
+    expect(a.block.text()).toBe('To do\n- theirs\n- mine');
+    await settle();
+    expect(a.real).toBe('To do\n- theirs\n- mine');
+    expect(a.write).toHaveBeenCalledTimes(2);
+  });
+  it('says so when a change can’t be saved, and goes on with the next one', async () => {
+    const a = app('To do');
+    a.refuse = 'read_only';
+    a.block.make(add('one'));
+    await settle();
+    expect(a.lost).toEqual([['one', 'read_only']]);
+    expect(a.block.text()).toBe('To do');
+    a.refuse = null;
+    a.block.make(add('two'));
+    await settle();
+    expect(a.real).toBe('To do\n- two');
+  });
+  it('gives up when the newer text never comes', async () => {
+    vi.useFakeTimers();
+    const a = app('To do');
+    a.typed('something else');
+    a.block.make(add('one'));
+    await vi.advanceTimersByTimeAsync(900);
+    expect(a.lost).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(a.lost).toEqual([['one', 'conflict']]);
+  });
+  it('sends nothing for a change with nothing to do any more', async () => {
+    const a = app('To do\n- a');
+    a.block.make({ edit: (code) => code });
+    a.block.make(add('b'));
+    await settle();
+    expect(a.write).toHaveBeenCalledTimes(1);
+    expect(a.saved).toEqual([['To do\n- a', 'To do\n- a\n- b']]);
   });
 });
 
@@ -181,6 +379,18 @@ describe('what is kept', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect([s.value, it.error]).toEqual([{ a: 3 }, null]);
   });
+  it('sends what was changed while it was being saved', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const it = keep(s);
+    await it.load();
+    s.slow = () => new Promise((r) => setTimeout(r, 300));
+    it.set({ a: 1 });
+    await vi.advanceTimersByTimeAsync(100);
+    it.set({ a: 2 });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect([s.value, s.sets, it.saving]).toEqual([{ a: 2 }, 2, false]);
+  });
   it('isn’t undone by an answer from before it was saved', async () => {
     const s = serverOf({ a: 1 });
     const it = keep(s, {}, { delay: 0 });
@@ -262,10 +472,14 @@ describe('keeping up', () => {
     load();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(at.length).toBe(7);
-    fail = 'locked';
+    fail = 'timeout';
+    const again = Date.now();
     load();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(at.slice(7).map((x) => x - again)).toEqual([0, 1100]); // (after a success it waits as short as at first)
+    fail = 'locked';
     await vi.advanceTimersByTimeAsync(600_000);
-    expect(at.length).toBe(8);
+    expect(at.length).toBe(10);
   });
   it('asks at most so often, and doesn’t forget the last', async () => {
     vi.useFakeTimers();
@@ -298,5 +512,15 @@ describe('keeping up', () => {
     await expect(eachAtOnce([1, 2, 3, 4, 5, 6, 7], work, 3)).rejects.toThrow('three');
     expect([most, done.sort()]).toEqual([3, [1, 2, 4, 5, 6, 7]]);
     await eachAtOnce([], work);
+  });
+});
+
+describe('kit.css', () => {
+  it('shows where the focus is on a pressed button too, in a contrast theme', () => {
+    const css = readFileSync(new URL('./kit.css', import.meta.url), 'utf8');
+    const contrast = css.slice(css.indexOf('@media (forced-colors: active)'));
+    const pressed = contrast.split('\n').filter((line) => /^\s*\.button:is\(/.test(line));
+    expect(pressed.length).toBeGreaterThan(0);
+    for (const line of pressed) expect(line).toContain(':not(:focus-visible)');
   });
 });

@@ -1,65 +1,55 @@
 // The board page: draws `state`, animates what moved, and turns clicks, drags and keys into actions.
-import { addColumn, archive, discard, fold, moveCards, moveColumn, openNote, roomForColumn, sendAgain } from './actions.js';
+import { animate, el, isEnter, isTyping, keepFocus, menuOpen, onNewDay, reduced, refill, say, snack, start, t, titleOf } from 'notes-kit';
+import { addColumn, archive, discard, fold, moveCards, moveColumn, openNote, sendAgain } from './actions.js';
 import { canWrite, toggleList } from './cards.js';
-import { cardNodes, startAdding, strays, updateColumns } from './columns.js';
-import { dayOf } from './board.js';
-import { animate, h, icon, isEnter, reduced } from './dom.js';
+import { cardNodes, startAdding, tail, updateColumns } from './columns.js';
 import { dragging, sortable } from './drag.js';
-import { speak, t, titleOf } from './i18n.js';
 import { cardMenu, columnMenu, dateDialog, newColumn } from './menus.js';
 import { measure, slide } from './motion.js';
-import { connect, onTheme } from './notes-sdk.js';
-import { canEdit, drawWith, isFolded, render, settled, start, state } from './state.js';
+import { canEdit, drawWith, follow, isFolded, render, settled, state } from './state.js';
+import { texts } from './texts.js';
 import { focusSearch, makeToolbar, updateToolbar } from './toolbar.js';
-import { menuOpen, snack } from './ui.js';
+import './colours.css';
+import './drag.css';
+import './style.css';
 
-const root = document.getElementById('board');
-const say = document.getElementById('say'); // what a screen reader hears of moves made with the keys
-const end = h('div', { class: 'tail' });
+const root = el('main', { class: 'board', 'aria-busy': 'true' });
+const end = el('div', { class: 'tail' });
 
 // ---- Drawing ---------------------------------------------------------------------------------------------------------
 
 let first = true;
 function draw({ landed, fresh = false } = {}) {
-  if (dragging()) return; // what is dragged ends with a drawing of its own
+  if (!state.board || dragging()) return; // what is dragged ends with a drawing of its own
   const still = reduced() || first || fresh;
-  const before = !still && measure([...cardNodes.values(), ...root.querySelectorAll('.column')], root.querySelectorAll('.cards'), landed);
-  const focus = document.activeElement?.closest?.('.card, .column');
-  const focused = document.activeElement;
-
+  const columns = () => root.querySelectorAll('.column');
+  const before = !still && measure([...cardNodes.values(), ...columns()], root.querySelectorAll('.cards'), landed);
+  let shown;
   // Where the focus goes when its card leaves the board: the next one, or the button below.
-  const near = focus?.matches('.card') ? [neighbour(focus, 'ArrowDown'), neighbour(focus, 'ArrowUp'), focus.closest('.column')?.parts.add] : [];
-
-  root.setAttribute('aria-busy', String(!state.loaded));
-  const { shown, after } = updateColumns(root);
+  const card = document.activeElement?.closest?.('.card');
+  const near = card ? [card, neighbour(card, 'ArrowDown'), neighbour(card, 'ArrowUp'), card.closest('.column')?.parts.add] : [];
+  keepFocus(
+    root,
+    () => {
+      root.setAttribute('aria-busy', String(!state.loaded));
+      shown = updateColumns(root, end);
+      const more = tail();
+      refill(end, more.map((n) => n.textContent).join('\n'), () => more);
+    },
+    () => near.find((n) => n?.isConnected && n.offsetParent),
+  );
   updateToolbar();
-  const add = roomForColumn() && h('button', { type: 'button', class: 'add-column', 'data-do': 'add-column' }, icon('add'), h('span', {}, t('Add a column')));
-  const tail = state.loaded ? [...(roomForColumn() ? strays() : []), add].filter(Boolean) : [];
-  const key = tail.map((e) => e.textContent).join('\n');
-  if (end.dataset.key !== key) {
-    end.dataset.key = key;
-    end.replaceChildren(...tail);
-  }
-  if (after ? after.nextSibling !== end : root.firstChild !== end) root.append(end);
-
   // One card is in the tab order; the arrow keys go to the others.
-  const current = shown.includes(focus) ? focus : shown.find((n) => n.tabIndex === 0) || shown[0];
+  const focus = shown.find((n) => n.contains(document.activeElement));
+  const current = focus || shown.find((n) => n.tabIndex === 0) || shown[0];
   for (const n of shown) n.tabIndex = n === current ? 0 : -1;
-  if (focused !== document.activeElement && focused?.isConnected && focus) focused.focus({ preventScroll: true });
-  else if (focus && document.activeElement === document.body) {
-    // A part of it was made again: the same button in there, or the card. Else it left.
-    const what = focused.dataset.do;
-    const same = focus.isConnected && focus.offsetParent && ((what && focus.querySelector(`[data-do="${what}"]`)) || (focus.matches('.card') && focus));
-    const next = !same && near.find((n) => n?.isConnected && n.offsetParent);
-    if (same) same.focus({ preventScroll: true });
-    else if (next?.matches('.card')) focusCard(next);
-    else next?.focus();
-  }
+  if (card && focus && focus !== card) focus.scrollIntoView(NEAREST);
+
   if (first && state.loaded) first = false;
   if (fresh) animate(root, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
   if (still) return;
   slide(shown, before, { landed: landed && cardNodes.get(landed.id) });
-  slide(root.querySelectorAll('.column'), before, { landed: landed && root.querySelector(`.column[data-column="${CSS.escape(landed.id)}"]`), flying: false });
+  slide(columns(), before, { landed: landed && [...columns()].find((n) => n.dataset.column === landed.id), flying: false });
 }
 
 // ---- Clicks ----------------------------------------------------------------------------------------------------------
@@ -150,12 +140,13 @@ sortable({
 
 // ---- Keys ------------------------------------------------------------------------------------------------------------
 
+const NEAREST = { block: 'nearest', inline: 'nearest' };
 const focusCard = (node) => {
   if (!node) return;
   root.querySelectorAll('.card[tabindex="0"]').forEach((n) => (n.tabIndex = -1));
   node.tabIndex = 0;
   node.focus();
-  node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  node.scrollIntoView(NEAREST);
 };
 
 /** The card an arrow key goes to: along the column, or at the same height in the nearest one that has cards. */
@@ -188,14 +179,13 @@ function moveByKey(card, node, key) {
   if (!to || at < 0 || (to === column && at >= cards.length)) return;
   if (isFolded(to)) fold(to, false);
   moveCards([card.id], to, at);
-  const place = [...(cardNodes.get(card.id)?.parentNode.children || [])].indexOf(cardNodes.get(card.id)) + 1;
-  say.textContent = t('{title}: {column}, place {n}', { title: titleOf(card), column: to.name, n: place });
-  focusCard(cardNodes.get(card.id));
+  const now = cardNodes.get(card.id);
+  say(t('{title}: {column}, place {n}', { title: titleOf(card), column: to.name, n: [...(now?.parentNode.children || [])].indexOf(now) + 1 }));
+  focusCard(now);
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || menuOpen() || dragging() || !state.board || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target.closest?.('input, textarea, dialog')) return;
+  if (e.defaultPrevented || menuOpen() || isTyping(e) || dragging() || !state.board || e.ctrlKey || e.metaKey || e.altKey) return;
   const node = e.target.closest?.('.card') === e.target ? e.target : null;
   const card = node && cardOf(node);
   const arrow = e.key.startsWith('Arrow');
@@ -219,15 +209,14 @@ document.addEventListener('keydown', (e) => {
 
 // ---- Start -----------------------------------------------------------------------------------------------------------
 
-connect().then(async ({ language, features }) => {
-  await speak(language);
-  document.title = t('Board');
-  state.reminders = !features || features.includes('reminders');
-  makeToolbar();
-  drawWith((options) => state.board && draw(options));
-  onTheme(() => state.board && draw());
-  // Tomorrow becomes Today at midnight.
-  let day = dayOf(new Date());
-  setInterval(() => day !== dayOf(new Date()) && ((day = dayOf(new Date())), render()), 60_000);
-  start();
+start({
+  title: 'Board',
+  texts,
+  run({ features }) {
+    state.reminders = !features || features.includes('reminders');
+    document.body.append(...makeToolbar(), root);
+    drawWith(draw);
+    onNewDay(() => render()); // (Tomorrow becomes Today.)
+    follow();
+  },
 });

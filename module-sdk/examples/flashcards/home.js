@@ -1,15 +1,20 @@
 // The first view of the page: what is due today, the week so far, and the decks.
+import { button, dateText, el, icon, num, place, t, titleOf, tn } from 'notes-kit';
+import ADD from 'notes-kit/icons/Add';
+import CHART from 'notes-kit/icons/BarChart';
+import NEXT from 'notes-kit/icons/ChevronRight';
+import PLAY from 'notes-kit/icons/PlayArrowOutlined';
+import SETTINGS from 'notes-kit/icons/Tune';
+import { notes, ui } from 'notes-sdk';
 import { deckText } from './cards.js';
 import { streak } from './decks.js';
-import { el, icon, outlined } from './dom.js';
 import { cardsForm, example } from './form.js';
 import { dayOf, dayStart } from './fsrs.js';
-import { bar, notes, ui } from './notes-sdk.js';
-import { iconButton, meter, now, spinner, todo } from './parts.js';
+import { dueAndNew, meter, now, ownButtons, spinner, todo } from './parts.js';
 import { allSettings } from './settings.js';
-import { list, noneLeft, relative, t, tn, trouble, weekday } from './words.js';
+import { list, noneLeft, relative, trouble } from './words.js';
 
-/** ctx: what app.js gives its views. Returns { node, draw(), bar() }: bar() is what is in the app bar (bar.set in the SDK). */
+/** ctx: what index.js gives its views. Returns { node, draw(), bar() }: bar() is what is in the app bar (bar.set in the SDK). */
 export function createHome(ctx) {
   const { store } = ctx;
   let form = null; // the new deck's form while it is open
@@ -19,17 +24,16 @@ export function createHome(ctx) {
   const node = el('div', { class: 'view home' }, Object.values(parts));
 
   function draw() {
-    const fill = (part, ...nodes) => part.replaceChildren(...nodes.filter(Boolean));
     const decks = store.list();
     if (ctx.failed && !ctx.loaded) {
-      fill(parts.today, message(t("Couldn't load your cards."), trouble(ctx.failed, t('Check the connection and try again.')), el('button', { class: 'button primary', type: 'button', onclick: ctx.load }, t('Try again'))));
-      for (const p of [parts.toolbar, parts.decks]) fill(p);
+      place(parts.today, [message(t("Couldn't load your cards."), trouble(ctx.failed, t('Check the connection and try again.')), button(t('Try again'), { class: 'primary', onclick: ctx.load }))]);
+      for (const p of [parts.toolbar, parts.decks]) place(p, []);
       return;
     }
-    fill(parts.today, today(decks));
-    fill(parts.toolbar, toolbar(decks));
-    if (parts.form.firstChild !== (form?.node || null)) fill(parts.form, form?.node);
-    fill(parts.decks, decks.length ? el('ul', { class: 'decks' }, decks.map(deckCard)) : ctx.loaded ? firstDeck() : skeletons());
+    place(parts.today, [today(decks)]);
+    place(parts.toolbar, [ctx.loaded && decks.length > 0 && toolbar()]);
+    place(parts.form, [form?.node]);
+    place(parts.decks, [decks.length ? el('ul', { class: 'decks' }, decks.map(deckCard)) : ctx.loaded ? firstDeck() : skeletons()]);
   }
 
   // (Moves in when it first appears, not every time it is drawn.)
@@ -52,7 +56,7 @@ export function createHome(ctx) {
     const text = wait
       ? el('span', { class: 'skeleton line short' })
       : due + fresh
-        ? list([due && t('{n} due', { n: due }), fresh && t('{n} new', { n: fresh })])
+        ? list(dueAndNew(due, fresh))
         : next
           ? t('Next cards {when}', { when: relative(next, now()) })
           : decks.length
@@ -66,7 +70,7 @@ export function createHome(ctx) {
         el(
           'button',
           { class: 'button primary big', type: 'button', 'data-key': 'all', disabled: !!ctx.opening, onclick: () => ctx.begin(store.list().filter((d) => d.state === 'ready'), 'all') },
-          ctx.opening === 'all' ? spinner() : icon('play'),
+          ctx.opening === 'all' ? spinner() : icon(PLAY),
           t('Study now'),
         ),
       week(),
@@ -82,42 +86,33 @@ export function createHome(ctx) {
     return el(
       'button',
       { class: 'week', type: 'button', 'data-key': 'week', title: t('Statistics'), onclick: () => ctx.go({ name: 'stats' }) },
-      el('span', { class: 'week-days', 'aria-hidden': 'true' }, days.map((d, i) => el('span', { class: `${store.days[dayOf(d)] ? 'on' : ''}${i === 6 ? ' now' : ''}` }, weekday(d)))),
+      el('span', { class: 'week-days', 'aria-hidden': 'true' }, days.map((d, i) => el('span', { class: `${store.days[dayOf(d)] ? 'on' : ''}${i === 6 ? ' now' : ''}` }, dateText(d * 1000, { weekday: 'narrow' })))),
       el('span', { class: 'week-text' }, row ? tn(row, '{n} day in a row', '{n} days in a row') : t('Study today to start a new row')),
     );
   }
 
-  const buttons = () =>
+  const actions = () =>
     ctx.loaded && store.list().length > 0
       ? [
-          { id: 'stats', icon: 'stats', label: t('Statistics'), onPress: () => ctx.go({ name: 'stats' }) },
-          { id: 'settings', icon: 'settings', label: t('Study settings'), onPress: () => allSettings(store) },
+          { id: 'stats', icon: CHART, label: t('Statistics'), onPress: () => ctx.go({ name: 'stats' }) },
+          { id: 'settings', icon: SETTINGS, label: t('Study settings'), onPress: () => allSettings(store) },
         ]
       : [];
-
-  function toolbar(decks) {
-    if (!ctx.loaded || !decks.length) return null;
-    return el(
-      'header',
-      { class: 'toolbar' },
-      el('h2', null, t('Decks')),
-      !bar.here && buttons().map((b) => iconButton(b.icon, b.label, b.onPress, { 'data-key': b.id })),
-      !form && el('button', { class: 'button tonal', type: 'button', 'data-key': 'new', onclick: openForm }, icon('add'), t('New deck')),
-    );
-  }
+  const newDeck = (look) => button(t('New deck'), { icon: ADD, class: look, 'data-key': 'new', onclick: openForm });
+  const toolbar = () => el('header', { class: 'toolbar' }, el('h2', null, t('Decks')), ownButtons(actions()), !form && newDeck('tonal'));
 
   function deckCard(deck) {
     const c = store.counts(deck);
     const fresh = Math.min(c.fresh, store.freshFor(deck));
     const isNew = !seen.has(deck.id);
     seen.add(deck.id);
-    const title = deck.title || t('Untitled');
+    const title = titleOf(deck);
     const box = (...rest) =>
       el(
         'li',
         { class: `deck${isNew ? ' in' : ''}`, 'data-deck': deck.id },
         // (The whole card opens the deck; the button's box is spread over it.)
-        el('h3', { class: deck.title ? '' : 'untitled' }, el('button', { class: 'cover', type: 'button', 'data-key': `deck ${deck.id}`, onclick: () => ctx.go({ name: 'deck', id: deck.id }) }, title), icon('next')),
+        el('h3', { class: deck.title ? '' : 'untitled' }, el('button', { class: 'cover', type: 'button', 'data-key': `deck ${deck.id}`, onclick: () => ctx.go({ name: 'deck', id: deck.id }) }, title), icon(NEXT)),
         ...rest,
       );
     if (deck.state === 'loading') return box(el('span', { class: 'skeleton line short' }));
@@ -126,7 +121,7 @@ export function createHome(ctx) {
     const something = c.due + fresh > 0;
     const key = `study ${deck.id}`;
     return box(
-      el('p', { class: 'deck-text' }, list([tn(c.total + c.aside, '{n} card', '{n} cards'), c.learnt && t('{n} learnt', { n: c.learnt })])),
+      el('p', { class: 'deck-text' }, list([tn(c.total + c.aside, '{n} card', '{n} cards'), c.learnt && t('{n} learnt', { n: num(c.learnt) })])),
       meter(c),
       el(
         'div',
@@ -150,7 +145,7 @@ export function createHome(ctx) {
       { class: messageClass() },
       el('pre', { class: 'example', 'aria-hidden': 'true' }, example()),
       el('p', null, t('Every line is a card. With three colons it is asked both ways. You can also add a Flashcards block to a note you have: in the editor, choose Insert.')),
-      el('button', { class: 'button primary', type: 'button', 'data-key': 'new', onclick: openForm }, icon('add'), t('New deck')),
+      newDeck('primary'),
     );
   }
 
@@ -182,5 +177,5 @@ export function createHome(ctx) {
     form.focus();
   }
 
-  return { node, draw, bar: () => ({ title: t('Flashcards'), actions: outlined(buttons()) }) };
+  return { node, draw, bar: () => ({ title: t('Flashcards'), actions: actions() }) };
 }

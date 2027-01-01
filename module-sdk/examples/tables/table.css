@@ -51,7 +51,7 @@ td,
 th {
   position: relative;
   padding: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--notes-divider);
   vertical-align: top;
   text-align: start;
   font-weight: inherit;
@@ -92,7 +92,7 @@ td[data-c] {
 
 /* ---- Names ---- */
 .names th {
-  border-bottom: 1.5px solid var(--line);
+  border-bottom: 1.5px solid var(--notes-divider);
   vertical-align: bottom;
 }
 .names button {
@@ -111,8 +111,11 @@ td[data-c] {
   line-height: 1.125rem;
   text-align: start;
   cursor: pointer;
-  outline: none;
   transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
+}
+.names button,
+.handle button {
+  outline-offset: -2px;
 }
 .number button {
   justify-content: flex-end;
@@ -188,7 +191,6 @@ tfoot .handle {
   background: none;
   color: var(--notes-text-muted);
   cursor: pointer;
-  outline: none;
   opacity: 0;
   transition: opacity var(--notes-short) linear, background-color var(--notes-short) linear;
 }
@@ -272,16 +274,12 @@ tr > td[data-c].in-range,
 .plane:focus-within td.at:not(.typing)::after {
   box-shadow: inset 0 0 0 2px var(--notes-primary);
 }
-.names button:focus-visible,
-.handle button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--notes-primary);
-}
 
 /* ---- Typing ---- */
 .typing > * {
   visibility: hidden;
 }
-.field {
+.editor {
   position: absolute;
   z-index: 2;
   display: block;
@@ -300,26 +298,26 @@ tr > td[data-c].in-range,
   outline: none;
 }
 /* (Out of sight, for an input method to begin a word in.) */
-.field.waiting {
+.editor.waiting {
   opacity: 0;
   pointer-events: none;
 }
-div.field {
+div.editor {
   width: max-content;
   max-width: 100%;
   visibility: hidden;
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
-.field.number {
+.editor.number {
   text-align: end;
 }
-.field.head {
+.editor.head {
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.125rem;
 }
-.field::placeholder {
+.editor::placeholder {
   color: var(--notes-text-muted);
   opacity: 1;
 }
@@ -354,19 +352,20 @@ div.field {
   gap: 6px;
 }
 .chips .button {
-  min-height: 1.75rem;
   max-width: 200px;
-  padding: 3px 10px;
 }
 .chips .button span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.chips .round {
+  background-color: var(--notes-hover);
+  color: var(--notes-text);
+}
 .chips .function {
-  padding: 3px 8px;
+  padding-inline: 8px;
 }
 .sign-key {
-  min-width: 28px;
   font-size: 0.9375rem;
 }
 
@@ -374,6 +373,11 @@ div.field {
 .more {
   justify-self: start;
   margin-inline-start: 22px;
+}
+.more,
+.bar > .button,
+.chips .function {
+  color: var(--notes-text-muted);
 }
 .bar {
   display: flex;
@@ -398,7 +402,7 @@ div.field {
   flex-basis: 0;
   padding: 0;
 }
-.bar .undo {
+.bar > .undo {
   color: var(--notes-primary);
 }
 .views {
@@ -418,27 +422,19 @@ div.field {
 }
 
 /* ---- The cards of a column and of a row ---- */
-.menu {
+.popover {
   display: grid;
   gap: 2px;
 }
-.menu .button {
+.popover .button {
   justify-content: flex-start;
-  width: 100%;
   min-height: 2.25rem;
   padding: 6px 14px 6px 10px;
   border-radius: 10px;
-  color: var(--notes-text);
   text-align: start;
   white-space: normal;
 }
-.menu .button.danger {
-  color: var(--notes-error);
-}
-.menu .button[aria-pressed='true'] {
-  color: var(--notes-on-primary-container);
-}
-.menu .button .icon {
+.popover .button .icon {
   opacity: 0.75;
 }
 .pair {
@@ -446,7 +442,7 @@ div.field {
   grid-template-columns: 1fr 1fr;
   gap: 2px;
 }
-.menu .row {
+.popover .row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -455,15 +451,14 @@ div.field {
   font-size: 0.8125rem;
   font-weight: 500;
 }
-.menu .select {
+.popover .select {
   flex: 1;
 }
-.menu hr {
+.popover hr {
   width: 100%;
-  height: 1px;
   margin: 4px 0;
   border: 0;
-  background: var(--line);
+  border-top: 1px solid var(--notes-divider);
 }
 
 @media (pointer: fine) {
@@ -493,30 +488,24 @@ div.field {
     position: absolute;
     inset: 0 -8px;
   }
-  .field {
+  .editor {
     padding: 11px 9px;
     /* (Safari zooms in on anything smaller.) */
     font-size: max(16px, 1rem);
   }
-  .field.head {
+  .editor.head {
     font-size: max(16px, 1rem);
     line-height: 1.25rem;
   }
-  .chips .button {
-    min-height: 2.5rem;
+  .chips .button:not(.round) {
     padding: 6px 14px;
   }
-  .sign-key {
-    min-width: 2.5rem;
-  }
-  .menu .button {
+  .popover .button {
     min-height: 2.75rem;
   }
 }
 @media (forced-colors: active) {
-  .plane:focus-within td.at:not(.typing)::after,
-  .names button:focus-visible,
-  .handle button:focus-visible {
+  .plane:focus-within td.at:not(.typing)::after {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -526,9 +515,8 @@ div.field {
     background: Highlight;
     color: HighlightText;
   }
-  .field,
-  .help,
-  .popover {
+  .editor,
+  .help {
     border: 1px solid CanvasText;
   }
 }

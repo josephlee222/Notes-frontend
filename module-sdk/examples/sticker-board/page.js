@@ -1,23 +1,29 @@
 // The open board and everything around it: what a press on it, a button or a key does. The parts don't know each other; they meet here.
+import ADD from 'notes-kit/icons/AddRounded';
+import DRAW from 'notes-kit/icons/BrushOutlined';
+import DELETE from 'notes-kit/icons/DeleteOutlineRounded';
+import PHOTO from 'notes-kit/icons/ImageOutlined';
+import LESS from 'notes-kit/icons/RemoveRounded';
+import WORDS from 'notes-kit/icons/StickyNote2Outlined';
+import FIT from 'notes-kit/icons/ZoomOutMapRounded';
+import { animate, button, el, hideSnack, icon, isComposing, isTyping, letterOf, percent, reduced, say, snack, t, undoKey } from 'notes-kit';
 import { urlOf } from './art.js';
 import { PAPER } from './board.js';
 import { createCanvas } from './canvas.js';
 import { createDrawing } from './draw.js';
-import { animate, el, icon, iconButton, isComposing, reduced, say } from './dom.js';
 import { apart, around, boundsOf, clamp, freePlace, plain, SIZE } from './geometry.js';
 import { createGestures } from './gestures.js';
-import { percent, t } from './i18n.js';
 import { kindOf } from './kinds.js';
 import { stickerOf } from './packs/index.js';
 import { paperOf } from './papers.js';
 import { createPaperPanel } from './papers-panel.js';
 import { createPhotos, picturesIn } from './photos.js';
 import { createSelection } from './selection.js';
-import { hideSnack, snack } from './snack.js';
 import { newId } from './store.js';
 import { createTray, usedLast } from './tray.js';
 import { askWords } from './wordsform.js';
 
+const STICKERS = 'M12 2a10 10 0 0 0 0 20c.8 0 1.5-.2 2-.7l6.6-6.6c.5-.5.8-1.2.9-1.9.1-.3.5-.5.5-.8A10 10 0 0 0 12 2m0 18a8 8 0 1 1 7.9-9.3h-.4c-4.9 0-8.8 3.9-8.8 8.8 0 .2 0 .3.1.5zm1-.9c.2-3.3 2.8-6 6.1-6.2zM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m5.5 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3';
 const TOOLBAR = 84; // what the bar at the bottom takes, with the room around it
 
 /**
@@ -65,20 +71,21 @@ export function createPage({ dark, recent, top, onChange }) {
   const papers = createPaperPanel({ dark, current: () => board?.paper, onPick: (id) => board.change({ [PAPER]: { paper: id } }, { what: 'paper' }), onMove: shift });
   const photos = createPhotos({ place: (item, at, on) => put(item, at, { on }), board: () => board, onState: onChange });
 
-  const tool = (name, label, onclick) => el('button', { type: 'button', class: 'tool', 'data-tool': name, onclick }, icon(name), el('span', null, label));
-  const bin = el('div', { class: 'bin', 'aria-hidden': 'true' }, icon('delete'), el('span', null, t('Remove')));
+  const tool = (name, path, label, onclick) => el('button', { type: 'button', class: 'tool', 'data-tool': name, onclick }, icon(path), el('span', null, label));
+  const bin = el('div', { class: 'bin', 'aria-hidden': 'true' }, icon(DELETE), el('span', null, t('Remove')));
   const tools = el(
     'div',
     { class: 'float tools', role: 'group', 'aria-label': t('Put on the board') },
-    tool('stickers', t('Stickers'), () => toggle(tray)),
-    tool('draw', t('Draw'), () => draw()),
-    tool('photo', t('Photo'), () => photos.choose()),
-    tool('words', t('Words'), () => write()),
+    tool('stickers', STICKERS, t('Stickers'), () => toggle(tray)),
+    tool('draw', DRAW, t('Draw'), () => draw()),
+    tool('photo', PHOTO, t('Photo'), () => photos.choose()),
+    tool('words', WORDS, t('Words'), () => write()),
     bin,
   );
   const scale = el('button', { type: 'button', class: 'scale', title: t('Real size'), onclick: () => canvas.zoom(middle(), 1 / canvas.view.zoom, { calm: true }) });
-  const all = iconButton('fit', t('Show everything'), () => showAll());
-  const closer = el('div', { class: 'float zoomer', role: 'group', 'aria-label': t('Zoom') }, iconButton('minus', t('Further away'), () => canvas.zoom(middle(), 1 / 1.4, { calm: true }), { class: 'round fine' }), scale, iconButton('add', t('Closer'), () => canvas.zoom(middle(), 1.4, { calm: true }), { class: 'round fine' }), all);
+  const closerBy = (label, path, times) => button(label, { icon: path, round: true, class: 'fine', onclick: () => canvas.zoom(middle(), times, { calm: true }) });
+  const all = button(t('Show everything'), { icon: FIT, round: true, onclick: () => showAll() });
+  const closer = el('div', { class: 'float zoomer', role: 'group', 'aria-label': t('Zoom') }, closerBy(t('Further away'), LESS, 1 / 1.4), scale, closerBy(t('Closer'), ADD, 1.4), all);
   const some = ['strawberry', 'cat', 'sun'].map(stickerOf).filter(Boolean);
   const empty = el('div', { class: 'empty', hidden: true }, el('div', { class: 'some', 'aria-hidden': 'true' }, some.map((s) => el('img', { alt: '', src: urlOf(s) }))), el('h2', null, t('Nothing on this board yet')), el('p', null, t('Stick something on it: stickers, photos, a few words, or a drawing of your own.')));
   // (The bar comes first, so that nobody has to go through all the things to get to it.)
@@ -172,7 +179,7 @@ export function createPage({ dark, recent, top, onChange }) {
   function shift({ calm = true } = {}) {
     const r = room();
     const now = { x: r.right / 2, y: (r.bottom - TOOLBAR) / 2 };
-    // (For all that floats, also outside of this page: snack.js.)
+    // (For all that floats, also outside of this page: the message of the kit.)
     document.body.style.setProperty('--covered', `${r.bottom > TOOLBAR ? r.bottom : 0}px`);
     document.body.style.setProperty('--beside', `${r.right}px`);
     // With fingers there is no need for all of the zoom's buttons, and beside a panel or on a narrow board no room.
@@ -311,7 +318,7 @@ export function createPage({ dark, recent, top, onChange }) {
     const next = selection.id === id && canvas.nodeOf(id)?.contains(document.activeElement);
     board.change({ [id]: null });
     if (next) tools.querySelector('button').focus({ preventScroll: true });
-    snack(t('Removed from the board'), { label: t('Undo'), run: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
+    snack(t('Removed from the board'), { undo: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
   }
   function step(way) {
     const ids = board?.[way]();
@@ -333,7 +340,6 @@ export function createPage({ dark, recent, top, onChange }) {
 
   const PUSH = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function key(e) {
-    const field = e.target.closest?.('input, textarea, select');
     if (!board || isComposing(e) || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && !e.repeat) {
       if (gestures.cancel()) return;
@@ -342,14 +348,12 @@ export function createPage({ dark, recent, top, onChange }) {
       if (selection.node.contains(document.activeElement)) return canvas.nodeOf(selection.id)?.focus({ preventScroll: true });
       return select(null);
     }
-    if (field || gestures.busy) return;
-    const ctrl = e.ctrlKey || e.metaKey;
-    const letter = e.key.toLowerCase();
-    if (ctrl && letter === 'z') return done(e, () => step(e.shiftKey ? 'redo' : 'undo'));
-    if (ctrl && letter === 'y') return done(e, () => step('redo'));
+    if (isTyping(e) || gestures.busy) return;
+    const way = undoKey(e);
+    if (way) return done(e, () => step(way));
     const id = selection.id;
     const item = id && board.get(id);
-    if (ctrl && letter === 'd') return done(e, () => item && run('copy'));
+    if ((e.ctrlKey || e.metaKey) && letterOf(e) === 'd') return done(e, () => item && run('copy'));
     // (On many keyboards the brackets are made with AltGr, which is Ctrl and Alt on Windows, or with Option.)
     if (e.metaKey || ((e.ctrlKey || e.altKey) && !(e.altKey && '[]'.includes(e.key)))) return;
     if (e.key === ' ' && !e.target.closest?.('button')) return done(e, () => (gestures.space = true));
@@ -405,12 +409,13 @@ export function createPage({ dark, recent, top, onChange }) {
   addEventListener('keydown', () => (withKeys = true), true);
   addEventListener('pointerdown', () => (withKeys = false), true);
   addEventListener('keydown', key);
-  addEventListener('keyup', (e) => e.key === ' ' && (gestures.space = false));
+  // (Heard first, for a dialog may have opened meanwhile, and that keeps its keys to itself.)
+  addEventListener('keyup', (e) => e.key === ' ' && (gestures.space = false), true);
   addEventListener('blur', () => (gestures.space = false));
 
   // ---- The clipboard, and files dropped on the board ----
 
-  const typing = () => !!document.activeElement?.closest?.('input, textarea') || !!document.querySelector('dialog[open]');
+  const typing = () => isTyping({ target: document.activeElement }) || !!document.querySelector('dialog[open]');
   const SAYS = (item) => (item.kind === 'words' ? item.text : kindOf(item).name(item));
   function copy(e) {
     const item = selection.id && board?.get(selection.id);

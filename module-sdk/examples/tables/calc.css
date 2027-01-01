@@ -30,7 +30,7 @@
   position: relative;
 }
 .words,
-.field {
+.editor {
   min-height: 1.75rem;
   margin: 0;
   padding: 4px 8px;
@@ -62,7 +62,7 @@
 .typing .words {
   visibility: hidden;
 }
-.field {
+.editor {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -74,7 +74,7 @@
   resize: none;
   overflow: hidden;
 }
-.field::placeholder {
+.editor::placeholder {
   color: var(--notes-text-muted);
   opacity: 1;
 }
@@ -99,7 +99,7 @@
   -webkit-user-select: none;
   user-select: none;
   cursor: pointer;
-  outline: none;
+  outline-offset: -2px;
   transition: background-color var(--notes-short) linear;
 }
 /* (Not finished typing: the last result, until there is a new one.) */
@@ -179,9 +179,6 @@
   background: var(--fill);
   box-shadow: inset 0 0 0 1.5px var(--notes-primary);
 }
-.result:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--notes-primary);
-}
 /* (Around the whole line.) */
 .words:focus-visible::after {
   content: '';
@@ -192,42 +189,23 @@
   pointer-events: none;
 }
 .add {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
   width: 100%;
-  min-height: 2rem;
   margin-top: 2px;
-  padding: 4px 8px;
-  border: 0;
+  padding-inline: 8px;
   border-radius: 8px;
-  background: none;
+  background-color: transparent; /* (not `background`, or the kit's picture over it under the pointer would be gone) */
   color: var(--notes-text-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  outline: none;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
-}
-.add .icon {
-  width: 1rem;
-  height: 1rem;
 }
 .add:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--notes-primary);
+  outline-offset: -2px;
 }
 @media (hover: hover) {
   .editable .line:not(.typing):hover,
-  .add:hover,
   .result:enabled:hover {
     background: var(--notes-hover);
   }
-  .add:hover {
-    color: var(--notes-text);
-  }
 }
-.add:active,
 .result:enabled:active {
   background: var(--notes-divider);
 }
@@ -238,11 +216,11 @@
     line-height: 1.5rem;
   }
   .words,
-  .field {
+  .editor {
     min-height: 2.5rem;
   }
   .words,
-  .field,
+  .editor,
   .result,
   .mark,
   .typing .trouble {
@@ -254,18 +232,12 @@
     font-size: 0.8125rem;
     line-height: 1.125rem;
   }
-  .add {
-    min-height: 2.5rem;
-    font-size: 0.875rem;
-  }
 }
 
 /* ---- High contrast, which shows no shadows ---- */
 @media (forced-colors: active) {
   .typing,
-  .result:focus-visible,
-  .words:focus-visible::after,
-  .add:focus-visible {
+  .words:focus-visible::after {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

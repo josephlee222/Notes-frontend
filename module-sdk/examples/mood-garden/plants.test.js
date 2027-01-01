@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { monthsOf, weeksOf } from './days.js';
 import { distance, hill, measure } from './land.js';
@@ -55,18 +54,4 @@ describe('visitors', () => {
     expect(nextVisitor(28)).toBe(null); // (February has them all too)
     expect(VISITORS.map((v) => v.days)).toEqual([...VISITORS.map((v) => v.days)].sort((a, b) => a - b));
   });
-});
-
-it('the page asks for all of its files at once', () => {
-  const fileOf = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
-  const needs = (name, all = new Set()) => {
-    for (const [, file] of fileOf(name).matchAll(/^import [^;]*?from '\.\/([\w-]+\.js)';/gms)) {
-      if (all.has(file)) continue;
-      all.add(file);
-      if (file !== 'notes-sdk.js') needs(file, all);
-    }
-    return all;
-  };
-  const listed = [...fileOf('index.html').matchAll(/modulepreload" href="([\w-]+\.js)"/g)].map(([, file]) => file);
-  expect(listed.sort()).toEqual([...needs('app.js')].sort());
 });

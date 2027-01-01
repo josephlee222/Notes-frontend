@@ -72,7 +72,8 @@ export function relativeText(at, now = new Date()) {
   const word = intl('RelativeTimeFormat', { numeric: 'auto' });
   const date = moment(at);
   const days = daysBetween(dayOf(now), dayOf(date));
-  if (Math.abs(days) >= 365) return word.format(Math.round(days / 365.25), 'year');
+  // (Not for one year: that is written as "next year", which 13 months from December isn't.)
+  if (Math.abs(days) >= 548) return word.format(Math.round(days / 365.25), 'year');
   if (Math.abs(days) >= 60) return word.format(Math.round(days / 30.4), 'month');
   if (days) return word.format(days, 'day');
   const minutes = Math.round((date - now) / 60_000);

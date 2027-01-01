@@ -3,13 +3,12 @@
 //
 // When the page is left before that, the app goes on with the uploads. What was on its way is noted down under 'late':
 // { <id>: { at, boards: { <board>: { <thing>: item } } } }, and is put on its board when the page is opened again (find).
-import { el } from './dom.js';
-import { t, trouble } from './i18n.js';
+import { el, snack, t, tn } from 'notes-kit';
+import { storage, uploads } from 'notes-sdk';
 import { PHOTO } from './kinds.js';
-import { storage, uploads } from './notes-sdk.js';
 import { shrink } from './shrink.js';
-import { snack } from './snack.js';
 import { newId } from './store.js';
+import { trouble } from './trouble.js';
 
 const AT_ONCE = 12;
 const RETRY = [3_000, 10_000, 30_000];
@@ -63,7 +62,7 @@ export function createPhotos({ place, board, onState }) {
     }
     const said = [];
     if (pictures.length > AT_ONCE) said.push(t('At most {n} pictures can be added at once.', { n: AT_ONCE }));
-    if (wrong) said.push(files.length === 1 ? t('This file is not a picture that can be used here.') : t("{n} files weren't added: they are not pictures that can be used here.", { n: wrong }));
+    if (wrong) said.push(files.length === 1 ? t('This file is not a picture that can be used here.') : tn(wrong, "{n} file wasn't added: it is not a picture that can be used here.", "{n} files weren't added: they are not pictures that can be used here."));
     if (said.length) snack(said.join(' '));
   }
 

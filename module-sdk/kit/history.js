@@ -4,6 +4,7 @@
 /** The text `code` with what is different between `from` and `to` taken over, or null when someone else changed those lines. */
 export function backIn(code, from, to) {
   if (code === from) return to;
+  if (code === to) return code; // (the editor's own undo was quicker: a line that is back must not come twice)
   const [now, a, b] = [code, from, to].map((text) => text.split('\n'));
   let top = 0;
   while (top < Math.min(a.length, b.length) && a[top] === b[top]) top++;

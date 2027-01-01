@@ -1,7 +1,7 @@
 // A panel to pick from while the board stays in use: a sheet from the bottom on narrow screens, which can be pushed down, and a card
 // beside the board where there is room.
-import { el, iconButton, reduced } from './dom.js';
-import { t } from './i18n.js';
+import CLOSE from 'notes-kit/icons/CloseRounded';
+import { animate, button, el, t } from 'notes-kit';
 
 /** Whether panels come from the bottom. (page.css has the same line.) */
 export const isNarrow = () => matchMedia('(max-width: 839px) and (min-height: 481px), (max-width: 599px)').matches;
@@ -9,7 +9,7 @@ export const isNarrow = () => matchMedia('(max-width: 839px) and (min-height: 48
 /** head: what is beside its title; body: what is in it. onMove(): it came, went or changed its size. */
 export function createPanel({ title, head = [], body, name, onMove }) {
   const label = el('h2', { id: `${name}-title` }, title);
-  const close = iconButton('close', t('Close'), () => panel.close());
+  const close = button(t('Close'), { icon: CLOSE, round: true, onclick: () => panel.close() });
   const top = el('header', null, el('span', { class: 'grip', 'aria-hidden': 'true' }), label, close);
   const node = el('section', { class: `panel float ${name}`, 'aria-labelledby': `${name}-title`, hidden: true }, top, head, el('div', { class: 'scroll' }, body));
   let before = null; // what had the focus
@@ -58,8 +58,9 @@ export function createPanel({ title, head = [], body, name, onMove }) {
   function slide(from, to, duration) {
     const now = sliding?.playState === 'running' ? getComputedStyle(node).transform : from;
     sliding?.cancel();
-    sliding = reduced() || !node.animate ? null : node.animate([{ transform: now }, { transform: to }], { duration, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: node.inert ? 'forwards' : 'none' });
-    return Promise.resolve(sliding?.finished).catch(() => {});
+    const going = animate(node, [{ transform: now }, { transform: to }], { duration, fill: node.inert ? 'forwards' : 'none' });
+    sliding = going.animation;
+    return going;
   }
 
   // Pushed down with a finger on its head.

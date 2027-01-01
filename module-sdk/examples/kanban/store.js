@@ -6,35 +6,41 @@
 //
 // Version 1 had one board and kept its order as three lists under "order". That key is only read, so going back to
 // version 1 finds it as it was.
+import { t, trouble } from 'notes-kit';
+import { notes, storage } from 'notes-sdk';
 import { arrange, checkBoards, FIRST, makeBoard } from './board.js';
-import { t } from './i18n.js';
-import { notes, storage } from './notes-sdk.js';
 
 const V1 = { id: FIRST, name: 'Board', columns: [{ id: 'todo', name: 'To do' }, { id: 'doing', name: 'Doing' }, { id: 'done', name: 'Done', done: true }] };
 // More cards than this on one board aren't fetched; archiving finished ones is what keeps a board quick.
 export const MAX_CARDS = 1000;
 const PAGE = 200;
 
-/** The person's boards, at least one. */
-export async function readBoards() {
-  const kept = checkBoards(await storage.get('boards'));
-  if (kept.length) return kept;
-  // First time here: the board of version 1 if there was one (its labels are English), else one in the person's language.
-  const [order, { total }] = await Promise.all([storage.get('order'), notes.list({ label: V1.name, nested: true, limit: 1 })]);
-  const first = order || total ? V1 : makeBoard(t('Board'), [t('To do'), t('Doing'), t('Done')], FIRST);
-  await storage.set('boards', [first]);
-  return [first];
-}
-
 /** Change the boards: fn gets them as they are now on the server (another device may have changed them) and gives the
  *  new ones, or null to leave them. Resolves with what they are then. */
 export async function changeBoards(fn) {
-  const now = await readBoards();
-  const next = fn(now);
-  if (!next) return now;
-  await storage.set('boards', next);
-  return next;
+  for (let tries = 0; ; tries++) {
+    const { value, updated_at: updatedAt } = await storage.entry('boards');
+    const kept = checkBoards(value);
+    const now = kept.length ? kept : [await firstBoard()];
+    const next = fn(now) || now;
+    if (next === kept) return kept;
+    try {
+      await storage.set('boards', next, { updatedAt });
+      return next;
+    } catch (e) {
+      if (e.code !== 'conflict' || tries === 5) throw e; // (changed by another device just now: the same on those)
+    }
+  }
 }
+/** The person's boards, at least one. */
+export const readBoards = () => changeBoards(() => null);
+/** First time here: the board of version 1 if there was one (its labels are English), else one in the person's language. */
+async function firstBoard() {
+  const [order, { total }] = await Promise.all([storage.get('order'), notes.list({ label: V1.name, nested: true, limit: 1 })]);
+  return order || total ? V1 : makeBoard(t('Board'), [t('To do'), t('Doing'), t('Done')], FIRST);
+}
+/** The id of the board that was open last, if any. */
+export const lastBoard = () => storage.get('view').then((view) => view?.board);
 
 export async function readOrder(board) {
   const kept = await storage.get(`order/${board.id}`);
@@ -70,8 +76,9 @@ export async function readColumn(board, column) {
   return arrange(board, page.notes, order)[column.id].map((id) => byId.get(id));
 }
 
-export const readView = async () => {
-  const v = await storage.get('view');
-  return { board: v?.board || null, folded: v?.folded && typeof v.folded === 'object' ? v.folded : {} };
-};
-export const saveView = (view) => storage.set('view', view);
+/** What to say when something didn't work. */
+export function problem(e, otherwise) {
+  const offline = t("Couldn't reach the server. Check your connection and try again.");
+  // (What can't be saved is taken back here, not tried again by itself: so they have to.)
+  return trouble(e, otherwise, { rate_limited: t('That was a lot of changes at once. Wait a minute and try again.'), network: offline, timeout: offline });
+}

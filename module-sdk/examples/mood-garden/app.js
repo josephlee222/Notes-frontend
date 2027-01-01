@@ -1,23 +1,21 @@
 // The Mood garden page: reads the person's days and shows a month (month.js) or a year (year.js) of them.
-import { monthOf, today as dayAt } from './days.js';
-import { el, oncePerFrame, rise, say } from './dom.js';
+import { enter, hideSnack, isEscape, makeNotice, oncePerFrame, onNewDay, pageLife, retrying, say, start, t, today as dayNow, trouble } from 'notes-kit';
+import { bar, storage } from 'notes-sdk';
+import { DAY_ENDS, monthOf } from './days.js';
 import { createMonthPage } from './month.js';
-import { bar, connect, storage } from './notes-sdk.js';
-import { hideSnack } from './snack.js';
 import { createStore } from './store.js';
-import { setLanguage, t, trouble } from './words.js';
+import { TEXTS } from './texts.js';
 import { createYearPage } from './year.js';
 
 const root = document.getElementById('root');
-const notice = el('div', { class: 'notice', role: 'status' });
-const drawSoon = oncePerFrame(() => draw());
+const notice = makeNotice();
+const drawSoon = oncePerFrame(draw, { hold: true });
 const store = createStore({ storage, onChange: drawSoon, onState: drawSoon });
-let day = dayAt(Date.now());
+let day = dayNow({ endsAt: DAY_ENDS });
 const today = () => day;
+let month = null;
+let year = null;
 let page = null; // the one on screen
-let failed = null; // why the days couldn't be read
-let again = 0;
-let tries = 0;
 let wanted = []; // the months that were asked for last: read as soon as anything can be
 
 /** What the pages need from here. */
@@ -32,65 +30,49 @@ const go = {
   /** Read these months, unless they are here. */
   read(names) {
     wanted = names;
-    if (go.loaded) store.open(names).catch(retry);
+    if (go.loaded) store.open(names).catch(load);
   },
 };
-let month = null;
-let year = null;
+
+const load = retrying(
+  async () => {
+    await store.refresh(month.month);
+    go.loaded = true;
+    await store.open([...new Set([monthOf(day), month.month, ...wanted])]);
+  },
+  { onChange: drawSoon },
+);
 
 function open(next, way) {
   if (page === next) return;
   page?.leave();
   hideSnack();
   page = next;
-  root.replaceChildren(notice, page.node);
+  root.replaceChildren(notice.el, page.node);
   scrollTo(0, 0);
   draw();
   if (!way) return;
-  rise(page.node);
+  enter(page.node);
   // What was pressed is gone; the keys go on from here. (Without the focus, as after a touch, a frame may not take it.)
   if (document.hasFocus()) page.node.focus({ preventScroll: true });
   else say(page.bar().title);
 }
 
+/** Why the days can't be read, or else why they aren't saved, in words. */
+function wrong() {
+  const own = { storage_full: t('There is no room left to keep your days.'), consent_needed: t('Allow Mood garden to keep its own data first.') };
+  if (load.error) return trouble(load.error, t("Your garden can't be read right now. Trying again…"), own);
+  return store.problem ? trouble(store.problem, t("Your last change isn't saved yet. Trying again…"), own) : '';
+}
 function draw() {
-  if (!page) return;
-  const text = failed ? trouble(failed, t("Your garden can't be read right now. Trying again…")) : store.problem ? trouble(store.problem, t("Your last change isn't saved yet. Trying again…")) : '';
-  if (notice.textContent !== text) {
-    notice.replaceChildren(...(text ? [el('p', null, text)] : []));
-    document.body.style.setProperty('--notice', `${notice.offsetHeight}px`);
-  }
+  if (notice.show(wrong())) document.body.style.setProperty('--notice', `${notice.el.offsetHeight}px`);
   page.draw();
 }
 
-// ---- Reading ---------------------------------------------------------------------------------------------------------
-
-function retry(e) {
-  failed = e;
-  clearTimeout(again);
-  again = setTimeout(load, e.code === 'rate_limited' ? 60_000 : Math.min(3_000 * 2 ** tries++, 60_000));
-  drawSoon();
-}
-async function load() {
-  clearTimeout(again);
-  try {
-    await store.refresh(month.month);
-    go.loaded = true;
-    await store.open([...new Set([monthOf(day), month.month, ...wanted])]);
-    failed = null;
-    tries = 0;
-    drawSoon();
-  } catch (e) {
-    retry(e);
-  }
-}
-
-// ---- Start -----------------------------------------------------------------------------------------------------------
-
-connect()
-  .then(({ language }) => {
-    setLanguage(language);
-    document.title = t('Mood garden');
+start({
+  title: 'Mood garden',
+  texts: TEXTS,
+  run() {
     month = createMonthPage({
       store,
       go,
@@ -110,34 +92,25 @@ connect()
       },
     });
     open(month);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') store.flush();
-      else {
-        newDay();
+    // (Not under the hands of someone who is writing: it comes when they are done.)
+    onNewDay(
+      (now, before) => {
+        day = now;
+        if (go.loaded) store.open([monthOf(day)]).catch(load);
+        month.newDay(before);
+        if (page !== month) page.draw();
+      },
+      { endsAt: DAY_ENDS, busy: () => page.busy },
+    );
+    pageLife({
+      leave: store.flush,
+      back: load,
+      online() {
+        store.flush();
         load();
-      }
+      },
     });
-    addEventListener('pagehide', () => store.flush());
-    addEventListener('online', () => {
-      store.flush();
-      load();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.repeat && page !== month) open(month, -1);
-    });
-    setInterval(newDay, 30_000);
+    document.addEventListener('keydown', (e) => isEscape(e) && !e.repeat && open(month, -1));
     return load();
-  })
-  .catch(() => root.replaceChildren(el('div', { class: 'message' }, el('h2', null, 'Mood garden'), el('p', null, 'Open this page from the Notes app.'))));
-
-/** It got four in the morning. */
-function newDay() {
-  const now = dayAt(Date.now());
-  // (Not under the hands of someone who is writing: it comes when they are done.)
-  if (now === day || page?.busy) return;
-  const before = day;
-  day = now;
-  if (go.loaded) store.open([monthOf(day)]).catch(retry);
-  month.newDay(before);
-  if (page !== month) page.draw();
-}
+  },
+});

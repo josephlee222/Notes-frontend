@@ -1,16 +1,14 @@
 // The board on screen: what is known about it, loading it, and saving changes one after the other. The views
 // (toolbar.js, columns.js, cards.js) draw from `state`; actions.js changes it.
+import { atMost, hideSnack, kept, snack, t } from 'notes-kit';
+import { notes } from 'notes-sdk';
 import { arrange, matches } from './board.js';
-import { t } from './i18n.js';
-import { notes } from './notes-sdk.js';
-import { MAX_CARDS, readBoards, readCards, readOrder, readView, saveOrder, saveView } from './store.js';
 import { dragging } from './drag.js';
-import { hideSnack, snack } from './ui.js';
+import { MAX_CARDS, problem, readBoards, readCards, readOrder, saveOrder } from './store.js';
 
 export const state = {
   boards: [],
   board: null, // the one shown
-  view: { board: null, folded: {} },
   cards: new Map(), // note id -> the note as notes.list gives it, with `saving` while a change is on its way
   lists: {}, // column id -> [note ids], in order
   drafts: new Map(), // new cards the server doesn't have yet, by the id they have here till then (actions.js)
@@ -22,6 +20,8 @@ export const state = {
   adding: null, // the column with the box for a new card
   renaming: null, // the card whose title is being typed
 };
+/** How the page looks, for next time: what was open last, and the folded columns of each board. */
+export const view = kept('view', { board: null, folded: {} }, { delay: 0 }); // (at once: people fold a column and leave)
 
 let draw = () => {};
 /** The page gives the function that draws everything. */
@@ -31,7 +31,8 @@ export const render = (options) => draw(options);
 
 export const isFiltering = () => !!(state.filter.text.trim() || state.filter.labels.size || state.filter.date);
 export const isShown = (id) => !isFiltering() || id === state.adding?.last || state.drafts.has(id) || matches(state.cards.get(id), state.board, state.filter);
-export const isFolded = (column) => (state.view.folded[state.board.id] || []).includes(column.id);
+export const folded = () => view.value?.folded?.[state.board.id] || [];
+export const isFolded = (column) => folded().includes(column.id);
 export const canEdit = (card) => !card.locked && !card.temp;
 
 // ---- Saving ----------------------------------------------------------------------------------------------------------
@@ -109,16 +110,6 @@ export function reorder(board, edit) {
   edit(was.order);
   sendOrder(board, was.order);
 }
-let viewSaved = Promise.resolve();
-/** Keep how the page looks for next time. (On its own: loading needn't wait for it, and it may fail quietly.) */
-export function keepView(change) {
-  state.view = { ...state.view, ...change };
-  viewSaved = viewSaved.then(() => saveView(state.view)).catch(() => {});
-}
-
-/** What to say when something didn't work. */
-export const problem = (e, otherwise) =>
-  e?.code === 'rate_limited' ? t('That was a lot of changes at once. Wait a minute and try again.') : e?.code === 'network' || e?.code === 'timeout' ? t("Couldn't reach the server. Check your connection and try again.") : otherwise;
 
 // ---- Loading ---------------------------------------------------------------------------------------------------------
 
@@ -147,10 +138,9 @@ export async function load() {
   stale = false;
   try {
     const first = !state.board;
-    const [boards, view] = await Promise.all([readBoards(), first ? readView() : state.view]);
+    const [boards] = await Promise.all([readBoards(), first && view.load()]);
     if (mine !== loading) return;
-    if (first) state.view = view;
-    const board = boards.find((b) => b.id === (state.board?.id || view.board)) || boards[0];
+    const board = boards.find((b) => b.id === (state.board?.id || view.value?.board)) || boards[0];
     if (first) {
       Object.assign(state, { boards, board, lists: arrange(board, [], null) });
       render(); // the columns, while the cards are on their way
@@ -167,11 +157,11 @@ export async function load() {
     const added = state.loaded ? [] : Object.values(state.lists).flat().filter((id) => !Object.values(order || {}).flat().includes(id));
     show(board, cards, arrange(board, cards, { ...order, added }), Math.max(0, total - MAX_CARDS));
     if (added.some((id) => !state.drafts.has(id))) keepOrder();
-    hideSnack(true);
+    hideSnack({ kept: true });
     render();
   } catch (e) {
     if (mine !== loading) return;
-    snack(e.code === 'consent_needed' ? t('Allow Kanban to use your notes to see the board.') : problem(e, t("Couldn't load the board.")), { action: t('Try again'), onAction: load, keep: !state.loaded });
+    snack(e.code === 'consent_needed' ? t('Allow Kanban to use your notes to see the board.') : problem(e, t("Couldn't load the board.")), { action: { label: t('Try again'), run: load }, keep: !state.loaded });
   }
 }
 
@@ -183,21 +173,12 @@ export function refresh() {
 }
 export const settled = () => stale && !busy && refresh();
 
-// Changes elsewhere can come every second while someone types, so the board follows at most every 3 seconds.
-let lastTime = 0;
-let soon = 0;
-function follow() {
-  soon ||= setTimeout(() => {
-    soon = 0;
-    lastTime = Date.now();
-    refresh();
-  }, Math.max(0, lastTime + 3000 - Date.now()));
-}
-
-export function start() {
+/** Load the board, and keep up with what changes elsewhere. */
+export function follow() {
+  const soon = atMost(refresh, 3000); // (someone else's typing is a change every second)
   // Nothing to do for a change the board already shows: its own. (How the person organised someone else's note is no
   // change of the note, so its updated_at doesn't tell.)
-  notes.onChange((list) => list.some((n) => state.cards.get(n.id)?.updated_at !== n.updated_at || state.cards.get(n.id).shared) && follow());
+  notes.onChange((list) => list.some((n) => state.cards.get(n.id)?.updated_at !== n.updated_at || state.cards.get(n.id).shared) && soon());
   addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
   return load();
@@ -212,6 +193,6 @@ export function openBoard(board) {
   Object.assign(state, { board, cards: new Map(), lists: arrange(board, [], null), hidden: 0, loaded: false, open: new Set(), adding: null, renaming: null, filter: { text: '', hits: null, labels: new Set(), date: '' } });
   if (was) show(board, was.cards, arrange(board, was.cards, was.order), was.hidden);
   render({ fresh: true });
-  keepView({ board: board.id });
+  view.set((now) => ({ ...now, board: board.id }));
   load();
 }

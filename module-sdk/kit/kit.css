@@ -593,7 +593,8 @@
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
-    .button:is([aria-pressed='true'], [aria-checked='true']),
+    /* (On a button that has the focus too, the ring that says so shows instead.) */
+    .button:is([aria-pressed='true'], [aria-checked='true']):not(:focus-visible),
     .choices label:has(:checked) {
       outline: 2px solid Highlight;
       outline-offset: -3px;

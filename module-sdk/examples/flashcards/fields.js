@@ -1,21 +1,29 @@
-// The fields for a card's text, for its dialog (cardform.js) and the note's block (block.js).
+// The fields for a card's text, for its dialog (cardform.js), the side panel and the note's block (block.js).
+import { el, grow, isEnter, t } from 'notes-kit';
 import { hasGaps, parse, toText } from './cards.js';
-import { el, grow, isEnter } from './dom.js';
-import { t } from './words.js';
+import './fields.css';
 
 /** The fields for a card's text. read(): the card, or null while something is missing. onDone: Enter in the last field
- *  calls it, instead of starting a new line. typed: what was typed before, to go on with. */
-export function cardFields(card, { onInput = () => {}, onDone = null, typed = card } = {}) {
+ *  calls it, instead of starting a new line. typed: what was typed before, to go on with. named: whether what they are for stands above
+ *  them, or only screen readers hear it. */
+export function cardFields(card, { onInput = () => {}, onDone = null, typed = card, named = true } = {}) {
+  // Enter goes on to the back and Shift+Enter makes a new line.
+  const onkeydown = (e) => {
+    if (!isEnter(e) || e.shiftKey || e.ctrlKey || e.metaKey) return;
+    if (e.target === back && !onDone) return;
+    e.preventDefault();
+    if (e.target === back) onDone();
+    else back.focus();
+  };
   // (New ones say what they are for.)
-  const area = (label, value, more) => grow(el('textarea', { class: 'field', rows: 1, maxLength: 5000, dir: 'auto', 'aria-label': label, oninput: () => (look(), onInput()), ...more }, value));
-  const front = area(t('Front'), typed?.front || '', { 'data-focus': '', placeholder: card ? null : t('A word, or a sentence with a {{gap}}') });
+  const area = (label, value, more) => grow(el('textarea', { rows: 1, maxLength: 5000, dir: 'auto', 'aria-label': label, oninput: () => (look(), onInput()), onkeydown, ...more }, value));
+  const front = area(t('Front'), typed?.front || '', { 'data-focus': true, placeholder: card ? null : t('A word, or a sentence with a {{gap}}') });
   const back = area(t('Back'), typed?.back || '', { placeholder: card ? null : t('Meaning or answer') });
   const both = el('input', { type: 'checkbox', checked: !!typed?.both, onchange: onInput });
-  const backName = el('span');
-  const backBox = el('div', { class: 'named' }, backName, back);
+  const name = el('span', { class: named ? 'name' : 'sr' });
+  const backName = name.cloneNode();
   const bothBox = el('label', { class: 'check' }, both, el('span', null, t('Ask both ways')));
   const note = el('p', { class: 'note' }, t('Words in {{double braces}} are asked, the rest is shown.'));
-  const name = el('span');
   // (A Q:/A: card can have {{braces}} that aren't gaps: it stays one.)
   const ordinary = !!card && !card.gaps && hasGaps(card.front, card.back);
   const gaps = () => !ordinary && hasGaps(front.value, back.value.trim());
@@ -26,16 +34,8 @@ export function cardFields(card, { onInput = () => {}, onDone = null, typed = ca
     bothBox.hidden = gaps();
   }
   look();
-  // Enter goes on to the back and Shift+Enter makes a new line, as in the side panel's form.
-  front.onkeydown = back.onkeydown = (e) => {
-    if (!isEnter(e) || e.shiftKey || e.ctrlKey || e.metaKey) return;
-    if (e.target === back && !onDone) return;
-    e.preventDefault();
-    if (e.target === back) onDone();
-    else back.focus();
-  };
   return {
-    el: [el('div', { class: 'named' }, name, front), note, backBox, bothBox],
+    el: [el('label', { class: 'field' }, name, front), note, el('label', { class: 'field' }, backName, back), bothBox],
     front,
     both: bothBox,
     read() {
