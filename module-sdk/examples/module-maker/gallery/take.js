@@ -16,6 +16,7 @@ export function copyOf(item, project) {
   const copy = { ...renameProject(turnTo(project, language()), name), version: '1.0.0', author: '' };
   return item.mine ? copy : withFrom(copy, { kind: 'gallery', what: item.kind, name, by: item.author, ...(hasOwnCode(copy) && { code: true }) });
 }
+const NAME = 40; // letters in the name of a part
 /** The others see how many took it. (Nobody has to hear when that didn't arrive.) */
 const count = ({ id }) => gallery.take(id).catch(() => {});
 
@@ -31,7 +32,7 @@ export async function startWith(item, project) {
 export async function addToYours(item, project) {
   try {
     if (!parts.ready) await parts.load();
-    const name = freeTitle(titleOf(item), Object.values(parts.value).map((card) => card.name));
+    const name = freeTitle([...titleOf(item)].slice(0, NAME).join('').trim(), Object.values(parts.value).map((card) => card.name));
     const own = copyOf(item, project);
     await savePart({ ...own, name }, { name, icon: cardOf(item).icon, from: '', part: own.screens.main.parts[0].name });
     count(item);

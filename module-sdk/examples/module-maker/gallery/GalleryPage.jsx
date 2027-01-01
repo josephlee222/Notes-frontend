@@ -75,11 +75,11 @@ export default function GalleryPage({ kind: first = 'module' }) {
                       <Button variant="outlined" loading={from.isComing} onClick={more}>{t('Show more')}</Button>
                     </Box>
                   ) : (
-                    <ShareYours kind={kind} />
+                    <ShareYours />
                   )}
                 </>
               ) : (
-                <Nothing {...{ kind, query, mine, all }} />
+                <Nothing {...{ query, mine, all }} />
               )}
             </Load>
           )}
@@ -117,18 +117,14 @@ function Search({ value, onChange }) {
   );
 }
 
-const ShareYours = ({ kind }) => (
-  <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>
-    {kind === 'part' ? t('Share a part of yours: “Share with others here…” in its menu.') : t('Share one of yours: “Share with others here…” in its menu.')}
-  </Note>
-);
+const HOW = () => t('To share one of yours, open its menu.');
+const ShareYours = () => <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>{HOW()}</Note>;
 
-function Nothing({ kind, query, mine, all }) {
+function Nothing({ query, mine, all }) {
   if (query) return <Empty icon={SearchOffOutlined} title={t('Nothing for “{words}”', { words: query })} action={<Button onClick={all}>{t('Show all')}</Button>} />;
-  const how = kind === 'part' ? t('Save a part as your own, then choose “Share with others here…” in its menu.') : t('Choose “Share with others here…” in the menu of a module.');
   return (
     <Empty icon={GroupsOutlined} title={mine ? t("You haven't shared anything yet") : t('Nothing shared yet')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
-      {how}
+      {HOW()}
     </Empty>
   );
 }

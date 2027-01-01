@@ -17,17 +17,18 @@ const once = (items) => [...new Map(items.map((item) => [item.id, item])).values
 export function useGallery({ kind, query, sort, mine }) {
   const about = useMemo(() => ({ kind, sort, mine, ...(query && { query }) }), [kind, query, sort, mine]);
   const first = useLoad(async () => ({ about, ...(await gallery.list({ ...about, limit: SOME })) }), [about]);
-  const [rest, setRest] = useState(null); // { about, items, total } of all that came after those
+  const [rest, setRest] = useState(null); // { about, items, total } of all that came after those, as they came
   const [isComing, setComing] = useState(false);
   const { data } = first;
   const further = rest && rest.about === data?.about ? rest : null;
   const items = useMemo(() => once([...(data?.items || []), ...(further?.items || [])]), [data, further]);
   const total = (further || data)?.total ?? 0;
+  const came = (data?.items.length || 0) + (further?.items.length || 0);
 
   async function more() {
     setComing(true);
     try {
-      const next = await gallery.list({ ...about, limit: SOME, offset: items.length });
+      const next = await gallery.list({ ...about, limit: SOME, offset: came });
       // (None came, whatever the number says: those are all.)
       setRest((now) => ({ about, items: [...(now?.about === about ? now.items : []), ...next.items], total: next.items.length ? next.total : 0 }));
     } catch (e) {
@@ -35,5 +36,5 @@ export function useGallery({ kind, query, sort, mine }) {
     }
     setComing(false);
   }
-  return { items, total, about: data?.about, isLate: !!data && data.about !== about, loading: first.loading, error: first.error, reload: first.reload, isMore: items.length < total, more, isComing };
+  return { items, total, about: data?.about, isLate: !!data && data.about !== about, loading: first.loading, error: first.error, reload: first.reload, isMore: came < total, more, isComing };
 }

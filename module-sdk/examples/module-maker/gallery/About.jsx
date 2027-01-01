@@ -33,7 +33,7 @@ export function About({ item, project, isLess, children }) {
           <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('What it asks for')}</GroupName>
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {asks.map(({ id, icon, name, about: note }) => <Ask key={id} {...{ icon, name, note }} />)}
-            {sites.length > 0 && <Ask isWarning icon={PublicOutlined} name={t('Use the internet')} note={commas(sites)} />}
+            {sites.length > 0 && <Ask isWarning icon={PublicOutlined} name={t('Websites')} note={commas(sites)} />}
           </Box>
         </>
       )}

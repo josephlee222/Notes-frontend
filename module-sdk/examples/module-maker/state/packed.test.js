@@ -3,7 +3,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { newProject } from '../model/project.js';
-import { shrink, unpack } from './store.js';
+import { shrink, unpack } from './packed.js';
 
 describe('a packed project', () => {
   it('comes back as it was', async () => {

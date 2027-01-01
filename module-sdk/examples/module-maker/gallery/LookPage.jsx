@@ -49,11 +49,11 @@ const Cant = ({ icon = ErrorOutlineRounded, title, children }) => <Empty icon={i
 const Why = ({ why }) => (why === 'newer' ? <Cant icon={UpdateRounded} title={t('This needs a newer module maker')}>{t('Reload the app.')}</Cant> : <Cant title={t("This can't be shown")} />);
 
 function Look({ item, project, isLess }) {
-  const [store] = useState(makePreview);
-  const preview = usePreview({ of: { project, store }, alone: true });
+  const title = titleOf(item);
+  const [of] = useState(() => ({ project: item.kind === 'part' ? { ...project, name: title } : project, store: makePreview() })); // (a part is called as it was where it is from)
+  const preview = usePreview({ of, alone: true });
   const wide = useWide();
   const dark = preview.look.palette.mode === 'dark';
-  const title = titleOf(item);
   const report = () => gallery.report({ id: item.id, title }).catch((e) => snack(trouble(e)));
   const menu = item.mine ? [] : [{ label: t('Report…'), icon: FlagOutlined, onPick: report }];
 
@@ -71,7 +71,7 @@ function Look({ item, project, isLess }) {
     <>
       <Where of={preview} />
       <Stage of={preview} sx={{ flex: 1, width: 1, maxWidth: 380, minHeight: 0, maxHeight: 720, borderRadius: '28px', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.14)' }} />
-      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Only a look: the notes are made up, and nothing is kept.')}</Typography>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is kept.')}</Typography>
     </>
   );
   return (

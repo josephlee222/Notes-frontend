@@ -1,5 +1,5 @@
 // How something shared is called, and what is said about it.
-import { commas, language, t, tn } from 'notes-kit';
+import { language, t, tn } from 'notes-kit';
 
 /** A text of an item in the language of the person, if it has it: { text, lang }. key: 'title' or 'description'. */
 export function wordsOf(item, key) {
@@ -11,7 +11,7 @@ export const titleOf = (item) => wordsOf(item, 'title').text;
 export const byText = ({ mine, author }) => (mine ? t('by you') : t('by {name}', { name: author }));
 /** "used 12 times", or nothing. */
 export const usedText = ({ takes }) => (takes ? tn(takes, 'used once', 'used {n} times') : '');
-export const aboutText = (item) => commas(byText(item), usedText(item));
+export const aboutText = (item) => [byText(item), usedText(item)].filter(Boolean).join(' · ');
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
 /** What its card is drawn from. (It comes from somebody else: what isn't right is left out.) */
