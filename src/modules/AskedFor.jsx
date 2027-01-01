@@ -185,7 +185,7 @@ function AskedCard({ asked, onAsk, onTry }) {
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }}>
         {asked.permissions.length === 0 && <Chip size="small" variant="outlined" label={t("Doesn't use your notes")} />}
         {asked.permissions.map((p) => (
-          <Chip key={p} size="small" variant="outlined" label={isNew(p) ? t('New: {title}', { title: permissionShort(p) }) : permissionShort(p)} color={isNew(p) ? 'primary' : 'default'} />
+          <Chip key={p} size="small" variant="outlined" label={isNew(p) ? t('New: {title}', { ctx: 'permission', title: permissionShort(p) }) : permissionShort(p)} color={isNew(p) ? 'primary' : 'default'} />
         ))}
       </Box>
       {asked.optional.length > 0 && (
