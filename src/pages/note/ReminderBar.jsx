@@ -138,7 +138,7 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
 
   return (
     <>
-      <Box ref={box} role="status" sx={{ pointerEvents: 'none', ...(bar?.late && sticks) }}>
+      <Box ref={box} role="status" data-over-text sx={{ pointerEvents: 'none', ...(bar?.late && sticks) }}>
         {bar && (
           <Box sx={{ pb: 1.5 }}>
             <Box

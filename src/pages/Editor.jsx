@@ -79,6 +79,7 @@ import { moduleOn } from '../modules/state';
 import { CustomIcon, noteMenuItems } from '../modules/custom/info';
 import { useCodeRenderers } from '../modules/custom/useModuleBlocks';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import { useContentModules } from '../modules/content';
 import { useNotes, useOnline, useUnreachable } from '../hooks';
 import { afterModals } from '../backstack';
@@ -131,6 +132,8 @@ const CommentsPanel = lazyDialog(() => import('../modules/comments/CommentsPanel
 // Side panels and menu actions of custom modules (src/modules/custom), fetched when one is used.
 const ModulePanel = lazyDialog(() => import('../modules/custom/ModulePanel'));
 const ModuleAction = lazyDialog(() => import('../modules/custom/ModuleAction'));
+// Fetched when the menu it is in opens, so that it is there within the tap: only then does an iPhone bring up its keyboard.
+const FindBar = lazyDialog(() => import('./note/find/FindBar'));
 // Has the rules of reminders that repeat with it. (Fetched ahead: the first tap would wait a third of a second.)
 const ReminderDialog = lazyDialog(() => import('../components/ReminderDialog'));
 ReminderDialog.preload().catch(() => {});
@@ -321,6 +324,7 @@ export default function Editor() {
   const closeLockWarning = () => setLockWarning((w) => ({ ...w, open: false }));
   const lockConfirmed = useRef(false);
   const [menuEl, setMenuEl] = useState(null);
+  const [finding, setFinding] = useState(null); // { open, words }: see FindBar
   // What custom modules add to the menu, as it was when the menu opened: nothing moves under the pointer
   // while it shows. The panel and action that run are kept by their key (see noteMenuItems).
   const [menuModules, setMenuModules] = useState([]);
@@ -342,6 +346,8 @@ export default function Editor() {
   const titleRef = useRef(null);
   const listRef = useRef(null);
   const selRef = useRef(null);
+  const listWords = useRef(''); // selected in a checklist
+  const findRefs = useMemo(() => ({ richRef, textRef, listRef, selRef }), []);
   const fileRef = useRef(null);
   const attachRef = useRef(null);
   const others = useNotes();
@@ -868,6 +874,9 @@ export default function Editor() {
     closeNote();
   };
 
+  // Words aren't looked for in a note that can't be seen any more, nor go on being when it is back.
+  if (finding && (missing || shut)) setFinding(null);
+
   useTransitionHold(!note && !missing);
   if (missing === 'trash')
     return (
@@ -951,9 +960,31 @@ export default function Editor() {
   };
   // The bottom bar on a coloured note is the note colour, a shade darker (lighter in dark mode).
   const barTint = tint && (theme.palette.mode === 'dark' ? lighten(tint, 0.07) : darken(tint, 0.06));
+  const findBar = finding && (
+    <FindBar
+      {...finding}
+      editor={editorNow}
+      refs={findRefs}
+      ready={richEditor}
+      content={content}
+      paper={tint || 'background.paper'}
+      picking={!!suggest}
+      onClose={() => setFinding((f) => ({ ...f, open: false }))}
+      onFlash={([start, end]) => setFlash({ start, end, key: Date.now() })}
+    />
+  );
   // Notes that are only a checklist get Keep-style editing with real boxes.
   const checklistMode = !textMode && isChecklist(content);
   if (clFocus && !checklistMode) setClFocus(false);
+
+  // Finds words in the text, beginning with what is selected there. (The menu closes first, as it gives the focus back.)
+  const find = () => {
+    const el = textRef.current;
+    const picked = (richEd() ? richEd().selectedText() : el ? el.value.slice(el.selectionStart, el.selectionEnd) : listWords.current).trim();
+    listWords.current = '';
+    flushSync(() => setMenuEl(null));
+    flushSync(() => setFinding({ open: true, words: picked.length <= 100 && !picked.includes('\n') ? picked : '' }));
+  };
 
   // The toolbar (see EditorFooter), in the order that a wide bar shows it; a phone's has the ones that aren't `wide`.
   const divider = (id, wide) => ({ id, divider: true, wide });
@@ -1084,7 +1115,7 @@ export default function Editor() {
     >
       <Page
         header={
-          <TopBar heading={isLocked(note) ? t('Locked note') : title || t('Untitled')} back onBack={closeNote} bg={tint || "background.paper"}>
+          <TopBar heading={isLocked(note) ? t('Locked note') : title || t('Untitled')} back onBack={closeNote} bg={tint || "background.paper"} inert={finding?.open} over={findBar}>
             {(!online || unreachable) && (
               <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
                 <ButtonBase
@@ -1151,7 +1182,9 @@ export default function Editor() {
             </Tooltip>
             <IconButton
               color="inherit"
+              onPointerDown={() => (listWords.current = `${getSelection()}`)} // (a checklist forgets them with the focus)
               onClick={(e) => {
+                FindBar.preload().catch(() => {});
                 setMenuModules(note.locked || note.encrypted ? [] : noteMenuItems(user));
                 setMenuEl(e.currentTarget);
               }}
@@ -1194,6 +1227,7 @@ export default function Editor() {
               ['labels', t('Labels'), <LabelOutlined key="i" />],
               remindersOn && ['reminder', note.reminder_at ? t('Edit reminder') : t('Remind me'), <AlarmOutlined key="i" />],
               graphOn && !note.locked && ['graph', t('Show in graph'), <HubOutlined key="i" />],
+              /\S/.test(content) && ['find', t('Find in note'), <SearchIcon key="i" />],
               templatesOn && !note.is_template && !note.locked && ['template', t('Save as template'), <DashboardCustomizeOutlined key="i" />],
             ],
             [!note.locked && ['people', t('Share'), <ShareOutlined key="i" />]],
@@ -1216,6 +1250,7 @@ export default function Editor() {
               key={key}
               disabled={!!module && !online}
               onClick={async () => {
+                if (key === 'find') return find();
                 setMenuEl(null);
                 if (module?.type === 'panel') {
                   setModulePanel(key);

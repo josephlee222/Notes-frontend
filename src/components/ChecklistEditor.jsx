@@ -265,6 +265,13 @@ function List({ ref, content, onChange, readOnly, autoFocus, cursors, onCursor, 
       const { open, ticked } = shown(items, outline(items), toBottom);
       put(items[open[0] ?? ticked[0]].key, 0);
     },
+    // For finding words in it (pages/note/find): the rows on the page, the words of those that are folded away, and bringing them out.
+    box: box.current,
+    folded() {
+      const { items } = now.current;
+      return showTicked ? [] : shown(items, outline(items), toBottom).ticked.map((i) => plainText(items[i].text));
+    },
+    unfold: () => setShowTicked(true),
   }));
   useEffect(() => {
     alive.current = true;
