@@ -138,7 +138,7 @@ const INPUTS = {
     addLine(block, t(known.text), known.args);
     for (let i = 0; i < inputs; i++) {
       const gone = () => reshape(block, { inputs: inputs - 1 }, without('IN', i));
-      block.appendDummyInput().appendField(LABEL(i ? t('and') : t('with'))).appendField(new Line(write(`IN${i}`, 'name', `value${i + 1}`)), `IN${i}`).appendField(minus(t('Take this away'), gone));
+      block.appendDummyInput().appendField(LABEL(i ? t('and with') : t('with'))).appendField(new Line(write(`IN${i}`, 'name', `value${i + 1}`)), `IN${i}`).appendField(minus(t('Take this away'), gone));
     }
     if (inputs < 9) block.appendDummyInput().appendField(plus(t('Give it something to work with'), () => reshape(block, { inputs: inputs + 1 })));
   },

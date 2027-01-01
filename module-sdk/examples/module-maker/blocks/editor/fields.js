@@ -145,7 +145,7 @@ export class Line extends FieldTextInput {
   hint() {
     const block = this.sourceBlock_;
     const room = block.outputConnection?.targetConnection?.getParentInput();
-    return room?.optional ? t('nothing') : this.arg.write === 'code' ? t('code') : t('text');
+    return room?.optional ? t('optional') : this.arg.write === 'code' ? t('code') : t('text');
   }
   applyColour() {
     super.applyColour();

@@ -6,9 +6,9 @@ import ColorizeOutlined from '@mui/icons-material/ColorizeOutlined';
 import { t } from 'notes-kit/react';
 import { COLORS } from '../model/project.js';
 
-const NAMES = { '#1a73e8': 'Blue', '#1b7f4b': 'Green', '#c2571a': 'Orange', '#7b4fc9': 'Purple', '#b3386b': 'Pink', '#00838f': 'Teal', '#5f6368': 'Grey', '#9a5b00': 'Brown' };
+const NAMES = { '#1a73e8': () => t('Blue'), '#1b7f4b': () => t('Green'), '#c2571a': () => t('Orange'), '#7b4fc9': () => t('Purple'), '#b3386b': () => t('Pink'), '#00838f': () => t('Teal'), '#5f6368': () => t('Grey'), '#9a5b00': () => t('Brown') };
 /** What a colour is called, for who can't see it. */
-export const colorName = (color) => (NAMES[color] ? t(NAMES[color]) : color);
+export const colorName = (color) => NAMES[color]?.() ?? color;
 
 const hidden = { position: 'absolute', inset: 0, width: '100%', height: '100%', m: 0, p: 0, border: 0, opacity: 0, cursor: 'pointer' };
 const dot = {

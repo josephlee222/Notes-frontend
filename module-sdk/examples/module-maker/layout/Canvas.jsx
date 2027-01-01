@@ -164,7 +164,7 @@ function Scaled({ width, scale, children }) {
   const inner = useRef(null);
   const [height, setHeight] = useState(null);
   useLayoutEffect(() => {
-    if (scale === 1) return setHeight(null);
+    if (scale === 1) return undefined;
     const read = () => setHeight(inner.current.offsetHeight * scale);
     read();
     const seen = new ResizeObserver(read);
@@ -172,7 +172,7 @@ function Scaled({ width, scale, children }) {
     return () => seen.disconnect();
   }, [scale]);
   return (
-    <Box sx={{ flex: 'none' }} style={{ width: width * scale, height: height ?? undefined }}>
+    <Box sx={{ flex: 'none' }} style={{ width: width * scale, height: scale === 1 ? undefined : (height ?? undefined) }}>
       <div ref={inner} style={{ width, ...(scale !== 1 && { transform: `scale(${scale})`, transformOrigin: '0 0' }) }}>{children}</div>
     </Box>
   );

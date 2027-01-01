@@ -77,7 +77,7 @@ export function SearchPanel({ view, readOnly, status }) {
     e.preventDefault();
     e.stopPropagation();
   };
-  const said = wrong ? t('Not finished') : !count ? '' : count.total ? (count.at ? t('{n} of {all}', { n: count.at, all: count.total > MOST ? `${MOST}+` : count.total }) : count.total > MOST ? `${MOST}+` : String(count.total)) : t('Nothing');
+  const said = wrong ? t('Not finished') : !count ? '' : count.total ? (count.at ? t('{n} of {all}', { n: count.at, all: count.total > MOST ? `${MOST}+` : count.total }) : count.total > MOST ? `${MOST}+` : String(count.total)) : t('Not found');
   const option = (key, sign, name) => (
     <Tooltip title={name}>
       <ButtonBase aria-pressed={query[key]} aria-label={name} onClick={() => change({ [key]: !query[key], ...(key === 'regexp' && { literal: query.regexp }) })} sx={{ width: narrow ? 44 : 32, height: narrow ? 40 : 32, flex: 'none', borderRadius: '9px', fontFamily: 'var(--mono)', fontSize: '0.8125rem', fontWeight: 600, color: 'text.secondary', ...(query[key] && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }) }}>

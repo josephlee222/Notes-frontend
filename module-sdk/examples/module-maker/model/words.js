@@ -12,14 +12,12 @@ const STRING = `'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*"|\`[^\`$\\\\]*\
 const read = (s) => s.slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');
 const ONE = new RegExp(`\\b(?:t|toast|confirm|ask|tell|choose)\\(\\s*(${STRING})(?:\\s*,\\s*(${STRING}))?`, 'g');
 const WHOLE = new RegExp(`^(?:${STRING})$`);
-const LIST = new RegExp(`\\bchoose\\(\\s*(?:${STRING})\\s*,\\s*\\[([^\\]]*)\\]`, 'g');
 const MORE = new RegExp(`\\b(?:ok|text|label|hint)\\s*:\\s*(${STRING})`, 'g');
 
 const withoutComments = (code) => String(code || '').replace(PIECES, (all) => (all[0] === '/' ? ' ' : all));
-/** What every tn() in the code is given: [one, several]. (Its first argument may be anything, with brackets and words of its own.) */
-function pairsIn(plain) {
-  const pairs = [];
-  for (const { index, 0: start } of plain.matchAll(/\btn\(/g)) {
+/** What a function is given wherever it is called, each as it is written: tn(n, 'a', 'b') is ['n', "'a'", "'b'"]. (Any of it may have brackets and words of its own.) */
+function givenTo(plain, called) {
+  return [...plain.matchAll(new RegExp(`\\b${called}\\(`, 'g'))].map(({ index, 0: start }) => {
     const given = [''];
     let deep = 0;
     for (const [piece] of plain.slice(index + start.length).matchAll(new RegExp(`${STRING}|[\\s\\S]`, 'g'))) {
@@ -28,11 +26,11 @@ function pairsIn(plain) {
       else given[given.length - 1] += piece;
       deep += '([{'.includes(piece) ? 1 : ')]}'.includes(piece) ? -1 : 0;
     }
-    const words = given.slice(1, 3).map((one) => one.trim());
-    if (words.length === 2 && words.every((one) => WHOLE.test(one))) pairs.push(words.map(read));
-  }
-  return pairs;
+    return given.map((one) => one.trim());
+  });
 }
+/** What every tn() in the code is given: [one, several]. */
+const pairsIn = (plain) => givenTo(plain, 'tn').map((given) => given.slice(1, 3)).filter((words) => words.length === 2 && words.every((one) => WHOLE.test(one))).map((words) => words.map(read));
 /** The words in code that are shown to people: what t(), toast() and the other messages are given, as it is written there. */
 export function textsInCode(code) {
   const plain = withoutComments(code);
@@ -42,7 +40,7 @@ export function textsInCode(code) {
     if (two && /^tell/.test(all)) found.add(read(two));
   }
   for (const [, several] of pairsIn(plain)) found.add(several);
-  for (const [, list] of plain.matchAll(LIST)) for (const [one] of list.matchAll(new RegExp(STRING, 'g'))) found.add(read(one));
+  for (const [, list] of givenTo(plain, 'choose')) if (/^\[[^\]]*\]$/.test(list || '')) for (const [one] of list.matchAll(new RegExp(STRING, 'g'))) found.add(read(one));
   if (/\b(?:confirm|ask|choose)\(/.test(plain)) for (const [, one] of plain.matchAll(MORE)) found.add(read(one));
   return [...found];
 }

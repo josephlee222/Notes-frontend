@@ -29,8 +29,8 @@ export const atPart = (screen, part) => ({ tab: 'layout', screen, part });
 /** One of the sections of the details, and a field in it. */
 export const atDetails = (section, field) => ({ tab: 'details', reveal: { section, field } });
 
-const LANGUAGE_NAMES = { en: 'English', ja: 'Japanese', 'zh-Hans': 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
-export const languageName = (id) => (LANGUAGE_NAMES[id] ? t(LANGUAGE_NAMES[id]) : id);
+const LANGUAGE_NAMES = { en: () => t('English'), ja: () => t('Japanese'), 'zh-Hans': () => t('Simplified Chinese'), 'zh-Hant': () => t('Traditional Chinese') };
+export const languageName = (id) => LANGUAGE_NAMES[id]?.() ?? id;
 export const placeName = (project, screen) => t(PLACES.find((p) => p.id === placeOfScreen(project, screen))?.name || '');
 /** One of usesOf() in words: Button “Add a glass”; Main screen (3 blocks); week.js (line 4). */
 export function titleOfUse(project, { kind, name, part, count }) {

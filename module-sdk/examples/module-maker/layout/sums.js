@@ -1,4 +1,5 @@
 // What is known about a sum while it is written: which names there are, what could come next, what is wrong, and what it comes to now. No React in here.
+import { t } from 'notes-kit';
 import { compile, fillIn, holes, namesIn, tokens } from '../made/expr.js';
 import { show } from '../made/texts.js';
 import { fieldsOf, listAround, placeOfScreen, screenOfPart } from '../model/project.js';
@@ -109,6 +110,7 @@ export function insertName(text, caret, name, mode) {
 
 // ---- What is wrong, in plain words: [text for t(), its values], or null ----
 
+const NO_DATA = 'There is no data called {a}';
 const ERRORS = [
   [/^There is nothing here$/, 'There is nothing in the {…} yet', []],
   [/^A sign here is not known$/, 'There is a sign in it that has no meaning here', []],
@@ -123,7 +125,7 @@ const ERRORS = [
 function plainly(error) {
   for (const [pattern, text, keys] of ERRORS) {
     const m = pattern.exec(error);
-    if (m) return [text, Object.fromEntries(keys.map((key, i) => [key, `“${m[i + 1].trim() || ')'}”`]))]; // (after what is given to a function there may be more, or its end: that is what people forget)
+    if (m) return [text, Object.fromEntries(keys.map((key, i) => [key, t('“{words}”', { words: m[i + 1].trim() || ')' })]))]; // (after what is given to a function there may be more, or its end: that is what people forget)
   }
   return [error, {}];
 }
@@ -145,7 +147,7 @@ export function wrongIn(text, { mode = 'sum', names }) {
     const { error } = compile(sum);
     if (error) return plainly(error);
     const strange = namesIn(sum).find((name) => !known.has(name));
-    if (strange) return ['There is no data called {a}', { a: `“${strange}”` }];
+    if (strange) return [NO_DATA, { a: t('“{words}”', { words: strange }) }];
   }
   return null;
 }
@@ -186,6 +188,7 @@ export function valueNow(text, mode, get) {
 
 // ---- A sum in words ----
 
+const [YES, NO] = ['{a} is yes or has something in it', '{a} is no or empty'];
 const COMPARE = { '<': '{a} is less than {b}', '<=': '{a} is at most {b}', '>': '{a} is more than {b}', '>=': '{a} is at least {b}', '=': '{a} is {b}', '!=': "{a} isn't {b}", contains: '{a} has {b} in it' };
 /** "glasses < goal" as [text for t(), its values]; null when it is too much for that. */
 export function inWords(source) {
@@ -196,6 +199,9 @@ export function inWords(source) {
   if (signs.length) return null;
   const isNot = all[0].kind !== 'text' && ['not', '!'].includes(all[0].text);
   const rest = source.slice(isNot ? all[0].end : 0).trim();
-  return [isNot ? '{a} is no or empty' : '{a} is yes or has something in it', { a: rest }];
+  return [isNot ? NO : YES, { a: rest }];
 }
 const depthAt = (all, sign) => all.slice(0, all.indexOf(sign)).reduce((n, { kind, text }) => n + (kind === 'sign' ? (['(', '['].includes(text) ? 1 : [')', ']'].includes(text) ? -1 : 0) : 0), 0);
+
+/** Every text that wrongIn() and inWords() give for t(), for the translations. */
+export const sumWords = () => [NO_DATA, ...ERRORS.map(([, text]) => text), ...Object.values(COMPARE), YES, NO];

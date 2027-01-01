@@ -12,18 +12,18 @@ import { ORDER } from '../model/uses.js';
 import { partTitle, screenName } from '../problems/titles.js';
 
 const WORDS = {
-  'notes.read': { icon: VisibilityOutlined, name: 'Read notes', about: 'See the notes of the person, except locked ones' },
-  'notes.write': { icon: EditNoteOutlined, name: 'Change notes', about: 'Make notes and change them' },
-  'labels.read': { icon: LabelOutlined, name: 'See labels', about: 'See what labels there are' },
-  storage: { icon: StorageOutlined, name: 'Keep its own data', about: 'Up to 1 MB for each person' },
-  uploads: { icon: AddPhotoAlternateOutlined, name: 'Add pictures', about: 'Put pictures into the files of the person' },
-  events: { icon: NotificationsActiveOutlined, name: 'Know when notes change', about: 'Be told which notes change while it is open' },
-  packages: { icon: Inventory2Outlined, name: 'Hand over modules', about: 'Offer modules that it made' },
+  'notes.read': { icon: VisibilityOutlined, name: () => t('Read notes'), about: () => t('See the notes of the person, except locked ones') },
+  'notes.write': { icon: EditNoteOutlined, name: () => t('Change notes'), about: () => t('Make notes and change them') },
+  'labels.read': { icon: LabelOutlined, name: () => t('See labels'), about: () => t('See what labels there are') },
+  storage: { icon: StorageOutlined, name: () => t('Keep its own data'), about: () => t('Up to 1 MB for each person') },
+  uploads: { icon: AddPhotoAlternateOutlined, name: () => t('Add pictures'), about: () => t('Put pictures into the files of the person') },
+  events: { icon: NotificationsActiveOutlined, name: () => t('Know when notes change'), about: () => t('Be told which notes change while it is open') },
+  packages: { icon: Inventory2Outlined, name: () => t('Hand over modules'), about: () => t('Offer modules that it made') },
 };
 /** { icon, name, about } of a permission, translated. */
 export function permissionOf(id) {
   const { icon, name, about } = WORDS[id];
-  return { icon, name: t(name), about: t(about) };
+  return { icon, name: name(), about: about() };
 }
 export const ALL = ORDER;
 

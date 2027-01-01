@@ -36,7 +36,7 @@ export function useScreen(project, name, { mode, layoutKey }) {
   const it = useRef({ screen: null, name: '', shape: '', data: null, gliding: null, project });
   const [boxes, setBoxes] = useState(null);
   const last = useRef(null);
-  it.current.project = project;
+  useLayoutEffect(() => void (it.current.project = project)); // (before all that is done with it below)
   const { parts } = project.screens[name];
   const place = placeOfScreen(project, name);
 

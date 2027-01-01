@@ -26,10 +26,10 @@ const DetailsTab = lazy(() => import('./details/DetailsTab.jsx'));
 const PreviewFull = lazy(() => import('./preview/PreviewFull.jsx'));
 
 const TABS = [
-  { value: 'layout', name: 'Layout', icon: DashboardCustomizeOutlined, Tab: LayoutTab },
-  { value: 'logic', name: 'Logic', icon: ExtensionOutlined, Tab: LogicTab },
-  { value: 'words', name: 'Words', icon: TranslateOutlined, Tab: WordsTab },
-  { value: 'details', name: 'Details', icon: TuneOutlined, Tab: DetailsTab },
+  { value: 'layout', name: () => t('Layout'), icon: DashboardCustomizeOutlined, Tab: LayoutTab },
+  { value: 'logic', name: () => t('Logic'), icon: ExtensionOutlined, Tab: LogicTab },
+  { value: 'words', name: () => t('Words'), icon: TranslateOutlined, Tab: WordsTab },
+  { value: 'details', name: () => t('Details'), icon: TuneOutlined, Tab: DetailsTab },
 ];
 
 export function ProjectPage({ id }) {
@@ -111,7 +111,7 @@ function Inside() {
       )}
       <Box inert={!!over} onFocus={(e) => (had.current = e.target)} sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Box data-over sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 2, sm: 2.5 }, minHeight: wide ? 64 : sideways ? 56 : 0, borderBottom: wide ? 1 : 0, borderColor: 'divider', flex: 'none' }}>
-          {(wide || sideways) && <Segments label={t('Parts of the module')} value={view.tab} onChange={(tab) => setView({ tab })} options={TABS.map((tab) => ({ value: tab.value, [wide ? 'label' : 'name']: t(tab.name), icon: tab.icon }))} sx={{ flex: 'none' }} />}
+          {(wide || sideways) && <Segments label={t('Parts of the module')} value={view.tab} onChange={(tab) => setView({ tab })} options={TABS.map((tab) => ({ value: tab.value, [wide ? 'label' : 'name']: tab.name(), icon: tab.icon }))} sx={{ flex: 'none' }} />}
           <Box ref={setTools} sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, justifyContent: wide ? 'flex-end' : 'space-between', py: wide ? 0 : 1, '&:empty': { display: 'none' } }} />
           {wide && !beside && (
             <Button variant="contained" disableElevation startIcon={<PlayArrowOutlined />} onClick={actions.preview.onPress} sx={{ flex: 'none', ml: 'auto', px: 2, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '&:hover': { bgcolor: 'primaryContainer.main', filter: 'brightness(0.97)' } }}>
@@ -164,7 +164,7 @@ function BottomTabs({ value, onChange, under }) {
             <Box sx={{ display: 'grid', placeItems: 'center', width: flat ? 44 : 56, height: 30, borderRadius: '15px', transition: 'background-color 200ms', ...(on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }) }}>
               <Icon of={tab.icon} sx={{ fontSize: 22 }} />
             </Box>
-            <Typography variant="caption" sx={{ fontWeight: on ? 700 : 500, lineHeight: 1.3 }}>{t(tab.name)}</Typography>
+            <Typography variant="caption" sx={{ fontWeight: on ? 700 : 500, lineHeight: 1.3 }}>{tab.name()}</Typography>
           </ButtonBase>
         );
       })}

@@ -32,6 +32,6 @@ export const WORDS = {
     Choose: '請選擇',
     Loading: '載入中',
     Progress: '進度',
-    "Something in this module didn't work.": '這個模組的動作沒有完成。',
+    "Something in this module didn't work.": '這個模組執行時發生問題。',
   },
 };

@@ -47,6 +47,7 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
   // (What was begun is taken with Enter; where nothing is yet, only once the arrows went to something.)
   const at = Math.min(active < 0 && found?.word ? 0 : active, shown.length - 1);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once after a change that was made here: `next` says whether there was one
   useLayoutEffect(() => {
     if (next.current == null) return;
     input.current?.setSelectionRange(next.current, next.current);

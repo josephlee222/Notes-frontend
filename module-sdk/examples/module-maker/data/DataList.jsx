@@ -6,7 +6,7 @@ import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
-import { Icon, openMenu, t } from 'notes-kit/react';
+import { commas, Icon, openMenu, t } from 'notes-kit/react';
 import { KEEPS } from '../model/catalogue.js';
 import { addData } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -87,7 +87,7 @@ export function DataList({ compact = false, onPick, of, sx }) {
 function about(field) {
   const keep = KEEPS.find((k) => k.keep === (field.keep || 'person'));
   return [
-    field.kind === 'records' && Object.keys(field.fields || {}).length ? `${t(kindNamed(field.kind).name)}: ${Object.keys(field.fields).join(', ')}` : t(kindNamed(field.kind).name),
+    field.kind === 'records' && Object.keys(field.fields || {}).length ? t('{name}: {text}', { name: t(kindNamed(field.kind).name), text: commas(Object.keys(field.fields)) }) : t(kindNamed(field.kind).name),
     t('At first: {value}', { value: startText(field) }),
     field.daily && field.keep !== 'open' && field.keep !== 'block' && t('Starts again every day'),
     keep && keep.keep !== 'person' && t(keep.name),

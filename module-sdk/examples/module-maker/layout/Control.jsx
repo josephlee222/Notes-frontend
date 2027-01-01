@@ -8,7 +8,7 @@ import AlignHorizontalRightRounded from '@mui/icons-material/AlignHorizontalRigh
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
-import { ask, language, t } from 'notes-kit/react';
+import { ask, commas, language, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { KINDS } from '../model/catalogue.js';
 import { addScreen, fieldsOf, keepWords, placeOfScreen, setProps } from '../model/project.js';
@@ -17,8 +17,9 @@ import { useProject } from '../state/useProject.jsx';
 import { fingerRoom, Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
 import { screenTitle } from '../ui/ScreenPicker.jsx';
 import { SumInput } from '../ui/SumInput.jsx';
+import { iconName, spaced } from '../ui/icons/name.js';
 import { giveList } from './actions.js';
-import { IconInput, NumberInput, OptionsInput, PictureInput, spaced } from './fields.jsx';
+import { IconInput, NumberInput, OptionsInput, PictureInput } from './fields.jsx';
 import { iconOfData } from './icons.js';
 import { namesAt } from './sums.js';
 
@@ -52,8 +53,9 @@ export function useTyping() {
 
 /** { label } for another icon, when the label there is now is only what it began with or the name of the icon before. */
 export function labelWith(icon, { project, label, was, first = 'Add' }) {
-  const named = (it) => (it?.name ? [spaced(it.name), ...(language() === project.language ? [t(spaced(it.name))] : [])] : []);
-  if (!icon?.name || (label && ![...named({ name: first }), ...named(was)].includes(label))) return {};
+  const here = language() === project.language;
+  const named = (it) => (it?.name ? [spaced(it.name), ...(here ? [iconName(it.name)] : [])] : []);
+  if (!icon?.name || (label && ![first, here && t(first), ...named(was)].includes(label))) return {};
   const own = named(icon).at(-1);
   return project.language === 'en' || own !== spaced(icon.name) ? { label: own } : {};
 }
@@ -144,7 +146,7 @@ function DataInput({ label, help, value, of, around, onChange }) {
     if (name) onChange(name);
     return undefined;
   };
-  return <PickInput {...{ label, help }} value={value ?? NONE} onChange={pick} options={[...withGone(options, value), { value: NEW, label: t('New data…'), icon: AddRounded, note: of.map((kind) => t(KINDS.find((k) => k.kind === kind)?.name)).join(', ') }]} />;
+  return <PickInput {...{ label, help }} value={value ?? NONE} onChange={pick} options={[...withGone(options, value), { value: NEW, label: t('New data…'), icon: AddRounded, note: commas(of.map((kind) => t(KINDS.find((k) => k.kind === kind)?.name))) }]} />;
 }
 
 /** One of the screens in the same place. onChange(name, project): project is another one when the screen is new. */

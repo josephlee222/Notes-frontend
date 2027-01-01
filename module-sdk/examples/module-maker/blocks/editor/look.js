@@ -49,7 +49,7 @@ export const STYLES = `
 .maker .injectionDiv, .maker .injectionDiv * { -webkit-tap-highlight-color: transparent; }
 .maker .blocklySvg { background: var(--b-paper); outline: none; }
 .maker .blocklyMainBackground { stroke: none; }
-.maker .blocklyText, .maker .blocklyFlyoutLabelText { font: 600 10.5pt var(--b-font); }
+.maker .blocklyText, .maker .blocklyFlyoutLabelText { font: 600 10.5pt var(--b-font); text-autospace: no-autospace; } /* (Blockly measures without the gaps that Chinese has beside digits: 12月30日 would be too wide for its field.) */
 .maker .blocklyText { fill: #fff; cursor: inherit; }
 .maker .blocklyText.white, .maker .blocklyText.white tspan { fill: #1d1d1f; }
 .maker .blocklyText.mono { font-family: var(--mono); font-weight: 500; }

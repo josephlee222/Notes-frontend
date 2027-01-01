@@ -126,6 +126,7 @@ describe('the words', () => {
   it('are found in the layout and in the code', () => {
     expect(textsOf(water()).map((t) => t.text)).toEqual(['Water tracker', 'Count glasses', '{glasses} of {goal} glasses', 'Add a glass', 'Goal reached!']);
     expect(textsInCode("confirm('Sure?', { ok: 'Yes, go' }); tn(n, '{n} cup', '{n} cups'); choose('Size', ['S', \"L\"]); // t('no')\n// t('no')")).toEqual(['Sure?', 'Size', '{n} cups', 'S', 'L', 'Yes, go']);
+    expect(textsInCode("choose(item.title, ['Rename', 'Delete']); choose(t('In {place}', { place }), ['A'])")).toEqual(['In {place}', 'Rename', 'Delete', 'A']);
   });
   it('know how far they are', () => {
     expect(progressOf(water(), 'ja')).toMatchObject({ done: 2, total: 5, wrong: [] });

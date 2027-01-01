@@ -106,7 +106,7 @@ export const CATALOGUE = [
       LABEL,
       { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its text in' },
       { key: 'hint', kind: 'text', name: 'Hint', help: 'Shows while nothing is written.' },
-      { key: 'lines', kind: 'number', name: 'Lines', start: 1, min: 1, max: 12 },
+      { key: 'lines', kind: 'number', name: 'How many lines', start: 1, min: 1, max: 12 },
     ],
   },
   {
@@ -234,3 +234,10 @@ export const PLACES = [
   { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note, or asks first in a window.', width: 360 },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id);
+
+/** Every English text in here that goes through t(), for the translations: also what a new part starts with. */
+export const catalogueWords = () => {
+  const props = [...COMMON, ...CATALOGUE.flatMap((part) => part.props)];
+  const starts = props.filter(({ kind, start }) => start && ['text', 'options'].includes(kind)).flatMap(({ start }) => start);
+  return [...new Set([...[...GROUPS, ...CATALOGUE, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, options = [] }) => [name, help, ...options.map((o) => o.name)]), ...starts])].filter(Boolean);
+};

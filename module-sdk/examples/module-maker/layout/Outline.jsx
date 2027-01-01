@@ -5,7 +5,7 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import HighlightAltOutlined from '@mui/icons-material/HighlightAltOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
-import { Icon, t } from 'notes-kit/react';
+import { commas, Icon, t } from 'notes-kit/react';
 import { kindOf } from '../model/catalogue.js';
 import { findPart, placeOfScreen } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -50,13 +50,16 @@ export function Outline({ onPicked }) {
   const at = all.some((r) => r.key === cursor) ? cursor : (selected ?? all[0]?.key);
 
   // What is selected on the canvas shows here, even when what it is in was closed.
+  const [seen, setSeen] = useState(null);
+  if (selected !== seen) {
+    setSeen(selected);
+    const around = (selected && findPart(project, selected)?.path.map((p) => p.name)) || [];
+    if (around.some((name) => closed.has(name))) setClosed(new Set([...closed].filter((name) => !around.includes(name))));
+    if (selected) setCursor(null);
+  }
   useEffect(() => {
-    if (!selected) return;
-    const around = findPart(open.editor.project, selected)?.path.map((p) => p.name) || [];
-    setClosed((was) => (around.some((name) => was.has(name)) ? new Set([...was].filter((name) => !around.includes(name))) : was));
-    setCursor(null);
-    requestAnimationFrame(() => tree.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
-  }, [selected, open.editor]);
+    if (selected) requestAnimationFrame(() => tree.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+  }, [selected]);
 
   const fold = (key, shut) => setClosed((was) => (was.has(key) === shut ? was : new Set(shut ? [...was, key] : [...was].filter((k) => k !== key))));
   const go = (row) => {
@@ -159,7 +162,7 @@ function Row({ row, on, words, kind, focusable, mark, lit, away, onFold, onPick,
       aria-expanded={holds ? open : undefined}
       aria-setsize={part ? size : undefined}
       aria-posinset={part ? index + 1 : undefined}
-      aria-label={[kind, words, part?.name].filter(Boolean).join(', ')}
+      aria-label={commas(kind, words, part?.name)}
       tabIndex={focusable ? 0 : -1}
       onPointerDown={onGrab}
       onClick={onPick}

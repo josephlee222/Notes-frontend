@@ -32,7 +32,8 @@ function withIds(saved) {
 /** The template in the language of the person, with the comments on its blocks and in its code. */
 export function written({ project, comments = {} }, language) {
   const inLogic = (fn) => (all) => ({ ...all, logic: Object.fromEntries(Object.entries(all.logic).map(([name, logic]) => [name, { ...logic, blocks: fn(logic.blocks, { project, name }) }])) });
-  const whole = inLogic((blocks, at) => withIds(mapBlocks(blocks, (block) => asTaken(block, at))))(project);
+  // (What comes to light when something is taken out of a gap is in the person's language already, like in the drawer.)
+  const whole = inLogic((blocks, { name }) => withIds(mapBlocks(blocks, (block) => asTaken(block, { project: { ...project, language }, name }))))(project);
   const say = (text) => comments[language]?.[text] ?? text;
   const inCode = (code) => Object.entries(comments[language] || {}).reduce((all, [text, now]) => all.replaceAll(text, now), code);
   const turned = inLogic((blocks) => mapBlocks(blocks, (block) => (block.icons?.comment ? note(say(block.icons.comment.text), block) : block)))(turnTo(tidy(whole), language));

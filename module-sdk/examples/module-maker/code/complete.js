@@ -24,7 +24,8 @@ const kindName = (kind) => t(KINDS.find((k) => k.kind === kind)?.name || '');
 export function partWords(part) {
   const kind = part.type && kindOf(part.type);
   const words = part.label || part.props?.text || part.props?.label || '';
-  return [kind ? t(kind.name) : t('Button in the app bar'), words && `“${words}”`].filter(Boolean).join(' ');
+  const name = kind ? t(kind.name) : t('Button in the app bar');
+  return words ? t('{kind} “{words}”', { kind: name, words }) : name;
 }
 const unique = (options) => [...new Map(options.map((o) => [o.label, o])).values()];
 
@@ -42,7 +43,7 @@ const TEMPLATES = {
   go: "go('${}')",
   reset: "reset('${}')",
   toast: "toast('${}')",
-  t: "t('${}')",
+  t: 't(\'${}\')', // (written so that the test of the translations doesn't take it for a text)
 };
 /** What goes in for a command of the guide. */
 function callOf(entry, name) {

@@ -18,6 +18,13 @@ export default [
     see: ['ui.toast', 'confirm', 'tell'],
   },
   {
+    id: 'tell', kind: 'command', group: 'Messages', code: 'await tell(title, text)', find: 'alert info help window explain message ok',
+    text: 'Says something in a window with one button.',
+    params: [TITLE('The heading.'), p('text', 'text', 'What to say.', "''")],
+    gives: gives('yes or no', '`true` for the button, `null` when they closed it in another way.'),
+    example: "when.pressed('help', () => tell('How it works', 'Press the plant once a day.'));", see: ['toast', 'dialog'],
+  },
+  {
     id: 'confirm', kind: 'command', group: 'Questions', code: 'await confirm(title, options)', find: 'yes no sure question dialog delete ok cancel window',
     text: 'Asks whether to go on, in a window with two buttons.',
     params: [
@@ -50,13 +57,6 @@ export default [
     body: ['A press on one of them is the answer, and the window closes.'],
     example: "when.pressed('size', async () => {\n  const size = await choose('Which size?', ['Small', 'Medium', 'Large']);\n  if (size) data.size = size;\n});",
     see: ['ask', 'openMenu'],
-  },
-  {
-    id: 'tell', kind: 'command', group: 'Messages', code: 'await tell(title, text)', find: 'alert info help window explain message ok',
-    text: 'Says something in a window with one button.',
-    params: [TITLE('The heading.'), p('text', 'text', 'What to say.', "''")],
-    gives: gives('yes or no', '`true` for the button, `null` when they closed it in another way.'),
-    example: "when.pressed('help', () => tell('How it works', 'Press the plant once a day.'));", see: ['toast', 'dialog'],
   },
   {
     id: 't', kind: 'command', group: 'Words', code: 't(text, values)', find: 'translate translation language words i18n fill in template',

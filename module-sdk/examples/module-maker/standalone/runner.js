@@ -51,7 +51,8 @@ for (const level of ['log', 'info', 'debug', 'warn', 'error']) {
 }
 addEventListener('error', (e) => {
   // (Something that couldn't be loaded, such as a picture, has no message.)
-  if (!e.message) return;
+  // (And a ResizeObserver that has more to do tells it as an error, in all browsers: nothing is wrong, it goes on with the next picture.)
+  if (!e.message || e.message.startsWith('ResizeObserver loop')) return;
   const at = files[e.filename] || (OWN.includes(e.filename) ? '' : e.filename);
   logError(e.error || e.message, e.error?.stack ? {} : { at: at ? whereIn(`${at}:${e.lineno}:${e.colno}`, files, OWN) : null });
 });

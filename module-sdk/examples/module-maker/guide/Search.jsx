@@ -9,12 +9,12 @@ import { CHAPTERS, chapterOf, ENTRIES } from './data/index.js';
 import { briefOf, isCode, nameOf, unlinked } from './entry.js';
 import { byChapter, makeIndex, marks } from './find.js';
 import { MONO } from './look.js';
-import { readable, tg } from './words.js';
+import { readable, spokenWords, tg } from './words.js';
 import { Tag } from '../ui/controls.jsx';
 
 let made = null; // { language, index }: made once for each language, when something is looked for
 const indexNow = () => {
-  if (made?.language !== language()) made = { language: language(), index: makeIndex(ENTRIES, { chapters: CHAPTERS, words: readable, translate: tg }) };
+  if (made?.language !== language()) made = { language: language(), index: makeIndex(ENTRIES, { chapters: CHAPTERS, words: readable, translate: tg, spoken: spokenWords() }) };
   return made.index;
 };
 

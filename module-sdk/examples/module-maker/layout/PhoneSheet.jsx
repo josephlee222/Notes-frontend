@@ -30,7 +30,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
   const start = useRef(0);
   const sheet = useRef(null);
   const { selected } = usePlanner();
-  useEffect(() => void (open || setTall(false)), [open]);
+  if (!open && tall) setTall(false); // (next time it is low again)
   useLayoutEffect(() => {
     const tell = () => onHeight(open && !side ? halfOf(innerHeight) : 0);
     tell();

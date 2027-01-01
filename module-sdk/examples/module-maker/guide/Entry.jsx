@@ -5,7 +5,7 @@ import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
 import PostAddOutlined from '@mui/icons-material/PostAddOutlined';
-import { commas, Icon, snack, t, trouble } from 'notes-kit/react';
+import { commas, Icon, language, snack, t, trouble } from 'notes-kit/react';
 import { blocksFor, CHOSEN } from '../blocks/catalogue.js';
 import { useProject } from '../state/useProject.jsx';
 import { chapterOf, ENTRIES, entryOf } from './data/index.js';
@@ -225,11 +225,11 @@ export function Entry({ entry, title, up, compact }) {
           {entry.gives && (
             <section>
               <Head>{t('What you get')}</Head>
-              <Typography variant="body1" sx={{ '&::first-letter': { textTransform: 'uppercase' } }}><Words text={entry.gives.type} />{entry.gives.text && <>{'. '}<Words text={entry.gives.text} /></>}</Typography>
+              <Typography variant="body1" sx={{ '&::first-letter': { textTransform: 'uppercase' } }}><Words text={entry.gives.type} />{entry.gives.text && <>{language() === 'en' ? '. ' : '。'}<Words text={entry.gives.text} /></>}</Typography>
               {entry.gives.fields && <Box sx={{ mt: 1 }}><Rows rows={entry.gives.fields} /></Box>}
             </section>
           )}
-          {entry.fields && <section><Head>{entry.auto ? t('What can be set') : t('What is in it')}</Head><Rows rows={entry.fields} auto={entry.auto} /></section>}
+          {entry.fields && <section><Head>{entry.auto ? t('What can be set') : t('What it holds')}</Head><Rows rows={entry.fields} auto={entry.auto} /></section>}
           {entry.type && <section><Head>{t('What it is')}</Head><Typography variant="body1"><Words text={entry.type} /></Typography></section>}
           {entry.body && <Body body={entry.body} />}
           {own.length + common.length > 0 && <Wrong own={own} common={common} />}

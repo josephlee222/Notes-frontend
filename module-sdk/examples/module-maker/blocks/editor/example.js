@@ -1,10 +1,10 @@
 // The module that blocks are about in the guide: small, with something of everything that a block can name.
-import { t } from 'notes-kit/react';
+import { language, t } from 'notes-kit/react';
 import { addData, addScreen, newPart, newProject, putPart, setLogic } from '../../model/project.js';
 import { savedWith } from '../edit.js';
 
 export function exampleProject() {
-  let p = newProject({ name: 'Example' });
+  let p = newProject({ name: 'Example', language: language(), languages: [] });
   const data = { glasses: { kind: 'number', start: 3 }, goal: { kind: 'number', start: 8 }, week: { kind: 'list', start: [6, 8, 7] }, books: { kind: 'records', fields: { title: { kind: 'text' }, pages: { kind: 'number' }, done: { kind: 'yesno' } } }, loud: { kind: 'yesno' } };
   for (const [name, field] of Object.entries(data)) p = addData(p, name, field).project;
   const put = (name, type, props) => (p = putPart(p, { ...newPart(p, type, props), name }, { screen: 'main' }));

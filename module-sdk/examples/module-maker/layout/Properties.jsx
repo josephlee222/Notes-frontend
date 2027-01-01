@@ -144,7 +144,11 @@ function ShowWhen({ part }) {
   const [open, setOpen] = useState(!!value);
   const input = useRef(null);
   const turned = useRef(false);
-  useEffect(() => void (value && setOpen(true)), [value]);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value) setOpen(true);
+  }
   useEffect(() => {
     if (open && turned.current) input.current?.focus();
     turned.current = false;

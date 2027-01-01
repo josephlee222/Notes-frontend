@@ -1,23 +1,20 @@
 // Looking through the icons, and moving about in their grid with the keyboard.
 import { ICONS } from './icons.js';
+import { iconName, spaced } from './name.js';
 
 const words = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-/** 'LocalFireDepartment' -> 'Local fire department' */
-const spaced = (name) => {
-  const text = name.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase();
-  return text[0].toUpperCase() + text.slice(1);
-};
 
 /**
  * All icons, ready to be found: [{ name, group, d, label, names: words it is called by, find: other words, also: these in the language of the person }].
- * translate(word): a word in that language, or nothing.
+ * translate(word): a word in that language, or nothing. nameOf(name): what one is called there.
  */
-export const makeIcons = (translate = () => undefined) =>
+export const makeIcons = (translate = () => undefined, nameOf = iconName) =>
   ICONS.map(([name, group, find, d, called]) => {
     const label = called || spaced(name);
     const names = words(`${label} ${spaced(name)}`);
     const other = words(find);
-    return { name, group, d, label: translate(label) || label, names, find: other, also: [label.toLowerCase(), ...names, ...other].map(translate).filter(Boolean).map((w) => w.toLowerCase()) };
+    const own = nameOf(name) === spaced(name) ? translate(label) : nameOf(name);
+    return { name, group, d, label: own || label, names, find: other, also: [own, ...[label.toLowerCase(), ...names, ...other].map(translate)].filter(Boolean).map((w) => w.toLowerCase()) };
   });
 
 /** How well one fits what is looked for: 0 is best, Infinity not at all. Each word has to be there, or the beginning of one. */

@@ -1,6 +1,6 @@
 // What the parts of the planner share: what is selected, what can be done to it, and dragging.
-import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { language, say, snack, t } from 'notes-kit/react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { commas, language, say, snack, t } from 'notes-kit/react';
 import { kindOf } from '../model/catalogue.js';
 import { findPart, movePart } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -40,9 +40,10 @@ export function PlannerProvider({ children }) {
   const isThere = (name) => !!name && (bar.some((b) => b.name === name) || findPart(project, name)?.screen === screen);
   const selected = isThere(view.part) ? view.part : null;
 
-  const now = useRef(null);
-  now.current = { screen, selected };
+  const now = useRef({ screen, selected });
+  useLayoutEffect(() => void (now.current = { screen, selected }));
 
+  // oxlint-disable-next-line react/refs -- what is in it is only read when something is pressed
   const value = useMemo(() => {
     const select = (name, { quiet = true } = {}) => {
       setView({ part: name ?? null });
@@ -131,7 +132,7 @@ export const leaveEdit = () => (from?.isConnected ? from : document.querySelecto
 function spoken(project, name) {
   const at = findPart(project, name);
   if (!at) return name;
-  return `${[kindName(at.part.type), wordsOf(at.part)].filter(Boolean).join(', ')}. ${place(project, name)}`;
+  return `${commas(kindName(at.part.type), wordsOf(at.part))}. ${place(project, name)}`;
 }
 function place(project, name) {
   const { path, list, index, screen } = findPart(project, name);

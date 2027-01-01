@@ -68,7 +68,7 @@ export const isField = (type) => type === 'textField' || type === 'numberField';
 export function describe(block, project) {
   const known = blockOf(block?.type);
   if (!known) return block?.type || '';
-  if (block.type === 'text' || block.type === 'words') return `“${block.fields?.TEXT ?? ''}”`;
+  if (block.type === 'text' || block.type === 'words') return t('“{words}”', { words: block.fields?.TEXT ?? '' });
   const args = known.args || [];
   const say = (arg) => {
     if (arg.input) {

@@ -13,6 +13,7 @@ import { Icon, isEnter, t } from 'notes-kit/react';
 import { plainNumber } from '../data/values.js';
 import { useProject } from '../state/useProject.jsx';
 import { Labelled } from '../ui/controls.jsx';
+import { iconName } from '../ui/icons/name.js';
 import { pickIcon } from '../ui/pickIcon.js';
 import { pickPicture } from '../ui/pickPicture.js';
 import { SumInput } from '../ui/SumInput.jsx';
@@ -20,8 +21,6 @@ import { SumInput } from '../ui/SumInput.jsx';
 const box = { border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper', minHeight: 44, width: '100%' };
 const press = { ...box, justifyContent: 'flex-start', gap: 1, px: 1.5, fontSize: '1rem', textAlign: 'start', transition: 'border-color 150ms', '&:hover': { borderColor: 'text.primary' } };
 const cut = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 };
-/** 'AddCircle' -> 'Add circle' */
-export const spaced = (name) => name.replace(/(\p{Ll})(\p{Lu}|\d)/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
 
 /** An icon: { name, d } or nothing. */
 export function IconInput({ label, help, value, onChange, needed }) {
@@ -34,7 +33,7 @@ export function IconInput({ label, help, value, onChange, needed }) {
     <Labelled label={<span id={`${id}-name`}>{label}</span>} help={help}>
       <ButtonBase id={id} aria-labelledby={`${id}-name ${id}`} aria-haspopup="dialog" onClick={pick} sx={press}>
         {value?.d ? <Icon of={value.d} sx={{ fontSize: 20 }} /> : <AddReactionOutlined sx={{ fontSize: 20, color: 'text.secondary' }} />}
-        <Box component="span" sx={{ ...cut, color: value?.d ? undefined : 'text.secondary' }}>{value?.d ? spaced(value.name || t('Own icon')) : t('None')}</Box>
+        <Box component="span" sx={{ ...cut, color: value?.d ? undefined : 'text.secondary' }}>{value?.d ? (value.name ? iconName(value.name) : t('Own icon')) : t('None')}</Box>
         <KeyboardArrowDownRounded sx={{ fontSize: 20, color: 'text.secondary', mr: -0.5 }} />
       </ButtonBase>
     </Labelled>

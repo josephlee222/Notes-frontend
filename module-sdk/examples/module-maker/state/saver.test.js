@@ -278,6 +278,21 @@ describe('the first page', () => {
     expect(server.kept.get('projects').value[key]).toMatchObject({ name: 'Two', packed: '1.2.0' });
     one.close();
   });
+  it('knows at once that one goes out, and forgets it when nobody took it', async () => {
+    const a = await device();
+    await go(a.store.index.load());
+    const key = await go(a.store.addProject(a.newProject({ name: 'One' })));
+    const first = a.store.packAs(key, a.newProject({ name: 'One', version: '1.0.0' }));
+    await go(first.done);
+    expect([server.kept.get('projects').value[key].packed, (await go(a.store.versionsOf(key))).map((v) => v.version)]).toEqual(['1.0.0', ['1.0.0']]);
+    const second = a.store.packAs(key, a.newProject({ name: 'Two', version: '1.1.0' }));
+    await go(second.takeBack());
+    const again = a.store.packAs(key, a.newProject({ name: 'Two', version: '1.0.0' }));
+    await go(again.takeBack());
+    await wait();
+    const versions = await go(a.store.versionsOf(key));
+    expect([server.kept.get('projects').value[key].packed, versions.map((v) => v.version), (await go(a.store.openVersion(versions[0].key))).name]).toEqual(['1.0.0', ['1.0.0'], 'One']);
+  });
   it('still has a project that could not be deleted, and it can be worked on', async () => {
     const a = await device();
     await go(a.store.index.load());

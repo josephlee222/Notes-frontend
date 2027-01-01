@@ -39,7 +39,7 @@ export default [
     body: [
       'You need this only to do something about it. An error that you don\'t catch in something of `when` is told to the person by itself, and stands in the messages of the preview.',
       { code: "when.pressed('save', async () => {\n  try {\n    await notes.update(data.noteId, { content: data.text });\n  } catch (error) {\n    if (error.code === 'locked') toast('Unlock the note first');\n    else toast(trouble(error));\n  }\n});" },
-      { table: { head: ['Code', 'Means'], rows: CODES.map(({ code, id, text }) => [`[${code}](${id})`, text]) } },
+      { table: { head: ['Codes', 'Means'], rows: CODES.map(({ code, id, text }) => [`[${code}](${id})`, text]) } },
     ],
     see: ['tip-errors', 'NotesError', 'trouble'],
   },

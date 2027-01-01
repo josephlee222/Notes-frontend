@@ -5,13 +5,13 @@ import { data, does, is, item, list, number, on, part, text, when, words } from 
 import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
-  ['Random picker', 'くじ引き', '随机抽选', '隨機抽選'],
-  ['Picks one of your choices, and rolls dice', '候補からひとつを選びます。サイコロも振れます', '从你的选项里抽一个，还能掷骰子', '從你的選項裡抽一個，還能擲骰子'],
+  ['Random picker', 'くじ引き', '随机抽取', '隨機抽籤'],
+  ['Picks one of your choices, and rolls dice', '候補から1つを選びます。サイコロも振れます', '从你的选项里抽一个，还能掷骰子', '從你的選項中抽一個，也能擲骰子'],
   ['Dice', 'サイコロ', '骰子', '骰子'],
-  ['What will it be?', '何になるかな？', '会是哪一个呢？', '會是哪一個呢？'],
+  ['What will it be?', '何になるかな?', '会是哪一个呢？', '會是哪一個呢？'],
   ['Let me see…', 'どれにしようかな…', '让我想想…', '讓我想想…'],
-  ['This one!', 'これに決まり！', '就是它了！', '就是它了！'],
-  ['Pick one', 'ひとつ選ぶ', '抽一个', '抽一個'],
+  ['This one!', 'これに決まり!', '就是它了！', '就是它了！'],
+  ['Pick one', 'くじを引く', '抽一个', '抽一個'],
   ['Choices', '候補', '选项', '選項'],
   ['One more choice', '候補を追加', '再加一个选项', '再加一個選項'],
   ['Add this choice', 'この候補を追加', '添加这个选项', '新增這個選項'],
@@ -24,8 +24,8 @@ const WORDS = inWords(
   ['How many dice', 'サイコロの数', '骰子数量', '骰子數量'],
 );
 const COMMENTS = inWords(
-  ['It goes through some of them, slower and slower. The last one stays.', 'いくつかの候補を、だんだんゆっくり表示します。最後のひとつが残ります。', '依次显示几个选项，越来越慢，最后停下的就是结果。', '依序顯示幾個選項，越來越慢，最後停下的就是結果。'],
-  ['Each turn throws all of them anew.', '毎回、すべてのサイコロを振り直します。', '每一轮都把所有骰子重新掷一次。', '每一輪都把所有骰子重新擲一次。'],
+  ['It goes through some of them, slower and slower. The last one stays.', 'いくつかの候補を、だんだんゆっくり表示します。最後の1つが残ります。', '依次显示几个选项，越来越慢，最后停下的就是结果。', '依序顯示幾個選項，越來越慢，最後停下的就是結果。'],
+  ['Each turn throws all of them anew.', '毎回、すべてのサイコロを振り直します。', '每一轮都把所有骰子重新掷一次。', '每一輪都會重新擲所有骰子。'],
 );
 /** What there is to pick from at first, for the person to change: that isn't translated by itself, as it is data. */
 const CHOICES = { en: ['Pizza', 'Noodles', 'Curry', 'Salad'], ja: ['カレー', 'ラーメン', 'パスタ', 'お寿司'], 'zh-Hans': ['火锅', '面条', '饺子', '沙拉'], 'zh-Hant': ['火鍋', '牛肉麵', '水餃', '沙拉'] };

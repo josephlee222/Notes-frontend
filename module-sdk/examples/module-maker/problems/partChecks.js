@@ -49,7 +49,7 @@ export function partProblems(project, screen, facts) {
     const [text, values] = wrong;
     const strange = /^There is no data/.test(text) ? values.a.slice(1, -1) : null;
     const near = strange && nearest(strange, new Set(known.map((n) => n.name)));
-    say(part, `sum ${key}`, 'warning', `${name}: ${t(text, values)}`, near && { label: t('Write {name}', { name: near }), run: put(mode === 'text' ? renameInText(value, strange, near) : renameIn(value, strange, near)) });
+    say(part, `sum ${key}`, 'warning', t('{name}: {text}', { name, text: t(text, values) }), near && { label: t('Write {name}', { name: near }), run: put(mode === 'text' ? renameInText(value, strange, near) : renameIn(value, strange, near)) });
   };
 
   (function look(list, items, fields, inList) {
@@ -74,7 +74,7 @@ export function partProblems(project, screen, facts) {
             const to = dataAt(project, value, fields, inList);
             if (to === null) {
               const near = nearest(value, [...(prop.of ? Object.keys(project.data).filter((n) => prop.of.includes(project.data[n].kind)) : []), ...Object.keys(fields || {})]);
-              say(part, 'data', 'warning', t('There is no data called {a}', { a: `“${value}”` }), near ? { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) } : { label: t('Make data for it'), run: remake(part, prop, value) });
+              say(part, 'data', 'warning', t('There is no data called {a}', { a: t('“{words}”', { words: value }) }), near ? { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) } : { label: t('Make data for it'), run: remake(part, prop, value) });
             } else if (to && prop.of && !prop.of.includes(to.kind)) {
               say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name: value, kind: t(kindNamed(to.kind).name), wanted: prop.of.map((k) => t(kindNamed(k).name)).join(' / ') }));
             }
@@ -85,7 +85,7 @@ export function partProblems(project, screen, facts) {
           const own = fieldsOf(project, props[prop.in]);
           if (value && own && !own[value]) {
             const near = nearest(value, Object.keys(own));
-            say(part, `field ${prop.key}`, 'warning', `${name}: ${t('The things in this list have no field “{name}”', { name: value })}`, near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
+            say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('The things in this list have no field “{name}”', { name: value }) }), near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
           } else if (!value && own && !prop.more) {
             const numbers = Object.keys(own).filter((n) => prop.key !== 'field' || own[n].kind === 'number');
             say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), numbers.length && { label: t('Take {name}', { name: numbers[0] }), run: (p) => setProps(p, part.name, { [prop.key]: numbers[0] }) });
@@ -121,7 +121,7 @@ export function partProblems(project, screen, facts) {
   const sayScreen = (id, level, text, fix) => found.push({ id: `${id} ${screen}`, level, text, where: screenName(project, screen), icon: whole.type, at: atPart(screen, null), ...(fix && { fix }) });
   if (title) {
     const wrong = wrongIn(title, { mode: 'text', names: namesFor(undefined) });
-    if (wrong) sayScreen('title', 'warning', `${t('Title')}: ${t(...wrong)}`);
+    if (wrong) sayScreen('title', 'warning', t('{name}: {text}', { name: t('Title'), text: t(...wrong) }));
   }
   if (search) {
     const field = project.data[search];

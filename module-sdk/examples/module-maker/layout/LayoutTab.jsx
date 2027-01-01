@@ -11,6 +11,7 @@ import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { useTheme } from '@mui/material/styles';
 import { isComposing, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
+import { useProject } from '../state/useProject.jsx';
 import { Grip, Segments, ToolButton, Tools, useBackCloses, useVeryWide, useWide } from '../ui/controls.jsx';
 import { ScreenPicker } from '../ui/ScreenPicker.jsx';
 import { Canvas } from './Canvas.jsx';
@@ -87,7 +88,9 @@ function OnPhone() {
   const [below, setBelow] = useState(0);
   const now = useDragging();
   const narrow = useMediaQuery('(max-width: 379px)', { noSsr: true });
-  const shown = !!selected || about === screen;
+  const { view } = useProject();
+  const covered = view.preview || view.guide != null; // (the sheet is not on the page but over it: it would lie on the preview and on the guide, too)
+  const shown = (!!selected || about === screen) && !covered;
   const sideways = useSideways();
   const close = () => {
     setAbout(null);
@@ -123,12 +126,12 @@ function OnPhone() {
 /** A sheet from below that makes way while something is dragged out of it, and is gone when that is over. */
 function LowSheet({ open, title, away, onClose, children }) {
   const was = useRef(false);
-  const shown = useRef({ title, children });
+  const [shown, setShown] = useState({ title, children });
   useEffect(() => {
     if (was.current && !away) onClose();
     was.current = away;
   });
-  if (open) shown.current = { title, children }; // (it keeps what it had while it slides away)
+  if (open && (shown.title !== title || shown.children !== children)) setShown({ title, children }); // (it keeps what it had while it slides away)
   const gone = away && { visibility: 'hidden !important', opacity: '0 !important' };
   return (
     <Drawer
@@ -139,10 +142,10 @@ function LowSheet({ open, title, away, onClose, children }) {
     >
       <Grip onClose={onClose} />
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pb: 0.5, flex: 'none' }}>
-        <Typography component="h2" sx={{ flex: 1, fontSize: '1.125rem', fontWeight: 600 }}>{shown.current.title}</Typography>
+        <Typography component="h2" sx={{ flex: 1, fontSize: '1.125rem', fontWeight: 600 }}>{shown.title}</Typography>
         <ToolButton icon={CloseRounded} label={t('Close')} onClick={onClose} />
       </Box>
-      <Box sx={{ overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 2, flex: 1, minHeight: 0 }}>{shown.current.children}</Box>
+      <Box sx={{ overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 2, flex: 1, minHeight: 0 }}>{shown.children}</Box>
     </Drawer>
   );
 }

@@ -72,7 +72,7 @@ export function startText({ kind, start, fields }) {
     case 'number':
       return num(+start || 0);
     case 'text':
-      return start ? `“${String(start).replace(/\s+/g, ' ').slice(0, 60)}”` : t('empty');
+      return start ? t('“{words}”', { words: String(start).replace(/\s+/g, ' ').slice(0, 60) }) : t('empty');
     case 'yesno':
       return start ? t('Yes') : t('No');
     case 'date':

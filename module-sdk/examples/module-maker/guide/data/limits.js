@@ -73,5 +73,5 @@ export default [
     { heading: 'A sound' },
     'Only after a press of the person:',
     { code: "when.pressed('ring', () => {\n  const audio = new AudioContext();\n  const tone = audio.createOscillator();\n  tone.connect(audio.destination);\n  tone.start();\n  tone.stop(audio.currentTime + 0.2);\n});" },
-  ], { find: 'forbidden blocked not working localstorage alert popup download link fetch cookie security sound audio music play beep video gps geolocation fullscreen', see: ['storage', 'ui.saveFile', 'copyText', 'permission:network'] }),
+  ], { find: 'forbidden blocked not working localstorage alert popup download link fetch cookie security sound audio music play beep video gps geolocation microphone print fullscreen', see: ['storage', 'ui.saveFile', 'copyText', 'permission:network'] }),
 ];

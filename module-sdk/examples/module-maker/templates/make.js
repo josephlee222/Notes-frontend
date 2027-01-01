@@ -2,6 +2,7 @@
 //   part('button', 'add', { text: 'Add' })                     parts('row', 'top', {}, [part(…), part(…)]) for those that hold others: the fourth is what is in it
 //   blocks([on('when_pressed', { PART: 'add' }), …], […])      each list is a stack: what happens, one after the other. They come under each other on the page
 //   on('say', { TEXT: words('Hello') })                        in capitals: a field of the block, or what is in one of its gaps: a block, or a list of blocks
+import { blockOf } from '../blocks/catalogue.js';
 import { kindOf, startProps } from '../model/catalogue.js';
 
 export const part = (type, name, props = {}, parts = []) => ({ type, name, props: { ...startProps(type), ...props }, ...(kindOf(type).holds && { parts }) });
@@ -40,7 +41,8 @@ const LINE = 50;
 const ROOM = 28;
 function heightOf(block) {
   const inside = Object.entries(block.inputs || {}).reduce((sum, [key, { block: one }]) => sum + (/^(?:DO|ELSE)/.test(key) ? heightOf(one) + ROOM : key.startsWith('FIELD_') ? 41 : 0), 0);
-  const lines = 1 + (block.extraState?.elseif || 0);
+  const further = (blockOf(block.type)?.more || []).filter(([text]) => /\p{L}/u.test(text)).length; // (those with words: 'and with the answer %1')
+  const lines = 1 + further + (block.extraState?.elseif || 0);
   return LINE * lines + inside + (block.next ? heightOf(block.next.block) : 0);
 }
 /** The blocks of a screen, as Blockly saves them. */

@@ -13,9 +13,9 @@ import { problemIcon } from './icons.js';
 import { problemsNow, useProblems } from './useProblems.js';
 
 const LEVELS = [
-  { level: 'error', icon: ErrorRounded, name: 'Mistakes', about: "The module can't be packed while these are there.", color: 'error.main' },
-  { level: 'warning', icon: WarningAmberRounded, name: 'Worth a look', about: "Something may not work the way it's meant to.", color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
-  { level: 'hint', icon: LightbulbOutlined, name: 'Ideas', about: 'The module works without these, too.', color: 'text.secondary' },
+  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t("The module can't be packed while these are there."), color: 'error.main' },
+  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t("Something may not work the way it's meant to."), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
+  { level: 'hint', icon: LightbulbOutlined, name: () => t('Ideas'), about: () => t('The module works without these, too.'), color: 'text.secondary' },
 ];
 
 export function ProblemsDialog({ open, close }) {
@@ -49,13 +49,13 @@ export function ProblemsDialog({ open, close }) {
       <Box ref={list} tabIndex={-1} sx={{ outline: 'none' }}>
         {!problems.length && <Nothing />}
         {groups.map((group) => (
-          <Box key={group.level} component="section" aria-label={t(group.name)} sx={{ '& + &': { mt: 3 } }}>
+          <Box key={group.level} component="section" aria-label={group.name()} sx={{ '& + &': { mt: 3 } }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
               <Icon of={group.icon} sx={{ fontSize: 20, color: group.color }} />
-              <Typography component="h3" variant="body1" sx={{ fontWeight: 600 }}>{t(group.name)}</Typography>
+              <Typography component="h3" variant="body1" sx={{ fontWeight: 600 }}>{group.name()}</Typography>
               <Typography variant="body2" color="textSecondary">{group.problems.length}</Typography>
             </Box>
-            <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>{t(group.about)}</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>{group.about()}</Typography>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, border: 1, borderColor: 'divider', borderRadius: '16px', overflow: 'hidden' }}>
               {group.problems.map((p) => (
                 <Line key={p.id} problem={p} onGo={() => go(p)} onFix={(e) => fix(p, e)} />

@@ -22,7 +22,7 @@ export function VersionField({ value, onChange, base, error, note, label = t('Ve
                 <ButtonBase
                   key={step.id}
                   aria-pressed={on}
-                  title={t(step.about)}
+                  title={step.about}
                   onClick={() => onChange(step.version)}
                   sx={{
                     ...{ flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', px: { xs: 1, sm: 1.25 }, py: 0.75, minHeight: 48, borderRadius: '12px', border: 1, textAlign: 'left', minWidth: 0, transition: 'background-color 200ms' },
@@ -30,7 +30,7 @@ export function VersionField({ value, onChange, base, error, note, label = t('Ve
                   }}
                 >
                   <Typography component="span" sx={{ fontFamily: 'var(--mono)', fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1.4 }}>{step.version}</Typography>
-                  <Typography component="span" variant="caption" sx={{ lineHeight: 1.3, opacity: 0.8 }}>{t(step.name)}</Typography>
+                  <Typography component="span" variant="caption" sx={{ lineHeight: 1.3, opacity: 0.8 }}>{step.name}</Typography>
                 </ButtonBase>
               );
             })}

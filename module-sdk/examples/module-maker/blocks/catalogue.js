@@ -28,6 +28,8 @@ export const blockOf = (type) => byType.get(type);
 export const categoryOf = (type) => CATEGORIES.find((c) => c.id === byType.get(type)?.category);
 /** All args of a block, those of its further lines too. */
 export const argsOf = (block) => [...(block.args || []), ...(block.more || []).flatMap(([, args]) => args)];
+/** Those with words in them that stand in the block itself. */
+export const writtenIn = (block) => argsOf(block).filter((arg) => ['words', 'text'].includes(arg.write) && !arg.time);
 
 /** Blocks that do what an entry is about once something else is chosen in them than at first: entry -> { block: { field: value } }. */
 export const CHOSEN = {
@@ -51,9 +53,14 @@ export const CHOSEN = {
 /** The blocks that do what an entry of the guide is about: blocksFor('toast') is ['say', …]. */
 export const blocksFor = (guideId) => [...new Set([...BLOCKS.filter((block) => block.guide === guideId).map((block) => block.type), ...Object.keys(CHOSEN[guideId] || {})])];
 
+/** The words in a block that stands in a gap at first. */
+const wordsIn = ({ type, fields = {}, inputs = {} }) => [...writtenIn(blockOf(type)).map(({ field }) => fields[field]), ...Object.values(inputs).flatMap(({ block, shadow }) => wordsIn(block || shadow))];
+/** What blocks say at first: “Well done!”. (A letter or two is an example in any language.) */
+const startWords = () => BLOCKS.flatMap((b) => [...writtenIn(b).map((arg) => arg.start), ...argsOf(b).flatMap(({ start }) => (start?.type ? wordsIn(start) : []))]).filter((text) => /\p{L}{2}/u.test(text || ''));
 /** Every English text of the blocks that goes through t(), for the translations. */
 export const blockWords = () => [
   ...new Set([
+    ...startWords(),
     ...CATEGORIES.map((c) => c.name),
     ...BLOCKS.flatMap((b) => [b.heading, b.text, b.about, ...(b.more || []).map(([text]) => text), ...argsOf(b).flatMap((a) => (a.options || []).flatMap(([, ...names]) => names))]),
   ]),

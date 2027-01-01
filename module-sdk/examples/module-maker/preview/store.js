@@ -6,6 +6,7 @@ import { freshNotes, madeUpServer } from '../../../preview/made-up.js';
 import { DAY, KEY } from '../made/keys.js';
 import { startOfBlock } from '../model/generate.js';
 import { makeLog } from './log.js';
+import { madeUpNotes } from './madeUpNotes.js';
 
 const stores = new Map();
 const FIRST = {
@@ -33,7 +34,7 @@ export function previewOf(key) {
 function make() {
   const listeners = new Set();
   // (The menu of the full preview is there already when the first day is kept: it has to hear of it.)
-  const server = madeUpServer({ keep: () => it.hasDay() !== it.state.day && it.set({ day: it.hasDay() }) });
+  const server = madeUpServer({ notes: freshNotes(madeUpNotes()), keep: () => it.hasDay() !== it.state.day && it.set({ day: it.hasDay() }) });
   let fields = null; // what the data starts with, as it was at the last run
   let template = null;
   let beside = null;
@@ -45,7 +46,7 @@ function make() {
     set(what) {
       const notes = what.notes && what.notes !== it.state.notes ? what.notes : null;
       it.state = { ...it.state, ...what };
-      if (notes) server.data.notes = notes === 'none' ? [] : freshNotes();
+      if (notes) server.data.notes = notes === 'none' ? [] : freshNotes(madeUpNotes());
       listeners.forEach((fn) => fn());
     },
     onChange(fn) {
@@ -54,7 +55,7 @@ function make() {
     },
     /** With nothing kept, as the first time. */
     startAfresh() {
-      server.startAfresh(it.state.notes === 'none' ? [] : freshNotes());
+      server.startAfresh(it.state.notes === 'none' ? [] : freshNotes(madeUpNotes()));
       it.kept = {};
       beside = null;
       it.set({ code: null, note: null });

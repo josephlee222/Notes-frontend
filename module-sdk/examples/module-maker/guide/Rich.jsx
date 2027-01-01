@@ -4,7 +4,7 @@ import { Box, Button, Typography } from '@mui/material';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined';
-import { copyText, say, snack, t } from 'notes-kit/react';
+import { commas, copyText, say, snack, t } from 'notes-kit/react';
 import { inlineOf } from './entry.js';
 import { piecesOf } from './highlight.js';
 import { codeColors, linkColor, MONO } from './look.js';
@@ -83,22 +83,15 @@ export function CopyButton({ text, ...rest }) {
 
 const Row = ({ one, auto }) => {
   const words = auto ? t : tg;
+  const said = one.start != null ? (auto ? t('at first') : t('otherwise')) : one.of ? one.needed && t('needed') : !one.needed && one.optional && t('can be left out');
   return (
     <Box sx={{ py: 1 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1.25, rowGap: 0.25 }}>
         {one.title && <Typography component="span" variant="body2" sx={{ fontWeight: 600 }}>{t(one.title)}</Typography>}
         <Box component="span" sx={{ ...MONO, fontSize: one.title ? '0.8125rem' : '0.9375rem', color: one.title ? 'text.secondary' : 'text.primary', overflowWrap: 'anywhere' }}>{one.name}</Box>
         <Typography component="span" variant="body2" color="textSecondary">
-          {tg(one.type)}
-          {one.start != null ? (
-            <>
-              {', '}
-              {auto ? t('at first') : t('otherwise')} <Box component="code" sx={{ ...MONO, fontSize: '0.9em', overflowWrap: 'anywhere' }}>{one.start}</Box>
-            </>
-          ) : (
-            (one.of ? one.needed && `, ${t('needed')}` : !one.needed && one.optional && `, ${t('can be left out')}`)
-          )}
-          {one.range && `, ${one.range.map((n) => n ?? '…').join(' – ')}`}
+          {commas(tg(one.type), one.range?.map((n) => n ?? '…').join(' – '), said)}
+          {one.start != null && <> <Box component="code" sx={{ ...MONO, fontSize: '0.9em', overflowWrap: 'anywhere' }}>{one.start}</Box></>}
         </Typography>
       </Box>
       {one.text && <Typography variant="body2" color="textSecondary" sx={{ mt: 0.25 }}>{auto ? words(one.text) : <Words text={one.text} />}</Typography>}

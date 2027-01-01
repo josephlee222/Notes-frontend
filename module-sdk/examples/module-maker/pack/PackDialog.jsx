@@ -17,7 +17,7 @@ import { needsOf } from '../model/uses.js';
 import { ProblemsDialog } from '../problems/ProblemsDialog.jsx';
 import { ruleProblems } from '../problems/rules.js';
 import { problemsNow, useProblems } from '../problems/useProblems.js';
-import { keepVersion } from '../state/store.js';
+import { packAs } from '../state/store.js';
 import { useProject } from '../state/useProject.jsx';
 import { GroupName, Sheet, SwitchRow, Tile, useWide } from '../ui/controls.jsx';
 import { Checked } from './Checked.jsx';
@@ -27,7 +27,9 @@ export function PackDialog({ open, close }) {
   const it = useProject();
   const { key, project, change } = it;
   const wide = useWide();
-  const packed = usePacked();
+  const last = usePacked();
+  const [held, setHeld] = useState(null); // { packed }: what it was before, while the window of the app is open
+  const packed = held ? held.packed : last;
   const [typed, setTyped] = useState(null);
   const [source, setSource] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ export function PackDialog({ open, close }) {
   useEffect(() => void problemsNow(it).then(() => setLooked(true)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const errors = problems.filter((p) => p.level === 'error').length;
 
-  const { ready, failed, get } = usePackage(draft, { source, wanted: open && !wrong });
+  const { ready, failed, get } = usePackage(draft, { source, wanted: open && !wrong && !held });
   const refused = (!errors && ready && !ready.old && ready.errors) || [];
   const can = looked && !wrong && !errors && !refused.length && !busy;
 
@@ -56,16 +58,28 @@ export function PackDialog({ open, close }) {
     try {
       const made = await get().catch(() => null); // (`failed` says it then)
       if (!made?.file) return;
-      const { saved, installed } = await packages.offer(made.file, { name: made.name });
-      if (!saved && !installed) return; // (They looked at it and went back.)
-      if (project.version !== version) change((p) => setFields(p, { version }));
+      setHeld({ packed });
+      setTyped(version);
+      const offered = packages.offer(made.file, { name: made.name });
+      const newer = project.version !== version;
+      if (newer) change((p) => setFields(p, { version }));
+      it.flush();
+      const kept = packAs(key, draft);
+      kept.done.catch(() => {});
+      const back = async () => {
+        if (newer) it.undo();
+        await kept.takeBack();
+      };
+      const { saved, installed } = await offered.catch((e) => back().then(() => Promise.reject(e)));
+      if (!saved && !installed) return void (await back()); // (They looked at it and went back.)
       const words = { name: project.name, version };
       snack(installed ? t('“{name}” {version} is installed', words) : t('“{name}” {version} is packed', words));
       close(true);
-      await keepVersion(key, draft).catch((e) => snack(trouble(e, t('This version could not be put under “Earlier versions”.'))));
+      await kept.done.catch((e) => snack(trouble(e, t('This version could not be put under “Earlier versions”.'))));
     } catch (e) {
       setSaid(whyNot(e));
     } finally {
+      setHeld(null);
       setBusy(false);
       button.current?.focus(); // (The window of the app had it.)
     }

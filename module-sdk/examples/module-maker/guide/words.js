@@ -1,22 +1,35 @@
-// The guide's words in other languages. They are so many that they have files of their own, fetched with the guide: texts-<language>.js, with the English text as the key.
+// The guide's words in other languages. They are so many that they have files of their own, fetched with the guide: texts-<language>.js, with the English text as the key,
+// and find-<language>.js, with what people type there to find something.
 import { language, t } from '../../../kit/texts.js';
 import { CHAPTERS, ENTRIES } from './data/index.js';
 
-const FILES = { ja: () => import('./texts-ja.js'), 'zh-Hans': () => import('./texts-zh-Hans.js'), 'zh-Hant': () => import('./texts-zh-Hant.js') };
+const FILES = {
+  ja: () => Promise.all([import('./texts-ja.js'), import('./find-ja.js')]),
+  'zh-Hans': () => Promise.all([import('./texts-zh-Hans.js'), import('./find-zh-Hans.js')]),
+  'zh-Hant': () => Promise.all([import('./texts-zh-Hant.js'), import('./find-zh-Hant.js')]),
+};
 const fetched = new Map(); // language -> a promise, kept so that React's use() can wait for it
 let texts = {};
+let spoken = {};
+const have = (own, find) => {
+  texts = own;
+  spoken = find;
+};
 
 /** Fetch the texts for the language now. Gives null when there is nothing to wait for, in English. When they can't be had, the guide is in English. */
 export function loadGuideWords(id = language()) {
   if (!FILES[id]) {
-    texts = {};
+    have({}, {});
     return null;
   }
-  if (!fetched.has(id)) fetched.set(id, FILES[id]().then((file) => (texts = file.default), () => (texts = {})));
+  if (!fetched.has(id)) fetched.set(id, FILES[id]().then(([file, find]) => have(file.default, find), () => have({}, {})));
   return fetched.get(id);
 }
 /** A text of the guide in the language now. (Names and help of parts come from the catalogue, which is translated with the rest of the maker: those t() knows.) */
 export const tg = (text) => (text ? (Object.hasOwn(texts, text) && texts[text]) || t(text) : '');
+
+/** What the search has to know of the language now: { FIND, SMALL } of find-<language>.js. */
+export const spokenWords = () => spoken;
 
 /** Every text of an entry that people read, in order. Not the code, nor the names in it. */
 function* textsOf(entry) {

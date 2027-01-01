@@ -6,20 +6,20 @@ import { icon, inWords } from './written.js';
 
 const WORDS = inWords(
   ['Note statistics', 'ノートの統計', '笔记统计', '筆記統計'],
-  ['Words, characters, tasks and headings of a note', 'ノートの単語数、文字数、タスク、見出しがわかります', '笔记的词数、字符数、任务和标题', '筆記的詞數、字元數、任務和標題'],
+  ['Words, characters, tasks and headings of a note', 'ノートの単語数、文字数、タスク、見出しがわかります', '笔记的词数、字符数、任务和标题', '筆記的字詞數、字元數、任務和標題'],
   ['Statistics', '統計', '统计', '統計'],
   ['Count words', '単語数を数える', '字数统计', '字數統計'],
-  ['Words', '単語数', '词数', '詞數'],
+  ['Words', '単語数', '词数', '字詞數'],
   ['Characters', '文字数', '字符数', '字元數'],
   ['To read', '読む時間', '阅读时间', '閱讀時間'],
   ['Tasks', 'タスク', '任务', '任務'],
   ['{done} of {tasks} done', '{tasks}件中{done}件完了', '已完成 {done} 项，共 {tasks} 项', '已完成 {done} 項，共 {tasks} 項'],
   ['Headings', '見出し', '标题', '標題'],
-  ['Nothing is written in this note yet.', 'このノートにはまだ何も書かれていません。', '这篇笔记还没有内容。', '這篇筆記還沒有內容。'],
-  ['This note is locked, so nothing can be counted.', 'このノートはロックされているため、数えられません。', '这篇笔记已锁定，无法统计。', '這篇筆記已鎖定，無法統計。'],
-  ['{characters} characters, {amount(minutes, "minute")} to read', '{characters}文字、読む時間は{amount(minutes, "minute")}', '{characters} 个字符，阅读需 {amount(minutes, "minute")}', '{characters} 個字元，閱讀需 {amount(minutes, "minute")}'],
+  ['Nothing is written in this note yet.', 'このノートにはまだ何も書かれていません。', '这条笔记还没有内容。', '這則筆記還沒有內容。'],
+  ['This note is locked, so nothing can be counted.', 'このノートはロックされているため、数えられません。', '这条笔记已锁定，无法统计。', '這則筆記已鎖定，無法統計。'],
+  ['{characters} characters, {amount(minutes, "minute")} to read', '{characters}文字、読む時間は{amount(minutes, "minute")}', '{characters} 个字符，阅读需 {amount(minutes, "minute")}', '{characters} 個字元，閱讀需要 {amount(minutes, "minute")}'],
   ['Copy', 'コピー', '复制', '複製'],
-  ['{wordCount} words, {characters} characters', '{wordCount}単語、{characters}文字', '{wordCount} 个词，{characters} 个字符', '{wordCount} 個詞，{characters} 個字元'],
+  ['{wordCount} words, {characters} characters', '{wordCount}単語、{characters}文字', '{wordCount} 个词，{characters} 个字符', '{wordCount} 個字詞，{characters} 個字元'],
   ['Copied', 'コピーしました', '已复制', '已複製'],
 );
 
@@ -33,11 +33,12 @@ when.noteChange((note) => {
 const BESIDE = `import { data, when } from './kit.js';
 import { statsOf } from './stats.js';
 ${COUNT}`;
+// (${'t'}: or the test of the maker's translations takes what follows for a text of the maker.)
 const IN_WINDOW = `import { copyText, data, part, t, when } from './kit.js';
 import { statsOf } from './stats.js';
 ${COUNT}
 when.pressed('copy', () => {
-  copyText(t('{wordCount} words, {characters} characters'));
+  copyText(${'t'}('{wordCount} words, {characters} characters'));
   part('copy').set({ text: t('Copied') });
 });
 `;
@@ -85,17 +86,17 @@ export function statsOf(content) {
 }
 `;
 const COMMENTS = inWords(
-  ['Runs at first, for another note, and when its text was changed.', '最初と、別のノートになったとき、本文が変わったときに動きます。', '刚打开、换成另一篇笔记、内容改变时都会运行。', '剛開啟、換成另一篇筆記、內容變更時都會執行。'],
+  ['Runs at first, for another note, and when its text was changed.', '最初と、別のノートになったとき、本文が変わったときに動きます。', '刚打开、换成另一条笔记、内容改变时都会运行。', '剛開啟、換成另一則筆記、內容變更時都會執行。'],
   ['(A locked note has no text here.)', '（ロックされたノートの本文は、ここでは空です。）', '（已锁定的笔记在这里没有内容。）', '（已鎖定的筆記在這裡沒有內容。）'],
-  ['Counts what is in a text. It knows nothing of notes or screens.', '文章の中身を数えます。ノートや画面とは関係がありません。', '统计一段文字里的内容，与笔记和画面无关。', '統計一段文字裡的內容，與筆記和畫面無關。'],
-  ['So this is the place to try other ways of counting.', '別の数え方を試すなら、ここを変えてください。', '想试试别的统计方法，就改这里。', '想試試別的統計方法，就改這裡。'],
-  ['What people read of it, without the signs of Markdown.', '実際に読む部分だけにします（Markdown の記号を除く）。', '只留下人们读到的文字，去掉 Markdown 符号。', '只留下人們讀到的文字，去掉 Markdown 符號。'],
-  ['links and pictures: only their words', 'リンクと画像：言葉だけ', '链接和图片：只留文字', '連結和圖片：只留文字'],
+  ['Counts what is in a text. It knows nothing of notes or screens.', '文章の中身を数えます。ノートや画面とは関係がありません。', '统计一段文字里的内容，与笔记和界面无关。', '統計一段文字的內容，與筆記和畫面無關。'],
+  ['So this is the place to try other ways of counting.', '別の数え方を試すなら、ここを変えてください。', '想试试别的统计方法，就改这里。', '想試試其他統計方式，就修改這裡。'],
+  ['What people read of it, without the signs of Markdown.', '実際に読む部分だけにします（Markdownの記号を除く）。', '只留下人们读到的文字，去掉 Markdown 符号。', '只保留實際閱讀的文字，去掉 Markdown 符號。'],
+  ['links and pictures: only their words', 'リンクと画像：言葉だけ', '链接和图片：只留文字', '連結和圖片：只保留文字'],
   ['what stands before headings, quotes and lists', '見出し、引用、リストの前の記号', '标题、引用和列表前面的符号', '標題、引用和清單前面的符號'],
   ['bold, italic and code', '太字、斜体、コード', '粗体、斜体和代码', '粗體、斜體和程式碼'],
-  ['In a minute people read about 230 words, or 500 characters of Japanese or Chinese.', '1分間に読めるのは、英語なら約230語、日本語や中国語なら約500文字です。', '人们一分钟大约能读 230 个英文单词，或 500 个中文、日文字符。', '人們一分鐘大約能讀 230 個英文單字，或 500 個中文、日文字元。'],
+  ['In a minute people read about 230 words, or 500 characters of Japanese or Chinese.', '1分間に読めるのは、英語なら約230語、日本語や中国語なら約500文字です。', '人们一分钟大约能读 230 个英文单词，或 500 个中文、日文字符。', '一分鐘大約能讀 230 個英文單字，或 500 個中文、日文字元。'],
   ['All the numbers, by the names of the data:', 'すべての数を、データと同じ名前で返します：', '所有数字，名称与数据相同：', '所有數字，名稱與資料相同：'],
-  ['(In code a # is no heading.)', '（コードの中の # は見出しではありません。）', '（代码里的 # 不是标题。）', '（程式碼裡的 # 不是標題。）'],
+  ['(In code a # is no heading.)', '（コードの中の#は見出しではありません。）', '（代码里的 # 不是标题。）', '（程式碼中的 # 不是標題。）'],
   ['Smaller headings stand further in.', '小さい見出しほど右に下げます。', '越小的标题缩进越多。', '越小的標題縮排越多。'],
 );
 

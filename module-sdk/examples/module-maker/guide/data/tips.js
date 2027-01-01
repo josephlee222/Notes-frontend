@@ -20,7 +20,7 @@ export default [
       'Show days and numbers with `dateText()`, `dayText()` and `num()`, or in `{…}`, and never put them together by hand.',
       'Leave room: German is longer than English, and Japanese is shorter. The long words in the preview show what gets cut off.',
     ] },
-    { code: "when.pressed('count', () => toast(tn(data.books.length, '{n} book', '{n} books')));" },
+    { code: 'when.pressed(\'count\', () => toast(tn(data.books.length, \'{n} book\', \'{n} books\')));' },
     'A text that only code puts together isn\'t found for the page Words. Put it in `t(\'…\')` once, as it is.',
   ], { find: 'translate translation japanese chinese i18n localization words', see: ['t', 'tn', 'language', 'field._localized'] }),
   tip('tip-dark', 'Light and dark', 'Parts are right in both. For what you draw, take the colours of the app.', [

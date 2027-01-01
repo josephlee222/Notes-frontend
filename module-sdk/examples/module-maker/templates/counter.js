@@ -6,19 +6,19 @@ import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
   ['Counter', 'カウンター', '计数器', '計數器'],
-  ['Counts anything, and shows the last seven days', '何でも数えて、7日間の記録も見られます', '什么都能数，还能看到最近7天的记录', '什麼都能數，還能看到最近7天的紀錄'],
+  ['Counts anything, and shows the last seven days', '何でも数えて、7日間の記録も見られます', '什么都能数，还能看到最近 7 天的记录', '什麼都能數，還可以查看最近 7 天的記錄'],
   ['Today', '今日', '今天', '今天'],
   ['One less', '1つ減らす', '减一', '減一'],
-  ['Add one', '1つ追加', '加一', '加一'],
+  ['Add one', '1つ増やす', '加一', '加一'],
   ['Start again', '最初から', '重新开始', '重新開始'],
-  ['Last 7 days', '過去7日間', '最近7天', '最近7天'],
+  ['Last 7 days', '過去7日間', '最近 7 天', '最近 7 天'],
   ['{sum(week) + count} in all', '合計 {sum(week) + count}', '共 {sum(week) + count}', '共 {sum(week) + count}'],
   ['Back to 0', '0に戻しました', '已归零', '已歸零'],
-  ['What do you count?', '何を数えますか？', '要数什么？', '要數什麼？'],
+  ['What do you count?', '何を数えますか?', '要数什么？', '要數什麼？'],
 );
 const COMMENTS = inWords(
-  ['The day is over: its number becomes a bar.', '1日が終わったので、その数をグラフに加えます。', '一天结束了：把当天的数字变成一根柱子。', '一天結束了：把當天的數字變成一根長條。'],
-  ['Days on which nobody opened this get a bar, too.', '開かなかった日の分も加えます。', '没有打开过的日子也要有一根柱子。', '沒有打開過的日子也要有一根長條。'],
+  ['The day is over: its number becomes a bar.', '1日が終わったので、その数をグラフに加えます。', '一天结束了：把当天的数字变成一根柱子。', '一天結束了：將當天的數字變成一條長條。'],
+  ['Days on which nobody opened this get a bar, too.', '開かなかった日の分も加えます。', '没有打开过的日子也要有一根柱子。', '沒有開啟過的日子也要有一條長條。'],
 );
 
 // The same three buttons on the page and in the note, each with a number of its own.

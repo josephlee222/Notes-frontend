@@ -131,6 +131,25 @@ export async function keepVersion(key, project, { packed = true, name = project.
   const old = [...newest.filter((i) => !isAside(i)).slice(VERSIONS), ...newest.filter(isAside).slice(OTHERS)];
   await Promise.all(old.map((i) => storage.delete(i.key)));
 }
+/**
+ * It goes out as this version, and all about that is kept at once and not when the app says how it went: who installs it may go on to the new module right from the
+ * app's window, and then this page is gone.
+ * { done: rejects when it can't be put under the earlier versions, takeBack(): for when they only looked }
+ */
+export function packAs(key, project) {
+  const name = `v:${key}:${project.version}`;
+  const before = index.value[key]?.packed;
+  note(key, { packed: project.version });
+  index.flush().catch(() => {});
+  const keeping = storage.get(name).catch(() => null).then((old) => keepVersion(key, project).then(() => old));
+  const takeBack = async () => {
+    note(key, { packed: before });
+    const old = await keeping.catch(() => null);
+    note(key, { packed: before });
+    await (old ? storage.set(name, old) : storage.delete(name)).catch(() => {});
+  };
+  return { done: keeping, takeBack };
+}
 /** [{ key, version, at, packed }], the newest first. */
 export async function versionsOf(key) {
   const { items } = await storage.list(`v:${key}:`);

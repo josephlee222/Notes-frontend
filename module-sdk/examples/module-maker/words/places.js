@@ -1,11 +1,12 @@
 // Where a text is used, in a word, and how to get there.
+import { t } from '../../../kit/texts.js';
 import { kindOf } from '../model/catalogue.js';
 import { mapBlocks, screenOfPart } from '../model/project.js';
 import { quote } from '../model/print.js';
 
-const NAMES = { name: 'Name', summary: 'Summary', place: 'In the app', screen: 'Screen', bar: 'App bar', blocks: 'Blocks', code: 'Code' };
-/** What it is, in English as in the catalogue: t(catalogueName(where)). */
-export const catalogueName = ({ kind, type }) => (kind === 'part' ? (kindOf(type)?.name ?? 'Text') : NAMES[kind]);
+const NAMES = { name: () => t('Name'), summary: () => t('Summary'), place: () => t('In the app'), screen: () => t('Screen'), bar: () => t('App bar'), blocks: () => t('Blocks'), code: () => t('Code') };
+/** What it is, in a word. */
+export const nameOfUse = ({ kind, type }) => (kind === 'part' ? t(kindOf(type)?.name ?? 'Text') : NAMES[kind]());
 
 /** The block that has these words in one of its fields: its id. */
 function blockWith(saved, text) {

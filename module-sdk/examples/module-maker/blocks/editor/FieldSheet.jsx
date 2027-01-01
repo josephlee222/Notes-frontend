@@ -8,7 +8,7 @@ import { useProject } from '../../state/useProject.jsx';
 import { MinusButton, Sheet, TextInput } from '../../ui/controls.jsx';
 import { SumInput } from '../../ui/SumInput.jsx';
 
-const TITLES = { number: 'Number', text: 'Text', words: 'Words', sum: 'Sum', name: 'Name', code: 'Code', day: 'Day', time: 'Time', comment: 'Comment' };
+const TITLES = { number: () => t('Number'), text: () => t('Text'), words: () => t('Words'), sum: () => t('Sum'), name: () => t('Name'), code: () => t('Code'), day: () => t('Day'), time: () => t('Time'), comment: () => t('Comment') };
 /** What is wrong with it, or nothing. */
 function wrongWith(kind, text) {
   if (kind === 'number') return text.trim() && Number.isFinite(Number(plainNumber(text))) ? '' : t('That is no number.');
@@ -39,13 +39,13 @@ export function FieldSheet({ open, close, kind, value, around, screen }) {
     ) : kind === 'text' || kind === 'comment' ? (
       <TextInput {...all} label={kind === 'text' ? t('Stays the same in every language') : t('What these blocks are for')} multiline minRows={2} maxRows={10} placeholder={kind === 'comment' ? t('Only you see it') : undefined} />
     ) : (
-      <TextInput {...all} label={t(TITLES[kind])} type={{ day: 'date', time: 'time' }[kind]} mono={kind === 'name'} endAdornment={kind === 'number' && <MinusButton value={text} onChange={setText} />} inputProps={{ inputMode: kind === 'number' ? 'decimal' : undefined, ...(kind === 'name' && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }) }} />
+      <TextInput {...all} label={TITLES[kind]()} type={{ day: 'date', time: 'time' }[kind]} mono={kind === 'name'} endAdornment={kind === 'number' && <MinusButton value={text} onChange={setText} />} inputProps={{ inputMode: kind === 'number' ? 'decimal' : undefined, ...(kind === 'name' && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }) }} />
     );
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t(TITLES[kind])}
+      title={TITLES[kind]()}
       width={kind === 'code' ? 640 : 440}
       actions={
         <>

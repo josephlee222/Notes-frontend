@@ -1,7 +1,7 @@
 // A piece of data: what it is called, what it is, what it starts with and where it is kept. editData() shows this.
 import { useId, useMemo, useState } from 'react';
 import { Alert, Box, Button, ButtonBase, Collapse, Radio, Typography } from '@mui/material';
-import { confirm, Icon, isEnter, t, tn } from 'notes-kit/react';
+import { commas, confirm, Icon, isEnter, t, tn } from 'notes-kit/react';
 import { KEEPS, KINDS } from '../model/catalogue.js';
 import { freeName } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -147,7 +147,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
           <>
             <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} />
             <Collapse in={!!inCode.length} unmountOnExit sx={{ mt: -1 }}>
-              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('The layout follows the new name. In the code of {places} you have to change it yourself.', { places: inCode.join(', ') })}</Alert>
+              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('The layout follows the new name. In the code of {places} you have to change it yourself.', { places: commas(inCode) })}</Alert>
             </Collapse>
             <ThingRows fields={named} rows={rows} onChange={(now) => put({ rows: now })} />
           </>

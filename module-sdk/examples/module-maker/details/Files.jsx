@@ -21,6 +21,10 @@ import { fileName, fileTrouble, importedBy, picturesUse, renameCode, replacePict
 import { Lines, Nothing, Words } from './Section.jsx';
 
 const bytesIn = (text) => new TextEncoder().encode(text).length;
+const linesIn = (text) => {
+  const { length } = text.trimEnd().split('\n');
+  return tn(length, '{n} line', '{n} lines');
+};
 const wordsFor = (project, names) => commas(names.map((name) => (name.includes('.') ? name : screenName(project, name))));
 
 export function Files() {
@@ -78,7 +82,7 @@ function CodeFiles({ open }) {
           <Box component="li" key={name} data-item={name} sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <ButtonBase onClick={() => goTo(name)} sx={{ flex: 1, minWidth: 0, gap: 2, pl: 2, pr: 7, minHeight: 60, justifyContent: 'flex-start', textAlign: 'left', '--focus-offset': '-2px', '&:hover': { bgcolor: 'action.hover' } }}>
               <Icon of={name.endsWith('.css') ? PaletteOutlined : CodeRounded} sx={{ fontSize: 22, color: 'text.secondary' }} />
-              <Words mono name={name} note={body.trim() ? [tn(body.trimEnd().split('\n').length, '{n} line', '{n} lines'), sizeText(bytesIn(body))].join(' · ') : t('Empty')} />
+              <Words mono name={name} note={body.trim() ? [linesIn(body), sizeText(bytesIn(body))].join(' · ') : t('Empty')} />
             </ButtonBase>
             <IconButton
               size="small"

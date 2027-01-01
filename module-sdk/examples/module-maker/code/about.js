@@ -16,7 +16,7 @@ const LINK = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
 /** The first sentence of an explanation, without any marks: for one line. */
 export const brief = (text) => {
   const plain = String(Array.isArray(text) ? text[0] : text || '').replace(LINK, (all, code, words) => code ?? words);
-  return /^.*?[.。:](?=\s|$)|^.*$/su.exec(plain)[0].replace(/[.。:]$/u, '');
+  return /^.*?(?:[。：]|[.:](?=\s|$))|^.*$/su.exec(plain)[0].replace(/[.。:：]$/u, '');
 };
 /** An explanation as the guide has it: `code` and [words](entry). */
 function rich(text, onGuide) {

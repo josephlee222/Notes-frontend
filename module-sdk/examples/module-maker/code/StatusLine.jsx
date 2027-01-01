@@ -100,9 +100,9 @@ function Place({ status }) {
   );
 }
 
-const Tool = ({ label, icon, ...rest }) => (
-  <Tooltip title={label}>
-    <IconButton aria-label={label.replace(/ \(.*/, '')} {...rest} sx={{ p: 0, width: 36, height: 36, minWidth: 36, minHeight: 36, borderRadius: '10px', ...rest.sx }}>
+const Tool = ({ label, title = label, icon, ...rest }) => (
+  <Tooltip title={title}>
+    <IconButton aria-label={label} {...rest} sx={{ p: 0, width: 36, height: 36, minWidth: 36, minHeight: 36, borderRadius: '10px', ...rest.sx }}>
       <Icon of={icon} sx={{ fontSize: 20 }} />
     </IconButton>
   </Tooltip>
@@ -121,7 +121,7 @@ export function StatusLine({ view, world, status, name, readOnly, isCode, guide,
           {t('Insert')}
         </Button>
       )}
-      <Tool label={t('Find ({keys})', { keys: mac ? '⌘F' : 'Ctrl+F' })} icon={SearchRounded} onClick={() => openSearchPanel(view)} />
+      <Tool label={t('Find')} title={t('Find ({keys})', { keys: mac ? '⌘F' : 'Ctrl+F' })} icon={SearchRounded} onClick={() => openSearchPanel(view)} />
       <Tool label={t('Guide beside the code')} icon={MenuBookOutlined} aria-pressed={guide} onClick={onGuide} sx={guide ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' } : undefined} />
     </Box>
   );

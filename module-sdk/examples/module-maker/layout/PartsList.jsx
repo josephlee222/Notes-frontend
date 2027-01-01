@@ -28,6 +28,8 @@ function found(asked) {
 }
 
 const TILE = '[data-tile]';
+/** A long name in Japanese goes over where a word of it ends: アイコン|ボタン. */
+const overAtWords = (name) => name.replace(/([ァ-ヶー]{4})(ボタン|ボックス)/g, '$1\u200b$2');
 /** tall: the icon over the name, as many beside each other as fit, for a phone and where there is little room. onAdded: after a press. */
 export function PartsList({ tall = false, search = true, onAdded }) {
   const [asked, setAsked] = useState('');
@@ -96,7 +98,7 @@ function PartTile({ part: { type, name, about }, tall, best, isStop, onStop, onA
         }}
       >
         <Icon of={icon} sx={{ fontSize: tall ? 24 : 18, color: 'text.secondary', flex: 'none' }} />
-        <Box component="span" sx={{ minWidth: 0, overflowWrap: 'break-word' }}>{t(name)}</Box>
+        <Box component="span" sx={{ minWidth: 0, overflowWrap: 'break-word', '&:lang(ja)': { wordBreak: 'keep-all', overflowWrap: 'anywhere' } }}>{overAtWords(t(name))}</Box>
       </ButtonBase>
     </Tooltip>
   );

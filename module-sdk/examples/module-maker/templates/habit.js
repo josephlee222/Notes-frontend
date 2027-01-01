@@ -7,19 +7,19 @@ import { icon, inWords, note } from './written.js';
 const ROW = '{if(done, streak + 1, streak)}';
 const WORDS = inWords(
   ['Habit tracker', '習慣トラッカー', '习惯打卡', '習慣追蹤'],
-  ['A tick a day for what you want to keep up', '続けたいことに、毎日チェックを付けられます', '想坚持的事，每天打个勾', '想堅持的事，每天打個勾'],
+  ['A tick a day for what you want to keep up', '続けたいことに、毎日チェックを付けられます', '想坚持的事，每天打个勾', '想養成的習慣，每天打個勾'],
   ['{count(habits, "done", true)} of {count(habits)} done today', '今日は{count(habits)}個中{count(habits, "done", true)}個できました', '今天完成了 {count(habits, "done", true)}/{count(habits)}', '今天完成了 {count(habits, "done", true)}/{count(habits)}'],
-  [`${ROW} days in a row`, `${ROW}日連続`, `连续${ROW}天`, `連續${ROW}天`],
+  [`${ROW} days in a row`, `${ROW}日連続`, `连续 ${ROW} 天`, `連續 ${ROW} 天`],
   ['Rename or delete', '名前の変更・削除', '重命名或删除', '重新命名或刪除'],
-  ['What do you want to do every day? Write it below.', '毎日したいことは何ですか？下に書いて追加しましょう。', '想每天做什么？写在下面吧。', '想每天做什麼？寫在下面吧。'],
-  ['A new habit', '新しい習慣', '新的习惯', '新的習慣'],
-  ['All done for today. Well done!', '今日の分は全部できました。お見事！', '今天的都完成了，真棒！', '今天的都完成了，真棒！'],
-  ['What is this habit called?', 'この習慣の名前は？', '这个习惯叫什么？', '這個習慣叫什麼？'],
+  ['What do you want to do every day? Write it below.', '毎日続けたいことを、下に書いて追加しましょう。', '想每天做什么？写在下面吧。', '想每天做什麼？請寫在下方。'],
+  ['A new habit', '新しい習慣', '新的习惯', '新習慣'],
+  ['All done for today. Well done!', '今日の分は全部できました。お見事!', '今天的都完成了，真棒！', '今天的習慣都完成了，做得好！'],
+  ['What is this habit called?', 'この習慣の名前は?', '这个习惯叫什么？', '這個習慣要叫什麼？'],
   ['Deleted', '削除しました', '已删除', '已刪除'],
 );
 const COMMENTS = inWords(
-  ['Once for each day that is over, also for those on which nobody opened this.', '終わった日ごとに1回ずつ。開かなかった日の分も数えます。', '每过完一天做一次，没有打开过的日子也算。', '每過完一天做一次，沒有打開過的日子也算。'],
-  ['The oldest of the six dots goes, and the day that is over comes at the end.', '6つの丸のうちいちばん古いものを消し、終わった日を最後に加えます。', '去掉六个圆点里最早的一个，把刚过完的一天加到最后。', '去掉六個圓點裡最早的一個，把剛過完的一天加到最後。'],
+  ['Once for each day that is over, also for those on which nobody opened this.', '終わった日ごとに1回ずつ。開かなかった日の分も数えます。', '每过完一天做一次，没有打开过的日子也算。', '每過一天執行一次，沒有開啟過的日子也算。'],
+  ['The oldest of the six dots goes, and the day that is over comes at the end.', '6つの丸のうちいちばん古いものを消し、終わった日を最後に加えます。', '去掉六个圆点里最早的一个，把刚过完的一天加到最后。', '移除六個圓點中最早的一個，再將剛結束的一天加到最後。'],
 );
 
 const field = (FIELD, THING = item) => on('field', { FIELD, THING });

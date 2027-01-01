@@ -7,7 +7,7 @@ import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import HighlightAltOutlined from '@mui/icons-material/HighlightAltOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
-import { Icon, t } from 'notes-kit/react';
+import { Icon, language, t } from 'notes-kit/react';
 import { placeOf } from '../model/catalogue.js';
 import { addData, freeName, partNames, placeOfScreen, setBar, setPlace, setScreen } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -33,7 +33,7 @@ export function ScreenFields({ end }) {
   const { wide } = project.screens[screen];
   const addButton = () => {
     const name = freeName('barButton', partNames(project));
-    change((p) => setBar(p, screen, [...p.screens[screen].bar, { name, icon: STAR, label: t('Button') }]));
+    change((p) => setBar(p, screen, [...p.screens[screen].bar, { name, icon: STAR, label: language() === project.language ? t('Button') : 'Button' }]));
     select(name);
     setTimeout(() => edit(true)); // (what it does is written first)
   };
@@ -62,7 +62,7 @@ export function ScreenFields({ end }) {
           </>
         )}
         <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-          {!isPage && first && `${t(placeOf(place).about)} `}
+          {!isPage && first && <Box component="span" sx={{ display: 'block', mb: 0.5 }}>{t(placeOf(place).about)}</Box>}
           {parts.length ? t('Press a part on the screen to change it.') : t('Parts that you put on the screen can be changed here.')}
         </Typography>
       </Box>

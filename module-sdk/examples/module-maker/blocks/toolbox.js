@@ -1,8 +1,8 @@
 // What there is to take in each category, as Blockly makes it into blocks: each with something sensible in its gaps, out of the project itself. Pure data, so that it can
 // be tested: what is offered here always makes code that works.
-import { t } from '../../../kit/texts.js';
+import { language, t } from '../../../kit/texts.js';
 import { allParts, placeOfScreen } from '../model/project.js';
-import { argsOf, blockOf, BLOCKS, CATEGORIES } from './catalogue.js';
+import { argsOf, blockOf, BLOCKS, CATEGORIES, writtenIn } from './catalogue.js';
 import { dataChoices, fieldChoices, firstOf, lookChoices, partChoices, propChoices, screenChoices } from './choices.js';
 import { functionsOf } from './functions.js';
 import { ITEM, num, txt, wrd, yes } from './list/make.js';
@@ -88,8 +88,17 @@ export function functionsAt({ project, name }) {
   return name === 'shared' ? own : [...own, ...functionsOf(project, 'shared').filter((fn) => !own.some((one) => one.name === fn.name)).map((fn) => ({ ...fn, shared: true }))];
 }
 
+/** Words that end up in the module are in its language, where that is known: also those that a block starts with. */
+function inLanguage(saved, at) {
+  if (at.project.language !== language()) return saved;
+  const fields = { ...saved.fields };
+  for (const { field } of writtenIn(blockOf(saved.type))) if (fields[field]) fields[field] = t(fields[field]);
+  const inputs = saved.inputs && Object.fromEntries(Object.entries(saved.inputs).map(([name, input]) => [name, Object.fromEntries(Object.entries(input).map(([as, inner]) => [as, inLanguage(inner, at)]))]));
+  return { ...saved, ...(saved.fields && { fields }), ...(inputs && { inputs }) };
+}
 /** A block with all that it starts with, as Blockly saves it. at: { project, name }; fields: what is chosen already. */
-export function newBlock(type, at, { fields: given = {}, extraState, inputs = {} } = {}) {
+export const newBlock = (type, at, more) => inLanguage(inEnglish(type, at, more), at);
+function inEnglish(type, at, { fields: given = {}, extraState, inputs = {} } = {}) {
   const known = blockOf(type);
   const fields = {};
   // (In this order: what is changed of a part depends on the part.)
@@ -99,11 +108,11 @@ export function newBlock(type, at, { fields: given = {}, extraState, inputs = {}
   const rooms = {};
   const fill = (arg) => {
     const start = typeof arg.start === 'string' ? found(arg.start, at, fields) : arg.start;
-    return start && { [arg.real || start.type === 'list' ? 'block' : 'shadow']: start.inputs ? start : newBlock(start.type, at, start) };
+    return start && { [arg.real || start.type === 'list' ? 'block' : 'shadow']: start.inputs ? start : inEnglish(start.type, at, start) };
   };
   for (const arg of argsOf(known)) if (arg.input && fill(arg)) rooms[arg.input] = fill(arg);
   const extra = { ...grownAtFirst(known, at, fields), ...extraState };
-  for (const [input, start] of Object.entries(roomsFor(known, extra, at, fields))) rooms[input] = { shadow: newBlock(start.type, at, start) };
+  for (const [input, start] of Object.entries(roomsFor(known, extra, at, fields))) rooms[input] = { shadow: inEnglish(start.type, at, start) };
   Object.assign(rooms, inputs);
   return { ...block, ...(Object.keys(rooms).length && { inputs: rooms }), ...(Object.keys(extra).length && { extraState: extra }) };
 }
@@ -128,12 +137,12 @@ export function roomsFor({ grows, items }, extra, at, fields) {
 const inputsOf = (at, name) => functionsAt(at).find((fn) => fn.name === name)?.inputs || [];
 
 const block = (type, at, more) => ({ kind: 'block', ...newBlock(type, at, more) });
-const label = (text) => ({ kind: 'label', text: t(text) });
+const label = (text) => ({ kind: 'label', text });
 
 /** Blocks that go well together, behind the single ones. */
 const TOGETHER = {
-  ask_yes: (at) => block('if', at, { inputs: { IF0: { block: newBlock('ask_yes', at, { fields: { LOOK: 'danger' }, inputs: { TITLE: { shadow: wrd('Delete this?') }, OK: { shadow: wrd('Delete') } } }) } } }),
-  notes_count: (at) => block('for_each', at, { inputs: { LIST: { block: newBlock('notes_find', at) } } }),
+  ask_yes: (at) => block('if', at, { inputs: { IF0: { block: inEnglish('ask_yes', at, { fields: { LOOK: 'danger' }, inputs: { TITLE: { shadow: wrd('Delete this?') }, OK: { shadow: wrd('Delete') } } }) } } }),
+  notes_count: (at) => block('for_each', at, { inputs: { LIST: { block: inEnglish('notes_find', at) } } }),
 };
 
 /** What is in a category: [{ kind: 'label' | 'button' | 'block', … }]. at: { project, name, names }; names: those that the blocks of this screen keep something under, as 'before'. */
@@ -147,10 +156,10 @@ export function contentsOf(id, at) {
   }
   for (const { type, heading, ...rest } of category.blocks) {
     if (type === 'data' || !fitsIn(type, at, rest)) continue;
-    if (heading) all.push(label(heading));
+    if (heading) all.push(label(t(heading)));
     if (type === 'run' || type === 'result') {
       const some = functionsAt(at).filter((fn) => type === 'run' || fn.gives);
-      if (type === 'run' && some.length) all.push(label('Your own blocks'));
+      if (type === 'run' && some.length) all.push(label(t('Your own blocks')));
       all.push(...some.map((fn) => block(type, at, { fields: { NAME: fn.name }, extraState: { inputs: fn.inputs } })));
       continue;
     }

@@ -1,11 +1,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addImport } from '../code/imports.js';
 import { newProject } from '../model/project.js';
+import uiJa from '../texts-ja.js';
+import uiHans from '../texts-zh-Hans.js';
+import uiHant from '../texts-zh-Hant.js';
 import { CHAPTERS, ENTRIES, entryOf } from './data/index.js';
 import { putExample, targetOf, usesOf, wholeOf, withExample } from './example.js';
 import { briefOf, inlineOf, nameOf } from './entry.js';
 import { byChapter, makeIndex, marks, near, termsOf } from './find.js';
+import * as spokenJa from './find-ja.js';
+import * as spokenHans from './find-zh-Hans.js';
+import * as spokenHant from './find-zh-Hant.js';
 import { piecesOf } from './highlight.js';
+import ja from './texts-ja.js';
+import hans from './texts-zh-Hans.js';
+import hant from './texts-zh-Hant.js';
 import { readable } from './words.js';
 
 describe('the search', () => {
@@ -93,6 +102,199 @@ describe('the search', () => {
     expect(marked('The end', 'e')).toEqual([]);
     expect(marked('ノートを作る', 'ノート')).toEqual(['ノート']);
     expect(marked('notes.create', 'notes.create')).toEqual(['notes', 'create']);
+  });
+});
+
+describe('the search in Japanese', () => {
+  let index;
+  const ids = (query, n = 5) => index.find(query).found.slice(0, n).map(({ entry }) => entry.id);
+  beforeAll(() => {
+    index = makeIndex(ENTRIES, { chapters: CHAPTERS, words: readable, translate: (text) => (text ? ja[text] || uiJa[text] || text : ''), spoken: spokenJa });
+  });
+
+  it('answers a plain question', () => {
+    const has = (query, id, n = 3) => expect(ids(query, n), query).toContain(id);
+    has('保存', 'data');
+    has('データを保存する方法', 'data-places');
+    has('ノートを作るには', 'notes.create', 1);
+    has('ノートに追記したい', 'notes.change', 1);
+    has('ノートを検索するには', 'notes.list');
+    has('ノートを開く', 'ui.openNote', 1);
+    has('ボタンを押したとき', 'when.pressed');
+    has('画像を追加したい', 'uploads.add');
+    has('ダークモード', 'theme');
+    has('タイマーを使いたい', 'when.every', 1);
+    has('リストを並べ替える', 'sorted', 1);
+    has('画面を切り替える', 'go', 1);
+    has('翻訳するには', 'tip-languages');
+    has('クリップボードにコピー', 'copyText', 1);
+    has('本当に削除しますか', 'confirm', 1);
+    has('音を鳴らす', 'sandbox', 1);
+    has('四捨五入', 'round', 1);
+    has('もし', 'if', 1);
+    has('うまく動かない', 'tip-errors', 1);
+    has('localStorageは使える?', 'sandbox', 1);
+    has('リマインダーを設定', 'notes.update');
+  });
+  it('knows a word with another end, and words that stand together', () => {
+    for (const query of ['パーツを隠す', 'パーツを隠したい', 'パーツの隠し方']) expect(ids(query, 1), query).toEqual(['part.hide']);
+    expect(ids('画像追加')).toEqual(expect.arrayContaining(['uploads.add', 'tip-pictures']));
+    expect(ids('サイドパネル', 1)).toEqual(['places.panel']);
+  });
+  it('leaves out what is nowhere, and allows a slip of the pen', () => {
+    expect(ids('ラーメンのタイマー', 1)).toEqual(['when.every']);
+    expect(ids('スクロウルする方法', 2)).toContain('reveal');
+    expect(index.find('スクロウルする方法').terms).toEqual(['スクロール']);
+    expect(ids('ぽぽぽ')).toEqual([]);
+  });
+  it('still finds by name and in English', () => {
+    expect(ids('notes.create', 1)).toEqual(['notes.create']);
+    expect(ids('notes.createの使い方', 1)).toEqual(['notes.create']);
+    expect(ids('dark mode')).toContain('theme');
+  });
+  it('marks the words that were asked for', () => {
+    const marked = (text, query) => marks(text, index.find(query).terms).map(([from, to]) => text.slice(from, to));
+    expect(marked('新しいノートを作ります。ノートの動作。作った日。', 'ノートを作る')).toEqual(['ノートを作', 'ノート', '作']);
+    expect(marked('ボタンが押されたとき', 'ボタンを押した')).toEqual(['ボタン', '押']);
+  });
+  it('is quick', () => {
+    const queries = ['ノ', 'ノート', 'データを保存する方法', '画像追加', 'スクロウル', 'ボタンの色を変えたい'];
+    const before = performance.now();
+    for (let i = 0; i < 5; i++) queries.forEach((query) => index.find(query));
+    expect((performance.now() - before) / (5 * queries.length)).toBeLessThan(40);
+  });
+  it('has words only for what the entries are found by', () => {
+    const all = new Set(ENTRIES.flatMap(({ find = '' }) => find.toLowerCase().split(/\s+/)));
+    expect(Object.keys(spokenJa.FIND).filter((word) => !all.has(word))).toEqual([]);
+  });
+});
+
+describe('the search in Traditional Chinese', () => {
+  let index;
+  const ids = (query, n = 5) => index.find(query).found.slice(0, n).map(({ entry }) => entry.id);
+  beforeAll(() => {
+    index = makeIndex(ENTRIES, { chapters: CHAPTERS, words: readable, translate: (text) => (text ? hant[text] || uiHant[text] || text : ''), spoken: spokenHant });
+  });
+
+  it('answers a plain question', () => {
+    const has = (query, id, n = 3) => expect(ids(query, n), query).toContain(id);
+    has('怎麼儲存資料', 'data', 1);
+    has('如何刪除項目', 'lists-of-things', 1);
+    has('按鈕按下時要做什麼', 'when.pressed');
+    has('圖片怎麼上傳', 'uploads.add');
+    has('新增筆記', 'notes.create', 1);
+    has('怎麼在筆記後面加上文字', 'notes.change', 1);
+    has('搜尋筆記', 'notes.list', 1);
+    has('深色模式', 'theme');
+    has('計時器', 'when.every', 1);
+    has('每天重設', 'when.newDay');
+    has('開啟另一個畫面', 'go');
+    has('刪除前要先確認', 'confirm', 1);
+    has('複製到剪貼簿', 'copyText', 1);
+    has('隨機數字', 'random', 1);
+    has('四捨五入', 'round', 1);
+    has('清單排序', 'sorted', 1);
+    has('翻譯', 'tip-languages');
+    has('播放聲音', 'sandbox', 1);
+    has('快速鍵', 'with-keys');
+    has('為什麼會失敗', 'error-codes', 1);
+    has('側邊面板', 'places.panel');
+  });
+  it('cuts a question by the words it knows, however it is put', () => {
+    for (const query of ['隱藏元件', '怎麼隱藏元件', '我想要隱藏一個元件', '元件要怎麼隱藏呢']) expect(ids(query, 1), query).toEqual(['part.hide']);
+    expect(index.find('要怎麼把圖片上傳').terms.slice(1)).toEqual(['圖片', '上傳']);
+    expect(ids('上傳圖片')).toEqual(ids('圖片怎麼上傳'));
+  });
+  it('leaves out what says nothing, and finds nothing for nonsense', () => {
+    expect(ids('toast 怎麼用', 2).sort()).toEqual(['toast', 'ui.toast']);
+    expect(ids('notes.create 怎麼用', 1)).toEqual(['notes.create']);
+    expect(ids('麒麟鳳凰')).toEqual([]);
+  });
+  it('still finds by name and in English', () => {
+    expect(ids('notes.create', 1)).toEqual(['notes.create']);
+    expect(ids('dark mode')).toContain('theme');
+  });
+  it('marks the words that were asked for', () => {
+    const marked = (text, query) => marks(text, index.find(query).terms).map(([from, to]) => text.slice(from, to));
+    expect(marked('建立新筆記，並傳回這則筆記。', '怎麼建立筆記')).toEqual(['建立', '筆記', '筆記']);
+  });
+  it('is quick', () => {
+    const queries = ['筆', '筆記', '怎麼儲存資料', '怎麼在筆記後面加上文字', '麒麟鳳凰', '按鈕的顏色可以改嗎'];
+    const before = performance.now();
+    for (let i = 0; i < 5; i++) queries.forEach((query) => index.find(query));
+    expect((performance.now() - before) / (5 * queries.length)).toBeLessThan(40);
+  });
+  it('has words only for what the entries are found by, or named', () => {
+    const all = new Set(ENTRIES.flatMap(({ id, code = '', find = '' }) => [...find.toLowerCase().split(/\s+/), ...`${id} ${code}`.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/)]));
+    expect(Object.keys(spokenHant.FIND).filter((word) => !all.has(word))).toEqual([]);
+  });
+});
+
+describe('the search in Simplified Chinese', () => {
+  let index;
+  const ids = (query, n = 5) => index.find(query).found.slice(0, n).map(({ entry }) => entry.id);
+  beforeAll(() => {
+    index = makeIndex(ENTRIES, { chapters: CHAPTERS, words: readable, translate: (text) => (text ? hans[text] || uiHans[text] || text : ''), spoken: spokenHans });
+  });
+
+  it('answers a plain question', () => {
+    const has = (query, id, n = 3) => expect(ids(query, n), query).toContain(id);
+    has('怎么保存数据', 'data', 1);
+    has('数据存在哪里', 'data-places');
+    has('怎么新建一条笔记', 'notes.create', 1);
+    has('在笔记末尾添加文字', 'notes.change', 1);
+    has('搜索笔记', 'notes.list', 1);
+    has('怎么打开笔记', 'ui.openNote', 1);
+    has('给笔记设置提醒', 'notes.update');
+    has('怎么添加按钮', 'parts.button', 1);
+    has('按钮点击事件', 'when.pressed', 1);
+    has('上传图片', 'uploads');
+    has('夜间模式', 'theme');
+    has('定时器', 'when.every', 1);
+    has('每天重置', 'when.newDay', 1);
+    has('跳转到另一个界面', 'go', 1);
+    has('确认删除', 'confirm', 1);
+    has('复制到剪贴板', 'copyText', 1);
+    has('随机数', 'random', 1);
+    has('四舍五入', 'round', 1);
+    has('怎么给列表排序', 'sorted', 1);
+    has('两个日期相差几天', 'daysBetween', 1);
+    has('改变组件的颜色', 'part.set', 1);
+    has('多语言', 'tip-languages');
+    has('播放声音', 'sandbox', 1);
+    has('请求太频繁', 'error:rate_limited', 1);
+    has('笔记太长', 'limits-notes');
+    has('为什么会失败', 'error-codes', 1);
+    has('侧边面板', 'places.panel', 1);
+    has('为什么需要权限', 'permission-how', 1);
+  });
+  it('cuts a question by the words it knows, however it is put', () => {
+    for (const query of ['隐藏组件', '怎么隐藏组件', '我想把一个组件隐藏起来', '组件要怎么隐藏呢']) expect(ids(query, 1), query).toEqual(['part.hide']);
+    expect(index.find('图片要怎么上传').terms.slice(1)).toEqual(['图片', '上传']);
+    expect(ids('图片要怎么上传')).toEqual(ids('上传图片'));
+  });
+  it('leaves out what says nothing, and finds nothing for nonsense', () => {
+    expect(ids('toast 怎么用', 2).sort()).toEqual(['toast', 'ui.toast']);
+    expect(ids('为什么不能用 localStorage', 1)).toEqual(['sandbox']);
+    expect(ids('麒麟凤凰')).toEqual([]);
+  });
+  it('still finds by name and in English', () => {
+    expect(ids('notes.create', 1)).toEqual(['notes.create']);
+    expect(ids('dark mode')).toContain('theme');
+  });
+  it('marks the words that were asked for', () => {
+    const marked = (text, query) => marks(text, index.find(query).terms).map(([from, to]) => text.slice(from, to));
+    expect(marked('新建一条笔记，并返回这条笔记。', '怎么新建笔记')).toEqual(['新建', '笔记', '笔记']);
+  });
+  it('is quick', () => {
+    const queries = ['笔', '笔记', '怎么保存数据', '在笔记末尾添加文字', '麒麟凤凰', '按钮的颜色可以改吗'];
+    const before = performance.now();
+    for (let i = 0; i < 5; i++) queries.forEach((query) => index.find(query));
+    expect((performance.now() - before) / (5 * queries.length)).toBeLessThan(40);
+  });
+  it('has words only for what the entries are found by, or named', () => {
+    const all = new Set(ENTRIES.flatMap(({ id, code = '', find = '' }) => [...find.toLowerCase().split(/\s+/), ...`${id} ${code}`.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/)]));
+    expect(Object.keys(spokenHans.FIND).filter((word) => !all.has(word))).toEqual([]);
   });
 });
 
