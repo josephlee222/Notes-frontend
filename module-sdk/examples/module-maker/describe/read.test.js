@@ -182,7 +182,7 @@ describe('icons', () => {
   const icon = (name, more) => props({ type: 'iconButton', icon: name, ...more }).icon?.name;
   it('are the nearest that there are', () => {
     expect(['Add', 'DeleteOutlined', 'local_cafe', 'Style', 'GlassCup', 'DeleteSweep', 'NavigateNext', 'AccessTime', 'mdi:shopping-cart'].map((name) => icon(name))).toEqual(['Add', 'Delete', 'LocalCafe', 'Layers', 'LocalDrink', 'Delete', 'ChevronRight', 'Schedule', 'ShoppingCart']);
-    expect(['Flip', 'Cached', 'KeyboardArrowDown'].map((name) => icon(name))).toEqual(['Autorenew', 'Autorenew', 'ExpandMore']);
+    expect(['Flip', 'Cached', 'KeyboardArrowDown', 'ShoppingBasket'].map((name) => icon(name))).toEqual(['Autorenew', 'Autorenew', 'ExpandMore', 'ShoppingCart']);
     expect(icon('Xyz', { label: 'Delete all' })).toBe('Delete');
     // (None is better than one that says something else.)
     expect(icon('Xyz', { label: 'Turn the card' })).toBe(undefined);
