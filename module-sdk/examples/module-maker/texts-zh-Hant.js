@@ -1597,6 +1597,18 @@ export default {
   'Saves the picture “{name}”': '儲存圖片「{name}」',
   'It had nothing to show, so it closed.': '沒有可以顯示的內容，所以已關閉。',
 
+  // The preview: the box under it
+  'While it runs': '執行時',
+  'This module has no data yet.': '這個模組還沒有資料。',
+  "It isn't running now.": '目前沒有在執行。',
+  'was {value}': '之前：{value}',
+  "The note can only be read, so this can't be changed here.": '這則筆記僅可檢視，所以無法在這裡變更。',
+  'Start afresh': '重設為初始值',
+  'The list is empty.': '清單是空的。',
+  Change: '變更',
+  'Use these': '使用這些',
+  'The first {n} of {all}. The others stay as they are.': '這是 {all} 項中的前 {n} 項，其餘的維持不變。',
+
   // The preview: made-up notes
   Groceries: '採買清單',
   Rice: '米',

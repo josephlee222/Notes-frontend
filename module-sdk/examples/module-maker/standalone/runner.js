@@ -2,6 +2,7 @@
 // script becomes a blob: module here. What it says to the maker besides what every module says to the app is { maker: … }:
 //   here -> maker   ready; drawn (its first screen can be seen); failed { text, at }; log { rows, left }; pong; at { at } (another screen); kept { at, scroll, open }
 //   maker -> here   run { scripts, styles, pictures, entry, back, words }; ping; leave { open }
+// and what watch.js says and hears, which is only fetched for that.
 import { makeLoopGuard } from '../code/loops.js';
 import { closeWays } from '../preview/noWayOut.js';
 import { errorText, printed } from '../preview/values.js';
@@ -180,6 +181,17 @@ function leaving({ open = [] }) {
   say('kept', kept);
 }
 
+// ---- What is to be seen of it ----
+
+/** (It lies beside this file. Said like this, as Vite would take a new URL() for a file to put in here. Without it the module runs all the same.) */
+const fetchWatch = () => import(/* @vite-ignore */ import.meta.url.replace('runner.js', 'watch.js')).catch(() => null);
+const ASKS = ['data', 'get', 'set', 'reset'];
+let seen = null;
+async function onAsk(maker, more) {
+  seen ||= fetchWatch().then((watch) => watch?.watchData({ kit, say }));
+  (await seen)?.[maker](more);
+}
+
 addEventListener('message', (e) => {
   if (e.source !== host || !e.data?.maker) return;
   const { maker, ...more } = e.data;
@@ -188,5 +200,6 @@ addEventListener('message', (e) => {
     run(more);
   } else if (maker === 'ping') say('pong');
   else if (maker === 'leave') leaving(more);
+  else if (ASKS.includes(maker)) onAsk(maker, more);
 });
 say('ready');

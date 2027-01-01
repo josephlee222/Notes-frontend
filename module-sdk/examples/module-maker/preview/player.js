@@ -12,12 +12,13 @@ const FIRST = { phase: 'idle', bar: null, finds: 0, height: null, failed: null, 
 const pageOf = (runner, mode) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:${mode}}</style><script type="module" src="${runner}"></script></head><body></body></html>`;
 
 /**
- * makePlayer({ box, host, onLog, onPlace, words }):
+ * makePlayer({ box, host, onLog, onPlace, onData, words }):
  *   box         the element that the frames go into; they fill it
  *   host(run)   what makeHost() needs besides: { theme, context, answer, upload, features, ui, onCall }. Of ui, bar, barSearch and resize(height) are done here:
  *               ui.fit(height) says how tall it may be
  *   onLog(rows, left)   what it says with console.log, and its mistakes
  *   onPlace(at)         another of its screens is open
+ *   onData(told)        what its data is, while data(true): see standalone/watch.js
  *   words       { endless, missing }: what its frame says itself, in the app's language
  * It gives
  *   state       { phase, bar, finds, height, failed, page }, a new one after each change; onChange(fn)
@@ -26,8 +27,9 @@ const pageOf = (runner, mode) => `<!doctype html><html><head><meta charset="utf-
  *   play(run, { back })   back: where to go on, or true: where it is now
  *   stop(quietly): quietly, it is as if it never ran; pause(yes), dispose()
  *   theme(tokens), context(what), changed(changes), press(id, value), focus()
+ *   data(on)     whether onData() is to be told; ask(name): a promise of one value, all of it; setData(name, value), resetData(name)
  */
-export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new URL('./standalone/runner.js', document.baseURI).href }) {
+export function makePlayer({ box, host, onLog, onPlace, onData, words = {}, runner = new URL('./standalone/runner.js', document.baseURI).href }) {
   const listeners = new Set();
   let shown = null;
   let next = null;
@@ -35,6 +37,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
   let timer = 0;
   let ticked = 0;
   let paused = false;
+  let watching = false; // the data is to be told
   const it = {
     state: FIRST,
     run: null, // the one that shows, or is about to
@@ -66,6 +69,14 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     context: (what) => each((take) => take.host?.context(what)),
     changed: (changes) => each((take) => take.host?.changed(changes)),
     press: (id, value) => shown?.host.press(shown.bar?.rev ?? 0, id, value),
+    data(on) {
+      if (watching === on) return;
+      watching = on;
+      tell(shown, 'data', { on });
+    },
+    ask: (name) => new Promise((done) => (shown ? (shown.asked.push({ name, done }), tell(shown, 'get', { name })) : done())),
+    setData: (name, value) => tell(shown, 'set', { name, value }),
+    resetData: (name) => tell(shown, 'reset', { name }),
     focus() {
       const frame = shown?.frame;
       frame?.focus({ preventScroll: true });
@@ -78,6 +89,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     },
   };
   const each = (fn) => [shown, next].forEach((take) => take && fn(take));
+  const tell = (take, maker, more) => take?.frame.contentWindow?.postMessage({ maker, ...more }, '*');
   function put(what) {
     it.state = { ...it.state, ...what };
     listeners.forEach((fn) => fn());
@@ -85,6 +97,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
   function drop(take) {
     if (!take) return;
     clearTimeout(take.late);
+    take.asked.forEach(({ done }) => done());
     // (First: what it keeps is sent as the frame goes, and heard for a moment after that.)
     take.frame.remove();
     take.host?.dispose();
@@ -103,11 +116,11 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
   /** Where the one that shows is now, and what it still has to keep is on its way. */
   function leaving() {
     if (!shown || it.state.phase !== 'shown') return null;
-    const { frame, run } = shown;
+    const { run } = shown;
     return new Promise((done) => {
       const late = setTimeout(() => done(shown?.at), LEAVE);
       shown.leaves = (kept) => (clearTimeout(late), done(kept));
-      frame.contentWindow.postMessage({ maker: 'leave', open: run.open }, '*');
+      tell(shown, 'leave', { open: run.open });
     });
   }
 
@@ -120,7 +133,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     Object.assign(frame.style, { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, display: 'block', background: 'transparent', opacity: 0, colorScheme: given.theme.mode });
     frame.inert = true;
     frame.srcdoc = pageOf(runner, given.theme.mode);
-    const take = { run, back, frame, host: null, bar: null, finds: 0, height: null, silent: 0, at: null, late: setTimeout(() => failed(take, { text: '' }), START) };
+    const take = { run, back, frame, host: null, bar: null, finds: 0, height: null, silent: 0, at: null, asked: [], late: setTimeout(() => failed(take, { text: '' }), START) };
     next = take;
     box.append(frame);
     const mine = (what) => take === shown && put(what);
@@ -168,6 +181,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     next = null;
     put({ phase: 'shown', bar: take.bar, finds: take.finds, height: take.height, failed: null, page: it.state.page + 1 });
     if (had) it.focus();
+    if (watching) tell(take, 'data', { on: true });
   }
 
   function hear(e) {
@@ -178,7 +192,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     if (maker === 'ready') {
       const { run } = take;
       take.ready = true;
-      take.frame.contentWindow.postMessage({ maker: 'run', scripts: run.scripts, styles: run.styles, pictures: run.pictures, entry: run.entry, lang: run.lang, title: run.title, back: take.back, words }, '*');
+      tell(take, 'run', { scripts: run.scripts, styles: run.styles, pictures: run.pictures, entry: run.entry, lang: run.lang, title: run.title, back: take.back, words });
     } else if (maker === 'log') onLog(more.rows, more.left);
     else if (maker === 'drawn') show(take);
     else if (maker === 'failed') failed(take, more);
@@ -188,6 +202,11 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     } else if (maker === 'at') {
       take.at = more;
       if (take === shown || !shown) onPlace?.(more);
+    } else if (maker === 'data') {
+      if (take === shown) onData?.(more);
+    } else if (maker === 'value') {
+      for (const one of take.asked) if (one.name === more.name) one.done(more.value);
+      take.asked = take.asked.filter(({ name }) => name !== more.name);
     } else if (maker === 'pong' && take === shown && it.state.phase === 'stuck') put({ phase: 'shown' }); // (it only took long)
   }
   addEventListener('message', hear);
@@ -202,7 +221,7 @@ export function makePlayer({ box, host, onLog, onPlace, words = {}, runner = new
     if (late) take.silent = 0;
     if (take.silent && now - take.silent > SILENT && it.state.phase !== 'stuck') put({ phase: 'stuck' });
     take.silent ||= now;
-    take.frame.contentWindow?.postMessage({ maker: 'ping' }, '*');
+    tell(take, 'ping');
   }, PING);
   return it;
 }

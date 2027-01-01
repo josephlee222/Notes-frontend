@@ -5,6 +5,7 @@ import { addDays } from 'notes-kit';
 import { freshNotes, madeUpServer } from '../../../preview/made-up.js';
 import { DAY, KEY } from '../made/keys.js';
 import { startOfBlock } from '../model/generate.js';
+import { makeLive } from './live.js';
 import { makeLog } from './log.js';
 import { madeUpNotes } from './madeUpNotes.js';
 
@@ -19,13 +20,14 @@ const FIRST = {
   reading: false, //  the note with the block can only be read
   code: null, //      the text of the block; null: as a new one
   note: null, //      the id of the note that the panel or the menu belongs to
-  shown: true, //     the messages are open
+  shown: true, //     the box under it is open
+  tab: 'messages', // or 'data': what shows in that
   size: 'phone', //   or 'computer', of the full one
   closed: false, //   the panel was closed
   day: false, //      it keeps something that goes by the day
 };
 
-/** { state, set(fields), onChange, server, log, kept, startAfresh(), follow(project) } */
+/** { state, set(fields), onChange, server, log, live, kept, startAfresh(), follow(project) } */
 export function previewOf(key) {
   if (!stores.has(key)) stores.set(key, make());
   return stores.get(key);
@@ -42,6 +44,7 @@ function make() {
     state: FIRST,
     server,
     log: makeLog(),
+    live: makeLive(),
     kept: {}, // place -> where it was: the screens, what was typed in its search…
     set(what) {
       const notes = what.notes && what.notes !== it.state.notes ? what.notes : null;
