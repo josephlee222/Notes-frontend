@@ -18,6 +18,7 @@ const boxOf = (node) => {
 };
 const sizes = {
   offsetTop: (node) => (isItem(node) ? indexOf(node) * 48 : 0), offsetLeft: () => 0, offsetHeight: (node) => boxOf(node).height, offsetWidth: (node) => boxOf(node).width, offsetParent: (node) => node.parentNode,
+  clientWidth: (node) => boxOf(node).width, clientHeight: (node) => boxOf(node).height,
 };
 
 let root;
@@ -77,6 +78,7 @@ describe('dragging with a mouse', () => {
     expect([dragging(), at('a').className, root.className]).toEqual([true, 'placeholder', 'dragging']);
     const ghost = document.querySelector('.ghost');
     expect([ghost.textContent, ghost.id, ghost.style.left, ghost.style.position, ghost.style.pointerEvents]).toEqual(['a⋮', '', '300px', 'fixed', 'none']);
+    expect(ghost.className).toBe('ghost sort-ghost'); // (the second is the kit's own: its look isn't for what else a module calls a ghost)
     // The one it would go before moves down, those after it in its own column close up.
     expect(['b', 'c', 'd'].map((name) => at(name).style.transform)).toEqual(['translateY(-48px)', 'translateY(-48px)', 'translateY(48px)']);
     const [from, to] = root.querySelectorAll('ul');
@@ -140,6 +142,15 @@ describe('dragging with a mouse', () => {
     expect(root.children[2].className).toBe('');
     fire('pointermove', 70, 62);
     expect(root.children[0].className).toBe('drop');
+  });
+  it('counts at the edge too, where what it is dragged in has nothing but its padding', () => {
+    begin();
+    root.style.padding = '0 15px 0 0';
+    document.elementFromPoint = (x) => (x >= 685 ? root : root.children[Math.floor((x - LEFT) / WIDTH)]);
+    fire('pointerdown', 120, 60, { on: at('a') });
+    fire('pointermove', 690, 62);
+    fire('pointerup', 690, 62);
+    expect(names()).toEqual(['bc', 'd', 'a']);
   });
   it('is a press when it does not move, and leaves buttons and what cannot be dragged alone', () => {
     const [onTap, canDrag] = [vi.fn(), vi.fn(() => false)];

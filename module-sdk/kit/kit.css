@@ -584,7 +584,8 @@
   .dragging .placeholder {
     visibility: hidden;
   }
-  body > .ghost {
+  /* (Not .ghost: a module may have one of its own.) */
+  .sort-ghost {
     box-shadow: var(--shadow);
   }
 

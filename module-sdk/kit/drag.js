@@ -10,8 +10,15 @@ const HOLD = 350;
 const EDGE = 48; // near an edge of what scrolls, scroll
 const speed = (pos, start, end) => (pos < start + EDGE ? -Math.min(10, Math.ceil((start + EDGE - pos) / 6)) : pos > end - EDGE ? Math.min(10, Math.ceil((pos - end + EDGE) / 6)) : 0);
 
-// (A little beside what it is dragged in still counts as in it: to scroll there, one goes right to the edge.)
-const hold = (pos, start, end) => (pos < start - EDGE || pos > end + EDGE ? pos : Math.max(start + 1, Math.min(pos, end - 1)));
+/** What an element has room for, without its padding and its scroll bars. */
+function insideOf(node, { left, top }) {
+  const style = getComputedStyle(node);
+  const pad = (side) => parseFloat(style[`padding${side}`]) || 0;
+  const [x, y] = [left + node.clientLeft, top + node.clientTop];
+  return { left: x + pad('Left'), right: x + node.clientWidth - pad('Right'), top: y + pad('Top'), bottom: y + node.clientHeight - pad('Bottom') };
+}
+// (A little beside what it is dragged in, or at its edge, still counts as in it: to scroll there, one goes right to the edge.)
+const hold = (pos, box, inside, [start, end]) => (pos < box[start] - EDGE || pos > box[end] + EDGE ? pos : Math.max(inside[start] + 1, Math.min(pos, inside[end] - 1)));
 
 /**
  * sortable({ root, item: 'li', list: 'ul', zone: 'section', onDrop(node, { list, at }) { … } }) listens for presses on `item`s inside `root`.
@@ -58,7 +65,7 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       const rect = node.getBoundingClientRect();
       const copy = node.cloneNode(true);
       copy.removeAttribute('id');
-      copy.classList.add('ghost');
+      copy.classList.add('ghost', 'sort-ghost');
       Object.assign(copy.style, { position: 'fixed', zIndex: 10, margin: 0, pointerEvents: 'none', width: `${rect.width}px`, height: `${rect.height}px`, left: `${rect.left}px`, top: `${rect.top}px` });
       document.body.append(copy);
       node.classList.add('placeholder');
@@ -216,7 +223,9 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
     drag.y = y;
     Object.assign(drag.copy.style, { left: `${x - drag.dx}px`, top: axis === 'x' ? drag.copy.style.top : `${y - drag.dy}px` });
     const box = (scroller || root).getBoundingClientRect();
-    const over = axis === 'x' ? root : document.elementFromPoint(hold(Math.max(0, Math.min(x, innerWidth - 1)), box.left, box.right), hold(Math.max(0, Math.min(y, innerHeight - 1)), box.top, box.bottom))?.closest(zone);
+    const inside = insideOf(scroller || root, box);
+    const held = (pos, room, edges) => hold(Math.max(0, Math.min(pos, room - 1)), box, inside, edges);
+    const over = axis === 'x' ? root : document.elementFromPoint(held(x, innerWidth, ['left', 'right']), held(y, innerHeight, ['top', 'bottom']))?.closest(zone);
     const l = axis === 'x' ? root : over && root.contains(over) ? (over.matches(list) ? over : over.querySelector(list)) : null;
     const at = l ? placeAt(l) : 0;
     if (l !== drag.list || at !== drag.at) {

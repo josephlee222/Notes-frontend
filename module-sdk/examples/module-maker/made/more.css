@@ -404,10 +404,11 @@
   }
   .look-under > .lanes {
     flex-direction: column;
-    gap: 12px;
+    margin-block: -6px;
   }
   .look-under > .lanes > .lane {
     flex: none;
+    padding-block: 6px;
   }
   .pile {
     min-height: 7.75rem;
