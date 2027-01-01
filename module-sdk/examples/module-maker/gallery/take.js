@@ -36,10 +36,10 @@ export async function addToYours(item, project) {
     const own = copyOf(item, project);
     await savePart({ ...own, name }, { name, icon: cardOf(item).icon, from: '', part: own.screens.main.parts[0].name });
     count(item);
-    snack(t('“{name}” is under “Yours” in the list of parts.', { name }));
+    snack(t('“{name}” is in “Yours”', { name }));
     return true;
   } catch (e) {
-    snack(trouble(e, t("That couldn't be saved. Try again.")));
+    snack(trouble(e, t("Couldn't save that. Try again.")));
     return false;
   }
 }

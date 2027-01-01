@@ -61,7 +61,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     }
     if (!requests.value) return;
     const { text, sent, isLong } = requestOf(requests.value, state);
-    copy(text, isLong ? t('Copied. It is long: some AI apps may not take all of it.') : t('Copied. Paste it into an AI app.'), () => talk.asked(sent));
+    copy(text, isLong ? t('Copied. Too long for some AI apps.') : t('Copied'), () => talk.asked(sent));
   }
   async function end() {
     if (!isReady) return;
@@ -70,7 +70,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     setBusy(false);
   }
   const clear = () => snack(t('Cleared'), { undo: talk.end() });
-  const steps = [first, t('Paste it into an AI app, such as Claude.'), t('Copy the whole answer and paste it here.')];
+  const steps = [first, t('Paste it into an AI app, such as Claude.'), t('Paste the whole answer here.')];
   const again = project && (answer.rest ? { name: t('Ask for the rest'), text: answer.rest } : answer.wrong ? { name: t('Copy what is wrong'), text: answer.wrong } : null);
 
   const look = (wide || view === 'try') && project && <Suspense fallback={null}><Look key={project.name} project={project} /></Suspense>; // (of another one the last good one is no help)

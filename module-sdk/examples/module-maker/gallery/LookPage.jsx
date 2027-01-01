@@ -49,7 +49,7 @@ export default function LookPage({ id, title }) {
   return (
     <Page>
       <TopBar title={from.data ? titleOf(from.data.item) : title || t('From others here')} />
-      {isMissing ? <NoGallery /> : from.error?.code === 'gone' ? <Cant icon={LinkOffRounded} title={t("This isn't shared any more")} /> : <Load from={from}>{() => <Why why={from.data.why} />}</Load>}
+      {isMissing ? <NoGallery /> : from.error?.code === 'gone' ? <Cant icon={LinkOffRounded} title={t('No longer shared')} /> : <Load from={from}>{() => <Why why={from.data.why} />}</Load>}
     </Page>
   );
 }
@@ -84,7 +84,7 @@ function Look({ item, project, isLess, again }) {
     <>
       <PlaceSegments of={preview} />
       <Stage of={preview} sx={{ flex: 1, width: 1, maxWidth: 380, minHeight: 0, maxHeight: 720, borderRadius: '28px', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.14)' }} />
-      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is kept.')}</Typography>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is saved.')}</Typography>
     </>
   );
   return (

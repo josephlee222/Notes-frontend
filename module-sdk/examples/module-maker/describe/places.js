@@ -12,7 +12,7 @@ export function placesNamed(given, say) {
   const list = isObject(given) ? Object.entries(given) : [given].flat().filter((v) => v != null).map((id) => [id, []]);
   return list.flatMap(([raw, v]) => {
     const id = placeNamed(raw);
-    if (!id) say('places', t('There is no place “{name}”', { name: String(raw).slice(0, 40) }));
+    if (!id) say('places', t('No place “{name}”', { name: String(raw).slice(0, 40) }));
     const title = isObject(v) && typeof v.title === 'string' ? v.title.trim() : '';
     return id ? [{ id, ...(title && { title }), screens: [isObject(v) ? v.screens : v].flat().filter((name) => typeof name === 'string').map(nameOf) }] : [];
   });

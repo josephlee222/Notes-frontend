@@ -34,7 +34,7 @@ const notPie = (props) => !isPie(props);
 const isDown = ({ way }) => way !== 'up';
 
 /** What can happen to a part, when.pressed('add', …), and how the planner says it. In this order: what a field is there for comes first. */
-export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card was moved' };
+export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card is moved' };
 
 export const GROUPS = [
   { id: 'show', name: 'Show' },
@@ -88,42 +88,42 @@ export const CATALOGUE = [
     type: 'chart', group: 'show', name: 'Chart', icon: 'BarChartOutlined', about: 'The numbers of a list as a picture.', wide: true,
     tiles: [
       { name: 'Bar chart', icon: 'BarChartOutlined', about: 'The numbers of a list as bars.' },
-      { name: 'Line chart', icon: 'ShowChartOutlined', about: 'How a number goes up and down, such as a weight.', props: { look: 'line', most: 30 } },
-      { name: 'Pie chart', icon: 'DonutLargeOutlined', about: 'What a whole is made of, such as what the money went to.', props: { look: 'pie' } },
+      { name: 'Line chart', icon: 'ShowChartOutlined', about: 'How a number changes, such as weight.', props: { look: 'line', most: 30 } },
+      { name: 'Pie chart', icon: 'DonutLargeOutlined', about: 'The shares of a whole, such as spending.', props: { look: 'pie' } },
     ],
     props: [
       { key: 'look', kind: 'choice', name: 'Look', options: [word('bars', 'Bars'), word('line', 'Line'), word('pie', 'Pie')], start: 'bars' },
       { key: 'values', kind: 'list', name: 'Numbers', help: 'A list of numbers, or of things with a number in them.' },
       { key: 'field', kind: 'field', in: 'values', of: ['number'], name: 'Field with the number', optional: isPie },
       { key: 'most', kind: 'number', name: 'How many at most', start: 7, min: 1, max: 366, when: notPie },
-      { key: 'labels', kind: 'choice', name: 'Written below', help: 'With weekdays the last one is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none', when: notPie },
-      { key: 'now', kind: 'sum', name: 'The number of today', help: 'The last one, when the list only has the days before, such as glasses.', when: (props) => notPie(props) && props.labels === 'weekdays' },
+      { key: 'labels', kind: 'choice', name: 'Written below', help: 'The last weekday is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none', when: notPie },
+      { key: 'now', kind: 'sum', name: 'The number of today', help: 'If the list ends yesterday, such as glasses.', when: (props) => notPie(props) && props.labels === 'weekdays' },
       { key: 'nameField', kind: 'field', in: 'values', name: 'Field with the name', when: (props) => isPie(props) || props.labels === 'names' },
       { key: 'mark', kind: 'choice', name: 'Stands out', options: [word('last', 'The last'), word('highest', 'The highest'), word('none', 'None')], start: 'last', more: true, when: notPie },
       { key: 'top', kind: 'sum', name: 'Full height is', help: 'Without one it is the highest number.', more: true, when: (props) => notPie(props) && props.look !== 'line' },
-      { key: 'low', kind: 'sum', name: 'Begins at', help: 'The lowest number that shows. Without one it fits the numbers.', more: true, when: (props) => props.look === 'line' },
+      { key: 'low', kind: 'sum', name: 'Begins at', help: 'If empty, it fits the numbers.', more: true, when: (props) => props.look === 'line' },
       { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true },
     ],
   },
   {
-    type: 'calendar', group: 'show', name: 'Month calendar', icon: 'CalendarMonthOutlined', about: 'A month with marks on its days. A press picks a day.', edited: 'When a day is picked', valued: 'date', wide: true, large: true,
+    type: 'calendar', group: 'show', name: 'Month calendar', icon: 'CalendarMonthOutlined', about: 'A month to mark and pick days.', edited: 'When a day is picked', valued: 'date', wide: true, large: true,
     props: [
-      { key: 'marks', kind: 'list', name: 'Marked days', optional: true, help: 'A list of days, or of things with a day in them.' },
+      { key: 'marks', kind: 'list', name: 'Marked days', optional: true, help: 'Days, or things with a day.' },
       { key: 'field', kind: 'field', in: 'marks', of: ['date', 'text'], name: 'Field with the day' },
-      { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the picked day in', optional: true },
+      { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the day in', optional: true },
       { key: 'look', kind: 'choice', name: 'Marks', options: [word('dots', 'Dots'), word('filled', 'Filled')], start: 'dots' },
       { key: 'days', kind: 'choice', name: 'Can be picked', options: [word('all', 'All days'), word('past', 'Until today'), word('future', 'From today')], start: 'all', more: true },
     ],
   },
   {
-    type: 'timer', group: 'show', name: 'Timer', icon: 'TimerOutlined', about: 'Counts down or up, also while the screen is off.', done: true, valued: 'number', does: ['start', 'pause', 'reset'], wide: true, large: true,
+    type: 'timer', group: 'show', name: 'Timer', icon: 'TimerOutlined', about: 'Counts down or up, even with the screen off.', done: true, valued: 'number', does: ['start', 'pause', 'reset'], wide: true, large: true,
     props: [
       LABEL,
       { key: 'way', kind: 'choice', name: 'Counts', options: [word('down', 'Down'), word('up', 'Up')], start: 'down' },
       { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'A number or a sum, such as rest / 60.', when: isDown },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('ring', 'Ring'), word('plain', 'Only the time')], start: 'ring' },
       { key: 'sound', kind: 'yesno', name: 'Sound when the time is up', start: true, when: isDown },
-      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Then it goes on when the module is closed and opened again.' },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Goes on while the module is closed.' },
       { key: 'buttons', kind: 'yesno', name: 'Show its buttons', start: true, more: true },
     ],
   },
@@ -192,7 +192,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'photo', group: 'press', name: 'Photo', icon: 'AddAPhotoOutlined', about: 'A picture that the person adds, from their device or the camera.', edited: true, valued: 'text', needs: ['uploads'], large: true,
+    type: 'photo', group: 'press', name: 'Photo', icon: 'AddAPhotoOutlined', about: 'A picture people take or choose.', edited: true, valued: 'text', needs: ['uploads'], large: true,
     props: [
       LABEL,
       { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its address in' },
@@ -271,10 +271,10 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'board', group: 'arrange', name: 'Board', icon: 'ViewKanbanOutlined', about: 'Cards in columns, to be dragged from one to the other.', holds: true, pressed: 'When a card is pressed', moved: true, repeats: true, wide: true, large: true,
+    type: 'board', group: 'arrange', name: 'Board', icon: 'ViewKanbanOutlined', about: 'Cards to drag between columns.', holds: true, pressed: 'When a card is pressed', moved: true, repeats: true, wide: true, large: true,
     props: [
-      { key: 'items', kind: 'list', of: ['records'], name: 'The cards', help: 'A list of things. Each is a card.' },
-      { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'A card that is dragged gets the name of its new column there.' },
+      { key: 'items', kind: 'list', of: ['records'], name: 'The cards', help: 'Each thing is a card.' },
+      { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'Gets the name of the new column.' },
       { key: 'columns', kind: 'options', name: 'Columns', add: 'Add a column', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
       OPENS,
       { key: 'look', kind: 'choice', name: 'Columns stand', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
@@ -285,11 +285,11 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'tabs', group: 'arrange', name: 'Tabs', icon: 'TabOutlined', about: 'Several pages in one place. One shows at a time.', holds: true, only: ['tab'], edited: 'When another tab opens', valued: 'text', wide: true, large: true,
+    type: 'tabs', group: 'arrange', name: 'Tabs', icon: 'TabOutlined', about: 'Several pages, one at a time.', holds: true, only: ['tab'], edited: 'When another tab opens', valued: 'text', wide: true, large: true,
     starts: [{ type: 'tab', props: { text: 'First' } }, { type: 'tab', props: { text: 'Second' } }],
     props: [
       { key: 'look', kind: 'choice', name: 'Look', options: [word('line', 'Line'), word('buttons', 'Buttons')], start: 'line' },
-      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps the open tab in', help: 'It gets the name of the tab. Without one, the first is open again each time.', optional: true, more: true },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps the open tab in', help: 'If empty, the first tab opens.', optional: true, more: true },
     ],
   },
   {

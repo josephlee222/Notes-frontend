@@ -20,7 +20,7 @@ const WORDS = {
   uploads: { icon: AddPhotoAlternateOutlined, name: () => t('Add pictures'), about: () => t('Put pictures into the files of the person') },
   events: { icon: NotificationsActiveOutlined, name: () => t('Know when notes change'), about: () => t('Be told which notes change while it is open') },
   packages: { icon: Inventory2Outlined, name: () => t('Hand over modules'), about: () => t('Offer modules that it made') },
-  gallery: { icon: GroupsOutlined, name: () => t('Use the gallery'), about: () => t('Show what others shared, and share too') },
+  gallery: { icon: GroupsOutlined, name: () => t('Use the gallery'), about: () => t('Show what others share, and share too') },
 };
 /** { icon, name, about } of a permission, translated. */
 export function permissionOf(id) {

@@ -53,7 +53,7 @@ describe('putting in a part of one’s own', () => {
     expect([isIn, order, asked]).toEqual([true, ['fetched', 'in'], []]);
     expect(findPart(editor.project, 'today')).toMatchObject({ screen: 'main', part: { type: 'card' } });
     expect(editor.project.data).toHaveProperty('count');
-    expect(said.map(([text]) => text)).toEqual(['“Mine” is in']);
+    expect(said.map(([text]) => text)).toEqual(['Added “Mine”']);
     const [[, takeBack]] = said;
     takeBack();
     expect(order).toEqual(['fetched', 'in', 'undo']);
@@ -68,7 +68,7 @@ describe('putting in a part of one’s own', () => {
     const { own } = takePart(count, 'today');
     const refused = await put(count, own);
     expect([refused.isIn, refused.editor.project]).toEqual([false, count]);
-    expect(asked).toEqual([{ Component: 'DataThere', name: 'Mine', clashes: [{ name: 'count', same: true }], apart: ['count2'], first: 'apart' }]);
+    expect(asked).toEqual([{ Component: 'DataThere', clashes: [{ name: 'count', same: true }], apart: ['count2'], first: 'apart' }]);
     answer = 'apart';
     expect(Object.keys((await put(count, own)).editor.project.data)).toEqual([...Object.keys(count.data), 'count2']);
     // (One that comes back to where it is from mostly means the same.)
@@ -94,7 +94,7 @@ describe('putting in a part of one’s own', () => {
     const own = setLogic(takePart(count, 'today').own, 'main', { use: 'code', text: "import { on } from './kit.js';\n\non('add', () => {});\n" });
     const refused = await put(here, own);
     expect([refused.isIn, refused.editor.project]).toEqual([false, here]);
-    expect(asked[0].title).toMatch(/^This turns the blocks of “.+” into code$/);
+    expect(asked[0].title).toMatch(/^Turn “.+” into code\?$/);
     answer = true;
     const { editor } = await put(here, own);
     expect(editor.project.logic.main.use).toBe('code');
@@ -105,13 +105,13 @@ describe('putting in a part of one’s own', () => {
       const { isIn, editor } = await put(tasks, raw);
       expect([!!isIn, editor.project, said.pop()[0]]).toEqual([false, tasks, text]);
     };
-    await nothing({ ...own, format: FORMAT + 1 }, '“Mine” needs a newer module maker. Reload the app.');
-    await nothing({ ...own, screens: { main: { ...own.screens.main, parts: [{ type: 'hologram', name: 'h', props: {} }] } } }, '“Mine” needs a newer module maker. Reload the app.');
+    await nothing({ ...own, format: FORMAT + 1 }, '“Mine” is too new. Reload the app.');
+    await nothing({ ...own, screens: { main: { ...own.screens.main, parts: [{ type: 'hologram', name: 'h', props: {} }] } } }, '“Mine” is too new. Reload the app.');
     await nothing(() => Promise.reject(Object.assign(new Error('?'), { code: 'gone' })), '“Mine” was deleted on another device.');
     expect(read).toBe(1);
     await nothing(() => Promise.reject(new Error('?')), "That couldn't be fetched. Try again.");
     const [card] = own.screens.main.parts;
     await put(tasks, { ...own, screens: { main: { ...own.screens.main, parts: [{ ...card, parts: [...card.parts, { type: 'hologram', name: 'h', props: {} }] }] } } });
-    expect(said.pop()[0]).toBe("“Mine” is in, without what this module maker doesn't know.");
+    expect(said.pop()[0]).toBe("Added “Mine” without what can't be read");
   });
 });

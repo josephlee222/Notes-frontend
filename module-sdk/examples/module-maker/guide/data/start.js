@@ -149,7 +149,7 @@ export default [
     { heading: 'Save one' },
     { steps: [
       'Select it on the screen: a button, or a card with all that is in it.',
-      'Press "Save as your own part" in the bar under the screen. On a phone it is at the end of what can be set.',
+      'Press "Save part" in the bar under the screen. On a phone it is at the end of what can be set.',
       'Look at what goes along, and give it a name.',
     ] },
     'It takes along what happens when it is pressed or changed, and the data, the shared functions, the screens and the pictures that it uses. It is a copy: what you change in the module later doesn\'t change it. Save it again under the same name, and it is replaced.',
@@ -158,7 +158,7 @@ export default [
     { heading: 'When a name is there already' },
     { list: [
       'Parts, functions and screens get a new one, in the blocks and in the code, too: `add` becomes `add2`.',
-      'About data you are asked. With "Use what is here" both work with the same `count`, with "Keep it apart" the new one gets `count2`.',
+      'About data you are asked. With "Use the same" both work with the same `count`, with "Keep apart" the new one gets `count2`.',
     ] },
     'A part that was made with code can go onto a screen with blocks. You are asked before those blocks have to become code.',
     { tip: 'Your parts are kept like your modules: for you alone, on all your devices.' },
@@ -172,7 +172,7 @@ export default [
       'Press "Start with this", or "Add to yours" for a part. The copy is yours to change.',
     ] },
     { heading: 'Share one' },
-    'Choose "Share with others here" in the menu of a module or a part. What may be private in it shows first, such as names, websites and pictures.',
+    'Choose "Share" in the menu of a module or a part. What may be private in it shows first, such as names, websites and pictures.',
     { list: [
       'Changed something? Share it again in the same way.',
       '"Stop sharing" takes it out. Copies that others made stay with them.',
@@ -206,7 +206,7 @@ export default [
     'Each piece of data as it is now. What changes lights up for a moment.',
     { list: [
       'Press one to change it, and the module follows as if it had done that itself. So you can look at the tenth glass without pressing ten times.',
-      '"Start afresh" gives it back what it starts with.',
+      '"Reset" gives it back what it starts with.',
       'This only changes what is in the preview. What the data starts with is set in Details.',
     ] },
     { heading: 'See it run' },

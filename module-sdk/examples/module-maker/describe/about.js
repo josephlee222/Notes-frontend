@@ -25,7 +25,7 @@ export function aboutFrom({ name, summary, color, icon: given, language, network
     // (An outline of the person's own stays as long as it is called the same.)
     if (found && found.icon.name !== base?.icon?.name) about.icon = found.icon;
   }
-  for (const site of [network].flat().filter((v) => typeof v === 'string')) say('network', t('It wants to use {site}. You can allow that under Details, Websites.', { site }), 'hint');
+  for (const site of [network].flat().filter((v) => typeof v === 'string')) say('network', t('It uses {site}. Allow it in Details, Websites.', { site }), 'hint');
   if (base) return about;
   // (It is written in one of those that were asked for, whatever it says itself.)
   const own = languageIn(language ?? '');

@@ -26,4 +26,4 @@ export function iconFinder(icons) {
 }
 
 /** What to say of an icon that isn't here. found: what there is in its place, if anything. */
-export const iconNote = (name, found) => (found ? t('There is no icon “{name}”. It is “{other}” now.', { name, other: found.icon.name }) : t('There is no icon “{name}”', { name }));
+export const iconNote = (name, found) => (found ? t('No icon “{name}”. Now “{other}”.', { name, other: found.icon.name }) : t('No icon “{name}”', { name }));

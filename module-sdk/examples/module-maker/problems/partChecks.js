@@ -94,7 +94,7 @@ export function partProblems(project, screen, facts) {
             say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('The things in this list have no field “{name}”', { name: value }) }), near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
           } else if (!value && own && part.type === 'board') {
             const there = columnField(own);
-            say(part, 'column', 'warning', t("It doesn't say where a card keeps its column"), { label: there ? t('Take {name}', { name: there }) : t('Make a field for it'), run: (p) => giveColumns(p, part.name) });
+            say(part, 'column', 'warning', t("The card's column has no field"), { label: there ? t('Take {name}', { name: there }) : t('Add a field'), run: (p) => giveColumns(p, part.name) });
           } else if (!value && own && !prop.more && !mayBeEmpty) {
             const fitting = Object.keys(own).filter((n) => !prop.of || prop.of.includes(own[n].kind));
             say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), fitting.length && { label: t('Take {name}', { name: fitting[0] }), run: (p) => setProps(p, part.name, { [prop.key]: fitting[0] }) });
@@ -109,7 +109,7 @@ export function partProblems(project, screen, facts) {
       if (part.type === 'board') board(part);
       if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Code can draw in this area. It is empty until then.'));
       if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
-      if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this tab'));
+      if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('This tab is empty'));
       if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
       if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t("Say what this button does, for people who can't see its icon"));
       if (['button', 'iconButton'].includes(part.type)) presses(part, props.opens);

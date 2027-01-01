@@ -22,11 +22,11 @@ export function OwnStrip({ of: { settings, pickNotes }, sx }) {
   }, [mine]);
   if (notes !== 'mine') return null;
   const text =
-    (mine === 'ended' && t('It may not read your notes any more.')) ||
-    (mine === 'failed' && t("Your notes can't be read now.")) ||
-    (mine === 'getting' && late && t('Getting your notes…')) ||
-    (wrote !== seen && t('Only here, not in your notes.')) ||
-    (mine === 'empty' && t('You have no notes yet.')) ||
+    (mine === 'ended' && t('No access to your notes.')) ||
+    (mine === 'failed' && t("Couldn't load your notes.")) ||
+    (mine === 'getting' && late && t('Loading notes…')) ||
+    (wrote !== seen && t('Only changed here.')) ||
+    (mine === 'empty' && t('No notes yet.')) ||
     t('Your notes, read only');
   return (
     <Box sx={[{ flex: 'none', alignSelf: 'center', maxWidth: 1, minHeight: 36, display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: '4px', borderRadius: '18px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1.3 }, sx].flat()}>

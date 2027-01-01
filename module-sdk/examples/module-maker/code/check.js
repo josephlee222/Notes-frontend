@@ -158,7 +158,7 @@ export function checkCode(code, { project, name, guide } = {}) {
       const part = parts.get(lookFor(first, parts, noPart));
       const then = parents.at(-2);
       const does = then?.type === 'MemberExpression' && then.object === call && !then.computed && then.property.name;
-      if (part && does && !canDo(part.type, does)) say('error', then.property, does === 'open' ? t("“{name}” isn't a tab, so it can't be opened", { name: part.name }) : t("“{name}” isn't a timer, so this does nothing", { name: part.name }));
+      if (part && does && !canDo(part.type, does)) say('error', then.property, does === 'open' ? t("“{name}” isn't a tab", { name: part.name }) : t("“{name}” isn't a timer", { name: part.name }));
     } else if (what === 'go' || (what === 'opens' && call.arguments.length > 1)) lookFor(first, screens, noScreen);
     else if (what === 'changes' || what === 'reset') lookFor(first, data, noData);
     else if (what in EVENTS) {

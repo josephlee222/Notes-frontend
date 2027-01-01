@@ -28,7 +28,7 @@ export function About({ item, project, isLess, children }) {
       {about.text && <Typography lang={about.lang} sx={{ my: 2, whiteSpace: 'pre-line', overflowWrap: 'anywhere', ...written(about.lang) }}>{about.text}</Typography>}
       {children && <Box sx={{ mt: 2 }}>{children}</Box>}
       {item.hidden && <Note>{t("An admin hid this. Others can't see it.")}</Note>}
-      {isLess && <Note>{t('Some of it needs a newer module maker.')}</Note>}
+      {isLess && <Note>{t('Parts of it need a newer module maker.')}</Note>}
       {asks.length + sites.length > 0 && (
         <>
           <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('What it asks for')}</GroupName>

@@ -32,7 +32,7 @@ export function Messages({ of: { store, project, settings }, onGo }) {
           row.level === 'start' ? (i > 0 && i < rows.length - 1 && <Box key={row.id} role="separator" aria-label={t('It started again')} sx={{ mx: 2, my: 0.75, borderTop: 1, borderColor: 'divider' }} />) : <Row key={row.id} row={row} where={row.at && viewOf(project, row.at)} onGo={onGo} />)
       ) : (
         <Typography variant="body2" color="textSecondary" sx={{ px: 2, pt: 1 }}>
-          {settings.notes === 'mine' ? t('console.log() and mistakes show here, and what it asks of the app.') : t("console.log() and mistakes show here, and what it asks of the app. The notes are made up: nothing here goes to yours.")}
+          {t('Shows console.log(), mistakes and requests to the app.')}
         </Typography>
       )}
     </Box>

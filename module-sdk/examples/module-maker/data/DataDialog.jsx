@@ -59,7 +59,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   };
   const fieldsFine = kind !== 'records' || named.every((f) => f.name && !f.wrong);
   const hidden = before && name && !wrongName && fieldsFine ? hiddenNames(project, given) : [];
-  const wrong = wrongName || (name !== was && hidden.includes(name) && t('A list that uses it has a field with this name'));
+  const wrong = wrongName || (name !== was && hidden.includes(name) && t('A field in its list has this name'));
   const fine = !!name && !wrongName && start !== undefined && fieldsFine && !hidden.length;
   const uses = useMemo(() => (was ? usesOf(project, was) : []), [project, was]);
   const hasBlock = !!project.places.block || before?.keep === 'block';

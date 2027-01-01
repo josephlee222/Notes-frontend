@@ -1,4 +1,4 @@
-// "Share with others here…" for a part of one's own.
+// 'Share…' for a part of one's own.
 import { tidy } from '../model/project.js';
 import { changePart, partBody, parts } from '../state/parts.js';
 import { startSharing } from './sharing.js';

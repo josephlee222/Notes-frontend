@@ -20,5 +20,5 @@ export function DescribeCard() {
       snack(trouble(e, t("That couldn't be fetched. Try again.")));
     }
   }
-  return <WideCard first icon={AutoAwesomeOutlined} title={t('Describe it')} text={t('An AI app writes it for you')} coming={coming} onClick={open} />;
+  return <WideCard first icon={AutoAwesomeOutlined} title={t('Describe it')} text={t('An AI app writes it')} coming={coming} onClick={open} />;
 }

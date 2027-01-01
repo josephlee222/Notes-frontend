@@ -32,14 +32,14 @@ export function LiveData({ of: { store, player, place } }) {
   if (!names.length)
     return (
       <Box sx={{ px: 2, pt: 1 }}>
-        <Typography variant="body2" color="textSecondary">{t('This module has no data yet.')}</Typography>
+        <Typography variant="body2" color="textSecondary">{t('No data yet.')}</Typography>
         <Button size="small" startIcon={<AddRounded />} onClick={() => editData(open)} sx={{ mt: 0.5, ml: -0.5 }}>{t('Add data')}</Button>
       </Box>
     );
   const readOnly = place === 'block' && !player.context.editable;
   return (
     <Box ref={list}>
-      {!runs && player.phase !== 'starting' && <Typography role="status" variant="body2" color="textSecondary" sx={{ px: 2, py: 0.5 }}>{t("It isn't running now.")}</Typography>}
+      {!runs && player.phase !== 'starting' && <Typography role="status" variant="body2" color="textSecondary" sx={{ px: 2, py: 0.5 }}>{t('Not running.')}</Typography>}
       <Box component="ul" aria-label={t('Data')} sx={{ listStyle: 'none', m: 0, p: 0, opacity: runs ? 1 : 0.6 }}>
         {names.map((name) => (
           <Row
@@ -107,14 +107,14 @@ const Row = memo(function Row({ name, field, runs, readOnly, value, more, turn, 
       )}
       {open && runs && !isSwitch && (
         <Box onKeyDown={(e) => isEscape(e) && (e.stopPropagation(), close())} sx={{ px: 2, pb: 1.5 }}>
-          {readOnly ? <Typography variant="body2" color="textSecondary">{t("The note can only be read, so this can't be changed here.")}</Typography> : field.kind === 'records' ? <Things {...{ name, field, value, more, player }} /> : <One {...{ name, field, value, more, turn, player, close }} />}
+          {readOnly ? <Typography variant="body2" color="textSecondary">{t('The note is read only.')}</Typography> : field.kind === 'records' ? <Things {...{ name, field, value, more, player }} /> : <One {...{ name, field, value, more, turn, player, close }} />}
         </Box>
       )}
     </Box>
   );
 }, same);
 
-const Afresh = ({ player, name, onDone }) => <Button size="small" onClick={() => (player.resetData(name), onDone?.())} sx={{ ml: -2.5 }}>{t('Start afresh')}</Button>;
+const Afresh = ({ player, name, onDone }) => <Button size="small" onClick={() => (player.resetData(name), onDone?.())} sx={{ ml: -2.5 }}>{t('Reset')}</Button>;
 
 /** A field for it, which works at once. While somebody is in it, what the module does to it meanwhile doesn't take the words away. */
 function One({ name, field: { kind }, value, more, turn, player, close }) {
