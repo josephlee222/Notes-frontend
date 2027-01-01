@@ -34,8 +34,10 @@ export function linesOf(c) {
     const { body } = fn;
     if (body.type === 'BlockStatement') return asked(c.stmts(body.body), true);
     const at = [body.start, body.end];
-    return gives ? [{ k: 'return', v: c.expr(body), at }] : placed(act(body), body);
+    return gives ? [{ k: 'return', v: c.expr(body), at }] : placed(act(body).map(handed), body);
   };
+  /** What is given back is waited for by whoever runs it, as if it said await. */
+  const handed = (line) => (line.k === 'do' ? { ...line, handed: true } : line);
   /** The lists of the data that are kept under another name in here: what changes one in place changes that one, too. */
   function keptIn(fn) {
     const all = new Set();
@@ -59,7 +61,7 @@ export function linesOf(c) {
         const v = n.argument ? c.expr(n.argument) : null;
         if (c.gives || !v) return [{ k: 'return', v }];
         // (Nobody takes what a handler gives back.)
-        return [...(isPure(v) ? [] : act(n.argument)), { k: 'return', v: null }];
+        return [...(isPure(v) ? [] : act(n.argument).map(handed)), { k: 'return', v: null }];
       }
       case 'TryStatement':
         if (n.finalizer || (n.handler.param && n.handler.param.type !== 'Identifier')) return [c.js(n)];

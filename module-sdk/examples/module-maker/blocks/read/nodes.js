@@ -24,7 +24,7 @@ export const isSure = (e) => !['any', 'nothing'].includes(kindOf(e)) && !e.t.may
 export const isPlain = (t) => ['number', 'text', 'yesno', 'day'].includes(t?.kind);
 
 /** What is kept with a piece and doesn't change what it means. */
-export const BESIDE = new Set(['t', 'at', 'extra', 'way', 'many', 'say', 'first', 'text', 'given']);
+export const BESIDE = new Set(['t', 'at', 'extra', 'way', 'many', 'say', 'first', 'text', 'given', 'handed']);
 /** Every piece that is right in this one. */
 export function innerOf(e) {
   const all = [];
@@ -107,7 +107,7 @@ export function test(e) {
 export function plus(e, n) {
   if (!n) return e;
   if (e.k === 'lit' && typeof e.v === 'number') return lit(e.v + n);
-  const of = (a, by) => ({ k: 'bin', op: by < 0 ? '-' : '+', a, b: lit(Math.abs(by)), t: NUMBER });
+  const of = (a, by) => ({ k: 'bin', op: by < 0 ? '-' : '+', a, b: lit(Math.abs(by)), t: numberOf(e) });
   if (e.k === 'bin' && (e.op === '+' || e.op === '-') && e.b.k === 'lit' && typeof e.b.v === 'number') {
     const by = (e.op === '+' ? e.b.v : -e.b.v) + n;
     return by ? of(e.a, by) : e.a;
@@ -126,6 +126,11 @@ export function cat(...given) {
   }
   if (!parts.length) return lit('');
   return parts.length === 1 && isText(parts[0]) && isSure(parts[0]) ? parts[0] : { k: 'text', parts, t: TEXT };
+}
+/** The type of a number that is made of these. loose: where a text is made a number in it, which may come to none (means.js). */
+export function numberOf(...from) {
+  const loose = from.map((e) => e.t?.loose).find((at) => at != null);
+  return loose == null ? NUMBER : { ...NUMBER, loose };
 }
 /** A number out of what may be a text; extra: where only a number is wanted, so that it is as well without this. */
 export const number = (e, extra) => (kindOf(e) === 'number' && isSure(e) ? e : { ...call('number', [e]), ...(extra && { extra }) });

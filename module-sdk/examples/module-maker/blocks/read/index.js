@@ -10,6 +10,7 @@ import { allBlocks, topBlocks } from '../edit.js';
 import { functionsOf } from '../functions.js';
 import { codeFrom } from '../generate.js';
 import { withComments } from './comments.js';
+import { goesOnIn } from './goesOn.js';
 import { makeBlocks, placeOf } from './maker.js';
 import { withBlockNames } from './names.js';
 import { uses } from './nodes.js';
@@ -35,6 +36,7 @@ function proved(code, world) {
   const { tops } = treeOf(code, world);
   const functions = new Map([...(name === 'shared' ? [] : functionsOf(project, 'shared')), ...tops.filter((top) => top.k === 'function').map((top) => ({ name: top.name, inputs: top.params.map((p) => p.name) }))].map((fn) => [fn.name, fn]));
   const kept = new Set();
+  const goesOn = goesOnIn(code, world);
   // (A handler that does nothing isn't written at all.)
   const written = tops.filter((top) => top.k === 'function' || top.body.length);
   for (let round = 0; round <= ROUNDS + 1; round++) {
@@ -43,12 +45,11 @@ function proved(code, world) {
     const saved = asFromDrawer(arrange(tops.map(stackOf)), { project, name });
     const back = codeFrom(saved, { project, name }).code;
     const again = treeOf(back, world).tops || [];
-    const wrong = written.filter((top, i) => {
-      const { same, trail } = again[i] && again.length === written.length ? sameTop(again[i], top) : { trail: [] };
-      if (!same) kept.add(placeOf((round < ROUNDS && nextPlace(trail, kept))?.at || top.inner));
-      return !same;
-    });
+    const wrong = written.map((top, i) => ({ top, ...(again[i] && again.length === written.length ? sameTop(again[i], top, goesOn) : { trail: [] }) })).filter(({ same }) => !same);
     if (!wrong.length) return { saved, texts };
+    // (What runs a function may be right once that is: whether it waits for something hangs on it.)
+    const first = wrong.filter(({ top }) => top.k === 'function');
+    for (const { top, trail } of first.length ? first : wrong) kept.add(placeOf((round < ROUNDS && nextPlace(trail, kept))?.at || top.inner));
   }
   return null;
 }
@@ -122,5 +123,6 @@ export function withBlocks(project, names = Object.keys(project.logic).filter((n
 /** Whether two files do the same. project and name: as for blocksFrom. */
 export function sameCode(a, b, { project, name }) {
   const [one, two] = [a, b].map((code) => withBlockNames(code, name)).map((named) => (named.why ? null : treeOf(named.code, { project, name, functions: new Map() }).tops));
-  return !!one && !!two && one.length === two.length && one.every((top, i) => sameTop(top, two[i]).same && sameTop(two[i], top).same);
+  const goesOn = goesOnIn(b, { project, name });
+  return !!one && !!two && one.length === two.length && one.every((top, i) => sameTop(top, two[i], goesOn).same && sameTop(two[i], top, goesOn).same);
 }

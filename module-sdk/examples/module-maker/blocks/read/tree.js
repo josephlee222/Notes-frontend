@@ -9,6 +9,7 @@
 //               while test, body · leave how · return v · try body, one, other · do e
 //   js          anything else, with its type and its parts: it stays code, but it can still be compared
 import { parse, walk } from '../../code/parse.js';
+import { allParts } from '../../model/project.js';
 import { ANY } from '../types.js';
 import { headOf, typesOf } from './heads.js';
 import { linesOf } from './lines.js';
@@ -20,7 +21,7 @@ const isFunction = (node) => /Function/.test(node?.type);
 const ROUNDS = 5;
 
 /**
- * { tops: [{ k: 'when', head, params, body, at, inner } or { k: 'function', name, params, body, at, inner }] }, or { error }. inner: where its lines are in the code. world: { project, name, functions: Map of what is made by the person
+ * { tops: [{ k: 'when', head, params, body, at, inner, leads: whether a screen opens once it is done } or { k: 'function', name, params, body, at, inner }] }, or { error }. inner: where its lines are in the code. world: { project, name, functions: Map of what is made by the person
  * -> { async } }, for a file with the names that blocks have (names.js).
  */
 export function treeOf(code, world) {
@@ -29,6 +30,7 @@ export function treeOf(code, world) {
   const { of, made } = scopesOf(tree);
   made.forEach((one, i) => (one.number = i));
   const mixed = new Set();
+  const asked = new Set(); // where a text is made a number, and somebody asks whether it was one
   for (let round = 0; ; round++) {
     const types = new Map();
     let changed = false;
@@ -42,7 +44,12 @@ export function treeOf(code, world) {
         if (was.kind !== t.kind && !mixed.has(one)) {
           mixed.add(one);
           changed = true;
-        }
+        } else if (t.loose != null) types.set(one, { ...was, loose: t.loose });
+      },
+      asked,
+      ask(at) {
+        changed ||= !asked.has(at);
+        asked.add(at);
       },
       waits: (node) => waitsIn(node),
       asksForNumbers: /\bis(?:NaN|Finite|Integer)\b/.test(code),
@@ -81,7 +88,8 @@ function topOf(c, statement) {
   const head = headOf(node, name);
   if (!head || !isFunction(head.fn)) return { k: 'js', at };
   const types = typesOf(head, { project, name });
-  return { k: 'when', head, params: head.fn.params.map((p, i) => paramOf(c, p, types.get(head.names[i]), head.names[i])), body: c.bodyOf(head.fn, false), waits: c.waits(head.fn.body), at, inner: innerOf(head.fn) };
+  const leads = head.what === 'pressed' && Object.values(project.screens).some(({ parts, bar }) => [...allParts(parts), ...bar].some((part) => part.name === head.fields.PART && (part.opens || part.props?.opens)));
+  return { k: 'when', head, leads, params: head.fn.params.map((p, i) => paramOf(c, p, types.get(head.names[i]), head.names[i])), body: c.bodyOf(head.fn, false), waits: c.waits(head.fn.body), at, inner: innerOf(head.fn) };
 }
 /** gone: blocks have nothing of that kind here. */
 function paramOf(c, node, t, name) {

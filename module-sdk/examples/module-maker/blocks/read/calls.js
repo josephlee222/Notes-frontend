@@ -1,6 +1,6 @@
 // What is called, in the tree: methods of lists and texts as the functions of the kit that do the same, and the functions of the kit with what they take for granted.
 import { ANY, givenOf, listOf, NOTE, NUMBER, TEXT, valueOf, YESNO } from '../types.js';
-import { asNumber, call, empty, get, isCall, isId, isList, isLit, isPlain, isPure, isSure, isText, kindOf, lit, not, number, sameTree, test, uses } from './nodes.js';
+import { asNumber, call, empty, get, isCall, isId, isList, isLit, isPlain, isPure, isSure, isText, kindOf, lit, not, number, numberOf, sameTree, test, uses } from './nodes.js';
 import { SAYS, wordsOf } from './says.js';
 
 const plain = (from, name, args, t = ANY) => ({ k: 'call', fn: get(from, lit(name)), args, t });
@@ -8,7 +8,7 @@ const isWhole = (e) => e?.k === 'lit' && Number.isInteger(e.v) && e.v >= 0;
 /** Whether two values of these types are the same when they are written the same. */
 const alike = (a, b) => (isPlain(a) || a?.kind === 'any') && (isPlain(b) || b?.kind === 'any') && (a.kind === b.kind || a.kind === 'any' || b.kind === 'any' || (['text', 'day'].includes(a.kind) && ['text', 'day'].includes(b.kind)));
 
-/** (one) => one.done === x, as { field, value, other: for !== }; else null. */
+/** (one) => one.done === x, as { field, value, other: for !== }; else null. (An answer that wasn't given is null, which is the same as an empty text to the kit.) */
 function byField(fn) {
   const one = fn?.k === 'fn' && fn.params.length === 1 && fn.params[0].one;
   if (!one || !fn.v) return null;
@@ -18,7 +18,7 @@ function byField(fn) {
   if (v.k === 'not' && fieldOf(v.a) && kindOf(v.a) === 'yesno') return { field: fieldOf(v.a), value: lit(false) };
   if (v.k !== 'bin' || (v.op !== '===' && v.op !== '!==')) return null;
   const [it, other] = fieldOf(v.a) ? [v.a, v.b] : [v.b, v.a];
-  return fieldOf(it) && !uses(other, one) && isPure(other) && alike(it.t, other.t) ? { field: fieldOf(it), value: other, other: v.op === '!==' } : null;
+  return fieldOf(it) && !uses(other, one) && isPure(other) && !other.t?.full && alike(it.t, other.t) ? { field: fieldOf(it), value: other, other: v.op === '!==' } : null;
 }
 /** (total, one) => total + one.pages: { field }, field null for the numbers themselves. */
 function adds(fn) {
@@ -42,8 +42,9 @@ export function methodOf(c, from, name, args) {
   const many = args.length;
   const isFn = a?.k === 'fn' && a.v && many === 1;
   if (from.k === 'id' && !from.one && !from.kit) {
-    if (from.name === 'Math' && many === 1 && ['round', 'floor', 'ceil', 'abs'].includes(name)) return call(name, [asNumber(a)]);
-    if (from.name === 'Math' && many === 2 && ['min', 'max'].includes(name) && args.every((one) => one.k !== 'js')) return call(name, args.map(asNumber));
+    if (from.name === 'Math' && many === 1 && ['round', 'floor', 'ceil', 'abs'].includes(name)) return call(name, [asNumber(a)], numberOf(a));
+    if (from.name === 'Math' && many === 2 && ['min', 'max'].includes(name) && args.every((one) => one.k !== 'js')) return call(name, args.map(asNumber), numberOf(a, b));
+    if (from.name === 'Number' && a?.t?.loose) c.ask(a.t.loose);
     return plain(from, name, args, ['Math', 'Date'].includes(from.name) ? NUMBER : from.name === 'Number' && name === 'isInteger' ? YESNO : ANY);
   }
   switch (name) {
@@ -192,12 +193,12 @@ export function kitCall(c, name, args) {
   return call(name, args.map(asNumber));
 }
 /** String(x), Number(x) and the like. */
-export function plainCall(c, fn, args) {
+export function plainCall(c, n, fn, args) {
   const [a] = args;
   if (fn.k === 'id' && !fn.one && !fn.own && args.length === 1) {
     if (fn.name === 'String') return isText(a) && isSure(a) ? a : { k: 'text', parts: [a.k === 'soft' && isLit(a.b, '') ? { ...a, extra: true } : a], t: TEXT };
-    // (It is no number at all for a text that is none, where number() gives 0: fine as long as nobody asks for that.)
-    if (fn.name === 'Number' && !c.asksForNumbers) return kindOf(a) === 'number' && isSure(a) ? a : { ...number(a), way: 'native' };
+    if (fn.name === 'isNaN' && a.t?.loose) c.ask(a.t.loose);
+    if (fn.name === 'Number') return c.numberFrom(n, a, { k: 'call', fn, args, t: ANY });
     if (fn.name === 'Boolean') return kindOf(a) === 'yesno' ? a : { k: 'call', fn, args: [test(a)], t: YESNO };
   }
   return { k: 'call', fn, args, t: ANY };

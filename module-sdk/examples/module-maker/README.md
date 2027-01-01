@@ -24,7 +24,7 @@ home, layout, blocks, code, words, details
 - **What a module does** is always code in the end. Blocks are saved as Blockly saves them, and `blocks/generate.js` writes the code for them, as a person would. It reads the
   saved blocks and needs nothing of Blockly, so packing, the preview and the tests work without it.
 - **Code as blocks** is `blocks/read/`. `tree.js` makes of code what it means, `patterns.js` asks the writers of the blocks what each kind becomes and looks for that in it, and `values.js` and `statements.js`
-  do those that hold others. Nothing is only thought to be right: the blocks are written as code again, and both trees have to mean the same (`same.js`). Where they don't, that place stays code, in a
+  do those that hold others. Nothing is only thought to be right: the blocks are written as code again, and both trees have to mean the same (`same.js`; `does.test.js` runs both). Where they don't, that place stays code, in a
   block of its own, and the rest becomes blocks. `blocksFrom()` does it for a file, `withBlocks()` for a project. `logic/turnToBlocks.jsx` asks before anything stays code, and says why when all of it does.
 - **An AI app can write one.** Nothing is sent from here: the person copies a request, and pastes the answer. `describe/ask.js` makes the request, out of the catalogue and the guide. The answer is files, each after a line
   with its name (`describe/format.js`), and `describe/files.js` writes a project in the same way, for a change of it. `describe/read.js` makes a project of them with a kind eye: names, looks and icons that only

@@ -6,16 +6,26 @@ import { TIME } from './madeUp.js';
 
 /**
  * What is known while two are compared. names, back: which name stands for which, both ways; holes: with this, signs in the first one stand for anything ($_VALUE) or for a text
- * ($DATA), and what they stood for is kept here; trail: where it isn't the same, from the innermost place outwards: [{ at, line: whether it is a whole statement }].
+ * ($DATA), and what they stood for is kept here; trail: where it isn't the same, from the innermost place outwards: [{ at, line: whether it is a whole statement }]; ends: whether nothing comes
+ * after the lines that are compared; goesOn(name): whether a function of the person's own may take its time.
  */
-export const fresh = (holes) => ({ names: new Map(), back: new Map(), trail: [], ...(holes && { holes: new Map() }) });
+export const fresh = (holes, goesOn = () => false) => ({ names: new Map(), back: new Map(), trail: [], ends: !!holes, goesOn, ...(holes && { holes: new Map() }) });
 
-/** Whether the code under two heads does the same. */
-export function sameTop(w, o) {
-  const env = fresh();
+/** Whether the code under two heads does the same. goesOn: see above. */
+export function sameTop(w, o, goesOn) {
+  const env = fresh(false, goesOn);
   if (w.k !== o.k || w.name !== o.name || w.head?.type !== o.head?.type || JSON.stringify(w.head?.fields) !== JSON.stringify(o.head?.fields)) return { same: false, trail: [] };
   w.params.forEach((p, i) => o.params[i] && !p.gone && bind(p.one, o.params[i].one, env));
+  env.ends = w.k === 'when' && !w.leads;
   return { same: lines(w.body, o.body, env), trail: env.trail };
+}
+/** Compares something after which more comes, or nothing. */
+function asEnd(env, ends, fn) {
+  const was = env.ends;
+  env.ends = ends;
+  const is = fn();
+  env.ends = was;
+  return is;
 }
 
 function bind(a, b, env) {
@@ -112,9 +122,9 @@ function deep(w, o, env) {
       }
       if (!w.v !== !o.v) {
         const body = (fn) => (fn.v ? [{ k: 'do', e: fn.v, at: fn.v.at }] : fn.body);
-        return w.body && lines(body(w), body(o), env);
+        return w.body && asEnd(env, true, () => lines(body(w), body(o), env));
       }
-      return w.v ? value(w.v, o.v, env) : lines(w.body, o.body, env);
+      return w.v ? value(w.v, o.v, env) : asEnd(env, true, () => lines(w.body, o.body, env));
     }
     case 'js':
       return w.type === o.type && JSON.stringify(w.bits) === JSON.stringify(o.bits) && all(w.of, o.of, env) && (!w.body || lines(w.body, o.body, env));
@@ -149,7 +159,7 @@ function picked(sign, is, env) {
 export function lines(w, o, env) {
   const now = [...w];
   for (let i = 0; i < o.length; i++) {
-    if (!now[i] || !line(now, i, o[i], env)) {
+    if (!now[i] || !asEnd(env, env.ends && i === o.length - 1, () => line(now, i, o[i], env))) {
       env.trail.push({ at: o[i].at, line: true, many: o[i].many });
       return false;
     }
@@ -217,13 +227,19 @@ function swap(e, one, v) {
 const KNOWN = new Set(['toast', 'go', 'back', 'reset', 'copyText']);
 /** Whether there is nothing to wait for. */
 const isAtOnce = (e) => e.k === 'call' && ((e.fn.kit && KNOWN.has(e.fn.name)) || isCall(e.fn.from, 'part'));
+/** Whether this is only begun where nobody waits for it: what comes after it goes on, and so does a button, which takes no second press until all is done. (A note is saved in a moment.) */
+const isBegun = (e, env) => (e.fn?.own ? !env.ends || env.goesOn(e.fn.name) : !env.ends && isCall(e, 'tell', 'confirm', 'ask', 'choose'));
+/** Lines after which something may still come: the next round, or what is done when they fail. */
+const inner = (w, o, env) => asEnd(env, false, () => lines(w, o, env));
 function one(w, o, env) {
   if (w.k !== o.k) return false;
   switch (w.k) {
     case 'do': {
       const [a, b] = [w.e, o.e].map((e) => (e.k === 'await' ? e.a : e));
-      // (To wait where nobody did is more careful, and to wait for nothing is nothing.)
-      return value(a, b, env) && (w.e.k === 'await' || o.e.k !== 'await' || b.fn?.own || isAtOnce(b));
+      if (!value(a, b, env)) return false;
+      // (To wait for nothing is nothing.)
+      if (w.e.k !== 'await') return o.e.k !== 'await' || b.fn?.own || isAtOnce(b);
+      return o.e.k === 'await' || o.handed || !isBegun(b, env);
     }
     case 'let':
       return value(w.v, o.v, env) && bind(w.one, o.one, env);
@@ -233,17 +249,17 @@ function one(w, o, env) {
       return w.parts.length === o.parts.length && w.parts.every((p, i) => value(p.test, o.parts[i].test, env) && lines(p.body, o.parts[i].body, env)) && lines(w.last, o.last, env);
     case 'each':
       if ((o.copy && !w.copy) || (w.copy === 'needed' && !o.copy)) return false;
-      return value(w.list, o.list, env) && bind(w.one, o.one, env) && lines(w.body, o.body, env);
+      return value(w.list, o.list, env) && bind(w.one, o.one, env) && inner(w.body, o.body, env);
     case 'times':
-      return value(w.n, o.n, env) && lines(w.body, o.body, env);
+      return value(w.n, o.n, env) && inner(w.body, o.body, env);
     case 'count':
-      return !w.down === !o.down && value(w.from, o.from, env) && value(w.to, o.to, env) && bind(w.one, o.one, env) && lines(w.body, o.body, env);
+      return !w.down === !o.down && value(w.from, o.from, env) && value(w.to, o.to, env) && bind(w.one, o.one, env) && inner(w.body, o.body, env);
     case 'while':
-      return value(w.test, o.test, env) && lines(w.body, o.body, env);
+      return value(w.test, o.test, env) && inner(w.body, o.body, env);
     case 'try':
       // (Where nothing was done about what went wrong, it is at least written down.)
-      if (!o.other.length && w.other.length === 1 && w.other[0].k === 'do' && methodOf(w.other[0].e) === 'error') return lines(w.body, o.body, env);
-      return lines(w.body, o.body, env) && (!w.one || !o.one ? !uses(w.other, w.one) && !uses(o.other, o.one) : bind(w.one, o.one, env)) && lines(w.other, o.other, env);
+      if (!o.other.length && w.other.length === 1 && w.other[0].k === 'do' && methodOf(w.other[0].e) === 'error') return inner(w.body, o.body, env);
+      return inner(w.body, o.body, env) && (!w.one || !o.one ? !uses(w.other, w.one) && !uses(o.other, o.one) : bind(w.one, o.one, env)) && lines(w.other, o.other, env);
     case 'leave':
       return w.how === o.how;
     case 'return':

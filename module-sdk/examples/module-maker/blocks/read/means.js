@@ -2,13 +2,17 @@
 import { KIT } from '../kitNames.js';
 import { ANY, fieldOfType, listOf, NUMBER, typeOfData, YESNO } from '../types.js';
 import { givenTo, isLastOf, kitCall, methodOf, plainCall } from './calls.js';
-import { asNumber, call, cat, get, isCall, isLit, isList, isSure, isText, kindOf, lit, minus, none, not, number, ofKit, plus, sameTree, test } from './nodes.js';
+import { asNumber, call, cat, get, isCall, isLit, isList, isSure, isText, kindOf, lit, minus, none, not, number, numberOf, ofKit, plus, sameTree, test } from './nodes.js';
 
 const methodOfNotes = (e) => (e.k === 'call' && e.fn.k === 'get' && e.fn.from.kit && e.fn.from.name === 'notes' ? e.fn.key.v : '');
 const isFunction = (node) => /^(?:ArrowFunction|Function)Expression$/.test(node.type);
 const MATHS = ['+', '-', '*', '/', '%', '**'];
 const LESS = ['<', '<=', '>', '>='];
 const SIGNS = new Map([...MATHS, ...LESS, '===', '!=='].map((sign) => [sign, sign]));
+/** The same with the other side first. */
+const TURNED = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
+/** What is so of 0 and not of a text that is no number, or the other way round. */
+const TELLS = { '<': (v) => v > 0, '<=': (v) => v >= 0, '>': (v) => v < 0, '>=': (v) => v <= 0, '===': (v) => v === 0, '!==': (v) => v === 0, '==': (v) => v === 0, '!=': (v) => v === 0 };
 /** What is asked with a yes or no: list.some((one) => …) */
 const ASKS = ['filter', 'find', 'some', 'every', 'findIndex', 'findLast'];
 
@@ -46,6 +50,12 @@ export function meansOf(c) {
     return e;
   };
 
+  /** Number(x) and +x. Of a text that is no number they make none, and number() makes 0: that is the same until somebody asks for it. other: what it is then. */
+  c.numberFrom = (n, a, other) => {
+    if (kindOf(a) === 'number' && isSure(a)) return a;
+    return c.asksForNumbers || c.asked.has(placeOf(n)) ? { ...other, t: { ...ANY, told: true } } : { ...number(a), way: 'native', t: { ...NUMBER, loose: placeOf(n) } };
+  };
+  const placeOf = (n) => `${n.start}-${n.end}`;
   /** A small function, or what is given to something: types of what it gets. */
   c.fnOf = (n, types = [], asks = false) => {
     const params = n.params.map((p, i) => {
@@ -159,7 +169,7 @@ export function meansOf(c) {
     const fn = c.expr(callee);
     const args = n.arguments.map((a) => (isFunction(a) ? c.fnOf(a) : argOf(a)));
     if (fn.kit && !args.some((a) => a.k === 'js' && a.type === 'SpreadElement')) return kitCall(c, fn.name, args);
-    return fn.kit ? { k: 'call', fn, args, t: ANY } : plainCall(c, fn, args);
+    return fn.kit ? { k: 'call', fn, args, t: ANY } : plainCall(c, n, fn, args);
   }
   const argOf = (a) => (a.type === 'SpreadElement' ? { ...c.js(a), at: [a.start, a.end] } : c.expr(a));
 
@@ -182,10 +192,17 @@ export function meansOf(c) {
       return is.k === 'not' && kindOf(is.a) !== 'yesno' ? { k: 'not', a: is, t: YESNO } : not(is);
     }
     if (n.operator === '-') return minus(asNumber(a));
-    if (n.operator === '+' && !c.asksForNumbers) return kindOf(a) === 'number' && isSure(a) ? a : { ...number(a), way: 'native' };
-    return c.js(n);
+    return n.operator === '+' ? c.numberFrom(n, a, c.js(n)) : c.js(n);
+  }
+  /** Whether this comparison shows that one side is no number at all. */
+  function asksFor(operator, e, other) {
+    const at = e.t?.loose;
+    if (at == null || !TELLS[operator] || (typeof other.v === 'number' && !TELLS[operator](other.v))) return;
+    c.ask(at);
   }
   function both(n, a, b) {
+    asksFor(n.operator, a, b);
+    asksFor(TURNED[n.operator] || n.operator, b, a);
     const isSame = n.operator === '==' || n.operator === '===';
     const isOther = n.operator === '!=' || n.operator === '!==';
     if (isSame || isOther) {
@@ -211,8 +228,12 @@ export function meansOf(c) {
       // (Nobody knows whether these are added or put one after the other.)
       if (kindOf(a) !== 'number' && kindOf(b) !== 'number') return { k: 'bin', op: 'either +', a, b, t: ANY };
     }
-    if ((operator === '+' || operator === '-') && b.k === 'lit' && typeof b.v === 'number' && kindOf(a) === 'number') return a.k === 'bin' ? plus(a, operator === '+' ? b.v : -b.v) : { k: 'bin', op: operator, a: asNumber(a), b, t: NUMBER };
-    return { k: 'bin', op: operator, a: asNumber(a), b: asNumber(b), t: NUMBER };
+    // (And what is made of one that may be none may be none, too.)
+    if (c.asked.has(placeOf(n))) return { k: 'bin', op: operator, a, b, t: NUMBER };
+    const isTold = [a, b].some((e) => (isCall(e, 'number') ? e.args[0] : e).t?.told);
+    const t = isTold ? { ...NUMBER, loose: placeOf(n) } : numberOf(a, b);
+    if ((operator === '+' || operator === '-') && b.k === 'lit' && typeof b.v === 'number' && kindOf(a) === 'number') return a.k === 'bin' ? plus(a, operator === '+' ? b.v : -b.v) : { k: 'bin', op: operator, a: asNumber(a), b, t };
+    return { k: 'bin', op: operator, a: asNumber(a), b: asNumber(b), t };
   }
   /** What is compared with a number may be made one. */
   const fit = (e, other) => (kindOf(other) === 'number' ? asNumber(e) : e);
