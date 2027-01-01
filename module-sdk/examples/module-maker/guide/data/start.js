@@ -162,7 +162,24 @@ export default [
     ] },
     'A part that was made with code can go onto a screen with blocks. You are asked before those blocks have to become code.',
     { tip: 'Your parts are kept like your modules: for you alone, on all your devices.' },
-  ], { find: 'reuse library save copy template snippet favorite', see: ['screens-parts-data', 'the-parts', 'blocks-and-code'] }),
+  ], { find: 'reuse library save copy template snippet favorite', see: ['screens-parts-data', 'the-parts', 'blocks-and-code', 'from-others'] }),
+
+  topic('from-others', 'From others here', 'Modules and parts that people on this server share. Take a copy of theirs, and share yours.', [
+    { heading: 'Take one' },
+    { steps: [
+      'Press "From others here" on the first page, or "Find parts from others" in the list of parts.',
+      'Press one of them. It runs with made-up notes, so try it.',
+      'Press "Start with this", or "Add to yours" for a part. The copy is yours to change.',
+    ] },
+    { heading: 'Share one' },
+    'Choose "Share with others here" in the menu of a module or a part. What may be private in it shows first, such as names, websites and pictures.',
+    { list: [
+      'Changed something? Share it again in the same way.',
+      '"Stop sharing" takes it out. Copies that others made stay with them.',
+      'Your name is shown with it.',
+    ] },
+    { tip: 'Is something there that shouldn\'t be? "Report" in its menu tells the admins.' },
+  ], { find: 'gallery community publish download exchange template unshare abuse', see: ['own-parts', 'own-notes', 'try-and-pack', 'gallery'] }),
 
   topic('try-and-pack', 'Try it and pack it', 'The preview runs the real module with made-up notes. Packing makes a file that Notes can install.', [
     { heading: 'Try it' },

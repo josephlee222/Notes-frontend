@@ -1,7 +1,7 @@
 # Module maker
 
 A module that makes modules. People lay out screens, say what happens with blocks or with code, translate, try it beside their work, and pack a zip that the
-app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()`.
+app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()` and the [gallery](../../README.md#sharing-with-others).
 
 ```sh
 node module-sdk/preview.mjs module-sdk/examples/module-maker            # try it while you change it
@@ -55,6 +55,12 @@ home, layout, blocks, code, words, details
   `codeOf()` says. The tab "Data" works without marks: `standalone/watch.js` hands out `kit.data` and sets it, so a change by hand goes the way of any other. All of this is fetched when it is first used.
 - **Where it came from**: what is in a project and wasn't made here is in its `from` (`model/from.js`). Code from somebody else could pass on what it reads, so
   `canReadNotes()` says whether a project may ever see somebody's real notes. Blocks can't do that, and `blocks/fields.test.js` holds it: no field of any block becomes code.
+- **From others here** is the gallery of the app, with the kinds `module` and `part`: the content is a project, packed as it is saved (`state/packed.js`), and the card has its icon, colour and places. A part is one
+  of one's own parts. `gallery/opened.js` makes a project of what came, or says why it can't (a newer maker, broken): nothing of it is trusted. `gallery/LookPage.jsx` runs it in the preview with made-up notes
+  only, in a store of its own. `gallery/take.js` makes the copy, with `from`.
+- **Sharing**: `gallery/share.js` makes what goes out. `gallery/inside.js` finds what may be private in a project (keys, e-mail addresses, websites, pictures, what the data starts with) and leaves out the names
+  of files that were opened. Only when there is something, or when it is shared already, `gallery/ShareSheet.jsx` comes before the app's own window. What is known of it, `shared: { id, at, said }`, is in the
+  card of the list, not in the project: a copy isn't shared.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
   `state/saver.js` saves a moment after the last change. Of two devices that changed the same project, the one before goes under "Earlier versions".
 
@@ -70,6 +76,7 @@ home, layout, blocks, code, words, details
 | `code/` | The editor (CodeMirror), completion, and checks. `sandbox.js` says what can't work in a module, before it is tried |
 | `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |
 | `describe/` | A module by way of an AI app: the request, the answer, a project as files and back, and what is different. `answers/` has real answers, for the tests |
+| `gallery/` | What others share: finding it, the look at one, taking it, and sharing one's own. All of it is hidden where the app has no gallery (`here.js`) |
 | `data/`, `details/` | What the module remembers; its name, icon, version, places, permissions, pictures and files |
 | `problems/` | What to look at before packing, each with a way to go there or to repair it |
 | `preview/`, `standalone/` | The module as it runs, and under it its messages, its data and what of it runs. `standalone/` is what is in the frame, each file joined into one |
@@ -103,4 +110,5 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
   into `describe/answers/`.
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
+- **Something in the gallery of the preview**: a line in `gallery.samples.js`, with a small project of `gallery/small.samples.js` if no template does. `gallery.samples.test.js` looks whether it works.
 - **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js` and how texts are in it in `words/exchange.js`. The tests find what has no translation.

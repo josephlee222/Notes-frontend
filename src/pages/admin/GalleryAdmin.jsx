@@ -2,7 +2,7 @@ import { Box } from '@mui/material';
 import { Link } from 'react-router-dom';
 import { dateOnly } from '../../format';
 import { useOnline } from '../../hooks';
-import { localized, t, tn } from '../../i18n';
+import { localized, sentences, t, tn } from '../../i18n';
 import { AdminGallery, galleryPath } from '../../modules/galleryAdmin';
 import { useLoad } from '../../useReset';
 import Moderation from './Moderation';
@@ -38,7 +38,7 @@ export default function GalleryAdmin({ onChange }) {
           hidden: t('Hidden', { ctx: 'gallery' }),
           back: t('Shown again'),
           removed: t('Deleted', { ctx: 'gallery' }),
-          forGood: t('Copies people took stay as they are.'),
+          forGood: sentences(t("This can't be undone."), t('Existing copies stay as they are.')),
           noneHidden: t('Nothing is hidden', { ctx: 'gallery' }),
         }}
         onChange={onChange}
