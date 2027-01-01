@@ -50,9 +50,9 @@ export default [
   fn('first', LISTS, 'list', 'The first thing of a list.', [L], [["first(['a', 'b'])", 'a']], { find: 'start begin top', see: ['last'] }),
   fn('last', LISTS, 'list', 'The last thing of a list.', [L], [["last(['a', 'b'])", 'b']], { find: 'end newest latest', see: ['first', 'lastOf'] }),
   fn('lastOf', LISTS, 'list, many', 'The last so many things of a list.', [L, need('many', 'number', 'How many.')], [['lastOf([5, 6, 7, 8], 2)', [7, 8]]], { find: 'tail recent week newest', see: ['last', 'lastDays'] }),
-  fn('sorted', LISTS, 'list, field, down', 'The list in order. The list itself stays as it is.', [L, FIELD, p('down', 'yes or no', 'The other way round: the biggest or the last first.', 'false')], [['sorted([3, 1, 2])', [1, 2, 3]], ["sorted([{ title: 'Momo' }, { title: 'Emil' }], 'title')", [{ title: 'Emil' }, { title: 'Momo' }]]], { body: ['The latest first: `sorted(data.books, \'due\', true)`. In the layout, "In order of" of a list does it without a sum.'], find: 'sort order alphabet arrange latest first newest', see: ['where', 'compareText'] }),
-  fn('where', LISTS, 'list, field, value', 'The things of a list whose field is this.', [L, need('field', 'text', 'The name of the field.'), p('value', 'any value', 'What it has to be. Without it: anything but empty, 0 and no.')], [["where([{ title: 'Momo', done: true }, { title: 'Emil', done: false }], 'done')", [{ title: 'Momo', done: true }]]], { body: ['Of your own data: `where(data.books, \'done\', true)` in code, and `{count(where(books, \'done\', true))}` in a text. For more than one field at once, `data.books.filter((book) => book.done && book.pages > 100)` is the way in code.'], find: 'filter select only those', see: ['find', 'count', 'sorted'] }),
-  fn('find', LISTS, 'list, field, value', 'The first thing of a list whose field is this.', [L, need('field', 'text', 'The name of the field.'), p('value', 'any value', 'What it has to be.')], [["find([{ id: 'a', title: 'Momo' }, { id: 'b', title: 'Emil' }], 'id', 'b')", { id: 'b', title: 'Emil' }]], { body: ['It is the thing itself and not a copy: `find(data.books, \'id\', id).done = true` changes the book in the list. When there is none you get nothing, so look before you go on.'], find: 'search look up get by id', see: ['where'] }),
+  fn('sorted', LISTS, 'list, field, down', 'The list in order. The list itself stays as it is.', [L, FIELD, p('down', 'yes or no', 'The other way round: the biggest or the last first.', 'false')], [['sorted([3, 1, 2])', [1, 2, 3]], ["sorted([{ title: 'Momo' }, { title: 'Emil' }], 'title')", [{ title: 'Emil' }, { title: 'Momo' }]]], { body: ['The latest first: `sorted(data.books, \'due\', true)`. In the layout, "In order of" does it.'], find: 'sort order alphabet arrange latest first newest', see: ['where', 'compareText'] }),
+  fn('where', LISTS, 'list, field, value', 'The things of a list whose field is this.', [L, need('field', 'text', 'The name of the field.'), p('value', 'any value', 'What it has to be. Without it: anything but empty, 0 and no.')], [["where([{ title: 'Momo', done: true }, { title: 'Emil', done: false }], 'done')", [{ title: 'Momo', done: true }]]], { body: ['In code: `where(data.books, \'done\', true)`, in a text: `{count(where(books, \'done\', true))}`. For several fields at once, in code: `data.books.filter((book) => book.done && book.pages > 100)`.'], find: 'filter select only those', see: ['find', 'count', 'sorted'] }),
+  fn('find', LISTS, 'list, field, value', 'The first thing of a list whose field is this.', [L, need('field', 'text', 'The name of the field.'), p('value', 'any value', 'What it has to be.')], [["find([{ id: 'a', title: 'Momo' }, { id: 'b', title: 'Emil' }], 'id', 'b')", { id: 'b', title: 'Emil' }]], { body: ['It is the thing itself, not a copy: `find(data.books, \'id\', id).done = true` changes the book in the list. Nothing when there is none, so look first.'], find: 'search look up get by id', see: ['where'] }),
   fn('upTo', LISTS, 'many', 'The numbers from 1 to this one, as a list.', [need('many', 'number', 'The last number, at most 10,000.')], [['upTo(4)', [1, 2, 3, 4]]], { find: 'range numbers repeat loop' }),
   fn('pick', LISTS, 'list', 'One thing of a list, by chance.', [L], null, { onlyCode: true, example: "when.pressed('ask', () => {\n  data.question = pick(data.questions);\n});", find: 'random choose any one', see: ['random', 'shuffle'] }),
   fn('shuffle', LISTS, 'list', 'The things of a list in a new order, by chance. The list itself stays as it is.', [L], null, { onlyCode: true, example: "when.pressed('mix', () => {\n  data.cards = shuffle(data.cards);\n});", find: 'random mix order', see: ['pick'] }),
@@ -60,7 +60,7 @@ export default [
   // ---- Days and time
   {
     id: 'days', kind: 'topic', group: DAYS, title: 'How days are written', code: '', find: 'date format iso year month day string compare before after',
-    text: 'A day is a text such as `2026-12-30`: the year, the month and the day. It is the same day in every time zone.',
+    text: 'A day is a text such as `2026-12-30`: year, month, day. It is the same in every time zone.',
     body: [
       { list: [
         'So days can be compared like numbers: `data.due < today()` is true when it is over.',
@@ -68,8 +68,8 @@ export default [
         'The pieces are `letters(day, 1, 4)` for the year, `letters(day, 6, 7)` for the month and `letters(day, 9, 10)` for the day.',
         'No day at all is an empty text.',
       ] },
-      'For people, write it with `dayText()` or `dateText()`. In `{…}` a day is written out by itself.',
-      'A moment has a time, too. `now()` gives it as a number, and notes have texts such as `2026-12-30T08:15:00Z`. `timeText()`, `momentText()` and `relativeText()` take both.',
+      'For people, write it with `dayText()` or `dateText()`. In `{…}` that happens by itself.',
+      'A moment has a time, too: a number from `now()`, or a text in notes, such as `2026-12-30T08:15:00Z`. `timeText()`, `momentText()` and `relativeText()` take both.',
     ],
     see: ['today', 'addDays', 'dayText', 'data-kinds'],
   },
@@ -89,7 +89,7 @@ export default [
   fn('relativeText', DAYS, 'moment', 'A moment as seen from now: in 10 minutes, yesterday, 3 days ago.', [need('moment', 'moment', 'A day, `now()`, a `Date`, or a time such as `note.updated_at`.')], [['relativeText(addDays(today(), -3))', '3 days ago']], { find: 'ago since until format', see: ['momentText'] }),
   { id: 'if', kind: 'field', group: 'Only in sums', onlySums: true, code: 'if(test, yes, no)', text: 'One value or another, in a sum. In code, write `test ? yes : no`.', params: [need('test', 'yes or no', 'What to look at. 0, an empty text and an empty list count as no.'), need('yes', 'any value', 'What it is then.'), need('no', 'any value', 'What it is otherwise.')], tries: [["if(5 > 3, 'more', 'less')", 'more']], find: 'condition either or ternary', see: ['sums-in-texts'] },
   {
-    id: 'FUNCTIONS', kind: 'value', group: 'Only in code', code: 'FUNCTIONS', find: 'all functions table object by name', text: 'All functions that sums know, in one object by name. For a module that works out sums itself.',
+    id: 'FUNCTIONS', kind: 'value', group: 'Only in code', code: 'FUNCTIONS', find: 'all functions table object by name', text: 'All functions that sums know, by name. For a module that works out sums itself.',
     example: "when.pressed('work', () => {\n  const name = 'sum';\n  toast(textOf(FUNCTIONS[name](data.week)));\n});", see: ['sums-in-texts'],
   },
 ];
