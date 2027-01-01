@@ -108,7 +108,7 @@ const rules = ({ places, languages, isNew }) => [
   ...CATALOGUE.map(partLine),
   `Every part can have ${COMMON.map((prop) => `${propLine(prop)}${prop.inRow ? ` (in a row: ${first(prop.name).toLowerCase()})` : ''}`).join(' and ')}. "data" is the name of data of that kind, or item.done for a field in a list.`,
   '',
-  `Sums stand where it says sum or list, and in {…} in words: "{glasses} of {goal} glasses". They know data, item, its fields in a list ({title} is {item.title}), index, given, numbers, 'texts', true, false, + - * / %, = != < <= > >=, contains, and, or, not, yes ? this : that, and these functions, as the code does:`,
+  `Sums stand where it says sum or list, and in {…} in words: "{glasses} of {goal} glasses". They know data, item, its fields in a list ({title} is {item.title}), index (from 0), given, numbers, 'texts', true, false, + - * / %, = != < <= > >=, contains, and, or, not, yes ? this : that, and these functions, as the code does:`,
   ...functionLines(),
   '',
   'Code is JavaScript, in a sandbox without network. No import: everything here is there by itself. At the top of a file stand only when.… and functions. Data is read and written like a variable: data.glasses += 1, data.books.push({ title, done: false }), data.books = data.books.filter((one) => one.id !== book.id). The screen follows, and it is saved.',
