@@ -24,8 +24,8 @@ async function run(parts, code = () => {}, { early } = {}) {
   PARTS.boxes = { make: keep((p) => ({ open: (name) => log.push(`${p.name} open ${name}`) })) };
   PARTS.box = { make: keep() };
   code(kit, log);
-  const data = { books: { kind: 'records', keep: 'open', start: [{ id: 'a', title: 'Momo' }], fields: { title: { kind: 'text' } } } };
-  await kit.start({ title: 'Run', data, words: {}, screens: { main: { title: '', parts, bar: [] }, other: { title: '', parts: [part('clock', 'far')], bar: [] } }, places: { page: ['main', 'other'] } }, 'page');
+  const data = { books: { kind: 'records', keep: 'open', start: [{ id: 'a', title: 'Momo' }], fields: { title: { kind: 'text' }, cover: { kind: 'text' } } } };
+  await kit.start({ title: 'Run', data, words: {}, screens: { main: { title: '', parts, bar: [] }, other: { title: '', parts: [part('clock', 'far', { data: 'given.cover' })], bar: [] } }, places: { page: ['main', 'other'] } }, 'page');
   await wait();
   return { kit, log, made };
 }
@@ -53,6 +53,24 @@ it('what happened before the module was there is told after it opened', async ()
     when.opens(() => out.push('opens'));
   }, { early: { rest: ['done'] } });
   expect(log).toEqual(['opens', 'done']);
+});
+it('a part writes into what its screen was opened with, and the code for it finds that too, after the screen was left', async () => {
+  const { kit, made, log } = await run([part('text', 'one', { text: 'x' })], ({ given, when }, out) => {
+    when.edited('far', (value) => out.push([value, given().title]));
+    when.done('far', () => out.push(['done', given().title]));
+  });
+  kit.data.books.push({ title: 'Emma' });
+  const [momo, emma] = kit.data.books;
+  kit.go('other', momo);
+  const late = made.get('far');
+  kit.back();
+  late.write('a.png');
+  kit.go('other', emma);
+  late.write('b.png');
+  late.happened('done');
+  made.get('far').write('e.png');
+  expect([momo.cover, emma.cover, late.read(), kit.given().title]).toEqual(['b.png', 'e.png', 'b.png', 'Emma']);
+  expect(log).toEqual([['a.png', 'Momo'], ['b.png', 'Momo'], ['done', 'Momo'], ['e.png', 'Emma']]);
 });
 it('code starts a timer and opens a tab, also before they are there', async () => {
   const { kit, log } = await run([part('clock', 'rest'), part('boxes', 'boxes', {}, [part('box', 'first'), part('box', 'second')])], ({ part: get }) => {

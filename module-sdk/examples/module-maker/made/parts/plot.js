@@ -1,5 +1,5 @@
-// The lines and pies of a chart (chart.js): what they show of some numbers, and how that is drawn. Each look is drawn by line(node, what) or pie(node, what), which gives { marks }:
-// what one can point at, [{ x, words, nodes, spot() }], spot() being where its label belongs.
+// The lines and pies of a chart (chart.js): what they show of some numbers, and how that is drawn. Each look is drawn by line(node, what) or pie(node, what), which gives { marks, names }:
+// what one can point at, [{ x, words, nodes, spot() }], spot() being where its label belongs; and the names below it, for fitNames().
 import { animate, el, num, percent, svg } from 'notes-kit';
 import { round } from '../functions.js';
 
@@ -39,9 +39,8 @@ export function pathsOf(values, { min, max }) {
   return { d, area, at, ground };
 }
 
-/** How far a text at x % is moved by itself: to its middle, or so that it stays inside when it is too wide for the edge. */
+/** How far a number at x % is moved by itself: to its middle, or so that it stays inside when it is too wide for the edge. */
 const aside = (x, text) => `translateX(${-([...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 5 ? x : 50)}%)`;
-const nameAt = (name, x, isMarked) => el('small', { class: isMarked && 'marked', style: { left: `${x}%`, transform: aside(x, name) } }, name);
 
 /** What stands for a number when it is pointed at, and for who can't see it. */
 export const named = (name, value) => (name ? `${name}: ${num(value)}` : num(value));
@@ -71,13 +70,14 @@ export function line(node, { rows, marked, low, nothing, soft }) {
     dots,
     isEmpty && el('p', { class: 'nothing' }, nothing),
   );
+  const names = rows.flatMap(({ name }, i) => (name && (rows.length - 1 - i) % every === 0 ? [el('small', { class: i === marked && 'marked', style: { left: `${along(i, rows.length)}%` } }, name)] : []));
   if (soft && node.firstChild) fade(plot);
   node.replaceChildren(
     ...(isEmpty ? [] : [el('div', { class: 'scale' }, el('small', null, num(max)), el('small', null, num(min)))]),
     plot,
-    ...(rows.some((row) => row.name) ? [el('div', { class: 'names' }, rows.map(({ name }, i) => name && (rows.length - 1 - i) % every === 0 && nameAt(name, along(i, rows.length), i === marked)))] : []),
+    ...(names.length ? [el('div', { class: 'names' }, names)] : []),
   );
-  return { plot, marks: rows.flatMap(({ value, long }, i) => (at[i] ? [{ x: at[i].x / 100, words: named(long, value), nodes: [dots[i]], spot: () => dots[i].getBoundingClientRect() }] : [])) };
+  return { plot, names, marks: rows.flatMap(({ value, long }, i) => (at[i] ? [{ x: at[i].x / 100, words: named(long, value), nodes: [dots[i]], spot: () => dots[i].getBoundingClientRect() }] : [])) };
 }
 
 const MOST = 5; // as many colours as can be told apart, whoever looks

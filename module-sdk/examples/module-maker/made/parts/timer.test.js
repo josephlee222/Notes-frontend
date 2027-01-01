@@ -110,6 +110,17 @@ describe('a timer', () => {
     after(121);
     expect(two.told()).toEqual([]);
   });
+  it('goes on for a thing that does not show any more, and not for one that was deleted', () => {
+    const it = show({ data: { eggs: [{ id: 'a', time: '' }, { id: 'b', time: '' }] }, parts: [part('list', 'list', { items: 'eggs' }, [part('timer', 'one', { from: '1', data: 'item.time' })])] });
+    const [a, b] = it.data.eggs;
+    it.el.querySelectorAll('.timer .primary').forEach((button) => button.click());
+    it.data.eggs.splice(1, 1);
+    it.update();
+    after(30);
+    it.remove();
+    after(31);
+    expect([a.time, b.time.slice(0, 3), it.told().length, sounds.ring.mock.calls.length]).toEqual(['0', '60 ', 1, 1]);
+  });
   it('can be there twice for the same data, and still ends once', () => {
     const { el, data, told, update } = show({ data: { rest: '' }, parts: [part('timer', 'one', { from: '1', data: 'rest' }), part('timer', 'two', { from: '1', data: 'rest' })] });
     el.querySelector('button').click();

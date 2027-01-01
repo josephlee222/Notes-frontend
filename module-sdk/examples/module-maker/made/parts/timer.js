@@ -71,6 +71,8 @@ export const timer = {
     function end() {
       const now = kept();
       if (!now.runs || isUp() || seconds(now) > 0) return show();
+      // (Not for a thing that was deleted meanwhile.)
+      if (gone && p.isGone) return document.removeEventListener('visibilitychange', look);
       const late = (Date.now() - now.since) / 1000 - now.from;
       keep('0');
       if (late < LATE && p.props.sound !== false) ring();

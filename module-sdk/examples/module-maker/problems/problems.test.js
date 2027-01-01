@@ -50,6 +50,18 @@ describe('the parts', () => {
     // (Unless the code takes what is in it.)
     expect(ids(setLogic(p, 'main', { text: `${p.logic.main.text}part('textField').value;` }))).not.toContain('keeps textField');
   });
+  it('that count in a tab need data to go on while another one is open', () => {
+    let p = putPart(good(), newPart(good(), 'tabs'), { screen: 'main' });
+    const tab = findPart(p, 'tabs').part.parts[0].name;
+    p = putPart(p, newPart(p, 'timer'), { screen: 'main', inside: tab });
+    expect(findPart(fixes(p, 'tab timer'), 'timer').part.props.data).toBe('timer');
+    // (In a list each thing needs its own.)
+    p = putPart(p, newPart(p, 'list', { items: 'books' }), { screen: 'main', inside: tab });
+    p = putPart(p, newPart(p, 'timer'), { screen: 'main', inside: 'list2' });
+    expect(one(p, 'tab timer2').fix).toBeUndefined();
+    // (Nobody leaves it where there are no tabs.)
+    expect(ids(putPart(good(), newPart(good(), 'timer'), { screen: 'main' }))).toEqual([]);
+  });
   it('with data that is gone or of another kind', () => {
     const p = setProps(good(), 'numberField', { data: 'gaol' });
     expect(one(p, 'data numberField').fix.label).toBe('Write goal');

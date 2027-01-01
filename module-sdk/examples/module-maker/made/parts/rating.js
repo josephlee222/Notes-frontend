@@ -23,11 +23,11 @@ export const rating = {
     }
     // (A press on the one that is chosen takes all away. What is chosen is still the old one then: the browser tells of the other one after this.)
     room.addEventListener('click', (e) => e.target.matches('input') && +e.target.value === now() && pick(0));
-    // (Not as the browser has it: there the first arrow goes past the first star, and none leads back to nothing.)
+    // (Not as the browser has it: there the first arrow goes past the first star, and none leads back to nothing. With Shift they move the card of a board that it is on.)
     room.addEventListener('keydown', (e) => {
       const [less, more] = [now() - 1, now() + 1];
       const next = /^\d$/.test(e.key) ? +e.key : { ArrowRight: more, ArrowUp: more, ArrowLeft: less, ArrowDown: less, Home: 1, End: all, Delete: 0, Backspace: 0 }[e.key];
-      if (next == null || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (next == null || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
       pick(next);
       focus();

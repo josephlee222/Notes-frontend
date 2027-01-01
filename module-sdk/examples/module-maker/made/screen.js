@@ -16,25 +16,27 @@ const asPlanned = (world) => (text, values) => {
 };
 
 /**
- * A screen of these parts: makeScreen(parts, world) gives { el, update(parts?) }. world is what is around it:
+ * A screen of these parts: makeScreen(parts, world, scope?) gives { el, update(parts?) }. scope: what they know by name besides the data, { given } for a screen that
+ * was opened with something. (That stays with it: a part may still write after its screen was left.) world is what is around it:
  *   press(part, event, scope), edited(part, value, scope)   something was done
  *   happened(part, kind, given, scope)   something else did: 'done' when a time was up, 'moved' when a card was; given: what the code for it gets first
  *   open(screen, given)                                     a part leads to another screen
  *   changed(name)      what the code set for this part: { hidden, disabled, props } or nothing
  *   canChange(what)    whether this data, by its name, or this thing in a list can be changed here
+ *   isThere(thing)     whether it is still in the data, and wasn't deleted
  *   file(path)         the address of a picture of the module's own
  *   design             true on the maker's canvas: nothing can be pressed, and what is empty shows where it is. With it:
  *                      wordFor(text) a word that the parts have themselves ('Choose') in the project's language; samples(items) things to show in a list that has none;
  *                      paneOf(name) (optional) the part in this one that is to show, where only one does (tabs)
  *   made(part, instance), gone(part)   (optional) to find them again
  */
-export function makeScreen(parts, world) {
+export function makeScreen(parts, world, scope = null) {
   const root = el('div', { class: 'screen' });
   const inside = holder(root, world);
   let now = parts;
   const update = (next = now) => {
     now = next;
-    inside.update(now, null);
+    inside.update(now, scope);
   };
   update();
   return { el: root, update, remove: () => inside.clear() };
@@ -79,12 +81,17 @@ const firstName = (source) => (/^[\p{L}\p{N}_$.\s]*$/u.test(source ?? '') ? spli
 function makePart(first, world) {
   const kind = PARTS[first.type] || PARTS.unknown;
   let part = first;
-  let scope = null; // { item, index } in a list
+  let scope = null; // { item, index } in a list, { given } on a screen that was opened with something
   let set = null; // what the code says about it
   let busy = false;
   const get = (name) => namesOf(scope)(name);
   const words = world.design ? asPlanned(world) : t;
   const inThing = (name) => isThing(scope?.item) && Object.hasOwn(scope.item, name);
+  /** The thing that the data of this name is in: one of a list, or what the screen was opened with. Nothing for the module's own. */
+  const thingWith = (name) => {
+    const thing = name === 'item' || inThing(name) ? scope?.item : name === 'given' ? get(name) : null;
+    return isThing(thing) ? thing : null;
+  };
   /** Whether something keeps a part from showing: the code, which goes first, or "Show only when". */
   const hides = ({ props }, says) => says?.hidden ?? (props?.showWhen ? !isYes(compile(props.showWhen).error || compile(props.showWhen).run(get)) : false);
 
@@ -136,9 +143,12 @@ function makePart(first, world) {
     /** Whether what this names can be changed here: data, a path such as item.done, or the first data in a sum. */
     canChange(source) {
       const name = firstName(source);
-      if (!name) return true;
-      const thing = name === 'item' || inThing(name) ? scope?.item : name === 'given' ? get(name) : null;
-      return world.canChange(isThing(thing) ? thing : name);
+      return !name || world.canChange(thingWith(name) || name);
+    },
+    /** Whether the thing that its data is in was deleted. */
+    get isGone() {
+      const thing = thingWith(firstName(p.props.data));
+      return !!thing && !world.isThere(thing);
     },
     get locked() {
       return !!set?.disabled || !p.canChange(p.props.data);

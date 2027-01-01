@@ -2,6 +2,7 @@
 import { dateOf, dateText, el, num } from 'notes-kit';
 import { addDays, today } from '../functions.js';
 import { show } from '../texts.js';
+import { fitNames } from './names.js';
 import { everyOf, line, named, pie, slicesOf } from './plot.js';
 import { numberOf, put, say } from './tools.js';
 import { hideTip, showTip } from './tip.js';
@@ -10,8 +11,10 @@ const SAMPLE = [4, 6, 5, 7, 3, 6, 5];
 const isThing = (v) => !!v && typeof v === 'object';
 /** What the number of a thing is, null when it has none. Without a field it is the thing itself. */
 const numberIn = (v, field) => ((n) => (Number.isFinite(n) ? n : null))(numberOf(isThing(v) ? v[field] : v, null) ?? NaN);
+/** What something is called. (A number may be a year: it stays as it is, without 2,026.) */
+const nameOf = (v) => (Number.isFinite(v) ? String(v) : show(v));
 /** A name as it stands below a number: a day is written short, 1/17. */
-const short = (v) => (dateOf(v) ? dateText(v, { month: 'numeric', day: 'numeric' }) : show(v));
+const short = (v) => (dateOf(v) ? dateText(v, { month: 'numeric', day: 'numeric' }) : nameOf(v));
 const listIn = (p) => ((list) => (Array.isArray(list) ? list : [list]))(p.value('values', []));
 
 /** The last numbers of the list, for bars and lines: [{ value, name, long }]. long: the name where there is room for it. */
@@ -34,9 +37,9 @@ function rowsOf(p) {
 /** What a pie is made of: [{ name, value }]. Without a field each thing counts 1, so that it shows how many there are of each. */
 function sharesOf(p) {
   const { field, nameField } = p.props;
-  const all = listIn(p).map((one, i) => (isThing(one) ? { name: show(nameField ? one[nameField] : one), value: field ? numberIn(one, field) : 1 } : typeof one === 'number' ? { name: num(i + 1), value: one } : { name: show(one), value: 1 }));
+  const all = listIn(p).map((one, i) => (isThing(one) ? { name: nameOf(nameField ? one[nameField] : one), value: field ? numberIn(one, field) : 1 } : typeof one === 'number' ? { name: num(i + 1), value: one } : { name: show(one), value: 1 }));
   if (!p.design || all.some(({ value }) => value > 0)) return all;
-  return p.samples(p.props.values).map((one, i, { length }) => ({ name: show(nameField && isThing(one) ? one[nameField] : one), value: length - i }));
+  return p.samples(p.props.values).map((one, i, { length }) => ({ name: nameOf(nameField && isThing(one) ? one[nameField] : one), value: length - i }));
 }
 const markedIn = (rows, mark = 'last') => {
   const values = rows.map(({ value }) => value ?? -Infinity);
@@ -61,9 +64,10 @@ function bars(node, { rows, marked, top, labels }) {
     fill.style.height = `${values[i] ? Math.max((values[i] / full) * 100, 4) : 0}%`;
     say(bar.lastChild, (rows.length - 1 - i) % every ? '' : name);
     bar.lastChild.hidden = labels === 'none';
+    bar.lastChild.removeAttribute('style');
     return { x: (i + 0.5) / rows.length, words: named(long, values[i]), nodes: [bar], spot: () => fill.getBoundingClientRect() };
   });
-  return { marks };
+  return { marks, names: every > 1 ? [...node.children].map((bar) => bar.lastChild).filter((name) => name.textContent) : [] };
 }
 
 const LOOKS = { bars, line, pie };
@@ -87,6 +91,9 @@ export const chart = {
       near.nodes.forEach((one) => one.classList.add('near'));
       showTip(near.words, near.spot());
     }
+    const fit = () => drawn && fitNames(node, drawn.names || []);
+    const seen = new ResizeObserver(fit);
+    seen.observe(node);
     const leave = () => point(null);
     const outside = (e) => !node.contains(e.target) && leave();
     function under(e) {
@@ -119,9 +126,13 @@ export const chart = {
         if (next !== look) node.replaceChildren();
         [key, look] = [now, next];
         drawn = LOOKS[look](node, { ...what, nothing, soft: !p.design });
+        fit();
         node.setAttribute('aria-label', drawn.marks.map(({ words }) => words).join(', ') || nothing);
       },
-      remove: leave,
+      remove() {
+        seen.disconnect();
+        leave();
+      },
     };
   },
 };

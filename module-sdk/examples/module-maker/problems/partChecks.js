@@ -54,7 +54,7 @@ export function partProblems(project, screen, facts) {
     say(part, `sum ${key}`, 'warning', t('{name}: {text}', { name, text: t(text, values) }), near && { label: t('Write {name}', { name: near }), run: put(mode === 'text' ? renameInText(value, strange, near) : renameIn(value, strange, near)) });
   };
 
-  (function look(list, items, fields, inList) {
+  (function look(list, items, fields, inList, inTab) {
     for (const part of list) {
       const kind = kindOf(part.type);
       const { props } = part;
@@ -73,6 +73,8 @@ export function partProblems(project, screen, facts) {
           if (!value) {
             // (The code may take what is in it: part('name').value)
             if (!mayBeEmpty && !facts.said(part.name)) say(part, 'keeps', 'warning', t("What is filled in here isn't kept anywhere"), { label: t('Make data for it'), run: makeData(part, prop) });
+            // (Only the open tab is there. A list needs a field of its things instead.)
+            if (part.type === 'timer' && inTab) say(part, 'tab', 'warning', t('Without data it stops when another tab opens'), !inList && { label: t('Make data for it'), run: makeData(part, prop) });
           } else {
             const to = dataAt(project, value, fields, inList);
             if (to === null) {
@@ -112,8 +114,8 @@ export function partProblems(project, screen, facts) {
       if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t("Say what this button does, for people who can't see its icon"));
       if (['button', 'iconButton'].includes(part.type)) presses(part, props.opens);
       if (part.parts) {
-        if (kind.repeats) look(part.parts, props.items, fieldsOf(project, props.items), true);
-        else look(part.parts, items, fields, inList);
+        if (kind.repeats) look(part.parts, props.items, fieldsOf(project, props.items), true, inTab);
+        else look(part.parts, items, fields, inList, inTab || part.type === 'tab');
       }
     }
   })(parts, undefined, null, false);
