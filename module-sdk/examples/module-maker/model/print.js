@@ -1,5 +1,5 @@
 // Values as JavaScript that reads well, for project.js and words.js in the packages.
-const NAME = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+const NAME = /^[\p{L}_$][\p{L}\p{Nd}_$]*$/u;
 const WIDTH = 120;
 
 export const quote = (text) => `'${JSON.stringify(String(text)).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'").replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}'`;

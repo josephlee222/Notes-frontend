@@ -1,7 +1,7 @@
 // What the module does, and when: when.pressed('add', () => { data.glasses += 1; }). The functions may be async. One that fails says so at the bottom of
 // the screen and in the console, and the others go on.
-import { snack, trouble } from 'notes-kit';
-import { t as own } from 'notes-kit';
+import { ui } from 'notes-sdk';
+import { snack, t as own, trouble } from 'notes-kit';
 
 const all = { pressed: new Map(), edited: new Map(), changes: new Map(), opens: new Map(), newDay: [], notesChange: [], noteChange: [], every: [] };
 const listeners = new Set(); // told when one was added
@@ -39,10 +39,15 @@ export const handlers = (kind, name) => (all[kind] instanceof Map ? all[kind].ge
 export const names = (kind) => [...all[kind].keys()].filter((name) => all[kind].get(name).length);
 export const onWhen = (fn) => listeners.add(fn);
 
+let seen = true;
+/** Whether anybody sees this page: not a menu action without anything on its screen. */
+export const isSeen = (is) => void (seen = is);
+/** A message for a moment, by the app when nobody sees this page. (That one also stays when the page goes, and has no button.) */
+export const message = (text, options) => (seen ? snack(text, options) : void ui.toast(text).catch(() => {}));
 /** Say that something of the module's went wrong. */
 export function fail(error) {
   console.error(error);
-  snack(trouble(error, error?.code ? undefined : own("Something in this module didn't work.")));
+  message(trouble(error, error?.code ? undefined : own("Something in this module didn't work.")));
 }
 /** Run them. Gives a promise while one of them isn't done yet, else nothing. */
 export function run(list, ...given) {

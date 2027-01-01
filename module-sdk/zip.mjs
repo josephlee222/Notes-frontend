@@ -27,7 +27,26 @@ async function through(data, stream) {
 }
 /** Pack bytes tightly as a browser does; null in one that can't (Safari before 16.4), and then they go in as they are. */
 export const deflate = (data) => (globalThis.CompressionStream ? through(data, new CompressionStream('deflate-raw')).catch(() => null) : null);
-const inflate = (data) => through(data, new DecompressionStream('deflate-raw'));
+/** Unpack bytes that should come to this many. Null when it is another number: it stops at the first one too many, so that a small zip can't fill the memory. */
+async function inflate(data, size) {
+  const stream = new DecompressionStream('deflate-raw');
+  const writer = stream.writable.getWriter();
+  writer.write(data).catch(() => {});
+  writer.close().catch(() => {});
+  const reader = stream.readable.getReader();
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return at === size ? all : null;
+    if (at + value.length > size) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    all.set(value, at);
+    at += value.length;
+  }
+}
 
 function record(size, ...fields) {
   const bytes = new Uint8Array(size);
@@ -74,10 +93,10 @@ export async function makeZip(files, pack = deflate) {
 }
 
 /**
- * What is in a zip: Map of path -> bytes, without folders. Throws when it isn't one, or is more than `limit` bytes unpacked (what its list says,
- * and what comes out).
+ * What is in a zip: Map of path -> bytes, without folders. Throws when it isn't one, something in it is damaged, or it is more than `limit` bytes
+ * unpacked (what its list says, and what comes out) or `most` files.
  */
-export async function readZip(data, { limit = 25 * 1024 * 1024 } = {}) {
+export async function readZip(data, { limit = 25 * 1024 * 1024, most = 2000 } = {}) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const wrong = () => new Error("This isn't a zip that can be read");
   let end = data.length - 22;
@@ -87,8 +106,11 @@ export async function readZip(data, { limit = 25 * 1024 * 1024 } = {}) {
   let at = view.getUint32(end + 16, true);
   let total = 0;
   try {
-    for (let n = view.getUint16(end + 10, true); n > 0; n--) {
+    const count = view.getUint16(end + 10, true);
+    if (count > most) throw new Error('There are too many files in this zip');
+    for (let n = count; n > 0; n--) {
       if (view.getUint32(at, true) !== CENTRAL) throw wrong();
+      const sum = view.getUint32(at + 16, true);
       const [method, packedSize, size, nameLength, extra, comment, start] = [view.getUint16(at + 10, true), view.getUint32(at + 20, true), view.getUint32(at + 24, true), view.getUint16(at + 28, true), view.getUint16(at + 30, true), view.getUint16(at + 32, true), view.getUint32(at + 42, true)];
       const path = new TextDecoder().decode(data.subarray(at + 46, at + 46 + nameLength));
       at += 46 + nameLength + extra + comment;
@@ -98,8 +120,8 @@ export async function readZip(data, { limit = 25 * 1024 * 1024 } = {}) {
       const from = start + 30 + view.getUint16(start + 26, true) + view.getUint16(start + 28, true);
       const body = data.subarray(from, from + packedSize);
       if (method !== 0 && method !== 8) throw wrong();
-      const bytes = method ? await inflate(body).catch(() => null) : body.slice();
-      if (bytes?.length !== size) throw wrong();
+      const bytes = method ? await inflate(body, size).catch(() => null) : body.slice();
+      if (bytes?.length !== size || crc32(bytes) !== sum) throw wrong();
       files.set(path, bytes);
     }
   } catch (e) {

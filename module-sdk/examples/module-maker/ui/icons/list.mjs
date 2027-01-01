@@ -4,8 +4,8 @@
 export const LIST = {
   signs: [
     'Signs',
-    `Add=Plus plus new create more
-    Remove=Minus minus less take fewer
+    `Add=Plus plus new create more one
+    Remove=Minus minus less take fewer one
     Check=Tick done tick yes ok right
     Close=Cross cross cancel no x times
     AddCircleOutline=Plus_in_a_circle plus new

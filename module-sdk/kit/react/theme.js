@@ -28,7 +28,16 @@ export function themeOf({ mode, colors: c = {}, font, motion = {} }) {
     typography: { fontFamily: font ?? look.typography.fontFamily },
     components: {
       // (What is under the page, a note with a colour of its own say, shows through. Things that slide in from the side don't make it wider.)
-      MuiCssBaseline: { styleOverrides: { html: { backgroundColor: 'transparent', overflowX: 'clip' }, body: { backgroundColor: 'transparent', ...look.typography.body2 } } },
+      MuiCssBaseline: {
+        styleOverrides: {
+          html: { backgroundColor: 'transparent', overflowX: 'clip' },
+          body: { backgroundColor: 'transparent', ...look.typography.body2 },
+          // (With a mouse: bars as slim as those of the app, in the colours of the page.)
+          '@media (hover: hover) and (pointer: fine)': { html: { scrollbarColor: `color-mix(in srgb, ${c.text ?? look.palette.text.primary} 32%, transparent) transparent` }, '*': { scrollbarWidth: 'thin' } },
+        },
+      },
+      // (As in the plain half: MUI's own hints are too pale to read well.)
+      MuiInputBase: { styleOverrides: { input: ({ theme }) => ({ '&::placeholder': { color: theme.palette.text.secondary, opacity: 1 } }) } },
       MuiBackdrop: { defaultProps: { slots: { transition: Covering } }, styleOverrides: { root: { variants: [{ props: { invisible: false }, style: { backgroundColor: 'rgba(0, 0, 0, 0.4)' } }] } } },
     },
   });

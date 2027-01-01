@@ -8,12 +8,12 @@ import { ColorDots } from '../ui/ColorDots.jsx';
 import { Labelled, Sheet, TextInput, Tile, useWide } from '../ui/controls.jsx';
 import { pickIcon } from '../ui/pickIcon.js';
 import { namesNow } from './actions.js';
-import { freeTitle, idFor } from './names.js';
+import { freeTitle, idFor, numberedWords } from './names.js';
 
 /** project: what the template gave. */
 export function NewModule({ open, close, template, project }) {
   const wide = useWide();
-  const [name, setName] = useState(() => freeTitle(template.id === 'blank' ? project.name : t(template.name), namesNow()));
+  const [name, setName] = useState(() => freeTitle(project.name, namesNow()));
   const [color, setColor] = useState(project.color);
   const [icon, setIcon] = useState(project.icon);
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export function NewModule({ open, close, template, project }) {
     setBusy(true);
     try {
       const called = name.trim();
-      close(await addProject({ ...project, name: called, id: idFor(called), color, icon }));
+      close(await addProject({ ...project, name: called, words: numberedWords(project, called), id: idFor(called), color, icon }));
     } catch (e) {
       setBusy(false);
       snack(trouble(e, t("That couldn't be made. Try again.")));

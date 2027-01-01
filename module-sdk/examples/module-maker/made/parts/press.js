@@ -115,7 +115,7 @@ export const numberField = {
     const input = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done' });
     const unit = el('span', { class: 'unit' });
     const step = (way) => !p.design && !p.locked && set(round((+keep.get() || 0) + way * (+p.props.step || 1), 6));
-    const [less, more] = [[MINUS, 'Less', -1], [PLUS, 'More', 1]].map(([path, label, way]) => el('button', { type: 'button', class: 'button round', 'aria-label': t(label), title: t(label), onclick: () => step(way) }, icon(path)));
+    const [less, more] = [[MINUS, 'Decrease', -1], [PLUS, 'Increase', 1]].map(([path, label, way]) => el('button', { type: 'button', class: 'button round', 'aria-label': t(label), title: t(label), onclick: () => step(way) }, icon(path)));
     const node = el('div', { class: 'field number' }, name, el('div', { class: 'stepper' }, less, el('span', { class: 'value' }, input, unit), more));
     // (A limit that is no number is none.)
     const limit = (key, none) => ((v) => (v === '' || v == null || Number.isNaN(+v) ? none : +v))(p.value(key));
@@ -125,6 +125,13 @@ export const numberField = {
       keep.set(Math.min(Math.max(value, low), high));
     }
     const read = () => +input.value.trim().replace(',', '.');
+    // The first press into it takes the whole number: what one types then stands there instead. (Beside a 0, 15 would become 150.) The next press puts the cursor somewhere.
+    let first = false;
+    input.addEventListener('pointerdown', () => (first = !p.design && document.activeElement !== input));
+    input.addEventListener('click', () => {
+      if (first && input.selectionStart === input.selectionEnd) input.select();
+      first = false;
+    });
     // (Only when it is done: on the way to 12 there is a 1, which may be too little.)
     input.addEventListener('change', () => {
       if (input.value.trim() && Number.isFinite(read())) set(read());

@@ -25,17 +25,26 @@ it('starts with what was changed in the project, and keeps the rest', () => {
   const store = fresh();
   const project = withData(newProject(), { glasses: 0, goal: 8 });
   store.follow(project);
-  store.server.answer('storage.set', { key: 'data', value: { glasses: 5, goal: 9, $day: 'x' } });
+  store.server.answer('storage.set', { key: '$data', value: { glasses: 5, goal: 9, $day: 'x' } });
   store.follow(project);
-  expect(store.server.data.storage.data.value).toEqual({ glasses: 5, goal: 9, $day: 'x' });
+  expect(store.server.data.storage.$data.value).toEqual({ glasses: 5, goal: 9, $day: 'x' });
   store.follow(withData(newProject(), { glasses: 0, goal: 10 }));
-  expect(store.server.data.storage.data.value).toEqual({ glasses: 5, $day: 'x' });
+  expect(store.server.data.storage.$data.value).toEqual({ glasses: 5, $day: 'x' });
+});
+it('goes on to the next day, when there are days in it', () => {
+  const store = fresh();
+  expect(store.hasDay()).toBe(false);
+  store.endDay();
+  store.server.answer('storage.set', { key: '$data', value: { glasses: 5, $day: '2027-01-01' } });
+  expect(store.hasDay()).toBe(true);
+  store.endDay();
+  expect(store.server.data.storage.$data.value).toEqual({ glasses: 5, $day: '2026-12-31' });
 });
 it('forgets all of it when told', () => {
   const store = fresh();
   const heard = vi.fn();
   store.onChange(heard);
-  store.server.answer('storage.set', { key: 'data', value: { glasses: 5 } });
+  store.server.answer('storage.set', { key: '$data', value: { glasses: 5 } });
   store.kept.page = { at: [] };
   store.set({ code: 'a: 1', dark: true });
   store.startAfresh();

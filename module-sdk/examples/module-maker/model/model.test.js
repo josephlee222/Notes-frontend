@@ -4,7 +4,8 @@ import { PARTS } from '../made/parts/index.js';
 import { CATALOGUE, propsOf } from './catalogue.js';
 import { manifestOf, packageFiles, textFiles } from './generate.js';
 import { print } from './print.js';
-import { addData, addPlace, addScreen, copyPart, copyScreen, findPart, movePart, newPart, newProject, partNames, putPart, renameData, renamePart, renameScreen, setLogic, setProps, stepPart, tidy } from './project.js';
+import { work } from '../made/expr.js';
+import { addData, addPlace, addScreen, copyPart, copyScreen, findPart, freeName, isName, movePart, nameFrom, newPart, newProject, partNames, putPart, renameData, renamePart, renameScreen, setLogic, setProps, stepPart, tidy } from './project.js';
 import { permissionsOf } from './uses.js';
 import { progressOf, sameHoles, textsInCode, textsOf } from './words.js';
 
@@ -76,6 +77,18 @@ describe('a project', () => {
 
 describe('the package', () => {
   const made = (p) => packageFiles(p, { kit: 'export {};', styles: '' });
+  it('is one that installs, whatever the module is called', () => {
+    for (const name of ['メイン', "it's \"so\"", '</script><script>', '😀👨‍👩‍👧', 'مرحبا', '\u202e\u2028x', '{glasses}', 'constructor', 'half \ud83d', 'a\\n\nb', 'm² area', 'A module with a name of fifty or so letters, all in all']) {
+      let p = addData(newProject({ name, summary: name, author: name }), name, { kind: 'text', start: name }).project;
+      p = putPart(p, newPart(p, 'text', { text: name }), { screen: 'main' });
+      const more = addScreen(p, 'page', name);
+      p = ['block', 'panel', 'action'].reduce((q, place) => addPlace(q, place), setLogic(more.project, more.name, { use: 'code', text: 'let a;' }));
+      p = { ...p, languages: ['ja'], words: { ja: { [name]: name } } };
+      const files = made(p);
+      expect(check(files).errors, name).toEqual([]);
+      expect([...files.keys()], name).toContain(`${more.name}.js`);
+    }
+  });
   it('is one that installs', () => {
     let p = water();
     for (const id of ['block', 'panel', 'action']) p = addPlace(p, id);
@@ -87,10 +100,21 @@ describe('the package', () => {
     const p = water();
     expect(permissionsOf(setLogic(p, 'main', { text: "// notes.create\nlabels.list(); say('notes.update')" }))).toEqual(['labels.read', 'storage']);
     expect(permissionsOf(putPart(p, newPart(p, 'notes'), { screen: 'main' }))).toEqual(['notes.read', 'storage', 'events']);
+    // (Two slashes in a text are no comment, and what is in ${…} is done, too.)
+    const needs = (text) => permissionsOf(setLogic({ ...p, data: {} }, 'main', { text }));
+    expect([needs('go(`https://a.example/${x}`); labels.list();'), needs('t(`${await labels.list()}`);'), needs('notes?.get(id);')]).toEqual([['labels.read'], ['labels.read'], ['notes.read']]);
+    expect([needs("toast('{note.title} was counted');"), needs("// '{note.title}'\nt('{notes}');")]).toEqual([['notes.read'], []]);
   });
   it('has its names in other languages', () => {
     const p = { ...water(), words: { ja: { 'Water tracker': '水分' } } };
     expect(manifestOf(p).name_localized).toEqual({ ja: '水分' });
+  });
+  it('never has a block that starts with nothing: the app would not draw it', () => {
+    const first = (p) => manifestOf(p).slots.at(-1).template;
+    const p = addPlace(water(), 'block');
+    expect(first(p)).toBe('Water tracker');
+    expect(first({ ...p, places: { ...p.places, block: { ...p.places.block, template: ' ' } } })).toBe('Water tracker');
+    expect(first(addData(p, 'cups', { kind: 'number', start: 2, keep: 'block' }).project)).toBe('cups: 2');
   });
   it('can be read', () => {
     expect(textFiles(water()).get('project.js')).toMatchSnapshot();
@@ -111,6 +135,17 @@ describe('the words', () => {
 });
 
 describe('names and words', () => {
+  it('names are what JavaScript and the sums both take', () => {
+    for (const words of ['Area in m²', '½ cup', '1. Tag', '今日のメモ', 'ドリンク', '😀 smile', '𠮷野家', '$day', 'İlk', 'constructor', 'class', 'a'.repeat(80), '{glasses} left', '']) {
+      const name = nameFrom(words);
+      expect(isName(name), words).toBe(true);
+      // oxlint-disable-next-line no-new-func
+      expect(new Function(`const data = { ${name}: 2 }; return data.${name};`)(), words).toBe(2);
+      expect(work(`${name} * 2`, (one) => (one === name ? 4 : undefined)), words).toBe(8);
+      expect(isName(freeName(name, [name])), words).toBe(true);
+    }
+    expect(['m²', '$day', 'a b', '__proto__', 'class', 'item', 'x'.repeat(41)].filter(isName)).toEqual([]);
+  });
   it('data of the same name as a field of a list is left alone in it', () => {
     let p = addData(newProject(), 'title', { kind: 'text' }).project;
     p = addData(p, 'books', { kind: 'records', fields: { title: { kind: 'text' } } }).project;
@@ -125,8 +160,23 @@ describe('names and words', () => {
     expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}' });
     expect(now.words.ja).toEqual({ 'Called {heading}': '{heading}です', 'Called {title}': '{title}です' });
   });
+  it('data is called something else in code: wherever it says data, and in its texts', () => {
+    const renamedTo = (text, more = {}) => renameData(setLogic({ ...newProject(), data: { goal: { kind: 'number' }, cups: { kind: 'number' }, ...more } }, 'main', { use: 'code', text }), 'goal', 'aim').logic.main.text;
+    const same = ['my.data.goal', 'mydata.goal', 'data.goals', 'データdata.goal', "t('{goal} to go', { goal: 3 })", "toast('{n} of {goal}', { n, goal })", "say('goal')", 'const { goal } = item;', 't(`{goal}`)'];
+    for (const code of same) expect(renamedTo(code), code).toBe(code);
+    expect(renamedTo("data?.goal; data['goal'] = data . goal; [...data.goal]; data?.[\"goal\"]")).toBe("data?.aim; data['aim'] = data . aim; [...data.aim]; data?.[\"aim\"]");
+    expect(renamedTo("t('{cups} of {goal}'); toast('{goal}!', { undo: () => {} }); tn(3, '{n} of {goal}', '{n} of {goal + 1}')")).toBe("t('{cups} of {aim}'); toast('{aim}!', { undo: () => {} }); tn(3, '{n} of {aim}', '{n} of {aim + 1}')");
+    expect(renamedTo('const { cups, goal } = data; let { goal: a, goal = 2 } = data;')).toBe('const { cups, aim: goal } = data; let { aim: a, aim: goal = 2 } = data;');
+    // A thing in a list has a field of this name, too: then that is meant where there is one.
+    const books = { books: { kind: 'records', fields: { goal: { kind: 'number' } } } };
+    expect(renamedTo("toast('{goal}', { item }); toast('{goal}')", books)).toBe("toast('{goal}', { item }); toast('{aim}')");
+    expect(renamedTo("toast('{goal}', { item })")).toBe("toast('{aim}', { item })");
+  });
   it('tn() is found whatever it counts', () => {
     expect(textsInCode("tn(data.books.filter((b) => b.kind === 'a, b').length, '{n} book', '{n} books'); tn(count(data.books, 'done', 'yes'), 'One', 'Several')")).toEqual(['{n} books', 'Several']);
+  });
+  it('words after an address in the same line are found', () => {
+    expect(textsInCode("open(`https://a.example/${id}`); toast('Done'); // toast('not this')")).toEqual(['Done']);
   });
   it('a screen is not called what a file is', () => {
     expect(addScreen({ ...newProject(), files: { 'week.js': '' } }, 'page', 'Week').name).toBe('week2');

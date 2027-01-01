@@ -47,7 +47,7 @@ export function VersionsSheet({ open, close }) {
         empty={<Empty icon={HistoryOutlined} title={t('None yet')}>{t('Each time you pack this module, how it is then is kept here. So you can always go back.')}</Empty>}
       >
         <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-          {t('The last five are kept. When you open one, what you have now is put aside here, so nothing is lost.')}
+          {t('The last five that were packed are kept. When you open one, what you have now is put aside here, so nothing is lost.')}
         </Typography>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
           <Row icon={project.icon?.d} version={project.version} note={t('What is open')}>

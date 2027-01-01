@@ -1,9 +1,9 @@
 // The guide: an index, a search and the entries. Over a project, beside the code, and as a page of its own (GuidePage.jsx). It fills what it is in, a column that is as
 // high as there is room, and scrolls in itself.
-import { use, useLayoutEffect, useRef, useState } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Button } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
-import { t } from 'notes-kit/react';
+import { say, t } from 'notes-kit/react';
 import { useWide } from '../ui/controls.jsx';
 import { chapterOf, entryOf } from './data/index.js';
 import { Entry } from './Entry.jsx';
@@ -21,6 +21,9 @@ function placeName(at, searching) {
   if (entry) return { name: isCode(entry) ? nameOf(entry) : tg(entry.title), mono: isCode(entry) };
   return { name: chapterOf(at) ? tg(chapterOf(at).title) : searching ? t('What was found') : t('All chapters') };
 }
+
+/** Nothing has the focus, or what had it is gone or lies under this. */
+const isNowhere = () => document.activeElement.tabIndex < 0 || !!document.activeElement.closest('[inert]');
 
 /**
  * at: what shows, '' for the first page or the id of an entry or a chapter; onGo(id): another one is wanted.
@@ -45,6 +48,7 @@ export default function GuideBody({ at: wanted, onGo, compact, before: given, on
   const title = useRef(null);
   const places = useRef(new Map()); // at -> how far it was scrolled
   const shown = useRef(at);
+  const field = useRef(null);
   const go = (id) => id !== at && onGo(id);
   const search = useSearch(go, { clears: wide });
   useLayoutEffect(() => {
@@ -52,8 +56,13 @@ export default function GuideBody({ at: wanted, onGo, compact, before: given, on
     shown.current = at;
     // Back to where it was read; something new begins at its top.
     page.current.scrollTop = places.current.get(at) || 0;
-    if (!wide) title.current?.focus({ preventScroll: true });
+    if (!wide || isNowhere()) title.current?.focus({ preventScroll: true });
+    else say(placeName(at).name); // (the keyboard stays in the search or the index)
   }, [at, wide]);
+  // (On a computer one can type at once what to look for.)
+  useEffect(() => {
+    if (!compact && isNowhere()) (wide && !at ? field : title).current?.focus({ preventScroll: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const entry = entryOf(at);
   const chapter = chapterOf(at);
   // (It goes on from where it was only on the way back.)
@@ -85,7 +94,7 @@ export default function GuideBody({ at: wanted, onGo, compact, before: given, on
       <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, width: '100%', display: 'flex', ...(wide && { borderTop: 1, borderColor: 'divider' }) }}>
         {wide && (
           <Box sx={{ width: 288, flex: 'none', display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: 1, borderColor: 'divider' }}>
-            <Box sx={{ p: 1.5, pb: 1.25, flex: 'none' }}><SearchField search={search} small /></Box>
+            <Box sx={{ p: 1.5, pb: 1.25, flex: 'none' }}><SearchField ref={field} search={search} small /></Box>
             {search.on ? <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1.5, pb: 3, scrollbarWidth: 'thin' }}><Results search={search} small /></Box> : <Index at={at} onGo={forward} />}
           </Box>
         )}

@@ -4,10 +4,10 @@ import { quote } from '../../model/print.js';
 import { ANY, listOf, NUMBER, typeOfData, YESNO } from '../types.js';
 import { forChoice } from './chosen.js';
 import { compared, not, testOf } from './test.js';
-import { around, ATOM, CHOICE, inside, isOf, joined, memberOf, object, UNARY, value } from './tools.js';
+import { around, ATOM, CHOICE, inside, isName, isOf, joined, memberOf, object, UNARY, value } from './tools.js';
 
 /** A name, or the field of one: what can stand on both sides of = and is worked out at once. */
-const isSimple = (v) => /^[\p{L}\p{N}_$.]+$/u.test(v.code) && !v.maybe;
+const isSimple = (v) => isName(v) && !v.maybe;
 /** The number before this one: blocks count from 1, lists from 0. */
 export const before = (v) => (typeof v.literal === 'number' ? value(String(v.literal - 1), NUMBER, v.literal < 1 ? UNARY : ATOM) : joined(v, '-', value('1', NUMBER), NUMBER));
 export const opposite = (v) => (typeof v.literal === 'number' ? value(String(-v.literal), NUMBER, v.literal > 0 ? UNARY : ATOM, { literal: -v.literal }) : value(`-${inside(v, ATOM)}`, NUMBER, UNARY));
@@ -18,6 +18,7 @@ const changedBy = (code, by) => (by.literal < 0 ? `${code} -= ${-by.literal};` :
 function withThing(w, v, fn) {
   if (isSimple(v)) return fn(v);
   if (v.steady && v.type.fields) return fn({ ...v, maybe: false });
+  if (isName(v)) return around(`if (${v.code})`, [fn({ ...v, maybe: false })].flat(), true);
   const name = w.fresh('found');
   return [`const ${name} = ${v.code};`, ...around(`if (${name})`, [fn(value(name, v.type))].flat(), true)];
 }
@@ -36,7 +37,11 @@ const each = (w, list, how, fn) => {
   return `${memberOf(list, how)}((${one}) => ${fn(value(one, list.type?.of || ANY))})`;
 };
 /** The place of a thing in a list: by its id, or by itself where the list has only texts or numbers. */
-const placeOf = (w, list, v) => (list.type?.of?.kind === 'thing' ? each(w, list, 'findIndex', (one) => `${one.code}.id === ${memberOf(v, 'id')}`) : `${list.code}.indexOf(${v.code})`);
+function placeOf(w, list, v) {
+  if (list.type?.of?.kind !== 'thing') return `${list.code}.indexOf(${v.code})`;
+  const wanted = v.steady || isName(v) ? v : w.first('found', v); // (once, and not for each: it may be any one of them)
+  return each(w, list, 'findIndex', (one) => `${one.code}.id === ${memberOf(wanted, 'id')}`);
+}
 const fits = (w, list, v) => (list.type?.of?.kind === 'number' && isOf(v, 'text') ? w.asNumber(v) : v);
 /** The value for data or a field: a number where it is one. */
 const asKind = (w, type, v) => (type?.kind === 'number' ? w.asNumber(v) : v);
@@ -56,7 +61,7 @@ export const DATA = {
     const name = String(w.field(block, 'USE'));
     const is = w.look(name);
     if (!is) w.problem(block, name === 'item' ? t('There is no “item” here: only what is pressed or changed in a list has one, or a block that goes through a list.') : t('There is no “{name}” here.', { name: name || '?' }));
-    return is ? value(is.code, is.type, ATOM, { maybe: is.maybe }) : value('null', ANY);
+    return is ? value(is.code, is.type, ATOM, { maybe: is.maybe, steady: is.steady }) : value('null', ANY);
   },
   remember(w, block) {
     const name = String(w.field(block, 'VAR') || 'result');
@@ -66,10 +71,11 @@ export const DATA = {
     if (there) {
       there.type = !there.type || there.type.kind === v.type.kind ? v.type : ANY;
       there.maybe = v.maybe;
+      there.steady = v.steady;
       return `${there.code} = ${v.code};`;
     }
     const code = w.fresh(name);
-    w.give(name, { code, type: v.type, maybe: v.maybe });
+    w.give(name, { code, type: v.type, maybe: v.maybe, steady: v.steady });
     return `${how === 'let' ? 'let' : 'const'} ${code} = ${v.code};`;
   },
 
@@ -105,7 +111,14 @@ export const DATA = {
     const message = `${w.kit('toast')}(${text}, ${object([...given, ['undo', `() => ${from.code}.splice(${at}, 0, ${gone})`]])});`;
     return [`const ${at} = ${placeOf(w, from, fits(w, from, what))};`, ...around(`if (${at} >= 0)`, [`const [${gone}] = ${from.code}.splice(${at}, 1);`, message])];
   },
-  remove_at: (w, block) => w.data(block).data && `${w.data(block).code}.splice(${before(w.value(block, 'N', 'number')).code}, 1);`,
+  remove_at(w, block) {
+    const from = w.data(block);
+    const n = w.value(block, 'N', 'number');
+    if (!from.data) return null;
+    // (splice(-1, 1) takes the last one away, and there is no number 0.)
+    if (typeof n.literal === 'number') return n.literal >= 1 ? `${from.code}.splice(${before(n).code}, 1);` : void w.problem(block, t('Numbers of a list begin with 1.'), 'warning');
+    return `${from.code} = ${from.code}.filter((${w.small('one')}, i) => i !== ${before(n.code.includes('await ') ? w.first('at', n) : n).code});`;
+  },
   remove_where(w, block) {
     const from = w.data(block);
     return from.data && `${from.code} = ${each(w, from, 'filter', (one) => not(isSame(w, w.member(block, one), w.atOnce(() => w.value(block, 'VALUE')))).code)};`;

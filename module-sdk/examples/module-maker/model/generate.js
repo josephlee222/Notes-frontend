@@ -9,31 +9,42 @@ import { ownWord, packedWords } from './words.js';
 /** The files of a place: its page and the script that starts it. */
 export const PAGE_FILES = { page: 'page', block: 'block', panel: 'panel', action: 'action' };
 
-const inAll = (project, text) => {
-  const all = Object.fromEntries(project.languages.map((l) => [l, ownWord(project, l, text)]).filter(([, word]) => word));
-  return Object.keys(all).length ? all : undefined;
-};
-const localized = (project, key, text) => (text ? { [key]: text, [`${key}_localized`]: inAll(project, text) } : {});
-const short = (text, most) => [...String(text || '').trim()].slice(0, most).join('');
+const asIs = (text) => String(text || '').trim();
+const short = (text) => [...asIs(text)].slice(0, 40).join('').trim();
+/** A text and its translations as module.json has them: { title, title_localized }. (Too long a one is for the person to put right: problems/rules.js says so.) */
+function localized(project, key, text, as = asIs) {
+  if (!as(text)) return {};
+  const all = Object.fromEntries(project.languages.map((l) => [l, as(ownWord(project, l, text))]).filter(([, word]) => word));
+  return { [key]: as(text), ...(Object.keys(all).length && { [`${key}_localized`]: all }) };
+}
 
-/** The text that a new block starts with: what the module keeps in it, as it is at first. */
-export const startOfBlock = (project) =>
-  project.places.block?.template ?? writeBlock('', Object.fromEntries(Object.entries(project.data).filter(([, f]) => f.keep === 'block').map(([name, f]) => [name, f.start])), project.data);
+/** The text that a new block starts with: what the module keeps in it, as it is at first. Without any it is the module's name: the app doesn't start a block that has no text. */
+export function startOfBlock(project) {
+  const own = project.places.block?.template;
+  if (own?.trim()) return own;
+  const kept = Object.fromEntries(Object.entries(project.data).filter(([, f]) => f.keep === 'block').map(([name, f]) => [name, f.start]));
+  return writeBlock('', kept, project.data) || asIs(project.name) || project.id;
+}
 
+/** What its blocks are called in a note: the id, unless it says something else. (That may be longer than such a name.) */
+export const languageOf = (project) => project.places.block?.language || project.id.slice(0, 30).replace(/-+$/, '');
+
+/** Without the halves that are left of an emoji when a text is cut in the middle of it: the app takes no package with one. */
+const whole = (text) => text.replace(/\p{Surrogate}/gu, '');
 export function manifestOf(project) {
   const slots = PLACES.filter(({ id }) => project.places[id]).map(({ id, type }) => {
     const place = project.places[id];
-    const title = short(place.title, 40);
+    const title = localized(project, 'title', place.title);
     return {
       type,
-      ...(id === 'block' && { language: place.language || project.id }),
-      ...(title && localized(project, 'title', title)),
-      ...(id !== 'page' && !title && { title: short(project.name, 40) }),
+      ...(id === 'block' && { language: languageOf(project) }),
+      // (The name may have more letters than a title.)
+      ...(id === 'page' || title.title ? title : localized(project, 'title', project.name, short)),
       ...(id === 'block' && { template: startOfBlock(project) }),
       entry: `${PAGE_FILES[id]}.html`,
     };
   });
-  const clean = (object) => JSON.parse(JSON.stringify(object));
+  const clean = (object) => JSON.parse(JSON.stringify(object), (_, v) => (typeof v === 'string' ? whole(v) : v));
   return clean({
     id: project.id,
     ...localized(project, 'name', project.name),

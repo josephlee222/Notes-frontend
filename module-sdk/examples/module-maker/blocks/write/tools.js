@@ -20,6 +20,8 @@ export const value = (code, type = ANY, order = ATOM, more) => ({ code, type, or
 /** Its code, in brackets where it holds together less than needed. */
 export const inside = (v, order) => (v.order <= order ? v.code : `(${v.code})`);
 export const isOf = (v, ...kinds) => kinds.includes(v.type?.kind);
+/** What may be missing, in a text: nothing, and not the word "undefined". */
+export const orEmpty = (v) => (v.code === 'null' ? value("''") : v.maybe ? { ...v, code: `${inside(v, OR)} ?? ''`, order: CHOICE } : v);
 
 const SIGNS = { '+': PLUS, '-': PLUS, '*': TIMES, '/': TIMES, '%': TIMES, '**': POWER, '<': LESS, '<=': LESS, '>': LESS, '>=': LESS, '===': SAME, '!==': SAME, '&&': AND, '||': OR };
 /** a + b. What is right of a minus keeps its brackets, and so does a minus left of **. */
@@ -34,8 +36,12 @@ export function joined(a, sign, b, type) {
 export const memberOf = (v, key) => {
   const name = printKey(key);
   const dotted = name === key;
-  return `${inside(v, ATOM)}${v.maybe ? '?.' : dotted ? '.' : ''}${dotted ? key : `[${name}]`}`;
+  // (A number has no fields, but 5.title couldn't even be read; and nothing has none, which isn't a mistake in a gap that is still empty.)
+  const of = /^[\d.]/.test(v.code) ? `(${v.code})` : inside(v, ATOM);
+  return `${of}${v.maybe || v.code === 'null' ? '?.' : dotted ? '.' : ''}${dotted ? key : `[${name}]`}`;
 };
+/** Whether it is a name or the field of one: it can be used twice, and stand on both sides of =. */
+export const isName = (v) => v.code !== 'null' && /^[\p{L}_$][\p{L}\p{N}_$.]*$/u.test(v.code);
 
 const LINE = 100;
 /** An object: pairs of a name and its code, { item, by: 2 }. On several lines where it is long. */

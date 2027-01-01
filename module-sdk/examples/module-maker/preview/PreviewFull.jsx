@@ -1,5 +1,5 @@
 // The module as people get it: the whole page on a phone, and on a computer as wide as it is there or as narrow as on a phone.
-import { Box } from '@mui/material';
+import { Box, useMediaQuery } from '@mui/material';
 import ComputerOutlined from '@mui/icons-material/ComputerOutlined';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
@@ -14,6 +14,8 @@ import { languageItems, otherItems } from './options.js';
 import { Stage } from './Stage.jsx';
 import { usePreview } from './usePreview.js';
 
+const LOW = '@media (max-height: 420px)'; // with the keyboard open: what one writes in needs all of it
+
 export default function PreviewFull() {
   const { setView } = useProject();
   const preview = usePreview({});
@@ -21,7 +23,8 @@ export default function PreviewFull() {
   const roomy = useWide();
   const dark = look.palette.mode === 'dark';
   const phone = !roomy || settings.size === 'phone';
-  const beside = roomy && phone; // the messages: under it there wouldn't be much of a phone left
+  const sideways = useMediaQuery('(max-height: 480px) and (min-width: 640px)', { noSsr: true });
+  const beside = (roomy && phone) || sideways; // the messages: under it there wouldn't be much of a phone left
   return (
     <>
       <TopBar
@@ -36,7 +39,7 @@ export default function PreviewFull() {
           { id: 'again', icon: RefreshRounded, label: t('Start again'), stay: true, onPress: () => player.again() },
         ]}
       />
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1.5, p: { xs: 1.5, sm: 2.5 }, pt: { xs: 1, sm: 1.5 }, pb: { xs: 'max(12px, env(safe-area-inset-bottom))', sm: 2.5 } }}>
+      <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1.5, p: { xs: 1.5, sm: 2.5 }, pt: { xs: 1, sm: 1.5 }, [LOW]: { pt: 0.5, pb: 0.5 } }}>
         {(places.length > 1 || roomy) && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 'none' }}>
             {places.length > 1 && (
@@ -62,9 +65,9 @@ export default function PreviewFull() {
             of={preview}
             wide={!phone}
             onGo={setView}
-            sx={{ flex: 1, width: 1, mx: 'auto', maxWidth: beside ? 400 : 'none', maxHeight: beside ? 860 : 'none', borderRadius: roomy && !phone ? '20px' : '28px', border: 1, borderColor: 'divider', ...(roomy && { boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)' }) }}
+            sx={{ flex: 1, width: 1, mx: 'auto', maxWidth: beside && roomy ? 400 : 'none', maxHeight: beside ? 860 : 'none', borderRadius: roomy && !phone ? '20px' : '28px', border: 1, borderColor: 'divider', ...(roomy && { boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)' }) }}
           />
-          <Messages of={preview} onGo={setView} height={roomy ? 128 : 112} fill={beside} sx={beside ? { width: '36%', maxWidth: 440 } : undefined} />
+          <Messages of={preview} onGo={setView} height={roomy ? 128 : 112} fill={beside} sx={beside ? { width: '36%', maxWidth: 440 } : { [LOW]: { display: 'none' } }} />
         </Box>
       </Box>
     </>

@@ -29,8 +29,27 @@ export const categoryOf = (type) => CATEGORIES.find((c) => c.id === byType.get(t
 /** All args of a block, those of its further lines too. */
 export const argsOf = (block) => [...(block.args || []), ...(block.more || []).flatMap(([, args]) => args)];
 
+/** Blocks that do what an entry is about once something else is chosen in them than at first: entry -> { block: { field: value } }. */
+export const CHOSEN = {
+  'part.enable': { can_use: { HOW: 'enable' } },
+  'part.disable': { can_use: { HOW: 'disable' } },
+  'notes.get': { note_get: { WHAT: 'content' } },
+  floor: { round: { HOW: 'floor' } },
+  ceil: { round: { HOW: 'ceil' } },
+  max: { min_max: { HOW: 'max' }, total: { WHAT: 'max' } },
+  min: { min_max: { HOW: 'min' }, total: { WHAT: 'min' } },
+  average: { total: { WHAT: 'average' } },
+  last: { one_of: { WHICH: 'last' } },
+  pick: { one_of: { WHICH: 'pick' } },
+  lower: { change_case: { HOW: 'lower' } },
+  trim: { change_case: { HOW: 'trim' } },
+  words: { size_of: { HOW: 'words' } },
+  dateText: { day_text: { HOW: 'date' } },
+  dayText: { day_text: { HOW: 'near' } },
+  weekday: { day_text: { HOW: 'weekday' } },
+};
 /** The blocks that do what an entry of the guide is about: blocksFor('toast') is ['say', …]. */
-export const blocksFor = (guideId) => BLOCKS.filter((block) => block.guide === guideId).map((block) => block.type);
+export const blocksFor = (guideId) => [...new Set([...BLOCKS.filter((block) => block.guide === guideId).map((block) => block.type), ...Object.keys(CHOSEN[guideId] || {})])];
 
 /** Every English text of the blocks that goes through t(), for the translations. */
 export const blockWords = () => [

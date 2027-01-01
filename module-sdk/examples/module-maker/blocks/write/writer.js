@@ -63,7 +63,8 @@ export function makeWriter({ project, name: file, write, known }) {
     },
     /** The thing that was pressed or whose turn it is, without counting as used. */
     item: () => scopes.findLast((scope) => scope.has('item'))?.get('item'),
-    noteBeside: () => value(`${w.kit('note')}()`, NOTE, ATOM, { maybe: true, steady: true }),
+    // (whole: with its text. What a list gives has only the beginning of it.)
+    noteBeside: () => value(`${w.kit('note')}()`, NOTE, ATOM, { maybe: true, steady: true, whole: true }),
     givenHere: () => value(`${w.kit('given')}()`, known.given, ATOM, { maybe: true, steady: true }),
     /** Every name there is here: [{ name, type }] */
     names: () => [...new Map(scopes.flatMap((scope) => [...scope]))].filter(([name]) => name !== '_' && name !== 'index').map(([name, { type }]) => ({ name, type: type || ANY })),
@@ -194,7 +195,7 @@ export function makeWriter({ project, name: file, write, known }) {
     asNumber(v) {
       if (v.literal !== undefined && typeof v.literal === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(v.literal)) return value(String(+v.literal), NUMBER, v.literal.trim()[0] === '-' ? UNARY : ATOM, { literal: +v.literal });
       if (v.literal === '') return value('0', NUMBER, ATOM, { literal: 0 });
-      return isOf(v, 'text', 'day', 'thing', 'note') || (v.type?.kind === 'any' && !v.raw) ? w.call('number', [v.code], NUMBER) : v;
+      return isOf(v, 'text', 'day', 'thing', 'note') || v.maybe || (v.type?.kind === 'any' && !v.raw) ? w.call('number', [v.code], NUMBER) : v;
     },
     /** The lines of a stack of blocks. */
     body: (block, input) => w.stack(w.inner(block, input)),
@@ -267,7 +268,7 @@ export function makeWriter({ project, name: file, write, known }) {
       const type = fieldOfType(of.type, name);
       if (!name) w.problem(block, t('Choose a field.'));
       else if (!type) w.problem(block, of.type.fields ? t('“{name}” is not one of its fields.', { name }) : t('This has no fields: only the things in a list of things have.'));
-      return value(memberOf(of, name || 'title'), type || ANY, ATOM);
+      return value(memberOf(of, name || 'title'), type || ANY, ATOM, { maybe: of.maybe });
     },
     /** Words that are translated, with what stands in {…}: a value with words: { text, values: [names that code has to hand over] }. */
     words(block, field = 'TEXT') {

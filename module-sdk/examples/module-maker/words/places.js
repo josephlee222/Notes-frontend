@@ -25,7 +25,8 @@ export function lineWith(code, text) {
 
 /** What setView() needs to show where a text is used. */
 export function placeOfUse(project, { kind, name, screen }, text) {
-  if (kind === 'name' || kind === 'summary' || kind === 'place') return { tab: 'details' };
+  if (kind === 'name' || kind === 'summary') return { tab: 'details', reveal: { section: 'about', field: kind } };
+  if (kind === 'place') return { tab: 'details', reveal: { section: 'places' } };
   if (kind === 'screen') return { tab: 'layout', screen: name, part: null };
   if (kind === 'bar' || kind === 'part') return { tab: 'layout', screen: screen ?? screenOfPart(project, name), part: name };
   const isFile = name.includes('.');

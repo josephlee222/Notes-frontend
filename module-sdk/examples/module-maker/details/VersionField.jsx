@@ -14,8 +14,8 @@ export function VersionField({ value, onChange, base, error, note, label = t('Ve
     <Box sx={sx}>
       <Labelled label={label} help={help}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'stretch' }}>
-          <TextInput value={value} onChange={(text) => onChange(text.trim())} error={!!error} mono inputProps={{ 'aria-label': label, 'data-field': 'version', inputMode: 'text', maxLength: 40, spellCheck: false }} sx={{ width: { xs: '100%', sm: 104 }, '& .MuiOutlinedInput-root': { height: '100%', minHeight: 48 } }} />
-          <Box role="group" aria-label={t('Next version')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1, flex: '1 1 300px' }}>
+          <TextInput value={value} onChange={(text) => onChange(text.trim())} error={!!error} mono inputProps={{ 'aria-label': label, 'data-field': 'version', inputMode: 'text', maxLength: 40, spellCheck: false }} sx={{ width: { xs: '100%', sm: '6.5rem' }, '& .MuiOutlinedInput-root': { height: '100%', minHeight: 48 } }} />
+          <Box role="group" aria-label={t('Next version')} sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(5.5rem, 1fr))', gap: 1, flex: '1 1 300px' }}>
             {stepsFrom(base || first).map((step) => {
               const on = step.version === value;
               return (

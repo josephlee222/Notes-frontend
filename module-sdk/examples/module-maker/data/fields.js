@@ -2,7 +2,8 @@
 // translations of the words that it stands in. (Code says book.title, and nobody knows from outside what book is: that stays, see codeWith().)
 import { renameIn } from '../made/expr.js';
 import { kindOf, propsOf } from '../model/catalogue.js';
-import { fieldsOf, mapBlocks } from '../model/project.js';
+import { itemIn } from '../model/inLogic.js';
+import { fieldsOf, listsOfParts, mapBlocks } from '../model/project.js';
 import { withoutComments } from './uses.js';
 
 const WORD = '[\\p{L}\\p{N}_$]';
@@ -60,11 +61,18 @@ export function renameField(project, data, from, to) {
       return [name, { ...screen, title: change(screen.title || '', where), parts: draw(screen.parts, where) }];
     }),
   );
+  // Words and sums in blocks: {title} is the thing's that was pressed, or whose turn it is.
+  const lists = listsOfParts(project);
+  const inFields = (screen) => (fields, list) => {
+    const where = { inside: list === data, given: opened.has(screen) };
+    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, typeof value !== 'string' ? value : key === 'SUM' ? inSum(value, where) : key === 'TEXT' || key === 'ONE' ? change(value, where) : value]));
+  };
+  const logic = inBlocks(project, { data, from, to, lists, inFields });
   const words = Object.fromEntries(Object.entries(project.words).map(([l, list]) => [l, Object.fromEntries(Object.entries(list).map(([a, b]) => (texts.has(a) ? [texts.get(a)(a), texts.get(a)(b)] : [a, b])))]));
-  return { ...project, screens, words, logic: inBlocks(project, data, from, to) };
+  return { ...project, screens, words, logic };
 }
 /** Blocks have the name in a field FIELD. Those that don't say which list they mean are changed, too, when no other one has a field of this name. */
-function inBlocks(project, data, from, to) {
+function inBlocks(project, { data, from, to, lists, inFields }) {
   const other = Object.entries(project.data).some(([name, field]) => name !== data && field.kind === 'records' && from in (field.fields || {}));
   return Object.fromEntries(
     Object.entries(project.logic).map(([name, logic]) => [
@@ -72,11 +80,12 @@ function inBlocks(project, data, from, to) {
       logic.blocks
         ? {
             ...logic,
-            blocks: mapBlocks(logic.blocks, (block) => {
-              const { FIELD, DATA } = block.fields || {};
+            blocks: mapBlocks(logic.blocks, (block, list) => {
+              if (!block.fields) return block;
+              const { FIELD, DATA } = block.fields;
               if (block.type === 'add_thing' && DATA === data) return newThing(block, from, to);
-              return FIELD === from && (DATA ? DATA === data : !other) ? { ...block, fields: { ...block.fields, FIELD: to } } : block;
-            }),
+              return { ...block, fields: { ...inFields(name)(block.fields, list), ...(FIELD === from && (DATA ? DATA === data : !other) && { FIELD: to }) } };
+            }, itemIn(lists)),
           }
         : logic,
     ]),
@@ -93,7 +102,7 @@ const newThing = ({ inputs = {}, extraState, ...block }, from, to) => ({
 /** The screens and files whose code seems to use a field of this name. */
 export function codeWith(project, field) {
   const own = escape(field);
-  const pattern = new RegExp(`\\.\\s*${own}(?!${WORD})|(?<!${WORD})${own}\\s*:|(['"])${own}\\1`, 'u');
+  const pattern = new RegExp(`\\.\\s*${own}(?!${WORD})|(?<!${WORD})${own}\\s*:|(['"])${own}\\1|\\{[^{}]*(?<!${WORD})${own}(?!${WORD})[^{}]*\\}`, 'u');
   const code = [...Object.entries(project.logic).filter(([, l]) => l.use === 'code').map(([name, l]) => [name, l.text]), ...Object.entries(project.files).filter(([name]) => name.endsWith('.js'))];
   return code.filter(([, text]) => pattern.test(withoutComments(text))).map(([name]) => name);
 }

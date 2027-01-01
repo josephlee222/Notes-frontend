@@ -85,10 +85,20 @@ describe('what can go on', () => {
     expect(option("import { toast } from './kit.js';\nto|", 'toast').import).toBe(undefined);
     expect(option('cl|', 'clear')).toMatchObject({ import: ['clear', './shared.js'] });
     expect(option('gl|', 'glasses')).toMatchObject({ text: 'data.glasses', import: ['data', './kit.js'] });
+    // (The same when the name before the dot was written out by hand.)
+    expect(option('notes.cr|', 'create').import).toEqual(['notes', './kit.js']);
+    expect(option('data.|', 'glasses').import).toEqual(['data', './kit.js']);
+    expect(option("import { notes } from './kit.js';\nnotes.cr|", 'create').import).toBe(undefined);
+    expect(at('const data = { a: 1 };\ndata.|')).toBe(null);
     expect(labels('const other = 1;\nfunction late() {}\n(one, { two }) => {\n  o|')).toEqual(expect.arrayContaining(['other', 'one', 'two', 'late', 'const']));
     expect(at('const gl|')).toBe(null);
     expect(at('const a = 1;\n|')).toBe(null);
     expect(labels('|', { explicit: true })).toContain('when');
+  });
+  it('is there at once, also with a picture pasted into the code', () => {
+    const began = performance.now();
+    expect(labels(`const cat = 'data:image/png;base64,${'iVBORw0KGgo'.repeat(20000)}';\nconst week = 7;\nwe|`)).toContain('week');
+    expect(performance.now() - began).toBeLessThan(1500);
   });
 });
 

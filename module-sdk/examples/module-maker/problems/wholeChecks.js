@@ -86,7 +86,7 @@ export function wordProblems(project) {
   const texts = textsOf(project);
   return project.languages.flatMap((language) => {
     const { missing, wrong } = progressOf(project, language, texts);
-    const say = (id, level, text) => ({ id: `${id} ${language}`, level, text, where: t('Words'), icon: 'words', at: { tab: 'words' } });
+    const say = (id, level, text) => ({ id: `${id} ${language}`, level, text, where: t('Words'), icon: 'words', at: { tab: 'words' }, cell: `.${id === 'holes' ? 'wrong' : 'missing'} [data-language="${language}"]` });
     return [
       wrong.length && say('holes', 'warning', tn(wrong.length, 'In {language} {n} text has other data in {…} than the original', 'In {language} {n} texts have other data in {…} than the original', { language: languageName(language) })),
       missing.length && say('missing', 'hint', tn(missing.length, '{n} text is missing in {language}', '{n} texts are missing in {language}', { language: languageName(language) })),

@@ -15,6 +15,7 @@ import { scopeOf } from '../code/scope.js';
 import { isGlobal } from '../code/names.js';
 import { manifestProblems } from '../../../rules.mjs';
 import { CATALOGUE, PLACES } from '../model/catalogue.js';
+import { isName } from '../model/names.js';
 import { NEEDS, ORDER } from '../model/uses.js';
 import { chapterOf, CHAPTERS, ENTRIES, entryOf } from './data/index.js';
 import { usesOf, wholeOf } from './example.js';
@@ -146,6 +147,10 @@ describe('the examples', () => {
       for (const { name } of scope.uses) if (['name', 'event', 'status', 'length', 'top', 'parent', 'self'].includes(name) && !(name in kit)) wrong.push(`${id}: ${name} is the browser's`);
     }
     expect(wrong).toEqual([]);
+  });
+  it('call parts, screens and data what the maker lets them be called', () => {
+    const NAMED = [/when\.(?:pressed|edited|changes|opens)\('([^']+)'/g, /\b(?:part|go|reset)\('([^']+)'/g, /\bdata\.([\w$]+)/g];
+    expect(CODE.flatMap(({ id, code }) => NAMED.flatMap((named) => [...code.matchAll(named)].filter(([, name]) => !isName(name)).map(([, name]) => `${id}: ${name}`)))).toEqual([]);
   });
   it('use methods that there are', () => {
     const wrong = [];

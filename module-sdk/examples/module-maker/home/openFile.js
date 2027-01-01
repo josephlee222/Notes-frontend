@@ -25,7 +25,7 @@ function pictureOf(name, bytes) {
 /** Something that could be a project: it says which format it has, and it has screens. */
 const isProject = (raw) => typeof raw?.format === 'number' && !!raw.screens && typeof raw.screens === 'object';
 
-/** The project in a file (Uint8Array), a zip or its maker.json alone: { project, missing: [names of pictures that aren't in it] }. Throws with `why`. */
+/** The project in a file (Uint8Array), a zip or its maker.json alone: { project, missing: [names of pictures that aren't in it], packed: whether it was packed as the version it has }. Throws with `why`. */
 export async function openFile(bytes) {
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
   let files = new Map();
@@ -66,5 +66,11 @@ export async function openFile(bytes) {
         }),
       )
     : raw.pictures;
-  return { project: tidy({ ...raw, pictures }), missing };
+  try {
+    const project = tidy({ ...raw, pictures });
+    structuredClone(project.logic); // (Thousands of blocks in each other can't be drawn nor kept: nobody put those there by hand.)
+    return { project, missing, packed: files.has('module.json') };
+  } catch {
+    throw wrong('unreadable');
+  }
 }

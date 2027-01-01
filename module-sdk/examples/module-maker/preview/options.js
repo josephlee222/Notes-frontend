@@ -2,6 +2,7 @@
 import { t } from 'notes-kit/react';
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined';
 import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined';
+import WbSunnyOutlined from '@mui/icons-material/WbSunnyOutlined';
 import { LONG, languageName } from '../words/languages.js';
 import { languagesOf } from './run.js';
 
@@ -14,6 +15,10 @@ export function otherItems({ settings, set, store, player }) {
     set({ notes: kind });
     player.again();
   };
+  const nextDay = () => {
+    store.endDay();
+    player.again();
+  };
   return [
     { heading: t('Notes to try it with') },
     { label: t('Made-up notes'), checked: settings.notes === 'many', onPick: () => notes('many') },
@@ -22,6 +27,7 @@ export function otherItems({ settings, set, store, player }) {
     { heading: t('What it keeps') },
     { label: t('Start with nothing kept'), icon: RestartAltOutlined, onPick: () => player.again({ fresh: true }) },
     { label: t('Do that at each start'), checked: settings.clean, onPick: () => set({ clean: !settings.clean }) },
+    ...(store.hasDay() ? [{ label: t('Go on to the next day'), icon: WbSunnyOutlined, onPick: nextDay }] : []),
     { divider: true },
     { heading: t('Messages') },
     { label: t('What it asks of the app, too'), checked: settings.calls, onPick: () => set({ calls: !settings.calls }) },

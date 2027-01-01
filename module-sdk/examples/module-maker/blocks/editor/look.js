@@ -105,6 +105,7 @@ export const STYLES = `
 .maker .blocklyToolbox .blocklyToolboxCategory.blocklyToolboxSelected { background: var(--b-on); }
 .maker .blocklyTreeRowContentContainer { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .maker .blocklyToolbox .blocklyToolboxCategoryIcon { display: block !important; visibility: visible; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--dot); }
+@media (forced-colors: active) { .maker .blocklyToolbox .blocklyToolboxCategoryIcon { forced-color-adjust: none; } }
 .maker .blocklyToolbox .blocklyToolboxCategoryLabel { padding: 0; font: 600 0.875rem var(--b-font); color: var(--b-ink); overflow: hidden; text-overflow: ellipsis; cursor: inherit; }
 .blocklyKeyboardNavigation .maker .blocklyActiveFocus.blocklyToolboxCategoryContainer > .blocklyToolboxCategory { outline: 2px solid var(--b-focus); outline-offset: -2px; }
 .maker .blocklyToolbox[layout='h'] { left: 56px !important; width: calc(100% - 56px) !important; padding: 9px 12px 9px 4px; overflow-x: auto; overflow-y: hidden; background: var(--b-side); border-top: 1px solid var(--b-line); }
@@ -127,6 +128,8 @@ export const STYLES = `
 .maker.moves .blocklyScrollbarHandle, .maker .blocklyFlyoutScrollbar .blocklyScrollbarHandle { opacity: .2; }
 .maker .blocklyScrollbarBackground:hover + .blocklyScrollbarHandle, .maker .blocklyScrollbarHandle:hover { opacity: .38; }
 .maker .blocklyScrollbarBackground { fill: none; stroke: none; }
+/* (A finger moves what is under it. The bars are not to be seen, and one at the edge would go the other way.) */
+@media (pointer: coarse) { .maker .blocklyScrollbarHandle, .maker .blocklyScrollbarBackground { pointer-events: none; } }
 
 .maker .blocklyIconGroup, .maker .blocklyIconGroup:not(:hover) { opacity: 1; ${PRESS} }
 .maker .blocklyIconShape { fill: #ffcf4d; stroke: none; }

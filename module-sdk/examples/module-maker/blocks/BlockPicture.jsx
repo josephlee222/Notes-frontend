@@ -6,7 +6,8 @@ import { lookVars, STYLES } from './editor/look.js';
 import { pictureOf, shownFrom } from './editor/pictures.js';
 import { loadWords } from './editor/words.js';
 
-export default function BlockPicture({ type }) {
+/** fields: what is chosen in it, where that isn't what it has at first. */
+export default function BlockPicture({ type, fields }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const font = theme.typography.fontFamily;
@@ -14,7 +15,7 @@ export default function BlockPicture({ type }) {
   const [picture, setPicture] = useState();
   useEffect(() => {
     let here = true;
-    const draw = () => here && setPicture(pictureOf(type, { dark, font, language: spoken }));
+    const draw = () => here && setPicture(pictureOf(type, { dark, font, language: spoken }, fields));
     // (How long a word is depends on its letters, so those have to be there.)
     Promise.all([loadWords(), document.fonts?.ready]).then(draw).catch((e) => {
       console.warn(`The block ${type} can't be drawn: ${e.message}`);
@@ -23,7 +24,7 @@ export default function BlockPicture({ type }) {
     return () => {
       here = false;
     };
-  }, [type, dark, font, spoken]);
+  }, [type, fields, dark, font, spoken]);
   if (picture === null) return null;
   return (
     <>

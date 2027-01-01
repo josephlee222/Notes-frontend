@@ -1,6 +1,6 @@
 // The control for one property of a part, by its kind (see the top of model/catalogue.js).
 import { useRef } from 'react';
-import { Box } from '@mui/material';
+import { Box, Link } from '@mui/material';
 import AddRounded from '@mui/icons-material/AddRounded';
 import AlignHorizontalCenterRounded from '@mui/icons-material/AlignHorizontalCenterRounded';
 import AlignHorizontalLeftRounded from '@mui/icons-material/AlignHorizontalLeftRounded';
@@ -14,9 +14,10 @@ import { KINDS } from '../model/catalogue.js';
 import { addScreen, fieldsOf, keepWords, placeOfScreen, setProps } from '../model/project.js';
 import { textsOf } from '../model/words.js';
 import { useProject } from '../state/useProject.jsx';
-import { Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
+import { fingerRoom, Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
 import { screenTitle } from '../ui/ScreenPicker.jsx';
 import { SumInput } from '../ui/SumInput.jsx';
+import { giveList } from './actions.js';
 import { IconInput, NumberInput, OptionsInput, PictureInput, spaced } from './fields.jsx';
 import { iconOfData } from './icons.js';
 import { namesAt } from './sums.js';
@@ -84,7 +85,8 @@ export function Control({ prop, part }) {
         />
       </Box>
     );
-  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={part.type === 'list' ? 'records' : 'list'} items={part.type === 'list' && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => set(text, 'sum')} placeholder={kind === 'list' ? t('A list') : undefined} />;
+  const isList = part.type === 'list' && key === 'items';
+  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={part.type === 'list' ? 'records' : 'list'} items={part.type === 'list' && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => (isList ? change((p) => giveList(p, name, text), { merge: `sum ${key} ${name}` }) : set(text, 'sum'))} placeholder={kind === 'list' ? t('A list') : undefined} />;
   if (kind === 'label') return <SumInput {...{ label, help, project, value }} mode="text" around={name} onChange={(text) => set(text, 'label')} placeholder={t('All notes')} />;
   if (kind === 'choice') {
     const now = value ?? prop.start;
@@ -147,7 +149,7 @@ function DataInput({ label, help, value, of, around, onChange }) {
 
 /** One of the screens in the same place. onChange(name, project): project is another one when the screen is new. */
 export function ScreenInput({ label, help, value, onChange }) {
-  const { project, view } = useProject();
+  const { project, view, setView } = useProject();
   const place = placeOfScreen(project, view.screen);
   const pick = async (to) => {
     if (to !== NEW) return onChange(to);
@@ -160,6 +162,7 @@ export function ScreenInput({ label, help, value, onChange }) {
   return (
     <PickInput
       {...{ label, help }}
+      end={project.screens[value] && <Link component="button" type="button" variant="caption" underline="hover" onClick={() => setView({ screen: value, part: null })} sx={{ fontWeight: 600, py: 0.5, ...fingerRoom }}>{t('Go there')}</Link>}
       value={value ?? NONE}
       onChange={pick}
       options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded }, ...others.map((name) => ({ value: name, label: screenTitle(project, name) }))], value).concat({ value: NEW, label: t('New screen…'), icon: AddRounded })}

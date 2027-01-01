@@ -20,7 +20,7 @@ export default [
       'Show days and numbers with `dateText()`, `dayText()` and `num()`, or in `{…}`, and never put them together by hand.',
       'Leave room: German is longer than English, and Japanese is shorter. The long words in the preview show what gets cut off.',
     ] },
-    { code: "toast(tn(data.books.length, '{n} book', '{n} books'));" },
+    { code: "when.pressed('count', () => toast(tn(data.books.length, '{n} book', '{n} books')));" },
     'A text that only code puts together isn\'t found for the page Words. Put it in `t(\'…\')` once, as it is.',
   ], { find: 'translate translation japanese chinese i18n localization words', see: ['t', 'tn', 'language', 'field._localized'] }),
   tip('tip-dark', 'Light and dark', 'Parts are right in both. For what you draw, take the colours of the app.', [
@@ -31,7 +31,7 @@ export default [
       'A picture with a white ground looks harsh at night. Give it none.',
       'The preview has a switch for dark. Look at each screen once.',
     ] },
-  ], { find: 'dark mode night theme colours css contrast', see: ['theme', 'onTheme'] }),
+  ], { find: 'dark mode night theme colours background css contrast', see: ['theme', 'onTheme'] }),
   tip('tip-speed', 'Keep it quick', 'A module should be there at once, also on an old phone with a bad connection.', [
     { list: [
       'Show something first and ask the server later. What you have kept in data is there at once.',
@@ -60,8 +60,10 @@ export default [
       'Don\'t send texts of notes to a website, unless that is what the module is for, and it says so.',
       'Locked notes stay closed for modules. `note.locked` is `true`, and they have no text.',
       'Texts of people go on the page with `el()` or a part, and never with `innerHTML`.',
+      'A module isn\'t told who uses it: no name, and no address. When you need a name, `ask()` for one.',
+      'Everyone who gets the module can read its code. Never write a password or the key of a website in it.',
     ] },
-  ], { find: 'security trust secret private safe data protection xss', see: ['permission-how', 'a-note', 'data-places'] }),
+  ], { find: 'security trust secret private safe data protection xss who user name account email login password api key', see: ['permission-how', 'a-note', 'data-places'] }),
   tip('tip-pictures', 'Pictures', 'There are pictures that belong to the module, and pictures that people add.', [
     { heading: 'Of the module' },
     'Add them in the layout or under Details. They go into the package, and are called `pictures/cat.webp` in the part Picture. They are made small by themselves, as the whole package may have 10 MB.',

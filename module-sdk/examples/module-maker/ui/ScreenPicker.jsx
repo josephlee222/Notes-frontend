@@ -8,18 +8,13 @@ import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import FunctionsOutlined from '@mui/icons-material/FunctionsOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { ask, confirm, openMenu, snack, t } from 'notes-kit/react';
+import { freeTitle } from '../home/names.js';
 import { PLACES } from '../model/catalogue.js';
 import { addScreen, copyScreen, removeScreen, setScreen } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
+import { screenTitle } from './screenTitle.js';
 
-/** What a screen is called for people: its title, else what it is. */
-export function screenTitle(project, name) {
-  if (name === 'shared') return t('Shared functions');
-  const screen = project.screens[name];
-  if (screen?.title) return screen.title;
-  const place = PLACES.find(({ id }) => project.places[id]?.screens[0] === name);
-  return place ? (place.id === 'page' ? t('Main screen') : t(place.name)) : name;
-}
+export { screenTitle };
 
 /** The items of the menu. shared: also the functions for all screens (for what the module does). */
 function items({ project, change, view, setView }, { shared, pick }) {
@@ -59,7 +54,8 @@ function items({ project, change, view, setView }, { shared, pick }) {
       icon: ContentCopyOutlined,
       onPick: () => {
         const made = copyScreen(project, screen);
-        change(made.project);
+        // (Two that are called the same can't be told apart here.)
+        change(setScreen(made.project, made.name, { title: freeTitle(screenTitle(project, screen), Object.keys(project.screens).map((s) => screenTitle(project, s))) }));
         pick(made.name);
       },
     },

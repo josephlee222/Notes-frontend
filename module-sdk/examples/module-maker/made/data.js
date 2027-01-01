@@ -9,14 +9,15 @@
 import { changesTo, daysBetween, kept, mergeFields, onNewDay, retrying, today } from 'notes-kit';
 import { block, context, storage as appStorage } from 'notes-sdk';
 import { isPlain, readBlock, writeBlock } from './blockText.js';
+import { DAY, KEY } from './keys.js';
+import { into, mergeLists } from './lists.js';
 
-const KEY = '$data'; // what all of it is kept under, so that the module's own code can keep things of its own, too
-const DAY = '$day'; // (the day that the daily ones are of)
 const WRITE_AFTER = 300;
 // (Waiting doesn't help with these: then it goes on with what it starts with, and nothing is kept.)
 const FINAL = new Set(['consent_needed', 'unknown_method']);
 
 let fields = {};
+let begun = false; // they are known
 let values = {};
 let store = null; // what is kept for the person
 let putting = false; // it gets something of ours at this moment
@@ -60,7 +61,7 @@ function watched(value, name) {
         const home = homes.get(target);
         let what = bare(next);
         // (Things in a list can be told apart, so that what two devices do to them goes together, and the right one moves on the screen.)
-        if (Array.isArray(target) && target === values[home] && fields[home]?.kind === 'records' && isPlain(what) && what.id == null) what = { id: newId(), ...what };
+        if (Array.isArray(target) && target === values[home] && fields[home]?.kind === 'records' && isPlain(what) && what.id == null) what = filled({ id: newId(), ...what }, home);
         if (Object.is(target[key], what) && key !== 'length') return true;
         target[key] = what;
         touch(home);
@@ -92,9 +93,12 @@ function settle(name) {
   const value = own(values[name], (other) => other === values[name]);
   values[name] = value;
   if (Array.isArray(value)) value.forEach((item, i) => (value[i] = own(item, (other) => Array.isArray(other) && other.includes(item))));
+  if (fields[name].kind === 'records' && Array.isArray(value)) value.forEach((item) => isPlain(item) && filled(item, name));
 }
 
 function unknown(name) {
+  // (A screen's file is read before the module starts.)
+  if (!begun) return new TypeError(`The data isn't there yet at the top of a file. Use "${String(name)}" in something that runs later, such as when.opens()`);
   return new TypeError(`There is no data called "${String(name)}". Its names are ${Object.keys(fields).join(', ') || 'still missing: add one first'}`);
 }
 /** All of the module's data by name. Read and change it like any object: the screen and what is kept follow. */
@@ -118,39 +122,38 @@ export const data = new Proxy(
     },
   },
 );
-const withIds = (value, name, next = newId) => (fields[name].kind === 'records' && Array.isArray(value) ? value.map((v) => (isPlain(v) && v.id == null ? { id: next(), ...v } : v)) : value);
+const withIds = (value, name, next = newId) => (fields[name].kind === 'records' && Array.isArray(value) ? value.map((v) => (isPlain(v) && v.id == null ? filled({ id: next(), ...v }, name) : v)) : value);
+/** A thing with every field that the things of this list have. One may come from before there was this field, or code left it out: item.count += 1 has to work with it. */
+function filled(thing, name) {
+  for (const [key, one] of Object.entries(fields[name]?.fields || {})) if (thing[key] === undefined) thing[key] = copy(one?.start) ?? EMPTY[one?.kind]?.() ?? null;
+  return thing;
+}
 /** Things that were written down without an id, as in the text of a block: numbered, so that they are the same ones each time they are read, and on every device. */
 function numbered(value, name) {
   const taken = new Set(Array.isArray(value) ? value.map((v) => String(v?.id)) : []);
   let n = 0;
-  return withIds(value, name, () => {
+  const all = withIds(value, name, () => {
     do n++;
     while (taken.has(`s${n}`));
     return `s${n}`;
   });
+  return fields[name].kind === 'records' && Array.isArray(all) ? all.map((v) => (isPlain(v) ? filled(v, name) : v)) : all;
 }
 const startOf = (name) => numbered(copy(fields[name].start) ?? EMPTY[fields[name].kind]?.() ?? null, name);
 const EMPTY = { number: () => 0, text: () => '', yesno: () => false, date: () => '', list: () => [], records: () => [] };
 /** Whether a value can be of this kind: where the module's version before had a number, there may be a list now. */
 const fits = (value, kind) => (kind === 'list' ? Array.isArray(value) : kind === 'records' ? Array.isArray(value) && value.every(isPlain) : !value || typeof value !== 'object');
-/** Something newer takes the place of what is there, in the same lists and things: code may hold on to one of them, and what it changes then has to count. */
-function into(old, next) {
-  if (isPlain(old) && isPlain(next)) {
-    for (const key of Object.keys(old)) if (!Object.hasOwn(next, key)) delete old[key];
-    for (const [key, value] of Object.entries(next)) old[key] = into(old[key], value);
-    return old;
-  }
-  if (!Array.isArray(old) || !Array.isArray(next)) return next;
-  const known = new Map(old.filter((item) => isPlain(item) && item.id != null).map((item) => [item.id, item]));
-  const items = next.map((item) => {
-    const was = isPlain(item) && known.get(item.id);
-    if (!was) return item;
-    known.delete(item.id);
-    return into(was, item);
+/** What was a number and is a text now, or the other way: "5" + 1 would be "51". */
+const asKind = (value, kind) => (kind === 'number' && typeof value === 'string' ? (value.trim() && Number.isFinite(+value) ? +value : 0) : kind === 'text' && typeof value === 'number' ? String(value) : value);
+/** What was kept for a field, as its kind is now: its things have every field. Nothing when it doesn't fit at all. */
+function fromBefore(value, name) {
+  const { kind, fields: own } = fields[name];
+  if (value === undefined || !fits(value, kind)) return undefined;
+  if (kind !== 'records') return asKind(copy(value), kind);
+  return copy(value).map((thing) => {
+    for (const [key, one] of Object.entries(own || {})) if (Object.hasOwn(thing, key)) thing[key] = asKind(thing[key], one?.kind);
+    return filled(thing, name);
   });
-  old.length = 0;
-  for (const item of items) old.push(item);
-  return old;
 }
 /** This field is something else now, from where it is kept. */
 function take(name, now) {
@@ -191,7 +194,9 @@ export const onDay = (fn) => dayListeners.add(fn);
 
 const personal = () => Object.keys(fields).filter((name) => keepOf(name) === 'person');
 /** Two devices changed the same value: of things in a list, each one goes the way of whoever changed it. */
-export function mergeData(mine, theirs, before) {
+export function mergeData(...all) {
+  // (A field that things got since then is no change that somebody made.)
+  const [mine, theirs, before] = all.map((values) => values && Object.fromEntries(Object.entries(values).map(([name, value]) => [name, (Object.hasOwn(fields, name) ? fromBefore(value, name) : undefined) ?? value])));
   const out = mergeFields(mine, theirs, before);
   for (const [name, list] of Object.entries(out)) {
     if (!Array.isArray(list) || !Array.isArray(mine?.[name]) || !Array.isArray(theirs?.[name])) continue;
@@ -206,28 +211,6 @@ export function mergeData(mine, theirs, before) {
     for (const name of daily()) if (Object.hasOwn(newer, name)) out[name] = newer[name];
   }
   return out;
-}
-/** A list as [key, thing] pairs. The same number twice is two things. */
-function keyed(list) {
-  const times = new Map();
-  return list.map((item) => {
-    const key = isPlain(item) && item.id != null ? `#${item.id}` : JSON.stringify(item);
-    times.set(key, (times.get(key) || 0) + 1);
-    return [`${times.get(key)} ${key}`, item];
-  });
-}
-function mergeLists(mine, theirs, before) {
-  const says = (list) => JSON.stringify(list);
-  if (says(mine) === says(before)) return theirs;
-  if (says(theirs) === says(before) || says(mine) === says(theirs)) return mine;
-  const [was, other] = [new Map(keyed(before)), new Map(keyed(theirs))];
-  const result = new Map();
-  for (const [key, item] of keyed(mine)) {
-    if (was.has(key) && !other.has(key)) continue; // (it was taken away there)
-    result.set(key, isPlain(item) && other.has(key) ? mergeFields(item, other.get(key), was.get(key)) : item);
-  }
-  for (const [key, item] of other) if (!result.has(key) && !was.has(key)) result.set(key, item);
-  return [...result.values()];
 }
 /** Why a value can't be kept, if so: a thing that has itself in it, say. The rest goes on. */
 function whyNot(value) {
@@ -260,8 +243,8 @@ function keep() {
 function takeFromStore() {
   if (unsaved.size) keep();
   for (const name of personal()) {
-    const now = Object.hasOwn(store.value, name) ? store.value[name] : undefined;
-    take(name, now !== undefined && fits(now, fields[name].kind) ? copy(now) : startOf(name));
+    const now = Object.hasOwn(store.value, name) ? fromBefore(store.value[name], name) : undefined;
+    take(name, now === undefined ? startOf(name) : now);
   }
 }
 const daily = () => Object.keys(fields).filter((name) => fields[name].daily);
@@ -323,6 +306,7 @@ export const fieldOf = (name) => (Object.hasOwn(fields, name) ? fields[name] : u
 /** Begin with these fields, each as it is at first: what the canvas of the maker shows, too. */
 export function begin(all) {
   fields = all || {};
+  begun = true;
   values = {};
   for (const name of Object.keys(fields)) values[name] = startOf(name);
 }

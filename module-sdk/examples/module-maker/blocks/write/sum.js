@@ -3,8 +3,8 @@
 import { t } from '../../../../kit/texts.js';
 import { compile, tokens } from '../../made/expr.js';
 import { ANY, DAY, fieldOfType, NUMBER, TEXT, typeOfData, YESNO } from '../types.js';
-import { compared, not, SIGN, testOf } from './test.js';
-import { CHOICE, inside, isOf, joined, memberOf, OR, textValue, UNARY, value, ATOM } from './tools.js';
+import { compared, divided, not, SIGN, testOf } from './test.js';
+import { CHOICE, inside, isOf, joined, memberOf, OR, orEmpty, textValue, UNARY, value, ATOM } from './tools.js';
 
 const LEVELS = [['or', '||'], ['and', '&&'], [...Object.keys(SIGN), 'contains'], ['+', '-'], ['*', '/', '%']];
 const WORDS = { true: value('true', YESNO), false: value('false', YESNO), nothing: value('null', { kind: 'nothing' }), null: value('null', { kind: 'nothing' }) };
@@ -57,14 +57,17 @@ export function writeSum(w, block, source) {
       else if (n === 1) left = joined(testOf(left), '&&', right, right.type);
       else if (sign === 'contains') left = w.call('contains', [left.code, right.code], YESNO);
       else if (n === 2) left = compared(w, left, sign, right);
-      else if (sign === '+' && (isOf(left, 'text', 'day') || isOf(right, 'text', 'day'))) left = joined(left, '+', right, TEXT);
-      else left = joined(left, sign, right, NUMBER);
+      else if (sign === '+' && (isOf(left, 'text', 'day') || isOf(right, 'text', 'day'))) left = joined(orEmpty(left), '+', orEmpty(right), TEXT);
+      else {
+        const [a, b] = sign === '+' ? [left, right].map((v) => (v.maybe ? w.asNumber(v) : v)) : [w.asNumber(left), w.asNumber(right)];
+        left = sign === '/' || sign === '%' ? divided(w, a, sign, b) : joined(a, sign, b, NUMBER);
+      }
     }
     return left;
   }
   function unary() {
     if (take('-')) {
-      const what = unary();
+      const what = w.asNumber(unary());
       return value(`-${inside(what, what.code.startsWith('-') ? ATOM : UNARY)}`, NUMBER, UNARY);
     }
     let is = single();
@@ -73,7 +76,7 @@ export function writeSum(w, block, source) {
         const key = all[at++].text;
         const type = key === 'length' && isOf(is, 'text', 'list', 'any') ? NUMBER : fieldOfType(is.type, key);
         if (!type) w.problem(block, t('“{name}” is not one of its fields.', { name: key }));
-        is = value(memberOf(is, key), type || ANY);
+        is = value(memberOf(is, key), type || ANY, ATOM, { maybe: is.maybe });
       } else if (take('[')) {
         const key = choice();
         take(']');

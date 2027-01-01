@@ -21,6 +21,17 @@
   body[data-slot='note_action'] main {
     padding-top: 4px;
   }
+  /* (A question of a menu action without a screen: it is in a dialog of the app already.) */
+  body[data-once] .dialog {
+    width: 100%;
+    max-height: none;
+    margin: 0 auto;
+    background: none;
+    box-shadow: none;
+  }
+  body[data-once] .dialog::backdrop {
+    background: none;
+  }
   .line {
     display: flex;
     align-items: center;
@@ -446,6 +457,13 @@
     gap: 6px;
     min-width: 3.5rem;
   }
+  /* (Beside others it takes the room that its place in the row has, as a text field does: so their edges are in line.) */
+  .row > .field .stepper {
+    width: auto;
+  }
+  .row > .field .stepper .value {
+    flex: 1;
+  }
   .field > .name:empty {
     display: none;
   }
@@ -661,6 +679,35 @@
     color: var(--notes-text-muted);
     text-align: center;
   }
+  /* What one can choose from in a window: a press is the answer. */
+  .picks {
+    display: grid;
+    gap: 2px;
+    margin: 0 -12px;
+  }
+  .picks button {
+    min-height: 2.75rem;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: background-color var(--notes-short) linear;
+  }
+  .picks button:active {
+    background: var(--notes-hover);
+  }
+  @media (hover: hover) {
+    .picks button:hover {
+      background: var(--notes-hover);
+    }
+  }
+  .picks button:focus-visible {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
   .found {
     display: flex;
     align-items: flex-start;
@@ -694,6 +741,44 @@
   @media (hover: hover) {
     .found:hover {
       background: var(--notes-hover);
+    }
+  }
+
+  /* ---- The contrast themes of Windows ---- */
+  /* (They take away colours and shadows: what is done, chosen or on shows in the colour that the person has for that, and edges are lines.) */
+  @media (forced-colors: active) {
+    .card,
+    .list.cards > .item,
+    .progress .track,
+    .segments,
+    input:not(:focus-visible) ~ .mark {
+      outline: 1px solid;
+      outline-offset: -1px;
+    }
+    .progress i,
+    .chart i,
+    .mark.switch i,
+    :checked ~ .mark {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .chart .bar:not(.marked) i,
+    .mark.switch i {
+      background: CanvasText;
+    }
+    :root :checked ~ .mark.switch i {
+      background: HighlightText;
+    }
+    .progress circle {
+      stroke: GrayText;
+    }
+    .progress circle.done {
+      stroke: Highlight;
+    }
+    .segments label:has(:checked):not(:has(:focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
   }
 }

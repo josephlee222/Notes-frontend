@@ -115,8 +115,11 @@ export function completionsAt({ code: written, pos, where = '', explicit = false
   if (/\d\.$/.test(before) && !/[\p{L}_$][\p{L}\p{N}_$]*\.$/u.test(before)) return null;
   if (before.endsWith('.') && !before.endsWith('..')) {
     const end = pos - head.length + before.length - (before.endsWith('?.') ? 2 : 1);
-    const types = makeTypes({ project, index });
-    return give(typed, membersOf(types(code, end), { project, index, dataOptions }));
+    const type = makeTypes({ project, index })(code, end);
+    // (`notes.create` taken over brings in `notes` too, when somebody wrote that out by hand.)
+    const root = /(?:^|[^.\p{L}\p{N}_$])([\p{L}_$][\p{L}\p{N}_$]*)\s*\??\.$/u.exec(before)?.[1];
+    const isMissing = (type?.is === 'kit' || type?.is === 'data') && root && (root === 'data' || index?.tops?.has(root)) && !importedNames(code).has(root) && !localNames(code, end).includes(root);
+    return give(typed, membersOf(type, { project, index, dataOptions }).map((one) => (isMissing ? { ...one, import: [root, './kit.js'] } : one)));
   }
   if (/[\p{N}]$/u.test(before) && !typed) return null;
 
@@ -187,7 +190,8 @@ function localNames(code, pos) {
   for (const [, one] of before.matchAll(/\b(?:const|let|var)\s+(\{[^}]*\}|\[[^\]]*\]|[\p{L}_$][\p{L}\p{N}_$]*)/gu)) add(one);
   // (What a function takes, only in the piece of code that this place is in.)
   const piece = before.slice(Math.max(before.lastIndexOf('\n}'), 0));
-  for (const [, list, one] of piece.matchAll(/\(([^()]*)\)\s*(?:=>|\{)|([\p{L}_$][\p{L}\p{N}_$]*)\s*=>/gu)) add(list ?? one);
+  // (Only from where a word begins: a picture that was pasted in is a word of a hundred thousand letters.)
+  for (const [, list, one] of piece.matchAll(/\(([^()]*)\)\s*(?:=>|\{)|(?<![\p{L}\p{N}_$])([\p{L}_$][\p{L}\p{N}_$]*)\s*=>/gu)) add(list ?? one);
   for (const word of ['if', 'for', 'while', 'switch', 'catch']) names.delete(word);
   return [...names];
 }

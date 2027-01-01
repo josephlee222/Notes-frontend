@@ -22,10 +22,11 @@ export function namesAt(project, { around, items, screen: where } = {}) {
     add('index', 'number', 'item');
     for (const [name, { kind }] of Object.entries(fields || {})) out.push({ name: `item.${name}`, kind, from: 'path' });
   }
-  for (const [name, { kind }] of Object.entries(project.data)) add(name, kind, 'data');
+  // (A screen that was opened for a thing is about that thing: its fields come before the other data.)
   const screen = where ?? (around && screenOfPart(project, around));
+  if (screen) for (const [name, { kind }] of Object.entries(givenTo(project, screen)?.fields || {})) add(`given.${name}`, kind, 'given');
+  for (const [name, { kind }] of Object.entries(project.data)) add(name, kind, 'data');
   if (screen) {
-    for (const [name, { kind }] of Object.entries(givenTo(project, screen)?.fields || {})) add(`given.${name}`, kind, 'given');
     if (['panel', 'action'].includes(placeOfScreen(project, screen))) for (const [name, kind] of Object.entries(NOTE_FIELDS)) add(`note.${name}`, kind, 'note');
   }
   return out;

@@ -5,14 +5,15 @@ import { allParts, fieldsOf } from '../model/project.js';
 const BLANK = { number: 0, text: '', yesno: false, date: '', list: [], records: [] };
 export const blankOf = (kind) => BLANK[kind] ?? '';
 const upper = (name) => name[0].toUpperCase() + name.slice(1).replace(/(\p{Ll})(\p{Lu})/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
-const valueOf = (name, kind, n) => ({ number: 5 * n, text: `${upper(name)} ${n}`, yesno: n === 2, date: today(), list: [], records: [] })[kind] ?? '';
+// (A second number is less than the first: 3 of 5 pages.)
+const valueOf = (name, kind, n, before) => ({ number: n * Math.max(5 - 2 * before, 1), text: `${upper(name)} ${n}`, yesno: n === 2, date: today(), list: [], records: [] })[kind] ?? '';
 const made = new WeakMap();
 
 /** Three things such as this list has: its fields filled in, or texts when it has none. items: the sum that gives the list. */
 export function samplesOf(project, items) {
   const fields = fieldsOf(project, items);
   if (!fields) return [1, 2, 3].map((n) => `${t('Text')} ${n}`);
-  if (!made.has(fields)) made.set(fields, [1, 2, 3].map((n) => ({ id: `sample ${n}`, ...Object.fromEntries(Object.entries(fields).map(([name, { kind }]) => [name, valueOf(name, kind, n)])) })));
+  if (!made.has(fields)) made.set(fields, [1, 2, 3].map((n) => ({ id: `sample ${n}`, ...Object.fromEntries(Object.entries(fields).map(([name, { kind }], i, all) => [name, valueOf(name, kind, n, all.slice(0, i).filter(([, f]) => f.kind === 'number').length)])) })));
   return made.get(fields);
 }
 /** What a screen is given when a list opens it, { fields, sample }: the things of that list. Null when none does. */

@@ -66,6 +66,36 @@ describe('lists', () => {
     expect(w.data.books.map(({ title, pages }) => [title, pages])).toEqual([['New', 175], ['Kitchen', 150]]);
     expect(w.code).toContain('const found2 = ');
   });
+  it('change a thing that is kept under a name without looking for it again', () => {
+    const named = (USE) => b('name', { USE });
+    const set = (USE) => b('set_field', { FIELD: 'pages', THING: named(USE), VALUE: n(7) });
+    const { code } = make([under(b('when_pressed', { PART: 'read' }), b('remember', { VAR: 'book', VALUE: b('given') }), set('book'), b('remember', { VAR: 'first', VALUE: b('one_of', { WHICH: 'first', LIST: data_('books') }) }), set('first'))], { name: 'book' });
+    expect(code).toContain('const book = given();\n  book.pages = 7;\n  const first = ');
+    expect(code).toMatch(/if \((\w+)\) \1\.pages = 7;/);
+  });
+});
+
+describe('what goes round', () => {
+  it('goes as often as it says at the start, whatever happens in it', async () => {
+    const more = (DATA, by) => b('change_data', { DATA, BY: n(by) });
+    const grows = await doing([b('repeat', { N: data_('glasses'), DO: [more('glasses', 1)] })]);
+    expect([grows.data.glasses, grows.code.match(/const times = .*/)[0]]).toEqual([6, 'const times = data.glasses;']);
+    expect((await doing([b('repeat', { N: data_('glasses'), DO: [more('goal', 1)] })])).code).toContain('i < data.glasses;');
+    const added = await doing([b('count_up', { VAR: 'i', FROM: n(1), TO: b('count', { LIST: data_('week') }), DO: [b('add_value', { VALUE: n(1), DATA: 'week' })] })]);
+    expect([...added.data.week]).toEqual([6, 8, 7, 1, 1, 1]);
+    const each = await doing([b('for_each', { VAR: 'one', LIST: data_('week'), DO: [b('wait', { N: n(0) }), b('log', { VALUE: item('one') })] })]);
+    expect([each.did.length, each.code.includes('of [...data.week]')]).toEqual([3, true]);
+  });
+  it('takes nothing away that has no number', async () => {
+    expect([...(await doing([b('remove_at', { N: n(0), DATA: 'week' })])).data.week]).toEqual([6, 8, 7]);
+    const none = b('maths', { A: data_('glasses'), OP: '-', B: n(3) });
+    expect([...(await doing([b('remove_at', { N: none, DATA: 'week' })])).data.week]).toEqual([6, 8, 7]);
+    expect([...(await doing([b('remove_at', { N: data_('glasses'), DATA: 'week' })])).data.week]).toEqual([6, 8]);
+  });
+  it('picks the one that goes once, and not for each', async () => {
+    const w = await doing([b('remove_undo', { THING: b('one_of', { WHICH: 'pick', LIST: data_('books') }), DATA: 'books', TEXT: words('Gone') })]);
+    expect([w.data.books.length, w.code.match(/pick\(/g).length]).toEqual([1, 1]);
+  });
 });
 
 describe('names', () => {
@@ -163,6 +193,10 @@ describe('what has to wait', () => {
     ], { answers: { confirm: true, choose: 'Large' } });
     expect(w.did.map(([name, text]) => [name, text])).toEqual([['confirm', 'Sure?'], ['choose', 'Which?'], ['toast', '{size} it is']]);
   });
+  it('can be how long it waits', async () => {
+    const w = await doing([b('wait', { N: b('maths', { A: b('notes_count'), OP: '*', B: n(0) }) }), b('say', { TEXT: words('Done') })], { notes: [{ id: 'n' }] });
+    expect(w.did.map(([name]) => name)).toEqual(['notes.list', 'toast']);
+  });
   it('can fail', async () => {
     const w = await doing([b('try', { DO: [b('code', { CODE: "throw Object.assign(new Error('no'), { code: 'offline' })" })], ELSE: [b('log', { VALUE: b('went_wrong') })] }), b('try', { DO: [b('code', { CODE: 'null.x' })] })]);
     expect(typeof w.did[0][1]).toBe('string');
@@ -248,7 +282,7 @@ describe('a project that changes', () => {
       when.pressed('remove', () => {
         data.cups += 1;
         toast('{cups} of {goal}');
-        console.log(data.cups / data.goal);
+        console.log(data.goal ? data.cups / data.goal : 0);
         part('more').hide();
         go('details');
       });

@@ -36,7 +36,7 @@ export function WideWords({ open, texts, progress, suggestions, filled, act, kno
         <Button startIcon={<ContentCopyOutlined />} aria-haspopup="menu" onClick={(e) => openCopyMenu(e, open, progress)} sx={{ px: 2, minWidth: 0, whiteSpace: 'nowrap' }}>{t('Copy for translation')}</Button>
         <Button variant="outlined" startIcon={<ContentPasteOutlined />} onClick={() => pasteAnswer(open)} sx={{ minWidth: 0, whiteSpace: 'nowrap' }}>{t('Paste answer')}</Button>
       </Tools>
-      <Box data-scrolls sx={{ flex: 1, minWidth: 0, overflowY: 'auto', px: 2.5, pb: 10, position: 'relative' }}>
+      <Box data-scrolls tabIndex={-1} sx={{ outline: 'none', flex: 1, minWidth: 0, overflowY: 'auto', px: 2.5, pb: 10, position: 'relative' }}>
         {/* (No room at the top of what scrolls: the heads of the columns would stay below it.) */}
         <Box sx={{ display: 'flex', gap: 3, pt: 2.5, mb: 2 }}>
           {languages.map((l) => <Progress key={l} language={l} title={languageName(l)} done={progress[l].done} total={progress[l].total} sx={{ flex: '1 1 0', maxWidth: 420 }} />)}

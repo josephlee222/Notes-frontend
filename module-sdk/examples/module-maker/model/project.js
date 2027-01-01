@@ -11,11 +11,13 @@
 //
 // Names are what things are called everywhere: a part is 'addButton' in the layout, in blocks and in code. So renaming is a change in all of these.
 import { kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
-import { renameIn, renameInText } from '../made/expr.js';
+import { namesIn, renameIn, renameInText } from '../made/expr.js';
+import { renameInCode, renameInLogic } from './inLogic.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, nameFrom, RESERVED } from './names.js';
 import { tidy } from './tidy.js';
 
 export * from './names.js';
+export { mapBlocks } from './inLogic.js';
 export { tidy };
 
 const without = (object, key) => Object.fromEntries(Object.entries(object || {}).filter(([k]) => k !== key));
@@ -174,7 +176,8 @@ export const moveScreen = (project, name, to) => {
 export function addPlace(project, id, more = {}) {
   if (project.places[id]) return project;
   const name = freeName(`${id}Screen`, [...Object.keys(project.screens), ...filesOf(project), ...RESERVED]);
-  const places = { ...project.places, [id]: { title: project.name, screens: [name], ...more } };
+  // (A title has up to 40 letters, the name up to 60. Without one it is the name, cut short.)
+  const places = { ...project.places, [id]: { ...([...project.name].length <= 40 && { title: project.name }), screens: [name], ...more } };
   return { ...project, screens: { ...project.screens, [name]: emptyScreen() }, places: Object.fromEntries(PLACES.filter((p) => places[p.id]).map((p) => [p.id, places[p.id]])) };
 }
 export function removePlace(project, id) {
@@ -194,43 +197,22 @@ export const removeData = (project, name) => ({ ...project, data: without(projec
 
 // ---- Names, changed everywhere ----
 
-// What in blocks holds a name: the fields of this name, in every block (blocks/index.js keeps to it).
-export const NAME_FIELDS = ['PART', 'SCREEN', 'DATA'];
-/** Go through all blocks of a workspace as Blockly saves it: fn(block) gives the same one or a changed one. */
-export function mapBlocks(saved, fn) {
-  const go = (block) => {
-    const now = fn(block);
-    const inputs = now.inputs && Object.fromEntries(Object.entries(now.inputs).map(([key, { block: inner, shadow }]) => [key, { ...(shadow && { shadow: go(shadow) }), ...(inner && { block: go(inner) }) }]));
-    return { ...now, ...(inputs && { inputs }), ...(now.next && { next: { ...now.next, block: go(now.next.block) } }) };
-  };
-  return saved?.blocks?.blocks ? { ...saved, blocks: { ...saved.blocks, blocks: saved.blocks.blocks.map(go) } } : saved;
-}
-const escape = (name) => name.replace(/[$]/g, '\\$&');
-/** In what a screen does, a name becomes another: field 'PART', 'SCREEN' or 'DATA'. */
-function renameInLogic(logic, field, from, to) {
-  const blocks = mapBlocks(logic.blocks, (block) => {
-    const fields = Object.entries(block.fields || {}).map(([key, value]) => {
-      if (key === field && value === from) return [key, to];
-      // (Words with sums in them, and sums.)
-      if (field === 'DATA' && (key === 'TEXT' || key === 'ONE')) return [key, renameInText(value, from, to)];
-      return field === 'DATA' && key === 'SUM' ? [key, renameIn(value, from, to)] : [key, value];
-    });
-    return block.fields ? { ...block, fields: Object.fromEntries(fields) } : block;
-  });
-  return { ...logic, blocks, text: renameInCode(logic.text, field, from, to) };
-}
-function renameInCode(code, field, from, to) {
-  const name = escape(from);
-  const quoted = (before) => new RegExp(`(${before}\\s*\\(\\s*)(['"])${name}\\2`, 'gu');
-  if (field === 'PART') return code.replace(quoted('\\b(?:part|when\\.(?:pressed|edited))'), `$1$2${to}$2`);
-  if (field === 'SCREEN') return code.replace(quoted('\\b(?:go|when\\.opens)'), `$1$2${to}$2`);
-  return code.replace(new RegExp(`(\\bdata\\s*\\.\\s*)${name}(?![\\p{L}\\p{N}_$])`, 'gu'), `$1${to}`).replace(quoted('\\b(?:reset|when\\.changes)'), `$1$2${to}$2`);
-}
-const inAllLogic = (project, field, from, to) => ({
+const inAllLogic = (project, field, from, to, more) => ({
   ...project,
-  logic: Object.fromEntries(Object.entries(project.logic).map(([name, l]) => [name, renameInLogic(l, field, from, to)])),
-  files: Object.fromEntries(Object.entries(project.files).map(([name, body]) => [name, name.endsWith('.js') ? renameInCode(body, field, from, to) : body])),
+  logic: Object.fromEntries(Object.entries(project.logic).map(([name, l]) => [name, renameInLogic(l, field, from, to, more)])),
+  files: Object.fromEntries(Object.entries(project.files).map(([name, body]) => [name, name.endsWith('.js') ? renameInCode(body, field, from, to, more) : body])),
 });
+/** Which list each part that is drawn for its things belongs to: part -> the name of the list. That is where a button's "item" comes from. */
+export function listsOfParts(project) {
+  const lists = new Map();
+  const look = (parts, of) =>
+    parts.forEach((part) => {
+      if (of) lists.set(part.name, of);
+      if (part.parts) look(part.parts, kindOf(part.type).repeats ? namesIn(part.props?.items).find((name) => Object.hasOwn(project.data, name)) || of : of);
+    });
+  for (const { parts } of Object.values(project.screens)) look(parts);
+  return lists;
+}
 const mapParts = (project, fn) => {
   const go = (part) => {
     const now = fn(part);
@@ -276,10 +258,12 @@ export function renameData(project, from, to) {
   const screens = Object.fromEntries(
     Object.entries(project.screens).map(([name, s]) => [name, { ...s, title: inWords(s.title), ...(s.search === from && { search: to }), ...(s.searchHint && { searchHint: inWords(s.searchHint) }), parts: s.parts.map((p) => go(p, false)), bar: s.bar.map((b) => go(b, false)) }]),
   );
+  const hasField = (list) => Object.hasOwn(project.data[list]?.fields || {}, from);
+  const now = inAllLogic({ ...project, screens, data: renamed(project.data, from, to) }, 'DATA', from, to, { lists: listsOfParts(project), isField: (list) => (list === undefined ? Object.keys(project.data).some(hasField) : hasField(list)), kept });
   const words = Object.fromEntries(
     Object.entries(project.words).map(([l, all]) => [l, Object.fromEntries(Object.entries(all).flatMap(([a, b]) => (inWords(a) === a ? [[a, b]] : [[inWords(a), inWords(b)], ...(kept.has(a) ? [[a, b]] : [])])))]),
   );
-  return inAllLogic({ ...project, screens, words, data: renamed(project.data, from, to) }, 'DATA', from, to);
+  return { ...now, words };
 }
 /** The words of a text change: its translations stay with it, unless the old one is still used somewhere (used: all texts of the project after the change). */
 export function keepWords(project, from, to, used) {

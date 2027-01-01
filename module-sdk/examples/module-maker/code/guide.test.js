@@ -6,13 +6,16 @@ import { completionsAt } from './complete.js';
 import { sample } from './sample.js';
 
 const project = sample();
-const OWN = /^There is no (part|data|screen) called|can't be pressed|isn't there yet/; // (each example has parts and data of its own, which this project doesn't have, and some are a line for inside something)
+const OWN = /^There is no (part|data|screen) called|can't be pressed/; // (each example has parts and data of its own, which this project doesn't have)
 
 describe('with the guide as it is', () => {
   it('the checks say nothing about its examples', () => {
-    const said = guide.ENTRIES.filter(({ example }) => example).flatMap(({ id, example, given = [] }) =>
-      checkCode(wholeOf(example), { project, name: 'main', guide })
+    const isJs = ({ code, kind }) => code && !kind;
+    const all = guide.ENTRIES.flatMap(({ id, example, given, tries, body = [] }) => [...(example ? [{ id, code: example, given, isPiece: !!tries }] : []), ...body.filter(isJs).map(({ code, given: names }) => ({ id: `${id} (body)`, code, given: names }))]);
+    const said = all.flatMap(({ id, code, given = [], isPiece }) =>
+      checkCode(wholeOf(code), { project, name: 'main', guide })
         .filter(({ message }) => !OWN.test(message) && !given.some((name) => message.includes(`“${name}”`)))
+        .filter(({ message }) => !isPiece || !/isn't there yet/.test(message)) // (one value, for inside something)
         .map(({ message }) => `${id}: ${message}`),
     );
     expect(said).toEqual([]);

@@ -1,7 +1,9 @@
 // What is set for trying a module, and what it keeps meanwhile: one for each project, for as long as the maker is open. The small preview beside the editor and the full one
 // both work with it, so what was done in the one is there in the other.
 import { useSyncExternalStore } from 'react';
+import { addDays } from 'notes-kit';
 import { freshNotes, madeUpServer } from '../../../preview/made-up.js';
+import { DAY, KEY } from '../made/keys.js';
 import { startOfBlock } from '../model/generate.js';
 import { makeLog } from './log.js';
 
@@ -19,6 +21,7 @@ const FIRST = {
   shown: true, //     the messages are open
   size: 'phone', //   or 'computer', of the full one
   closed: false, //   the panel was closed
+  day: false, //      it keeps something that goes by the day
 };
 
 /** { state, set(fields), onChange, server, log, kept, startAfresh(), follow(project) } */
@@ -29,7 +32,8 @@ export function previewOf(key) {
 
 function make() {
   const listeners = new Set();
-  const server = madeUpServer();
+  // (The menu of the full preview is there already when the first day is kept: it has to hear of it.)
+  const server = madeUpServer({ keep: () => it.hasDay() !== it.state.day && it.set({ day: it.hasDay() }) });
   let fields = null; // what the data starts with, as it was at the last run
   let template = null;
   let beside = null;
@@ -55,6 +59,13 @@ function make() {
       beside = null;
       it.set({ code: null, note: null });
     },
+    /** Whether it keeps something that goes by the day: only then there is a next day to try. */
+    hasDay: () => !!server.data.storage[KEY]?.value?.[DAY],
+    /** As if what is kept were from yesterday: at the next start a new day begins. */
+    endDay() {
+      const data = server.data.storage[KEY]?.value;
+      if (data?.[DAY]) data[DAY] = addDays(data[DAY], -1);
+    },
     /** The note that is open behind a panel or a menu. There is always one. */
     noteNow() {
       const all = server.data.notes;
@@ -67,7 +78,8 @@ function make() {
     /** Before a run: what starts with something else now starts with that, though it was changed here meanwhile. Who changes the first number wants to see it. */
     follow(project) {
       const now = Object.fromEntries(Object.entries(project.data).map(([name, f]) => [name, JSON.stringify([f.kind, f.start, f.keep])]));
-      const data = server.data.storage.data?.value;
+      const data = server.data.storage[KEY]?.value;
+      // (A name that starts with a $ is one of its own.)
       if (fields && data) for (const name of Object.keys(data)) if (!name.startsWith('$') && fields[name] !== now[name]) delete data[name];
       fields = now;
       const text = project.places.block ? startOfBlock(project) : null;

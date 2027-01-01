@@ -38,9 +38,9 @@ function begins(text, term) {
 }
 
 // What a word counts for by where it stands.
-const WORTH = { name: 100, nameStart: 70, piece: 60, title: 55, find: 45, brief: 16, chapter: 10, text: 6 };
+const WORTH = { name: 100, best: 82, nameStart: 70, piece: 60, title: 55, find: 45, brief: 16, chapter: 10, text: 6 };
 // (Words that are everywhere say little: when nothing but them is left the others still count.)
-const SMALL = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'is', 'it', 'and', 'or', 'for', 'with', 'how', 'do', 'does', 'i', 'my', 'can', 'what', 'when', 'from', 'at', 'by']);
+const SMALL = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'is', 'it', 'and', 'or', 'for', 'with', 'how', 'do', 'does', 'i', 'my', 'can', 'what', 'when', 'from', 'at', 'by', 'me', 'you', 'your', 'we', 'are', 'be', 'this', 'that', 'there', 'into', 'make', 'something', 'want', 'need', 'should']);
 /** The same word with another end: 'saves', 'saved' and 'saving' are 'save'. Only for what is asked for and is a word of English. */
 const stem = (word) => (word.length > 4 && /^[a-z]+$/.test(word) ? word.replace(/(?:ies|ied)$/, 'y').replace(/(?:ing|ed|es|s|e)$/, '') : word);
 
@@ -77,11 +77,12 @@ export function makeIndex(entries, { chapters = [], words = (entry) => [entry.te
     const root = stem(term);
     if (it.name === term || it.last === term) return WORTH.name;
     if (it.name.startsWith(term) || it.last.startsWith(term)) return WORTH.nameStart + (10 * term.length) / it.name.length;
+    // (The words that say it best come first: what people call it who don't know its name.)
+    const at = it.find.indexOf(term);
+    if (at === 0) return WORTH.best;
     if (it.pieces.includes(term)) return WORTH.piece;
     if (it.pieces.some((piece) => piece.startsWith(term))) return WORTH.piece - 8;
     if (it.title && starts(it.title)) return WORTH.title;
-    // (The words that say it best come first.)
-    const at = it.find.indexOf(term);
     if (at >= 0) return WORTH.find - Math.min(at, 5) * 2;
     if (it.find.some((word) => word.startsWith(root))) return WORTH.find - 12;
     if (starts(it.brief)) return WORTH.brief;
@@ -92,6 +93,7 @@ export function makeIndex(entries, { chapters = [], words = (entry) => [entry.te
   };
   const search = (terms) => {
     const whole = terms.join('.');
+    const small = terms.every((term) => SMALL.has(term)) ? 4 : 0;
     const found = [];
     for (const it of all) {
       let score = 0;
@@ -102,7 +104,7 @@ export function makeIndex(entries, { chapters = [], words = (entry) => [entry.te
           missing = true;
           break;
         }
-        score += SMALL.has(term) && terms.length > 1 ? Math.min(one, 4) : one;
+        score += SMALL.has(term) && terms.length > 1 ? Math.min(one, small) : one;
       }
       if (missing || !score) continue;
       if (terms.length > 1 && it.name === whole) score += 200;

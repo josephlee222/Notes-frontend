@@ -50,6 +50,7 @@ export function CodeBox({ code, kind, label, sx }) {
   return (
     <Box
       component="pre"
+      role="group"
       tabIndex={0}
       aria-label={label || t('Code')}
       sx={[
@@ -134,14 +135,24 @@ export function Rows({ rows, auto, optional = false }) {
   });
 }
 
+// (On a phone the columns would be too narrow: there what is in a row stands under each other, and with more than two of them each says what it is.)
+const STACKED = {
+  '& tbody, & tr, & td': { display: 'block' },
+  '& thead': { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' },
+  '& tbody tr': { px: 2, py: 1.25 },
+  '& tbody tr:first-of-type': { borderTop: 0 },
+  '& td, & td:first-of-type': { p: 0, width: 'auto' },
+  '& td + td': { mt: 0.5, color: 'text.secondary' },
+  '& td[data-name]::before': { content: 'attr(data-name) ": "', fontWeight: 600 },
+};
 const TableOf = ({ head, rows }) => (
-  <Box sx={{ overflowX: 'auto', border: 1, borderColor: 'divider', borderRadius: '16px' }}>
-    <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem', '& th, & td': { textAlign: 'start', verticalAlign: 'top', px: 2, py: 1.25, lineHeight: 1.55 }, '& th': { fontWeight: 600, color: 'text.secondary', fontSize: '0.8125rem' }, '& tbody tr': { borderTop: 1, borderColor: 'divider' }, '& td:first-of-type': { width: '38%', minWidth: 120 }, '& code': { overflowWrap: 'break-word' } }}>
-      <thead>
-        <tr>{head.map((one) => <th key={one} scope="col">{tg(one)}</th>)}</tr>
+  <Box sx={{ overflowX: 'auto', border: 1, borderColor: 'divider', borderRadius: '16px', position: 'relative' }}>
+    <Box component="table" role="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem', '& th, & td': { textAlign: 'start', verticalAlign: 'top', px: 2, py: 1.25, lineHeight: 1.55 }, '& th': { fontWeight: 600, color: 'text.secondary', fontSize: '0.8125rem' }, '& tbody tr': { borderTop: 1, borderColor: 'divider' }, '& td:first-of-type': { width: '38%', minWidth: 120 }, '& code': { overflowWrap: 'break-word' }, '@media (max-width: 599px)': STACKED }}>
+      <thead role="rowgroup">
+        <tr role="row">{head.map((one) => <th key={one} role="columnheader" scope="col">{tg(one)}</th>)}</tr>
       </thead>
-      <tbody>
-        {rows.map((row) => <tr key={row[0]}>{row.map((cell, i) => <td key={i}><Words text={cell} /></td>)}</tr>)}
+      <tbody role="rowgroup">
+        {rows.map((row) => <tr key={row[0]} role="row">{row.map((cell, i) => <td key={i} role="cell" data-name={i && head.length > 2 ? tg(head[i]) : undefined}><Words text={cell} /></td>)}</tr>)}
       </tbody>
     </Box>
   </Box>

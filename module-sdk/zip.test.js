@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import process from 'node:process';
 import { crc32 as nodeCrc, deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { crc32, makeZip, readZip } from './zip.mjs';
@@ -31,5 +32,25 @@ describe('a zip', () => {
     const broken = zip.slice();
     broken.fill(0xff, 41, 60);
     await expect(readZip(broken)).rejects.toThrow("isn't a zip");
+  });
+  it('that says it is small and is not is left alone at once', async () => {
+    const huge = new Uint8Array(200 * 1024 * 1024);
+    const zip = await makeZip(new Map([['a.txt', huge]]), (data) => deflateRawSync(data, { level: 9 }));
+    expect(zip.length).toBeLessThan(300_000);
+    const view = new DataView(zip.buffer);
+    view.setUint32(zip.length - 22 - 51 + 24, 1000, true); // (what its list says)
+    const before = process.memoryUsage().arrayBuffers;
+    await expect(readZip(zip)).rejects.toThrow("isn't a zip");
+    expect(process.memoryUsage().arrayBuffers - before).toBeLessThan(20 * 1024 * 1024);
+    await expect(readZip(await makeZip(new Map([['a.txt', huge.subarray(0, 30 * 1024 * 1024)]])))).rejects.toThrow('too much');
+  });
+  it('is refused when something in it is damaged, or there is no end of files', async () => {
+    const zip = await makeZip(files, () => null);
+    const text = new TextDecoder('latin1').decode(zip);
+    const broken = zip.slice();
+    broken[text.indexOf('xxxx') + 10] ^= 1;
+    await expect(readZip(broken)).rejects.toThrow("isn't a zip");
+    const many = new Map(Array.from({ length: 20 }, (_, i) => [`${i}.txt`, bytes('a')]));
+    await expect(readZip(await makeZip(many), { most: 10 })).rejects.toThrow('too many');
   });
 });

@@ -1,6 +1,7 @@
 // Which permissions a project needs, found by what is in it: people are asked for no more than that.
 import { codeOf } from './logic.js';
 import { PLACES } from './catalogue.js';
+import { QUOTED } from './inLogic.js';
 import { partsOf } from './project.js';
 import { namesIn, holes } from '../made/expr.js';
 
@@ -19,8 +20,10 @@ export const NEEDS = [
 ];
 export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages'];
 
-/** Code without its comments and the words in it, so that only what is done counts. */
-export const bareCode = (code) => String(code || '').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (all) => (/^\/[/*]/.test(all) ? ' ' : "''"));
+/** Code without its comments and the words in it, so that only what is done counts: notes?.list() too, and what is done inside `${…}`. */
+export const bareCode = (code) => String(code || '').replace(QUOTED, (all) => (all[0] === '/' ? ' ' : all[0] === '`' ? all : "''")).replace(/\?\.(?!\d)/g, '.');
+/** Whether its words say something about the note beside: toast('{note.title} was counted'). */
+const saysNote = (code) => (String(code || '').match(QUOTED) || []).some((text) => text[0] !== '/' && holes(text).some((sum) => namesIn(sum).includes('note')));
 
 /** All code of a project: [{ name, code }], the files too. */
 export const allCode = (project) => [
@@ -48,6 +51,7 @@ export function needsOf(project) {
   for (const { name, code } of allCode(project)) {
     const plain = bareCode(code);
     for (const [pattern, permission] of NEEDS) if (pattern.test(plain)) add(permission, name);
+    if (!project.data.note && saysNote(code)) add('notes.read', name);
   }
   for (const permission of project.asks) if (!needs[permission]) needs[permission] = [];
   return Object.fromEntries(ORDER.filter((p) => needs[p]).map((p) => [p, needs[p]]));

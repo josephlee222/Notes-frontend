@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { codeProblems, problemsOf } from '../model/problems.js';
-import { addData, addPlace, addScreen, findPart, newPart, newProject, putPart, setBar, setFile, setLogic, setPlace, setProps, tidy } from '../model/project.js';
+import { addData, addPlace, addScreen, findPart, newPart, newProject, putPart, setBar, setFields, setFile, setLogic, setPlace, setProps, tidy } from '../model/project.js';
 import { ruleProblems } from './rules.js';
 
 /** A module with nothing to say about it. */
@@ -34,7 +34,7 @@ describe('what to look at', () => {
     expect(await codeProblems(good())).toEqual([]);
   });
   it('is the worst first, each with a place to go to', () => {
-    const all = problemsOf(newProject({ id: 'X' }));
+    const all = problemsOf(setFields(newProject(), { id: 'X' }));
     expect(all.map((p) => p.level)).toEqual([...all.map((p) => p.level)].sort((a, b) => ['error', 'warning', 'hint'].indexOf(a) - ['error', 'warning', 'hint'].indexOf(b)));
     expect(all[0]).toMatchObject({ id: 'rule id', level: 'error', field: 'id', at: { tab: 'details', reveal: { section: 'about', field: 'id' } } });
     expect(new Set(all.map((p) => p.id)).size).toBe(all.length);

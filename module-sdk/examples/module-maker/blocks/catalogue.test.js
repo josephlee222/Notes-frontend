@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { entryOf } from '../guide/data/index.js';
-import { argsOf, BLOCKS, blocksFor, blockWords, CATEGORIES } from './catalogue.js';
+import { argsOf, blockOf, BLOCKS, blocksFor, blockWords, CATEGORIES, CHOSEN } from './catalogue.js';
 import { contentsOf, newBlock, searched } from './toolbox.js';
 import { allBlocks } from './edit.js';
 import { newProject } from '../model/project.js';
@@ -22,6 +22,14 @@ describe('the blocks', () => {
     expect(blocksFor('toast')).toEqual(['remove_undo', 'say', 'say_undo']);
     expect(blockWords()).toContain('when %1 is pressed');
   });
+  it('are shown with the entries that they do once something else is chosen in them', () => {
+    const wrong = Object.entries(CHOSEN).flatMap(([id, blocks]) => [
+      ...(entryOf(id) ? [] : [id]),
+      ...Object.entries(blocks).flatMap(([type, fields]) => Object.entries(fields).filter(([field, value]) => !argsOf(blockOf(type) || {}).some((a) => a.field === field && a.options.some(([v]) => v === value))).map(([field]) => `${type}.${field}`)),
+    ]);
+    expect(wrong).toEqual([]);
+    expect([blocksFor('average'), blocksFor('dateText')]).toEqual([['total'], ['day_text']]);
+  });
 });
 
 describe('the toolbox', () => {
@@ -38,6 +46,19 @@ describe('the toolbox', () => {
     expect(newBlock('change_field', at).fields.FIELD).toBe('pages');
     expect(newBlock('total', at).inputs.LIST.shadow.fields.DATA).toBe('week');
     expect(Object.keys(newBlock('add_thing', at).inputs)).toEqual(['FIELD_title', 'FIELD_done', 'FIELD_pages']);
+  });
+  it('has what the blocks here keep under a name, each as a block of its own', () => {
+    const named = (names) => contentsOf('data', { ...at, names }).filter((one) => one.type === 'name').map((one) => one.fields.USE);
+    expect(named(['before', 'made'])).toEqual(['before', 'made']);
+    expect(named([])).toEqual(['item']);
+  });
+  it('takes what a screen was opened for, where nothing else is pressed', () => {
+    const made = project();
+    const screens = { ...made.screens, main: { ...made.screens.main, parts: [{ type: 'list', name: 'all', props: { items: 'books', opens: 'one' }, parts: [] }] }, one: { title: 'One', bar: [], parts: [{ type: 'button', name: 'gone', props: { text: 'Delete' } }] } };
+    const thing = (name, type) => newBlock(type, { project: { ...made, screens }, name }).inputs.THING.shadow;
+    expect(thing('one', 'remove_undo')).toEqual({ type: 'given', fields: {} });
+    expect(thing('one', 'field')).toEqual({ type: 'given', fields: {} });
+    expect(thing('main', 'remove_undo')).toEqual({ type: 'name', fields: { USE: 'item' } });
   });
   it('works for a project with nothing in it yet', () => {
     const empty = { project: newProject({ name: 'New' }), name: 'main' };

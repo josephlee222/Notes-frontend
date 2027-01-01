@@ -38,6 +38,8 @@ it('keeps what a module stores, and knows when it changed meanwhile', () => {
   expect(server.answer('storage.get', { key: 'data' })).toEqual({ value: { a: 1 }, updated_at });
   expect(code(() => server.answer('storage.set', { key: 'data', value: {}, updated_at: 'other' }))).toBe('conflict');
   expect(keep).toHaveBeenCalledTimes(1);
+  expect(code(() => server.answer('storage.set', { key: 'more', value: '今'.repeat(400_000) }))).toBe('storage_full');
+  expect(server.answer('storage.list', {}).items.map((one) => one.key)).toEqual(['data']);
   server.startAfresh([]);
   expect(server.data).toEqual({ notes: [], storage: {} });
 });

@@ -1,5 +1,6 @@
 // What can be chosen in a field of a block that is there, and what it is called. (../choices.js has the lists; here it is known which block it is, and so which part of it.)
 import { t } from 'notes-kit/react';
+import { screenTitle } from '../../ui/screenTitle.js';
 import { blockOf } from '../catalogue.js';
 import { dataChoices, fieldChoices, lookChoices, partChoices, propChoices, screenChoices } from '../choices.js';
 import { partTitle } from '../edit.js';
@@ -69,8 +70,8 @@ export function labelFor(block, arg, value) {
   const { project } = worldAt(block);
   if (arg.options) return t((arg.options.find(([v]) => v === value) || arg.options[0])[1]);
   if (!value) return t('choose');
-  if (arg.pick === 'part') return partTitle(project, value);
-  if (arg.pick === 'screen') return project.screens[value]?.title || value;
+  if (arg.pick === 'part') return partTitle(project, value, arg.of);
+  if (arg.pick === 'screen') return screenTitle(project, value);
   if (arg.pick === 'prop' || arg.pick === 'look') return choicesFor(block, arg).find((c) => c.value === value)?.label || value;
   return value;
 }

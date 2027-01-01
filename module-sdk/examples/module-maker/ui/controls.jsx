@@ -1,5 +1,5 @@
 // The controls that all parts of the maker share, so that it looks like one thing. Labels stand over a field, in small letters; groups are on the ground without boxes.
-import { createContext, useContext, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, ButtonBase, Dialog, Drawer, IconButton, MenuItem, OutlinedInput, Select, Switch, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
@@ -205,7 +205,7 @@ export const ToggleChip = ({ on, icon, children, sx, ...rest }) => (
 
 /** The icon of a module on its colour. icon: the outline. */
 export const Tile = ({ color, icon, size = 48, sx }) => (
-  <Box aria-hidden sx={[{ flex: 'none', width: size, height: size, borderRadius: `${Math.round(size * 0.27)}px`, display: 'grid', placeItems: 'center', bgcolor: color || '#5f6368', color: '#fff' }, sx].flat()}>
+  <Box aria-hidden className="own-colour" sx={[{ flex: 'none', width: size, height: size, borderRadius: `${Math.round(size * 0.27)}px`, display: 'grid', placeItems: 'center', bgcolor: color || '#5f6368', color: '#fff' }, sx].flat()}>
     <Icon of={icon || 'M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20c0 1.1.9 2 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z'} sx={{ fontSize: size * 0.56 }} />
   </Box>
 );
@@ -217,6 +217,8 @@ export const GroupName = ({ children, sx }) => (
   </Typography>
 );
 
+/** Little is left of the page while the keyboard is open on a small phone: what stands around the fields takes less then. */
+const LOW = '@media (max-height: 420px)';
 /** The handle of a sheet from below: pulled down, the sheet goes along, and far enough it closes. (There is a button for that, too.) */
 export function Grip({ onClose }) {
   const from = useRef(null); // { y, paper } while it is pulled
@@ -236,7 +238,7 @@ export function Grip({ onClose }) {
     else style.transform = 'none';
   };
   return (
-    <Box aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onUp} onPointerCancel={onUp} sx={{ flex: 'none', height: 28, display: 'grid', placeItems: 'center', touchAction: 'none' }}>
+    <Box aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onUp} onPointerCancel={onUp} sx={{ flex: 'none', height: 28, [LOW]: { height: 16 }, display: 'grid', placeItems: 'center', touchAction: 'none' }}>
       <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'text.disabled' }} />
     </Box>
   );
@@ -253,14 +255,14 @@ export function Sheet({ open, onClose, title, head, actions, width = 560, childr
     <>
       {!wide && <Grip onClose={onClose} />}
       {title && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none', [LOW]: { pb: 0 } }}>
           <Typography id={id} variant="h6" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{title}</Typography>
           {head}
           <IconButton aria-label={t('Close')} onClick={onClose}><CloseRounded /></IconButton>
         </Box>
       )}
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', ...(!flush && { px: 3, pb: 3 }) }}>{children}</Box>
-      {actions && <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, flex: 'none', borderTop: 1, borderColor: 'divider' }}>{actions}</Box>}
+      {actions && <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, [LOW]: { py: 1 }, flex: 'none', borderTop: 1, borderColor: 'divider' }}>{actions}</Box>}
     </>
   );
   return wide ? (
@@ -268,7 +270,7 @@ export function Sheet({ open, onClose, title, head, actions, width = 560, childr
       {inner}
     </Dialog>
   ) : (
-    <Drawer anchor="bottom" open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { role: 'dialog', sx: { maxHeight: '88dvh', borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column' } } }}>
+    <Drawer anchor="bottom" open={open} onClose={onClose} slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-labelledby': title ? id : undefined, sx: { maxHeight: '88dvh', [LOW]: { maxHeight: 'calc(100dvh - 8px)' }, borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column' } } }}>
       {inner}
     </Drawer>
   );
@@ -279,6 +281,20 @@ export const ToolsPlace = createContext(null);
 export function Tools({ children }) {
   const place = useContext(ToolsPlace);
   return place && createPortal(children, place);
+}
+
+/** useBackCloses(open, close): on a phone Back closes this first, while it is open, and doesn't leave the project. For what lies over the page and is no dialog (those do it by themselves). */
+export const BackPlace = createContext(null);
+export function useBackCloses(open, close) {
+  const set = useContext(BackPlace);
+  const latest = useRef(close);
+  useEffect(() => void (latest.current = close));
+  useEffect(() => {
+    if (!open || !set) return undefined;
+    const mine = () => latest.current();
+    set(() => mine);
+    return () => set((now) => (now === mine ? null : now));
+  }, [open, set]);
 }
 
 /** A round button with a name that shows when it is pointed at. */

@@ -71,7 +71,7 @@ export function IconPicker({ open, close, value, needed }) {
         <Box ref={grid} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 2.5, pb: 2, position: 'relative' }}>
           {count ? <Grid key={wanted} groups={groups} value={value?.name} onPick={pick} /> : <Empty icon={SearchOffOutlined} title={t('No icon for “{words}”', { words: wanted })}>{t('Try another word, such as water, home or clock.')}</Empty>}
         </Box>
-        <Box role="status" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{wanted ? tn(count, '{n} icon', '{n} icons') : ''}</Box>
+        <Box role="status" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}>{wanted ? tn(count, '{n} icon', '{n} icons') : ''}</Box>
       </Box>
     </Sheet>
   );

@@ -37,6 +37,7 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
   const [asked, setAsked] = useState(false); // whether the menu may show; 'all': also where nothing has to come
   const [focused, setFocused] = useState(false);
   const next = useRef(null); // where the cursor goes once the new text is there
+  const first = useRef(false); // what stood there as the press began that brought the cursor here
   const names = useMemo(() => namesAt(project, { around, items, screen }), [project, around, items, screen]);
   const found = focused && asked ? completionsAt(text, Math.min(caret, text.length), { mode, names, asked: asked === 'all' }) : null;
   const shown = found?.items.slice(0, MOST) || [];
@@ -167,6 +168,13 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
           'aria-activedescendant': isOpen && at >= 0 ? `${id}-${at}` : undefined,
           onKeyDown: (e) => (onKeyDown(e), !e.defaultPrevented && inputProps?.onKeyDown?.(e)),
           onSelect: (e) => setCaret(e.currentTarget.selectionStart),
+          // (Firefox puts the cursor somewhere only when the button is let go.)
+          onPointerDown: (e) => void (first.current = untouched && document.activeElement !== e.currentTarget && e.currentTarget.value),
+          onClick: (e) => {
+            const field = e.currentTarget;
+            if (first.current && first.current === field.value && field.selectionStart === field.selectionEnd) field.select();
+            first.current = false;
+          },
         }}
       />
       <Popper open={isOpen} anchorEl={() => input.current?.closest('.MuiInputBase-root') || input.current} placement="bottom-start" sx={{ zIndex: 'tooltip' }} modifiers={[{ name: 'offset', options: { offset: [0, 4] } }, { name: 'flip', options: { padding: 8 } }, { name: 'preventOverflow', options: { padding: 8 } }]}>

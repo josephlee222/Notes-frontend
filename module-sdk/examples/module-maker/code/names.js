@@ -1,7 +1,7 @@
 // What names there are in code: those of the guide (all that kit.js has), and those of the browser. The guide's data is large, so it is fetched when it is needed.
 import { functionsIn } from '../model/logic.js';
 
-const NAME = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
+const NAME = /^[\p{L}_$][\p{L}\p{Nd}_$]*$/u;
 const INDEX = new WeakMap();
 
 /**

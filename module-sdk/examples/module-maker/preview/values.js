@@ -4,7 +4,7 @@ const ITEMS = 20;
 const DEEP = 3;
 
 const quote = (text) => `'${text.replace(/[\\']/g, '\\$&').replace(/\n/g, '\\n')}'`;
-const isKey = (key) => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(key);
+const isKey = (key) => /^[\p{L}_$][\p{L}\p{Nd}_$]*$/u.test(key);
 const nameOf = (value) => {
   const name = Object.getPrototypeOf(value)?.constructor?.name;
   return name && name !== 'Object' ? `${name} ` : '';

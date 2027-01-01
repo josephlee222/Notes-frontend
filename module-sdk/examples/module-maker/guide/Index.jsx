@@ -33,6 +33,10 @@ export function Index({ at, onGo }) {
     if (!open.has(here)) setOpen(new Set([...open, here]));
   }
   const nav = useRef(null);
+  // All of it is one stop for Tab, or what stands beside it would be far away: the arrow keys go through it.
+  const [last, setLast] = useState({ at, id: null }); // the row that had the focus while this was shown
+  const isThere = (id) => !!id && (!entryOf(id) || open.has(entryOf(id).chapter));
+  const stop = [last.at === at && last.id, at].find(isThere) || CHAPTERS[0].id;
   useLayoutEffect(() => {
     const row = nav.current.querySelector('[aria-current]');
     const list = nav.current;
@@ -61,6 +65,7 @@ export function Index({ at, onGo }) {
     e.preventDefault();
     rows[to].focus();
   };
+  const row = (id) => ({ tabIndex: id === stop ? 0 : -1, onFocus: () => setLast({ at, id }) });
   return (
     <Box ref={nav} component="nav" aria-label={t('What is in the guide')} onKeyDown={onKeyDown} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 1.5, pb: 3, scrollbarWidth: 'thin' }}>
       {CHAPTERS.map((chapter) => {
@@ -68,7 +73,7 @@ export function Index({ at, onGo }) {
         const on = at === chapter.id;
         return (
           <Box key={chapter.id}>
-            <ButtonBase aria-expanded={isOpen} aria-current={on ? 'page' : undefined} onClick={() => toggle(chapter.id)} sx={[ROW, { minHeight: 40, py: 0.75, lineHeight: 1.3, gap: 1.25, fontSize: '0.875rem', fontWeight: 600, '&:hover': { bgcolor: 'action.hover' } }, on && On]}>
+            <ButtonBase {...row(chapter.id)} aria-expanded={isOpen} aria-current={on ? 'page' : undefined} onClick={() => toggle(chapter.id)} sx={[ROW, { minHeight: 40, py: 0.75, lineHeight: 1.3, gap: 1.25, fontSize: '0.875rem', fontWeight: 600, '&:hover': { bgcolor: 'action.hover' } }, on && On]}>
               <Icon of={ICONS[chapter.icon]} sx={{ fontSize: 20, color: on ? 'inherit' : 'text.secondary' }} />
               <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{tg(chapter.title)}</Box>
               <ExpandMoreRounded sx={{ fontSize: 18, color: on ? 'inherit' : 'text.secondary', transition: 'transform var(--notes-short, 150ms)', transform: isOpen ? 'none' : 'rotate(-90deg)' }} />
@@ -81,7 +86,7 @@ export function Index({ at, onGo }) {
                     {entries.map((entry) => {
                       const now = entry.id === at;
                       return (
-                        <ButtonBase key={entry.id} aria-current={now ? 'page' : undefined} onClick={() => onGo(entry.id)} sx={[ROW, { display: 'block', pl: '47px', pr: 1, py: '6px', minHeight: 32, fontSize: '0.875rem', lineHeight: 1.4, overflowWrap: 'anywhere', '&:hover': { bgcolor: 'action.hover' } }, isCode(entry) && { ...MONO, fontSize: '0.8125rem' }, now && On]}>
+                        <ButtonBase key={entry.id} {...row(entry.id)} aria-current={now ? 'page' : undefined} onClick={() => onGo(entry.id)} sx={[ROW, { display: 'block', pl: '47px', pr: 1, py: '6px', minHeight: 32, fontSize: '0.875rem', lineHeight: 1.4, overflowWrap: 'anywhere', '&:hover': { bgcolor: 'action.hover' } }, isCode(entry) && { ...MONO, fontSize: '0.8125rem' }, now && On]}>
                           {isCode(entry) ? nameOf(entry) : tg(entry.title)}
                         </ButtonBase>
                       );

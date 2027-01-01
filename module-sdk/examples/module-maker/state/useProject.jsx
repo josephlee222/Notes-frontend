@@ -6,10 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { snack, t, trouble } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
 import { makeEditor } from './history.js';
-import { keepVersion, readProject, writeProject } from './store.js';
+import { makeSaver, openProject } from './saver.js';
 
-const SAVE_AFTER = 1200;
-const RETRY = 10_000;
 const Open = createContext(null);
 /**
  * What is open:
@@ -31,10 +29,12 @@ export const useProject = () => useContext(Open);
 export function useOpening(key) {
   const [state, setState] = useState({ loading: true });
   const [turn, setTurn] = useState(0);
+  const opened = useRef(null);
   useEffect(() => {
+    if (opened.current === key) return undefined; // (effects run again when a page that was over this one is gone)
     let here = true;
-    readProject(key).then(
-      (found) => here && setState({ value: { key, ...found } }),
+    openProject(key).then(
+      (found) => here && ((opened.current = key), setState({ value: { key, ...found } })),
       (error) => here && setState({ error }),
     );
     return () => (here = false);
@@ -42,9 +42,17 @@ export function useOpening(key) {
   return { ...state, retry: () => (setState({ loading: true }), setTurn((n) => n + 1)) };
 }
 
+/** What there is to tell about saving (saver.js). */
+function say(what, error) {
+  if (what === 'failed') snack(trouble(error, t("This isn't saved yet. It is tried again by itself.")));
+  else if (what === 'other') snack(t('This module was changed on another device, too. That one is under “Earlier versions”.'));
+  else if (what === 'back') snack(t('This module was deleted on another device. It is there again, as you have it here.'));
+  else snack(t('This module was changed on another device. This is how it is now.'));
+}
+
 const firstView = (project) => ({ tab: 'layout', screen: Object.values(project.places)[0].screens[0], part: null });
 
-export function ProjectProvider({ value: { key, project: first, stamp: firstStamp }, children }) {
+export function ProjectProvider({ value: { key, project: first, stamp, isKept }, children }) {
   const [editor] = useState(() => makeEditor(first));
   const state = useSyncExternalStore(editor.onChange, () => editor.state);
   const [view, putView] = useState(() => firstView(first));
@@ -56,60 +64,8 @@ export function ProjectProvider({ value: { key, project: first, stamp: firstStam
   const [saving, setSaving] = useState('saved');
   const [dialogs, show] = useDialogs();
 
-  const saver = useMemo(() => {
-    let stamp = firstStamp;
-    let written = first;
-    let timer = 0;
-    let busy = null;
-    const later = (ms) => {
-      clearTimeout(timer);
-      timer = setTimeout(flush, ms);
-    };
-    async function write() {
-      const mine = editor.project;
-      try {
-        stamp = await writeProject(key, mine, stamp);
-        written = mine;
-        setSaving(editor.project === mine ? 'saved' : 'saving');
-      } catch (e) {
-        if (e.code !== 'conflict' || !e.project) {
-          setSaving('failed');
-          snack(trouble(e, t("This isn't saved yet. It is tried again by itself.")));
-          return later(RETRY);
-        }
-        // Another device wrote meanwhile. What is here goes on; the other one is kept among the versions, so neither is lost.
-        stamp = e.stamp;
-        await keepVersion(key, e.project, { packed: false, name: `other ${new Date().toISOString().slice(0, 16)}` }).catch(() => {});
-        snack(t('This module was changed on another device, too. That one is under “Earlier versions”.'));
-        return later(0);
-      }
-      if (editor.project !== written) later(SAVE_AFTER);
-      return undefined;
-    }
-    function flush() {
-      clearTimeout(timer);
-      if (editor.project === written) return busy || Promise.resolve();
-      return (busy ||= write().finally(() => (busy = null)));
-    }
-    return { flush, later };
-  }, [editor, key, first, firstStamp]);
-
-  useEffect(() => {
-    const stop = editor.onChange(() => {
-      setSaving('saving');
-      saver.later(SAVE_AFTER);
-    });
-    const leave = () => void saver.flush();
-    const hide = () => document.visibilityState === 'hidden' && leave();
-    addEventListener('pagehide', leave);
-    document.addEventListener('visibilitychange', hide);
-    return () => {
-      stop();
-      leave();
-      removeEventListener('pagehide', leave);
-      document.removeEventListener('visibilitychange', hide);
-    };
-  }, [editor, saver]);
+  const [saver] = useState(() => makeSaver({ key, editor, stamp, isKept, onState: setSaving, say }));
+  useEffect(() => saver.start(), [saver]);
 
   const value = useMemo(() => {
     const change = (next, { at, merge } = {}) => editor.change(next, { merge, at: at || viewNow.current });

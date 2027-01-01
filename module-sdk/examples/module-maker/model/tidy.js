@@ -52,7 +52,7 @@ function screenFrom(s, names) {
     bar: list(bar).filter(isPlain).map((b) => {
       const name = freeName(isName(text(b.name)) ? b.name : 'barButton', names);
       names.add(name);
-      const { opens, icon: own, ...more } = b;
+      const { opens, icon: own, type: _, parts: _parts, props: _props, ...more } = b; // (by these one tells parts from buttons)
       return { ...more, name, label: text(b.label), ...(icon(own) && { icon: icon(own) }), ...(text(opens) && { opens }) };
     }),
     ...(isName(text(search)) && { search }),

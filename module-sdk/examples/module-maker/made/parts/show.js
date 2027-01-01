@@ -1,7 +1,7 @@
 // Parts that show something. How a part is made: make(p) builds its element once, and update() makes it right for p.props and the data of now. It is
 // called often, so it touches the page only where something is different.
 import IMAGE from 'notes-kit/icons/ImageOutlined';
-import { dateText, el, icon, num, refill, svg } from 'notes-kit';
+import { dateText, el, icon, num, refill, svg, t as own } from 'notes-kit';
 import { addDays, today } from '../functions.js';
 import { put, say } from './tools.js';
 
@@ -84,7 +84,7 @@ export const progress = {
         say(label, words);
         label.hidden = !words;
         node.setAttribute('aria-valuenow', String(Math.round(share * 100)));
-        if (words) node.setAttribute('aria-label', words);
+        node.setAttribute('aria-label', words || own('Progress'));
       },
     };
   },

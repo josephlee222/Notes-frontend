@@ -3,6 +3,9 @@
 import { SAMPLES } from './samples.js';
 
 const LIMIT = 2 ** 20;
+const MOST_KEYS = 1000;
+/** How many bytes all of it takes, as the real one counts them. */
+const usedBy = (storage) => Object.entries(storage).reduce((n, [key, { value }]) => n + new TextEncoder().encode(key + JSON.stringify(value)).length, 0);
 const now = () => new Date().toISOString().replace('Z', '000Z');
 // (randomUUID isn't there on a page that came over plain http.)
 const newId = () => crypto.randomUUID?.() || `note-${Math.random().toString(36).slice(2)}`;
@@ -121,9 +124,12 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     'storage.set'({ key, value, updated_at }) {
       const was = data.storage[key];
       if (updated_at !== undefined && updated_at !== (was?.updated_at ?? null)) throw new RefusedError('Something else was kept here since you read it', 'conflict', { value: was?.value ?? null, updated_at: was?.updated_at ?? null });
-      data.storage[key] = { value, updated_at: now() };
+      const next = { ...data.storage, [key]: { value, updated_at: now() } };
+      const used = usedBy(next);
+      if (used > LIMIT || Object.keys(next).length > MOST_KEYS) throw new RefusedError("This doesn't fit", 'storage_full', { used: usedBy(data.storage), limit: LIMIT });
+      data.storage = next;
       keep(data);
-      return { updated_at: data.storage[key].updated_at, used: JSON.stringify(data.storage).length, limit: LIMIT };
+      return { updated_at: next[key].updated_at, used, limit: LIMIT };
     },
     'storage.delete'({ key }) {
       const deleted = key in data.storage;
@@ -135,7 +141,7 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
       items: Object.entries(data.storage)
         .filter(([key]) => key.startsWith(prefix))
         .map(([key, { value, updated_at }]) => ({ key, size: JSON.stringify(value).length, updated_at })),
-      used: JSON.stringify(data.storage).length,
+      used: usedBy(data.storage),
       limit: LIMIT,
     }),
   };

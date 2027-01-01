@@ -155,7 +155,7 @@ export function SignRow({ view, world }) {
 export function ProblemRow({ view, status }) {
   const { problems } = useStatus(status);
   return problems.length ? (
-    <Box sx={{ flex: 'none', display: 'flex', borderTop: 1, borderColor: 'divider', px: 0.5, py: 0.25, bgcolor: 'background.default' }}>
+    <Box sx={{ flex: 'none', display: 'flex', borderTop: 1, borderColor: 'divider', px: 0.5, py: 0.25, bgcolor: 'background.default', '@media (max-height: 200px)': { display: 'none' } }}>
       <Problem view={view} status={status} touch />
     </Box>
   ) : null;

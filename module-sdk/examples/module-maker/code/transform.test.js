@@ -71,6 +71,8 @@ describe('scripts for the preview', () => {
     expect(pathOf('a/b.js', './c.js')).toBe('a/c.js');
     expect(pathOf('a/b.js', '../c.js?x')).toBe('c.js');
     expect(pathOf('b.js', 'react')).toBe(null);
+    expect([pathOf('b.js', '../c.js'), pathOf('a/b.js', '../../c.js')]).toEqual([null, null]);
+    expect(made({ 'a.js': "import '../b.js';", 'b.js': '' }).errors).toMatchObject([{ path: 'a.js', text: 'There is no file “../b.js” in this module' }]);
   });
 });
 

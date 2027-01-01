@@ -4,23 +4,23 @@ import { gives, inside, need, p } from './tools.js';
 const NAMES = "{ en: 'Water', ja: '水', 'zh-Hans': '水', 'zh-Hant': '水' }";
 
 export default [
-  { id: 'language', group: 'Language', code: 'language()', find: 'locale english japanese chinese current', text: 'The language that the module speaks now.', gives: gives('text', '`en`, `ja`, `zh-Hans` or `zh-Hant`. It is `en` when the module has no texts in the language of the app.'), example: "if (language() === 'ja') data.unit = '杯';", see: ['locale', 't', 'tip-languages'] },
-  { id: 'locale', group: 'Language', code: 'locale()', find: 'intl format region british american', text: 'How to write dates and numbers, for the `Intl` of the browser. For who reads English it may be `en-GB`, say.', gives: gives('text', ''), example: "const month = new Date().toLocaleDateString(locale(), { month: 'long' });\ntoast(month);", see: ['intl', 'dateText', 'language'] },
+  { id: 'language', group: 'Language', code: 'language()', find: 'locale english japanese chinese current', text: 'The language that the module speaks now.', gives: gives('text', '`en`, `ja`, `zh-Hans` or `zh-Hant`. It is `en` when the module has no texts in the language of the app.'), example: "when.opens(() => {\n  if (language() === 'ja') data.unit = '杯';\n});", see: ['locale', 't', 'tip-languages'] },
+  { id: 'locale', group: 'Language', code: 'locale()', find: 'intl format region british american', text: 'How to write dates and numbers, for the `Intl` of the browser. For who reads English it may be `en-GB`, say.', gives: gives('text', ''), example: "when.pressed('month', () => {\n  toast(new Date().toLocaleDateString(locale(), { month: 'long' }));\n});", see: ['intl', 'dateText', 'language'] },
   {
     id: 'intl', group: 'Language', code: 'intl(kind, options)', find: 'format number date list collator relative',
     text: 'One of the `Intl` tools of the browser, for the language now. Making one takes long, so they are kept.',
     params: [need('kind', 'text', '`NumberFormat`, `DateTimeFormat`, `ListFormat`, `Collator`…'), p('options', 'object', 'What that tool takes.')], gives: gives('object', ''),
-    tries: [["intl('ListFormat', { type: 'conjunction' }).format(['tea', 'milk', 'sugar'])", 'tea, milk and sugar']], see: ['locale', 'num', 'dateText'],
+    tries: [["intl('ListFormat', { type: 'conjunction' }).format(['tea', 'milk'])", 'tea and milk']], see: ['locale', 'num', 'dateText'],
   },
   { id: 'named', group: 'Language', code: 'named(names)', find: 'translation by language pick', text: 'The one for the language now, out of several.', params: [need('names', 'object', 'One for each language. English is needed.')], gives: gives('any value', 'The English one when there is none for the language.'), tries: [[`named(${NAMES})`, 'Water']], see: ['t', 'language'] },
   {
     id: 'speak', group: 'Language', code: 'await speak(language, texts)', find: 'set language translation load switch',
     text: 'Switches the language and its texts. The module does this by itself when it starts, with the words of the [Words](tip-languages) page.',
     params: [need('language', 'text', '`en`, `ja`, `zh-Hans` or `zh-Hant`.'), p('texts', 'object', 'For each language an object of texts, or a function that fetches it.', '{}')],
-    example: "await speak('ja', { ja: { 'Hello': 'こんにちは' } });\ntoast('Hello');", see: ['t', 'language', 'outside-kit'],
+    example: "when.pressed('japanese', async () => {\n  await speak('ja', { ja: { 'Hello': 'こんにちは' } });\n  toast('Hello');\n});", see: ['t', 'language', 'outside-kit'],
   },
   { id: 'commas', group: 'Texts', code: 'commas(...parts)', find: 'join list separator japanese', text: 'Puts texts after each other, with a comma as the language writes it. What is empty is left out.', params: [need('...parts', 'texts or lists', 'What to join.')], gives: gives('text', ''), tries: [["commas('Tokyo', '', 'Wednesday')", 'Tokyo, Wednesday']], see: ['join'] },
-  { id: 'compareText', group: 'Texts', code: 'compareText(a, b)', find: 'sort order alphabet collator', text: 'Compares two texts to sort them, as the language does. 2 comes before 10.', params: [need('a', 'text', 'One.'), need('b', 'text', 'The other.')], gives: gives('number', 'Below 0 when `a` comes first, above 0 when `b` does, 0 when they are the same.'), tries: [["['B10', 'a', 'B2'].sort(compareText)", ['a', 'B2', 'B10']]], see: ['sorted'] },
+  { id: 'compareText', group: 'Texts', code: 'compareText(a, b)', find: 'alphabet sort order collator', text: 'Compares two texts to sort them, as the language does. 2 comes before 10.', params: [need('a', 'text', 'One.'), need('b', 'text', 'The other.')], gives: gives('number', 'Below 0 when `a` comes first, above 0 when `b` does, 0 when they are the same.'), tries: [["['B10', 'a', 'B2'].sort(compareText)", ['a', 'B2', 'B10']]], see: ['sorted'] },
   {
     id: 'titleOf', group: 'Texts', code: 'titleOf(note)', find: 'note name untitled locked', text: 'What to call a note, whatever it has: its title, or "Untitled", or "Locked note".',
     params: [need('note', 'a note', 'The note.')], gives: gives('text', ''), tries: [["titleOf({ title: '' })", 'Untitled'], ["titleOf({ title: 'Kyoto' })", 'Kyoto']], see: ['a-note'],

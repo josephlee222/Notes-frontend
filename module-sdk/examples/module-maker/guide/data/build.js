@@ -29,7 +29,7 @@ export default [
     id: 'icon', group: 'Make', code: 'icon(path, name)', find: 'svg symbol picture material glyph',
     text: 'An icon from its outline, in the colour of the words around it.',
     params: [need('path', 'text', 'The `d` of an SVG path in a box of 24 by 24.'), p('name', 'text', 'A class for it.')], gives: gives('element', 'Screen readers leave it out, so say in words what it means.'),
-    example: "const PLUS = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z';\npart('area').node?.append(icon(PLUS));", see: ['svg', 'button'],
+    example: "const PLUS = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z';\nwhen.opens(() => part('area').node.append(icon(PLUS)));", see: ['svg', 'button'],
   },
   {
     id: 'button', group: 'Make', code: 'button(label, options)', find: 'press click make',
@@ -39,34 +39,34 @@ export default [
       ...inside('options', p('onclick', 'function', 'What it does.'), p('icon', 'text', 'The outline of an icon.'), p('round', 'yes or no', 'Only the icon is seen. The label is for who can\'t see it.'), p('class', 'text', '`primary`, `tonal`, `text` or `danger`.')),
     ],
     gives: gives('element', ''), body: ['Everything else in the options becomes an attribute, such as `disabled`.'],
-    example: 'const more = button(t(\'More\'), { class: \'tonal\', onclick: () => go(\'details\') });\npart(\'area\').node?.append(more);', see: ['parts.button', 'el', 'choices'],
+    example: 'when.opens(() => {\n  const more = button(t(\'More\'), { class: \'tonal\', onclick: () => go(\'details\') });\n  part(\'area\').node.append(more);\n});', see: ['parts.button', 'el', 'choices'],
   },
   {
     id: 'place', group: 'Draw again', code: 'place(parent, nodes)', find: 'children update diff render list keep focus',
     text: 'Puts these elements in another one, and leaves alone those that are in it already.',
     params: [need('parent', 'element', 'Where they go.'), need('nodes', 'list of elements', 'All that should be in it, in order.')],
     body: ['So nothing loses the focus and no movement is cut short. Keep the elements between two times you draw.'],
-    example: "const rows = new Map();\nconst rowOf = (book) => {\n  if (!rows.has(book.id)) rows.set(book.id, el('p', null, book.title));\n  return rows.get(book.id);\n};\nwhen.changes('books', () => place(part('area').node, data.books.map(rowOf)));", see: ['refill', 'keepFocus', 'el'],
+    example: "const rows = new Map();\nconst rowOf = (book) => {\n  if (!rows.has(book.id)) rows.set(book.id, el('p', null, book.title));\n  return rows.get(book.id);\n};\nconst draw = () => place(part('area').node, data.books.map(rowOf));\nwhen.opens(draw);\nwhen.changes('books', draw);", see: ['refill', 'keepFocus', 'el'],
   },
   {
     id: 'refill', group: 'Draw again', code: 'refill(node, key, make)', find: 'render update changed only when cache',
     text: 'Draws what is in an element again, but only when something changed.',
     params: [NODE, need('key', 'text', 'All that it shows, as one text. When it is the same as the last time, nothing happens.'), need('make', 'function', 'Gives what goes in: an element, a text or a list of them.')],
     gives: gives('yes or no', 'Whether it was drawn again.'),
-    example: "when.changes('glasses', () => {\n  refill(part('area').node, `${data.glasses}`, () => el('b', null, num(data.glasses)));\n});", see: ['place', 'keepFocus'],
+    example: "const draw = () => refill(part('area').node, `${data.glasses}`, () => el('b', null, num(data.glasses)));\nwhen.opens(draw);\nwhen.changes('glasses', draw);", see: ['place', 'keepFocus'],
   },
   {
     id: 'keepFocus', group: 'Draw again', code: 'keepFocus(root, draw, fallback)', find: 'focus cursor keyboard render',
     text: 'Draws anew what is in an element without losing the focus.',
     params: [need('root', 'element', 'What is drawn anew.'), need('draw', 'function', 'Draws it.'), p('fallback', 'function', 'Gives the element that gets the focus when the one before is gone: `(key)`.')],
     body: ['It goes to the element with the same `data-key` as before. So give your buttons one.'],
-    example: "const draw = () => part('area').node.replaceChildren(\n  ...data.books.map((book) => el('button', { 'data-key': book.id, onclick: () => go('book', book) }, book.title)),\n);\nwhen.changes('books', () => keepFocus(part('area').node, draw));", see: ['giveBack', 'place'],
+    example: "const draw = () => part('area').node.replaceChildren(\n  ...data.books.map((book) => el('button', { 'data-key': book.id, onclick: () => go('book', book) }, book.title)),\n);\nwhen.opens(draw);\nwhen.changes('books', () => keepFocus(part('area').node, draw));", see: ['giveBack', 'place'],
   },
   {
     id: 'giveBack', group: 'Draw again', code: 'giveBack(element)', find: 'focus return restore after dialog',
     text: 'Gives the focus back to an element, or to the one with the same `data-key` when the page was drawn anew.',
     params: [need('element', 'element', 'What had the focus: `document.activeElement` from before.')],
-    example: "const before = document.activeElement;\nawait tell('Done');\ngiveBack(before);", see: ['keepFocus', 'part.focus'],
+    example: "when.pressed('draw', () => {\n  const before = document.activeElement;\n  part('area').node.replaceChildren(el('button', { 'data-key': 'more' }, 'More'));\n  giveBack(before);\n});", see: ['keepFocus', 'part.focus'],
   },
   {
     id: 'oncePerFrame', group: 'Draw again', code: 'oncePerFrame(draw, options)', find: 'requestAnimationFrame throttle performance speed render',
@@ -78,7 +78,7 @@ export default [
   {
     id: 'grow', group: 'Little helpers', code: 'grow(textarea)', find: 'textarea auto height size lines',
     text: 'Makes a `textarea` as tall as the text in it.', params: [need('textarea', 'element', 'The `textarea`.')], gives: gives('element', 'The same one.'),
-    example: "part('area').node?.append(grow(el('textarea', { 'aria-label': 'Ideas' })));", see: ['el', 'parts.textField'],
+    example: "when.opens(() => {\n  part('area').node.append(grow(el('textarea', { 'aria-label': 'Ideas' })));\n});", see: ['el', 'parts.textField'],
   },
   {
     id: 'say', group: 'Little helpers', code: 'say(text, after)', find: 'accessibility aria live announce screen reader blind',

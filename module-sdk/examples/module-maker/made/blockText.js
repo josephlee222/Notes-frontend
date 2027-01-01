@@ -25,7 +25,7 @@ export function readValue(text, kind) {
 export function writeValue(value, kind) {
   if (kind === 'yesno') return value ? 'yes' : 'no';
   if (value && typeof value === 'object') return JSON.stringify(value);
-  const text = String(value ?? '');
+  const text = String(value ?? '').replace(/\p{Surrogate}/gu, '\ufffd'); // (half an emoji: no note can be saved with one)
   return /[\n\r]|^\s|\s$|^"/.test(text) ? JSON.stringify(text) : text;
 }
 /** The fields in the text of a block: { goal: 8 }. */

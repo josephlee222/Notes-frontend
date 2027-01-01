@@ -9,7 +9,7 @@ export default [
     id: 'storage', kind: 'value', code: 'storage', find: 'save database localstorage persist keep settings',
     text: 'A store on the server, for small values of this module. Each person has one of their own, the same on all their devices.',
     body: [
-      'You rarely need it: data that is kept [for each person](data-places) is saved here by itself, under the name `data`. So leave that name alone.',
+      'You rarely need it: data that is kept [for each person](data-places) is saved here by itself, under the name `$data`. So leave that name alone.',
       'Use it for what should not be read each time the module opens, such as old years, or for many things that are changed one at a time.',
       { list: [
         'There is room for 1 MB and 1,000 names in all for each person.',
@@ -17,7 +17,7 @@ export default [
         'It stays while the module is switched off. It goes when the person deletes it in Settings, or when the module is removed.',
       ] },
     ],
-    example: "await storage.set('year 2026', data.days);\nconst days = await storage.get('year 2026', []);", see: ['data', 'kept', 'limits-calls', 'permission:storage'],
+    example: "when.pressed('store', async () => {\n  await storage.set('year 2026', data.days);\n  data.days = [];\n});\nwhen.pressed('look', async () => {\n  data.days = await storage.get('year 2026', []);\n});", see: ['data', 'kept', 'limits-calls', 'permission:storage'],
   },
   {
     id: 'storage.get', code: 'await storage.get(key, fallback)', permission: 'storage', server: true, find: 'read load value saved',
@@ -58,7 +58,7 @@ export default [
     params: [p('prefix', 'text', 'Only names that begin with this.', "''")],
     gives: gives('object', '', [p('items', 'list of things', '`{ key, size, updated_at }` for each, by name.'), p('used', 'number', 'How many bytes the module keeps for this person, in all.'), p('limit', 'number', 'How many there may be.')]),
     errors: [WRONG],
-    example: "const { items } = await storage.list('year ');\ndata.years = items.map(({ key }) => key.slice(5));", see: ['storage.get', 'storage.delete'],
+    example: "when.opens(async () => {\n  const { items } = await storage.list('year ');\n  data.years = items.map(({ key }) => key.slice(5));\n});", see: ['storage.get', 'storage.delete'],
   },
   {
     id: 'kept', kind: 'method', code: 'kept(key, fallback, options)', permission: 'storage', find: 'sync save state store automatic devices merge',

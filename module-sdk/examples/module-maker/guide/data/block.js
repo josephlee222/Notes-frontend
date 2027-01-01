@@ -5,7 +5,7 @@ export default [
   {
     id: 'block', kind: 'value', code: 'block', only: ['block'], find: 'code fence text markdown', text: 'The block that the module draws in a note, and its text.',
     body: ['Data that is kept [in the note](data-places) is read from the block and written into it by itself. Use these for a text of another form.'],
-    example: "data.lines = split(context().code).length;", see: ['block.update', 'context', 'places.block'],
+    example: "when.opens(() => {\n  data.lines = split(context().code).length;\n});", see: ['block.update', 'context', 'places.block'],
   },
   {
     id: 'block.update', code: 'await block.update(code)', permission: 'notes.write', only: ['block'], find: 'save change text write note code',
@@ -36,7 +36,7 @@ export default [
     see: ['block.update', 'historyOf'],
   },
   {
-    id: 'historyOf', code: 'historyOf(options)', find: 'undo redo history ctrl z back',
+    id: 'historyOf', code: 'historyOf(options)', find: 'history undo redo ctrl z back',
     text: 'Undo and redo for changes that are made with `changesTo()`.',
     params: inside('options', need('changes', 'function', 'Gives what `changesTo()` gave.'), need('change', 'function', 'Makes a change: `(edit, { way })`. Give `way` on to `make()`.'), p('took', 'function', 'Runs when one was taken back or brought back, with `{ code, next }`: the text before and after it.')),
     gives: gives('object', '', [p('undo(), redo()', 'command', 'One step back, or forward again. What others changed in other lines stays.'), p('saved(change, was, now)', 'command', 'Tell it what was saved.'), p('lost()', 'command', 'Tell it that one was lost.')]),

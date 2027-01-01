@@ -43,6 +43,15 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
+  /* With a mouse: bars as slim as those of the app, in the colours of the page. */
+  @media (hover: hover) and (pointer: fine) {
+    :root {
+      scrollbar-color: color-mix(in srgb, var(--notes-text) 32%, transparent) transparent;
+    }
+    * {
+      scrollbar-width: thin;
+    }
+  }
   /* (Not on the root: rem counts from that.) */
   body {
     color: var(--notes-text);

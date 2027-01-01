@@ -54,7 +54,7 @@ export function PhoneWords({ open, texts, progress, suggestions, filled, act, kn
     { label: t('Languages'), icon: LanguageOutlined, onPick: () => chooseLanguages(open) },
   ];
   return (
-    <Box ref={scroller} data-scrolls sx={{ flex: 1, minWidth: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 4 }}>
+    <Box ref={scroller} data-scrolls tabIndex={-1} sx={{ outline: 'none', flex: 1, minWidth: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 4 }}>
       <Box sx={{ position: 'sticky', top: 0, zIndex: 6, mx: -2, px: 2, py: 1, display: 'flex', alignItems: 'center', gap: 1, bgcolor: 'background.default' }}>
         {query == null ? (
           <>

@@ -76,21 +76,23 @@ function ListStart({ label, value, onChange }) {
   );
 }
 
-/** A small number field, for the cells of a table. */
-export function NumberCell({ label, value, onChange, sx }) {
+/** A small number field, for the cells of a table. minus: with a button for it, where there is room. */
+export function NumberCell({ label, value, onChange, minus, sx }) {
   const [text, setText] = useState(() => String(value ?? 0));
+  const write = (to) => {
+    setText(to);
+    const now = numberFrom(to);
+    if (now !== null) onChange(now);
+  };
   return (
     <OutlinedInput
       fullWidth
       size="small"
       value={text}
       error={numberFrom(text) === null}
-      onChange={(e) => {
-        setText(e.target.value);
-        const now = numberFrom(e.target.value);
-        if (now !== null) onChange(now);
-      }}
+      onChange={(e) => write(e.target.value)}
       onBlur={() => setText(String(value ?? 0))}
+      endAdornment={minus && <MinusButton value={text} onChange={write} />}
       slotProps={{ input: { inputMode: 'decimal', autoComplete: 'off', 'aria-label': label } }}
       sx={sx}
     />

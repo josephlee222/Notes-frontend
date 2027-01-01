@@ -63,7 +63,7 @@ export function NumberInput({ label, help, value, onChange, min = -Infinity, max
   return (
     <Labelled label={label} help={help} htmlFor={id}>
       <Box sx={{ ...box, display: 'flex', alignItems: 'center', px: '1px', '&:focus-within': { borderColor: 'primary.main', boxShadow: (theme) => `inset 0 0 0 1px ${theme.palette.primary.main}` } }}>
-        {button(-1, RemoveRounded, t('Less'))}
+        {button(-1, RemoveRounded, t('Decrease'))}
         <InputBase
           id={id}
           value={typed ?? (shown == null ? '' : String(shown))}
@@ -81,7 +81,7 @@ export function NumberInput({ label, help, value, onChange, min = -Infinity, max
           inputProps={{ inputMode: 'decimal', style: { textAlign: 'center', fontVariantNumeric: 'tabular-nums' } }}
           sx={{ flex: 1, minWidth: 0 }}
         />
-        {button(1, AddRounded, t('More'))}
+        {button(1, AddRounded, t('Increase'))}
       </Box>
     </Labelled>
   );

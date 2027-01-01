@@ -1,6 +1,7 @@
 // What can be done with the modules that are kept here, from their cards and from the menu of an open one. Each says what came of it.
 import { openPage, snack, t, trouble } from 'notes-kit/react';
-import { addProject, index, readProject, removeProject } from '../state/store.js';
+import { compareVersions } from '../details/version.js';
+import { addProject, index, keepVersion, readProject, removeProject, wasPacked, writeProject } from '../state/store.js';
 import { freeTitle } from './names.js';
 
 /** The names that are in use. */
@@ -34,9 +35,24 @@ export async function remove(key, name) {
   }
 }
 
+/** The key of the one that is here under this name already, or undefined. */
+export const hereAs = (name) => Object.entries(index.value).sort(([, a], [, b]) => b.at - a.at).find(([, card]) => card.name.toLowerCase() === name.toLowerCase())?.[0];
+/** Keep a project out of a file here. over: the key of the one whose place it takes, which goes under its earlier versions; beside: another one has its name, so it gets another. packed: it is as it was packed. Gives { key, name }. */
+export async function takeIn(project, { over, beside, packed } = {}) {
+  if (over) {
+    const { project: before, stamp } = await readProject(over);
+    await keepVersion(over, before, { packed: false, name: `before ${new Date().toISOString().slice(0, 19)}` });
+    await writeProject(over, project, stamp);
+    if (packed && compareVersions(project.version, index.value[over]?.packed || '') > 0) wasPacked(over, project.version);
+    return { key: over, name: project.name };
+  }
+  const own = beside ? (await import('./rename.js')).copyOf(project, freeTitle(project.name, namesNow())) : project;
+  return { key: await addProject(own, { packed: packed && !beside && own.version }), name: own.name };
+}
 /** Go to what came out of a file. found: what OpenDialog gave. */
-export function goToOpened({ key, name, missing }) {
+export function goToOpened({ key, name, missing, over }) {
   openPage('project', { id: key });
+  if (over && !missing.length) return snack(t('“{name}” is open. What was here before is among its earlier versions.', { name }));
   snack(missing.length ? t('“{name}” is open, without the pictures that were not in the file', { name }) : t('“{name}” is open, and kept here from now on', { name }));
 }
 

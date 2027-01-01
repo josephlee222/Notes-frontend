@@ -3,6 +3,7 @@
 import { OWN } from '../../../kit/words.js';
 import { WORDS } from '../made/words.js';
 import { holes } from '../made/expr.js';
+import { QUOTED as PIECES } from './inLogic.js';
 import { codeOf } from './logic.js';
 import { PLACES, propsOf } from './catalogue.js';
 import { allParts } from './project.js';
@@ -14,7 +15,7 @@ const WHOLE = new RegExp(`^(?:${STRING})$`);
 const LIST = new RegExp(`\\bchoose\\(\\s*(?:${STRING})\\s*,\\s*\\[([^\\]]*)\\]`, 'g');
 const MORE = new RegExp(`\\b(?:ok|text|label|hint)\\s*:\\s*(${STRING})`, 'g');
 
-const withoutComments = (code) => String(code || '').replace(new RegExp(`${STRING}|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*`, 'g'), (all) => (all[0] === '/' ? ' ' : all));
+const withoutComments = (code) => String(code || '').replace(PIECES, (all) => (all[0] === '/' ? ' ' : all));
 /** What every tn() in the code is given: [one, several]. (Its first argument may be anything, with brackets and words of its own.) */
 function pairsIn(plain) {
   const pairs = [];

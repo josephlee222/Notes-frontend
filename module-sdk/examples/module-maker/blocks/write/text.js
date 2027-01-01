@@ -4,22 +4,21 @@ import { holes } from '../../made/expr.js';
 import { quote } from '../../model/print.js';
 import { DAY, listOf, NUMBER, TEXT, YESNO } from '../types.js';
 import { opposite } from './data.js';
-import { ATOM, CHOICE, inside, isOf, joined, OR, PLUS, textValue, TIMES, value } from './tools.js';
+import { ATOM, inside, isOf, joined, orEmpty, PLUS, textValue, TIMES, value } from './tools.js';
 
 const num = (code) => value(code, NUMBER);
 const textIn = (w, block, input) => w.value(block, input, 'text');
 /** Several values as one text: `${a} of ${b}`. Where a text in it has quotes or the signs of a comment they are put together with +, which stays easy to read. */
 function together(parts) {
-  const shown = (v) => (v.maybe ? `${inside(v, OR)} ?? ''` : v.code);
   const isText = (v) => typeof v.literal === 'string';
   const texts = parts.filter((v) => !(isText(v) && !v.literal));
   if (!texts.length) return textValue('', TEXT);
   if (texts.every(isText)) return textValue(texts.map((v) => v.literal).join(''), TEXT);
   if (texts.some((v) => isText(v) && /['"`\\]|\/[/*]/.test(v.literal))) {
     const all = isOf(texts[0], 'text') || isOf(texts[1] || texts[0], 'text') ? texts : [textValue('', TEXT), ...texts];
-    return value(all.map((v) => inside({ code: shown(v), order: v.maybe ? CHOICE : v.order }, TIMES)).join(' + '), TEXT, PLUS);
+    return value(all.map((v) => inside(orEmpty(v), TIMES)).join(' + '), TEXT, PLUS);
   }
-  return value(`\`${texts.map((v) => (isText(v) ? v.literal.replace(/\$\{/g, '\\${').replace(/\r/g, '\\r') : `\${${shown(v)}}`)).join('')}\``, TEXT);
+  return value(`\`${texts.map((v) => (isText(v) ? v.literal.replace(/\$\{/g, '\\${').replace(/\r/g, '\\r') : `\${${orEmpty(v).code}}`)).join('')}\``, TEXT);
 }
 
 export const WORDS = {
@@ -44,7 +43,7 @@ export const WORDS = {
   starts(w, block) {
     const text = textIn(w, block, 'TEXT');
     const sure = isOf(text, 'text', 'day') && !text.maybe;
-    return value(`${sure ? inside(text, ATOM) : `String(${text.maybe ? `${inside(text, OR)} ?? ''` : text.code})`}.${w.choice(block, 'HOW')}(${textIn(w, block, 'WHAT').code})`, YESNO);
+    return value(`${sure ? inside(text, ATOM) : `String(${orEmpty(text).code})`}.${w.choice(block, 'HOW')}(${textIn(w, block, 'WHAT').code})`, YESNO);
   },
   replace: (w, block) => w.call('replace', ['TEXT', 'FROM', 'TO'].map((input) => textIn(w, block, input).code), TEXT),
   letters: (w, block) => w.call('letters', [textIn(w, block, 'TEXT').code, w.value(block, 'FROM', 'number').code, w.value(block, 'TO', 'number').code], TEXT),

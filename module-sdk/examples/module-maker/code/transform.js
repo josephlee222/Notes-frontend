@@ -16,6 +16,8 @@ export function pathOf(from, to) {
   if (!/^\.{1,2}\//.test(to)) return null;
   const path = from.split('/').slice(0, -1);
   for (const part of to.replace(/[?#].*$/, '').split('/')) {
+    // (Out of the package: in the app there is nothing of it up there.)
+    if (part === '..' && !path.length) return null;
     if (part === '..') path.pop();
     else if (part && part !== '.') path.push(part);
   }

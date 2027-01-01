@@ -33,7 +33,7 @@ export function ThingRows({ fields, rows, onChange }) {
     const label = `${field.name || t('Field')} ${i + 1}`;
     const plain = wide ? { borderRadius: 0, fontSize: '0.875rem', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' } } : { borderRadius: '10px', fontSize: '0.875rem', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' } };
     if (field.kind === 'yesno') return <Checkbox checked={value === true} onChange={(e) => set(row, field, e.target.checked)} slotProps={{ input: { 'aria-label': label } }} sx={{ justifySelf: 'start', ml: wide ? 0.5 : -1 }} />;
-    if (field.kind === 'number') return <NumberCell key={field.kind} label={label} value={value} onChange={(v) => set(row, field, v)} sx={plain} />;
+    if (field.kind === 'number') return <NumberCell key={field.kind} label={label} value={value} minus={!wide} onChange={(v) => set(row, field, v)} sx={plain} />;
     if (field.kind !== 'text' && field.kind !== 'date') return <Typography variant="body2" color="textSecondary" sx={{ px: 1.5 }}>…</Typography>;
     return (
       <OutlinedInput

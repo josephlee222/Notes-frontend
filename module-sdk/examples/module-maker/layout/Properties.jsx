@@ -34,8 +34,11 @@ export function Head({ icon, title, name, end }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 48 }}>
       <Icon of={icon} sx={{ fontSize: 22, color: 'text.secondary', flex: 'none' }} />
-      <Typography component="h2" sx={{ flex: '1 1 auto', fontSize: '1.0625rem', fontWeight: 600, minWidth: 64, overflowWrap: 'anywhere', lineHeight: 1.25 }}>{title}</Typography>
-      {name && <NameTag name={name} />}
+      {/* (On a phone the buttons are beside them: the name goes under the title where both don't fit.) */}
+      <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5 }}>
+        <Typography component="h2" sx={{ flex: '1 1 auto', maxWidth: '100%', fontSize: '1.0625rem', fontWeight: 600, overflowWrap: 'break-word', lineHeight: 1.25 }}>{title}</Typography>
+        {name && <NameTag name={name} />}
+      </Box>
       {end}
     </Box>
   );
@@ -64,7 +67,7 @@ function NameTag({ name }) {
     setTimeout(() => document.activeElement === document.body && document.querySelector('[data-name-tag]')?.focus(), 80); // (the properties are new ones now)
   };
   return (
-    <ButtonBase data-name-tag title={t('Name in blocks and code')} aria-label={t('Name in blocks and code: {name}', { name })} onClick={rename} sx={{ borderRadius: '8px', minWidth: 0, flex: '0 1 auto', '&:hover > *': { bgcolor: 'action.selected', color: 'text.primary' }, '@media (pointer: coarse)': { minHeight: 40 } }}>
+    <ButtonBase data-name-tag title={t('Name in blocks and code')} aria-label={t('Name in blocks and code: {name}', { name })} onClick={rename} sx={{ borderRadius: '8px', minWidth: 0, maxWidth: '100%', flex: '0 1 auto', '&:hover > *': { bgcolor: 'action.selected', color: 'text.primary' }, '@media (pointer: coarse)': { minHeight: 40, my: -1 } }}>
       <Tag mono sx={{ overflow: 'hidden', textOverflow: 'ellipsis', transition: 'background-color 150ms' }}>{name}</Tag>
     </ButtonBase>
   );

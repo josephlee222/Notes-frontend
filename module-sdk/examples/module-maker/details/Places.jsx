@@ -4,7 +4,7 @@ import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import { confirm, Icon, snack, t, tn } from 'notes-kit/react';
 import { iconOfPlace } from '../layout/icons.js';
 import { PLACES } from '../model/catalogue.js';
-import { startOfBlock } from '../model/generate.js';
+import { languageOf, startOfBlock } from '../model/generate.js';
 import { hasLogic } from '../model/logic.js';
 import { addPlace, removePlace, setPlace } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -85,7 +85,7 @@ function PlaceFields({ id, now, wrong }) {
             help={t('In the text of the note the block begins with ``` and this name. Blocks that are in notes already are only found by the name that they have.')}
             mono
             value={now.language ?? ''}
-            placeholder={project.id}
+            placeholder={languageOf(project)}
             error={wrong.language}
             onChange={(text) => put({ language: text.trim().toLowerCase() || undefined }, 'language')}
             inputProps={{ 'data-field': 'language', maxLength: 30, autoCapitalize: 'off', spellCheck: false }}
@@ -93,13 +93,13 @@ function PlaceFields({ id, now, wrong }) {
           />
           <TextInput
             label={t('A new block starts with')}
-            help={t('What stands in a new block. Left empty it is the data that is kept in the note, as it is at first.')}
+            help={t('What stands in a new block. Left empty it is the data that is kept in the note, as it is at first, or the name of the module when there is none.')}
             mono
             multiline
             minRows={2}
             maxRows={8}
             value={now.template ?? ''}
-            placeholder={startOfBlock({ ...project, places: { ...project.places, block: { ...now, template: undefined } } }) || t('Nothing')}
+            placeholder={startOfBlock({ ...project, places: { ...project.places, block: { ...now, template: undefined } } })}
             error={wrong.template}
             onChange={(text) => put({ template: text || undefined }, 'template')}
             inputProps={{ 'data-field': 'template', spellCheck: false }}

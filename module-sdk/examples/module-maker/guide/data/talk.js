@@ -29,25 +29,25 @@ export default [
     see: ['toast', 'ask', 'choose'],
   },
   {
-    id: 'ask', kind: 'command', group: 'Questions', code: 'await ask(title, options)', find: 'prompt input text name type enter question window',
+    id: 'ask', kind: 'command', group: 'Questions', code: 'await ask(title, options)', find: 'prompt input text name type enter question window user',
     text: 'Asks for a line of text, in a window.',
     params: [
       TITLE('What to ask.'),
-      ...inside('options', p('value', 'text', 'What is there already, to change it.', "''"), p('label', 'text', 'What stands over the field.'), p('hint', 'text', 'Shows while nothing is written.'), p('ok', 'text', 'What the button says.', "'OK'"), p('most', 'number', 'How many letters fit in.', '200')),
+      ...inside('options', p('value', 'text', 'What is there already, to change it.', "''"), p('label', 'text', 'What stands over the field.'), p('hint', 'text', 'Shows while nothing is written.'), p('ok', 'text', 'What the button says.', "'OK'"), p('most', 'number', 'How many letters fit in.', '200'), VALUES),
     ],
     gives: gives('text', 'Without spaces at its ends, and never empty. `null` when they pressed Cancel.'),
     example: "when.pressed('add', async () => {\n  const title = await ask('What is it called?', { ok: 'Add' });\n  if (title) data.books.push({ title });\n});",
     see: ['choose', 'confirm'],
   },
   {
-    id: 'choose', kind: 'command', group: 'Questions', code: 'await choose(title, options, more)', find: 'select pick one option list radio menu question window',
+    id: 'choose', kind: 'command', group: 'Questions', code: 'await choose(title, options)', find: 'select pick one option list radio menu question window',
     text: 'Lets the person pick one of several, in a window.',
     params: [
       TITLE('What to ask.'),
       need('options', 'list', 'Texts, which are translated, or things with a `title` or a `name`.'),
-      ...inside('more', p('ok', 'text', 'What the button says.', "'OK'")),
     ],
     gives: gives('the one that was picked', 'The text or the thing itself. `null` when they pressed Cancel, or when there is nothing to choose from.'),
+    body: ['A press on one of them is the answer, and the window closes.'],
     example: "when.pressed('size', async () => {\n  const size = await choose('Which size?', ['Small', 'Medium', 'Large']);\n  if (size) data.size = size;\n});",
     see: ['ask', 'openMenu'],
   },
@@ -64,7 +64,7 @@ export default [
     params: [need('text', 'text', 'As it is in the language that you write the module in. The translations are under Words.'), p('values', 'object', 'Names to fill in, before those of the data.')],
     gives: gives('text', 'Numbers and days are written the way the language does.'),
     body: ['The commands that talk to the person, and the words of the parts, do this by themselves. You need it for text that you put on the page yourself, and for what you write into a note.'],
-    example: 'data.line = t(\'{name} has read {n} books\', { name: data.name, n: count(data.books) });',
+    example: 'when.changes(\'books\', () => {\n  data.line = t(\'{name} has read {n} books\', { name: data.name, n: count(data.books) });\n});',
     see: ['tn', 'textOf', 'sums-in-texts', 'tip-languages'],
   },
   {
@@ -72,7 +72,7 @@ export default [
     text: 'A text with a number in it, for languages that tell one from several.',
     params: [need('n', 'number', 'How many. It is `{n}` in the text.'), need('one', 'text', 'The text for one.'), need('several', 'text', 'The text for any other number. This is the one that is translated.'), p('values', 'object', 'More to fill in.')],
     gives: gives('text', 'Japanese and Chinese have one form for all numbers.'),
-    example: 'toast(tn(data.books.length, \'{n} book\', \'{n} books\'));',
+    example: 'when.pressed(\'count\', () => toast(tn(data.books.length, \'{n} book\', \'{n} books\')));',
     see: ['t', 'plural'],
   },
   {
@@ -80,6 +80,6 @@ export default [
     text: 'A value the way people read it, as sums in texts write it.',
     params: [need('value', 'any value', 'A number, a day, yes or no, a list or a thing.')],
     gives: gives('text', 'Numbers with at most 2 digits after the point, days such as 30 Dec 2026, Yes or No, lists with commas, of a thing its title.'),
-    example: "toast(textOf(data.week));\ntoast(textOf('2026-12-30'));", see: ['t', 'num', 'dateText'],
+    example: "when.pressed('copy', () => {\n  copyText(data.books.map((book) => `${book.title}: ${textOf(book.due)}`).join('\\n'));\n});", see: ['t', 'num', 'dateText'],
   },
 ];

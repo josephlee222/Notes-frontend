@@ -9,6 +9,13 @@ export function freeTitle(name, taken) {
   for (let n = 2; ; n++) if (!has.has(`${name} ${n}`.toLowerCase())) return `${name} ${n}`;
 }
 
+/** The translations of a project's name, for the same name with a number behind it: 'Counter 2' is 'カウンター 2'. Another name has none. */
+export function numberedWords({ name, words }, called) {
+  const number = called.startsWith(`${name} `) ? /^ \d+$/.exec(called.slice(name.length))?.[0] : undefined;
+  if (!number) return words;
+  return Object.fromEntries(Object.entries(words).map(([l, all]) => [l, all[name] ? { ...all, [called]: all[name] + number } : all]));
+}
+
 export const few = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
 /** Some are the app's own: a module can't be 'calendar'. */
 const isTaken = (id) => manifestProblems({ id }, []).some((problem) => problem.includes('is taken'));

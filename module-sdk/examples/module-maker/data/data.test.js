@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addData, newPart, newProject, putPart, setLogic } from '../model/project.js';
+import { addData, newPart, newProject, putPart, renameData, setLogic } from '../model/project.js';
 import { codeWith, renameField } from './fields.js';
 import { nameOf, saveData, withoutData } from './saveData.js';
 import { blocksWith, linesWith, usesOf } from './uses.js';
@@ -30,6 +30,7 @@ describe('where data is used', () => {
   it('is found in code, with its lines', () => {
     const code = "// data.goal\nimport { data } from './kit.js';\ndata.goal += 1;\nreset('goal');\nconst { goal, books } = data;\ntoast('{goal} glasses');\nmydata.goal; data.goals; data['goal'];\nwhen.changes(\"goal\", () => {});\nconst x = { data: goal };";
     expect(linesWith(code, 'goal')).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(linesWith("[...data.goal];\nmy.data.goal;\nt('{goal} to go', { goal: 3 });\ndata?.['goal'];", 'goal')).toEqual([1, 4]);
     const p = setLogic(library(), 'main', { use: 'code', text: code });
     expect(usesOf(p, 'goal').at(-1)).toMatchObject({ kind: 'code', name: 'main', count: 6, at: { tab: 'logic', screen: 'main', logic: null, reveal: { line: 3 } } });
   });
@@ -61,6 +62,7 @@ describe('a field with another name', () => {
     const p = setLogic(library(), 'main', { use: 'code', text: "data.books.push({ title: '' }); // pages" });
     expect(codeWith(p, 'title')).toEqual(['main']);
     expect(codeWith(p, 'pages')).toEqual([]);
+    expect(codeWith(setLogic(library(), 'main', { use: 'code', text: "toast('{title} is gone', { item })" }), 'title')).toEqual(['main']);
   });
 });
 
@@ -134,6 +136,26 @@ describe('a field gets another name in the blocks', () => {
     expect(Object.keys(added.inputs)).toEqual(['FIELD_name', 'FIELD_pages']);
     expect(added.extraState).toEqual({ fields: ['name', 'pages'] });
     expect(removed.fields).toEqual({ DATA: 'books', FIELD: 'name' });
+  });
+
+  it('in words about what was pressed or whose turn it is, and only there', () => {
+    const words = (id, TEXT, next) => block('words', { TEXT }, { id, ...(next && { next: { block: next } }) });
+    const pressed = (PART, next) => block('when_pressed', { PART }, { next: { block: next } });
+    const loop = block('for_each', { VAR: 'item' }, { inputs: { LIST: { block: block('sorted', {}, { inputs: { LIST: { block: block('data', { DATA: 'books' }) } } }) }, DO: { block: words('c', 'Read {title}') } } });
+    let p = withBlocks({ books, title: { kind: 'text', start: '' } }, pressed('remove', words('a', '{title} was deleted', block('sum', { SUM: 'item.title + title' }))), pressed('add', words('b', '{title} was added', loop)));
+    p = putPart(p, newPart(p, 'list', { items: 'books' }), { screen: 'main' });
+    p = putPart(p, { ...newPart(p, 'button'), name: 'remove' }, { screen: 'main', inside: 'list' });
+    p = putPart(p, { ...newPart(p, 'button'), name: 'add' }, { screen: 'main' });
+    p = { ...p, words: { ja: { '{title} was deleted': '{title}を削除', '{title} was added': '{title}を追加' } } };
+    const texts = (now) => [...JSON.stringify(now.logic.main.blocks).matchAll(/"(?:TEXT|SUM)":"([^"]*)"/g)].map((m) => m[1]);
+    const field = renameField(p, 'books', 'title', 'name');
+    expect(texts(field)).toEqual(['{name} was deleted', 'item.name + name', '{title} was added', 'Read {name}']);
+    expect(field.words.ja).toEqual({ '{name} was deleted': '{name}を削除', '{title} was added': '{title}を追加' });
+    // (And the other way round: the data that is called the same.)
+    const data = renameData(p, 'title', 'wanted');
+    expect(texts(data)).toEqual(['{title} was deleted', 'item.title + title', '{wanted} was added', 'Read {title}']);
+    expect(data.words.ja).toMatchObject({ '{title} was deleted': '{title}を削除', '{wanted} was added': '{wanted}を追加' });
+    expect(usesOf(p, 'title')).toMatchObject([{ kind: 'blocks', count: 1, at: { reveal: { block: 'b' } } }]);
   });
 
   it('but not in those of another list', () => {

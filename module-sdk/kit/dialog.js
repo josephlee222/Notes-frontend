@@ -4,9 +4,28 @@ import { el, giveBack } from './elements.js';
 import { field } from './fields.js';
 import { isEnter } from './keys.js';
 import { animate } from './motion.js';
+import { reveal } from './popover.js';
 import { t } from './texts.js';
 
 let made = 0;
+
+/**
+ * A frame that is only as tall as its page (a code block, a menu action) has no room for a dialog when there is little on the page: then the page is as tall as
+ * the dialog needs, for as long as it is open. And in the middle of a tall one it can be out of sight. Gives a function that ends it.
+ */
+function makeRoom(form) {
+  const page = document.documentElement;
+  if (!page.style?.overflowY) return () => {}; // (what fitHeight() of the SDK sets)
+  const fit = () => (page.style.minHeight = `${form.offsetHeight + 32}px`);
+  fit();
+  const watch = new ResizeObserver(fit); // (a field may say what is wrong with it)
+  watch.observe(form);
+  setTimeout(() => form.isConnected && reveal(form), 200);
+  return () => {
+    watch.disconnect();
+    page.style.minHeight = '';
+  };
+}
 
 /**
  * A dialog. Resolves once it is gone: with the value of the action that was picked, or null when it was dismissed.
@@ -26,6 +45,7 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
       if (over || value === undefined) return;
       over = true;
       uncover();
+      leaveRoom();
       // (Only when it is gone: before that nothing beside it can have the focus, or be read out.)
       animate(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).then(() => {
         root.close();
@@ -39,11 +59,8 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     const buttons = actions.map((a) =>
       el('button', { type: a.primary ? 'submit' : 'button', class: ['button', a.primary ? 'tonal' : 'text', a.danger && 'danger', a.start && 'start'].filter(Boolean).join(' '), onclick: a.primary ? null : () => take(a) }, a.label),
     );
-    const root = el(
-      'dialog',
-      { class: `dialog ${name}`.trim(), 'aria-labelledby': id },
-      el('form', { novalidate: true, onsubmit: (e) => (e.preventDefault(), primary && take(primary)) }, el('h2', { id }, title), el('div', { class: 'dialog-body' }, body), el('div', { class: 'dialog-actions' }, buttons)),
-    );
+    const form = el('form', { novalidate: true, onsubmit: (e) => (e.preventDefault(), primary && take(primary)) }, el('h2', { id }, title), el('div', { class: 'dialog-body' }, body), el('div', { class: 'dialog-actions' }, buttons));
+    const root = el('dialog', { class: `dialog ${name}`.trim(), 'aria-labelledby': id }, form);
     root.addEventListener('cancel', (e) => (e.preventDefault(), finish(null)));
     // What is typed or pasted in it is not for the page under it.
     for (const type of ['copy', 'cut', 'paste', 'keyup']) root.addEventListener(type, (e) => e.stopPropagation());
@@ -67,6 +84,7 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     document.body.append(root);
     root.showModal();
     const uncover = bar.cover('dim', () => finish(null));
+    const leaveRoom = makeRoom(form);
     onOpen?.({ enable: (on) => primary && (buttons[actions.indexOf(primary)].disabled = !on), finish });
     // (Not on what can't be taken back: Enter would be too quick.)
     const first = root.querySelector('[data-focus]') || root.querySelector('input:checked, select') || buttons.findLast((b) => !b.matches('.danger')) || buttons[0];

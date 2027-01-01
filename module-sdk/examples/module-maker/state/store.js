@@ -4,14 +4,21 @@
 //   v:<key>:<version>   how it was when it was packed: the same, with { at, version }
 import { useEffect, useSyncExternalStore } from 'react';
 import { storage } from 'notes-sdk';
-import { kept } from 'notes-kit/react';
+import { kept, mergeFields } from 'notes-kit';
 import { deflate } from '../../../zip.mjs';
 import { tidy } from '../model/project.js';
 
-const VERSIONS = 5; // how many are kept of a project
+const VERSIONS = 5; // how many are kept of a project that were packed
+const OTHERS = 3; // and how many that were put aside
 export const PICTURES_MOST = 200 * 1024; // of a project, as they are kept
 
-export const index = kept('projects', {});
+/** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. */
+function mergeCards(mine, theirs, before) {
+  const all = mergeFields(mine, theirs, before);
+  for (const key of Object.keys(all)) if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
+  return all;
+}
+export const index = kept('projects', {}, { merge: mergeCards, store: storage });
 /** What the first page shows: { projects: [{ key, name, … }], loading, error, reload }, the one that was changed last first. */
 export function useProjects() {
   const { value, ready, error } = useSyncExternalStore(index.onChange, () => index.state);
@@ -42,23 +49,29 @@ const gone = new Set(); // (one that is still open on the page may want to save 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 /** What the first page shows of a project. */
 const cardOf = (project, size) => ({ name: project.name, names: Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, all[project.name]]).filter(([, name]) => name)), summary: project.summary, color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
-const note = (key, card) => index.set((all) => ({ ...all, [key]: { ...all[key], ...card } }));
+function note(key, card) {
+  if (!index.ready) index.load().catch(() => {}); // (the first page wasn't there yet: it is kept only once it was read)
+  index.set((all) => ({ ...all, [key]: { ...all[key], ...card } }));
+}
 
-/** A new one is kept: gives its key. */
-export async function addProject(project) {
+/** A new one is kept: gives its key. packed: the version it was packed in before, when it comes from there. */
+export async function addProject(project, { packed } = {}) {
   const key = newKey();
   const value = await shrink(project);
   await storage.set(`p:${key}`, value);
-  note(key, cardOf(project, JSON.stringify(value).length));
+  note(key, { ...cardOf(project, JSON.stringify(value).length), ...(packed && { packed }) });
   return key;
 }
+/** A project that is here was packed in this version, though not here. */
+export const wasPacked = (key, packed) => note(key, { packed });
 /** { project, stamp }: stamp says which one this is, for saving over it. Rejects with code 'gone' when it isn't there. */
 export async function readProject(key) {
   const { value, updated_at: stamp } = await storage.entry(`p:${key}`);
   if (!value) throw Object.assign(new Error('This module is gone'), { code: 'gone' });
   return { project: await grow(value), stamp };
 }
-/** Write it over the one with this stamp; gives the new stamp. Rejects with code 'conflict' and { project, stamp } of the other when another device wrote meanwhile. */
+/** Write it over the one with this stamp; gives the new stamp. Rejects with code 'conflict' and { project, stamp } of the other when another device wrote meanwhile; without a project when
+ *  it was deleted there. */
 export async function writeProject(key, project, stamp) {
   if (gone.has(key)) return stamp;
   const value = await shrink(project);
@@ -71,15 +84,33 @@ export async function writeProject(key, project, stamp) {
     throw Object.assign(new Error('Changed on another device'), { code: 'conflict', project: e.data.value && (await grow(e.data.value)), stamp: e.data.updated_at });
   }
 }
+/** The last words of a page that goes: at once, so it isn't packed. Gives the new stamp, if anyone is left to hear it. */
+export async function writeLast(key, project, stamp) {
+  if (gone.has(key)) return stamp;
+  const json = JSON.stringify(project);
+  const sent = storage.set(`p:${key}`, { json }, stamp === undefined ? {} : { updatedAt: stamp });
+  note(key, cardOf(project, json.length));
+  index.flush().catch(() => {});
+  return (await sent).updated_at;
+}
 /** Take a project away. Gives a function that brings it back. */
 export async function removeProject(key) {
   const card = index.value[key];
   gone.add(key);
-  const { value } = await storage.entry(`p:${key}`);
-  const { items } = await storage.list(`v:${key}:`);
-  const old = await Promise.all(items.map(async (i) => [i.key, await storage.get(i.key)]));
+  let value;
+  let old;
+  try {
+    ({ value } = await storage.entry(`p:${key}`));
+    const { items } = await storage.list(`v:${key}:`);
+    old = await Promise.all(items.map(async (i) => [i.key, await storage.get(i.key)]));
+    await storage.delete(`p:${key}`);
+  } catch (e) {
+    gone.delete(key); // (it is still there, and can be worked on)
+    throw e;
+  }
   index.set((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
-  await Promise.all([`p:${key}`, ...items.map((i) => i.key)].map((k) => storage.delete(k)));
+  // (Its versions only take room from here on.)
+  await Promise.all(old.map(([k]) => storage.delete(k).catch(() => {})));
   return async () => {
     gone.delete(key);
     if (value) await storage.set(`p:${key}`, value);
@@ -94,7 +125,10 @@ export async function keepVersion(key, project, { packed = true, name = project.
   await storage.set(`v:${key}:${name}`, { ...(await shrink(project)), at, version: project.version, packed });
   if (packed) note(key, { packed: project.version });
   const { items } = await storage.list(`v:${key}:`);
-  const old = items.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).slice(VERSIONS);
+  // (Each for itself: what is put aside time and again, as with two open tabs, doesn't push out the packed ones.)
+  const isAside = (i) => /^(?:other|before) /.test(i.key.slice(`v:${key}:`.length));
+  const newest = items.sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  const old = [...newest.filter((i) => !isAside(i)).slice(VERSIONS), ...newest.filter(isAside).slice(OTHERS)];
   await Promise.all(old.map((i) => storage.delete(i.key)));
 }
 /** [{ key, version, at, packed }], the newest first. */
@@ -104,5 +138,11 @@ export async function versionsOf(key) {
   return all.map(({ key: id, version, at, packed }) => ({ key: id, version, at, packed })).sort((a, b) => b.at - a.at);
 }
 export const openVersion = async (key) => grow(await storage.get(key));
-/** { used, limit } in bytes. */
-export const room = () => storage.list('p:').then(({ used, limit }) => ({ used, limit }));
+const JUST_NOW = 60_000;
+/** { used, limit } in bytes. A project that has no card, as its page went away too early, gets one: nobody could open or delete it otherwise. */
+export async function room() {
+  const { items, used, limit } = await storage.list('p:');
+  const lost = index.ready ? items.filter((i) => Date.now() - Date.parse(i.updated_at) > JUST_NOW).map((i) => [i.key.slice(2), i.size]).filter(([key]) => !index.value[key] && !gone.has(key)) : [];
+  for (const [key, size] of lost) await readProject(key).then(({ project }) => note(key, cardOf(project, size)), () => {});
+  return { used, limit };
+}

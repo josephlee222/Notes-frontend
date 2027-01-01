@@ -7,6 +7,7 @@ import { nextDiagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { crosshairCursor, Decoration, drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection, tooltips } from '@codemirror/view';
+import { t } from 'notes-kit/react';
 import { checking, completing, explaining } from './assist.js';
 import { cssLanguage } from './css.js';
 import { phrases } from './phrases.js';
@@ -43,7 +44,7 @@ const marker = (open) => {
 export function extensionsFor({ world, kind, readOnly, touch, slots, panel, onUpdate }) {
   return [
     EditorState.phrases.of(phrases()),
-    EditorView.contentAttributes.of({ 'aria-label': world.label(), 'aria-multiline': 'true', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', translate: 'no', 'data-gramm': 'false', ...(readOnly && { tabindex: '0', 'aria-readonly': 'true' }) }),
+    EditorView.contentAttributes.of({ 'aria-label': world.label(), 'aria-multiline': 'true', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', translate: 'no', 'data-gramm': 'false', ...(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : { 'aria-description': t('Escape and then Tab leaves the code.') }) }),
     lineNumbers(),
     !touch && [codeFolding({ placeholderText: '…' }), foldGutter({ markerDOM: marker })],
     highlightActiveLine(),

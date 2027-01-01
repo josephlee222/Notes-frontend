@@ -11,7 +11,7 @@ import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { useTheme } from '@mui/material/styles';
 import { isComposing, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
-import { Grip, Segments, ToolButton, Tools, useVeryWide, useWide } from '../ui/controls.jsx';
+import { Grip, Segments, ToolButton, Tools, useBackCloses, useVeryWide, useWide } from '../ui/controls.jsx';
 import { ScreenPicker } from '../ui/ScreenPicker.jsx';
 import { Canvas } from './Canvas.jsx';
 import { Ghost } from './Ghost.jsx';
@@ -61,7 +61,7 @@ function OnComputer() {
         <Box sx={{ px: 2, pt: 2, pb: 1.5, flex: 'none' }}>
           <Segments small label={t('What shows here')} value={left} onChange={setLeft} options={[{ value: 'parts', label: t('Parts') }, { value: 'outline', label: t('Outline') }]} />
         </Box>
-        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pt: 0.25 }}>{left === 'parts' ? <PartsList tall={!roomy} /> : <Outline />}</Box>
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', pl: 2, pr: 1.5, pt: 0.25 }}>{left === 'parts' ? <PartsList tall={!roomy} /> : <Outline />}</Box>
       </Box>
       <Box sx={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column', bgcolor: ground }}>
         <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1.5, pt: 2, pb: 1.5, flex: 'none' }}>
@@ -93,6 +93,7 @@ function OnPhone() {
     setAbout(null);
     select(null);
   };
+  useBackCloses(shown && !sheet, close);
   const picked = (name) => {
     setSheet(null);
     setAbout(name ? null : screen);
@@ -134,7 +135,7 @@ function LowSheet({ open, title, away, onClose, children }) {
       anchor="bottom"
       open={open}
       onClose={onClose}
-      slotProps={{ backdrop: { sx: { transition: 'opacity 150ms', ...gone } }, paper: { role: 'dialog', 'aria-label': title, sx: { maxHeight: '82dvh', borderRadius: '24px 24px 0 0', transition: 'opacity 150ms', ...gone } } }}
+      slotProps={{ backdrop: { sx: { transition: 'opacity 150ms', ...gone } }, paper: { role: 'dialog', 'aria-modal': true, 'aria-label': title, sx: { maxHeight: '82dvh', borderRadius: '24px 24px 0 0', transition: 'opacity 150ms', ...gone } } }}
     >
       <Grip onClose={onClose} />
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pb: 0.5, flex: 'none' }}>

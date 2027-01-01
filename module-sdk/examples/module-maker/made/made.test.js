@@ -27,8 +27,18 @@ describe('a sum', () => {
   it('has the functions', () => {
     expect([is('round(2.345, 2)'), is('round(1.005, 2)'), is('sum(books, "pages")'), is('count(where(books, "done", true))'), is('first(sorted(books, "title")).title'), is('if(done, 1, 2)'), is('max(week)'), is('plural(1, "cup", "cups")')]).toEqual([2.35, 1.01, 15, 1, 'A', 2, 5, 'cup']);
   });
+  it('looks at each value once, however many stand in a row', () => {
+    let looks = 0;
+    const count = (value) => () => ++looks && value;
+    expect(work(Array(30).fill('a').join(' or '), count('yes'))).toBe('yes');
+    expect(work(Array(30).fill('a').join(' and '), count(0))).toBe(0);
+    expect(looks).toBe(2);
+  });
   it('says what is wrong with it', () => {
     for (const wrong of ['', '1 +', '(1', 'a b', 'foo(1)', '1 @ 2', 'a.', ')']) expect(compile(wrong).error, wrong).not.toBe('');
+  });
+  it('comes to nothing when it can be read and not worked out', () => {
+    expect(work('lower(a) + 1', () => ({ toString: 1, valueOf: 1 }))).toBe(undefined);
   });
   it('fills in texts', () => {
     expect(fillIn('{glasses} of {goal * 2}, {{x}}, {a b}', get)).toBe('5 of 16, {x}, {a b}');
@@ -45,6 +55,14 @@ describe('the small helpers', () => {
   it('take what is missing for nothing', () => {
     expect([functions.sum(null), functions.count(undefined), functions.round('x'), functions.average([]), functions.first([]), functions.addDays('', 1), functions.daysBetween('x', '2026-01-01'), functions.contains(null, 'a')]).toEqual([0, 0, 0, 0, undefined, '', 0, false]);
     expect(functions.FUNCTIONS.dateText('nonsense')).toBe('nonsense');
+  });
+  it('end the last days with today, however many', () => {
+    for (const many of [1, 7, 2.5, 20_000]) expect(functions.lastDays(many).at(-1), many).toBe(functions.today());
+    expect([functions.lastDays().length, functions.lastDays('x')]).toEqual([7, []]);
+  });
+  it('do their best with a unit and a size that nobody knows', () => {
+    expect([functions.amount(3, 'day'), functions.amount(3, 'bottles'), functions.amount(3), is("amount(goal, 'cups')")]).toEqual(['3 days', '3 bottles', '3', '8 cups']);
+    expect([functions.weekday('2026-12-30', 'short'), functions.weekday('2026-12-30', 'tiny'), is("weekday('2026-12-30', nothing)")]).toEqual(['Wed', 'Wednesday', 'Wednesday']);
   });
   it('count words in every language', () => {
     expect(functions.words('Two words')).toBe(2);

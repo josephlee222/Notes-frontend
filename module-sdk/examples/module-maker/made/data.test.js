@@ -110,6 +110,14 @@ describe('things that move', () => {
 });
 
 describe('what it starts with', () => {
+  it('is not there while the files of the screens are read, and says so', async () => {
+    vi.resetModules();
+    vi.doMock('notes-sdk', () => ({ block: {}, storage: {}, context: () => ({}), connect: async () => ({}), ui: {}, bar: {}, notes: {} }));
+    const { begin, data } = await import('./data.js');
+    expect(() => (data.n = 1)).toThrow(/when\.opens/);
+    begin({});
+    expect(() => (data.n = 1)).toThrow(/add one first/);
+  });
   it('stays the same things while other data changes', async () => {
     const server = makeServer();
     const { data } = await device(server, { ...BOOKS, books: { ...BOOKS.books, start: [{ title: 'Momo' }, { id: 's1', title: 'Kitchen' }] } });
@@ -123,6 +131,56 @@ describe('what it starts with', () => {
     server.kept.set('$data', { value: { n: [1], books: 7, done: [{ id: 'a', title: 'Momo' }, 3], loud: 'yes', gone: 1 }, updated_at: 't0' });
     const { data } = await device(server, { ...BOOKS, loud: { kind: 'text', start: '' } });
     expect(copy(data)).toEqual({ n: 0, books: [], done: [], loud: 'yes' });
+  });
+});
+
+describe('a field that things got later', () => {
+  const MORE = { books: { kind: 'records', fields: { title: { kind: 'text' }, count: { kind: 'number' }, done: { kind: 'yesno' } }, start: [{ id: 's9', title: 'First' }] }, done: BOOKS.done, n: BOOKS.n };
+  it('is there in the things from before, as it is at first', async () => {
+    const server = makeServer();
+    server.kept.set('$data', { value: { books: [{ id: 'a', title: 'Momo' }] }, updated_at: 't0' });
+    const { data, reset } = await device(server, MORE);
+    data.books[0].count += 1;
+    await settle(1000);
+    expect(server.data.books).toEqual([{ id: 'a', title: 'Momo', count: 1, done: false }]);
+    reset('books');
+    expect(copy(data.books)).toEqual([{ id: 's9', title: 'First', count: 0, done: false }]);
+  });
+  it('is there at once in a thing that is put in without it, and soon in one from another list', async () => {
+    const { data } = await device(makeServer(), MORE);
+    data.books.push({ title: 'Kitchen' });
+    data.books.at(-1).count += 2;
+    expect(data.books.at(-1).count).toBe(2);
+    data.done = [{ title: 'Momo' }];
+    const book = data.done[0];
+    data.books.push(book);
+    await settle();
+    expect([data.books.at(-1).count, Object.hasOwn(data.done[0], 'count')]).toEqual([0, false]);
+  });
+  it('is no change: what the other device counted meanwhile stays', async () => {
+    const server = makeServer();
+    server.kept.set('$data', { value: { books: [{ id: 'a', title: 'Momo' }] }, updated_at: 't0' });
+    const [a, b] = [await device(server, MORE), await device(server, MORE)];
+    a.data.books[0].count = 5;
+    await settle(1000);
+    b.data.books[0].title = 'Momo!';
+    await settle(2000);
+    expect(server.data.books).toEqual([{ id: 'a', title: 'Momo!', count: 5, done: false }]);
+  });
+  it('of another kind than before is read as what it is now', async () => {
+    const server = makeServer();
+    server.kept.set('$data', { value: { n: '5', books: [{ id: 'a', title: 7, count: '3' }, { id: 'b', title: 'x', count: 'many' }] }, updated_at: 't0' });
+    const { data } = await device(server, MORE);
+    data.n += 1;
+    data.books[0].count += 1;
+    expect(copy(data)).toMatchObject({ n: 6, books: [{ title: '7', count: 4 }, { title: 'x', count: 0 }] });
+  });
+  it('is there in the things of a block, too, and nothing is written for that alone', async () => {
+    const server = makeServer();
+    server.code = 'books: [{"title":"Momo"},{"id":"b","title":"Kitchen"}]';
+    const { data } = await device(server, { books: { ...MORE.books, keep: 'block' } }, { isBlock: true });
+    await settle(1000);
+    expect([data.books.map((one) => one.count), server.code]).toEqual([[0, 0], 'books: [{"title":"Momo"},{"id":"b","title":"Kitchen"}]']);
   });
 });
 
@@ -229,6 +287,48 @@ describe('two devices', () => {
     b.data.books.push({ title: 'C' });
     await settle(2000);
     expect(server.data.books.map((x) => x.title)).toEqual(['B', 'C']);
+  });
+});
+
+describe('three devices', () => {
+  it('come to the same, and lose nothing, whatever fails meanwhile', async () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = seed * 7919;
+      const next = (n) => Math.floor(((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648) * n);
+      const server = makeServer();
+      const { set } = server.storage;
+      // (Now and then it is saved, and the answer gets lost.)
+      server.storage.set = async (...given) => {
+        const answer = await set(...given);
+        if (server.deaf) throw Object.assign(new Error('away'), { code: 'network' });
+        return answer;
+      };
+      const all = [await device(server, BOOKS), await device(server, BOOKS), await device(server, BOOKS)];
+      const [there, gone] = [new Set(), new Set()];
+      for (let i = 0; i < 60; i++) {
+        const { data, newId } = all[next(3)];
+        const list = next(3) ? data.books : data.done;
+        const at = next(Math.max(list.length, 1));
+        if (next(3) === 0 || !list.length) {
+          const id = newId();
+          there.add(id);
+          list.push({ id, title: `Book ${i}` });
+        } else if (next(4) === 0) gone.add(list.splice(at, 1)[0].id);
+        else list[at].title += '!';
+        server.fails = next(5) ? null : Object.assign(new Error('away'), { code: 'network' });
+        server.deaf = next(5) === 0;
+        await settle(next(3) ? 50 : 3000);
+      }
+      server.fails = server.deaf = null;
+      for (let i = 0; i < 4; i++) {
+        await settle(40_000);
+        document.dispatchEvent(new Event('visibilitychange'));
+      }
+      await settle(5000);
+      const ids = [...server.data.books, ...server.data.done].map((one) => one.id);
+      expect(ids.toSorted(), `seed ${seed}`).toEqual([...there].filter((id) => !gone.has(id)).toSorted());
+      for (const { data, problems } of all) expect([copy(data.books), copy(data.done), problems.storage], `seed ${seed}`).toEqual([server.data.books, server.data.done, null]);
+    }
   });
 });
 

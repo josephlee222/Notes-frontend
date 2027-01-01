@@ -44,6 +44,13 @@ describe('the search', () => {
     has('clipboard', 'copyText');
     has('is pressed', 'when.pressed');
     has('open a note', 'ui.openNote');
+    has('how do I save something', 'data', 1);
+    has('how do I make a button', 'parts.button', 3);
+    has('add to a note', 'notes.change', 2);
+    has('are you sure', 'confirm', 2);
+    has('ask the user', 'ask', 2);
+    has('too many requests', 'error:rate_limited');
+    has('play a sound', 'sandbox');
   });
   it('allows a slip of the pen', () => {
     expect(first('tosat', 2)).toContain('toast');

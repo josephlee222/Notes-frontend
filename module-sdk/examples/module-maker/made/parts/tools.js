@@ -22,9 +22,19 @@ export const outline = (icon) => (typeof icon === 'string' ? icon : icon?.d) || 
 /** The gap between parts. */
 export const gapOf = ({ gap = 'medium' }) => `gap-${gap}`;
 
-/** Make an element do what a button does: a press, Enter and Space. on: whether it does. */
+const CONTROLS = 'button, input, textarea, select, a';
+/** What is written in an element, without what its buttons and menus say. */
+function wordsIn(node) {
+  const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const words = [];
+  while (texts.nextNode()) if (!texts.currentNode.parentElement.closest('button, select, style')) words.push(texts.currentNode.data.trim());
+  return words.filter(Boolean).join(' ');
+}
+
+/** Make an element do what a button does: a press, Enter and Space. What comes back is told on(yes or no) each time that what is in it was drawn. */
 export function pressable(node, run) {
   let on = false;
+  let role = null;
   const own = (e) => !e.target.closest('button, input, textarea, select, a, label, [role=button]') || e.target.closest('button, input, textarea, select, a, label, [role=button]') === node;
   node.addEventListener('click', (e) => on && own(e) && run(e));
   node.addEventListener('keydown', (e) => {
@@ -33,10 +43,17 @@ export function pressable(node, run) {
     run(e);
   });
   return (now) => {
-    if (now === on) return;
+    // (Screen readers leave out what is in a button. So what has buttons and fields of its own is a group that can be pressed.)
+    const next = !now ? null : node.querySelector(CONTROLS) ? 'group' : 'button';
+    if (next === 'group') {
+      const words = wordsIn(node);
+      if (node.getAttribute('aria-label') !== words) node.setAttribute('aria-label', words);
+    } else if (role === 'group') node.removeAttribute('aria-label');
+    if (next === role) return;
+    role = next;
     on = now;
     node.classList.toggle('pressable', on);
-    if (on) node.setAttribute('role', 'button');
+    if (role) node.setAttribute('role', role);
     else node.removeAttribute('role');
     node.toggleAttribute('tabindex', on);
     if (on) node.tabIndex = 0;

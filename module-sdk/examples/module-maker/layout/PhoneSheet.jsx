@@ -98,14 +98,14 @@ function Buttons({ onClose }) {
       [
         { label: t('Move up'), disabled: !canStep(project, selected, -1), onPick: () => act.step(selected, -1) },
         { label: t('Move down'), disabled: !canStep(project, selected, 1), onPick: () => act.step(selected, 1) },
-        { divider: true },
+        around && { divider: true },
         around && { label: t('Select what it is in: {part}', { part: kindName(around.type) }), onPick: () => select(around.name) },
       ].filter(Boolean),
       { label: t('Move') },
     );
   return (
     <Box sx={{ display: 'flex', ml: 'auto', flex: 'none', mr: -1 }}>
-      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => drag.grab(e, whatIs(at.part))} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
+      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => drag.grab(e, whatIs(at.part), { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
       <IconButton size="small" aria-label={t('Copy')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
       <IconButton size="small" aria-label={t('Delete')} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
       {close}

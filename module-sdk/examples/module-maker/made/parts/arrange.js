@@ -30,8 +30,8 @@ export const card = {
       el: node,
       update() {
         put(node, { className: `part card column ${p.props.look || 'outlined'} ${gapOf(p.props)}` });
-        turn(!p.design && p.pressable);
         p.children(node);
+        turn(!p.design && p.pressable);
       },
     };
   },
@@ -84,8 +84,8 @@ export const list = {
             it.turn = pressable(inner, (e) => p.press(e, it.at));
           }
           it.at = at;
-          it.turn(!p.design && p.pressable);
           p.children(it.inner, at);
+          it.turn(!p.design && p.pressable);
           if (p.design) it.el.toggleAttribute('data-copy', next.size > 0);
           next.set(key, it);
         }

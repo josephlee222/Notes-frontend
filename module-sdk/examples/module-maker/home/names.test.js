@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newPart, newProject, putPart } from '../model/project.js';
-import { freeTitle, idFor } from './names.js';
+import { freeTitle, idFor, numberedWords } from './names.js';
 import { copyOf, renameProject } from './rename.js';
 
 const water = () => ({ ...newProject({ name: 'Water tracker', version: '1.4.0' }), words: { ja: { 'Water tracker': '水分' } } });
@@ -10,6 +10,10 @@ describe('the names of modules', () => {
   it('get a number when there is one already', () => {
     expect(freeTitle('Counter', [])).toBe('Counter');
     expect(freeTitle('Counter', ['counter', 'Counter 2'])).toBe('Counter 3');
+  });
+  it('keep their translations with a number', () => {
+    expect(numberedWords(water(), 'Water tracker 2').ja).toMatchObject({ 'Water tracker 2': '水分 2' });
+    expect(numberedWords(water(), 'Water tracker too')).toEqual(water().words);
   });
   it('give ids of their own, in every writing', () => {
     expect(idFor('Water tracker')).toBe('water-tracker');

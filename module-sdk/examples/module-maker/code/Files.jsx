@@ -158,7 +158,7 @@ export function FilesTabs({ name, files, end }) {
   useEffect(() => void chosen.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), []);
   const all = [{ name: view.screen, file: `${view.screen}.js` }, { name: 'shared', file: 'shared.js' }, ...own, ...made.filter((f) => f.name === name)];
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
+    <Box data-over sx={{ display: 'flex', alignItems: 'center', flex: 'none', borderBottom: 1, borderColor: 'divider' }}>
       <Box component="nav" aria-label={t('Files')} sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5, px: 1.5, py: 0.75, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}>
         {all.map((f) => {
           const on = f.name === name;

@@ -47,7 +47,7 @@ export default function DetailsTab() {
 
   const versions = async () => open.show((await import('../home/VersionsSheet.jsx')).VersionsSheet);
   return (
-    <Box ref={page} data-page sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarGutter: roomy ? 'stable' : undefined }}>
+    <Box ref={page} data-page tabIndex={-1} sx={{ outline: 'none', flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', scrollbarGutter: roomy ? 'stable' : undefined }}>
       <Box sx={{ display: 'flex', justifyContent: 'center', gap: 6, px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 4 }, pb: 10 }}>
         {roomy && <Index page={page} sections={sections} />}
         <Box sx={{ flex: '1 1 auto', minWidth: 0, maxWidth: 720 }}>

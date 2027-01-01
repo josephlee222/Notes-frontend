@@ -1,5 +1,5 @@
 // What the preview runs: the package of the project as it is now, as texts that are ready for the frame (standalone/runner.js).
-import { PAGE_FILES, startOfBlock, textFiles } from '../model/generate.js';
+import { languageOf, PAGE_FILES, startOfBlock, textFiles } from '../model/generate.js';
 import { PLACES } from '../model/catalogue.js';
 import { permissionsOf } from '../model/uses.js';
 import { LONG } from '../words/languages.js';
@@ -59,7 +59,7 @@ export function makeRun(given, { place, language, kit, styles, prepare, long = n
   const words = project.words[long ? project.language : language];
   const at = project.places[place];
   const name = words?.[project.name] || project.name;
-  const slot = { type: PLACES.find((p) => p.id === place).type, title: at.title || project.name, ...(place === 'block' && { language: at.language || project.id }) };
+  const slot = { type: PLACES.find((p) => p.id === place).type, title: at.title || project.name, ...(place === 'block' && { language: languageOf(project) }) };
   const granted = permissionsOf(project);
   const run = {
     place,

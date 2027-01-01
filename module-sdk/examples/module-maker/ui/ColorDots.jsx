@@ -29,12 +29,12 @@ export function ColorDots({ value, onChange, label = t('Colour'), sx }) {
       {COLORS.map((color) => (
         <Box component="label" key={color} title={colorName(color)} sx={dot}>
           <Box component="input" type="radio" name={group} aria-label={colorName(color)} checked={color === value} onChange={() => onChange(color)} sx={hidden} />
-          <span style={{ backgroundColor: color }}>{color === value && <CheckRounded sx={{ fontSize: 18 }} />}</span>
+          <span className="own-colour" style={{ backgroundColor: color }}>{color === value && <CheckRounded sx={{ fontSize: 18 }} />}</span>
         </Box>
       ))}
       <Box component="label" title={t('Another colour')} sx={dot}>
         <Box component="input" type="color" aria-label={t('Another colour')} value={value || COLORS[0]} data-on={own && value ? '' : undefined} onChange={(e) => onChange(e.target.value)} sx={hidden} />
-        <Box component="span" style={own && value ? { backgroundColor: value } : undefined} sx={own && value ? undefined : { border: '1.5px dashed', borderColor: 'text.secondary' }}>
+        <Box component="span" className={own && value ? 'own-colour' : undefined} style={own && value ? { backgroundColor: value } : undefined} sx={own && value ? undefined : { border: '1.5px dashed', borderColor: 'text.secondary' }}>
           {own && value ? <CheckRounded sx={{ fontSize: 18 }} /> : <ColorizeOutlined sx={{ fontSize: 16, color: 'text.secondary' }} />}
         </Box>
       </Box>

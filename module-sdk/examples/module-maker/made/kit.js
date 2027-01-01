@@ -6,7 +6,7 @@ import './made.css';
 export * from 'notes-sdk';
 export * from 'notes-kit';
 export * from './functions.js';
-export { addDays, daysBetween } from './functions.js'; // (these take nothing for an answer, too)
+export { addDays, amount, daysBetween } from './functions.js'; // (these take nothing for an answer, too)
 export { back, bar, given, go, note, part, screen, start } from './app.js';
 export { data, newId, plain, reset, storage } from './data.js';
 export { ask, choose, confirm, tell, toast } from './messages.js';

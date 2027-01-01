@@ -90,7 +90,7 @@ export default [
       'When the whole line opens a screen, `given()` is the thing there. Change it, and the list has the change.',
       'Each thing has an `id`. Keep that when you want to remember one, not its place.',
     ] },
-  ], { find: 'repeat loop row table records array items render each delete remove', see: ['parts.list', 'when.pressed', 'sorted', 'where', 'data-kinds'] }),
+  ], { find: 'repeat loop row table records array items render each delete remove todo tasks', see: ['parts.list', 'when.pressed', 'sorted', 'where', 'data-kinds'] }),
 
   topic('blocks-and-code', 'Blocks and code', 'What happens is said with blocks that you put together, or with JavaScript. Each screen has its own, and there are shared functions for all of them.', [
     { heading: 'Blocks' },
@@ -115,6 +115,7 @@ export default [
       ['`style.css`', 'Your own look for a free area', 'With the page'],
     ] } },
     'So code on its own runs once at the start, also that of a screen that isn\'t open yet. What should happen later stands in something of `when`. What should happen each time a screen opens stands in `when.opens()`.',
+    { tip: 'At the top of a file nothing is there yet: no data, no parts on the page, no note, no language. Only make functions and say `when` there. What should happen right at the start goes in `when.opens(() => { … })`.' },
     { heading: 'Shared functions' },
     'In `shared.js`, put `export` before what the others may use:',
     { code: "export function addGlass(many = 1) {\n  data.glasses += many;\n  if (data.glasses >= data.goal) toast('Goal reached!');\n}" },
@@ -132,13 +133,46 @@ export default [
       'The preview starts again a moment after each change.',
       'Under it are the messages: what `console.log()` says, what went wrong and where, and what the module asked of the app. Press one to get to its line.',
       'Try it in each language, in dark, and with no notes at all.',
+      'Websites can\'t be reached from the preview, and nothing calls a webhook there. Both work once the module is installed.',
     ] },
     { heading: 'Pack it' },
     { list: [
       'Notes first says what the module will be allowed to do. Then you save the file, or install it right away.',
-      'Each time you pack, the version goes up by one, so that Notes takes it as an update. An update keeps the data.',
+      'When you pack again, the version goes up by one, so that Notes takes it as an update. An update keeps the data.',
       'The project goes into the file. Whoever gets it can open it here and change it. You can switch that off.',
       'Who runs the server decides who may install modules.',
     ] },
   ], { find: 'preview debug console test run install zip export publish share version update backup', see: ['tip-errors', 'limits-package', 'field.version'] }),
+
+  topic('with-keys', 'With the keyboard', 'Everything here can be done without a mouse. These keys are for the module maker itself.', [
+    { table: { head: ['Everywhere', 'What it does'], rows: [
+      ['`Tab`', 'Goes on to the next thing. Among many alike, such as the parts, the arrow keys go from one to the next.'],
+      ['`Ctrl+Z`', 'One step back, in the whole module. `Ctrl+Y` goes forward again.'],
+    ] } },
+    { table: { head: ['Layout', 'On the screen in the middle, and in the outline'], rows: [
+      ['`↑` `↓`', 'The part before, the part after'],
+      ['`→` `←`', 'Into a card, a row or a list, and out of it'],
+      ['`Enter`', 'To what can be set about the part. `Esc` goes back.'],
+      ['`Alt+↑` `Alt+↓`', 'Moves the part. `Alt+→` puts it into the one before it, `Alt+←` takes it out again.'],
+      ['`Ctrl+C` `Ctrl+X` `Ctrl+V`', 'Copy, cut and paste, on another screen and in another module, too'],
+      ['`Ctrl+D`', 'The same part once more'],
+      ['`Del`', 'Deletes it'],
+    ] } },
+    { table: { head: ['Blocks', 'What it does'], rows: [
+      ['`T`', 'To the drawers. `→` goes into one, and `Enter` takes the block out of it.'],
+      ['`↑` `↓` `→` `←`', 'From block to block, and to what is in one'],
+      ['`M`', 'Moves the block: the arrow keys go to the places where it fits, `Enter` leaves it there, `Esc` takes it back. With `Ctrl` they move it freely.'],
+      ['`Enter`', 'Writes in a field, or opens its list'],
+      ['`Ctrl+Enter`', 'The menu of the block'],
+      ['`W`', 'Back to the blocks, from the drawers'],
+    ] } },
+    { table: { head: ['Code', 'What it does'], rows: [
+      ['`Ctrl+Space`', 'Shows what can be written here'],
+      ['`F8`', 'To the next thing that is wrong'],
+      ['`Ctrl+F`', 'Finds and replaces'],
+      ['`Ctrl+/`', 'Makes a comment of the line, and code again'],
+      ['`Esc`, then `Tab`', 'Leaves the code. `Tab` alone moves the line further in.'],
+    ] } },
+    'In this guide, `/` goes to the search. On a Mac, `Cmd` stands for `Ctrl` and `Option` for `Alt`.',
+  ], { find: 'shortcut shortcuts keys hotkey mouse accessibility screen reader undo copy paste', see: ['tip-everyone', 'keys-motion'] }),
 ];

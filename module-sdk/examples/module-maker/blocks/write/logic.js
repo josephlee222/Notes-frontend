@@ -4,20 +4,29 @@ import { ANY, NUMBER, TEXT, YESNO } from '../types.js';
 import { asChosen } from './chosen.js';
 import { opposite } from './data.js';
 import { either, writeSum } from './sum.js';
-import { compared, not, SIGN, testOf } from './test.js';
-import { AND, around, ATOM, indent, inside, isOf, joined, OR, UNARY, value } from './tools.js';
+import { compared, divided, not, SIGN, testOf } from './test.js';
+import { around, ATOM, indent, inside, isOf, joined, OR, UNARY, value } from './tools.js';
 
 const number = (n) => value(String(n), NUMBER, n < 0 ? UNARY : ATOM, { literal: n });
 /** A condition that is only looked at once, where the lines before it are sure to run. */
 const test = (w, block, input) => w.value(block, input, 'test');
 const isPlain = (v) => /^[\p{L}\p{N}_$.-]+$/u.test(v.code);
-/** What is worked out once, before the loop: 3, data.goal, or kept under a name. */
-const once = (w, name, v) => (isPlain(v) ? v : w.first(name, v));
+const escaped = (text) => text.replace(/[$.]/g, '\\$&');
+/** Whether the lines in a loop may make this something else: by setting it or adding to it, by what a function does, or while they wait. */
+function mayChange(w, v, lines) {
+  const text = lines.join('\n');
+  const own = [...w.known.functions.keys()].map(escaped);
+  const is = escaped(v.code.replace(/\.length$/, ''));
+  return typeof v.literal !== 'number' && new RegExp(`(?<![\\p{L}\\p{N}_$.])(?:${is}(?:\\s*[-+]?=(?!=)|\\.(?:push|splice)\\()|await |reset\\(${own.length ? `|(?:${own.join('|')})\\(` : ''})`, 'u').test(text);
+}
+/** What is worked out once, before the loop: 3, data.goal, or kept under a name. lines: what is in the loop. */
+const once = (w, name, v, lines = []) => (isPlain(v) && !mayChange(w, v, lines) ? v : w.first(name, v));
 const empty = (w, block, lines) => !lines.length && w.problem(block, t('Nothing is inside yet.'), 'hint');
+/** head: how it begins, or (lines) => that, when it matters what is in it. */
 function loop(w, block, head) {
   const lines = w.inLoop(() => w.body(block, 'DO'));
   empty(w, block, lines);
-  return around(head, lines);
+  return around(typeof head === 'function' ? head(lines) : head, lines);
 }
 
 export const LOGIC = {
@@ -47,7 +56,6 @@ export const LOGIC = {
     for (const [one, other] of [[a, b], [b, a]]) {
       // (Yes or no is compared with by asking it, and nothing may be null or undefined.)
       if (isSame && isOf(one, 'yesno') && (other.code === 'true' || other.code === 'false')) return (other.code === 'true') === (sign === '=') ? one : not(one);
-      if (isSame && other.type.kind === 'nothing') return value(`${inside(one, UNARY)} ${sign}= null`, YESNO, 9);
     }
     return compared(w, a, SIGN[sign], b);
   },
@@ -61,9 +69,9 @@ export const LOGIC = {
   nothing: () => value('null', { kind: 'nothing' }),
 
   repeat(w, block) {
-    const many = once(w, 'times', w.value(block, 'N', 'number'));
+    const many = w.value(block, 'N', 'number');
     const i = w.fresh('i');
-    return loop(w, block, `for (let ${i} = 0; ${i} < ${many.code}; ${i}++)`);
+    return loop(w, block, (lines) => `for (let ${i} = 0; ${i} < ${once(w, 'times', many, lines).code}; ${i}++)`);
   },
   for_each(w, block) {
     const list = w.value(block, 'LIST', 'list');
@@ -74,16 +82,18 @@ export const LOGIC = {
     const lines = w.withNames([[name, code, list.type?.of || ANY]], () => w.inLoop(() => w.body(block, 'DO')));
     empty(w, block, lines);
     let from = isOf(list, 'list', 'text') && !list.maybe ? list.code : `${inside(list, OR)} || []`;
-    if (lines.some((line) => line.includes(`${list.code}.splice(`) || line.includes(`${list.code}.push(`))) from = `[...${inside(list, ATOM)}]`; // (it changes while it is gone through)
+    if (isPlain(list) && mayChange(w, list, lines)) from = `[...${inside(list, ATOM)}]`; // (it changes while it is gone through)
     return around(`for (${w.handler?.plan.loops.has(block.id) ? 'let' : 'const'} ${code} of ${from})`, lines);
   },
   count_up(w, block) {
-    const [from, to] = [once(w, 'from', w.value(block, 'FROM', 'number')), once(w, 'to', w.value(block, 'TO', 'number'))];
+    const from = once(w, 'from', w.value(block, 'FROM', 'number'));
+    let to = w.value(block, 'TO', 'number');
     const name = String(w.field(block, 'VAR') || 'i');
     const code = w.fresh(name);
     const down = from.literal > to.literal;
     const lines = w.withNames([[name, code, NUMBER]], () => w.inLoop(() => w.body(block, 'DO')));
     empty(w, block, lines);
+    to = once(w, 'to', to, lines);
     return around(`for (let ${code} = ${from.code}; ${code} ${down ? '>=' : '<='} ${to.code}; ${code}${down ? '--' : '++'})`, lines);
   },
   while(w, block) {
@@ -96,7 +106,8 @@ export const LOGIC = {
     return `${w.choice(block, 'HOW')};`;
   },
   wait(w, block) {
-    const n = w.value(block, 'N', 'number');
+    const given = w.value(block, 'N', 'number');
+    const n = given.code.includes('await ') ? w.first('seconds', given) : given; // (it can't wait in there)
     const many = typeof n.literal === 'number' ? String(Math.round(Math.max(n.literal, 0) * 1000)) : joined(n, '*', number(1000), NUMBER).code;
     const done = w.small('done');
     return `${w.wait(block, `new Promise((${done}) => setTimeout(${done}, ${many}))`).code};`;
@@ -124,7 +135,11 @@ export const MATHS = {
     const n = Number(w.field(block, 'NUM'));
     return number(Number.isFinite(n) ? n : 0);
   },
-  maths: (w, block) => joined(w.value(block, 'A', 'number'), w.choice(block, 'OP'), w.value(block, 'B', 'number'), NUMBER),
+  maths(w, block) {
+    const sign = w.choice(block, 'OP');
+    const [a, b] = [w.value(block, 'A', 'number'), w.value(block, 'B', 'number')];
+    return sign === '/' || sign === '%' ? divided(w, a, sign, b) : joined(a, sign, b, NUMBER);
+  },
   sum: (w, block) => writeSum(w, block, w.field(block, 'SUM')),
   round: (w, block) => w.call(w.choice(block, 'HOW'), [w.value(block, 'A', 'number').code], NUMBER),
   round_to: (w, block) => w.call('round', [w.value(block, 'A', 'number').code, w.value(block, 'DIGITS', 'number').code], NUMBER),
@@ -145,9 +160,7 @@ export const MATHS = {
   },
   share(w, block) {
     const [a, b] = [w.value(block, 'A', 'number'), w.value(block, 'B', 'number')];
-    const part = joined(a, '/', b, NUMBER);
-    // (Out of nothing: none of it.)
-    return w.call('percent', [b.literal ? part.code : value(`${inside(b, AND)} ? ${part.code} : 0`, NUMBER).code], TEXT);
+    return w.call('percent', [divided(w, a, '/', b).code], TEXT); // (out of nothing: none of it)
   },
   to_number: (w, block) => w.call('number', [w.value(block, 'A').code], NUMBER),
 };

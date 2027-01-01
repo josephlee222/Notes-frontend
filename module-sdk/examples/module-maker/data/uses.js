@@ -1,7 +1,8 @@
 // Where a piece of data is used: in the parts, in the blocks and in the code. For who deletes it or makes another kind of it.
 import { holes, namesIn } from '../made/expr.js';
 import { kindOf, propsOf } from '../model/catalogue.js';
-import { fieldsOf, mapBlocks } from '../model/project.js';
+import { ALONE, gives, itemIn, QUOTED } from '../model/inLogic.js';
+import { fieldsOf, listsOfParts, mapBlocks } from '../model/project.js';
 import { atLogic, atPart } from '../problems/titles.js';
 
 const SUMS = ['sum', 'yesSum', 'list', 'data'];
@@ -26,7 +27,7 @@ const inSums = (sums, name) => sums.some((sum) => namesOf(sum).includes(name));
 const inText = (text, name) => inSums(holes(text), name);
 
 /** Code without its comments; what stands in quotes stays. */
-export const withoutComments = (code) => String(code || '').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (all) => (all[0] === '/' ? all.replace(/[^\n]/g, ' ') : all));
+export const withoutComments = (code) => String(code || '').replace(QUOTED, (all) => (all[0] === '/' ? all.replace(/[^\n]/g, ' ') : all));
 const escape = (name) => name.replace(/[$]/g, '\\$&');
 /** The lines (from 1) on which code uses this data. */
 export function linesWith(code, name) {
@@ -34,25 +35,27 @@ export function linesWith(code, name) {
   const own = escape(name);
   const end = '(?![\\p{L}\\p{N}_$])';
   const patterns = [
-    new RegExp(`(?<![\\p{L}\\p{N}_$.])data\\s*(?:\\?\\.|\\.)\\s*${own}${end}`, 'gu'),
-    new RegExp(`(?<![\\p{L}\\p{N}_$.])data\\s*\\[\\s*(['"])${own}\\1`, 'gu'),
+    new RegExp(`${ALONE}data\\s*(?:\\?\\.|\\.)\\s*${own}${end}`, 'gu'),
+    new RegExp(`${ALONE}data\\s*(?:\\?\\.\\s*)?\\[\\s*(['"])${own}\\1`, 'gu'),
     new RegExp(`(?:(?<![\\p{L}\\p{N}_$.])reset|when\\s*\\.\\s*changes)\\s*\\(\\s*(['"])${own}\\1`, 'gu'),
     new RegExp(`\\{[^{}]*(?<![\\p{L}\\p{N}_$])${own}${end}[^{}]*\\}\\s*=\\s*data(?![\\p{L}\\p{N}_$.])`, 'gu'),
   ];
   const found = new Set(patterns.flatMap((pattern) => [...plain.matchAll(pattern)].map((m) => m.index)));
   // (And what stands in {…} in a text of it.)
-  for (const m of plain.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g)) if (m[0].includes('{') && inText(m[0].slice(1, -1), name)) found.add(m.index);
+  for (const m of plain.matchAll(QUOTED)) if (/^['"].*\{/.test(m[0]) && inText(m[0].slice(1, -1), name) && !gives(plain.slice(m.index + m[0].length, m.index + m[0].length + 500), name)) found.add(m.index);
   return [...new Set([...found].map((at) => plain.slice(0, at).split('\n').length))].sort((a, b) => a - b);
 }
 
-/** The ids of the blocks that use it. */
-export function blocksWith(saved, name) {
+/** The ids of the blocks that use it. project: to know where a thing of a list has a field of the same name, which is meant there. */
+export function blocksWith(saved, name, project) {
   const found = [];
-  mapBlocks(saved, (block) => {
-    const { DATA, SUM, TEXT } = block.fields || {};
-    if (DATA === name || (typeof SUM === 'string' && inSums([SUM], name)) || (typeof TEXT === 'string' && inText(TEXT, name))) found.push(block.id);
+  const look = (block, list) => {
+    const { DATA, SUM, TEXT, ONE } = block.fields || {};
+    const isField = Object.hasOwn(project?.data[list]?.fields || {}, name);
+    if (DATA === name || (!isField && ((typeof SUM === 'string' && inSums([SUM], name)) || [TEXT, ONE].some((text) => typeof text === 'string' && inText(text, name))))) found.push(block.id);
     return block;
-  });
+  };
+  mapBlocks(saved, look, project && itemIn(listsOfParts(project)));
   return found;
 }
 
@@ -81,7 +84,7 @@ export function usesOf(project, name) {
     if (!logic) return;
     if (logic.use === 'code') inCode(where, logic.text);
     else {
-      const blocks = blocksWith(logic.blocks, name);
+      const blocks = blocksWith(logic.blocks, name, project);
       if (blocks.length) uses.push({ kind: 'blocks', name: where, count: blocks.length, at: atLogic(project, where, { block: blocks[0] }) });
     }
   };

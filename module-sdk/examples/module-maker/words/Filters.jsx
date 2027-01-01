@@ -6,7 +6,7 @@ import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
 import { num, t, tn } from 'notes-kit/react';
-import { ToggleChip, ToolButton } from '../ui/controls.jsx';
+import { fingerRoom, ToggleChip, ToolButton } from '../ui/controls.jsx';
 
 /** A search that is only an icon until it is wanted. onChange(null, left) closes it; left: because one went on somewhere else. */
 export function SearchField({ value, onChange, sx }) {
@@ -21,7 +21,7 @@ export function SearchField({ value, onChange, sx }) {
       onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}
       onBlur={() => !value && onChange(null, true)}
       startAdornment={<InputAdornment position="start"><SearchRounded sx={{ fontSize: 20 }} /></InputAdornment>}
-      endAdornment={<IconButton size="small" edge="end" aria-label={t('Close search')} onMouseDown={(e) => e.preventDefault()} onClick={close} sx={{ minWidth: 32, minHeight: 32, p: 0.5 }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
+      endAdornment={<IconButton size="small" edge="end" aria-label={t('Close search')} onMouseDown={(e) => e.preventDefault()} onClick={close} sx={{ minWidth: 32, minHeight: 32, p: 0.5, ...fingerRoom }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
       slotProps={{ input: { type: 'search', 'aria-label': t('Search'), enterKeyHint: 'search' } }}
       sx={[{ borderRadius: '12px', height: 40, bgcolor: 'background.paper', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' } }, sx].flat()}
     />

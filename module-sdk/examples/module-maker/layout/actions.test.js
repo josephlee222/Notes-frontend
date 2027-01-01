@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { allParts, newProject } from '../model/project.js';
-import { addNew, canStep, moveIn, moveOut, neighbour, paste, placeFor, remove, step } from './actions.js';
+import { addNew, canStep, giveList, moveIn, moveOut, neighbour, paste, placeFor, remove, step } from './actions.js';
 
 const part = (type, name, parts) => ({ type, name, props: {}, ...(parts && { parts }) });
 const project = newProject({ screens: { main: { title: '', bar: [], parts: [part('heading', 'title'), part('card', 'card', [part('text', 'text'), part('row', 'row', [part('button', 'add'), part('button', 'undo')])]), part('text', 'end')] } } });
@@ -20,6 +20,16 @@ test('where a new one goes', () => {
   const made = addNew(project, 'button', placeFor(project, 'main', 'add'), (text) => text.toUpperCase());
   expect(tree(made.project)).toBe('title card[text row[add button undo]] end');
   expect(allParts(made.project.screens.main.parts).find((p) => p.name === made.name).props.text).toBe('BUTTON');
+});
+test('a list that gets its data shows something of it', () => {
+  const data = { books: { kind: 'records', start: [], fields: { pages: { kind: 'number' }, title: { kind: 'text' } } }, tags: { kind: 'list', start: [] }, count: { kind: 'number', start: 0 } };
+  const bare = { ...project, data, screens: { main: { title: '', bar: [], parts: [part('list', 'list', []), part('list', 'full', [part('button', 'go')])] } } };
+  const inList = (items, name = 'list') => allParts(giveList(bare, name, items).screens.main.parts).find((p) => p.name === name);
+  expect(inList('books')).toMatchObject({ props: { items: 'books' }, parts: [{ type: 'text', props: { text: '{title}' } }] });
+  expect(inList('tags').parts.map((p) => p.props.text)).toEqual(['{item}']);
+  for (const items of ['', 'book', 'count', "where(books, 'pages', 3)"]) expect(inList(items).parts).toEqual([]);
+  expect(inList('').props).toEqual({});
+  expect(tree(giveList(bare, 'full', 'books'))).toBe('list[] full[go]');
 });
 test('copied parts get names of their own', () => {
   const made = paste(project, project.screens.main.parts[1], { screen: 'main' });

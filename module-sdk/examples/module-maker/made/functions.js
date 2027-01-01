@@ -1,8 +1,8 @@
 // What the sums in texts (expr.js), the blocks and the code all have: small helpers for numbers, texts, lists and days. A missing value never
 // stops a screen: nothing counts as 0, as an empty text or as an empty list.
-import { addDays as daysAfter, amount, commas, compareText, dateOf, dateText, dayOf, dayText, daysBetween as between, intl, momentText, num, percent, relativeText, timeText, today } from 'notes-kit';
+import { addDays as daysAfter, amount as withUnit, commas, compareText, dateOf, dateText, dayOf, dayText, daysBetween as between, intl, momentText, num, percent, relativeText, timeText, today } from 'notes-kit';
 
-export { amount, commas, compareText, dateText, dayOf, dayText, momentText, num, percent, relativeText, timeText, today };
+export { commas, compareText, dateText, dayOf, dayText, momentText, num, percent, relativeText, timeText, today };
 
 const n = (v) => (Number.isFinite(+v) ? +v : 0);
 const all = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : typeof v === 'object' ? Object.values(v) : [v]);
@@ -30,6 +30,15 @@ export function random(from = 1, to = 6) {
 }
 /** What a text says as a number, 0 when it isn't one: number('12') */
 export const number = (value) => n(typeof value === 'string' ? value.trim().replace(',', '.') : value);
+
+/** A number with its unit, amount(3, 'day') is '3 days'. A unit that no language knows stands behind it as it is. */
+export function amount(value, unit, options) {
+  try {
+    return withUnit(value, unit, options);
+  } catch {
+    return [num(value), text(unit)].filter(Boolean).join(' ');
+  }
+}
 
 // ---- Texts
 export const upper = (value) => text(value).toUpperCase();
@@ -103,7 +112,7 @@ export function addDays(day, many) {
 /** How many days from one day to another. */
 export const daysBetween = (from, to) => (isDay(from) && isDay(to) ? between(from, to) : 0);
 /** The name of the day of the week: 'Wednesday', or 'Wed' with 'short'. */
-export const weekday = (day = today(), size = 'long') => (isDay(day) ? dateText(day, { weekday: size }) : '');
+export const weekday = (day = today(), size = 'long') => (isDay(day) ? dateText(day, { weekday: ['short', 'narrow'].includes(size) ? size : 'long' }) : '');
 /** The number of the day in the week: 1 for Monday to 7 for Sunday. */
 export const weekdayNumber = (day = today()) => (isDay(day) ? dateOf(day).getDay() || 7 : 0);
 /** This moment, for dateText(), timeText(), momentText() and to keep. */
@@ -111,7 +120,7 @@ export const now = () => Date.now();
 /** The hour it is, 0 to 23. */
 export const hour = () => new Date().getHours();
 /** The last so many days with today at the end, as a list. */
-export const lastDays = (many = 7) => upTo(many).map((i) => daysAfter(today(), i - n(many)));
+export const lastDays = (many = 7) => upTo(many).map((i, _, days) => daysAfter(today(), i - days.length));
 
 /** The ones that sums in texts may use, by name. (Not those that go by chance: a text is worked out anew all the time.) */
 const written = (write) => (d) => {

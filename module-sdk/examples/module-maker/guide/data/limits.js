@@ -6,7 +6,7 @@ export default [
   topic('limits-calls', 'How often you can ask', 'What a module may ask of the server in a minute and a day. Over that, calls fail with `rate_limited`.', [
     table(['What', 'For each person'],
       ['All calls to notes, labels, storage and files together', '240 in a minute'],
-      ['Notes made or changed', '30 in a minute, 1,000 in a day. Each note of `notes.updateMany()` counts.'],
+      ['Notes made or changed', '30 in a minute, 1,000 in a day. One `notes.updateMany()` counts once, however many notes it changes.'],
       ['Pictures and packages sent', '30 in a minute, 1,000 in a day']),
     'That is plenty when you don\'t ask again and again:',
     { list: [
@@ -15,7 +15,7 @@ export default [
       'For many notes, one `notes.updateMany()` is one call.',
       'Your own data is saved together, a moment after the last change.',
     ] },
-  ], { find: 'rate quota requests per minute speed many', see: ['error:rate_limited', 'atMost', 'notes.updateMany'] }),
+  ], { find: 'rate quota too many requests per minute speed', see: ['error:rate_limited', 'atMost', 'notes.updateMany'] }),
   topic('limits-notes', 'How much fits in notes', 'How long and how many, for what a module reads and writes.', [
     table(['What', 'At most'],
       ['Notes from one `notes.list()`', '200, and 20 when you don\'t say. Get more with `offset`.'],
@@ -32,8 +32,8 @@ export default [
       ['All of it together', '1 MB, which is about 500 pages of text'],
       ['Keys', '1,000'],
       ['The name of a key', '128 letters']),
-    'The data of your module is one of those keys. When a list grows for years, such as one line for each glass, keep a line for each day, or only the last year:',
-    { code: 'data.log = lastOf(data.log, 365);' },
+    'The data of your module is one of those keys, so together it can\'t be more than that either. When a list grows for years, such as one line for each glass, keep a line for each day, or only the last year:',
+    { code: 'when.newDay(() => {\n  data.log = lastOf(data.log, 365);\n});' },
   ], { find: 'maximum space size megabyte keys full', see: ['storage', 'error:storage_full', 'lastOf'] }),
   topic('limits-files', 'How big pictures can be', 'How big they may be.', [
     table(['What', 'At most'],
@@ -64,10 +64,14 @@ export default [
       ['`navigator.clipboard.writeText()`', '`copyText()`, right after a press'],
       ['`print()`, full screen, camera, microphone, location', 'There is no way to ask for them.'],
       ['Sending a form', 'The `submit` event with `preventDefault()`'],
-      ['`new Worker(\'./worker.js\')`', 'Start it from a blob, as below.']),
+      ['`new Worker(\'./worker.js\')`', 'Start it from a blob, as below.'],
+      ['Files with sounds or films', 'A package can\'t hold them. Short sounds can be made, as below.']),
     { heading: 'A worker' },
-    'For long calculations that would stop the page:',
-    { code: "const file = new URL('./worker.js', import.meta.url).href;\nconst start = `importScripts(${JSON.stringify(file)})`;\nconst worker = new Worker(URL.createObjectURL(new Blob([start], { type: 'text/javascript' })));\nworker.onmessage = ({ data: answer }) => (data.result = answer);\nworker.postMessage(1000);" },
-    'WebAssembly works, too: `WebAssembly.instantiateStreaming(fetch(\'./engine.wasm\'))`.',
-  ], { find: 'forbidden blocked not working localstorage alert popup download link fetch cookie security', see: ['storage', 'ui.saveFile', 'copyText', 'permission:network'] }),
+    'For long calculations that would stop the page. Its code is a text, and sees nothing of the code around it:',
+    { code: "const work = `\n  onmessage = ({ data: most }) => {\n    let sum = 0;\n    for (let n = 1; n <= most; n++) sum += n;\n    postMessage(sum);\n  };\n`;\nconst worker = new Worker(URL.createObjectURL(new Blob([work], { type: 'text/javascript' })));\nworker.onmessage = ({ data: answer }) => (data.total = answer);\nwhen.pressed('calculate', () => worker.postMessage(1000));" },
+    'WebAssembly works, too. In a module that you [write as files](outside-files): `WebAssembly.instantiateStreaming(fetch(\'./engine.wasm\'))`.',
+    { heading: 'A sound' },
+    'Only after a press of the person:',
+    { code: "when.pressed('ring', () => {\n  const audio = new AudioContext();\n  const tone = audio.createOscillator();\n  tone.connect(audio.destination);\n  tone.start();\n  tone.stop(audio.currentTime + 0.2);\n});" },
+  ], { find: 'forbidden blocked not working localstorage alert popup download link fetch cookie security sound audio music play beep video gps geolocation fullscreen', see: ['storage', 'ui.saveFile', 'copyText', 'permission:network'] }),
 ];

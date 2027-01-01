@@ -7,7 +7,7 @@ import { now } from './now.js';
 import { outline } from './parts/tools.js';
 import { makeScreen } from './screen.js';
 import { t } from './texts.js';
-import { fail, handlers, names, onWhen, run, when } from './when.js';
+import { fail, handlers, isSeen, names, onWhen, run, when } from './when.js';
 import { WORDS } from './words.js';
 
 let project = { data: {}, screens: {}, places: {} };
@@ -17,6 +17,7 @@ let granted = [];
 let root = null;
 let draw = () => {};
 let opened = false; // whether the first screen shows, and the module has heard of it
+let once = false; // a menu action that shows nothing: it does its work once, also when that changes the note
 const waiting = []; // what has to wait for that
 const stack = []; // the screens that are open, the one that shows last: { name, given, screen, scroll }
 const set = new Map(); // part -> what the code said about it: { hidden, disabled, props }
@@ -96,12 +97,16 @@ export function go(name, given) {
   if (top) top.scroll = document.scrollingElement.scrollTop;
   stack.push({ name, given });
   show(1);
+  if (once) {
+    isSeen(true);
+    fitHeight();
+  }
   run([...handlers('opens', name)], given);
   return undefined;
 }
 /** Go back to the screen before this one. On the first one it does nothing, or closes a side panel or a dialog. */
 export function back() {
-  if (stack.length < 2) return void (slot === 'page' || slot === 'codeblock' || ui.close());
+  if (stack.length < (once ? 3 : 2)) return void (slot === 'page' || slot === 'codeblock' || ui.close());
   stack.pop().screen?.remove();
   show(-1);
 }
@@ -213,11 +218,18 @@ async function readNote() {
   if (stamp === noteStamp) return;
   noteStamp = stamp;
   if (!at) return void (now.note = undefined);
-  const note = may('notes.read') ? await notes.get(at.id).catch((e) => (fail(e), null)) : at;
+  // (A locked one can't be read by any module. That is nothing that went wrong: note().locked says so.)
+  const note = may('notes.read') ? await notes.get(at.id).catch((e) => (e.code === 'locked' ? { ...at, title: null, content: '', locked: true } : (fail(e), null))) : at;
   if (noteStamp !== stamp) return; // (another one by now)
-  now.note = note || at;
+  if (!note) {
+    // (Nothing, and not a note without its text: who adds a line to it would write over all of it. An older text may stay, changing that is a conflict.)
+    noteStamp = '';
+    if (now.note?.id !== at.id) now.note = undefined;
+    return draw();
+  }
+  now.note = note;
   draw();
-  if (opened) run(handlers('noteChange'), now.note);
+  if (opened && !once) run(handlers('noteChange'), now.note);
 }
 /** The note beside the side panel, or whose menu it was, with its text: note().title. Nothing elsewhere. */
 export const note = () => now.note;
@@ -269,6 +281,9 @@ async function open(hello) {
   slot = hello.slot?.type || 'page';
   document.body.dataset.slot = slot;
   document.body.append(line, notice.el, root);
+  const [first] = project.places[place] || Object.keys(project.screens);
+  once = slot === 'note_action' && !project.screens[first]?.parts?.length;
+  if (once) startUnseen();
   draw = oncePerFrame(update);
   onData(told);
   if (handlers('newDay').length) onDay((day, last) => run(handlers('newDay'), day, last));
@@ -287,23 +302,35 @@ async function open(hello) {
     await loading;
   }
   remember();
-  const [first] = project.places[place] || Object.keys(project.screens);
   stack.push({ name: first });
   show(0);
   opened = true;
   ticks();
-  if (!isBlock) readNote().catch(fail); // (another one may have been opened while it waited)
+  if (!isBlock && !once) readNote().catch(fail); // (another one may have been opened while it waited, or it couldn't be read)
   onWhen((kind) => (kind === 'every' ? ticks() : kind === 'changes' && remember()));
   if (may('events')) notes.onChange((changes) => (refind(), run(handlers('notesChange'), changes)));
   const done = Promise.all([run(handlers('opens', '')), run(handlers('opens', first)), now.note && run(handlers('noteChange'), now.note)]);
   waiting.splice(0).forEach((fn) => fn());
   if (slot !== 'note_action') return;
   // A menu action with nothing on its screen does its work and is gone; one with something opens in a dialog.
-  if (project.screens[first]?.parts?.length) fitHeight();
+  if (!once) fitHeight();
   else {
     await done;
     setTimeout(() => stack.length === 1 && !document.querySelector('dialog[open]') && ui.close(), 50);
   }
+}
+
+/** A menu action with nothing on its screen: the app shows its page only once it asks something, or opens a screen. What it says for a moment is said by the app. */
+function startUnseen() {
+  isSeen(false);
+  document.body.dataset.once = '';
+  document.documentElement.style.overflowY = 'hidden'; // (as fitHeight() does: a question is to be as tall as it needs to be)
+  const watch = new MutationObserver(() => {
+    if (!document.querySelector('dialog[open]')) return;
+    watch.disconnect();
+    fitHeight();
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
 }
 
 /** Instead of the screen, for as long as what is kept can't be read: with the data as it is at first, people would think that theirs is gone. */

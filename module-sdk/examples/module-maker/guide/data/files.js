@@ -5,7 +5,7 @@ const CLICK = no('no_click', 'The person didn\'t press anything shortly before.'
 const OLD = no('unknown_method', 'This version of the app doesn\'t know it yet.');
 
 export default [
-  { id: 'uploads', kind: 'value', group: 'Pictures', code: 'uploads', text: 'Adds pictures to the person\'s files.', find: 'image photo file upload', example: "const { url } = await uploads.add(file);", given: ['file'], see: ['uploads.add', 'uploads.again', 'tip-pictures'] },
+  { id: 'uploads', kind: 'value', group: 'Pictures', code: 'uploads', text: 'Adds pictures to the person\'s files.', find: 'image photo file upload', example: "when.opens(() => {\n  const add = async (e) => (data.photo = (await uploads.add(e.target.files[0])).url);\n  part('area').node.append(el('input', { type: 'file', accept: 'image/*', onchange: add }));\n});", see: ['uploads.add', 'uploads.again', 'tip-pictures'] },
   {
     id: 'uploads.add', group: 'Pictures', code: 'await uploads.add(file, options)', permission: 'uploads', server: true, find: 'picture image photo upload file camera choose send save',
     text: 'Adds a picture to the person\'s files, as if it were in one of their notes.',
@@ -46,14 +46,14 @@ export default [
     example: "when.pressed('save', async () => {\n  const canvas = el('canvas', { width: 200, height: 200 });\n  const pen = canvas.getContext('2d');\n  pen.fillStyle = 'gold';\n  pen.fillRect(0, 0, 200, 200);\n  const picture = await new Promise((done) => canvas.toBlob(done));\n  await ui.saveFile(picture, 'Gold.png');\n});",
     see: ['copyText', 'notes.create'],
   },
-  { id: 'packages', kind: 'value', group: 'Modules', code: 'packages', only: ['page'], text: 'For a module that makes modules, as this one does.', find: 'zip install module package', example: "const { saved } = await packages.offer(zip);", given: ['zip'], see: ['packages.offer'] },
+  { id: 'packages', kind: 'value', group: 'Modules', code: 'packages', only: ['page'], text: 'For a module that makes modules, as this one does.', find: 'zip install module package', example: "when.pressed('share', async () => {\n  const { saved } = await packages.offer(await makeZip());\n  if (saved) toast('Saved');\n});", given: ['makeZip'], see: ['packages.offer'] },
   {
     id: 'packages.offer', group: 'Modules', code: 'await packages.offer(zip, options)', permission: 'packages', only: ['page'], server: true, find: 'zip install export save module share',
     text: 'Shows the person a module package, to save it or to install it.',
     params: [need('zip', 'Blob', 'The package, up to 10 MB.'), ...inside('options', p('name', 'text', 'What the file is called, such as `water-1.3.0.zip`.', 'zip.name'))],
     gives: gives('object', 'Once they close the window.', [p('saved', 'yes or no', 'Whether they saved the zip.'), p('installed', 'text', 'The version that they installed as an admin, or `null`.')]),
     body: ['The app opens a window of its own, which says what the server found in the zip, or what is wrong with it. The module can\'t save or install anything itself.'],
-    errors: [CLICK, no('not_here', 'Only a page can do this.'), no('busy', 'The window for an earlier package is still open.'), no('-32600', 'It isn\'t a zip of up to 10 MB.'), OLD],
+    errors: [CLICK, no('not_here', 'Only a page can do this, and not in the preview.'), no('busy', 'The window for an earlier package is still open.'), no('-32600', 'It isn\'t a zip of up to 10 MB.'), OLD],
     example: "when.pressed('share', async () => {\n  const { saved, installed } = await packages.offer(await makeZip(), { name: 'water-1.3.0.zip' });\n  if (installed) toast('Installed');\n  else if (saved) toast('Saved');\n});",
     given: ['makeZip'],
     see: ['permission:packages'],

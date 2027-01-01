@@ -32,14 +32,16 @@ function placeFor(look) {
   return place;
 }
 
-/** { html, width, height, label } of a block with something sensible in it, or null. look: { dark, font, language } */
-export function pictureOf(type, look) {
+/** { html, width, height, label } of a block with something sensible in it, or null. look: { dark, font, language }; fields: what else is chosen in it */
+export function pictureOf(type, look, fields = {}) {
   const { ws, world } = placeFor(look);
-  if (!pictures.has(type)) pictures.set(type, blockOf(type) ? draw(type, ws, world) : null);
-  return pictures.get(type);
+  const key = JSON.stringify([type, fields]);
+  if (!pictures.has(key)) pictures.set(key, blockOf(type) ? draw(type, ws, world, fields) : null);
+  return pictures.get(key);
 }
-function draw(type, ws, world) {
+function draw(type, ws, world, fields) {
   const saved = newBlock(type, { project: world.project, name: world.name });
+  saved.fields = { ...saved.fields, ...fields };
   const block = Blockly.serialization.blocks.append(saved, ws);
   Blockly.renderManagement.triggerQueuedRenders(ws);
   const { width, height } = block.getHeightWidth();

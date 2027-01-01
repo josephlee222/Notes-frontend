@@ -10,6 +10,7 @@ export default [
       'Often you don\'t need it: a part follows its data, and "Show only when" in the layout hides and shows it. Use `part()` for what depends on something else.',
       'What you set stays until you set it again. In a list it counts for the part in every line.',
       'A name that isn\'t there is an error, which says the name.',
+      'At the top of a file, `set()`, `hide()` and `disable()` work already: they count from the start. There is no `value` and no `node` there yet.',
     ],
     gives: gives('a part', 'With these commands.', [
       p('show(), hide()', 'command', 'Show it or hide it.'),
@@ -60,21 +61,21 @@ export default [
     example: "when.pressed('add', () => {\n  data.names.push(data.draft);\n  data.draft = '';\n  part('name').focus();\n});", see: ['part.value'],
   },
   {
-    id: 'part.node', kind: 'value', group: 'Parts', code: 'part(name).node', find: 'element dom html canvas draw area',
+    id: 'part.node', kind: 'value', group: 'Parts', code: 'part(name).node', find: 'element dom html canvas draw area drag drop swipe pointer mouse touch',
     text: 'The element of a part on the page, to draw in yourself. Meant for the part Free area.',
     gives: gives('element', 'Or `null` while it isn\'t on the screen.'),
     example: "when.opens(() => {\n  const dot = svg('circle', { cx: 50, cy: 50, r: 40, fill: 'tomato' });\n  part('area').node.append(svg('svg', { viewBox: '0 0 100 100' }, dot));\n});",
     see: ['el', 'svg', 'parts.area'],
   },
   {
-    id: 'part.name', kind: 'value', group: 'Parts', code: 'part(name).name', text: 'The name of the part, as you gave it.', gives: gives('text', 'The name.'), example: "const button = part('add');\ntoast(button.name);", see: ['part'],
+    id: 'part.name', kind: 'value', group: 'Parts', code: 'part(name).name', text: 'The name of the part, as you gave it.', gives: gives('text', 'The name.'), example: "const stars = [part('one'), part('two'), part('three')];\nstars.forEach((star, i) => {\n  when.pressed(star.name, () => (data.stars = i + 1));\n});", see: ['part'],
   },
   {
     id: 'go', kind: 'command', group: 'Screens', code: 'go(screen, given)', find: 'navigate open page route next screen pass',
     text: 'Opens another screen of the module. The app bar then has an arrow back.',
     params: [need('screen', 'text', 'The name of the screen.'), p('given', 'any value', 'What the other screen is about, such as a book. There it is `given()`, and `{given.title}` in the layout.')],
     body: ['Most parts can do this without code: choose the screen under "Opens screen". A list brings along the thing that was pressed.'],
-    example: "when.pressed('new', () => {\n  data.books.push({ title: 'New book' });\n  go('book', last(data.books));\n});",
+    example: "when.pressed('newBook', () => {\n  data.books.push({ title: 'New book' });\n  go('book', last(data.books));\n});",
     see: ['back', 'given', 'when.opens'],
   },
   {

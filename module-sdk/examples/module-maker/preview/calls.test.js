@@ -5,9 +5,9 @@ const no = (code, more) => ({ message: 'No', data: { code, ...more } });
 
 it('says what is new in the data that was kept', () => {
   const value = { glasses: 7, goal: 8, $day: '2026-12-30' };
-  expect(callLine({ method: 'storage.set', params: { key: 'data', value } }, { glasses: 6, goal: 8, $day: 'x' })).toEqual({ level: 'call', text: 'Saved: glasses = 7' });
-  expect(callLine({ method: 'storage.set', params: { key: 'data', value } }, undefined).text).toBe('Saved: glasses = 7 , goal = 8');
-  expect(callLine({ method: 'storage.set', params: { key: 'data', value } }, value)).toBe(null);
+  expect(callLine({ method: 'storage.set', params: { key: '$data', value } }, { glasses: 6, goal: 8, $day: 'x' })).toEqual({ level: 'call', text: 'Saved: glasses = 7' });
+  expect(callLine({ method: 'storage.set', params: { key: '$data', value } }, undefined).text).toBe('Saved: glasses = 7 · goal = 8');
+  expect(callLine({ method: 'storage.set', params: { key: '$data', value } }, value)).toBe(null);
   expect(callLine({ method: 'storage.set', params: { key: 'mine', value: [1, 2] } }).text).toBe("storage.set('mine', [1, 2]");
 });
 it('leaves out what the two only say to each other', () => {

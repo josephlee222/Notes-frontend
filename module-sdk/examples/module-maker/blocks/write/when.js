@@ -30,7 +30,11 @@ export const WHEN = {
     const type = typeOfData(w.project.data[w.field(block, 'DATA')]);
     return handler(w, block, `changes(${w.dataName(block)}, `, [['value', type], ['before', type]]);
   },
-  when_new_day: (w, block) => handler(w, block, 'newDay(', [['_', ANY], ['before', { kind: 'day' }]]),
+  when_new_day(w, block) {
+    // (Once a day, in whichever place is opened first: the code of a screen is only there in its own.)
+    if (!w.isShared && Object.values(w.project.places).filter(Boolean).length > 1) w.problem(block, t("On a day when another place of the module is opened first, this doesn't run. Under “Shared functions” it runs in all of them."), 'warning');
+    return handler(w, block, 'newDay(', [['_', ANY], ['before', { kind: 'day' }]]);
+  },
   when_every: (w, block) => handler(w, block, `every(${Math.max(Number(w.field(block, 'N')) || 1, 1)}${UNITS[w.choice(block, 'UNIT')]}, `),
   when_notes_change: (w, block) => handler(w, block, 'notesChange('),
   when_note_change: (w, block) => handler(w, block, 'noteChange('),

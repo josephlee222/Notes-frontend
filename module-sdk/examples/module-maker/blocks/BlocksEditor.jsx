@@ -7,7 +7,7 @@ import { language, Load, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
-import { useWide } from '../ui/controls.jsx';
+import { useBackCloses, useWide } from '../ui/controls.jsx';
 import { blockOf } from './catalogue.js';
 import { topBlocks } from './edit.js';
 import { Begin } from './editor/Begin.jsx';
@@ -45,6 +45,7 @@ function Board({ name, narrow }) {
   const mine = useRef(null); // the blocks as they were told to the project last
   const [selected, setSelected] = useState(null);
   const [drawer, setDrawer] = useState(null);
+  useBackCloses(narrow && !!drawer, () => board.current?.open(null));
   const [dragged, setDragged] = useState(false);
   const blocks = project.logic[name]?.blocks;
   const empty = !topBlocks(blocks).length;

@@ -62,7 +62,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
       {groups.map((group) => (
         <Box key={group.id} component="section" aria-label={t(group.name)} sx={{ mb: 2 }}>
           <GroupName sx={{ mb: 1 }}>{t(group.name)}</GroupName>
-          <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: tall ? 'repeat(auto-fill, minmax(76px, 1fr))' : 'repeat(2, minmax(0, 1fr))' }}>
+          <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: tall ? 'repeat(auto-fill, minmax(76px, 1fr))' : 'repeat(auto-fill, minmax(max(calc(50% - 5px), 6.75rem), 1fr))' }}>
             {group.parts.map((part) => <PartTile key={part.type} part={part} tall={tall} best={part === best} isStop={part.type === at} onStop={setStop} onAdded={onAdded} />)}
           </Box>
         </Box>
@@ -90,7 +90,7 @@ function PartTile({ part: { type, name, about }, tall, best, isStop, onStop, onA
         onContextMenu={(e) => e.preventDefault()}
         sx={{
           ...{ borderRadius: '12px', border: 1, borderColor: best ? 'text.secondary' : 'divider', bgcolor: 'background.paper', fontSize: '0.875rem', fontWeight: 500, touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
-          ...(tall ? { flexDirection: 'column', gap: 0.75, px: 0.5, py: 1.25, minHeight: 76, fontSize: '0.8125rem', textAlign: 'center', lineHeight: 1.25, border: 0, bgcolor: 'action.hover', borderRadius: '16px' } : { justifyContent: 'flex-start', gap: 0.875, pl: 1.25, pr: 0.5, minHeight: 40, textAlign: 'start', lineHeight: 1.2, fontSize: '0.8125rem' }),
+          ...(tall ? { flexDirection: 'column', gap: 0.75, px: 0.5, py: 1.25, minHeight: 76, fontSize: '0.8125rem', textAlign: 'center', lineHeight: 1.25, border: 0, bgcolor: 'action.hover', borderRadius: '16px' } : { justifyContent: 'flex-start', gap: 0.75, pl: 1.25, pr: 0.25, minHeight: 40, textAlign: 'start', lineHeight: 1.2, fontSize: '0.8125rem' }),
           transition: 'border-color 150ms, background-color 150ms, box-shadow 150ms',
           '@media (hover: hover)': { cursor: 'grab', '&:hover': tall ? { bgcolor: 'action.selected' } : { borderColor: 'text.secondary', boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)' } },
         }}

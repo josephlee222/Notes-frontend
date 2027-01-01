@@ -260,8 +260,10 @@ milliseconds later. Make the change again on that text rather than drop it: some
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
-when the block was deleted, or without `code`, it gives them their words back in a message. The examples with a code block do
-both, in `changes.js` and `block.js`.
+when the block was deleted, or without `code`, it gives them their words back in a message. `changesTo()` of [the kit](#the-kit)
+does both, and the examples with a code block use it in their `block.js`.
+
+A block without any text isn't run: give it a `template` that says something, even if it is only a name.
 
 *Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
 `scrollIntoView()` on to it, Safari doesn't, and none of them knows of the app's bars that lie over a note on phones. Call
@@ -405,7 +407,7 @@ start({
 | `el(tag, props, ...children)`, `svg(…)`, `icon(path)` | Elements. Text only ever becomes text, never HTML |
 | `place(parent, nodes)`, `refill(node, key, make)`, `keepFocus(root, draw)`, `oncePerFrame(draw)` | Drawing again without losing the focus, the animations or a press |
 | `openMenu(anchor, items, { label })` | A menu, or a sheet from the bottom on phones |
-| `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs |
+| `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs. In a code block the page gets tall enough for them by itself |
 | `popover(anchor, children)`, `reveal(node)` | A card under something, also in a code block, where a menu has no room |
 | `field`, `select`, `choices`, `button`, `grow(textarea)` | Fields and buttons |
 | `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved |
@@ -627,10 +629,16 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 
 ### The look
 
-`connect()` applies the app's theme as CSS variables on `<html>` (`--notes-primary`, `--notes-background`,
-`--notes-paper`, `--notes-text`, `--notes-text-muted`, `--notes-divider`, `--notes-hover`, `--notes-font`,
-`--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`...) and `data-theme="light|dark"`, and keeps
-them up to date when the person switches themes. Durations are `0ms` when they prefer reduced motion.
+`connect()` applies the app's theme as CSS variables on `<html>` and keeps them up to date when the person switches themes,
+with `data-theme="light|dark"`:
+
+- `--notes-primary`, `--notes-accent` and `--notes-primary-container`, each with the colour for what lies on it
+  (`--notes-on-primary`, `--notes-on-accent`, `--notes-on-primary-container`)
+- `--notes-background`, `--notes-surface`, `--notes-paper`, `--notes-hover`, `--notes-divider`
+- `--notes-text`, `--notes-text-muted`, `--notes-error`
+- `--notes-font`, `--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`
+
+Durations are `0ms` when they prefer reduced motion.
 
 ## Storage
 
@@ -705,6 +713,9 @@ Such a module may also run scripts from `blob:` addresses, to try what it makes 
 `<iframe sandbox="allow-scripts" srcdoc="…">`. That frame has no origin either, and may load and reach no more than your page.
 Other modules can't run scripts that aren't in their package.
 
+`examples/module-maker` is such a module: people lay out screens in it, join blocks or write code, translate, try it and pack it.
+The guide inside it says what each method of the SDK and the kit does, with an example for each.
+
 ## Hearing about changes
 
 With the `events` permission, `notes.onChange` runs while the page is open, about a second after a note changes
@@ -714,7 +725,7 @@ A person's own labels, colour and reminder on a note shared with them don't chan
 `shared` notes whatever it says.
 
 While someone types, changes come every second or so. Don't call the server for each of them: wait a few seconds
-between refreshes, as the sample's `follow()` does.
+between refreshes, as `atMost()` of [the kit](#the-kit) does.
 
 ## Webhooks
 
@@ -794,7 +805,7 @@ everyone, each time it starts.
 
 ## Example: Kanban
 
-`examples/kanban` is a full size module without a build step or libraries: boards of notes. A board is a label
+`examples/kanban` is a full size module made with [the kit](#the-kit) and without React: boards of notes. A board is a label
 (`Work`), its columns are labels under it (`Work/Doing`), and a card is a note with a column's label, so everything
 also makes sense in the rest of the app and stays when the module goes.
 
@@ -816,11 +827,13 @@ Where to look, for a module of your own:
 | `board.js`, `lanes.js`, `checklist.js`, `store.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
 | `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere |
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
-| `changes.js` | Changes to a code block's text, made again on the newer text when someone else was faster; what was typed is never dropped |
+| `index.js`, `columns.js`, `cards.js` | The board on the page: drawn once, and then only what changed, so that nothing typed is lost |
+| `block.js` | The code block. Changes are made again on the newer text when someone else was faster (`changesTo()` of the kit); what was typed is never dropped |
+| `panel.js`, `action.js`, `note.js` | The side panel and the menu action, and what both share |
 | `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
 | `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
-| `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
-| `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |
+| `menus.js` | The menus and dialogs of a card, a column and a board |
+| `texts.js`, `texts-*.js` | Texts in the app's language, with English as the key |
 
 What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
 `view` (the open board, folded columns).
@@ -861,21 +874,21 @@ runs them):
 | `session.js` | One sitting: the order of the cards, what an answer does, undo |
 | `decks.js` | Finds the decks, keeps the progress and settings, saves them and tries again when that fails |
 | `answers.js`, `kana.js`, `maths.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings; numbers and sums, so 12.5 is 12.50 |
-| `changes.js` | Changes to the code block's text, the same file as in the Kanban example |
 | `import.js` | Cards out of text, CSV and Anki's text files |
 | `figures.js` | The numbers of the statistics |
 | `speech.js` | Which language a text is in and which of the device's voices reads it aloud |
-| `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |
+| `texts.js`, `words.js` | The texts in the app's languages, and what the module writes in a way of its own |
 
 These draw, and are shared by the page, the panel and the block:
 
 | File | What it draws |
 | --- | --- |
 | `study.js` | A sitting: another way to answer goes in here |
-| `home.js`, `deck.js`, `stats.js` | The three pages. `app.js` goes from one to another; a page is `{ node, draw, bar, back, leave }`, where `bar()` is what it has in the app bar |
+| `home.js`, `deck.js`, `stats.js` | The three pages. `index.js` goes from one to another; a page is `{ node, draw, bar, back, leave }`, where `bar()` is what it has in the app bar |
 | `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
 | `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
-| `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |
+| `block.js`, `panel.js` | The code block, with changes that aren't lost when someone types in it meanwhile, and the side panel |
+| `rich.js`, `parts.js` | A card's text as elements, and what several pages draw. Dialogs, menus, motion and the message with Undo are the kit's |
 
 ## Example: Tables and charts
 
@@ -935,17 +948,16 @@ their tests beside them:
 | `sums.js` | The same for the lines of a calculation |
 | `chartdata.js` | What a chart shows of a table: which columns, the scale, the parts of a pie |
 | `mdtables.js` | Finds the tables in a note and turns one kind into the other |
-| `changes.js`, `history.js` | Changes to the block's text, the same file as in the Kanban example, and undoing them |
 
 And these draw:
 
 | File | What it draws |
 | --- | --- |
-| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change |
+| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change (`changesTo()` of the kit), and undoing it (`historyOf()`) |
 | `grid.js`, `field.js`, `menus.js` | The table with selecting, keys, copying and dragging; the field one types in, with suggestions; the menus of rows, columns and the chart |
 | `chart.js` | The chart, as SVG, with a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
 | `calc.js`, `panel.js` | The calculation block and the side panel |
-| `dom.js`, `ui.js`, `i18n.js`, `texts-*.js` | Making elements, menus and motion, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |
+| `rich.js`, `i18n.js`, `texts-*.js` | A cell's text as elements, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |
 
 ## Example: Mood garden
 
@@ -973,13 +985,13 @@ the number of days.
 | File | What it does |
 | --- | --- |
 | `moods.js` | The five moods, and the plant of each. |
-| `plants.js`, `visitors.js`, `land.js` | The drawings, as SVG made from numbers: a plant from its date (`random.js`), the animals and when they come, the hills of a month for any size. The colours of the land are in `garden.css`, by day and by night |
+| `plants.js`, `visitors.js`, `land.js`, `picture.js` | The drawings, as SVG made from numbers: a plant from its date (`random.js`), the animals and when they come, the hills of a month for any size. The colours of the land are in `garden.css`, by day and by night |
 | `garden.js` | The garden on the page: a button for each day, growing, swaying, the butterfly, keys and swipes |
 | `store.js` | Reading and saving months: at once on screen, tried again until it is saved, two devices put together |
 | `days.js`, `figures.js` | Days, weeks and months without time zones, and counting them |
 | `month.js`, `day.js`, `year.js` | The month with its cards, the card of a day, and the year |
 | `app.js` | Starts, reads, changes pages and says what is wrong |
-| `words.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+| `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
 
 A new animal is one more entry in `VISITORS`, a new language one more list in `texts.js`.
 
@@ -1008,7 +1020,7 @@ packed as text. A photo is on the board at once and is uploaded meanwhile; until
 | --- | --- |
 | `app.js` | Starts, reads, says what is wrong; the boards and the app bar |
 | `page.js` | The open board and everything around it. The parts below don't know each other; they meet here |
-| `store.js` | A list of things that several devices change, kept under one key |
+| `store.js`, `merge.js` | A list of things that several devices change, kept under one key, and a thing that was changed on two of them |
 | `board.js` | The things of the open board in their order, every change to them, and undoing it |
 | `geometry.js` | Places on the board and on the screen, turning, and finding a free place for something new |
 | `canvas.js`, `selection.js` | The board on the screen: moving over it, coming closer, what is under a finger; the outline and the buttons of a thing |
@@ -1017,9 +1029,9 @@ packed as text. A photo is on the board at once and is uploaded meanwhile; until
 | `packs/` | The stickers. Its `README.md` says how to draw one |
 | `draw.js`, `strokes.js` | Drawing by hand, and lines as curves |
 | `photos.js`, `shrink.js`, `picture.js` | Adding photos, and saving the board as a picture |
-| `tray.js`, `papers-panel.js`, `panel.js`, `wordsform.js`, `dialog.js`, `snack.js` | The panels, the dialogs and the message at the bottom |
+| `tray.js`, `papers-panel.js`, `panel.js`, `wordsform.js` | The panels and the dialog for words |
 | `papers.js`, `colours.js`, `emoji.js`, `writing.js` | The papers, by day and by night; colours; emoji; lines of words |
-| `i18n.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+| `texts.js`, `trouble.js` | The texts in the app's languages, and what an error means here. `texts.test.js` finds a text that has no translation |
 
 A new set of stickers is a file in `packs/`, a new paper one more entry in `PAPERS`. The handwriting is
 [Mali](https://fonts.google.com/specimen/Mali), under the SIL Open Font License (`fonts/OFL.txt`).

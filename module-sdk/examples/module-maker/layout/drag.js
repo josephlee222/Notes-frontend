@@ -8,7 +8,7 @@ const SPEED = 14; // px a frame at most
 
 /**
  * makeDrag({ onDrop(what, drop) }) gives
- *   grab(event, what)      call it from onPointerDown. A press that doesn't move stays a press
+ *   grab(event, what, { handle })   call it from onPointerDown. A press that doesn't move stays a press. handle: nothing scrolls there, so a finger needn't rest first
  *   addTarget(target)      where something can go: { box(), find({ x, y }, what), scroller? }. find gives a drop ({ inside, at, … }) or null. Gives a function that takes it away
  *   state, onChange(fn)    { what, target, drop } while something is dragged, else null: a new one whenever that changes
  *   onMove(fn)             fn(x, y) in every frame, for what follows the finger
@@ -31,14 +31,15 @@ export function makeDrag({ onDrop }) {
     listeners.forEach((fn) => fn());
   };
 
-  function grab(event, what) {
+  function grab(event, what, { handle = false } = {}) {
     if (event.button > 0 || event.ctrlKey || stop) return;
     const touch = event.pointerType === 'touch';
+    const rests = touch && !handle;
     const first = { x: event.clientX, y: event.clientY };
     const id = event.pointerId;
     let at = first;
     let frame = 0;
-    const timer = touch && setTimeout(begin, HOLD);
+    const timer = rests && setTimeout(begin, HOLD);
     const far = () => Math.hypot(at.x - first.x, at.y - first.y);
 
     function begin() {
@@ -65,7 +66,7 @@ export function makeDrag({ onDrop }) {
       at = { x: e.clientX, y: e.clientY };
       if (it.state) e.preventDefault();
       else if (touch ? far() > SHAKE : far() > FAR) {
-        if (touch) end();
+        if (rests) end();
         else begin();
       }
     };

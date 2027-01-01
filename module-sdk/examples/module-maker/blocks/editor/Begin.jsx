@@ -4,6 +4,7 @@ import { t } from 'notes-kit/react';
 import { useProject } from '../../state/useProject.jsx';
 import { categoryOf } from '../catalogue.js';
 import { partChoices } from '../choices.js';
+import { isField } from '../edit.js';
 import { newBlock } from '../toolbox.js';
 
 const MOST = 3; // buttons of the screen that are offered
@@ -15,7 +16,7 @@ export function Begin({ narrow, side, name, hidden, add }) {
   const buttons = shared ? [] : partChoices(project, name, 'pressed').filter((c, i, all) => c.value && !all.slice(0, i).some((one) => one.heading)).sort((a, b) => /button/i.test(b.kind) - /button/i.test(a.kind));
   const ways = shared
     ? [{ type: 'function', text: t('A block of your own') }]
-    : [{ type: 'when_opens', text: t('When the screen opens') }, ...buttons.slice(0, MOST).map(({ value, label }) => ({ type: 'when_pressed', fields: { PART: value }, text: t('When “{name}” is pressed', { name: label }) }))];
+    : [{ type: 'when_opens', text: t('When the screen opens') }, ...buttons.slice(0, MOST).map(({ value, label, kind }) => ({ type: 'when_pressed', fields: { PART: value }, text: isField(kind) ? t('When {name} is pressed', { name: label }) : t('When “{name}” is pressed', { name: label }) }))];
   return (
     <Box
       sx={{

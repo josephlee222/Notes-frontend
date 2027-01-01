@@ -231,6 +231,8 @@ export function check(files) {
     try {
       const manifest = JSON.parse(decode(files.get('module.json')));
       const problems = manifestProblems(manifest, files.keys());
+      // (As of an emoji that was cut in two. Written out it is "\ud83d", and no text that could be kept.)
+      if (/\\ud[89a-f][\da-f]{2}/i.test(JSON.stringify(manifest).replace(/\\\\/g, ''))) problems.push('module.json has half a character in one of its texts');
       errors.push(...problems);
       if (!problems.length) hints.push(...missingLanguages(manifest));
     } catch (e) {

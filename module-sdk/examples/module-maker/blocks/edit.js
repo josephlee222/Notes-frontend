@@ -2,6 +2,7 @@
 // Nothing of Blockly is needed for it.
 import { t } from '../../../kit/texts.js';
 import { allParts, mapBlocks, screenOfPart, setLogic } from '../model/project.js';
+import { screenTitle } from '../ui/screenTitle.js';
 import { blockOf } from './catalogue.js';
 
 /** Where the first block goes, and how far the next one is from it. */
@@ -53,12 +54,16 @@ export function countIn(project, screen, part) {
   return tops.flatMap(allBlocks).filter(isDoing).length;
 }
 
-/** What people see on a part: 'Add a glass', or its name when it has no words. */
-export function partTitle(project, name) {
-  const part = Object.values(project.screens).flatMap((s) => [...allParts(s.parts), ...s.bar]).find((p) => p.name === name);
-  const words = part && (part.label ?? part.props?.text ?? part.props?.label ?? part.props?.words);
-  return typeof words === 'string' && /[\p{L}\p{N}]/u.test(words.replace(/\{[^}]*\}/g, '')) ? words.trim() : name;
+const partNamed = (project, name) => Object.values(project.screens).flatMap((s) => [...allParts(s.parts), ...s.bar]).find((p) => p.name === name);
+/** What people see on a part: 'Add a glass', or its name when it has no words. of: 'pressed' where it is about pressing it, which for a field is Enter. */
+export function partTitle(project, name, of) {
+  const part = partNamed(project, name);
+  const { text, label, hint, words } = part?.props || {};
+  const title = [part?.label, text, label, hint, words].find((one) => typeof one === 'string' && /[\p{L}\p{N}]/u.test(one.replace(/\{[^}]*\}/g, '')))?.trim() || name;
+  return of === 'pressed' && isField(part?.type) ? t('Enter in “{name}”', { name: title }) : title;
 }
+/** One that is written in: it isn't pressed, but Enter is in it. */
+export const isField = (type) => type === 'textField' || type === 'numberField';
 /** A block in words, as it is read: 'when Add a glass is pressed'. project: to call parts and screens what people call them. */
 export function describe(block, project) {
   const known = blockOf(block?.type);
@@ -71,8 +76,8 @@ export function describe(block, project) {
       return inner ? describe(inner, project) : '…';
     }
     const value = block.fields?.[arg.field] ?? arg.start ?? '';
-    if (arg.pick === 'part' && project) return partTitle(project, value);
-    if (arg.pick === 'screen' && project) return project.screens[value]?.title || value;
+    if (arg.pick === 'part' && project) return partTitle(project, value, arg.of);
+    if (arg.pick === 'screen' && project) return screenTitle(project, value);
     return arg.options ? t(arg.options.find(([v]) => v === value)?.[1] ?? arg.options[0][1]) : String(value);
   };
   return t(known.text).replace(/%(\d)/g, (_, n) => say(args[n - 1] || {})).trim();

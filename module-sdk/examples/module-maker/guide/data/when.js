@@ -66,13 +66,14 @@ export default [
     body: [
       'It runs once a day for each person, on the device that is opened first. The very first time there is no day before, so it doesn\'t run.',
       'Data that starts again each day still has yesterday\'s value in here, so this is the place to keep it.',
+      'In a module with several places, such as a page and a block in notes, write it in `shared.js`. It runs in the place that is opened first that day, and the code of a screen is only there in its own place.',
     ],
     gives: STOP,
     example: "when.newDay(() => {\n  data.week.push(data.glasses);\n  data.week = lastOf(data.week, 7);\n});",
     see: ['daysBetween', 'own-data', 'onNewDay'],
   },
   {
-    id: 'when.every', kind: 'command', code: 'when.every(seconds, fn)', find: 'timer clock interval repeat seconds minute countdown tick',
+    id: 'when.every', kind: 'command', code: 'when.every(seconds, fn)', find: 'timer clock interval repeat seconds minute countdown stopwatch tick',
     text: 'Runs again and again, every so many seconds, for as long as the module is open and can be seen.',
     params: [need('seconds', 'number', 'How many seconds lie between two times. At least 1.'), FN('What to do.')],
     body: ['It waits while the person looks at something else. So for a countdown, keep the moment at which it ends, and work out from that how much is left.'],

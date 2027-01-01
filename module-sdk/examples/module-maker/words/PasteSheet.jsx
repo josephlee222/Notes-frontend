@@ -93,8 +93,10 @@ export function PasteSheet({ open, close }) {
         ))}
         {taken > 0 && (
           <Box sx={{ mt: 1.5, border: 1, borderColor: 'divider', borderRadius: '12px', overflow: 'hidden' }}>
-            {changes.slice(0, MOST).map(({ language, text: original, word, before }) => (
-              <Box key={`${language} ${original}`} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, px: 1.5, py: 1, fontSize: '0.8125rem', '& + &': { borderTop: 1, borderColor: 'divider' }, '& > *': { minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } }}>
+            {changes.slice(0, MOST).map(({ language, text: original, word, before }, i) => (
+              <Box key={`${language} ${original}`} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 2, px: 1.5, py: 1, fontSize: '0.8125rem', '& + &': { borderTop: 1, borderColor: 'divider' }, '& > *': { minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } }}>
+                {/* (Several languages: where each begins.) */}
+                {language !== changes[i - 1]?.language && changes.some((c) => c.language !== language) && <Box lang={language} sx={{ gridColumn: '1 / -1', fontWeight: 600, pb: 0.75 }}>{languageName(language)}</Box>}
                 <Box sx={{ color: 'text.secondary' }}>{original}</Box>
                 <Box lang={language} style={written(language)}>
                   {before && <Box component="del" sx={{ display: 'block', color: 'text.secondary' }}>{before}</Box>}

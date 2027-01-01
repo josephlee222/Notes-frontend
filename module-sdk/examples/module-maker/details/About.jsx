@@ -39,25 +39,24 @@ export function About({ wrong, advanced }) {
   const put = (fields, merge) => change((p) => setFields(p, fields), { merge: `details ${merge}` });
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-      <Box sx={{ display: 'flex', gap: { xs: 2, sm: 3 }, alignItems: 'flex-start' }}>
+      {/* (On a phone the colours have a line of their own: beside the icon they would be too close together for a finger.) */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', columnGap: { xs: 2.5, sm: 3 }, rowGap: 2, alignItems: 'start' }}>
         <ButtonBase
           data-field="icon"
           aria-label={project.icon ? t('Change the icon') : t('Choose an icon')}
           title={project.icon ? t('Change the icon') : t('Choose an icon')}
           onClick={choose}
-          sx={{ flex: 'none', position: 'relative', borderRadius: '24px', mt: 3.5, transition: 'filter 150ms', '&:hover': { filter: 'brightness(1.08)' } }}
+          sx={{ flex: 'none', position: 'relative', borderRadius: '24px', gridRow: { sm: 'span 2' }, mt: { sm: 3.5 }, transition: 'filter 150ms', '&:hover': { filter: 'brightness(1.08)' } }}
         >
           <Tile color={project.color} icon={project.icon?.d} size={88} />
           <Box aria-hidden sx={{ position: 'absolute', right: -6, bottom: -6, width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'background.paper', color: 'text.primary', border: 1, borderColor: 'divider' }}>
             <EditRounded sx={{ fontSize: 16 }} />
           </Box>
         </ButtonBase>
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <WordField label={t('Name')} field="name" value={project.name} set={named(packed)} most={60} needed error={wrong.name} />
-          <Labelled label={t('Colour')}>
-            <ColorDots value={project.color} onChange={(color) => put({ color }, 'color')} sx={(theme) => ({ '--ground': theme.palette.background.default })} />
-          </Labelled>
-        </Box>
+        <WordField label={t('Name')} field="name" value={project.name} set={named(packed)} most={60} needed error={wrong.name} />
+        <Labelled label={t('Colour')} sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+          <ColorDots value={project.color} onChange={(color) => put({ color }, 'color')} sx={(theme) => ({ '--ground': theme.palette.background.default })} />
+        </Labelled>
       </Box>
       <WordField label={t('What it does')} help={t('People read this before they switch the module on.')} field="summary" value={project.summary} set={(p, summary) => setFields(p, { summary })} most={200} multiline maxRows={4} placeholder={t('such as: Count glasses and see the week')} error={wrong.summary} />
       <TextInput label={t('Made by')} value={project.author} onChange={(author) => put({ author }, 'author')} placeholder={t('Your name, if you like')} inputProps={{ 'data-field': 'author', maxLength: 60 }} sx={{ maxWidth: 360 }} />

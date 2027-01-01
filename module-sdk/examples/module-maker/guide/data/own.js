@@ -3,16 +3,17 @@ import { gives, need } from './tools.js';
 
 export default [
   {
-    id: 'data', kind: 'value', code: 'data', find: 'variable state store save remember keep value number text list records automatically',
+    id: 'data', kind: 'value', code: 'data', find: 'save store remember variable state keep value number text list records automatically',
     text: 'The data of the module, by name. Change it, and the screen follows and it is saved, all by itself.',
     body: [
-      { code: 'data.glasses += 1;                       // a number\ndata.name = \'Ken\';                       // a text\ndata.loud = !data.loud;                  // yes or no: true or false\ndata.week.push(8);                       // one more in a list\ndata.books.push({ title: \'Kitchen\' });   // a thing with fields\ndata.books[0].done = true;               // a field of a thing\ndata.books.splice(0, 1);                 // take the first one away' },
+      { code: 'when.pressed(\'change\', () => {\n  data.glasses += 1;                       // a number\n  data.name = \'Ken\';                       // a text\n  data.loud = !data.loud;                  // yes or no: true or false\n  data.week.push(8);                       // one more in a list\n  data.books.push({ title: \'Kitchen\' });   // a thing with fields\n  data.books[0].done = true;               // a field of a thing\n  data.books.splice(0, 1);                 // take the first one away\n});' },
       { list: [
+        'Use it in something of `when`, or in a function that runs later. At the top of a file it isn\'t there yet: see [what runs when](code-files).',
         'You make data in the layout or under Details, with a kind, a first value and a place to keep it. The code can\'t make new data: an unknown name is an error.',
         'Everything that a list or an object can do in JavaScript works here, too.',
         'A thing in a list of things gets an `id` by itself, so you can find it again.',
         'It is saved a moment after the last change. When that fails it is tried again, and the person is told.',
-        'Two devices may change it at the same time: both changes are kept. Of a list of things, each thing goes the way of whoever changed it last.',
+        'Two devices may change it at the same time: both changes are kept, also when they are in two things of a list, or in two fields of one thing. Only when both changed the very same field, one of them wins.',
       ] },
     ],
     example: "when.pressed('add', () => {\n  data.glasses += 1;\n  data.log.push({ day: today(), at: now() });\n});",
@@ -32,6 +33,13 @@ export default [
       ] } },
       'A day is a text that is the same in every time zone. Work with it through [the functions for days](today), such as `addDays(day, 7)`.',
       'A field that starts again each day goes back to its first value when a new day begins.',
+      { heading: 'In a later version' },
+      'People keep their data when they get a new version of your module:',
+      { list: [
+        'New data, and a new field of the things in a list, has its first value.',
+        'A number that is a text now is written out, and a text that is a number now is read: `\'12\'` becomes `12`.',
+        'Data with another name begins at its first value: what is kept belongs to the name. So does a number or a text that is a list now.',
+      ] },
     ],
     see: ['data', 'data-places', 'when.newDay'],
   },

@@ -1,17 +1,20 @@
 // What there is to take in each category, as Blockly makes it into blocks: each with something sensible in its gaps, out of the project itself. Pure data, so that it can
 // be tested: what is offered here always makes code that works.
 import { t } from '../../../kit/texts.js';
-import { placeOfScreen } from '../model/project.js';
+import { allParts, placeOfScreen } from '../model/project.js';
 import { argsOf, blockOf, BLOCKS, CATEGORIES } from './catalogue.js';
 import { dataChoices, fieldChoices, firstOf, lookChoices, partChoices, propChoices, screenChoices } from './choices.js';
 import { functionsOf } from './functions.js';
 import { ITEM, num, txt, wrd, yes } from './list/make.js';
-import { ANY, itemOf, typeOfData } from './types.js';
+import { ANY, givenOf, itemOf, typeOfData } from './types.js';
 
 const dataBlock = (name) => ({ type: 'data', fields: { DATA: name } });
 const LIST = (items = 2) => ({ type: 'list', extraState: { items } });
 /** A value that goes with a kind: 0 for a number, today for a day. */
 export const startFor = (kind) => ({ number: num(0), yesno: yes(), date: { type: 'today' }, day: { type: 'today' }, list: LIST(0), records: LIST(0), thing: ITEM, choice: txt(), label: txt(), picture: txt(), options: LIST() })[kind] || txt();
+
+/** The thing that it is about here: the one that was pressed in a list, or the one that this screen was opened for. */
+const theThing = ({ project, name }) => (project.screens[name] && !allParts(project.screens[name].parts).some(({ type }) => type === 'list' || type === 'notes') && givenOf(project, name) !== ANY ? { type: 'given' } : ITEM);
 
 /** What '#list' and the others stand for here. fields: what the block that it is in has chosen. */
 function found(what, { project, name }, fields) {
@@ -27,9 +30,9 @@ function found(what, { project, name }, fields) {
       return numbers ? dataBlock(numbers.value) : firstData('list') ? dataBlock(firstData('list')) : LIST();
     }
     case '#item':
-      return ITEM;
+      return theThing({ project, name });
     case '#note':
-      return ['panel', 'action'].includes(placeOfScreen(project, name)) ? { type: 'note_beside' } : ITEM;
+      return ['panel', 'action'].includes(placeOfScreen(project, name)) ? { type: 'note_beside' } : theThing({ project, name });
     case '#kind':
       return startFor(project.data[fields.DATA]?.kind);
     case '#of':
@@ -133,7 +136,7 @@ const TOGETHER = {
   notes_count: (at) => block('for_each', at, { inputs: { LIST: { block: newBlock('notes_find', at) } } }),
 };
 
-/** What is in a category: [{ kind: 'label' | 'button' | 'block', … }]. */
+/** What is in a category: [{ kind: 'label' | 'button' | 'block', … }]. at: { project, name, names }; names: those that the blocks of this screen keep something under, as 'before'. */
 export function contentsOf(id, at) {
   const { project } = at;
   const category = CATEGORIES.find((c) => c.id === id);
@@ -151,7 +154,9 @@ export function contentsOf(id, at) {
       all.push(...some.map((fn) => block(type, at, { fields: { NAME: fn.name }, extraState: { inputs: fn.inputs } })));
       continue;
     }
-    all.push(block(type, at));
+    // (What was kept as “before” is there to take as just that.)
+    if (type === 'name' && at.names?.length) all.push(...at.names.map((one) => block(type, at, { fields: { USE: one } })));
+    else all.push(block(type, at));
     if (TOGETHER[type]) all.push(TOGETHER[type](at));
   }
   return all;

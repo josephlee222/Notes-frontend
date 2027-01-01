@@ -7,6 +7,7 @@ import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { Icon, say, t, tn } from 'notes-kit/react';
 import { useProject } from '../state/useProject.jsx';
+import { arrive } from '../ui/arrive.js';
 import { Sheet } from '../ui/controls.jsx';
 import { problemIcon } from './icons.js';
 import { problemsNow, useProblems } from './useProblems.js';
@@ -27,9 +28,10 @@ export function ProblemsDialog({ open, close }) {
   const groups = useMemo(() => LEVELS.map((l) => ({ ...l, problems: problems.filter((p) => p.level === l.level) })).filter((g) => g.problems.length), [problems]);
 
   // (Closes with true when it goes somewhere: what was open below it closes then, too.)
-  const go = (at) => {
+  const go = ({ at, cell }) => {
     close(true);
     setView(at);
+    arrive(cell);
   };
   const fix = async (problem, e) => {
     const at = [...list.current.querySelectorAll('[data-fix]')].indexOf(e.currentTarget);
@@ -56,7 +58,7 @@ export function ProblemsDialog({ open, close }) {
             <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>{t(group.about)}</Typography>
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, border: 1, borderColor: 'divider', borderRadius: '16px', overflow: 'hidden' }}>
               {group.problems.map((p) => (
-                <Line key={p.id} problem={p} onGo={() => go(p.at)} onFix={(e) => fix(p, e)} />
+                <Line key={p.id} problem={p} onGo={() => go(p)} onFix={(e) => fix(p, e)} />
               ))}
             </Box>
           </Box>

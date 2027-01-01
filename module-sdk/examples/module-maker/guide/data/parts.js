@@ -37,7 +37,7 @@ const MORE = {
   card: ["when.pressed('tip', () => part('tip').hide());", ['when.pressed'], 'box panel group surface'],
   grid: ["part('covers').set({ cells: 'large' });", ['parts.list'], 'columns tiles gallery'],
   list: ["when.pressed('books', (book) => {\n  book.seen = now();\n});", ['lists-of-things', 'when.pressed', 'sorted'], 'repeat loop rows table items records'],
-  notes: ["when.pressed('recent', (note) => ui.openNote(note.id));", ['notes.list', 'ui.openNote', 'permission:notes.read'], 'note list search label'],
+  notes: ["when.pressed('recent', (note) => {\n  // Without this, a press opens the note.\n  data.chosen = titleOf(note);\n});", ['notes.list', 'ui.openNote', 'permission:notes.read'], 'note list search label'],
   area: ["when.opens(() => {\n  part('drawing').node.replaceChildren(el('canvas', { width: 300, height: 150 }));\n  const pen = part('drawing').node.firstChild.getContext('2d');\n  pen.fillStyle = theme().colors.accent;\n  pen.fillRect(20, 20, 120, 60);\n});", ['part.node', 'el', 'svg', 'by-hand'], 'custom canvas draw html free div'],
 };
 

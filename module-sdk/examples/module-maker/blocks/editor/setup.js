@@ -7,6 +7,7 @@ import { readBlocks } from '../generate.js';
 import { defineBlocks, defineUnknown } from './define.js';
 import { fillDrawers, PLUGINS, SEARCH, toolbox } from './drawers.js';
 import { Choice } from './fields.js';
+import { emptyBody, gapFor } from './gap.js';
 import { GROWS } from './grow.js';
 import { themeFor } from './look.js';
 import './menus.js';
@@ -200,15 +201,20 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     const x = [left, ...columns].find((at) => at + width <= view.left + view.width && freeAt(at, top, width, height) + height <= view.top + view.height) ?? left;
     return { x, y: freeAt(x, top, width, height) };
   }
-  /** A new block: under the one that was touched last, or in its gap when it is a value; otherwise where there is room. */
+  /** A new block: in the one that was touched last, as far as there is a gap for it, or under it; otherwise where there is room. */
   function add(state) {
     const after = selected && ws.getBlockById(selected);
     return putIn(() => {
       const block = serialization.blocks.append({ ...state, ...spot() }, ws, { recordUndo: true });
-      const over = after && (after.outputConnection ? after.getRootBlock() === after ? null : after.getSurroundParent() : after);
-      if (block.previousConnection && over?.nextConnection) over.nextConnection.connect(block.previousConnection);
-      const gap = block.outputConnection && after?.inputList.find(({ connection }) => connection && !connection.targetBlock() && ws.connectionChecker.canConnect(connection, block.outputConnection, false));
-      if (gap) gap.connection.connect(block.outputConnection);
+      let over = after;
+      while (over?.outputConnection) over = over.getParent();
+      if (block.previousConnection && over) (emptyBody(over) || over.nextConnection)?.connect(block.previousConnection);
+      const gap = block.outputConnection && after && gapFor(after, world, block, (connection) => ws.connectionChecker.canConnect(connection, block.outputConnection, false));
+      if (gap) {
+        const before = gap.targetBlock(); // (only what the gap began with)
+        gap.connect(block.outputConnection);
+        if (before && !before.isDeadOrDying() && !before.isShadow()) before.dispose();
+      }
       return block;
     });
   }

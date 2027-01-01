@@ -1,5 +1,6 @@
 // What the module asked of the app, as lines for the messages under the preview: { level, text, more? }, or nothing for what is only talk between the two.
 import { t } from 'notes-kit/react';
+import { KEY } from '../made/keys.js';
 import { printed, textOf } from './values.js';
 
 const TALK = new Set(['host.hello', 'bar.set', 'bar.search', 'ui.resize', 'ui.reveal', 'block.draft', 'ui.close', 'storage.get', 'storage.list', 'notes.get', 'labels.list']);
@@ -11,10 +12,10 @@ export function callLine({ method, params = {}, error }, was) {
   // (The data of a made module is one object under one key: only what is new in it says something.)
   if (method === 'storage.set') {
     const { key, value } = params;
-    if (key !== 'data' || !value || typeof value !== 'object') return { level: 'call', ...printed([`storage.set(${textOf(key)},`, value]) };
+    if (key !== KEY || !value || typeof value !== 'object') return { level: 'call', ...printed([`storage.set(${textOf(key)},`, value]) };
     const changed = Object.entries(value).filter(([name, v]) => !name.startsWith('$') && JSON.stringify(v) !== JSON.stringify(was?.[name]));
     if (!changed.length) return null;
-    return { level: 'call', ...printed([t('Saved:'), ...changed.flatMap(([name, v], i) => [i ? `, ${name} =` : `${name} =`, v])]) };
+    return { level: 'call', ...printed([t('Saved:'), ...changed.flatMap(([name, v], i) => [i ? `· ${name} =` : `${name} =`, v])]) };
   }
   if (method === 'block.update') return { level: 'call', text: t('The text of the block was changed'), more: params.code };
   if (method === 'notes.update') {

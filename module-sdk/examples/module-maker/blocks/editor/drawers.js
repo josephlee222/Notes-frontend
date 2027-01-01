@@ -75,7 +75,7 @@ class Drawer extends VerticalFlyout {
       const element = item.getElement();
       const box = element.getBoundingRectangle();
       if (item.getType() === 'sep') continue;
-      const type = element.type === 'data' ? 'data' : item.getType();
+      const type = ['data', 'name'].includes(element.type) ? 'data' : item.getType();
       const beside = last === 'data' && (type === 'data' || type === 'button') && x + box.getWidth() <= room;
       if (!beside && last) [x, y, tall] = [edge, y + tall + (GAP[type === 'label' ? 'button' : last] || GAP.block), 0];
       element.moveBy(x - box.left, y - box.top);
@@ -125,8 +125,8 @@ const asItem = (item) => (item.kind === 'label' ? { ...item, 'web-class': 'group
 /** Tell a workspace what is in its drawers: asked each time that one opens, out of the project as it is then. */
 export function fillDrawers(workspace) {
   const at = () => {
-    const { project, name } = worldOf(workspace);
-    return { project, name };
+    const { project, name, known } = worldOf(workspace);
+    return { project, name, names: [...new Set([...known().reach.values()].flat().map((one) => one.name))] };
   };
   for (const { id, name } of CATEGORIES) workspace.registerToolboxCategoryCallback(id, () => [{ kind: 'label', text: t(name), 'web-class': 'title' }, ...contentsOf(id, at()).map(asItem)]);
   workspace.registerToolboxCategoryCallback(SEARCH, () => {

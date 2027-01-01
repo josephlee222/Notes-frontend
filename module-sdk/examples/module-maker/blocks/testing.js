@@ -1,4 +1,5 @@
 // For the tests: blocks written in few words, and their code run with everything around it but the app.
+import { parse } from 'acorn';
 import { addData, addScreen, newPart, newProject, putPart, setBar } from '../model/project.js';
 import * as kit from '../made/kit.js';
 import { begin, data } from '../made/data.js';
@@ -46,6 +47,25 @@ export function project() {
   p = addScreen(p, 'page', 'Book').project;
   p = putPart(p, { ...newPart(p, 'button', { text: 'Read' }), name: 'read' }, { screen: 'book' });
   return setBar(p, 'main', [{ name: 'about', label: 'About' }]);
+}
+
+const AS = { ecmaVersion: 'latest', sourceType: 'module' };
+/** The names that code uses without having them from anywhere. */
+export function unknownNames(text) {
+  const names = new Set();
+  const has = new Set(['console', 'Promise', 'setTimeout', 'Math', 'Number', 'String', 'Boolean', 'Date', 'undefined']);
+  (function look(node, up, key) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach((one) => look(one, up, key));
+    if (node.type === 'Identifier') {
+      const named = (up.type === 'MemberExpression' && key === 'property' && !up.computed) || (up.type === 'Property' && key === 'key') || up.type === 'ImportSpecifier';
+      if (up.type === 'ImportSpecifier' && key === 'local') has.add(node.name);
+      if ((up.type === 'VariableDeclarator' && key === 'id') || key === 'params' || key === 'param' || (key === 'id' && up.type === 'FunctionDeclaration') || up.type === 'ArrayPattern') has.add(node.name);
+      if (!named) names.add(node.name);
+    }
+    for (const [inner, child] of Object.entries(node)) if (child && typeof child === 'object') look(child, node, inner);
+  })(parse(text, AS), {}, '');
+  return [...names].filter((name) => !has.has(name));
 }
 
 const AsyncFunction = (async () => {}).constructor;

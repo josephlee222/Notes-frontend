@@ -6,7 +6,7 @@ import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import FormatQuoteRounded from '@mui/icons-material/FormatQuoteRounded';
 import PostAddOutlined from '@mui/icons-material/PostAddOutlined';
 import { commas, Icon, snack, t, trouble } from 'notes-kit/react';
-import { blocksFor } from '../blocks/catalogue.js';
+import { blocksFor, CHOSEN } from '../blocks/catalogue.js';
 import { useProject } from '../state/useProject.jsx';
 import { chapterOf, ENTRIES, entryOf } from './data/index.js';
 import { errorsOf, isCode, nameOf, placesOf } from './entry.js';
@@ -87,8 +87,8 @@ const Tries = ({ tries }) => (
   </Box>
 );
 
-/** The blocks that do the same. */
-function AsBlocks({ types }) {
+/** The blocks that do the same. chosen: type -> what is chosen in it then */
+function AsBlocks({ types, chosen = {} }) {
   const [all, setAll] = useState(false);
   const shown = all ? types : types.slice(0, FEW);
   return (
@@ -97,7 +97,7 @@ function AsBlocks({ types }) {
       <Head>{t('As a block')}</Head>
       <Suspense fallback={<Skeleton variant="rounded" height={48} sx={{ borderRadius: '12px', maxWidth: 260 }} />}>
         <Box data-blocks sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.25, overflowX: 'auto' }}>
-          {shown.map((type) => <BlockPicture key={type} type={type} />)}
+          {shown.map((type) => <BlockPicture key={type} type={type} fields={chosen[type]} />)}
         </Box>
       </Suspense>
       {types.length > shown.length && <Button size="small" onClick={() => setAll(true)} sx={{ mt: 1 }}>{t('Show all {n}', { n: types.length })}</Button>}
@@ -212,7 +212,7 @@ export function Entry({ entry, title, up, compact }) {
       {aside && (
         <Box sx={{ ...PAD, pb: 2.5, minWidth: 0, display: 'grid', gap: 3, alignContent: 'start', gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: 800, ...two({ gridColumn: 2, gridRow: '1 / span 2', px: 3, pt: 3, pb: 4, bgcolor: 'action.hover' }) }}>
           {tries ? <Tries tries={entry.tries} /> : entry.example && <Example entry={entry} />}
-          {blocks.length > 0 && <AsBlocks key={entry.id} types={blocks} />}
+          {blocks.length > 0 && <AsBlocks key={entry.id} types={blocks} chosen={CHOSEN[entry.id]} />}
           {see.length > 0 && <See ids={see} sx={{ display: 'none', ...two({ display: 'block' }) }} />}
         </Box>
       )}

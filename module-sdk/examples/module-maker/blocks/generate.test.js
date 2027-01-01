@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { parse } from 'acorn';
 import { describe, expect, it } from 'vitest';
 import * as kitFile from '../made/kit.js';
+import { addPlace } from '../model/project.js';
 import { BLOCKS, blockOf, CATEGORIES } from './catalogue.js';
 import { codeFrom } from './generate.js';
 import { KIT } from './kitNames.js';
-import { b, data_, item, n, project, run, savedAs, txt, under, words } from './testing.js';
+import { b, data_, item, n, project, run, savedAs, txt, under, unknownNames, words } from './testing.js';
 import { contentsOf } from './toolbox.js';
 
 const P = project();
@@ -14,25 +14,6 @@ const body = (out) => out.code.split('\n').slice(3, -2).map((line) => line.slice
 /** The code of blocks that run when something in the list of books is pressed. */
 const inList = (...blocks) => body(code(under(b('when_pressed', { PART: 'remove' }), ...blocks)));
 const shown = (value) => inList(b('log', { VALUE: value })).replace(/^console\.log\((.*)\);$/s, '$1');
-const AS = { ecmaVersion: 'latest', sourceType: 'module' };
-
-/** The names that code uses without having them from anywhere. */
-function unknownNames(text) {
-  const names = new Set();
-  const has = new Set(['console', 'Promise', 'setTimeout', 'Math', 'Number', 'String', 'Boolean', 'Date', 'undefined']);
-  (function look(node, up, key) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) return node.forEach((one) => look(one, up, key));
-    if (node.type === 'Identifier') {
-      const named = (up.type === 'MemberExpression' && key === 'property' && !up.computed) || (up.type === 'Property' && key === 'key') || up.type === 'ImportSpecifier';
-      if (up.type === 'ImportSpecifier' && key === 'local') has.add(node.name);
-      if ((up.type === 'VariableDeclarator' && key === 'id') || key === 'params' || key === 'param' || (key === 'id' && up.type === 'FunctionDeclaration') || up.type === 'ArrayPattern') has.add(node.name);
-      if (!named) names.add(node.name);
-    }
-    for (const [inner, child] of Object.entries(node)) if (child && typeof child === 'object') look(child, node, inner);
-  })(parse(text, AS), {}, '');
-  return [...names].filter((name) => !has.has(name));
-}
 
 describe('every block', () => {
   const at = { project: P, name: 'main' };
@@ -112,7 +93,21 @@ describe('code that a person would write', () => {
       data.books = data.books.filter((one) => one.id !== item.id);"
     `);
   });
+  it('about a note that a list gave: its text is read first, or adding to it would write over all of it', () => {
+    expect(inList(b('note_append', { TEXT: txt('Done'), NOTE: b('given') }))).toBe("await notes.change(await notes.get(given().id), (one) => ({ content: [one.content, 'Done'].filter(Boolean).join('\\n') }));");
+    expect(shown(b('note_get', { WHAT: 'content', NOTE: b('given') }))).toBe('(await notes.get(given()?.id)).content');
+  });
+  it('about a new day: a screen of one place misses it when another is opened first, and what is shared does not', () => {
+    const logic = savedAs(under(b('when_new_day'), b('reset', { DATA: 'glasses' })));
+    const said = (made, name) => codeFrom(logic, { project: made, name }).problems.map((p) => p.level);
+    const both = addPlace(project(), 'block');
+    expect([said(project(), 'main'), said(both, 'main'), said(both, 'shared')]).toEqual([[], ['warning'], []]);
+  });
   it('about notes', () => {
+    expect(inList(b('note_new', { TITLE: data_('draft'), TEXT: txt(''), LABEL: data_('draft'), THEN: 'keep' }), b('note_open', { NOTE: item('made') }))).toMatchInlineSnapshot(`
+      "const made = await notes.create({ title: data.draft, tags: [data.draft].filter(Boolean) });
+      await ui.openNote(made.id);"
+    `);
     expect(inList(b('note_new', { TITLE: words('Water'), TEXT: words('{glasses} glasses'), LABEL: txt('Health'), THEN: 'open' }), b('for_each', { VAR: 'page', LIST: b('notes_find', { LABEL: txt('Health'), QUERY: txt('') }), DO: [b('note_append', { TEXT: txt('Done'), NOTE: item('page') })] }))).toMatchInlineSnapshot(`
       "const made = await notes.create({ title: t('Water'), content: t('{glasses} glasses'), tags: ['Health'] });
       await ui.openNote(made.id);

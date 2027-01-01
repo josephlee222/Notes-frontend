@@ -26,7 +26,7 @@ export function tokens(source) {
 
 const isNothing = (v) => v == null || v === '';
 const same = (a, b) => a === b || (isNothing(a) && isNothing(b)) || (a != null && b != null && typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b));
-const both = (a, b) => (Number.isFinite(+a) && Number.isFinite(+b) ? [+a, +b] : [String(a ?? ''), String(b ?? '')]);
+const both = (a, b) => (Number.isFinite(+(a ?? 0)) && Number.isFinite(+(b ?? 0)) ? [+(a ?? 0), +(b ?? 0)] : [String(a ?? ''), String(b ?? '')]);
 const number = (v) => (Number.isFinite(+v) ? +v : 0);
 const DO = {
   '+': (a, b) => (typeof a === 'string' || typeof b === 'string' ? String(a ?? '') + String(b ?? '') : number(a) + number(b)),
@@ -82,9 +82,13 @@ function parse(source) {
     let left = level(n + 1);
     for (let sign; (sign = take(...BINARY[n])); ) {
       const [a, b] = [left, level(n + 1)];
-      if (n === 0) left = (get) => (isYes(a(get)) ? a(get) : b(get));
-      else if (n === 1) left = (get) => (isYes(a(get)) ? b(get) : a(get));
-      else {
+      if (n < 2) {
+        // (each side is worked out once: with twice, ten of them one after the other would be a thousand)
+        left = (get) => {
+          const first = a(get);
+          return isYes(first) === (n === 0) ? first : b(get);
+        };
+      } else {
         const run = DO[SAME[sign] || sign];
         left = (get) => run(a(get), b(get));
       }

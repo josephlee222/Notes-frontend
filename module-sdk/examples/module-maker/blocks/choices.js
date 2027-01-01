@@ -2,6 +2,7 @@
 import { t } from '../../../kit/texts.js';
 import { kindOf, propsOf } from '../model/catalogue.js';
 import { allParts } from '../model/project.js';
+import { screenTitle } from '../ui/screenTitle.js';
 import { partTitle } from './edit.js';
 
 const BAR = { pressed: true }; // (the buttons in the app bar)
@@ -21,7 +22,7 @@ function partsIn(project, screen, of) {
   const fits = FITS[of] || (() => true);
   const found = [...allParts(parts).filter((part) => kindOf(part.type) && fits(kindOf(part.type))), ...(fits(BAR) ? bar : [])];
   return found.map((part) => {
-    const label = partTitle(project, part.name);
+    const label = partTitle(project, part.name, of);
     return { value: part.name, label, kind: part.type || 'bar', ...(label !== part.name && { hint: part.name }) };
   });
 }
@@ -30,13 +31,13 @@ export function partChoices(project, file, of) {
   const here = project.screens[file] ? partsIn(project, file, of) : [];
   const others = Object.keys(project.screens).filter((name) => name !== file).flatMap((name) => {
     const parts = partsIn(project, name, of);
-    return parts.length ? [{ heading: project.screens[name].title || name }, ...parts] : [];
+    return parts.length ? [{ heading: screenTitle(project, name) }, ...parts] : [];
   });
   return [...here, ...others];
 }
 /** Data of these kinds, or all. */
 export const dataChoices = (project, kinds) => Object.entries(project.data).filter(([, field]) => !kinds || kinds.includes(field.kind)).map(([value, { kind }]) => ({ value, label: value, kind }));
-export const screenChoices = (project) => Object.entries(project.screens).map(([value, { title }]) => ({ value, label: title || value, ...(title && title !== value && { hint: value }) }));
+export const screenChoices = (project) => Object.keys(project.screens).map((value) => [value, screenTitle(project, value)]).map(([value, label]) => ({ value, label, ...(label !== value && { hint: value }) }));
 const kindOfPart = (project, part) => Object.values(project.screens).flatMap((s) => allParts(s.parts)).find((p) => p.name === part)?.type;
 /** What can be changed of a part: { value: 'text', label: 'Text' } */
 export function propChoices(project, part) {

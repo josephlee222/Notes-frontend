@@ -118,7 +118,7 @@ function pasteAt(project, screen, name) {
 let from = null; // what had the focus before the properties got it
 function edit(text = false) {
   const panel = document.querySelector('[data-properties]');
-  if (document.activeElement !== document.body && !panel?.contains(document.activeElement)) from = document.activeElement;
+  if (document.activeElement.tabIndex >= 0 && !panel?.contains(document.activeElement)) from = document.activeElement;
   const field = (text && panel?.querySelector('[data-words] :is(input, textarea)')) || panel?.querySelector('[data-fields] :is(input:not([type=checkbox]), textarea, [role=combobox], [role=radio][aria-checked=true])') || panel?.querySelector('[data-fields] :is(button, input)');
   field?.focus();
   if (!field?.select) return;

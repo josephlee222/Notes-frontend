@@ -28,6 +28,8 @@ describe('the icons', () => {
     expect(names('glass wa')[0]).toBe('LocalDrink');
     expect(names('fire').slice(0, 3)).toContain('LocalFireDepartment');
     expect(names('Heart')[0]).toBe('Favorite');
+    expect(names('one less')[0]).toBe('Remove');
+    expect(names('start again')[0]).toBe('RestartAlt');
     expect(names('xyzzy')).toEqual([]);
     expect(names('  ')).toHaveLength(ICONS.length);
   });

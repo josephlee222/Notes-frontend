@@ -26,7 +26,7 @@ export function Start() {
       component="ul"
       sx={{
         listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5,
-        gridTemplateColumns: { sm: 'repeat(auto-fill, minmax(164px, 1fr))' },
+        gridTemplateColumns: { sm: 'repeat(auto-fill, minmax(140px, 1fr))' },
         // (The line goes to the edges of the page, so that one sees that there is more.)
         gridAutoFlow: { xs: 'column', sm: 'row' }, gridAutoColumns: { xs: '136px', sm: 'auto' }, mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 }, py: { xs: '4px', sm: 0 }, my: { xs: '-4px', sm: 0 },
         overflowX: { xs: 'auto', sm: 'visible' }, overscrollBehaviorX: 'contain', scrollSnapType: { xs: 'x proximity', sm: 'none' }, scrollPaddingInline: '16px', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' },
