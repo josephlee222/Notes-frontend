@@ -26,6 +26,9 @@ home, layout, blocks, code, words, details
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
   (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has
   those too, so that no other module is larger for them (`pack/kitFiles.js`).
+- **A part of one's own** is a small project: one page, its screen `main` with the part and nothing else, and only the data, screens, pictures, files and words that it uses. So everything that works on a
+  project works on it. `model/own.js` takes one out of a project (a copy, cut down), `model/putOwn.js` puts it into another (names become others until none meets one that is there, then the two are laid
+  together). What a screen does is taken and joined in pieces, each handler and each function one: `model/pieces.js` for blocks, `model/ownCode.js` for code, which is only fetched where there is some.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
