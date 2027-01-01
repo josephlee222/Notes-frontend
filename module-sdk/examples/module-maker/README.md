@@ -55,7 +55,7 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 ## Adding something
 
 - **A part**: describe it in `CATALOGUE` of `model/catalogue.js`, draw it in `made/parts/`, give it an icon in `layout/icons.js` and an example in `guide/data/parts.js`. The list of parts, its
-  settings, the blocks, completion, the checks and the guide follow by themselves, out of what the entry says: no other file asks for the type of a part. The head of `catalogue.js` has all that an
+  settings, the blocks, completion, the checks and the guide follow by themselves, out of what the entry says. Where they need to know something about a part, give it a word in the entry and don't ask for its type. The head of `catalogue.js` has all that an
   entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
   in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
 - **A large part**, which only few modules have and which would make all others larger:
