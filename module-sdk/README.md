@@ -246,7 +246,7 @@ What is in your own pages is up to you: `connect()` says which `language` the ap
 
 | `type` | Where | Needs | Its page gets (`context()`) |
 | --- | --- | --- | --- |
-| `page` | The menu and rail, at `/m/<id>`, under the app bar | `title` optional | `{}` |
+| `page` | The menu and rail, at `/m/<id>`, under the app bar | `title` optional | `{}`, or `{ gallery: id }` from a link to [something shared](#sharing-with-others) |
 | `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language, editable }` |
 | `panel` | The note's menu; opens beside the note, or as a sheet on phones | `title` | `{ note: { id, permission, updated_at } }` |
 | `note_action` | The note's menu; runs on the open note | `title` | `{ note: { id, permission, updated_at } }` |
@@ -826,8 +826,10 @@ button.onclick = async () => {
   your page as HTML, and say what it does before it does it. `author` is the name of the person.
 - To share a newer one, send the `id` that you got. It takes the place of the one before, with the same link and the same `takes`, and its `revision` goes up by one. Keep `{ id, revision }` of what was taken with the copy:
   when the list has a higher one, you can offer it. Nothing changes by itself.
+- **A link to one of them** is `/m/<your id>?gallery=<id>` in the app. Your page then gets `{ gallery: id }` as its `context()`, and shows that one. Admins come this way from a report, to something that
+  is hidden too, so a module with a gallery has to do it. Use `onContext`, which runs at once and again when another link is followed.
 - `gallery.list({ mine: true })` has what the person shares themselves. `hidden` there means that an admin hid it from the others. `gallery.remove(id)` takes one of these out, right after a press: ask before.
-- `gallery.report({ id, title })` opens a window where they tell the admins what is wrong with something. Give each thing that isn't theirs a button for it. Admins look at it in **Admin › Marketplace**, where they can hide and delete things.
+- `gallery.report({ id, title })` opens a window where they tell the admins what is wrong with something. Give each thing that isn't theirs a button for it. Admins look at it in **Admin › Marketplace**, under **From modules**, where they can hide and delete things.
 - It is gone when the person's account or your module is, and with `gone` when it isn't shared any more by then. `share` and `report` work only in a page (`not_here`). In an older app all of it fails with `unknown_method`, and
   a server that is older doesn't take a module with this permission.
 

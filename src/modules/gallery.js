@@ -1,5 +1,5 @@
-// What people share with each other in a module (app/modules/custom/gallery.py in the backend), as far as the app itself asks for it: its windows for
-// sharing and reporting, and the list for admins. What a module asks for goes through custom/bridge.js. Not in api.js, which is in the app's start-up code.
+// What people share with each other in a module (app/modules/custom/gallery.py in the backend), as far as the app's own windows for sharing and
+// reporting ask for it. What a module asks for goes through custom/bridge.js, and what admins do is in galleryAdmin.js. Not in api.js, which is in the app's start-up code.
 import { api } from '../api';
 
 const of = (module) => `/api/ext/${encodeURIComponent(module)}/gallery`;

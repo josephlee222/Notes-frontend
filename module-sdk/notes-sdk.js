@@ -140,7 +140,8 @@ export const theme = () => current;
 
 /**
  * What this frame shows. A code block: { code, language, editable }. A side panel or a note menu action:
- * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}.
+ * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}, or
+ * { gallery: id } when it was opened with a link to something in your gallery (/m/<your id>?gallery=<id>): show that one.
  */
 export const context = () => shown;
 

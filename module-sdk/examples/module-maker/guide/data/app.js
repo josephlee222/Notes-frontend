@@ -120,8 +120,9 @@ export default [
     gives: gives('object', '', [
       p('code', 'text', 'In a block: its text.'), p('language', 'text', 'In a block: the word behind the three backticks.'), p('editable', 'yes or no', 'In a block: whether it can be changed here.'),
       p('note', 'object', 'Beside a note or in its menu: `{ id, permission, updated_at }`. `note()` has the text, too.'),
+      p('gallery', 'text', 'On a page that was opened with a link to something in its gallery: the `id` of that.'),
     ]),
-    example: "when.opens(() => {\n  if (!context().editable) part('add').hide();\n});", see: ['onContext', 'note', 'places.block'],
+    example: "when.opens(() => {\n  if (!context().editable) part('add').hide();\n});", see: ['onContext', 'note', 'places.block', 'gallery'],
   },
   {
     id: 'onContext', group: 'Where it runs', code: 'onContext(fn)', find: 'listen block code changed note changed',

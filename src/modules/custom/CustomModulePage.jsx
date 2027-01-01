@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import NotFound from '../../pages/NotFound';
 import { useAuth } from '../../AuthContext';
 import { t } from '../../i18n';
 import { lazyDialog } from '../../lazyDialog';
 import { lazyPage } from '../../lazyPage';
 import { Gallery } from '../gallery';
+import { pageContext } from './gallery';
 import { customEntry, pageSlot } from './info';
 import ModuleBar from './ModuleBar';
 import { ModuleView } from './ModuleView';
@@ -29,6 +30,8 @@ export default function CustomModulePage() {
 
 function Page({ id, info, slot }) {
   const nav = useNavigate();
+  const { search } = useLocation();
+  const context = useMemo(() => pageContext(search), [search]);
   const module = useMemo(() => ({ id, info, slot }), [id, info, slot]);
   const [bar, setBar] = useState(null); // what the module has in the app bar
   const [asked, setAsked] = useState(null); // the window of the app's that it opened last: { n, kind, what, open, done, answer }
@@ -49,7 +52,7 @@ function Page({ id, info, slot }) {
     <Box sx={{ height: 'calc(var(--app-h) - var(--kb-inset, 0px))', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <ModuleBar name={slot.title || info.name} bar={bar} onLeave={() => nav('/')} />
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'max(0px, env(safe-area-inset-bottom, 0px) - var(--kb-inset, 0px))', mr: 'var(--edge-r)' }}>
-        <ModuleView module={module} ui={ui} onCancel={() => nav('/')} />
+        <ModuleView module={module} context={context} ui={ui} onCancel={() => nav('/')} />
       </Box>
       {asked?.kind === 'offer' && <PackageOffer {...its} key={asked.n} from={id} {...asked.what} />}
       {asked?.kind === 'share' && <GalleryShare {...its} key={asked.n} from={id} module={info.name} {...asked.what} />}

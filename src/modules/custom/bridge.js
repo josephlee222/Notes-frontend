@@ -42,7 +42,8 @@
 // that only this frame was told (host.hello).
 //
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
-// get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
+// get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets { gallery: id } where its
+// address names something in the module's gallery that it is to show (/m/<id>?gallery=<id>), and {} otherwise.
 import { shorten } from '../../format';
 import { language } from '../../i18n';
 import { onSignOut } from '../../session';
