@@ -76,33 +76,40 @@ const withoutWays = (screens) => {
 /** The project with only this part, and what it needs. ids: the pieces of its screen that say what it does; read(file): its pieces; isAll(code): whether that needs all data there is. */
 function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, read, isAll }) {
   const own = read(screen);
-  const files = new Set();
+  const shared = read(SHARED);
   const logic = { [screen]: own.cut(own.used(ids)) };
   const screens = { [screen]: { ...emptyScreen(), parts: [part] } };
-  const ways = [...allParts([part]).map((one) => one.props.opens), ...goesTo(logic[screen])];
-  for (const to of ways) {
-    if (!takeScreens || !to || screens[to] || !Object.hasOwn(project.screens, to)) continue;
-    screens[to] = project.screens[to];
-    if (read(to) !== NONE) logic[to] = { ...project.logic[to], ...(isCode(project.logic[to]) ? { blocks: null } : { text: '' }) };
-    ways.push(...allParts(screens[to].parts).map((one) => one.props.opens), ...screens[to].bar.map((b) => b.opens), ...(logic[to] ? goesTo(logic[to]) : [])); // (and on from there)
-  }
-  // What that calls of the shared functions, which files it uses, and what those use.
-  const shared = read(SHARED);
-  const calls = new Set(Object.entries(logic).flatMap(([name, { use }]) => (use === 'blocks' ? [...read(name).calls(read(name).tops.filter(({ id }) => name !== screen || own.used(ids).has(id)).map(({ id }) => id))] : [])));
-  const look = (code) => {
-    importsOf(code).filter(({ source }) => source === `./${SHARED}.js`).forEach(({ names }) => names.forEach(({ name }) => calls.add(name)));
+  const files = new Set();
+  const calls = new Set(); // names of shared functions
+  const ways = allParts([part]).map((one) => one.props.opens);
+  /** What something that goes along needs: the screens it goes to, the shared functions it calls, and the files it uses with what those need. */
+  const look = (one, called = []) => {
+    ways.push(...goesTo(one));
+    called.forEach((name) => calls.add(name));
+    if (one.use !== 'code') return;
+    importsOf(one.text).filter(({ source }) => source === `./${SHARED}.js`).forEach(({ names }) => names.forEach(({ name }) => calls.add(name)));
     for (const file of Object.keys(project.files)) {
-      if (!file.endsWith('.js') || files.has(file) || !doesImport(code, file)) continue;
+      if (!file.endsWith('.js') || files.has(file) || !doesImport(one.text, file)) continue;
       files.add(file);
-      look(project.files[file]);
+      look({ use: 'code', text: project.files[file] });
     }
   };
-  Object.values(logic).forEach(({ use, text }) => use === 'code' && look(text));
+  const callsOf = (name, all) => (logic[name].use === 'blocks' ? read(name).calls(all) : []);
+  look(logic[screen], callsOf(screen, own.used(ids)));
   const called = () => shared.used(shared.tops.filter(({ makes }) => makes.some((name) => calls.has(name) || calls.has('*'))).map(({ id }) => id));
-  for (let before = -1; before !== calls.size; ) {
-    before = calls.size;
-    const cut = shared.cut(called());
-    if (cut.use === 'code') look(cut.text);
+  // (And on from there: a screen may call a shared function, and that may go to one more screen.)
+  const found = () => calls.size + files.size + Object.keys(screens).length;
+  for (let before = 0; before !== found(); ) {
+    before = found();
+    look(shared.cut(called()));
+    for (const to of ways.splice(0)) {
+      if (!takeScreens || !to || screens[to] || !Object.hasOwn(project.screens, to)) continue;
+      screens[to] = project.screens[to];
+      ways.push(...allParts(screens[to].parts).map((one) => one.props.opens), ...screens[to].bar.map((b) => b.opens));
+      if (read(to) === NONE) continue;
+      logic[to] = { ...project.logic[to], ...(isCode(project.logic[to]) ? { blocks: null } : { text: '' }) };
+      look(logic[to], callsOf(to, read(to).tops.map(({ id }) => id)));
+    }
   }
   if (called().size) logic[SHARED] = shared.cut(called());
 

@@ -56,6 +56,23 @@ suite('taking a part', () => {
     expect(codeIn(without)).toContain("go('book')");
     expect(takePart(p, 'list', { screens: false }).own.screens.main.parts[0].props).not.toHaveProperty('opens');
   });
+  it('finds the screens that a shared function or a file goes to', () => {
+    const there = addScreen(addScreen(water(), 'page', 'Week').project, 'page', 'Month').project;
+    const calls = (name) => b('run', { NAME: name });
+    let p = doing(there, 'main', under(b('when_pressed', { PART: 'add' }), calls('done')));
+    p = doing(p, 'shared', under(b('function', { NAME: 'done' }), b('go', { SCREEN: 'week' })), under(b('function', { NAME: 'next' }), b('code', { CODE: "go('month');" })));
+    p = doing(p, 'week', under(b('when_opens'), calls('next')));
+    const { own, brings } = takePart(p, 'add');
+    expect([brings.screens, brings.functions]).toEqual([['week', 'month'], ['done', 'next']]);
+    expect([...errorsOf(put(blank, own).project)]).toEqual([]);
+    expect(takePart(p, 'add', { screens: false }).brings).toMatchObject({ screens: [], functions: ['done'] });
+
+    let c = written(there, 'main', "import { when } from './kit.js';\nimport { done } from './shared.js';\n\nwhen.pressed('add', done);\n");
+    c = written(c, 'shared', "import { go } from './kit.js';\n\nexport const done = () => go('week');\n");
+    c = written(c, 'week', "import { when } from './kit.js';\nimport { next } from './ways.js';\n\nwhen.opens(next);\n");
+    c = setFile(c, 'ways.js', "import { go } from './kit.js';\n\nexport const next = () => go('month');\n");
+    expect(takePart(c, 'add', { code }).brings).toMatchObject({ screens: ['week', 'month'], functions: ['done'], files: ['ways.js'] });
+  });
   it('leads back to where it is put', () => {
     let p = doing(water(), 'book', under(b('when_pressed', { PART: 'read' }), b('go', { SCREEN: 'main' })));
     p = doing(p, 'main', under(b('when_pressed', { PART: 'add' }), b('go', { SCREEN: 'book' })));
