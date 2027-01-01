@@ -408,7 +408,7 @@ export default {
   'It gets its own: {names}.': '它會使用自己的資料：{names}。',
   'Use what is here': '使用已有的資料',
   'It works with the same {names} as the rest.': '它與其他元件使用相同的 {names}。',
-  '{names} are another kind here, so those get new names.': '{names} 在這裡是不同的類型，因此會使用新的名稱。',
+  '{names} mean something else here, so they get new names.': '{names} 在這裡另有含義，因此會使用新的名稱。',
   'Put it in': '放入',
   '“{name}” is in': '已放入「{name}」',
   '“{name}” is in, without its pictures: there is no room for more in this module.': '已放入「{name}」，但不含圖片：這個模組沒有空間放更多圖片了。',

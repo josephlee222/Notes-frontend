@@ -407,7 +407,7 @@ export default {
   'It gets its own: {names}.': '専用のデータを作ります：{names}。',
   'Use what is here': '今あるものを使う',
   'It works with the same {names} as the rest.': 'ほかのパーツと同じ{names}を使います。',
-  '{names} are another kind here, so those get new names.': '{names}はここでは種類が違うため、新しい名前になります。',
+  '{names} mean something else here, so they get new names.': '{names}はここでは別のものを指すため、新しい名前になります。',
   'Put it in': '追加する',
   '“{name}” is in': '「{name}」を追加しました',
   '“{name}” is in, without its pictures: there is no room for more in this module.': '「{name}」を画像なしで追加しました。このモジュールには、画像を追加する空きがありません。',

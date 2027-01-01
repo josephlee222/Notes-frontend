@@ -403,7 +403,7 @@ export default {
   'It gets its own: {names}.': '它会使用自己的数据：{names}。',
   'Use what is here': '使用已有的数据',
   'It works with the same {names} as the rest.': '它与其他组件使用相同的 {names}。',
-  '{names} are another kind here, so those get new names.': '{names} 在这里是另一种类型，因此会使用新的名称。',
+  '{names} mean something else here, so they get new names.': '{names} 在这里另有含义，因此会使用新的名称。',
   'Put it in': '放入',
   '“{name}” is in': '已放入“{name}”',
   '“{name}” is in, without its pictures: there is no room for more in this module.': '已放入“{name}”，但不含图片：这个模块已经放不下更多图片了。',

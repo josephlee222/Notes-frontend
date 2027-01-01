@@ -46,7 +46,7 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
   }
   onFetched?.();
 
-  const clashes = clashOf(project, own);
+  const clashes = clashOf(project, own, to(project));
   let join = false;
   if (clashes.some(({ same }) => same)) {
     const answer = await show(DataThere, { name, clashes, apart: namesApart(project, own, to(project), clashes.map((one) => one.name), code), first: from === key ? 'join' : 'apart' });

@@ -172,7 +172,7 @@ suite('putting it into another module', () => {
   it('joins data or keeps it apart', () => {
     const { own } = takePart(templates.counter, 'today');
     const p = setFields(blank, { data: { count: { kind: 'number', keep: 'person', start: 5 } } });
-    expect(clashOf(p, own)).toEqual([{ name: 'count', same: true }]);
+    expect(clashOf(p, own, { screen: 'main' })).toEqual([{ name: 'count', same: true }]);
     const apart = put(p, own).project;
     expect(apart.data).toMatchObject({ count: { start: 5 }, count2: { kind: 'number', start: 0 } });
     expect(codeIn(apart)).toMatch(/data\.count2/);
@@ -181,20 +181,25 @@ suite('putting it into another module', () => {
     expect([joined.data, codeIn(joined)]).toEqual([p.data, codeIn(own)]);
     // What is of another kind can't be joined, whatever one says.
     const other = setData(p, 'count', { kind: 'text', start: '' });
-    expect(clashOf(other, own)).toEqual([{ name: 'count', same: false }]);
+    expect(clashOf(other, own, { screen: 'main' })).toEqual([{ name: 'count', same: false }]);
     expect(Object.keys(put(other, own, { join: true }).project.data)).toEqual(['count', 'count2']);
     // Lists of things get the fields that are missing.
     const books = { books: { kind: 'records', keep: 'person', start: [], fields: { title: { kind: 'text' }, year: { kind: 'number' } } } };
     const list = takePart(water(), 'list', { screens: false }).own;
     expect(Object.keys(put(setFields(blank, { data: books }), list, { join: true }).project.data.books.fields).sort()).toEqual(['done', 'pages', 'title', 'year']);
-    expect(clashOf(setFields(blank, { data: { books: { ...books.books, fields: { title: { kind: 'number' } } } } }), list)[0].same).toBe(false);
-    expect(clashOf(blank, own)).toEqual([]);
+    expect(clashOf(setFields(blank, { data: { books: { ...books.books, fields: { title: { kind: 'number' } } } } }), list, { screen: 'main' })[0].same).toBe(false);
+    expect(clashOf(blank, own, { screen: 'main' })).toEqual([]);
   });
   it('is not taken for a field of the list that it is put into', () => {
     let p = setFields(blank, { data: { title: { kind: 'text', keep: 'person', start: 'x' } } });
     p = putPart(p, { type: 'text', name: 'says', props: { text: '{title}' } }, { screen: 'main' });
     const { project, name } = put(water(), takePart(p, 'says').own, { join: true }, { inside: 'list' });
     expect(findPart(project, name).part.props.text).toBe('{title2}');
+    // Data that is here by that name can't be used there either, which is said before.
+    const both = setFields(water(), { data: { ...water().data, title: p.data.title } });
+    const { own } = takePart(p, 'says');
+    expect([{ inside: 'list' }, {}].map((to) => clashOf(both, own, { screen: 'main', ...to }))).toEqual([[{ name: 'title', same: false }], [{ name: 'title', same: true }]]);
+    expect(Object.keys(put(both, own, { join: true }, { inside: 'list' }).project.data).filter((one) => one.startsWith('title'))).toEqual(['title', 'title2']);
   });
   it("the same function isn't there twice", () => {
     const say = (text) => under(b('function', { NAME: 'greet' }), b('say', { TEXT: words(text) }));

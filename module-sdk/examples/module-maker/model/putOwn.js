@@ -27,8 +27,16 @@ export const inBlocks = (project, own, to, withBlocks) => withBlocks(own, toBloc
 
 /** Whether one piece of data can be both: the same kind, and no field of both is of another kind. */
 const isSameData = (a, b) => a.kind === b.kind && entries(a.fields || {}).every(([name, { kind }]) => !has(b.fields || {}, name) || b.fields[name].kind === kind);
-/** The data that both have by name: [{ name, same: whether it can be one }]. */
-export const clashOf = (project, own) => Object.keys(own.data).filter((name) => has(project.data, name)).map((name) => ({ name, same: isSameData(project.data[name], own.data[name]) }));
+/** What can't be asked for where this comes: in a list, a field of its things comes before data of the same name. */
+function hiddenAt(project, { inside }) {
+  const around = inside ? findPart(project, inside) : null;
+  return around ? [...around.path, around.part].filter((part) => kindOf(part.type).repeats).flatMap((part) => Object.keys(fieldsOf(project, part.props.items) || {})) : [];
+}
+/** The data that both have by name: [{ name, same: whether it can be one, there where it is put }]. */
+export function clashOf(project, own, to) {
+  const hidden = hiddenAt(project, to);
+  return Object.keys(own.data).filter((name) => has(project.data, name)).map((name) => ({ name, same: !hidden.includes(name) && isSameData(project.data[name], own.data[name]) }));
+}
 
 /** How much there is in a part from elsewhere that isn't known here, before tidy() drops it: { root: the part itself, parts, blocks }. */
 export function unknownIn(raw) {
@@ -127,9 +135,7 @@ export function putOwn(project, given, to, { join = false, code, room = Infinity
 
   own = renamePictures(project, own);
   for (const name of partNames(own)) if (partNames(project).includes(name)) own = renamePart(own, name, freeName(name, [...partNames(project), ...partNames(own)]));
-  // (In a list, a field of its things comes before data of the same name.)
-  const around = to.inside ? findPart(project, to.inside) : null;
-  const hidden = around ? [...around.path, around.part].filter((part) => kindOf(part.type).repeats).flatMap((part) => Object.keys(fieldsOf(project, part.props.items) || {})) : [];
+  const hidden = hiddenAt(project, to);
   const fields = Object.values({ ...project.data, ...own.data }).flatMap((field) => Object.keys(field.fields || {}));
   for (const name of Object.keys(own.data)) {
     const isFree = !has(project.data, name) || (join && isSameData(project.data[name], own.data[name]));

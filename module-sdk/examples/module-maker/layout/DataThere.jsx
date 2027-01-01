@@ -16,7 +16,7 @@ export function DataThere({ open, close, name, clashes, apart, first }) {
     {
       value: 'join',
       title: t('Use what is here'),
-      text: [t('It works with the same {names} as the rest.', { names: commas(same) }), others.length && tn(others.length, '{names} is another kind here, so that one gets a new name.', '{names} are another kind here, so those get new names.', { names: commas(others) })].filter(Boolean).join(' '),
+      text: [t('It works with the same {names} as the rest.', { names: commas(same) }), others.length && tn(others.length, '{names} means something else here, so it gets a new name.', '{names} mean something else here, so they get new names.', { names: commas(others) })].filter(Boolean).join(' '),
     },
   ];
   return (
