@@ -23,17 +23,17 @@ const MORE = {
   picture: ["when.pressed('next', () => part('cover').set({ from: 'pictures/cat.webp' }));", ['uploads.add', 'tip-pictures'], 'image photo img'],
   progress: ["part('bar').set({ value: 'glasses', most: 'goal', look: 'ring' });", ['percent'], 'bar ring loading circle percent'],
   chart: [
-    "// Bars: the last seven days\npart('days').set({ values: 'week', labels: 'weekdays', now: 'glasses' });\n// A line: how a weight goes up and down, with the days below\npart('weight').set({ look: 'line', values: 'weights', field: 'kg', labels: 'names', nameField: 'day', most: 30 });\n// A pie: what the money went to. Without `field` it is how many there are of each.\npart('money').set({ look: 'pie', values: 'bills', field: 'price', nameField: 'kind' });",
+    "// Bars: the last seven days\npart('days').set({ values: 'week', labels: 'weekdays', now: 'glasses' });\n// A line: a weight, with the days below\npart('weight').set({ look: 'line', values: 'weights', field: 'kg', labels: 'names', nameField: 'day', most: 30 });\n// A pie: what the money went to. Without `field`: how many there are of each.\npart('money').set({ look: 'pie', values: 'bills', field: 'price', nameField: 'kind' });",
     ['when.newDay', 'average', 'lists-of-things'],
     'graph diagram statistics bars curve trend donut ring share',
   ],
   calendar: [
-    "// The days of things in a list, such as { title, day }, have marks\npart('month').set({ marks: 'plans', field: 'day', look: 'dots' });\nwhen.edited('month', (day) => {\n  // At each press, also on the day that is picked already\n  go('day', day);\n});",
+    "// Marks the days of things such as { title, day }\npart('month').set({ marks: 'plans', field: 'day', look: 'dots' });\nwhen.edited('month', (day) => {\n  // At each press, also on the picked day\n  go('day', day);\n});",
     ['when.edited', 'go', 'dayText', 'parts.date'],
     'month calendar days dates events appointments plan',
   ],
   timer: [
-    "// A pause after each set: the button \"Set done\" begins it, and it says when it is over.\nwhen.pressed('set', () => {\n  data.sets += 1;\n  part('rest').reset();\n  part('rest').start();\n});\nwhen.done('rest', () => toast('Go on'));",
+    "// A pause after each set: the button \"Set done\" begins it.\nwhen.pressed('set', () => {\n  data.sets += 1;\n  part('rest').reset();\n  part('rest').start();\n});\nwhen.done('rest', () => toast('Go on'));",
     ['when.done', 'part.start', 'part.pause', 'part.reset'],
     'countdown stopwatch clock pomodoro alarm minutes seconds',
     [
@@ -46,9 +46,9 @@ const MORE = {
   iconButton: ["when.pressed('star', () => {\n  data.loved = !data.loved;\n  part('star').set({ look: data.loved ? 'filled' : 'plain' });\n});", ['when.pressed'], 'press click round'],
   textField: ["when.pressed('name', () => {\n  // Enter in the field\n  data.books.push({ title: data.name });\n  data.name = '';\n  part('name').focus();\n});", ['when.edited', 'part.focus', 'ask'], 'input write type textarea form'],
   numberField: ["when.edited('goal', (goal) => toast('The goal is {goal} now', { goal }));", ['when.edited', 'number'], 'input stepper plus minus'],
-  slider: ["when.edited('pages', (pages) => {\n  // Once, when it is let go. The data follows while it is pulled.\n  if (pages >= data.goal) toast('Goal reached!');\n});", ['when.edited', 'parts.numberField', 'clamp'], 'range pull volume amount'],
+  slider: ["when.edited('pages', (pages) => {\n  // Once, when it is let go. The data follows while it moves.\n  if (pages >= data.goal) toast('Goal reached!');\n});", ['when.edited', 'parts.numberField', 'clamp'], 'range pull volume amount'],
   rating: ["when.edited('stars', (stars, book) => {\n  if (stars === 5) book.loved = true;\n});", ['when.edited', 'average'], 'rate rating score review favourite'],
-  photo: ["when.edited('cover', (address, book) => {\n  // The address is empty when the picture was taken away.\n  book.hasCover = address !== '';\n});", ['when.edited', 'parts.picture', 'uploads.add', 'permission:uploads'], 'photo camera image upload file take'],
+  photo: ["when.edited('cover', (address, book) => {\n  // Empty when the picture was taken away\n  book.hasCover = address !== '';\n});", ['when.edited', 'parts.picture', 'uploads.add', 'permission:uploads'], 'photo camera image upload file take'],
   checkbox: ["when.edited('done', (done, book) => {\n  if (done) book.finished = today();\n});", ['when.edited', 'lists-of-things'], 'check tick todo done'],
   switch: ["when.edited('sound', (on) => toast(on ? 'With sound' : 'Without sound'));", ['when.edited'], 'toggle setting on off'],
   choice: ["when.edited('size', (size) => {\n  data.goal = size === 'Large' ? 6 : 8;\n});", ['when.edited', 'choose'], 'select dropdown radio option menu segmented'],
@@ -64,11 +64,11 @@ const MORE = {
     'kanban cards columns drag drop sort move pipeline',
   ],
   tabs: [
-    "when.edited('tabs', (tab) => {\n  // The name of the tab that is open now, such as 'month'\n  if (tab === 'month') data.day = today();\n});\nwhen.pressed('plan', () => part('month').open());",
+    "when.edited('tabs', (tab) => {\n  // The open tab, such as 'month'\n  if (tab === 'month') data.day = today();\n});\nwhen.pressed('plan', () => part('month').open());",
     ['part.open', 'when.edited', 'part.hide'],
     'pages switch segmented navigation panels views',
   ],
-  tab: ["// One that nobody needs yet has no label\nwhen.opens(() => {\n  if (!data.costs.length) part('money').hide();\n});", ['parts.tabs', 'part.open', 'part.hide'], 'page panel'],
+  tab: ["// Hides the label of a tab that isn't needed yet\nwhen.opens(() => {\n  if (!data.costs.length) part('money').hide();\n});", ['parts.tabs', 'part.open', 'part.hide'], 'page panel'],
   notes: ["when.pressed('recent', (note) => {\n  // Without this, a press opens the note.\n  data.chosen = titleOf(note);\n});", ['notes.list', 'ui.openNote', 'permission:notes.read'], 'note list search label'],
   area: ["when.opens(() => {\n  part('drawing').node.replaceChildren(el('canvas', { width: 300, height: 150 }));\n  const pen = part('drawing').node.firstChild.getContext('2d');\n  pen.fillStyle = theme().colors.accent;\n  pen.fillRect(20, 20, 120, 60);\n});", ['part.node', 'el', 'svg', 'by-hand'], 'custom canvas draw html free div'],
 };

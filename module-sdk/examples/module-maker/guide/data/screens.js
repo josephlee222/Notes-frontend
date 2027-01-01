@@ -74,7 +74,7 @@ export default [
   },
   {
     id: 'part.reset', kind: 'command', group: 'Parts', code: 'part(name).reset()', text: 'Sets a timer back to its start, and stops it.', find: 'timer again zero restart clear',
-    example: "// Begin from the start again, at once.\nwhen.pressed('again', () => {\n  part('rest').reset();\n  part('rest').start();\n});", see: ['part.start', 'part.pause'],
+    example: "// Begins again from the start\nwhen.pressed('again', () => {\n  part('rest').reset();\n  part('rest').start();\n});", see: ['part.start', 'part.pause'],
   },
   {
     id: 'part.open', kind: 'command', group: 'Parts', code: 'part(name).open()', find: 'tab tabs switch show',
@@ -126,7 +126,7 @@ export default [
     text: 'Starts the module. page.js, block.js, panel.js and action.js do it for you.',
     params: [need('project', 'object', 'What project.js holds: the screens, the data and the words.'), need('place', 'text', '`page`, `block`, `panel` or `action`.')],
     gives: gives('what connect() gives', 'Once the first screen is there.'),
-    example: "// page.js: this is all that is in it, besides the imports of your screens.\nimport project from './project.js';\n\nstart(project, 'page');",
+    example: "// page.js: all that is in it, besides the imports of your screens\nimport project from './project.js';\n\nstart(project, 'page');",
     see: ['code-files', 'connect'],
   },
 ];

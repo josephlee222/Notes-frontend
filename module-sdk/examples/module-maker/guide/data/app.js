@@ -139,13 +139,13 @@ export default [
       p('granted', 'list of texts', 'The permissions that the person gave.'), p('features', 'list of texts', 'What of the app they have switched on, such as `reminders` and `tasks`.'), p('context', 'object', 'What `context()` gives.'), p('theme', 'object', 'What `theme()` gives.'), p('hostApi', 'number', 'The version of the app\'s side: 2.'),
     ]),
     errors: [no('timeout', 'There is no app around the page.')],
-    example: "// In a module that is written without the maker:\nconst { slot, language: spoken } = await connect();\ndocument.body.append(`${slot.type} ${spoken}`);", see: ['outside-kit', 'start', 'context'],
+    example: "// Written without the maker:\nconst { slot, language: spoken } = await connect();\ndocument.body.append(`${slot.type} ${spoken}`);", see: ['outside-kit', 'start', 'context'],
   },
   {
     id: 'fitHeight', group: 'Where it runs', code: 'fitHeight()', only: ['block', 'action'], find: 'size resize height frame tall',
     text: 'Keeps the frame as tall as what is in it. Blocks and windows made here do this by themselves: only a module written without the maker needs it.',
     gives: gives('function', 'Call it to stop.'), body: ['In a note\'s menu, this opens the window. Don\'t give the page a height that comes from the frame, such as `100vh`.'],
-    example: "// A menu action that is written without the maker, and has something to show:\nawait connect();\ndocument.body.append('Which colour?');\nfitHeight();", see: ['places.action', 'places.block'],
+    example: "// A menu action with something to show, written without the maker:\nawait connect();\ndocument.body.append('Which colour?');\nfitHeight();", see: ['places.action', 'places.block'],
   },
   {
     id: 'request', group: 'Where it runs', code: 'await request(method, params, timeout)', find: 'raw call low level rpc message',
