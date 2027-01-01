@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A board: where a card goes, what it keeps then, and what is said of it. (Dragging itself is tested with the kit: kit/drag.test.js.)
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { speak } from 'notes-kit';
 import { moveThing } from './board.js';
 import { makeShow, part } from './testing.js';
@@ -14,7 +14,12 @@ const COLUMNS = ['To do', 'Doing', 'Done'];
 const TASKS = [['a', 'To do'], ['b', 'Doing'], ['c', 'To do'], ['d', 'Done'], ['e', 'To do']];
 let show;
 beforeAll(async () => void (show = await makeShow()));
-beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => vi.useRealTimers());
 
 function setUp(props, { tasks = TASKS, around, data, parts = [part('text', 'title', { text: '{title}' })] } = {}) {
   const made = tasks.map(([title, state, more]) => ({ id: title, title, ...(state != null && { state }), ...more }));
@@ -141,6 +146,8 @@ describe('without dragging', () => {
     it.key('c', 'ArrowRight');
     expect(it.columns()).toBe('e | a b | d c');
     expect(document.activeElement.closest('.ticket')).toBe(it.card('c'));
+    vi.runAllTimers();
+    expect(HTMLElement.prototype.scrollIntoView.mock.contexts.at(-1)).toBe(it.card('c'));
     it.key('c', 'ArrowLeft', { shiftKey: false });
     it.key('c', 'ArrowLeft', { altKey: true });
     expect(it.columns()).toBe('e | a b | d c');

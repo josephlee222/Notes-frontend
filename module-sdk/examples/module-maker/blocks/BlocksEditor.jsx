@@ -5,9 +5,10 @@ import { Box, GlobalStyles, Typography, useTheme } from '@mui/material';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import { language, Load, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
+import { RunsAway } from '../logic/RunsAway.jsx';
 import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
-import { useBackCloses, useWide } from '../ui/controls.jsx';
+import { useBackCloses, useVeryWide, useWide } from '../ui/controls.jsx';
 import { blockOf } from './catalogue.js';
 import { topBlocks } from './edit.js';
 import { Begin } from './editor/Begin.jsx';
@@ -19,6 +20,7 @@ import { makeBoard } from './editor/setup.js';
 import { loadWords, wordsAreHere } from './editor/words.js';
 import { ZoomBar } from './editor/ZoomBar.jsx';
 import { codeFrom } from './generate.js';
+import { useLights } from './useLights.js';
 
 const SIDE = 148; // px: the categories
 const REST = 500; // ms after the last change, before the warning signs come: nobody is told that something is missing while still at it
@@ -121,6 +123,9 @@ function Board({ name, narrow }) {
     return () => clearTimeout(timer);
   }, [blocks, data, screens, project.logic.shared, name, begun]);
 
+  const there = useLights({ board, name, projectKey: open.key, now: [blocks, data, screens] });
+  const beside = useVeryWide(); // the preview
+
   const wanted = view.reveal?.block;
   useEffect(() => {
     if (!wanted) return;
@@ -141,6 +146,8 @@ function Board({ name, narrow }) {
         </Typography>
       )}
       {!(narrow && empty) && <ZoomBar narrow={narrow} board={board} selected={selected} onDelete={() => board.current.selected() && removeBlock(board.current.selected())} />}
+      {/* (Over the buttons, where there is no room beside them.) */}
+      {beside && <RunsAway file={`${name}.js`} there={there} sx={{ left: SIDE, maxWidth: 360, '@media (max-width: 1440px)': { bottom: 88 } }} />}
       {dragged && <Bin narrow={narrow} />}
     </Box>
   );

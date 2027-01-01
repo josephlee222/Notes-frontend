@@ -23,6 +23,11 @@ describe('imports', () => {
     expect(added("import { data } from './kit.js';", 'data')).toBe(null);
     expect(added("import { now as data } from './kit.js';", 'data')).toBe(null);
   });
+  it('can be called something else in this file', () => {
+    expect(added("import { data, when } from './kit.js';", 'now', './kit.js', 'now2')).toBe("import { data, now as now2, when } from './kit.js';");
+    expect(added('', 'add', './shared.js', 'add2')).toBe("import { add as add2 } from './shared.js';\n");
+    expect(added("import { add } from './kit.js';", 'add', './shared.js', 'add2')).toBe("import { add } from './kit.js';\nimport { add as add2 } from './shared.js';");
+  });
   it('get a line of their own where there is none', () => {
     expect(added('', 'when')).toBe("import { when } from './kit.js';\n");
     expect(added('when.opens(() => {});\n', 'when')).toBe("import { when } from './kit.js';\n\nwhen.opens(() => {});\n");

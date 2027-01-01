@@ -1,10 +1,9 @@
 // A board: the things of a list as cards in columns. They are dragged from one to the other, or moved with the keys and the menu that each has. A card says itself in
 // which column it is, in one of its fields; their order is that of the list.
 import MORE from 'notes-kit/icons/MoreVert';
-import { button, dragging, el, isTyping, keepFocus, num, openMenu, place, reduced, say as tell, sortable } from 'notes-kit';
+import { button, dragging, el, isTyping, keepFocus, num, openMenu, place, reduced, say as tell, sortable, t as own } from 'notes-kit';
 import { measure, slide } from 'notes-kit/slide';
 import { keepRows, planned, things } from '../rows.js';
-import { t } from '../texts.js';
 import { put, say } from './tools.js';
 
 const GAP = 8; // px between the cards, as in more.css
@@ -26,7 +25,7 @@ export const board = {
     const kept = new Map(); // what a column is called in the data -> lane
     const rows = keepRows(p, () => {
       const inner = el('div', { class: 'column gap-small' });
-      const more = button(t('Move'), { icon: MORE, round: true, 'aria-haspopup': 'menu', onclick: () => openFor(more) });
+      const more = button(own('Move'), { icon: MORE, round: true, 'aria-haspopup': 'menu', onclick: () => openFor(more) });
       return { el: el('div', { class: 'ticket', role: 'listitem' }, inner, more), inner, more };
     });
     let shown = []; // the lanes: { value, label, el, title, count, list, nothing, rows }
@@ -34,8 +33,8 @@ export const board = {
 
     /** The columns: [{ value, label }], each once. Without any, the cards still stand in one. */
     function columns() {
-      const { from, columns: own } = p.props;
-      const some = from ? p.value('from', []) : own;
+      const { from } = p.props;
+      const some = from ? p.value('from', []) : p.props.columns;
       const all = Array.isArray(some) ? some : [];
       const both = (all.length || !p.design || !from ? all : p.samples(from)).map((c) => (isThing(c) ? { value: c.id ?? c.title ?? c.name, label: String(c.title ?? c.name ?? '') } : { value: c, label: from ? String(c) : p.words(String(c)) }));
       return both.length ? both.filter(({ value }, i) => both.findIndex((c) => c.value === value) === i) : [{ value: null, label: '' }];
@@ -55,40 +54,41 @@ export const board = {
 
     /** before: the card it goes before. Without one it is the last in the column. landed: where it was let go, see sortable(). */
     function move(it, lane, before, landed) {
-      const own = laneOf(it);
+      const here = laneOf(it);
       const rest = lane.rows.filter((one) => one !== it);
-      if (lane === own && before === own.rows[own.rows.indexOf(it) + 1]) return draw(landed, it.el);
+      if (lane === here && before === here.rows[here.rows.indexOf(it) + 1]) return draw(landed, it.el);
       const list = p.value('items', []);
       const { item } = it.at;
       if (lane.value != null) item[p.props.field] = lane.value;
       if (Array.isArray(list)) moveThing(list, item, { before: before?.at.item, after: rest.at(-1)?.at.item });
       draw(landed, it.el);
-      tell(lane === own ? t('Place {n} of {all}', { n: lane.rows.indexOf(it) + 1, all: lane.rows.length }) : t('Moved to {column}', { column: lane.label }));
-      // (For who moves it with the keys, it stays in view.)
-      if (it.el.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) setTimeout(() => it.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }), reduced() ? 0 : 200);
-      return p.happened('moved', item, lane.value, own.value);
+      tell(lane === here ? own('Place {n} of {all}', { n: lane.rows.indexOf(it) + 1, all: lane.rows.length }) : own('Moved to {column}', { column: lane.label }));
+      // (For who moves it with the keys, it stays in view. Once it is there: on its way it is drawn elsewhere.)
+      const still = reduced();
+      if (it.el.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) setTimeout(() => it.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still ? 'auto' : 'smooth' }), still ? 0 : 200);
+      return p.happened('moved', item, lane.value, here.value);
     }
     /** One place up or down, or to the column beside it, at the same height. */
     function step(it, [x, y]) {
-      const own = laneOf(it);
-      const i = own.rows.indexOf(it);
-      const lane = shown[shown.indexOf(own) + x];
+      const here = laneOf(it);
+      const i = here.rows.indexOf(it);
+      const lane = shown[shown.indexOf(here) + x];
       if (x && lane) move(it, lane, lane.rows[i]);
-      else if (y && own.rows[i + y]) move(it, own, own.rows[y < 0 ? i - 1 : i + 2]);
+      else if (y && here.rows[i + y]) move(it, here, here.rows[y < 0 ? i - 1 : i + 2]);
     }
     function openFor(at) {
       const it = rowWith(at);
-      const own = laneOf(it);
-      const i = own.rows.indexOf(it);
+      const here = laneOf(it);
+      const i = here.rows.indexOf(it);
       openMenu(
         it.more.hidden ? it.el : it.more,
         [
-          ...shown.map((lane) => ({ label: lane.label, checked: lane === own, onPick: () => lane !== own && move(it, lane) })),
+          ...shown.map((lane) => ({ label: lane.label, checked: lane === here, onPick: () => lane !== here && move(it, lane) })),
           { divider: true },
-          { label: t('Move up'), disabled: !i, onPick: () => step(it, [0, -1]) },
-          { label: t('Move down'), disabled: i === own.rows.length - 1, onPick: () => step(it, [0, 1]) },
+          { label: own('Move up'), disabled: !i, onPick: () => step(it, [0, -1]) },
+          { label: own('Move down'), disabled: i === here.rows.length - 1, onPick: () => step(it, [0, 1]) },
         ],
-        { label: t('Move'), still: () => it.el.isConnected },
+        { label: own('Move'), still: () => it.el.isConnected },
       );
     }
     const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -121,7 +121,7 @@ export const board = {
       all.forEach((it, i) => (lanesNow.find(({ value }) => value != null && value === it.at.item?.[p.props.field]) || lanesNow[p.design ? i % lanesNow.length : 0]).rows.push(it));
       shown = lanesNow;
       const old = all.filter((it) => it.el.isConnected).map((it) => it.el);
-      const isOther = shown.some(({ list, rows: own }) => own.some((it, i) => list.children[i] !== it.el));
+      const isOther = shown.some(({ list, rows: some }) => some.some((it, i) => list.children[i] !== it.el));
       const before = (landed || isOther) && !first && !p.design && !reduced() && measure(old, shown.map(({ list }) => list), landed);
       keepFocus(lanes, () => {
         place(lanes, shown.map((lane) => lane.el));
@@ -129,12 +129,12 @@ export const board = {
       });
       const words = p.text('empty');
       const moves = canMove(all[0]);
-      for (const { title, label, count, list, nothing, rows: own } of shown) {
+      for (const { title, label, count, list, nothing, rows: some } of shown) {
         say(title, label);
-        say(count, num(own.length));
+        say(count, num(some.length));
         say(nothing, words);
         if (list.getAttribute('aria-label') !== label) list.setAttribute('aria-label', label);
-        nothing.hidden = !!own.length || !words;
+        nothing.hidden = !!some.length || !words;
       }
       const planning = p.design && shown.flatMap((lane) => lane.rows)[0];
       for (const it of all) {

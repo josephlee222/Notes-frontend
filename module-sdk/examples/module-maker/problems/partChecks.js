@@ -78,11 +78,12 @@ export function partProblems(project, screen, facts) {
               const near = nearest(value, [...(prop.of ? Object.keys(project.data).filter((n) => prop.of.includes(project.data[n].kind)) : []), ...Object.keys(fields || {})]);
               say(part, 'data', 'warning', t('There is no data called {a}', { a: t('“{words}”', { words: value }) }), near ? { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) } : { label: t('Make data for it'), run: remake(part, prop, value) });
             } else if (to && prop.of && !prop.of.includes(to.kind)) {
-              say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name: value, kind: t(kindNamed(to.kind).name), wanted: prop.of.map((k) => t(kindNamed(k).name)).join(' / ') }));
+              wrongKind(part, prop, value, to);
             }
           }
         }
         if (prop.kind === 'list' && !value && !prop.more && !mayBeEmpty) say(part, 'list', 'warning', kind.repeats ? t("It doesn't say which list it shows") : t("It doesn't say which numbers it shows"), { label: t('Make a list for it'), run: makeData(part, prop) });
+        else if (prop.kind === 'list' && prop.of && Object.hasOwn(project.data, String(value ?? '').trim()) && !prop.of.includes(project.data[value.trim()].kind)) wrongKind(part, prop, value.trim(), project.data[value.trim()]);
         if (prop.kind === 'field') {
           const own = fieldsOf(project, props[prop.in]);
           if (value && own && !own[value]) {
@@ -145,10 +146,11 @@ export function partProblems(project, screen, facts) {
     if (!project.screens[to]) say(part, 'opens', 'warning', t('It opens the screen “{name}”, which is not there', { name: to }), fix);
     else if (placeOfScreen(project, to) !== placeOfScreen(project, screen)) say(part, 'opens', 'warning', t('It opens “{name}”, which belongs to another place', { name: screenName(project, to) }), fix);
   }
+  function wrongKind(part, prop, name, to) {
+    say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name, kind: t(kindNamed(to.kind).name), wanted: prop.of.map((k) => t(kindNamed(k).name)).join(' / ') }));
+  }
   function board(part) {
-    const { items, columns = [], from } = part.props;
-    const list = project.data[String(items ?? '').trim()];
-    if (list && list.kind !== 'records') say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name: items, kind: t(kindNamed(list.kind).name), wanted: t(kindNamed('records').name) }));
+    const { columns = [], from } = part.props;
     const twice = !from && columns.find((one, i) => columns.indexOf(one) !== i);
     if (twice) say(part, 'columns', 'warning', t('Two columns are called “{name}”', { name: twice }));
   }

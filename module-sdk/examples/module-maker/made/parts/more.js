@@ -2,8 +2,10 @@
 // the canvas of the maker has them all. To add one: write it in a file of its own, put it in here, describe it in catalogue.js with `large: true`; its styles go into more.css and its words into moreWords.js.
 import { addWords } from '../words.js';
 import { board } from './board.js';
+import { calendar } from './calendar.js';
 import { PARTS } from './index.js';
 import { WORDS } from './moreWords.js';
+import { rating } from './rating.js';
 
-Object.assign(PARTS, { board });
+Object.assign(PARTS, { board, calendar, rating });
 addWords(WORDS);
