@@ -1,0 +1,74 @@
+```
+=== module.json ===
+{
+  "name": "投票",
+  "summary": "在笔记里发起投票，每人一票，结果一目了然",
+  "icon": "Poll",
+  "color": "#1a73e8",
+  "language": "zh-CN",
+  "places": { "block": ["main"] },
+  "data": {
+    "question": { "kind": "text", "keep": "block" },
+    "options": { "kind": "records", "fields": { "title": "text", "votes": "number" }, "keep": "block" },
+    "myVotes": { "kind": "list", "keep": "person" },
+    "draft": { "kind": "text", "keep": "open" }
+  }
+}
+=== main.json ===
+{
+  "title": "投票",
+  "parts": [
+    { "type": "textField", "name": "questionField", "data": "question", "hint": "想问大家什么？" },
+    { "type": "list", "name": "optionList", "items": "options", "empty": "先在下面添加几个选项", "parts": [
+      { "type": "row", "name": "optionRow", "align": "between", "gap": "small", "parts": [
+        { "type": "text", "name": "optionTitle", "text": "{title}", "grow": true },
+        { "type": "button", "name": "vote", "text": "{contains(join(myVotes, ','), id) ? '已投' : '投票'}", "look": "tonal" },
+        { "type": "iconButton", "name": "remove", "icon": "Close", "label": "删除选项" }
+      ] },
+      { "type": "progress", "name": "share", "value": "votes", "most": "max(sum(options, 'votes'), 1)", "label": "{votes} 票 · {percent(votes / max(sum(options, 'votes'), 1))}" }
+    ] },
+    { "type": "text", "name": "total", "text": "共 {sum(options, 'votes')} 票", "look": "quiet", "showWhen": "count(options) > 0" },
+    { "type": "row", "name": "adding", "gap": "small", "parts": [
+      { "type": "textField", "name": "draftField", "data": "draft", "hint": "添加选项", "grow": true },
+      { "type": "iconButton", "name": "add", "icon": "Add", "label": "添加", "look": "tonal" }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('add', () => addOption());
+when.pressed('draftField', () => addOption());
+
+function addOption() {
+  const title = trim(data.draft);
+  if (empty(title)) {
+    part('draftField').focus();
+    return;
+  }
+  data.options.push({ title, votes: 0 });
+  reset('draft');
+}
+
+when.pressed('vote', (item) => {
+  const mine = data.options.find((one) => data.myVotes.includes(one.id));
+  const oldId = mine ? mine.id : null;
+  const newId = oldId === item.id ? null : item.id;
+  data.options = data.options.map((one) => {
+    let votes = one.votes;
+    if (one.id === oldId) votes -= 1;
+    if (one.id === newId) votes += 1;
+    return { ...one, votes };
+  });
+  const others = data.myVotes.filter((id) => id !== oldId);
+  data.myVotes = newId ? [...others, newId] : others;
+});
+
+when.pressed('remove', (item, index) => {
+  const removed = { ...item };
+  data.options = data.options.filter((one) => one.id !== removed.id);
+  toast('已删除“{title}”', {
+    title: removed.title,
+    undo: () => data.options.splice(index, 0, removed)
+  });
+});
+=== end ===
+```

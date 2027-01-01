@@ -4,12 +4,12 @@ import { mapBlocks } from '../model/project.js';
 import { blockOf } from './catalogue.js';
 import { newBlock } from './toolbox.js';
 
-// About how tall they are on the page.
+// About how tall they are on the page, and how far apart they stand.
 const LINE = 50;
 const ROOM = 28;
 const APART = 44;
 const LEFT = 32;
-function heightOf(block) {
+export function heightOf(block) {
   const inside = Object.entries(block.inputs || {}).reduce((sum, [key, { block: one }]) => sum + (/^(?:DO|ELSE)/.test(key) ? heightOf(one) + ROOM : key.startsWith('FIELD_') ? 41 : 0), 0);
   const further = (blockOf(block.type)?.more || []).filter(([text]) => /\p{L}/u.test(text)).length; // (those with words: 'and with the answer %1')
   const lines = 1 + further + (block.extraState?.elseif || 0);

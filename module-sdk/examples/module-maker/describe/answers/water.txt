@@ -1,0 +1,86 @@
+Here's your water tracker. I kept it to one page with a small settings screen:
+
+```
+=== module.json ===
+{
+  "name": "Water",
+  "summary": "Count your glasses and see your week",
+  "icon": "WaterDrop",
+  "color": "#1a73e8",
+  "language": "en",
+  "places": { "page": ["main", "settings"] },
+  "data": {
+    "glasses": { "kind": "number", "start": 0, "daily": true },
+    "goal": { "kind": "number", "start": 8 },
+    "week": { "kind": "list", "start": [] },
+    "cheered": { "kind": "yesno", "start": false, "daily": true }
+  }
+}
+=== main.json ===
+{
+  "title": "Water",
+  "bar": [{ "name": "openSettings", "icon": "Settings", "label": "Settings", "opens": "settings" }],
+  "parts": [
+    { "type": "card", "name": "today", "parts": [
+      { "type": "text", "name": "todayLabel", "text": "Today", "look": "quiet", "align": "center" },
+      { "type": "text", "name": "amount", "text": "{glasses} of {goal} {plural(goal, 'glass', 'glasses')}", "look": "huge", "align": "center" },
+      { "type": "progress", "name": "progress", "value": "glasses", "most": "goal", "look": "bar" },
+      { "type": "text", "name": "done", "text": "Goal reached. Well done!", "look": "strong", "align": "center", "showWhen": "glasses >= goal" },
+      { "type": "row", "name": "buttons", "align": "center", "parts": [
+        { "type": "iconButton", "name": "less", "icon": "Remove", "label": "One less", "look": "tonal", "showWhen": "glasses > 0" },
+        { "type": "button", "name": "drink", "text": "Drink a glass", "icon": "LocalDrink" }
+      ] }
+    ] },
+    { "type": "card", "name": "weekCard", "parts": [
+      { "type": "row", "name": "weekTop", "align": "between", "parts": [
+        { "type": "heading", "name": "weekTitle", "text": "This week", "size": "small" },
+        { "type": "text", "name": "average", "text": "{round(average(week), 1)} a day", "look": "small", "showWhen": "count(week) > 0" }
+      ] },
+      { "type": "chart", "name": "weekChart", "values": "week", "labels": "weekdays", "now": "glasses", "top": "goal" }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('drink', () => {
+  data.glasses += 1;
+  if (data.glasses >= data.goal && !data.cheered) {
+    data.cheered = true;
+    toast('You reached your goal of {goal} glasses!');
+  }
+});
+
+when.pressed('less', () => {
+  data.glasses = max(data.glasses - 1, 0);
+});
+
+when.newDay((day, before) => {
+  // Keep yesterday, and a 0 for every day the app wasn't opened
+  data.week.push(data.glasses);
+  for (let i = 1; i < daysBetween(before, day); i++) {
+    data.week.push(0);
+  }
+  data.week = lastOf(data.week, 6);
+});
+=== settings.json ===
+{
+  "title": "Settings",
+  "parts": [
+    { "type": "card", "name": "goalCard", "parts": [
+      { "type": "numberField", "name": "goalField", "label": "Glasses a day", "data": "goal", "min": 1, "max": 30 },
+      { "type": "text", "name": "goalHint", "text": "Most people do well with 6 to 8.", "look": "small" }
+    ] },
+    { "type": "button", "name": "clearWeek", "text": "Clear the week", "icon": "DeleteOutline", "look": "text", "danger": true }
+  ]
+}
+=== settings.js ===
+when.pressed('clearWeek', async () => {
+  if (await confirm('Clear the week?', { ok: 'Clear', danger: true })) {
+    const before = data.week;
+    data.week = [];
+    toast('Cleared', { undo: () => { data.week = before; } });
+  }
+});
+=== end ===
+```
+
+Tap **Drink a glass** each time. Want reminders too?
