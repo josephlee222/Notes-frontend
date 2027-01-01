@@ -37,8 +37,8 @@ const MORE = {
     ['when.done', 'part.start', 'part.pause', 'part.reset'],
     'countdown stopwatch clock pomodoro alarm minutes seconds',
     [
-      'It is worked out from the clock, so it is right again after the phone slept or the module was closed.',
-      { tip: 'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.' },
+      'It goes by the clock, so it stays right while the phone sleeps or the module is closed.',
+      { tip: 'It makes no sound while the module is closed. For what must not be missed, use the reminder of a note.' },
     ],
   ],
   divider: ["when.changes('compact', (compact) => (compact ? part('line').hide() : part('line').show()));", [], 'line separator hr'],
@@ -85,12 +85,12 @@ const partEntry = (kind) => {
 export default [
   {
     id: 'the-parts', kind: 'topic', title: 'How parts work', code: '', find: 'component widget element layout property name style',
-    text: 'Everything on a screen is a part. You set its properties in the layout, and can change any of them from code.',
+    text: 'Everything on a screen is a part. Set its properties in the layout, or in code.',
     body: [
       { heading: 'Names' },
-      'Each part has a name, such as `add`. Blocks and code find it by that, so give those that you use a good one. When you rename a part in the layout, blocks and code follow.',
+      'Each part has a name, such as `add`, by which blocks and code find it. They follow when you rename it in the layout.',
       { heading: 'Properties in code' },
-      'In the lists here, the word in the code font is what a property is called in `part(name).set()`. What you set stays until you set it again:',
+      'In these lists, the word in the code font is the name for `part(name).set()`. What you set stays until you set it again:',
       { code: "part('add').set({ text: 'One more', look: 'tonal', icon: null });" },
       { list: [
         'A text may have sums in `{…}`, here as well.',
@@ -98,9 +98,9 @@ export default [
         'Data is given by its name: `{ data: \'goal\' }`, or `item.done` in a list.',
       ] },
       { heading: 'What happens' },
-      'Buttons, cards, lists and pictures can be pressed: see `when.pressed()`. Fields, switches and choices can be filled in: see `when.edited()`.',
+      'Buttons, cards, lists and pictures can be pressed: `when.pressed()`. Fields, switches and choices can be filled in: `when.edited()`.',
       { heading: 'Looks' },
-      'Parts look like the rest of Notes, in light and in dark, and fit every width. There is no colour to choose. For something of your own there is [the free area](parts.area).',
+      'Parts look like the rest of Notes, in light and dark, and fit every width. Colours can\'t be chosen. For a look of your own there is [the free area](parts.area).',
     ],
     see: ['part', 'part.set', 'when.pressed', 'when.edited', 'sums-in-texts'],
   },
