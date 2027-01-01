@@ -52,6 +52,18 @@ export default [
     see: ['notes.get', 'notes.list', 'titleOf', 'tip-privacy'],
   },
   {
+    id: 'own-notes', kind: 'topic', title: 'Try it with your own notes', code: '', find: 'preview real notes test allow read only privacy safe',
+    text: 'The preview can read your real notes, and it never changes them.',
+    body: [
+      'In the menu of the preview, choose "Your notes, read only". The app asks you first.',
+      { list: [
+        'What the module writes, pins or makes is only there in the preview. "Start again" drops it.',
+        'Code from somebody else could pass on what it reads. So a module from the gallery that has code can\'t have your notes here, and for one out of a file you are asked.',
+      ] },
+    ],
+    see: ['try-and-pack', 'notes.list', 'permission:notes.read'],
+  },
+  {
     id: 'notes', kind: 'value', group: 'Notes', code: 'notes', text: 'The notes of the person who uses the module: find, read, make and change them.', find: 'sdk api note',
     body: ['Each of these asks the server, so write `await` before it, and expect that it can fail. See [when something goes wrong](tip-errors).'],
     example: "when.opens(async () => {\n  const { notes: latest } = await notes.list({ limit: 5 });\n  data.titles = latest.map(titleOf);\n});", see: ['a-note', 'parts.notes', 'permission:notes.read', 'permission:notes.write'],

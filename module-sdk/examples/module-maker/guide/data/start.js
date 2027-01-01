@@ -31,7 +31,7 @@ export default [
     { heading: 'The same in code' },
     'If you prefer to write, this is all of step five:',
     { code: "when.pressed('add', () => {\n  data.glasses += 1;\n  if (data.glasses === data.goal) toast('Goal reached!');\n});" },
-    { tip: 'Nothing here can break your notes. The preview works with made-up ones.' },
+    { tip: 'Nothing here can break your notes. The preview never changes them.' },
   ], { find: 'tutorial begin example step by step hello world counter learn', see: ['when.pressed', 'data', 'sums-in-texts', 'try-and-pack'] }),
 
   topic('screens-parts-data', 'Screens, parts and data', 'A screen shows parts. Parts show data. When the data changes, what shows it follows.', [
@@ -152,6 +152,7 @@ export default [
       'The preview starts again a moment after each change.',
       'Under it you can [watch it run](watch-it-run): its messages, its data, and which blocks run.',
       'Try it in each language, in dark, and with no notes at all.',
+      'It can read [your own notes](own-notes), too.',
       'Websites can\'t be reached from the preview, and nothing calls a webhook there. Both work once the module is installed.',
     ] },
     { heading: 'Pack it' },
