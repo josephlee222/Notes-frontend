@@ -36,7 +36,7 @@ describe('the toolbox', () => {
   const all = (where) => CATEGORIES.flatMap(({ id }) => contentsOf(id, where)).filter((one) => one.kind === 'block');
   it('has every block that is of any use here', () => {
     const types = new Set(all(at).map((one) => one.type));
-    expect(BLOCKS.map((b) => b.type).filter((type) => !types.has(type))).toEqual(['when_note_change', 'close', 'note_beside', 'block_text', 'set_block_text', 'run', 'result']);
+    expect(BLOCKS.map((b) => b.type).filter((type) => !types.has(type))).toEqual(['when_done', 'when_moved', 'when_note_change', 'close', 'timer_do', 'open_tab', 'note_beside', 'block_text', 'set_block_text', 'run', 'result']);
   });
   it('fills the gaps out of the project', () => {
     const button = contentsOf('when', at)[0];

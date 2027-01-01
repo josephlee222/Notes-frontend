@@ -1,7 +1,7 @@
 // The blocks that stand at the top: each becomes a handler, when.pressed('add', () => { … }), or a function. What is under them is its lines.
 import { t } from '../../../../kit/texts.js';
 import { quote } from '../../model/print.js';
-import { ANY, itemOf, typeOfData, valueOf } from '../types.js';
+import { ANY, itemOf, TEXT, typeOfData, valueOf } from '../types.js';
 import { indent, marked } from './tools.js';
 
 const nothingYet = (w, block) => w.problem(block, t('Nothing happens here yet. Put blocks under it.'), 'hint');
@@ -21,6 +21,8 @@ const UNITS = { s: '', m: ' * 60', h: ' * 3600' };
 export const WHEN = {
   when_pressed: (w, block) => handler(w, block, `pressed(${w.part(block)}, `, withItem(w, block)),
   when_edited: (w, block) => handler(w, block, `edited(${w.part(block)}, `, [['value', valueOf(w.project, w.field(block, 'PART'))], ...withItem(w, block)]),
+  when_done: (w, block) => handler(w, block, `done(${w.part(block)}, `, withItem(w, block)),
+  when_moved: (w, block) => handler(w, block, `moved(${w.part(block)}, `, [['item', itemOf(w.project, w.field(block, 'PART')) || ANY], ['value', TEXT], ['before', TEXT]]),
   when_opens(w, block) {
     if (w.isShared) w.problem(block, t('The shared functions have no screen of their own. This runs when the module opens.'), 'warning');
     return handler(w, block, w.isShared ? 'opens(' : `opens(${quote(w.file)}, `);

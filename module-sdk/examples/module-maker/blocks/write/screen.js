@@ -31,4 +31,6 @@ export const SCREEN = {
   value_of: (w, block) => w.partCall(block, '.value', valueOf(w.project, w.field(block, 'PART')) || ANY),
   set_value: (w, block) => `${memberOf(w.partCall(block, ''), 'value')} = ${w.value(block, 'VALUE').code};`,
   focus: (w, block) => `${w.partCall(block, '.focus()').code};`,
+  timer_do: (w, block) => `${w.partCall(block, `.${w.choice(block, 'HOW')}()`).code};`,
+  open_tab: (w, block) => `${w.partCall(block, '.open()').code};`,
 };

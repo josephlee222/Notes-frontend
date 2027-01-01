@@ -1532,4 +1532,22 @@ export default {
   'Each has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in the standard for webhooks. Check the signature. The secret for it is in Admin, Features, Webhook.': '每条消息都有 `webhook-id`、`webhook-timestamp` 和 `webhook-signature` 标头，符合 Webhook 标准。请验证签名。所用的密钥在“管理 › 功能”的 Webhook 中。',
   'Answer within 10 seconds with 200, or anything else from 200 to 299. Otherwise it is sent again, up to six times in about nine hours. 410 means: no more.': '请在 10 秒内返回 200，或 200 到 299 之间的任何状态码。否则会再次发送，在大约九小时内最多六次。返回 410 表示不要再发送。',
   'The same message can come twice, so remember the `webhook-id` for a day.': '同一条消息可能会来两次，所以请把 `webhook-id` 记住一天。',
+
+  // Timers, tabs and boards: what happens and what they can be told
+  'Runs when the time of a timer is up.': '计时器的时间到了时运行。',
+  'The name of the timer.': '计时器的名称。',
+  'What to do. It gets `(item, index)`: in a list the thing and its place. Elsewhere both are empty.': '要做的事。会收到 `(item, index)`：在列表中是条目和它的位置。在其他地方，两者都为空。',
+  'When the time was up while the module was closed, this runs once as soon as the module is open again.': '如果时间是在模块关闭期间到的，那么模块再次打开时会立即运行一次。',
+  'Runs when someone moved a card to another column, or to another place in its own.': '有人把卡片移到另一列，或移到同一列的其他位置时运行。',
+  'The name of the board.': '看板的名称。',
+  'What to do. It gets `(item, column, before)`: the thing on the card, the column it is in now, and the one it came from.': '要做的事。会收到 `(item, column, before)`：卡片上的条目、它现在所在的列，以及它原来的列。',
+  'The thing is changed in the data already. When only its place is another one, `column` and `before` are the same.': '数据中的条目已经改好了。如果只是位置变了，`column` 和 `before` 是相同的。',
+  'Let a timer run, stand still, or begin again.': '让计时器运行、暂停或重新开始。',
+  'Show this one of the tabs.': '显示这个标签页。',
+  'Starts a timer, or lets it go on after `pause()`.': '启动计时器，或在 `pause()` 之后让它继续。',
+  "Only a timer can do this. With any other part it is an error, and while the timer isn't on the screen nothing happens.": '只有计时器能这样做。用在其他组件上会出错；计时器不在界面上时，什么也不会发生。',
+  'Lets a timer stand still, at the time it is at.': '让计时器停在当前的时间。',
+  'Sets a timer back to where it began. It stands still then.': '把计时器恢复到开始时的样子。之后它是停着的。',
+  'Opens one of the tabs, as if someone had pressed it.': '切换到某个标签页，就像有人点击了它一样。',
+  'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '这里的名称是那个标签页的名称，而不是外层那组标签页的名称。用在其他组件上会出错。',
 };

@@ -6,7 +6,7 @@
 //   An option: { label, detail?, kind, insert?: a snippet, text?: the plain text that goes in, import?: [name, './kit.js'], entry?: of the guide, boost? }
 //     kind      'call', 'value', 'part', 'screen', 'data', 'field', 'word', 'text' or 'file'
 import { t } from '../../../kit/texts.js';
-import { kindOf, KINDS, propsOf } from '../model/catalogue.js';
+import { canDo, canHappen, EVENTS, kindOf, KINDS, propsOf, tileOf } from '../model/catalogue.js';
 import { allParts, partsOf } from '../model/project.js';
 import { textsOf } from '../model/words.js';
 import { importedNames } from './imports.js';
@@ -22,9 +22,8 @@ const Q = `\\(\\s*(['"\`])([^'"\`\\n]*)$`;
 const kindName = (kind) => t(KINDS.find((k) => k.kind === kind)?.name || '');
 /** What a part is, in a few words: Button “Add”. */
 export function partWords(part) {
-  const kind = part.type && kindOf(part.type);
   const words = part.label || part.props?.text || part.props?.label || '';
-  const name = kind ? t(kind.name) : t('Button in the app bar');
+  const name = part.type ? t(tileOf(part).name) : t('Button in the app bar');
   return words ? t('{kind} “{words}”', { kind: name, words }) : name;
 }
 const unique = (options) => [...new Map(options.map((o) => [o.label, o])).values()];
@@ -33,6 +32,8 @@ const unique = (options) => [...new Map(options.map((o) => [o.label, o])).values
 const TEMPLATES = {
   'when.pressed': "pressed('${}', () => {\n  ${}\n});",
   'when.edited': "edited('${}', (value) => {\n  ${}\n});",
+  'when.done': "done('${}', () => {\n  ${}\n});",
+  'when.moved': "moved('${}', (item, column, before) => {\n  ${}\n});",
   'when.changes': "changes('${}', (now, before) => {\n  ${}\n});",
   'when.opens': 'opens(() => {\n  ${}\n});',
   'when.newDay': 'newDay(() => {\n  ${}\n});',
@@ -74,8 +75,7 @@ export function completionsAt({ code: written, pos, where = '', explicit = false
   const parts = () => [...Object.entries(project.screens)].flatMap(([screen, { parts: all, bar }]) => [...allParts(all), ...bar].map((part) => ({ part, screen })));
   const partOptions = (fits) => parts().filter(({ part }) => fits(part)).map(({ part, screen }) => ({ label: part.name, detail: partWords(part), kind: 'part', boost: screen === name ? 1 : 0 }));
   if ((m = inText('\\bpart'))) return give(m[2], partOptions(() => true), IN_TEXT);
-  if ((m = inText('\\bwhen\\s*\\.\\s*pressed'))) return give(m[2], partOptions((p) => !p.type || kindOf(p.type)?.pressed), IN_TEXT);
-  if ((m = inText('\\bwhen\\s*\\.\\s*edited'))) return give(m[2], partOptions((p) => p.type && kindOf(p.type)?.edited), IN_TEXT);
+  for (const event of Object.keys(EVENTS)) if ((m = inText(`\\bwhen\\s*\\.\\s*${event}`))) return give(m[2], partOptions((p) => canHappen(p.type, event)), IN_TEXT);
   if ((m = inText('\\b(?:go|when\\s*\\.\\s*opens)'))) return give(m[2], Object.entries(project.screens).map(([id, s]) => ({ label: id, detail: s.title || t('Screen'), kind: 'screen' })), IN_TEXT);
   const dataOptions = () => Object.entries(project.data).map(([id, d]) => ({ label: id, detail: kindName(d.kind), kind: 'data' }));
   if ((m = inText('\\b(?:reset|when\\s*\\.\\s*changes)')) || (m = /\bdata\s*\[\s*(['"`])([^'"`\n]*)$/.exec(line))) return give(m[2], dataOptions(), IN_TEXT);
@@ -149,7 +149,7 @@ function membersOf(type, { project, index, dataOptions }) {
   if (type.is === 'kit') return (index.members.get(type.name) || []).map(({ name, entry }) => fromEntry(entry, name));
   if (type.is === 'part') {
     const part = partsOf(project).find((p) => p.name === type.name);
-    return (index?.members.get('part()') || []).filter(({ name }) => name !== 'value' || !part || kindOf(part.type)?.edited || part.type === 'textField').map(({ name, entry }) => fromEntry(entry, name));
+    return (index?.members.get('part()') || []).filter(({ name }) => !part || (name === 'value' ? kindOf(part.type)?.valued : canDo(part.type, name))).map(({ name, entry }) => fromEntry(entry, name));
   }
   if (type.is === 'language') return MEMBERS[type.name].map(member);
   return (MEMBERS[type.is] || []).map(member);

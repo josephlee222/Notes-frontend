@@ -1553,4 +1553,22 @@ export default {
   'Each has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in the standard for webhooks. Check the signature. The secret for it is in Admin, Features, Webhook.': '每則訊息都有標頭 `webhook-id`、`webhook-timestamp` 和 `webhook-signature`，符合 Webhook 的標準。請檢查簽章。簽章的密鑰位於「管理 › 功能」的 Webhook。',
   'Answer within 10 seconds with 200, or anything else from 200 to 299. Otherwise it is sent again, up to six times in about nine hours. 410 means: no more.': '請在 10 秒內回應 200，或 200 到 299 之間的任何代碼。否則會重新傳送，在大約九小時內最多六次。410 表示不再傳送。',
   'The same message can come twice, so remember the `webhook-id` for a day.': '同一則訊息可能會收到兩次，所以請將 `webhook-id` 保存一天。',
+
+  // Timers, tabs and boards: what happens and what they can be told
+  'Runs when the time of a timer is up.': '計時器的時間到了時執行。',
+  'The name of the timer.': '計時器的名稱。',
+  'What to do. It gets `(item, index)`: in a list the thing and its place. Elsewhere both are empty.': '要執行的函式。會收到 `(item, index)`：在清單中是項目和它的位置。在其他地方，兩者都是空的。',
+  'When the time was up while the module was closed, this runs once as soon as the module is open again.': '如果時間是在模組關閉期間到的，模組再次開啟時會立即執行一次。',
+  'Runs when someone moved a card to another column, or to another place in its own.': '有人把卡片移到另一欄，或移到同一欄的其他位置時執行。',
+  'The name of the board.': '看板的名稱。',
+  'What to do. It gets `(item, column, before)`: the thing on the card, the column it is in now, and the one it came from.': '要執行的函式。會收到 `(item, column, before)`：卡片上的項目、它現在所在的欄，以及它原本的欄。',
+  'The thing is changed in the data already. When only its place is another one, `column` and `before` are the same.': '資料中的項目已經改好了。如果只是位置變了，`column` 和 `before` 是相同的。',
+  'Let a timer run, stand still, or begin again.': '讓計時器執行、暫停或重新開始。',
+  'Show this one of the tabs.': '顯示這個分頁。',
+  'Starts a timer, or lets it go on after `pause()`.': '啟動計時器，或在 `pause()` 之後讓它繼續。',
+  "Only a timer can do this. With any other part it is an error, and while the timer isn't on the screen nothing happens.": '只有計時器能這樣做。用在其他元件上會出錯；計時器不在畫面上時，什麼也不會發生。',
+  'Lets a timer stand still, at the time it is at.': '讓計時器停在目前的時間。',
+  'Sets a timer back to where it began. It stands still then.': '把計時器恢復到開始時的樣子。之後它是停著的。',
+  'Opens one of the tabs, as if someone had pressed it.': '切換到某個分頁，就像有人按了它一樣。',
+  'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '這裡的名稱是那個分頁的名稱，而不是外層那組分頁的名稱。用在其他元件上會出錯。',
 };
