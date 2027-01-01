@@ -1,9 +1,13 @@
 // What a screen does, as the text of its file: written by hand, or made from its blocks.
+import { topBlocks } from '../blocks/edit.js';
 import { codeFrom } from '../blocks/generate.js';
 
 const made = new WeakMap(); // blocks -> name of the screen -> what they gave last, for the project they were made in
 const NOTHING = { code: '', use: 'code', problems: [], functions: [] };
 
+/** Whether what a screen does (logic[name]) is anything, and whether it is written in code. */
+export const does = (logic) => !!logic && (logic.use === 'code' ? !!logic.text.trim() : topBlocks(logic.blocks).length > 0);
+export const isCode = (logic) => logic?.use === 'code' && does(logic);
 /** Whether any code is there at all. */
 export const hasLogic = (project, name) => !!codeOf(project, name).code.trim();
 
