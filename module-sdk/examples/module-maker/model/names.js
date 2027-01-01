@@ -1,6 +1,7 @@
 // The names in a project: what they can be, and how one is made from words. Names are what things are called in code and sums, so they have to be words that both know.
 
-export const FORMAT = 1;
+/** Of a project. 2: with parts that older makers don't know. Those say so, and don't take such parts for rubbish. */
+export const FORMAT = 2;
 export const LANGUAGES = ['en', 'ja', 'zh-Hans', 'zh-Hant'];
 export const COLORS = ['#1a73e8', '#1b7f4b', '#c2571a', '#7b4fc9', '#b3386b', '#00838f', '#5f6368', '#9a5b00'];
 /** What can't be the name of a screen: these are files of every package, or words of the language. */

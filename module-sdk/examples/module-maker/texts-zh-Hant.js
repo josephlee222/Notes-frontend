@@ -1597,6 +1597,18 @@ export default {
   'Saves the picture “{name}”': '儲存圖片「{name}」',
   'It had nothing to show, so it closed.': '沒有可以顯示的內容，所以已關閉。',
 
+  // The preview: the box under it
+  'While it runs': '執行時',
+  'This module has no data yet.': '這個模組還沒有資料。',
+  "It isn't running now.": '目前沒有在執行。',
+  'was {value}': '之前：{value}',
+  "The note can only be read, so this can't be changed here.": '這則筆記僅可檢視，所以無法在這裡變更。',
+  'Start afresh': '重設為初始值',
+  'The list is empty.': '清單是空的。',
+  Change: '變更',
+  'Use these': '使用這些',
+  'The first {n} of {all}. The others stay as they are.': '這是 {all} 項中的前 {n} 項，其餘的維持不變。',
+
   // The preview: made-up notes
   Groceries: '採買清單',
   Rice: '米',
@@ -2212,4 +2224,23 @@ export default {
   'icon: Memory': '晶片',
   'icon: Storage': '伺服器儲存空間',
   'icon: Battery charging full': '電池充電',
+
+  // What a timer, tabs and a board can do: events, blocks and checks
+  'When the time is up': '時間到時',
+  'When a card was moved': '卡片被移動時',
+  'when the time of %1 is up': '當 %1 的時間到了時',
+  'Runs when a timer has come to its end, also when that was while the module was closed.': '計時器結束時執行，即使當時模組是關閉的。',
+  'when a card in %1 is moved': '當 %1 中的卡片被移動時',
+  'Runs when a card was moved. “item” is the card, “value” the column it is in now and “before” the one it came from.': '卡片被移動時執行。「item」是那張卡片，「value」是它現在所在的欄，「before」是它原本的欄。',
+  '%2 the timer %1': '%2計時器 %1',
+  'Starts a timer, lets it stand still, or sets it back to where it began.': '啟動計時器、讓它暫停，或把它恢復到開始時的樣子。',
+  start: '啟動',
+  pause: '暫停',
+  'set back': '重設',
+  'open the tab %1': '開啟分頁 %1',
+  'Shows this one of the tabs.': '顯示這個分頁。',
+  "“{name}” isn't a timer, so this never runs": '「{name}」不是計時器，所以這不會執行',
+  '“{name}” has no cards to move, so this never runs': '「{name}」沒有可以移動的卡片，所以這不會執行',
+  "“{name}” isn't a tab, so it can't be opened": '「{name}」不是分頁，所以無法開啟',
+  "“{name}” isn't a timer, so this does nothing": '「{name}」不是計時器，所以這沒有任何作用',
 };

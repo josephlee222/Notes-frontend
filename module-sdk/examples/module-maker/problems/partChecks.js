@@ -5,7 +5,7 @@ import { nearest } from '../code/names.js';
 import { nameOf } from '../data/saveData.js';
 import { kindNamed } from '../data/values.js';
 import { namesAt, wrongIn } from '../layout/sums.js';
-import { kindOf, propsOf } from '../model/catalogue.js';
+import { kindOf, propsOf, tileOf } from '../model/catalogue.js';
 import { addData, fieldsOf, freeName, placeOfScreen, setBar, setFields, setProps, setScreen } from '../model/project.js';
 import { atPart, partTitle, screenName } from './titles.js';
 
@@ -41,7 +41,7 @@ export function partProblems(project, screen, facts) {
     if (!names.has(key)) names.set(key, namesAt(project, { items, screen }));
     return names.get(key);
   };
-  const say = (part, id, level, text, fix) => found.push({ id: `${id} ${part.name}`, level, text, where: `${partTitle(part)} · ${screenName(project, screen)}`, icon: part.type || 'bar', at: atPart(screen, part.name), ...(fix && { fix }) });
+  const say = (part, id, level, text, fix) => found.push({ id: `${id} ${part.name}`, level, text, where: `${partTitle(part)} · ${screenName(project, screen)}`, icon: part.type ? tileOf(part).icon : 'bar', at: atPart(screen, part.name), ...(fix && { fix }) });
   /** A sum or the words of a property; put(value) gives the project with another one. */
   const sum = (part, key, name, value, mode, known, put) => {
     const wrong = wrongIn(value, { mode, names: known });
@@ -62,6 +62,7 @@ export function partProblems(project, screen, facts) {
         const name = t(prop.name);
         const mode = MODES[prop.kind];
         const isOnly = kind.repeats && prop.key === 'only';
+        const mayBeEmpty = typeof prop.optional === 'function' ? prop.optional(props) : prop.optional;
         const known = () => (isOnly ? namesFor(props.items ?? '') : inList ? namesFor(items ?? '') : namesFor(undefined));
         if (mode && Array.isArray(value)) value.forEach((one, i) => sum(part, `${prop.key} ${i}`, name, String(one ?? ''), mode, known(), (now) => (p) => setProps(p, part.name, { [prop.key]: value.toSpliced(i, 1, now) })));
         else if (mode && typeof value === 'string' && value) sum(part, prop.key, name, value, mode, known(), (now) => (p) => setProps(p, part.name, { [prop.key]: now }));
@@ -69,7 +70,7 @@ export function partProblems(project, screen, facts) {
         if (prop.kind === 'data') {
           if (!value) {
             // (The code may take what is in it: part('name').value)
-            if (!facts.said(part.name)) say(part, 'keeps', 'warning', t("What is filled in here isn't kept anywhere"), { label: t('Make data for it'), run: makeData(part, prop) });
+            if (!mayBeEmpty && !facts.said(part.name)) say(part, 'keeps', 'warning', t("What is filled in here isn't kept anywhere"), { label: t('Make data for it'), run: makeData(part, prop) });
           } else {
             const to = dataAt(project, value, fields, inList);
             if (to === null) {
@@ -80,15 +81,15 @@ export function partProblems(project, screen, facts) {
             }
           }
         }
-        if (prop.kind === 'list' && !value && !prop.more) say(part, 'list', 'warning', kind.repeats ? t("It doesn't say which list it shows") : t("It doesn't say which numbers it shows"), { label: t('Make a list for it'), run: makeData(part, prop) });
-        if (prop.kind === 'field' && !(prop.when && !prop.when(props))) {
+        if (prop.kind === 'list' && !value && !prop.more && !mayBeEmpty) say(part, 'list', 'warning', kind.repeats ? t("It doesn't say which list it shows") : t("It doesn't say which numbers it shows"), { label: t('Make a list for it'), run: makeData(part, prop) });
+        if (prop.kind === 'field') {
           const own = fieldsOf(project, props[prop.in]);
           if (value && own && !own[value]) {
             const near = nearest(value, Object.keys(own));
             say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('The things in this list have no field “{name}”', { name: value }) }), near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
-          } else if (!value && own && !prop.more) {
-            const numbers = Object.keys(own).filter((n) => prop.key !== 'field' || own[n].kind === 'number');
-            say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), numbers.length && { label: t('Take {name}', { name: numbers[0] }), run: (p) => setProps(p, part.name, { [prop.key]: numbers[0] }) });
+          } else if (!value && own && !prop.more && !mayBeEmpty) {
+            const fitting = Object.keys(own).filter((n) => !prop.of || prop.of.includes(own[n].kind));
+            say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), fitting.length && { label: t('Take {name}', { name: fitting[0] }), run: (p) => setProps(p, part.name, { [prop.key]: fitting[0] }) });
           }
         }
         if (prop.kind === 'screen' && value) opens(part, value, (p) => setProps(p, part.name, { [prop.key]: undefined }));

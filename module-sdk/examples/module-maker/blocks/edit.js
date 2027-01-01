@@ -29,16 +29,15 @@ export function freePlace(saved) {
   return { x: Math.round(Math.min(...tops.map((b) => b.x || 0))), y: Math.round(Math.max(...tops.map((b) => (b.y || 0) + heightOf(b))) + APART) };
 }
 
-const TYPES = { pressed: 'when_pressed', edited: 'when_edited', opens: 'when_opens' };
 const isFor = (block, type, part) => block.type === type && (type === 'when_opens' || block.fields?.PART === part);
 /**
- * The blocks for when a part is pressed or changed, or a screen opens: the ones that are there, or new ones at a free place. Gives { project, block: its id }; block is
+ * The blocks for when something happens to a part (kind: one of EVENTS in model/catalogue.js), or a screen opens ('opens'): the ones that are there, or new ones at a free place. Gives { project, block: its id }; block is
  * null where the screen is written in code.
  */
 export function addHandler(project, { kind, part, screen = screenOfPart(project, part) }) {
   const logic = project.logic[screen];
   if (!screen || logic?.use === 'code') return { project, block: null };
-  const type = TYPES[kind];
+  const type = `when_${kind}`;
   const tops = topBlocks(logic?.blocks);
   const there = tops.find((block) => isFor(block, type, part));
   if (there) return { project, block: there.id };
@@ -46,11 +45,11 @@ export function addHandler(project, { kind, part, screen = screenOfPart(project,
   return { project: setLogic(project, screen, { use: 'blocks', blocks: savedWith(logic?.blocks, [...tops, block]) }), block: block.id };
 }
 
-/** How many blocks run when this part is pressed or changed (without it: in the whole screen). */
+/** How many blocks run when something happens to this part (without it: in the whole screen). */
 export function countIn(project, screen, part) {
   const logic = project.logic[screen];
   if (!logic || logic.use === 'code') return 0;
-  const tops = topBlocks(logic.blocks).filter((block) => (part ? isFor(block, 'when_pressed', part) || isFor(block, 'when_edited', part) : blockOf(block.type)?.is === 'when'));
+  const tops = topBlocks(logic.blocks).filter((block) => blockOf(block.type)?.is === 'when' && (!part || block.fields?.PART === part));
   return tops.flatMap(allBlocks).filter(isDoing).length;
 }
 

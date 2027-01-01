@@ -35,6 +35,8 @@ export const writtenIn = (block) => argsOf(block).filter((arg) => ['words', 'tex
 export const CHOSEN = {
   'part.enable': { can_use: { HOW: 'enable' } },
   'part.disable': { can_use: { HOW: 'disable' } },
+  'part.pause': { timer_do: { HOW: 'pause' } },
+  'part.reset': { timer_do: { HOW: 'reset' } },
   'notes.get': { note_get: { WHAT: 'content' } },
   floor: { round: { HOW: 'floor' } },
   ceil: { round: { HOW: 'ceil' } },

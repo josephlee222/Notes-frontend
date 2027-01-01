@@ -16,14 +16,14 @@ const between = (least, n, most) => Math.min(Math.max(n, least), most);
 
 /**
  * language: another one than what is set here (the words tab chooses its own). paused: it can't be seen now. away: it is open in the full preview: two of them would do
- * everything twice. Gives
+ * everything twice. alone: there is nothing under it. Gives
  *   project, store, settings (see store.js), set(fields), places: [{ id, name, icon }], place, pick(place)
  *   look, tokens (look.js), player (usePlayer.js), lang
  *   toast: { text, n } or null, say(text)
  *   open, setOpen(yes): whether the panel or the menu action is open
  *   stage: a ref for the element that it all is in
  */
-export function usePreview({ language, paused = false, away = false }) {
+export function usePreview({ language, paused = false, away = false, alone = false }) {
   const { key, project, view } = useProject();
   const store = previewOf(key);
   const settings = usePreviewState(store);
@@ -68,6 +68,6 @@ export function usePreview({ language, paused = false, away = false }) {
     ...(place === 'block' && { fit: (height) => between(24, height, 2400) }),
     ...(place === 'action' && { fit: (height) => between(48, height, Math.max((stage.current?.clientHeight || 600) - 180, 160)) }),
   };
-  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, ui });
+  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, watching: !alone && settings.shown && settings.tab === 'data', ui });
   return { project, store, settings, set, places, place, pick: (id) => set({ place: id }), look, tokens, player, lang, toast: toast?.place === place ? toast : null, say, open, setOpen, stage };
 }

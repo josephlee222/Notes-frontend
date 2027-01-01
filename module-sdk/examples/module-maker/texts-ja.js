@@ -1593,6 +1593,18 @@ export default {
   'Saves the picture “{name}”': '画像「{name}」を保存します',
   'It had nothing to show, so it closed.': '表示するものがなかったため、閉じました。',
 
+  // The preview: the box under it
+  'While it runs': '実行中',
+  'This module has no data yet.': 'このモジュールにはまだデータがありません。',
+  "It isn't running now.": '今は実行されていません。',
+  'was {value}': '前は{value}',
+  "The note can only be read, so this can't be changed here.": 'ノートは閲覧のみのため、ここでは変更できません。',
+  'Start afresh': '最初の値に戻す',
+  'The list is empty.': 'リストは空です。',
+  Change: '変更',
+  'Use these': 'この内容にする',
+  'The first {n} of {all}. The others stay as they are.': '全{all}件のうち最初の{n}件です。残りはそのままです。',
+
   // The preview: made-up notes
   Groceries: '買い物',
   Rice: 'お米',
@@ -2214,4 +2226,23 @@ export default {
   '{name}: {text}': '{name}：{text}',
   'optional': '任意',
   'What it holds': '中にあるもの',
+
+  // What a timer, tabs and a board can do: events, blocks and checks
+  'When the time is up': '時間が来たとき',
+  'When a card was moved': 'カードが動かされたとき',
+  'when the time of %1 is up': '%1の時間が来たとき',
+  'Runs when a timer has come to its end, also when that was while the module was closed.': 'タイマーが終わったときに実行します。モジュールを閉じている間に終わったときも同じです。',
+  'when a card in %1 is moved': '%1のカードが動かされたとき',
+  'Runs when a card was moved. “item” is the card, “value” the column it is in now and “before” the one it came from.': 'カードが動かされたときに実行します。「item」はそのカード、「value」は今ある列、「before」は元の列です。',
+  '%2 the timer %1': 'タイマー%1を%2',
+  'Starts a timer, lets it stand still, or sets it back to where it began.': 'タイマーを開始する、止める、または最初の時間に戻します。',
+  start: '開始する',
+  pause: '一時停止する',
+  'set back': '最初に戻す',
+  'open the tab %1': 'タブ%1を開く',
+  'Shows this one of the tabs.': 'このタブを表示します。',
+  "“{name}” isn't a timer, so this never runs": '「{name}」はタイマーではないため、これは実行されません',
+  '“{name}” has no cards to move, so this never runs': '「{name}」には動かせるカードがないため、これは実行されません',
+  "“{name}” isn't a tab, so it can't be opened": '「{name}」はタブではないため、開けません',
+  "“{name}” isn't a timer, so this does nothing": '「{name}」はタイマーではないため、これは何もしません',
 };

@@ -166,3 +166,38 @@ it('knows an action that closed without anything to show', async () => {
   await ask('ui.close');
   expect(close).toHaveBeenLastCalledWith(false);
 });
+it('tells of the data while somebody looks at it, also after it started again', async () => {
+  const told = [];
+  setup();
+  player.dispose();
+  player = makePlayer({ box, runner: '/runner.js', onLog: () => {}, onData: (what) => told.push(what), words: {}, host: () => ({ theme: {}, context: {}, answer: async () => null, ui: {} }) });
+  const first = await begin();
+  player.data(true);
+  say(first, 'data', { values: { glasses: 1 } }); // (it only starts: what stands there is from the one before)
+  expect(told).toEqual([]);
+  say(first, 'drawn');
+  player.data(true);
+  expect(asked(first, 'data')).toEqual([{ maker: 'data', on: true }]);
+  say(first, 'data', { values: { glasses: 2 }, all: true });
+  expect(told).toEqual([{ values: { glasses: 2 }, all: true }]);
+  const second = await begin({ ...RUN, key: 'b' }, { back: null });
+  say(second, 'drawn');
+  expect(asked(second, 'data')).toEqual([{ maker: 'data', on: true }]);
+  player.data(false);
+  expect(asked(second, 'data').at(-1)).toEqual({ maker: 'data', on: false });
+});
+it('changes its data, and gets all of one', async () => {
+  setup();
+  expect(await player.ask('books')).toBe(undefined);
+  const frame = await begin();
+  say(frame, 'drawn');
+  player.setData('glasses', 5);
+  player.resetData('glasses');
+  expect(frame.told.slice(-2)).toEqual([{ maker: 'set', name: 'glasses', value: 5 }, { maker: 'reset', name: 'glasses' }]);
+  const books = player.ask('books');
+  const name = player.ask('name');
+  say(frame, 'value', { name: 'books', value: [1, 2] });
+  expect(await books).toEqual([1, 2]);
+  player.stop();
+  expect(await name).toBe(undefined); // (it goes without having answered)
+});

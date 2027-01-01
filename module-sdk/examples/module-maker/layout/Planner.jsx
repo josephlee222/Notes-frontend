@@ -1,10 +1,10 @@
 // What the parts of the planner share: what is selected, what can be done to it, and dragging.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { commas, language, say, snack, t } from 'notes-kit/react';
-import { kindOf } from '../model/catalogue.js';
+import { kindOf, tileOf } from '../model/catalogue.js';
 import { findPart, movePart } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
-import { addNew, copy, moveIn, moveOut, neighbour, paste, placeFor, remove, step } from './actions.js';
+import { addNew, copy, moveIn, moveOut, neighbour, paste, pasteAt, placeFor, remove, step } from './actions.js';
 import { makeDrag } from './drag.js';
 import { iconOfPart } from './icons.js';
 
@@ -13,7 +13,7 @@ const Place = createContext(null);
  *   project, screen, parts   what is worked on
  *   selected                 the name of the part or the button in the app bar that is selected, null for the screen itself
  *   select(name)
- *   do.add(type), .drop(what, drop), .step(name, way), .out(name), .in(name), .remove(name), .copy(name), .take(name), .cut(name), .paste(), .walk(way, from)
+ *   do.add(tile), .drop(what, drop), .step(name, way), .out(name), .in(name), .remove(name), .copy(name), .take(name), .cut(name), .paste(), .walk(way, from)
  *   drag                     see drag.js. whatIs(part): what is told to drag.grab()
  *   edit(text)               puts the cursor into the properties; text: into the words of the part, all of them selected
  */
@@ -25,12 +25,14 @@ export const useDragging = () => {
 
 let taken = null; // the part that was copied or cut last, for other screens and other projects, too
 
-/** What a part says, for the outline and for who can't see it. */
+/** What a part says, or else what it shows, for the outline and for who can't see it. */
 export function wordsOf({ type, props = {} }) {
-  const text = props.text || props.label || props.words || props.hint || (type === 'list' ? props.items : type === 'progress' ? props.value : type === 'chart' ? props.values : props.from) || '';
+  const shows = kindOf(type)?.props.find(({ kind }, i) => kind === 'list' || kind === 'picture' || (kind === 'sum' && !i));
+  const text = props.text || props.label || props.words || props.hint || props[shows?.key] || '';
   return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : '';
 }
-export const kindName = (type) => t(kindOf(type)?.name || type);
+/** What a part is: "Button". */
+export const kindName = (part) => t(tileOf(part).name);
 
 export function PlannerProvider({ children }) {
   const open = useProject();
@@ -62,10 +64,10 @@ export function PlannerProvider({ children }) {
     const isPart = (name) => !!name && !!findPart(editor.project, name);
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
     const actions = {
-      add: (type) => run((p) => addNew(p, type, placeFor(p, now.current.screen, now.current.selected, type), translated), () => t('{part} was added', { part: kindName(type) })),
+      add: (tile) => run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type), translated), () => t('{part} was added', { part: t(tile.name) })),
       drop: (what, { inside, at, same }) => {
         const to = { screen: now.current.screen, inside: inside ?? undefined, at };
-        if (what.type) run((p) => addNew(p, what.type, to, translated), () => t('{part} was added', { part: kindName(what.type) }));
+        if (what.tile) run((p) => addNew(p, what.tile, to, translated), () => t('{part} was added', { part: what.label }));
         else if (same) select(what.name);
         else run((p) => ({ project: movePart(p, what.name, to), name: what.name }), () => t('{part} was moved', { part: what.label }));
       },
@@ -75,26 +77,29 @@ export function PlannerProvider({ children }) {
       remove: (name, { told = false } = {}) => {
         if (!isPart(name)) return;
         const { part } = findPart(editor.project, name);
-        const words = t('{part} was deleted', { part: kindName(part.type) });
+        const words = t('{part} was deleted', { part: kindName(part) });
         // (On a phone the sheet goes with it, so that what is left can be seen.)
-        run((p) => (told ? { ...remove(p, name), name: null } : remove(p, name)), told ? undefined : words);
-        if (told) snack(words, { undo });
+        const gone = (p) => {
+          const left = remove(p, name);
+          return left && told ? { ...left, name: null } : left;
+        };
+        if (run(gone, told ? undefined : words) && told) snack(words, { undo });
       },
       copy: (name) => isPart(name) && run((p) => copy(p, name), (to) => t('{part} was copied', { part: spoken(editor.project, to) })),
       take: (name) => {
         if (!isPart(name)) return;
         taken = findPart(editor.project, name).part;
-        say(t('{part} can be pasted now', { part: kindName(taken.type) }));
+        say(t('{part} can be pasted now', { part: kindName(taken) }));
       },
       cut: (name) => {
         actions.take(name);
         actions.remove(name);
       },
-      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected)), () => t('{part} was added', { part: kindName(taken.type) })),
+      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected, taken.type)), () => t('{part} was added', { part: kindName(taken) })),
       walk: (way, from = now.current.selected) => select(neighbour(editor.project, now.current.screen, from, way), { quiet: false }),
     };
     const drag = makeDrag({ onDrop: actions.drop });
-    return { select, do: actions, drag, whatIs: (part) => ({ name: part.name, label: wordsOf(part) || kindName(part.type), icon: iconOfPart(part.type) }), edit };
+    return { select, do: actions, drag, whatIs: (part) => ({ name: part.name, label: wordsOf(part) || kindName(part), icon: iconOfPart(part) }), edit };
   }, [change, editor, setView, undo]);
 
   useEffect(() => {
@@ -110,12 +115,6 @@ export function PlannerProvider({ children }) {
   return <Place value={useMemo(() => ({ ...value, project, screen, parts, bar, selected }), [value, project, screen, parts, bar, selected])}>{children}</Place>;
 }
 
-/** (Beside what is selected, and not into it: pasting twice would put the second into the first.) */
-function pasteAt(project, screen, name) {
-  const at = name && findPart(project, name);
-  if (at?.screen !== screen) return { screen };
-  return at.part.parts && !at.part.parts.length ? placeFor(project, screen, name) : { screen, inside: at.path.at(-1)?.name, at: at.index + 1 };
-}
 let from = null; // what had the focus before the properties got it
 function edit(text = false) {
   const panel = document.querySelector('[data-properties]');
@@ -132,10 +131,10 @@ export const leaveEdit = () => (from?.isConnected ? from : document.querySelecto
 function spoken(project, name) {
   const at = findPart(project, name);
   if (!at) return name;
-  return `${commas(kindName(at.part.type), wordsOf(at.part))}. ${place(project, name)}`;
+  return `${commas(kindName(at.part), wordsOf(at.part))}. ${place(project, name)}`;
 }
 function place(project, name) {
   const { path, list, index, screen } = findPart(project, name);
   const values = { n: index + 1, all: list.length };
-  return path.length ? t('{n} of {all} in {part}', { ...values, part: kindName(path.at(-1).type) }) : t('{n} of {all} on {screen}', { ...values, screen: project.screens[screen].title || t('the screen') });
+  return path.length ? t('{n} of {all} in {part}', { ...values, part: kindName(path.at(-1)) }) : t('{n} of {all} on {screen}', { ...values, screen: project.screens[screen].title || t('the screen') });
 }

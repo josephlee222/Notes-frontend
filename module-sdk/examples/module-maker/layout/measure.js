@@ -3,21 +3,17 @@ import { kindOf } from '../model/catalogue.js';
 
 const FLOW = { row: 'across', grid: 'across' };
 
-/** The elements of the parts by their names. Of a list only its first row counts: the others are copies. */
-export function elementsIn(root) {
-  const all = new Map();
-  for (const node of root.querySelectorAll('[data-part]')) if (!node.closest('[data-copy]')) all.set(node.dataset.part, node);
-  return all;
-}
-/** The element that the parts of this one stand in. */
-const roomOf = (type, node) => (type === 'list' ? node.querySelector(':scope > .item > .column') || node : node);
-
+/** Elements by what this says of them: dataset.part is the name of a part, dataset.room of the one whose parts stand in it. Of a list only its first row counts: the others are copies. */
+const byName = (root, what) => new Map([...root.querySelectorAll(`[data-${what}]`)].filter((node) => !node.closest('[data-copy]')).map((node) => [node.dataset[what], node]));
+/** The elements of the parts by their names. */
+export const elementsIn = (root) => byName(root, 'part');
 /**
  * The boxes of a screen (see drop.js), { root, all: Map of name -> box, height }, in px from the corner of `layer`. Each box also has its type and, in `inside`, the name of what it is in.
  */
 export function measure(screen, parts, layer) {
   const { left, top, height } = layer.getBoundingClientRect();
   const nodes = elementsIn(screen);
+  const rooms = byName(screen, 'room');
   const all = new Map();
   const rectOf = (node) => {
     const r = node.getBoundingClientRect();
@@ -36,7 +32,7 @@ export function measure(screen, parts, layer) {
       if (!node) return [];
       const box = { name: part.name, type: part.type, inside, rect: rectOf(node) };
       if (kindOf(part.type)?.holds) {
-        box.inner = innerOf(roomOf(part.type, node));
+        box.inner = innerOf(rooms.get(part.name) || node);
         box.flow = FLOW[part.type] || 'down';
         box.kids = go(part.parts || [], part.name);
       }

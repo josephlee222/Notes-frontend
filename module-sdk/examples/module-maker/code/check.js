@@ -6,7 +6,7 @@
 //     fix      { label, changes } changes the code: [{ from, to, insert }]. Or { label, run(project) => project } the project. more: others like it
 //   syntaxOf(code) -> { line, column, text, from, to, fix? } or null
 import { t } from '../../../kit/texts.js';
-import { kindOf } from '../model/catalogue.js';
+import { canDo, canHappen, EVENTS, eventsOf } from '../model/catalogue.js';
 import { functionsIn } from '../model/logic.js';
 import { addData, allParts } from '../model/project.js';
 import { tooEarly } from './early.js';
@@ -38,6 +38,15 @@ function kindFrom(node, parents) {
   if (typeof value?.value === 'boolean') return 'yesno';
   return 'number';
 }
+
+/** What to say of when.pressed('title', …) where that can't happen to the part. */
+const neverRuns = (event, name) =>
+  ({
+    pressed: t("“{name}” can't be pressed, so this never runs", { name }),
+    edited: t('Nothing can be filled in at “{name}”, so this never runs', { name }),
+    done: t("“{name}” isn't a timer, so this never runs", { name }),
+    moved: t('“{name}” has no cards to move, so this never runs', { name }),
+  })[event];
 
 export function checkCode(code, { project, name, guide } = {}) {
   const wrong = syntaxOf(code);
@@ -145,15 +154,18 @@ export function checkCode(code, { project, name, guide } = {}) {
     if (call?.type !== 'CallExpression' || call.callee !== callee) continue;
     const [first] = call.arguments;
     const what = word === 'when' ? parent.property.name : word;
-    if (what === 'part') lookFor(first, parts, noPart);
-    else if (what === 'go' || (what === 'opens' && call.arguments.length > 1)) lookFor(first, screens, noScreen);
-    else if (what === 'changes' || what === 'reset') lookFor(first, data, noData);
-    else if (what === 'pressed' || what === 'edited') {
+    if (what === 'part') {
       const part = parts.get(lookFor(first, parts, noPart));
-      const kind = part?.type && kindOf(part.type);
-      // (A bar button can only be pressed.)
-      if (!part || (kind ? kind[what] : what === 'pressed')) continue;
-      say('warning', first, what === 'pressed' ? t("“{name}” can't be pressed, so this never runs", { name: part.name }) : t("Nothing can be filled in at “{name}”, so this never runs", { name: part.name }), kind?.[what === 'pressed' ? 'edited' : 'pressed'] && { label: t('Write {name}', { name: `when.${what === 'pressed' ? 'edited' : 'pressed'}` }), changes: [{ from: parent.property.start, to: parent.property.end, insert: what === 'pressed' ? 'edited' : 'pressed' }] });
+      const then = parents.at(-2);
+      const does = then?.type === 'MemberExpression' && then.object === call && !then.computed && then.property.name;
+      if (part && does && !canDo(part.type, does)) say('error', then.property, does === 'open' ? t("“{name}” isn't a tab, so it can't be opened", { name: part.name }) : t("“{name}” isn't a timer, so this does nothing", { name: part.name }));
+    } else if (what === 'go' || (what === 'opens' && call.arguments.length > 1)) lookFor(first, screens, noScreen);
+    else if (what === 'changes' || what === 'reset') lookFor(first, data, noData);
+    else if (what in EVENTS) {
+      const part = parts.get(lookFor(first, parts, noPart));
+      if (!part || canHappen(part.type, what)) continue;
+      const other = eventsOf(part.type)[0]?.event;
+      say('warning', first, neverRuns(what, part.name), other && { label: t('Write {name}', { name: `when.${other}` }), changes: [{ from: parent.property.start, to: parent.property.end, insert: other }] });
     }
   }
 

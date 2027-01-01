@@ -20,13 +20,14 @@ const readFile = (file) =>
   });
 
 /**
- * usePlayer({ project, store, place, tokens, paused, wanted, ui }):
+ * usePlayer({ project, store, place, tokens, paused, wanted, watching, ui }):
  *   wanted   false: it isn't to run now (a menu action before it was pressed, or it runs elsewhere)
+ *   watching its data shows under it
  *   ui       { toast(text), openNote(id), navigate(path), saveFile(file, name), close(quiet), fit(height) }, what the place has of them
- * Gives { ...state of the player, setBox, waiting, again({ fresh }), stop, press, focus, run, context }: setBox goes to the element that the frame fills as its ref; waiting: { path, line, text }
- * while the code can't run.
+ * Gives { ...state of the player, setBox, waiting, again({ fresh }), stop, press, focus, run, context, ask, setData, resetData }: setBox goes to the element that the frame fills as its ref;
+ * waiting: { path, line, text } while the code can't run.
  */
-export function usePlayer({ project, store, state: settings, place, language, tokens, paused, wanted = true, ui }) {
+export function usePlayer({ project, store, state: settings, place, language, tokens, paused, wanted = true, watching = false, ui }) {
   const [box, setBox] = useState(null);
   const [player, setPlayer] = useState(null);
   const [waiting, setWaiting] = useState(null);
@@ -64,6 +65,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
       words: { endless: t('This loop goes on without an end, so it was stopped.'), missing: t('There is no “{name}” to import from {file}.') },
       onLog: (rows, left) => store.log.add(...rows.map((row) => (row.site ? { ...row, text: siteLine(latest.project, row.site) } : row)), ...(left ? [{ level: 'note', text: t('And {n} more', { n: left }) }] : [])),
       onPlace: (at) => (store.kept[place] = { ...store.kept[place], ...at }),
+      onData: store.live.take,
       host: (next) => ({
         theme: latest.tokens,
         // (The first one may come before the page knows of this run.)
@@ -116,6 +118,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
   useEffect(() => player?.pause(paused), [player, paused]);
   useEffect(() => player?.theme(tokens), [player, tokens]);
   useEffect(() => player?.context(context), [player, context]);
+  useEffect(() => player?.data(watching), [player, watching]);
 
   // Running it. (Nothing is done while it can't be seen: then the first thing afterwards.)
   const last = useRef({});
@@ -129,7 +132,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
     const timer = setTimeout(async () => {
       Object.assign(last.current, { player, project, turn });
       try {
-        const [tools, { prepare }, long] = await Promise.all([kitFiles(), import('../code/transform.js'), lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null]);
+        const [tools, { prepare }, long] = await Promise.all([kitFiles(project), import('../code/transform.js'), lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null]);
         if (!mine) return;
         const made = makeRun(project, { place, language: lang, ...tools, prepare, long });
         setTrouble(null);
@@ -159,5 +162,9 @@ export function usePlayer({ project, store, state: settings, place, language, to
     if (fresh) store.startAfresh();
     setTurn((old) => ({ n: old.n + 1, fresh, player }));
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press: (id, value) => player?.press(id, value), focus: () => player?.focus() };
+  const setData = (name, value) => {
+    store.live.mine(name, value);
+    player?.setData(name, value);
+  };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press: (id, value) => player?.press(id, value), focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

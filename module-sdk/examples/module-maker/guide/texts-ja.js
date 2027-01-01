@@ -1579,4 +1579,22 @@ export default {
   'Each has the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, as in the standard for webhooks. Check the signature. The secret for it is in Admin, Features, Webhook.': 'どの通知にも、Webhookの標準仕様に沿った`webhook-id`、`webhook-timestamp`、`webhook-signature`のヘッダーが付きます。署名を確認してください。確認に使うシークレットは、「管理 › 機能」のWebhookにあります。',
   'Answer within 10 seconds with 200, or anything else from 200 to 299. Otherwise it is sent again, up to six times in about nine hours. 410 means: no more.': '10秒以内に、200（または200～299のどれか）で応答してください。応答がない場合は、約9時間の間に最大6回まで送り直されます。410で応答すると、以後は送られません。',
   'The same message can come twice, so remember the `webhook-id` for a day.': '同じ通知が2回届くこともあります。`webhook-id`を1日の間、記録しておいてください。',
+
+  // Timers, tabs and boards: what happens and what they can be told
+  'Runs when the time of a timer is up.': 'タイマーの時間が来たときに実行されます。',
+  'The name of the timer.': 'タイマーの名前。',
+  'What to do. It gets `(item, index)`: in a list the thing and its place. Elsewhere both are empty.': '実行すること。`(item, index)`を受け取ります。リストの中では、その項目と位置です。それ以外の場所では、どちらも空です。',
+  'When the time was up while the module was closed, this runs once as soon as the module is open again.': 'モジュールを閉じている間に時間が来たときは、次に開いたときにすぐ、1回だけ実行されます。',
+  'Runs when someone moved a card to another column, or to another place in its own.': 'カードが別の列や、同じ列の別の位置に動かされたときに実行されます。',
+  'The name of the board.': 'ボードの名前。',
+  'What to do. It gets `(item, column, before)`: the thing on the card, the column it is in now, and the one it came from.': '実行すること。`(item, column, before)`を受け取ります。カードになっている項目、今ある列、元の列です。',
+  'The thing is changed in the data already. When only its place is another one, `column` and `before` are the same.': 'データの項目はすでに変わっています。位置だけが変わったときは、`column`と`before`は同じです。',
+  'Let a timer run, stand still, or begin again.': 'タイマーを動かす、止める、最初に戻す。',
+  'Show this one of the tabs.': 'このタブを表示する。',
+  'Starts a timer, or lets it go on after `pause()`.': 'タイマーを開始します。`pause()`の後なら、続きから動かします。',
+  "Only a timer can do this. With any other part it is an error, and while the timer isn't on the screen nothing happens.": 'これができるのはタイマーだけです。ほかのパーツではエラーになります。タイマーが画面にない間は、何も起こりません。',
+  'Lets a timer stand still, at the time it is at.': 'タイマーを、今の時間のまま止めます。',
+  'Sets a timer back to where it began. It stands still then.': 'タイマーを最初の時間に戻します。戻した後は止まっています。',
+  'Opens one of the tabs, as if someone had pressed it.': 'タブの1つを、押されたときと同じように開きます。',
+  'The name is the one of the tab, and not of the tabs around it. With any other part this is an error.': '名前は、まわりのタブ全体ではなく、そのタブのものです。ほかのパーツではエラーになります。',
 };

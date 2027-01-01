@@ -3,6 +3,7 @@
 //
 // A type: { is: 'data' | 'list' | 'text' | 'number' | 'yesno' | 'thing' | 'part' | 'kit' | 'language', … }
 //   list: of (a type or undefined); thing: fields { name: { type, text } }, of: what it is; part: name; kit: key of index.members; language: name ('Math')
+import { EVENTS, kindOf } from '../model/catalogue.js';
 import { allParts, fieldsOf, listAround } from '../model/project.js';
 import { MEMBERS } from './language.js';
 
@@ -72,6 +73,8 @@ export function chainBefore(code, end) {
 }
 
 const FIELD_KINDS = { number: { is: 'number' }, text: { is: 'text' }, date: { is: 'text' }, yesno: { is: 'yesno' }, list: { is: 'list' } };
+/** What tells the code for it the thing in a list first. (when.edited tells the value first.) */
+const ITEM_FIRST = Object.keys(EVENTS).filter((event) => event !== 'edited').join('|');
 const SAME = /^(?:filter|slice|sort|toSorted|reverse|toReversed|concat|splice|toSpliced)$/;
 const ONE = /^(?:at|find|findLast|pop|shift)$/;
 const LISTS = /^(?:where|sorted|shuffle|lastOf)$/;
@@ -166,7 +169,7 @@ export function makeTypes({ project, index }) {
       [near(`\\bfor\\s*(?:await\\s*)?\\(\\s*(?:const|let|var)\\s+${word}\\s+of\\s+([^\\n]*?)\\)\\s*(?:\\{|[^\\n.;)])`), (m) => typeOf(m[1], code, shift + m.index + m[0].indexOf(m[1], m[0].indexOf(' of ')), depth)?.of],
       [near(`\\b(?:const|let|var)\\s+${word}\\s*=\\s*([^;\\n]+)`), (m) => typeOf(m[1], code, shift + m.index + m[0].length - m[1].length, depth)],
       [near(`\\.\\s*(map|filter|find|findLast|findIndex|forEach|some|every|flatMap|sort|toSorted)\\s*\\(\\s*(?:async\\s*)?\\(?\\s*(?:[\\p{L}\\p{N}_$]+\\s*,\\s*)?${word}\\s*(?:,[^()]*)?\\)?\\s*=>`), (m) => typeAt(code, shift + m.index, depth + 1)?.of],
-      [near(`\\bwhen\\s*\\.\\s*pressed\\s*\\(\\s*(['"])([^'"]*)\\1\\s*,\\s*(?:async\\s*)?\\(?\\s*${word}\\b`), (m) => inList(m[2])],
+      [near(`\\bwhen\\s*\\.\\s*(?:${ITEM_FIRST})\\s*\\(\\s*(['"])([^'"]*)\\1\\s*,\\s*(?:async\\s*)?\\(?\\s*${word}\\b`), (m) => inList(m[2])],
       [near(`\\bwhen\\s*\\.\\s*edited\\s*\\(\\s*(['"])([^'"]*)\\1\\s*,\\s*(?:async\\s*)?\\(\\s*[\\p{L}\\p{N}_$]+\\s*,\\s*${word}\\b`), (m) => inList(m[2])],
       [near(`\\bwhen\\s*\\.\\s*noteChange\\s*\\(\\s*(?:async\\s*)?\\(?\\s*${word}\\b|\\bnotes\\s*\\.\\s*change\\s*\\([^()]*(?:\\([^()]*\\))?,\\s*\\(?\\s*${word}\\b`), () => fromGuide({ type: 'a note' }, index)],
       [near(`\\(\\s*(?:[^()]*,\\s*)?${word}\\s*(?:,[^()]*)?\\)\\s*(?:=>|\\{)|\\b${word}\\s*=>|\\b(?:function|class|const|let|var)\\s+${word}\\b`), () => true],
@@ -180,7 +183,7 @@ export function makeTypes({ project, index }) {
     return found.length ? true : undefined;
   }
   const inList = (part) => {
-    const list = listAround(project, part) || Object.values(project.screens).flatMap((s) => allParts(s.parts)).find((p) => p.name === part && p.type === 'list');
+    const list = listAround(project, part) || Object.values(project.screens).flatMap((s) => allParts(s.parts)).find((p) => p.name === part && kindOf(p.type)?.repeats);
     if (list) return recordOf(list.props.items);
     const own = Object.values(project.screens).flatMap((s) => allParts(s.parts)).find((p) => p.name === part);
     return own?.type === 'notes' ? fromGuide({ type: 'a note' }, index) : undefined;
