@@ -57,6 +57,17 @@ describe('scripts for the preview', () => {
       '',
     ]);
   });
+  it('have more in them only where they are asked for', () => {
+    const all = { 'a.js': "import './b.js';\nfor (const x of []) x;", 'b.js': 'export const b = 1;', 'kit.js': 'x' };
+    const add = (tree, code, path, sites) => (sites.push({ path }), [{ at: code.length, text: `/* ${sites.length - 1} */` }]);
+    const plain = prepare(files(all));
+    expect(plain).not.toHaveProperty('sites');
+    const out = prepare(files(all), { marks: { add, of: (path) => path === 'b.js' } });
+    expect(out.sites).toEqual([{ path: 'b.js' }]);
+    const other = (order) => order.filter((one) => one.path !== 'b.js');
+    expect(other(out.order)).toEqual(other(plain.order));
+    expect(text(out.order.find((one) => one.path === 'b.js').parts)).toBe('export const b = 1;/* 0 */');
+  });
   it('leave the kit as it is, and take the files of a project', () => {
     let p = newProject({ name: 'Water' });
     p = setLogic(p, 'main', { use: 'code', text: "import { when } from './kit.js';\nimport { week } from './week.js';\nwhen.opens(() => week());\n" });

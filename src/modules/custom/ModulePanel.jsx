@@ -3,7 +3,6 @@ import { Box } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useAuth } from '../../AuthContext';
 import NotePanel from '../../components/NotePanel';
-import { useMotionNav } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, noteMenuItems } from './info';
 import { ModuleView } from './ModuleView';
@@ -19,21 +18,13 @@ export default function ModulePanel({ open, onClose, inline = false, item: key, 
   const item = noteMenuItems(user).find((i) => i.key === key);
   const host = useNoteHost({ note, flush, refresh });
   const close = useLatest(onClose);
-  const motionNav = useMotionNav();
-  const ui = useMemo(() => {
-    const leave = () => !inline && close.current(); // a sheet over the note goes with it; a panel beside it stays
-    return {
+  const ui = useMemo(
+    () => ({
       close: () => close.current(),
-      openNote: (id) => {
-        leave();
-        motionNav.openNote(id, { search: window.location.search });
-      },
-      navigate: (to) => {
-        leave();
-        motionNav.go(to, 'forward');
-      },
-    };
-  }, [close, inline, motionNav]);
+      leave: () => !inline && close.current(), // a sheet over the note goes with it; a panel beside it stays
+    }),
+    [close, inline],
+  );
   // Turned off or removed while open.
   const gone = open && !item;
   useEffect(() => {

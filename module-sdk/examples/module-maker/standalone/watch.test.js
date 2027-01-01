@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { begin, data, onData, plain, reset } from '../made/data.js';
-import { watchData } from './watch.js';
+import { makeTrace, short, watchData } from './watch.js';
 
 const kit = { data, plain, reset, $onData: onData };
 let told;
@@ -62,5 +62,57 @@ describe('the data of a module as it is told', () => {
     it.set({ name: 'gone', value: 1 });
     it.reset({ name: 'gone' });
     stop();
+  });
+});
+
+describe('the trace', () => {
+  function trace() {
+    const say = vi.fn();
+    return { ...makeTrace({ count: 9, say }), say, told: () => (vi.advanceTimersByTime(50), say.mock.calls.splice(0).map(([, what]) => what)) };
+  }
+  it('tells what ran, in its order, each once with how often', () => {
+    const { at, saw, told } = trace();
+    for (let n = 0; n < 1e6; n++) {
+      at(3);
+      at(2);
+      saw(2, n);
+    }
+    at(1);
+    expect(saw(1, 'a')).toBe('a');
+    expect(told()).toEqual([{ rows: [[3, 1e6], [2, 1e6, { kind: 'number', v: 999999 }], [1, 1, { kind: 'text', v: 'a' }]], pressed: [] }]);
+    expect(told()).toEqual([]);
+    at(3);
+    expect(told()).toEqual([{ rows: [[3, 1]], pressed: [] }]);
+  });
+  it('sends no more often than every 50 ms', () => {
+    const { at, say } = trace();
+    for (let ms = 0; ms < 1000; ms++) {
+      at(ms % 9);
+      vi.advanceTimersByTime(1);
+    }
+    expect(say.mock.calls.length).toBeLessThanOrEqual(20);
+  });
+  it('runs a function that it was given by its name as an event', () => {
+    const { on, told } = trace();
+    expect(on(4, (a, b) => a + b)(1, 2)).toBe(3);
+    expect(on(5, undefined)).toBe(undefined);
+    expect(told()[0].rows).toEqual([[4, 1]]);
+  });
+  it('says values in short, and never fails at one', () => {
+    const broken = { get title() { throw new Error('no'); } };
+    expect([true, 4, '', 'x'.repeat(61), [1, 2], { id: 'a', n: 1, title: 'Dune' }, { id: 'a' }, null, undefined].map(short)).toEqual([
+      { kind: 'yesno', v: true }, { kind: 'number', v: 4 }, { kind: 'text', v: '' }, { kind: 'text', v: `${'x'.repeat(60)}…` }, { kind: 'list', v: 2 }, { kind: 'thing', v: 'Dune' }, { kind: 'thing' }, { kind: 'nothing' }, { kind: 'nothing' },
+    ]);
+    expect([() => {}, Promise.resolve(1), Symbol('x'), broken].map(short)).toEqual([{ kind: 'thing' }, { kind: 'thing' }, { kind: 'thing' }, undefined]);
+  });
+  it('tells what was pressed, from the inside out', () => {
+    const { press, told } = trace();
+    const part = (name, up = null) => ({ dataset: { part: name }, closest: () => part(name, up), parentElement: up && { closest: () => up }, matches: () => name === 'title' });
+    press({ type: 'click', target: part('remove', part('list')) });
+    press({ type: 'keydown', key: 'Enter', target: part('title') });
+    press({ type: 'keydown', key: 'a', target: part('title') });
+    press({ type: 'keydown', key: 'Enter', target: part('add') }); // (a click comes of that one)
+    press({ type: 'click', target: { closest: () => null } });
+    expect(told()).toEqual([{ rows: [], pressed: [{ parts: ['remove', 'list'], enter: false }, { parts: ['title'], enter: true }] }]);
   });
 });

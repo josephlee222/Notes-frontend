@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getNote } from '../../db';
-import { sendLive } from '../../live';
-import { onNotesChanged, scheduleSync, sync } from '../../sync';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { isAbout } from './bridge';
+import { ServerContext } from './server';
 
 /**
  * What a module's side panel or menu action needs from the open note, for useModuleFrame(): the context (which
@@ -13,6 +11,7 @@ import { isAbout } from './bridge';
 export function useNoteHost({ note, flush, refresh }) {
   const { id } = note;
   const permission = note.permission || 'owner';
+  const { getNote, onNotesChanged, scheduleSync, sync, sendLive } = useContext(ServerContext);
   const [saved, setSaved] = useState({ id, at: note.updated_at });
   useEffect(() => {
     let alive = true;
@@ -26,7 +25,7 @@ export function useNoteHost({ note, flush, refresh }) {
       alive = false;
       off();
     };
-  }, [id]);
+  }, [id, getNote, onNotesChanged]);
   const updated = saved.id === id ? saved.at : note.updated_at;
   const context = useMemo(() => ({ note: { id, permission, updated_at: updated } }), [id, permission, updated]);
   const before = useCallback(
@@ -36,8 +35,8 @@ export function useNoteHost({ note, flush, refresh }) {
       if ((await getNote(id))?.dirty) await sync();
       await sendLive(id, 1000); // (with others in the note the text goes another way)
     },
-    [id, flush],
+    [id, flush, getNote, sync, sendLive],
   );
-  const after = useCallback((method, params) => (isAbout(id, method, params) ? refresh() : scheduleSync(200)), [id, refresh]);
+  const after = useCallback((method, params) => (isAbout(id, method, params) ? refresh() : scheduleSync(200)), [id, refresh, scheduleSync]);
   return { context, before, after };
 }

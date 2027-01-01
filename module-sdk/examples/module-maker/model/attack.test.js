@@ -8,7 +8,9 @@ import { usesOf } from '../data/uses.js';
 import { FORMAT } from './names.js';
 import { makeRun } from '../preview/run.js';
 import { packageFiles, textFiles } from './generate.js';
-import { addPlace, addScreen, copyScreen, partNames, renameData, renamePart, renameScreen, setFile, setLogic, setPicture, tidy } from './project.js';
+import { putOwn, takePart, unknownIn } from './own.js';
+import * as code from './ownCode.js';
+import { addPlace, addScreen, copyScreen, partNames, partsOf, renameData, renamePart, renameScreen, setFile, setLogic, setPicture, tidy } from './project.js';
 import { permissionsOf } from './uses.js';
 import { progressOf, textsOf } from './words.js';
 
@@ -76,6 +78,12 @@ describe('a broken project', () => {
         if (part) renamePart(p, part, 'renamed');
         renameScreen(p, screen, 'renamed');
         copyScreen(addScreen(p, Object.keys(p.places)[0], '😀').project, screen);
+        unknownIn(raw);
+        for (const { name } of partsOf(p)) {
+          const { own } = takePart(p, name, { code });
+          expect(tidy(own), says()).toEqual(own);
+          for (const other of [p, first]) expect(new Set(partNames(putOwn(other, own, { screen: Object.keys(other.screens)[0] }, { code }).project)).size).toBe(partNames(other).length + partNames(own).length);
+        }
       } catch (e) {
         e.message = `${says()}: ${e.message}`;
         throw e;

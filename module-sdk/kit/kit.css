@@ -576,6 +576,18 @@
     outline: none;
   }
 
+  /* ---- What is dragged (sortable) ---- */
+  .dragging {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dragging .placeholder {
+    visibility: hidden;
+  }
+  body > .ghost {
+    box-shadow: var(--shadow);
+  }
+
   /* ---- Small things ---- */
   /* A word about something: a label, a count. */
   .chip {

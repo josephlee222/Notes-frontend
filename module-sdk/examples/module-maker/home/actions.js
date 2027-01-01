@@ -1,6 +1,7 @@
 // What can be done with the modules that are kept here, from their cards and from the menu of an open one. Each says what came of it.
 import { openPage, snack, t, trouble } from 'notes-kit/react';
 import { compareVersions } from '../details/version.js';
+import { hasOwnCode, withFrom } from '../model/from.js';
 import { addProject, index, keepVersion, readProject, removeProject, wasPacked, writeProject } from '../state/store.js';
 import { freeTitle } from './names.js';
 
@@ -38,7 +39,8 @@ export async function remove(key, name) {
 /** The key of the one that is here under this name already, or undefined. */
 export const hereAs = (name) => Object.entries(index.value).sort(([, a], [, b]) => b.at - a.at).find(([, card]) => card.name.toLowerCase() === name.toLowerCase())?.[0];
 /** Keep a project out of a file here. over: the key of the one whose place it takes, which goes under its earlier versions; beside: another one has its name, so it gets another. packed: it is as it was packed. Gives { key, name }. */
-export async function takeIn(project, { over, beside, packed } = {}) {
+export async function takeIn(came, { over, beside, packed } = {}) {
+  const project = withFrom(came, { kind: 'file', what: 'module', name: came.name, ...(hasOwnCode(came) && { code: true }) });
   if (over) {
     const { project: before, stamp } = await readProject(over);
     await keepVersion(over, before, { packed: false, name: `before ${new Date().toISOString().slice(0, 19)}` });

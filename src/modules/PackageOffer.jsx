@@ -7,6 +7,7 @@ import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import InstallMobileOutlined from '@mui/icons-material/InstallMobileOutlined';
+import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
@@ -16,6 +17,7 @@ import { SwitchRow } from '../components/SwitchRow';
 import { usePhone } from '../components/usePhone';
 import { formatBytes } from '../format';
 import { sentences, t } from '../i18n';
+import { lazyDialog } from '../lazyDialog';
 import { Morph, reducedMotion, useMotionNav } from '../motion';
 import { saveFile } from '../saveFile';
 import { useLoad } from '../useReset';
@@ -25,6 +27,8 @@ import { Asks, standing, withAsk } from './packageAsks';
 import { About, Line, Tile } from './PackageParts';
 import { useModuleSwitch } from './useModuleSwitch';
 import { modulePath, pageSlot, translated } from './custom/info';
+
+const TryModule = lazyDialog(() => import('../trying/TryModule'));
 
 // The window waits so long for the server's answer before it opens: a quick one is all there at once, and only a slow one
 // needs something to look at meanwhile.
@@ -58,6 +62,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
   const [on, setOn] = useState(false); // whether the person has it on, once it is installed
   const [saved, setSaved] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  const [trying, setTrying] = useState(false);
   const saying = useRef(0);
 
   useEffect(() => {
@@ -299,6 +304,11 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
                   {state}
                 </Line>
               )}
+              {admin && (
+                <Button size="small" startIcon={<PlayArrowRounded />} onClick={() => setTrying(true)} disabled={working} sx={{ mt: 0.5, mb: -1, ml: -0.5, px: 1.5, minHeight: 44 }}>
+                  {t('Try it first')}
+                </Button>
+              )}
               {stands?.text && <Standing id={`${id}-stands`} stands={stands} busy={working} onTakeBack={takeBack} />}
               <About info={info}>{stands?.main && <WhatFor value={words} onChange={setWords} readOnly={working} onSend={send} />}</About>
               {admin && !mine?.enabled && (
@@ -326,6 +336,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
       <Box role="status" sx={hiddenSx}>
         {news}
       </Box>
+      {info && admin && <TryModule open={trying} file={file} name={info.name} version={info.version} onClose={() => setTrying(false)} />}
     </Dialog>
   );
 }

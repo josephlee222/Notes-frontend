@@ -26,8 +26,19 @@ home, layout, blocks, code, words, details
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
   (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has
   those too, so that no other module is larger for them (`pack/kitFiles.js`).
+- **A part of one's own** is a small project: one page, its screen `main` with the part and nothing else, and only the data, screens, pictures, files and words that it uses. So everything that works on a
+  project works on it. `model/own.js` takes one out of a project (a copy, cut down), `model/putOwn.js` puts it into another (names become others until none meets one that is there, then the two are laid
+  together). What a screen does is taken and joined in pieces, each handler and each function one: `model/pieces.js` for blocks, `model/ownCode.js` for code, which is only fetched where there is some.
+  They are kept like the projects (`state/parts.js`: a key for each and one for the list). `layout/SavePart.jsx` is the sheet that saves one, `layout/OwnTiles.jsx` has those in the list of parts, and
+  `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
+- **Watching it run**: with "See it run" switched on, `code/marks.js` puts a call (`__at(12)`, `__saw(13, …)`) before each statement of the screens and files when they are made ready for the frame, and
+  never into a package. `standalone/watch.js` counts them there and sends at most every 50 ms what ran, so an endless loop costs no more than any other. `preview/trace.js` makes of it what people see: events
+  with their steps (`preview/Steps.jsx`), and what lights up in the blocks (`blocks/editor/lights.js`) and in the lines of code (`code/runs.js`), one after the other. Which block a line comes from is what
+  `codeOf()` says. The tab "Data" works without marks: `standalone/watch.js` hands out `kit.data` and sets it, so a change by hand goes the way of any other. All of this is fetched when it is first used.
+- **Where it came from**: what is in a project and wasn't made here is in its `from` (`model/from.js`). Code from somebody else could pass on what it reads, so
+  `canReadNotes()` says whether a project may ever see somebody's real notes. Blocks can't do that, and `blocks/fields.test.js` holds it: no field of any block becomes code.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
   `state/saver.js` saves a moment after the last change. Of two devices that changed the same project, the one before goes under "Earlier versions".
 
@@ -37,17 +48,17 @@ home, layout, blocks, code, words, details
 | --- | --- |
 | `index.jsx`, `ProjectPage.jsx` | The pages, and what one works on a module with: tabs, undo, what shows over them |
 | `home/` | The first page: templates, your modules, opening a zip, earlier versions |
-| `layout/` | The planner: the list of parts, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
+| `layout/` | The planner: the list of parts, those of one's own too, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
 | `blocks/` | `catalogue.js` and `list/` say which blocks there are, `write/` what code they become, `editor/` is Blockly |
 | `code/` | The editor (CodeMirror), completion, and checks. `sandbox.js` says what can't work in a module, before it is tried |
 | `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |
 | `data/`, `details/` | What the module remembers; its name, icon, version, places, permissions, pictures and files |
 | `problems/` | What to look at before packing, each with a way to go there or to repair it |
-| `preview/`, `standalone/` | The module as it runs, its messages, and what of it runs in a frame of its own |
+| `preview/`, `standalone/` | The module as it runs, and under it its messages, its data and what of it runs. `standalone/` is what is in the frame, each file joined into one |
 | `pack/` | The last step: the version, the check, and handing the zip to the app |
 | `guide/` | The documentation of everything a module can do. `data/` has the entries; completion and help in the code editor read them too |
 | `templates/` | What one can start from |
-| `model/` | The project, what there is to choose from, and the files that come out |
+| `model/` | The project, where it came from, what there is to choose from, and the files that come out |
 | `state/`, `ui/` | Keeping and undoing; fields, sheets, the icon picker and the field for sums |
 
 Blockly, CodeMirror, the guide, the icons and the preview are only fetched when they are needed.
@@ -59,10 +70,10 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
   entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
   in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
 - **A large part**, which only few modules have and which would make all others larger:
-  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 36 KB zipped, and is 33 KB now.
+  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 39 KB zipped, and is 37.6 KB now.
   2. Draw it in a file of its own, `made/parts/<type>.js`: `export const timer = { make(p) { … return { el, update, value, focus, does, remove } } }`, of which only `el` and `update` have to be there.
      What `p` has is in `made/screen.js`, and `does: { start() { … } }` is what `part('rest').start()` runs (a part that holds others can answer for them: `does: { open(name) { … } }`).
-  3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`.
+  3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`, and the words that it has itself into `made/parts/moreWords.js`.
   4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', column, before)`, which are the other two.
   5. The canvas always has all parts. The preview and the package take `made-all` as soon as one is on a screen (`needsAll()`), and `catalogue.test.js` fails when `large` and `more.js` don't agree.
 - **Something else that can happen to a part**: a line in `EVENTS` of `model/catalogue.js`, one in `made/when.js` and a block `when_<event>`, with its entry in the guide.

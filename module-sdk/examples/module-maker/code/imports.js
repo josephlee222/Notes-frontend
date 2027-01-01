@@ -26,10 +26,11 @@ export function importsOf(code) {
 /** The names that are there by an import: Map of name -> where from ('./kit.js'). */
 export const importedNames = (code) => new Map(importsOf(code).flatMap(({ source, names }) => names.map(({ as }) => [as, source])));
 
-/** The change that brings in this name too: { from, to, insert }, or null when it is there. */
-export function addImport(code, name, source = './kit.js') {
+/** The change that brings in this name too: { from, to, insert }, or null when it is there. as: what it is called in this file. */
+export function addImport(code, wanted, source = './kit.js', as = wanted) {
   const all = importsOf(code);
-  if (all.some((i) => i.names.some(({ as }) => as === name))) return null;
+  if (all.some((i) => i.names.some((one) => one.as === as))) return null;
+  const name = as === wanted ? wanted : `${wanted} as ${as}`;
   const line = all.find((i) => i.source === source && i.list);
   if (!line) {
     // The kit comes first, other files after the last one that is there. Without any: at the very beginning.

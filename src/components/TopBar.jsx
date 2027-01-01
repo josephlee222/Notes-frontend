@@ -60,7 +60,7 @@ export default function TopBar({ title, heading, face, tinted, inert, under, ove
       role="none" // the page's own bar, not the banner of the whole site
       position="sticky"
       sx={{
-        pt: 'env(safe-area-inset-top)',
+        pt: 'var(--edge-t)',
         viewTransitionName: pane ? 'none' : 'appbar',
         ...(bg ? { bgcolor: bg } : scrolled ? { bgcolor: 'surface.scrolled' } : {}),
         ...(bg && scrolled ? { boxShadow: '0 1px 0 rgba(0,0,0,.08)' } : {}),

@@ -2,6 +2,7 @@
 import { Box, Divider } from '@mui/material';
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded';
+import BookmarkAddOutlined from '@mui/icons-material/BookmarkAddOutlined';
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import SelectAllRounded from '@mui/icons-material/SelectAllRounded';
@@ -36,6 +37,7 @@ export function PartBar() {
       <ToolButton icon={SelectAllRounded} label={around ? t('Select what it is in: {part}', { part: kindName(around) }) : t('Select what it is in')} disabled={!around} onClick={() => select(around.name)} />
       <Divider orientation="vertical" flexItem sx={{ my: 1, mx: 0.25 }} />
       <ToolButton icon={ContentCopyOutlined} label={keys(t('Copy'), 'Ctrl+D')} onClick={() => act.copy(selected)} />
+      <ToolButton icon={BookmarkAddOutlined} label={t('Save as your own part')} onClick={() => act.keep(selected)} />
       <ToolButton icon={DeleteOutlineRounded} label={keys(t('Delete'), 'Del')} disabled={!shown || !canRemove(project, selected)} onClick={() => act.remove(selected)} />
     </Box>
   );

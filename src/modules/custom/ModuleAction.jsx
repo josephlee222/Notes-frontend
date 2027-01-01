@@ -5,7 +5,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { t } from '../../i18n';
-import { DUR, EASE, transition, useMotionNav } from '../../motion';
+import { DUR, EASE, transition } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { CustomIcon, missingConsent, noteMenuItems } from './info';
 import { Consent } from './ModuleView';
@@ -72,7 +72,6 @@ export default function ModuleAction({ item: key, note, flush, refresh, onDone }
 
 function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
   const { toast } = useShell();
-  const motionNav = useMotionNav();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const note = useNoteHost(host);
   const finish = useLatest(onFinish);
@@ -84,17 +83,9 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
         return h;
       },
       close: () => finish.current(),
-      // Going somewhere else ends the action.
-      openNote: (id) => {
-        finish.current();
-        motionNav.openNote(id, { search: window.location.search });
-      },
-      navigate: (to) => {
-        finish.current();
-        motionNav.go(to, 'forward');
-      },
+      leave: () => finish.current(), // going somewhere else ends the action
     }),
-    [onHeight, finish, motionNav],
+    [onHeight, finish],
   );
   const { phase, question, frameKey, frameRef, frameProps } = useModuleFrame({ module: item, ui, needsHello: true, ...note });
   // 'ready' only means it said hello: it is still working until it shows something or closes.

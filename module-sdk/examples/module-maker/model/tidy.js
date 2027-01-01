@@ -2,6 +2,7 @@
 // maker counts on it, so whatever is in the file, what comes out of here can be shown, changed, run and packed.
 import { isPlain } from '../made/blockText.js';
 import { KEEPS, KINDS, kindOf, PLACES, propsOf, startProps } from './catalogue.js';
+import { fromList } from './from.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, LANGUAGES, lower, RESERVED } from './names.js';
 
 const DEEP = 40; // no screen has parts in parts in parts this far down
@@ -189,6 +190,7 @@ export function tidy(raw) {
   const language = LANGUAGES.includes(raw.language) ? raw.language : 'en';
   const id = text(raw.id);
   const all = each(screens, (s, name) => (placed.has(name) ? s : undefined));
+  const from = fromList(raw.from);
   return {
     format: FORMAT,
     id: /^[a-z][a-z0-9-]{2,31}$/.test(id) ? id : id || text(raw.name) ? idFrom(id || raw.name) : 'my-module',
@@ -209,5 +211,6 @@ export function tidy(raw) {
     pictures: each(raw.pictures, (url, name) => (PICTURE.test(name) && isPicture(url) ? url : undefined)),
     network: [...new Set(list(raw.network).filter((n) => typeof n === 'string'))],
     asks: [...new Set(list(raw.asks).filter((n) => typeof n === 'string'))],
+    ...(from.length && { from }),
   };
 }
