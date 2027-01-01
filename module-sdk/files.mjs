@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { build, needsBuild, pagesOf } from './build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// Not part of a module, whatever the folder is also used for: notes about it, hidden files, tests, earlier packages.
-const quiet = (name) => name === 'node_modules' || name === '.git' || name === '.DS_Store' || /\.zip$|\.test\.(?:m?js|jsx)$/.test(name);
+// Not part of a module, whatever the folder is also used for: notes about it, hidden files, tests, what only the preview shows, earlier packages.
+const quiet = (name) => name === 'node_modules' || name === '.git' || name === '.DS_Store' || /\.zip$|\.(?:test|samples)\.(?:m?js|jsx)$/.test(name);
 
 /**
  * { files, leftOut, pages }: Map of path -> bytes, what was left out of it, and how much each page fetches (of one that was joined). A module that uses JSX or a library is joined first (build.mjs, which throws

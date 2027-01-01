@@ -29,6 +29,7 @@ home, layout, blocks, code, words, details
 - **A part of one's own** is a small project: one page, its screen `main` with the part and nothing else, and only the data, screens, pictures, files and words that it uses. So everything that works on a
   project works on it. `model/own.js` takes one out of a project (a copy, cut down), `model/putOwn.js` puts it into another (names become others until none meets one that is there, then the two are laid
   together). What a screen does is taken and joined in pieces, each handler and each function one: `model/pieces.js` for blocks, `model/ownCode.js` for code, which is only fetched where there is some.
+  Code that comes to a screen with blocks is made into blocks (`blocks/read/`), and only where that can't be done the blocks there become code, which is asked first.
   They are kept like the projects (`state/parts.js`: a key for each and one for the list). `layout/SavePart.jsx` is the sheet that saves one, `layout/OwnTiles.jsx` has those in the list of parts, and
   `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
@@ -70,12 +71,14 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
   entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
   in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
 - **A large part**, which only few modules have and which would make all others larger:
-  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 39 KB zipped, and is 37.6 KB now.
+  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 39 KB zipped, and is 37.8 KB now.
   2. Draw it in a file of its own, `made/parts/<type>.js`: `export const timer = { make(p) { … return { el, update, value, focus, does, remove } } }`, of which only `el` and `update` have to be there.
      What `p` has is in `made/screen.js`, and `does: { start() { … } }` is what `part('rest').start()` runs (a part that holds others can answer for them: `does: { open(name) { … } }`).
   3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`, and the words that it has itself into `made/parts/moreWords.js`.
-  4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', column, before)`, which are the other two.
+  4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', thing, column, before)`, which are the other two.
   5. The canvas always has all parts. The preview and the package take `made-all` as soon as one is on a screen (`needsAll()`), and `catalogue.test.js` fails when `large` and `more.js` don't agree.
+- **A part that shows one of its parts at a time**, as the tabs do: give it `only`, and each of those `inside`. On the canvas `p.pane` says which one shows, and an element with `data-tab`, the name of
+  the part, is its label: pressed it selects that part, and what is dragged over it opens it. Which one is open is `panes` in `layout/Planner.jsx`, and its list in the settings is `layout/PanesInput.jsx`.
 - **Something else that can happen to a part**: a line in `EVENTS` of `model/catalogue.js`, one in `made/when.js` and a block `when_<event>`, with its entry in the guide.
 - **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code.
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.

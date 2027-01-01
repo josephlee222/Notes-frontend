@@ -41,6 +41,17 @@ export default [
       ['A zip for `packages.offer()`', '10 MB'],
       ['Waiting for an upload', '10 minutes']),
   ], { find: 'maximum size upload megabyte', see: ['uploads.add', 'limits-package'] }),
+  topic('limits-gallery', 'How much can be shared', 'How big one thing may be, and how many.', [
+    table(['What', 'At most'],
+      ['What is shared, as `content`', '300 KB'],
+      ['What it is drawn from in a list, as `card`', '6 KB'],
+      ['A title', '80 letters'],
+      ['A description', '500 letters'],
+      ['Things from one `gallery.list()`', '60, and 24 when you don\'t say. Get more with `offset`.'],
+      ['Things that one person shares in your module', '50'],
+      ['How often one person can share', '20 times a day']),
+    'The window of the app tells the person when something is too much. Leave out what nobody else needs, such as what was ticked off or a history.',
+  ], { find: 'maximum size gallery', see: ['gallery.share', 'gallery.list'] }),
   topic('limits-package', 'How big a package can be', 'What the zip of a module may be. The maker looks after this, and says when something is too much.', [
     table(['What', 'At most'],
       ['The zip', '10 MB, and 25 MB unpacked'],

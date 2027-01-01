@@ -122,14 +122,14 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
           pointer.current = e.pointerType;
           if (!isKnown) return;
           planner.do.fetch(tile);
-          planner.drag.grab(e, { own: tile, label: name, icon });
+          planner.drag.grab(e, { own: tile, type: tile.type, label: name, icon });
         }}
         onClick={add}
         onContextMenu={(e) => {
           e.preventDefault();
           if (pointer.current !== 'touch') menu(box.current.querySelector('[data-more]')); // (a finger that rests there takes it along)
         }}
-        sx={{ ...(!isKnown && { opacity: 0.55 }), ...(tall ? {} : { pr: 3.25, '@media (pointer: coarse)': { pr: 5 } }) }}
+        sx={{ ...(!isKnown && { opacity: 0.55 }), ...(!tall && { '@media (pointer: coarse)': { pr: 5 } }) }}
       />
       {/* (Beside the button and not in it: some browsers lose a press on a button in a button.) */}
       <IconButton
@@ -140,7 +140,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
         onClick={menu}
         sx={{
           ...{ position: 'absolute', color: tall ? 'primaryContainer.contrastText' : 'text.secondary', p: 0, width: tall ? 28 : 24, height: 28, minWidth: 0, minHeight: 0, transition: 'opacity 150ms, background-color 150ms' },
-          ...(tall ? { top: 0, right: 0, '@media (pointer: coarse)': { top: -5, right: -7, width: 40, height: 40 } } : { top: 'calc(50% - 14px)', right: 2, '@media (pointer: coarse)': { top: 'calc(50% - 20px)', right: 0, width: 40, height: 40 } }),
+          ...(tall ? { top: 0, right: 0, '@media (pointer: coarse)': { top: -5, right: -7, width: 40, height: 40 } } : { top: 'calc(50% - 14px)', right: 2, borderRadius: '8px', bgcolor: 'background.paper', '&:hover, &:focus-visible': { bgcolor: 'background.paper', color: 'text.primary' }, '@media (pointer: coarse)': { top: 'calc(50% - 20px)', right: 0, width: 40, height: 40 } }),
         }}
       >
         <MoreVertRounded sx={{ fontSize: 18 }} />

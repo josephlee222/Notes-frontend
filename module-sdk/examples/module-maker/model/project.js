@@ -113,6 +113,9 @@ export function fitPlace(project, to, type, panes = {}) {
   const pane = kindOf(outer?.type)?.only && (outer.parts.find((p) => p.name === panes[outer.name]) || outer.parts[0]);
   return pane && canHold(pane.type, type) ? { screen: to.screen, inside: pane.name } : null;
 }
+/** Which one shows of those that show one at a time, { tabs: 'second' }. opened: the names of the tabs that were opened, the last one first; of the others the first shows. */
+export const panesOf = (parts, opened) =>
+  Object.fromEntries(allParts(parts).filter(({ type }) => kindOf(type)?.only).map(({ name, parts: own }) => [name, opened.find((one) => own.some((pane) => pane.name === one)) ?? own[0]?.name]));
 /**
  * Where something is put: { screen, inside?: a part that holds others, at?: the place in it (the end without one) }. It goes where it can be (fitPlace), and what can't be there as
  * what it is becomes a column with the same parts.

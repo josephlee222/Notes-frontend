@@ -20,12 +20,13 @@
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
 // picture for the person's files), uploads.again (one that was on its way when the page was left), packages.offer (show the
-// person a module package that the module made; a page only), and the server methods (notes.*, labels.*, storage.* and packages.asked, listed
-// below). Those, uploads.add and packages.offer need the permission the person agreed to and are checked again by the server.
+// person a module package that the module made; a page only), gallery.share and gallery.report (the same for something to share with others, or what
+// is wrong with what they shared), and the server methods (notes.*, labels.*, storage.*, packages.asked and the others of gallery.*, listed
+// below). Those, uploads.add, packages.offer and the two of the gallery need the permission the person agreed to and are checked again by the server.
 //
-// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, ui.saveFile puts something on their device, and
-// packages.offer and permissions.ask open a window over the app, so they work only after a click or key of theirs (see justActed),
-// and the address of a new note only with notes.write.
+// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, ui.saveFile puts something on their device, gallery.remove takes something
+// away from others, and packages.offer, gallery.share, gallery.report and permissions.ask open a window over the app, so they work only after a
+// click or key of theirs (see justActed), and the address of a new note only with notes.write.
 //
 // What module.json lists as "optionalPermissions" isn't asked for when the module is opened. The module asks for it when somebody
 // wants what needs it, and the app's own window (PermissionQuestion.jsx) says what that is, without a word of the module's.
@@ -33,6 +34,8 @@
 // A module can't save or install a package, or ask an admin for it: it only offers one. The app's own window (PackageOffer.jsx) says what the
 // server found in it, and the person decides there. Once that is closed the module hears { saved, installed, asked }: whether they saved the
 // zip, and the version that an admin installed or that somebody else asked an admin for, or null. packages.asked says what became of those.
+// It is the same with the gallery: what the person presses in the app's window (GalleryShare.jsx) is what the server hears, and no call of a module's
+// shares anything.
 //
 // When the person leaves a page, its frame is taken away at once. What the page still keeps then (storage.*, sent on pagehide)
 // is kept, though nobody hears the answer. Firefox and Safari no longer say who sent it, so such a call carries `bye`, a word
@@ -40,9 +43,11 @@
 //
 // The context depends on the slot: a code block gets { code, language, editable }, a side panel and a note menu action
 // get { note: { id, permission, updated_at } } (its text needs notes.read), a page gets {}.
+import { shorten } from '../../format';
 import { language } from '../../i18n';
 import { onSignOut } from '../../session';
 import { cleanBar } from './bar';
+import { itemToShare, TITLE_MAX } from './gallery';
 import { fileName, isPackage, packageName, pictureType } from './pictures';
 
 export const HOST_API = 2;
@@ -63,6 +68,10 @@ export const SERVER_METHODS = {
   'storage.set': 'storage',
   'storage.delete': 'storage',
   'packages.asked': 'packages',
+  'gallery.list': 'gallery',
+  'gallery.get': 'gallery',
+  'gallery.take': 'gallery',
+  'gallery.remove': 'gallery',
 };
 
 // JSON-RPC error codes. Application errors carry the server's own code (consent_needed, conflict...) in data.code.
@@ -126,9 +135,10 @@ onSignOut('moduleUploads', () => sent.clear());
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). upload(file): sends a picture there, for
- * { result }. optional: the permissions that the module may ask for. ui: { toast, openNote, navigate, saveFile(blob, name), ask?, offer?, resize?,
+ * { result }. optional: the permissions that the module may ask for. ui: { toast, openNote, navigate, saveFile(blob, name), ask?, offer?, share?, report?, resize?,
  * reveal?, close?, update?, draft?, bar?, barSearch? }; ask(names) asks the person for permissions, for true when they allow them; offer(zip, name)
- * shows what a package is, for { saved, installed } once that is closed; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
+ * shows what a package is, for { saved, installed } once that is closed; share(item) asks whether that goes into the gallery, for { id, revision } or null,
+ * and report({ id, title }) what is wrong with something there, for true when that was sent; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
  * barSearch() goes to its search: the module hears that it can use them. features: ids of the app's own features this person
@@ -216,6 +226,24 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       const answer = await inWindow(() => ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name)));
       return { saved: !!answer?.saved, installed: answer?.installed || null, asked: answer?.asked || null };
     },
+    'gallery.share': async (given) => {
+      need('gallery');
+      if (!ui.share) throw rpcError(APP_ERROR, 'Only a page can share something', { code: 'not_here' });
+      let item;
+      try {
+        item = itemToShare(given);
+      } catch (e) {
+        throw rpcError(INVALID, `gallery.share: ${e.message}`);
+      }
+      const shared = await inWindow(() => ui.share(item));
+      return shared ? { id: shared.id, revision: shared.revision } : null;
+    },
+    'gallery.report': async ({ id, title } = {}) => {
+      need('gallery');
+      if (!ui.report) throw rpcError(APP_ERROR, 'Only a page can report something', { code: 'not_here' });
+      if (typeof id !== 'string' || !id) throw rpcError(INVALID, 'gallery.report needs the id of something in the gallery');
+      return !!(await inWindow(() => ui.report({ id, title: typeof title === 'string' ? shorten(title.trim(), TITLE_MAX) : '' })));
+    },
     'permissions.ask': async ({ names } = {}) => {
       if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');
       const missing = [...new Set(names)].filter((name) => !state.granted.includes(name));
@@ -296,6 +324,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       if (handlers[method]) result = await handlers[method](params);
       else if (SERVER_METHODS[method]) {
         need(SERVER_METHODS[method]);
+        if (method === 'gallery.remove') afterAct();
         result = await fromServer(() => call(method, params || {}));
       } else throw rpcError(NOT_FOUND, `Unknown method ${String(method).slice(0, 40)}`);
       if (id !== undefined) post({ id, result: result ?? null });

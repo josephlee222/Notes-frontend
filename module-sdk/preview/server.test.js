@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
-let call, changeNote, keepFor, keptBy;
+let call, changeNote, fillGallery, keepFor, keptBy, server, startAfresh;
+const kept = {};
 beforeAll(async () => {
-  const kept = {};
   globalThis.localStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => (kept[key] = value) };
   globalThis.window = { preview: { slow: 0 } };
-  ({ call, changeNote, keepFor, keptBy } = await import('./server.js'));
+  ({ call, changeNote, fillGallery, keepFor, keptBy, server, startAfresh } = await import('./server.js'));
 });
 /** What a module gets: the answer, or the code it was refused with. */
 const ask = (method, params = {}, id = 'tee') => call(id, method, params).then(({ result }) => result, (e) => e.code);
@@ -40,6 +40,15 @@ describe('the made-up server', () => {
     const lent = notes.find((n) => n.permission === 'view');
     expect([await ask('notes.get', { id: locked.id }), await ask('notes.get', { id: 'none' }), await ask('notes.update', { id: lent.id, content: 'x' })]).toEqual(['locked', 'http_404', 'read_only']);
     expect((await ask('notes.list', { query: 'secret' })).total).toBe(0);
+  });
+
+  it('keeps what the person shares, and has what others share from its file each time', async () => {
+    fillGallery([{ kind: 'deck', title: 'Birds', content: {} }]);
+    server.share({ kind: 'deck', title: 'Trees', description: '', languages: [], card: {}, content: {} });
+    expect((await ask('gallery.list', { sort: 'new' })).items.map((item) => item.title)).toEqual(['Trees', 'Birds']);
+    expect(JSON.parse(Object.values(kept)[0]).gallery.map((item) => item.title)).toEqual(['Trees']);
+    startAfresh();
+    expect((await ask('gallery.list')).items.map((item) => item.title)).toEqual(['Birds']);
   });
 
   it('says so when a note was changed elsewhere', async () => {

@@ -107,6 +107,7 @@ export function partProblems(project, screen, facts) {
       if (part.type === 'board') board(part);
       if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Code can draw in this area. It is empty until then.'));
       if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
+      if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this tab'));
       if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
       if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t("Say what this button does, for people who can't see its icon"));
       if (['button', 'iconButton'].includes(part.type)) presses(part, props.opens);

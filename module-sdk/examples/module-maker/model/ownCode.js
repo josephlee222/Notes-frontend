@@ -111,6 +111,19 @@ export function codePieces(code) {
   };
 }
 
+/** Whether it does something with all data at once, so that one can't tell which: Object.assign(data, …) or data[name]. */
+export function takesAllData(code) {
+  const { tree } = parse(code);
+  if (!tree) return false;
+  const { all, imports, made } = scopeOf(tree);
+  return all.some(({ name, node, parents }) => {
+    if (imports.get(name)?.name !== 'data' || made.get(name).length > 1) return false;
+    const { type, object, computed, property, id } = parents.at(-1);
+    if (type === 'MemberExpression' && object === node) return computed && textOf(property) === undefined;
+    return !(type === 'VariableDeclarator' && id.type === 'ObjectPattern' && id.properties.every((one) => one.type === 'Property' && !one.computed));
+  });
+}
+
 const edited = (code, edits) => edits.sort((a, b) => b.from - a.from).reduce((text, { from, to, insert }) => text.slice(0, from) + insert + text.slice(to), code);
 
 /** A name of this file becomes another one, that isn't in it yet. To others it is known by the new name, too; what is imported is still called the same where it is from. */

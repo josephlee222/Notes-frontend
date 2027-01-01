@@ -17,8 +17,9 @@ export const NEEDS = [
   [/\bnotes\s*\.\s*onChange\b|\bwhen\s*\.\s*notesChange\b/, 'events'],
   [/\bwhen\s*\.\s*noteChange\b|\bnote\s*\(\s*\)/, 'notes.read'],
   [/\bpackages\s*\.\s*(?:offer|asked)\b/, 'packages'],
+  [/\bgallery\s*\.\s*(?:list|get|take|share|remove|report)\b/, 'gallery'],
 ];
-export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages'];
+export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages', 'gallery'];
 
 /** Code without its comments and the words in it, so that only what is done counts: notes?.list() too, and what is done inside `${…}`. */
 export const bareCode = (code) => String(code || '').replace(QUOTED, (all) => (all[0] === '/' ? ' ' : all[0] === '`' ? all : "''")).replace(/\?\.(?!\d)/g, '.');

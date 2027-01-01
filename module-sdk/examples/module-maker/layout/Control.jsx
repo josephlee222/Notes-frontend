@@ -114,8 +114,9 @@ export function Control({ prop, part }) {
     return (
       <OptionsInput
         {...{ label, help, value }}
+        add={prop.add && t(prop.add)}
         onFocus={typing.start}
-        onChange={(list, text, how) => change((p) => (text ? typing.keep(p, setProps(p, name, { [key]: list }), text.was, text.now) : setProps(p, name, { [key]: list })), { merge: `options ${how} ${key} ${name}` })}
+        onChange={(list, { was, now }, how) => change((p) => (now != null ? typing.keep(p, setProps(p, name, { [key]: list }), was, now) : setProps(p, name, { [key]: list })), { merge: `options ${how} ${key} ${name}` })}
       />
     );
   }

@@ -1,5 +1,5 @@
 // Dragging parts with a mouse, a finger or a pen: from the list of parts, on the canvas and in the outline. A mouse takes hold after a few px, a finger when it rests a moment, so that
-// the page still scrolls. What is dragged: { tile, label, icon } for a new part, { own: tile, label, icon } for one of one's own, { name, label, icon } for one that is there.
+// the page still scrolls. What is dragged: { type, label, icon }, and `tile` for a new part, `own` (its tile) for one of one's own, `name` for one that is there.
 const FAR = 4; // px before a mouse drags
 const HOLD = 250; // ms before a finger does
 const SHAKE = 9; // px that it may move meanwhile

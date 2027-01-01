@@ -1,4 +1,5 @@
 // The made-up server of the preview (made-up.js), kept in this browser's localStorage. It also stands in for the parts of the app that know its own notes (see preview.mjs).
+import { galleryItems } from './gallery.js';
 import { freshNotes, madeUpServer, RefusedError } from './made-up.js';
 
 const KEY = 'module-preview';
@@ -8,9 +9,20 @@ try {
 } catch {
   // (Nothing that could be read: it starts afresh.)
 }
-export const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, keep: (data) => localStorage.setItem(KEY, JSON.stringify(data)) });
+// (What is in the gallery from the start comes anew each time, as it is in its file by then.)
+const isNew = ({ id }) => id.startsWith('mine-');
+export const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, gallery: had?.gallery || [], keep: (data) => localStorage.setItem(KEY, JSON.stringify({ ...data, gallery: data.gallery.filter(isNew) })) });
+let samples = [];
+/** What is shared in the module from the start: gallery.samples.js in its folder. */
+export function fillGallery(all) {
+  samples = all;
+  server.data.gallery.push(...galleryItems(all));
+}
 /** Everything as it was at first. */
-export const startAfresh = () => server.startAfresh();
+export function startAfresh() {
+  server.startAfresh();
+  fillGallery(samples);
+}
 
 /** A moment passes, as on the way to a server. `preview.fail` in the console ('rate_limited', say) makes the next calls fail. */
 async function onTheWay() {
