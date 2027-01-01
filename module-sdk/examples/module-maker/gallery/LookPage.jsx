@@ -99,7 +99,7 @@ function Look({ item, project, isLess, runs: may, again }) {
     const timer = isUp && setTimeout(() => wentWell(item.id), WELL);
     return () => clearTimeout(timer);
   }, [item.id, isUp]);
-  useEffect(() => (runs ? () => void wentWell(item.id) : undefined), [item.id, runs]); // (they went on from here)
+  useEffect(() => (runs ? () => wentWell(item.id) : undefined), [item.id, runs]); // (they went on from here)
 
   const head = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

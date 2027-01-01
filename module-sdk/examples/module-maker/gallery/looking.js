@@ -13,4 +13,8 @@ export async function mayRun(id) {
   await looking.flush();
   return true;
 }
-export const wentWell = (id) => looking.value.includes(id) && looking.set((ids) => ids.filter((one) => one !== id));
+export function wentWell(id) {
+  if (!looking.value.includes(id)) return;
+  looking.set((ids) => ids.filter((one) => one !== id));
+  looking.flush(); // (they may close the tab now)
+}
