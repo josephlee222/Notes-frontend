@@ -10,8 +10,10 @@ export function retrying(job, { first = 3_000, most = 60_000, onChange } = {}) {
   let stale = false;
   let timer = 0;
   let tries = 0;
+  let over = false;
   const run = () => {
     clearTimeout(timer);
+    over = false;
     if (running) {
       stale = true;
       return running;
@@ -26,9 +28,10 @@ export function retrying(job, { first = 3_000, most = 60_000, onChange } = {}) {
         run.error = e;
       }
       running = null;
-      // (A locked note stays locked: whoever opens it asks again.)
-      const pause = !run.error ? 0 : run.error.code === 'locked' ? null : run.error.code === 'rate_limited' ? 60_000 : Math.min(first * 2 ** tries++, most);
-      if (run.error ? pause : stale) timer = setTimeout(run, pause);
+      // (A locked note stays locked: whoever opens it asks again, perhaps while it was being read.)
+      const final = !run.error || run.error.code === 'locked';
+      const pause = final ? 0 : run.error.code === 'rate_limited' ? 60_000 : Math.min(first * 2 ** tries++, most);
+      if (!over && (stale || !final)) timer = setTimeout(run, pause);
       onChange?.();
     })();
     return running;
@@ -37,6 +40,7 @@ export function retrying(job, { first = 3_000, most = 60_000, onChange } = {}) {
     error: null,
     stop() {
       clearTimeout(timer);
+      over = true; // (also for the one that runs now)
       stale = false;
     },
   });
@@ -55,7 +59,7 @@ export function atMost(fn, every = 3_000, { paused = () => false } = {}) {
       if (paused()) return;
       last = Date.now();
       fn();
-    }, Math.max(0, last + every - Date.now()));
+    }, Math.min(every, Math.max(0, last + every - Date.now()))); // (never longer, also when the clock was put back)
   };
 }
 

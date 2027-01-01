@@ -34,7 +34,7 @@ export async function speak(language, all = {}) {
   if (typeof given !== 'function') return take(given);
   // (What is drawn before its words are there has the language already: the letters of its font, its numbers and the order of its names.)
   take({});
-  return take(await given().catch(() => null));
+  return take(await (async () => given())().catch(() => null));
 }
 const made = new Map();
 /** One of Intl's for this language: intl('ListFormat', { type: 'unit' }). Making one takes long, so they are kept. */
@@ -50,7 +50,8 @@ export const language = () => id;
 export const locale = () => (tag ??= [...(globalThis.navigator?.languages || [])].find((l) => script(l) === script(id)) || id);
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => values?.[k] ?? all);
-const lookUp = (text) => texts?.[text] ?? OWN[id]?.[text] ?? text;
+const wordOf = (words, text) => (words && Object.hasOwn(words, text) ? words[text] : null);
+const lookUp = (text) => wordOf(texts, text) ?? wordOf(OWN[id], text) ?? text;
 
 /** t('{name} was added', { name }) */
 export const t = (text, values) => fill(lookUp(text), values);

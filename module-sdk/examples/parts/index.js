@@ -3,7 +3,7 @@ import ADD from 'notes-kit/icons/Add';
 import DELETE from 'notes-kit/icons/DeleteOutlined';
 import EDIT from 'notes-kit/icons/EditOutlined';
 import MORE from 'notes-kit/icons/MoreVert';
-import { ask, button, choices, confirm, copyText, dayText, dialog, el, enter, field, grow, icon, kept, makeNotice, num, oncePerFrame, openMenu, percent, place, popover, select, snack, start, t, today, trouble } from 'notes-kit';
+import { ask, button, choices, confirm, copyText, dayText, dialog, el, enter, field, grow, icon, keepFocus, kept, makeNotice, num, oncePerFrame, openMenu, percent, place, popover, retrying, select, snack, start, t, today, trouble } from 'notes-kit';
 import { bar } from 'notes-sdk';
 import './parts.css';
 
@@ -14,12 +14,14 @@ const SIZES = [
 ];
 
 const settings = kept('settings', { size: 2, names: ['First', 'Second'] });
+const load = retrying(settings.load);
 const notice = makeNotice();
 const list = el('ul', { class: 'names' });
 const rows = new Map(); // kept from one drawing to the next, so that nothing loses its focus
 
 const change = (fields) => settings.set((now) => ({ ...now, ...fields }));
 const names = () => settings.value.names;
+const sizes = select('Size', SIZES, settings.value.size, (size) => change({ size }));
 
 async function add() {
   const name = await ask({ title: 'New name', ok: t('Add'), taken: names(), maxLength: 30 });
@@ -32,10 +34,11 @@ async function rename(old) {
   if (name) change({ names: names().map((n) => (n === old ? name : n)) });
 }
 async function remove(name) {
-  const before = names();
   if (!(await confirm({ title: `Delete “${name}”?`, text: 'You can take it back for a moment.', ok: t('Delete'), danger: true }))) return;
-  change({ names: before.filter((n) => n !== name) });
-  snack(`“${name}” was deleted`, { undo: () => change({ names: before }) });
+  const at = names().indexOf(name);
+  change({ names: names().filter((n) => n !== name) });
+  // (Back into what there is by then: another one may have been added since.)
+  snack(`“${name}” was deleted`, { undo: () => !names().includes(name) && change({ names: names().toSpliced(at, 0, name) }) });
 }
 
 const menuOf = (name) => [
@@ -53,8 +56,11 @@ function rowOf(name) {
 }
 
 const draw = oncePerFrame(() => {
-  place(list, names().map(rowOf));
-  notice.show(settings.error ? trouble(settings.error, t("This isn't saved yet. It is tried again by itself.")) : '');
+  // (When the row with the focus is gone, or has another name, it goes to the one in its place.)
+  const at = [...list.children].findIndex((row) => row.contains(document.activeElement));
+  keepFocus(list, () => place(list, names().map(rowOf)), () => (list.children[at] || list.lastChild)?.querySelector('button'));
+  if (sizes.read() !== settings.value.size) sizes.set(settings.value.size);
+  notice.show(settings.error ? trouble(settings.error, settings.ready ? t("This isn't saved yet. It is tried again by itself.") : t("Couldn't load this. Try again.")) : '');
 });
 
 async function write() {
@@ -86,13 +92,13 @@ start({
         notice.el,
         list,
         el('p', { class: 'line' }, button(t('Add'), { icon: ADD, class: 'primary', onclick: add }), button('Something longer', { class: 'tonal', onclick: write }), card, button('Copy', { class: 'text', onclick: () => snack(copyText(names().join('\n')) ? 'Copied' : "That didn't work") })),
-        el('p', { class: 'line' }, select('Size', SIZES, settings.value.size, (size) => change({ size })).el, el('span', { class: 'chip' }, icon(EDIT), num(1234.5)), el('span', { class: 'chip' }, percent(0.93)), el('span', { class: 'chip' }, dayText(today()))),
+        el('p', { class: 'line' }, sizes.el, el('span', { class: 'chip' }, icon(EDIT), num(1234.5)), el('span', { class: 'chip' }, percent(0.93)), el('span', { class: 'chip' }, dayText(today()))),
         el('div', { class: 'skeleton', style: { height: '3rem' } }),
         el('div', { class: 'spinner', role: 'progressbar', 'aria-label': t('Loading') }),
       ),
     );
     settings.onChange(draw);
     draw();
-    return settings.load().catch(draw);
+    return load();
   },
 });

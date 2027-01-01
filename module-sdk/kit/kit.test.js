@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, atMost, backIn, changesTo, commas, compareText, copyText, dateOf, dayOf, dayText, daysBetween, dialog, eachAtOnce, keepFocus, kept, language, mergeFields, named, num, percent, relativeText, retrying, speak, t, tn, titleOf, today, trouble, undoKey } from 'notes-kit';
+import { addDays, atMost, backIn, changesTo, commas, compareText, copyText, dateOf, dayOf, dayText, daysBetween, dialog, eachAtOnce, historyOf, keepFocus, kept, language, mergeFields, named, num, percent, reduced, relativeText, retrying, speak, t, tn, titleOf, today, trouble, undoKey } from 'notes-kit';
 import { checkWords } from 'notes-kit/testing';
 import { LANGUAGES } from '../../src/i18n/languages.js';
 import { OWN } from './words.js';
@@ -38,6 +40,10 @@ describe('words', () => {
     await speak('ja', { ja: () => Promise.reject(new Error('offline')) });
     expect([t('Hello'), t('Cancel'), document.documentElement.lang]).toEqual(['Hello', 'Cancel', 'en']);
   });
+  it('can come from a function that has them at once, and be called anything', async () => {
+    await speak('ja', { ja: () => ({ Hello: 'こんにちは' }) });
+    expect([t('Hello'), t('constructor')]).toEqual(['こんにちは', 'constructor']);
+  });
   it('can be on their way while the page is drawn: it has the language already', async () => {
     await speak('en');
     const spoken = speak('ja', { ja: async () => ({ default: { Hello: 'こんにちは' } }) });
@@ -65,6 +71,21 @@ describe('words', () => {
     expect(trouble({ code: 'rate_limited' }, '', { rate_limited: 'mine' })).toBe('mine');
     expect([trouble(new Error('x'), 'not saved'), trouble(null, 'not saved'), trouble({ code: 'constructor' }, 'no')]).toEqual(['not saved', 'not saved', 'no']);
     expect([{ title: ' A ' }, { title: '  ' }, { title: null, locked: true }].map(titleOf)).toEqual(['A', 'Untitled', 'Locked note']);
+  });
+  it('are found in a module however they are written, and nothing else is', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'kit-'));
+    writeFileSync(
+      join(folder, 'page.js'),
+      `// t('not this')
+      start({ run() { return { a: 1 }; }, title: 'My page' });
+      t(done ? 'Not yet' : "It's done"); t(\`Plain\`); t(way === 'up' ? 'Higher' : WORDS['down']); t(nameOf('x')); t(\`\${n} of them\`);
+      tn(all('b, c').length, '{n} card', '{n} cards'); t('Don\\u2019t (yet)', { a: t('Inner') }); format('no'); t(title);`,
+    );
+    const used = ['My page', 'Not yet', "It's done", 'Plain', 'Higher', '{n} cards', 'Don’t (yet)', 'Inner'];
+    const has = (texts) => checkWords(folder, { ja: Object.fromEntries(texts.map((text) => [text, text])) });
+    expect([has(used), has([...used, 'Old'])]).toEqual([[], ['ja has "Old", which nothing uses']]);
+    expect(has([]).sort()).toEqual(used.map((text) => `ja has no "${text}"`).sort());
+    rmSync(folder, { recursive: true });
   });
 });
 
@@ -132,14 +153,19 @@ describe('the focus', () => {
     document.activeElement = body;
     keepFocus(root, () => {}, () => made.get('a'));
     expect(document.activeElement).toBe(body); // it was not in there
+    made.set('b', item('b'));
+    document.activeElement = made.get('b');
+    const beside = {};
+    keepFocus(root, () => (without('b')(), (document.activeElement = beside)), () => made.get('a'));
+    expect(document.activeElement).toBe(beside); // what had it is gone, and the drawing gave it to something outside
   });
 });
 
 describe('a dialog', () => {
   it('is sent with Ctrl+Enter, but not from its other buttons, nor while a word is being put together', async () => {
     const made = [];
-    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, addEventListener(name, fn) { this.on[name] = fn; } });
-    Object.assign(document, { body: node('body'), documentElement: { dataset: {} }, createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
+    const node = (tag) => ({ tag, on: {}, style: {}, setAttribute() {}, append() {}, focus() {}, remove() {}, showModal() {}, close() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
+    Object.assign(document, { body: node('body'), documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0ms' }));
     const end = vi.fn();
     const gone = dialog({ title: 'Delete it?', actions: [{ label: 'Cancel', value: null }, { label: 'Delete', value: true, primary: true, danger: true }] }).then(end);
@@ -155,6 +181,13 @@ describe('a dialog', () => {
     await press({});
     await gone;
     expect(end).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('less motion', () => {
+  it('is known by how long things take, however that is written', () => {
+    const at = (time) => (vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => time })), reduced());
+    expect(['0ms', ' 0ms', '0s', '300ms', '.3s', ''].map(at)).toEqual([true, true, true, false, false, false]);
   });
 });
 
@@ -290,11 +323,69 @@ describe('changes to a code block', () => {
     expect(a.write).toHaveBeenCalledTimes(1);
     expect(a.saved).toEqual([['To do\n- a', 'To do\n- a\n- b']]);
   });
+  it('goes on with the next one when the page can’t show that it was saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let code = 'a';
+    const block = changesTo({
+      read: () => code,
+      write: async (next) => (code = next),
+      saved() {
+        throw new Error('drawing');
+      },
+      lost() {},
+    });
+    for (const more of ['b', 'c']) {
+      block.make({ edit: (now) => now + more });
+      await settle();
+    }
+    expect(code).toBe('abc');
+    vi.restoreAllMocks();
+  });
+
+  describe('taken back', () => {
+    /** A block with a history, and a few words for it. */
+    function pair(code) {
+      const a = app(code);
+      const changes = changesTo({ read: () => a.told, write: a.write, saved: (...all) => history.saved(...all), lost: () => history.lost() });
+      const change = (edit, more) => changes.make({ edit, ...more });
+      const history = historyOf({ changes: () => changes, change });
+      return { a, change, history };
+    }
+    const through = async () => {
+      for (let i = 0; i < 9; i++) await settle();
+    };
+    it('several at once, each of them', async () => {
+      const { a, change, history } = pair('a');
+      for (const line of ['b', 'c', 'd']) change((code) => `${code}\n${line}`);
+      await through();
+      for (let i = 0; i < 3; i++) history.undo();
+      await through();
+      expect(a.real).toBe('a');
+    });
+    it('the one that was last then, not one that is made later', async () => {
+      const one = pair('a\nb\nc');
+      const without = (code) => code.replace('b\n', '');
+      one.change(without);
+      one.change(without); // (by then there is nothing to do)
+      one.history.undo();
+      await through();
+      expect(one.a.real).toBe('a\nb\nc');
+      one.change((code) => `${code}\nnew`);
+      await through();
+      expect(one.a.real).toBe('a\nb\nc\nnew');
+      const two = pair('a');
+      two.change((code) => `${code}\nb`);
+      two.history.undo();
+      two.change((code) => `x\n${code}`);
+      await through();
+      expect(two.a.real).toBe('x\na');
+    });
+  });
 });
 
-/** A server's storage for one key, that several devices use, and that can be slow and fail. */
+/** A server's storage for one key, that several devices use, and that can be slow and fail. lost: its next answer doesn't arrive. */
 function serverOf(value = null) {
-  const s = { value, at: value == null ? null : 'T0', n: 0, fail: null, slow: () => Promise.resolve(), sets: 0 };
+  const s = { value, at: value == null ? null : 'T0', n: 0, fail: null, lost: false, slow: () => Promise.resolve(), sets: 0 };
   const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict', data: { value: clone(s.value), updated_at: s.at } });
   s.device = () => ({
@@ -315,12 +406,25 @@ function serverOf(value = null) {
       s.at = `T${++s.n}`;
       const at = s.at;
       await s.slow();
+      if (s.lost) {
+        s.lost = false;
+        throw Object.assign(new Error('network'), { code: 'network' });
+      }
       return { updated_at: at };
     },
   });
   return s;
 }
 const keep = (s, fallback = {}, options) => kept('k', fallback, { store: s.device(), page: null, delay: 20, ...options });
+/** A page that goes and comes back. */
+function pageOf() {
+  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) });
+  const show = (state) => {
+    page.document.visibilityState = state;
+    page.document.dispatchEvent(new Event('visibilitychange'));
+  };
+  return Object.assign(page, { show, leave: () => page.dispatchEvent(new Event('pagehide')) });
+}
 
 describe('what is kept', () => {
   it('shows at once, and is saved a moment after the last change', async () => {
@@ -406,6 +510,89 @@ describe('what is kept', () => {
     await reading;
     expect([it.value, s.value]).toEqual([{ a: 2 }, { a: 2 }]);
   });
+  it('may be changed in place', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const fallback = { list: [] };
+    const it = keep(s, fallback);
+    const push = (x) => it.set((v) => (v.list.push(x), v));
+    push('before it was read');
+    await it.load();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.value).toEqual({ list: ['before it was read'] });
+    s.value = { ...s.value, theirs: 1 };
+    s.at = 'T9';
+    push('b');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.value).toEqual({ list: ['before it was read', 'b'], theirs: 1 });
+    [s.value, s.at] = [null, null]; // (all of it was deleted in the settings)
+    await it.load();
+    expect(it.value).toEqual({ list: [] });
+  });
+  it('is what was said last, also when the answer to what was sent before got lost', async () => {
+    vi.useFakeTimers();
+    const s = serverOf({ on: false });
+    const it = keep(s);
+    await it.load();
+    s.lost = true;
+    it.set({ on: true });
+    await vi.advanceTimersByTimeAsync(100);
+    expect([s.value, it.error.code]).toEqual([{ on: true }, 'network']);
+    it.set({ on: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([it.value, s.value, it.error]).toEqual([{ on: false }, { on: false }, null]);
+  });
+  it('is saved also when the page can’t draw it', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const s = serverOf();
+    const it = keep(s);
+    await it.load();
+    it.onChange(() => {
+      throw new Error('drawing');
+    });
+    it.set({ a: 1 });
+    await vi.advanceTimersByTimeAsync(100);
+    expect([s.value, it.saving]).toEqual([{ a: 1 }, false]);
+    vi.restoreAllMocks();
+  });
+  it('is sent when the page is hidden or goes, and again when that failed and the page is back', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const page = pageOf();
+    const it = keep(s, {}, { page, delay: 600 });
+    await it.load();
+    it.set({ a: 1 });
+    page.show('hidden');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.value).toEqual({ a: 1 });
+    page.show('visible');
+    it.set({ a: 2 });
+    s.fail = 'network';
+    page.leave();
+    await vi.advanceTimersByTimeAsync(0);
+    s.fail = null;
+    page.show('visible');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([s.value, it.saving]).toEqual([{ a: 2 }, false]);
+  });
+  it('says nothing when it can’t be read again on coming back', async () => {
+    vi.useFakeTimers();
+    const s = serverOf({ a: 1 });
+    const page = pageOf();
+    const it = keep(s, {}, { page });
+    await it.load();
+    await vi.advanceTimersByTimeAsync(20_000);
+    s.fail = 'network';
+    page.show('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect([it.error, it.value]).toEqual([null, { a: 1 }]);
+    s.fail = null;
+    [s.value, s.at] = [{ a: 2 }, 'T9'];
+    page.show('visible');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(it.value).toEqual({ a: 2 });
+  });
   it('comes to the same on every device, whatever happens in between', async () => {
     vi.useFakeTimers();
     const RUNS = Number(process.env.RUNS) || 60;
@@ -481,6 +668,26 @@ describe('keeping up', () => {
     await vi.advanceTimersByTimeAsync(600_000);
     expect(at.length).toBe(10);
   });
+  it('stops, also while it runs; and reads again what was opened while it was read as locked', async () => {
+    vi.useFakeTimers();
+    let code = 'timeout';
+    const job = vi.fn(async () => {
+      const now = code;
+      await new Promise((r) => setTimeout(r, 100));
+      if (now) throw Object.assign(new Error(now), { code: now });
+    });
+    const load = retrying(job);
+    load();
+    load.stop();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(job).toHaveBeenCalledTimes(1);
+    code = 'locked';
+    load();
+    code = null;
+    load();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([job.mock.calls.length, load.error]).toEqual([3, null]);
+  });
   it('asks at most so often, and doesn’t forget the last', async () => {
     vi.useFakeTimers();
     const fn = vi.fn();
@@ -497,6 +704,11 @@ describe('keeping up', () => {
     ask();
     await vi.advanceTimersByTimeAsync(9000);
     expect(fn).toHaveBeenCalledTimes(3);
+    paused = false;
+    vi.setSystemTime(Date.now() - 3600_000); // (somebody put the clock back)
+    ask();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fn).toHaveBeenCalledTimes(4);
   });
   it('does many things a few at a time, and all of them when one fails', async () => {
     let now = 0;

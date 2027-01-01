@@ -24,33 +24,59 @@ const useLatest = (value) => {
   return ref;
 };
 
+/** In how many ms to try again after this error, for the so-manyth time; null when that wouldn't help. */
+const retryIn = ({ code } = {}, tries) => (code === 'rate_limited' ? 60_000 : /^(network|timeout|http_5\d\d)$/.test(code) ? Math.min(3_000 * 2 ** tries, 60_000) : null);
 /**
  * Anything that is fetched: const list = useLoad(() => notes.list({ query }), [query]); list.data. It is fetched again when something in `deps` changes, and
- * an answer that comes too late for that is left out. What is there stays until the new one comes.
+ * an answer that comes too late for that is left out. What is there stays until the new one comes. Without a connection it is tried again and again.
+ * (also: what it is fetched again for, too, when it stays about the same.)
  */
-export function useLoad(load, deps = []) {
+export function useLoad(load, deps = [], also = []) {
   const [state, setState] = useState({ data: undefined, loading: true, error: null });
   const latest = useLatest(load);
   const [it] = useState(() => {
     let turn = 0;
+    let about = null; // the deps now
+    let had = null; // those of what is there
+    let timer = 0;
+    let tries = 0;
     return {
       async reload() {
         const mine = ++turn;
+        clearTimeout(timer);
         try {
           const data = await latest.current();
-          if (mine === turn) setState({ data, loading: false, error: null });
+          if (mine !== turn) return;
+          had = about;
+          tries = 0;
+          setState({ data, loading: false, error: null });
         } catch (error) {
-          if (mine === turn) setState((s) => ({ ...s, error, loading: s.data === undefined }));
+          if (mine !== turn) return;
+          // (What is there stays then, too, but not for something else: those are the notes of another label, say.)
+          const stays = had === about;
+          const wait = retryIn(error, tries++);
+          if (wait) timer = setTimeout(it.reload, wait);
+          setState(({ data }) => ({ data: stays ? data : undefined, error, loading: !stays || data === undefined }));
         }
       },
-      stop: () => void turn++,
+      start(next) {
+        if (!about || next.some((d, i) => !Object.is(d, about[i]))) {
+          about = next;
+          setState((s) => (s.error ? { ...s, error: null } : s)); // (that was about the one before)
+        }
+        it.reload();
+      },
+      stop() {
+        turn++;
+        clearTimeout(timer);
+      },
     };
   });
   useEffect(() => {
-    it.reload();
+    it.start(deps);
     return it.stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- (the caller says what it depends on)
-  }, [it, ...deps]);
+  }, [it, ...deps, ...also]);
   return { ...state, reload: it.reload };
 }
 
@@ -81,12 +107,13 @@ function useNoteChanges(fn) {
   }, [latest]);
 }
 
+const NONE = []; // (always the same one: an effect that depends on the list would run without an end)
 /** The notes that a query finds (notes.list in the SDK), kept up to date: const { notes, total } = useNotes({ label: 'Recipes' }). Needs notes.read, and "events" to
  *  follow changes at once. */
 export function useNotes(query = {}) {
   const { data, ...rest } = useLoad(() => notes.list(query), [JSON.stringify(query)]);
   useNoteChanges(rest.reload);
-  return { notes: data?.notes ?? [], total: data?.total ?? 0, ...rest };
+  return { notes: data?.notes ?? NONE, total: data?.total ?? 0, ...rest };
 }
 
 /**
@@ -96,28 +123,31 @@ export function useNotes(query = {}) {
 export function useNote(id) {
   const here = useContextNow().note;
   const which = id ?? here?.id;
-  const { data, ...rest } = useLoad(async () => (which ? notes.get(which) : null), [which, id ? null : here?.updated_at]);
-  const [mine, setMine] = useState(null); // as it was saved from here
+  const { data, ...rest } = useLoad(async () => (which ? notes.get(which) : null), [which], [id ? null : here?.updated_at]);
+  const latest = useLatest(data);
+  const [mine, setMine] = useState(null); // { note, over }: as it was saved from here, and what was there then
   useNoteChanges((changes) => (!changes.length || changes.some((c) => c.id === which)) && rest.reload());
-  const note = mine?.id === which && mine.updated_at > (data?.updated_at ?? '') ? mine : data?.id === which ? data : null;
+  const read = data?.id === which ? data : null;
+  // (Someone else's note keeps its time when its labels or its colour change.)
+  const note = mine && mine.note.id === which && (mine.note.updated_at > (read?.updated_at ?? '') || mine.over === read) ? mine.note : read;
   const change = async (edit) => {
     try {
       const now = await notes.change(note, edit);
-      setMine(now);
+      setMine({ note: now, over: latest.current });
       return now;
     } catch (e) {
       snack(trouble(e, t("Couldn't save that. Try again.")));
       return null;
     }
   };
-  return { note, change, ...rest, loading: rest.loading || (!!which && !note && !rest.error) };
+  return { note, change, ...rest, loading: !!which && !note };
 }
 
 /** The person's labels, [{ name, count }]. Needs labels.read. */
 export function useLabels() {
   const { data, ...rest } = useLoad(() => labels.list());
   useNoteChanges(rest.reload);
-  return { labels: data ?? [], ...rest };
+  return { labels: data ?? NONE, ...rest };
 }
 
 const values = new Map();
@@ -125,11 +155,12 @@ function valueOf(key, fallback, options) {
   if (!values.has(key)) {
     const it = kept(key, fallback, { store: storage, ...options });
     values.set(key, it);
-    // (Once, as it is tried again and again.)
+    // (Once, as it is tried again and again. Not when it only couldn't be read anew: then nothing is missing.)
     let told = false;
     it.onChange(() => {
-      if (it.error && it.ready && !told) snack(trouble(it.error, t("This isn't saved yet. It is tried again by itself.")));
-      told = !!it.error;
+      const unsaved = !!it.error && it.ready && it.saving;
+      if (unsaved && !told) snack(trouble(it.error, t("This isn't saved yet. It is tried again by itself.")));
+      told = unsaved;
     });
   }
   return values.get(key);
@@ -166,15 +197,18 @@ const blockChanges = () =>
  * when someone else changed that at the same moment (give null when it can't be made any more).
  */
 export function useBlock() {
-  const { code = '', language: of, editable = false } = useContextNow();
+  const { language: of, editable = false } = useContextNow();
   const [all] = useState(blockChanges);
   const [, draw] = useState(0);
   useEffect(() => {
     const again = () => draw((n) => n + 1);
     drawn.add(again);
-    return () => drawn.delete(again);
-  }, []);
-  useEffect(() => all.heard(), [all, code]);
+    const stop = onContext(() => all.heard()); // (also a text that is drawn already: someone else may have made the same change)
+    return () => {
+      drawn.delete(again);
+      stop();
+    };
+  }, [all]);
   const change = (edit) => {
     all.make({ edit });
     redraw();

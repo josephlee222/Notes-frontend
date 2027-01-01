@@ -315,7 +315,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 0 28px 6px 0;
+  margin: 0 calc(1.875rem - 2px) 6px 0;
 }
 .card .labels span {
   max-width: 100%;
@@ -334,8 +334,8 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  /* (Room for the ⋯, unless that is beside the labels.) */
-  --more: 24px;
+  /* (Room for the ⋯, which grows with the text, unless that is beside the labels.) */
+  --more: calc(1.875rem - 6px);
   padding-right: var(--more);
   font-weight: 600;
 }
@@ -810,6 +810,33 @@ button.chip::before {
   display: block;
   color: var(--notes-text-muted);
   font-size: 0.75rem;
+}
+
+/* Contrast themes take shadows and grounds away: draw the same edges as outlines, which take no room. */
+@media (forced-colors: active) {
+  .search,
+  .card,
+  .column.ghost,
+  .found {
+    outline: 1px solid;
+  }
+  .search:focus-within,
+  .column.drop,
+  .card:focus-visible,
+  .card .title textarea,
+  .add-item:focus,
+  .new textarea,
+  .found button:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .swatch {
+    forced-color-adjust: none;
+    outline-color: Highlight;
+  }
+  .swatch[data-color='none'] {
+    box-shadow: inset 0 0 0 2px CanvasText;
+    color: CanvasText;
+  }
 }
 
 /* ---- Phones: one column at a time, with a look at the next ---- */

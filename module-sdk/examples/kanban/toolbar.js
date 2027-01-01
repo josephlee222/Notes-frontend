@@ -130,6 +130,7 @@ function filterItems() {
     labels.length > 0 && { heading: t('Labels') },
     ...labels.map((l) => ({ label: l.name, checked: state.filter.labels.has(l.key), hint: String(l.count), stay: true, onPick: () => toggleLabel(l.key) })),
     isFiltering() && { divider: true },
-    isFiltering() && { label: t('Clear all'), icon: CLOSE, onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
+    // (No icon in a menu of our own: once it shows, all the words would move aside for it.)
+    isFiltering() && { label: t('Clear all'), icon: bar.here && CLOSE, onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
   ];
 }

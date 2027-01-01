@@ -1,6 +1,6 @@
 // Dialogs, drawn like the app's own.
 import { bar } from '../notes-sdk.js';
-import { el, giveBack } from './elements.js';
+import { el, giveBack, topmost } from './elements.js';
 import { field } from './fields.js';
 import { isEnter } from './keys.js';
 import { animate } from './motion.js';
@@ -30,30 +30,36 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
       animate(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).then(() => {
         root.close();
         root.remove();
+        topmost().append(...root.querySelectorAll(':scope > :not(form)')); // (a message that came in it stays for as long as it would)
         if (!before?.isConnected) giveBack(before); // (else the browser did)
         resolve(value);
       });
     };
-    const take = (a) => finish(typeof a.value === 'function' ? a.value() : a.value);
+    const take = (a) => over || finish(typeof a.value === 'function' ? a.value() : a.value);
     const primary = actions.find((a) => a.primary);
     const buttons = actions.map((a) =>
       el('button', { type: a.primary ? 'submit' : 'button', class: ['button', a.primary ? 'tonal' : 'text', a.danger && 'danger', a.start && 'start'].filter(Boolean).join(' '), onclick: a.primary ? null : () => take(a) }, a.label),
     );
+    const foot = el('div', { class: 'dialog-actions' }, buttons);
     const root = el(
       'dialog',
       { class: `dialog ${name}`.trim(), 'aria-labelledby': id },
-      el('form', { novalidate: true, onsubmit: (e) => (e.preventDefault(), primary && take(primary)) }, el('h2', { id }, title), el('div', { class: 'dialog-body' }, body), el('div', { class: 'dialog-actions' }, buttons)),
+      el('form', { novalidate: true, onsubmit: (e) => (e.preventDefault(), primary && take(primary)) }, el('h2', { id }, title), el('div', { class: 'dialog-body' }, body), foot),
     );
+    const text = root.querySelector('.dialog-body > p');
+    if (text) root.setAttribute('aria-describedby', (text.id ||= `${id}-text`)); // (or it isn't read out: the focus is on a button)
     root.addEventListener('cancel', (e) => (e.preventDefault(), finish(null)));
     // What is typed or pasted in it is not for the page under it.
     for (const type of ['copy', 'cut', 'paste', 'keyup']) root.addEventListener(type, (e) => e.stopPropagation());
     root.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      // (Whoever still holds down the key that brought it up hasn't answered it.)
+      if (e.repeat && isEnter(e) && !e.target.matches('textarea')) return e.preventDefault();
       const main = buttons[actions.indexOf(primary)];
       // (On another button it is for that one, as Enter is: whoever is on Cancel doesn't mean Delete.)
-      if (!isEnter(e) || !(e.ctrlKey || e.metaKey) || !main || main.disabled || (e.target !== main && buttons.includes(e.target))) return;
+      if (!isEnter(e) || !(e.ctrlKey || e.metaKey) || !main || main.disabled || (e.target !== main && buttons.includes(e.target))) return undefined;
       e.preventDefault();
-      take(primary);
+      return take(primary);
     });
     // A click beside it closes it: not a press on its scrollbar, nor one that began inside, selecting text say. (And not the press
     // itself, or what is under the dialog would get the click.)
@@ -66,12 +72,13 @@ export function dialog({ title, body = [], actions, onOpen, name = '' }) {
     root.addEventListener('click', (e) => down && beside(e) && finish(null));
     document.body.append(root);
     root.showModal();
+    root.style.scrollPaddingBottom = `${foot.offsetHeight}px`; // (a field that gets the focus isn't under the buttons)
     const uncover = bar.cover('dim', () => finish(null));
     onOpen?.({ enable: (on) => primary && (buttons[actions.indexOf(primary)].disabled = !on), finish });
     // (Not on what can't be taken back: Enter would be too quick.)
     const first = root.querySelector('[data-focus]') || root.querySelector('input:checked, select') || buttons.findLast((b) => !b.matches('.danger')) || buttons[0];
     first?.focus({ preventScroll: true });
-    if (first?.matches('input[type=text]')) first.select();
+    if (first?.matches('input')) first.select(); // (a number as well; where there is nothing to select it does nothing)
     animate(root, [{ opacity: 0, transform: 'scale(0.95)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
   });
 }
@@ -96,7 +103,7 @@ export function ask({ title, ok, value = '', taken = [], clean = (text) => text.
     enterkeyhint: 'done',
     'data-focus': true,
     ...rest,
-    check: (text) => (!clean(text) ? ' ' : clean(text) !== value && taken.some((name) => same(name, clean(text))) ? t('There is one with this name already') : check(clean(text))),
+    check: (text) => (!clean(text) ? ' ' : clean(text) !== value && taken.some((name) => name !== value && same(name, clean(text))) ? t('There is one with this name already') : check(clean(text))),
     onInput: (fine) => enable(fine),
   });
   return dialog({

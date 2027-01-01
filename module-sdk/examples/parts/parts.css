@@ -1,6 +1,7 @@
 /* (Styles of your own win over those of the kit, whatever their order.) */
 main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-width: 560px;
   margin: 0 auto;
@@ -19,6 +20,11 @@ main {
   border-radius: var(--notes-radius);
   background: var(--notes-paper);
   margin-bottom: 8px;
+}
+.names span {
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
 }
 .line {
   display: flex;

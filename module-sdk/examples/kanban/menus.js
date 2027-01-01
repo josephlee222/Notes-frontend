@@ -179,7 +179,8 @@ async function limitDialog(column) {
 }
 
 async function deleteColumn(column) {
-  const others = state.board.columns.filter((c) => c !== column);
+  const i = state.board.columns.indexOf(columnNow(column)); // (by now it may be another object, and it would be offered for its own cards)
+  const others = state.board.columns.filter((_, k) => k !== i);
   const ids = state.lists[column.id];
   const locked = ids.filter((id) => state.cards.get(id).locked).length;
   const title = t('Delete “{name}”?', { name: column.name });
@@ -188,7 +189,7 @@ async function deleteColumn(column) {
     return;
   }
   const off = { value: 'off', label: t('Take them off the board'), hint: t('The notes stay in Notes') };
-  const near = others[state.board.columns.indexOf(column) - 1] || others[0];
+  const near = others[i - 1] || others[0];
   const pick = choices(t('What happens to its cards'), [...others.map((c) => ({ value: c, label: t('Move them to {column}', { column: c.name }) })), off], near || 'off');
   const to = await dialog({
     title,

@@ -1,10 +1,11 @@
 // The message at the bottom of the page, with a way to undo what it tells of. (For one without a button there is also ui.toast() in the SDK: the
 // app's own, which stays when the page goes.)
-import { el, say } from './elements.js';
+import { el, giveBack, say, topmost } from './elements.js';
 import { animate, leave } from './motion.js';
 import { t } from './texts.js';
 
 let shown = null;
+let before = null; // what had the focus before the button in it got it
 
 /**
  * Say something for a moment: snack(t('Card deleted'), { undo: () => put(card) }).
@@ -19,7 +20,8 @@ export function snack(text, { undo, action = undo && { label: t('Undo'), run: un
   button?.addEventListener('keydown', (e) => e.repeat && e.preventDefault());
   const mine = el('div', { class: 'snack', 'data-keep': keep }, el('span', null, text), button);
   shown = mine;
-  document.body.append(mine);
+  before = null;
+  topmost().append(mine);
   say(text);
   const from = mine.offsetTop < innerHeight / 2 ? -16 : 16; // (from the edge that it is at)
   animate(mine, [{ opacity: 0, transform: `translate(-50%, ${from}px)` }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 200 });
@@ -31,7 +33,7 @@ export function snack(text, { undo, action = undo && { label: t('Undo'), run: un
   };
   // It stays while it is pointed at or has the focus.
   mine.addEventListener('pointerenter', stay);
-  mine.addEventListener('focusin', stay);
+  mine.addEventListener('focusin', (e) => (stay(), (before ||= e.relatedTarget)));
   mine.addEventListener('pointerleave', () => mine.contains(document.activeElement) || wait());
   mine.addEventListener('focusout', () => mine.matches(':hover') || wait());
   wait();
@@ -43,5 +45,7 @@ export function hideSnack({ kept = false } = {}) {
   if (!shown || (kept && !('keep' in shown.dataset))) return;
   const old = shown;
   shown = null;
+  const byKey = old.querySelector(':focus-visible');
   leave(old);
+  if (byKey) giveBack(before);
 }

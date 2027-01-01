@@ -14,8 +14,8 @@ the app itself is made of. You need this repository and Node 22.2 or newer. Inst
 npm ci
 ```
 
-Make a folder `hello` with two files; the finished one is `examples/hello`. `module.json` says what the module is, what it asks
-for and where it shows:
+Make a folder `hello` with two files; the finished one is `examples/hello`. It may be anywhere: here it is in the folder of this
+repository, where the commands below are run. `module.json` says what the module is, what it asks for and where it shows:
 
 ```json
 {
@@ -83,7 +83,7 @@ in your script before that.
 From here:
 
 - [The kit](#the-kit) has what modules need again and again: lists that load, the app bar, pages, menus, questions, Undo, things
-  that are kept, dates and translations. `examples/reading-list` uses most of it in 250 lines.
+  that are kept, dates and translations. `examples/reading-list` uses most of it in under 300 lines.
 - [Without React](#without-react) for a page that should be as light as can be, a code block above all; and
   [without anything to install](#without-anything-to-install).
 - [notes-sdk.js](#notes-sdkjs) is how a module reads and changes notes.
@@ -343,7 +343,7 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | `useLabels()` | `{ labels }` |
 | `useStored(key, fallback)` | `{ value, set }`: a value that is kept for the person. Shows at once, is saved a moment later, tried again when that fails, and put together when two devices changed it: an object field by field. So keep many things as `{ [id]: thing }`, not as a list |
 | `useBlock()` | `{ code, language, editable, change }` of a code block |
-| `useLoad(fetch, deps)` | `{ data }` of anything else. All of these also give `loading`, `error` and `reload()` |
+| `useLoad(fetch, deps)` | `{ data }` of anything else. All of these also give `loading`, `error` and `reload()`, and try again by themselves while there is no connection |
 | `useModule()` | What `connect()` gave, with `context` as it is now |
 | `openMenu(event, items)` | A menu under what was pressed. The items are those of the app bar's menus, and `{ label, menu: items }` for one inside it |
 | `await confirm({ title, text, ok, danger })` | True or false |
@@ -351,7 +351,9 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | `await show(MyDialog, props)` | A `<Dialog>` of your own: your component gets `open` and `close(value)` with the props, and the value is what you get |
 | `snack(text, { undo })` | A message for a moment, with Undo or another `action: { label, run }` |
 
-Menus, dialogs and drawers of MUI cover the app bar by themselves, and the back button and Escape close the one on top.
+Menus, dialogs and drawers of MUI cover the app bar by themselves, and the back button and Escape close the one on top. In a code
+block there is no room for them: its frame is only as tall as its page. Some of MUI's components say a few words of their own to
+screen readers, in English unless you give them others (`getLabelText` of `Rating`, `closeText` of `Alert`).
 
 The frame has no fonts from the web: it uses the app's font where the device has it, and else the device's own. To bring Roboto
 along (22 KB for each weight), `import '@fontsource/roboto/latin-400.css'`, and 500 and 700 as you need them.
@@ -432,10 +434,14 @@ export const texts = {
 
 A language may also be a function that fetches its words (`ja: () => import('./texts-ja.js')`). Without words of yours for a
 language, all of the module is in English. What the kit says itself (Cancel, Undo, Delete, Save, Today…, all in `kit/words.js`)
-needs no translation. A test finds what is missing or left over:
+needs no translation. A test, `texts.test.js` in the module's folder, finds what is missing or left over. Run it with
+`npx vitest run --dir hello`:
 
 ```js
+import { expect, it } from 'vitest';
 import { checkWords } from 'notes-kit/testing';
+import { texts } from './texts.js';
+
 it('has every word in every language', () => expect(checkWords(import.meta.dirname, texts)).toEqual([]));
 ```
 
@@ -744,13 +750,15 @@ remember each `webhook-id` for a day.
 node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-<version>.zip
 ```
 
-A module that uses JSX, MUI, the kit or another library is joined first: each page gets one small script, what several pages use is
-in one file for all of them, and nothing that isn't used goes along. A page needs no .html of its own: `panel.html` in
-`module.json` stands for `panel.jsx` (or `.js`) in an empty page with `<div id="root">`. Make the .html file when you want
-something else in it. Files that your scripts only name while they run (`fetch('words/en.txt')`) go in a folder `public`, and are
-in the in the package without that part of their name. Libraries of your own are installed with npm in the folder of the module. The
-licences of what went in come along in `licenses.txt`, those of fonts too when they lie beside them (`OFL.txt`, `LICENSE`).
-Packing ends with how much each page fetches to open: a code block should stay small, because a note can have ten.
+A module that uses JSX, MUI, the kit or another library is joined first: each page gets one small script, what several pages use
+is in one file for all of them, and nothing that isn't used goes along. Files with JSX in them end in .jsx. A page needs no
+.html of its own: `panel.html` in `module.json` stands for `panel.jsx` (or `.js`) in an empty page with `<div id="root">`. Make
+the .html file when you want something else in it. Files that your scripts only name while they run (`fetch('words/en.txt')`) go
+in a folder `public`, and are in the package without that part of their name, so none may be called like a page or like
+`js/index.js`. Libraries of your own are installed with npm in the folder of the module; React and MUI are always those of this
+repository, as there can be only one of each. The licences of what went in come along in `licenses.txt`, those of fonts too when
+they lie beside them (`OFL.txt`, `LICENSE`). Packing ends with how much each page fetches to open: a code block should stay
+small, because a note can have ten.
 
 Any other module goes in as it is, with the current `notes-sdk.js` added.
 
@@ -760,8 +768,8 @@ language which others there have. Hidden files and .md files are left out, and s
 earlier zips.
 
 Packages may hold .html, .js, .mjs, .css, .json, .svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to
-10 MB zipped, 25 MB unpacked and 500 files. `module.json` may be up to 100 KB with all its translations: it goes to the app of
-everyone, each time it starts.
+10 MB zipped, 25 MB unpacked and 500 files. Name them with the letters a to z: the server doesn't find `größe.png`.
+`module.json` may be up to 100 KB with all its translations: it goes to the app of everyone, each time it starts.
 
 ## Small examples
 
@@ -970,7 +978,7 @@ the number of days.
 | `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
 
 What isn't the garden's own comes from [the kit](#the-kit), without React: elements, buttons, messages with Undo, the line that
-says what is wrong, trying again, and noticing a new day.
+says what is wrong, and noticing a new day.
 
 A new animal is one more entry in `VISITORS`, a new language one more list in `texts.js`.
 

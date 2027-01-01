@@ -24,13 +24,13 @@ const manifest = (more) => JSON.stringify({ id: 'tee', name: 'Tee & co', version
 
 describe('what has to be built', () => {
   it('is what has JSX, or imports by name', () => {
-    for (const code of ["import { el } from 'notes-kit';", 'import React, { useState } from "react"', "import 'notes-kit/kit.css'", "export * from '@mui/material'", "const x = await import('react')", "import {\n  a,\n  b,\n} from 'notes-kit';"])
+    for (const code of ["import { el } from 'notes-kit';", 'import React, { useState } from "react"', "import 'notes-kit/kit.css'", "export * from '@mui/material'", "const x = await import('react')", "import {\n  a,\n  b,\n} from 'notes-kit';", 'import{a as b}from"react";', "import { a /* the first */ } from 'react'", "import a, * as b from 'react'"])
       expect(needsBuild(asFiles({ 'a.js': code })), code).toBe(true);
     expect(needsBuild(asFiles({ 'a.jsx': '' }))).toBe(true);
   });
   it('is nothing else', () => {
-    const plain = "// import x from 'react'\nimport { connect } from './notes-sdk.js';\nimport x from '../b.js'; import('./c.js'); t('import it from'); import y from 'https://x.y/z.js'";
-    expect(needsBuild(asFiles({ 'a.js': plain.slice(plain.indexOf('\n')), 'index.html': '<script type="module" src="./a.js">', 'x.css': "@import 'y.css'" }))).toBe(false);
+    const plain = "// import x from 'react'\n/** @type {import('react').Ref} */ import { connect } from './notes-sdk.js';\nimport x from '../b.js'; import('./c.js'); t('import it from'); import y from 'https://x.y/z.js'; t(`import 'react'`); t.import('react'); /[/`]/.test('`');";
+    expect(needsBuild(asFiles({ 'a.js': plain, 'index.html': '<script type="module" src="./a.js">', 'x.css': "@import 'y.css'" }))).toBe(false);
   });
 });
 
@@ -89,7 +89,56 @@ describe('packing', () => {
     const styles = names.filter((n) => n.endsWith('.css')).map((n) => text(files.get(n))).join('\n');
     expect(styles).toMatch(/\.mine/);
     expect(styles).toMatch(/@layer notes-kit/);
-    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([expect.arrayContaining(['assets/roboto-latin-400-normal.woff2', 'assets/own.woff2']), expect.arrayContaining(['url(./roboto-latin-400-normal.woff2)', 'url(./own.woff2)'])]);
+    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([expect.arrayContaining(['assets/@fontsource/roboto/files/roboto-latin-400-normal.woff2', 'assets/fonts/own.woff2']), expect.arrayContaining(['url(./@fontsource/roboto/files/roboto-latin-400-normal.woff2)', 'url(./fonts/own.woff2)'])]);
+  });
+
+  it('leaves small data and workers files of their own: the app lets no page fetch a data: address', async () => {
+    const root = moduleOf('small', {
+      'module.json': manifest(),
+      'index.jsx': "import dot from './dot.png';\ndocument.body.append(dot, new URL('./data.json', import.meta.url), new Worker(new URL('./count.js', import.meta.url), { type: 'module' }));",
+      'dot.png': 'small',
+      'data.json': '[1]',
+      'count.js': 'postMessage(1);',
+    });
+    const { files } = await filesOf(root);
+    expect([...files.keys()].filter((n) => /data|count|dot/.test(n)).sort()).toEqual([expect.stringMatching(/^assets\/count.*\.js$/), 'assets/data.json']);
+    expect(text(files.get('js/index.js'))).toMatch(/data:image\/png/);
+  });
+
+  it('gives two pictures with one name a place each, and drops the fonts of old browsers', async () => {
+    const root = moduleOf('twice', {
+      'module.json': manifest(),
+      'index.jsx': "import a from './a/p.png';\nimport b from './b/p.png';\nimport './a.css';\ndocument.body.append(a, b);",
+      'a/p.png': 'a'.repeat(3000),
+      'b/p.png': 'b'.repeat(3000),
+      'a.css': "@font-face { font-family: Own; src: url('own.woff2') format('woff2'), url('own.woff') format('woff'), url('own.ttf') format('truetype') } p { font-family: Own }",
+      'own.woff2': '2'.repeat(3000),
+      'own.woff': '1'.repeat(3000),
+      'own.ttf': '0'.repeat(3000),
+    });
+    const { files } = await filesOf(root);
+    expect([...files.keys()].filter((n) => /^assets/.test(n)).sort()).toEqual(['assets/a/p.png', 'assets/b/p.png', 'assets/index.css', 'assets/own.woff2']);
+    expect(text(files.get('assets/index.css'))).not.toMatch(/own\.(?:woff|ttf)\)/);
+  });
+
+  it("takes this repository's React, also for a library that brought its own", async () => {
+    const root = moduleOf('library', {
+      'module.json': manifest(),
+      'index.jsx': "import { version } from 'react';\nimport { theirs } from 'some-library';\ndocument.body.append(version, theirs);",
+      'node_modules/some-library/package.json': '{ "name": "some-library", "version": "1.0.0", "type": "module", "main": "index.js" }',
+      'node_modules/some-library/index.js': "export { version as theirs } from 'react';",
+      'node_modules/react/package.json': '{ "name": "react", "version": "0.0.1", "type": "module", "main": "index.js" }',
+      'node_modules/react/index.js': "export const version = 'another React';",
+    });
+    expect(text((await filesOf(root)).files.get('js/index.js'))).not.toContain('another React');
+  });
+
+  it('takes along what is in public, but not in the place of what it built', async () => {
+    const root = moduleOf('public', { 'module.json': manifest(), 'index.jsx': 'document.body.append(<b />);', 'public/a.txt': 'a', 'public/.hidden': 'x', 'public/about.md': 'x' });
+    const { files, leftOut } = await filesOf(root);
+    expect([text(files.get('a.txt')), leftOut]).toEqual(['a', ['public/.hidden', 'public/about.md']]);
+    writeFileSync(join(root, 'public/index.html'), 'mine');
+    await expect(filesOf(root)).rejects.toThrow('public/index.html would take the place of index.html in the package: give it another name');
   });
 
   it('says what is wrong, without the insides of the tools', async () => {
@@ -99,6 +148,13 @@ describe('packing', () => {
     const error = await filesOf(broken).catch((e) => e);
     expect(error.message).toContain('index.jsx');
     expect(error.message).not.toMatch(/^\s+at /m);
+    const named = moduleOf('named', { 'module.json': manifest(), 'index.js': "import 'react';\nexport default () => <b />;" });
+    await expect(filesOf(named)).rejects.toThrow('A file with JSX in it needs a name that ends in .jsx');
+    // (Only what is wrong with module.json, and not also that a package can't have .jsx files in it.)
+    for (const bad of ['{ "id": ', 'null', manifest({ entry: 1 })]) {
+      const { errors } = check((await filesOf(moduleOf('bad', { 'module.json': bad, 'index.jsx': '' }))).files);
+      expect([errors.length > 0, errors.join()]).toEqual([true, expect.not.stringContaining('.jsx')]);
+    }
   });
 
   it('works for every example', async () => {

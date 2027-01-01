@@ -3,7 +3,7 @@ import NEXT from 'notes-kit/icons/ChevronRight';
 import BACK from 'notes-kit/icons/ArrowBack';
 import CHECK from 'notes-kit/icons/Check';
 import { bar } from '../notes-sdk.js';
-import { el, giveBack, icon } from './elements.js';
+import { el, giveBack, icon, topmost } from './elements.js';
 import { isEscape } from './keys.js';
 import { animate, leave } from './motion.js';
 
@@ -27,23 +27,25 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   const before = anchor || document.activeElement;
   const sheet = innerWidth < 600;
   const path = [{ items, label }];
-  const root = el('div', { class: `menu${sheet ? ' sheet' : ''}`, role: 'menu' });
+  // (It can have the focus itself: with nothing to pick in it, or after a click on a heading, the keys would go to the page.)
+  const root = el('div', { class: `menu${sheet ? ' sheet' : ''}`, role: 'menu', tabindex: '-1' });
   const scrim = el('div', { class: `scrim${sheet ? ' dim' : ''}` });
   const rows = () => [...root.querySelectorAll('[role^="menuitem"]:not(:disabled)')];
   const back = () => {
-    path.pop();
+    const { from } = path.pop();
     draw(-1);
+    rows()[from]?.focus();
   };
   const pick = (item, node) => {
     if (item.menu) {
-      path.push({ items: item.menu, label: item.label });
+      path.push({ items: item.menu, label: item.label, from: rows().indexOf(node) });
       return draw(1);
     }
     if (item.stay) {
       item.onPick?.();
       const i = rows().indexOf(node);
       draw();
-      return rows()[i]?.focus();
+      return (rows()[i] || rows().at(-1) || root).focus();
     }
     close();
     return still() && item.onPick?.();
@@ -89,10 +91,11 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
     }
     spot();
   }
+  let a = point && { left: point.x, right: point.x, top: point.y, bottom: point.y };
   function spot() {
     if (sheet) return;
-    const { width, height } = root.getBoundingClientRect();
-    const a = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y } : anchor.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = root; // (not its box, which is smaller while it opens)
+    if (!point && anchor.isConnected) a = anchor.getBoundingClientRect(); // (what it belongs to may have been drawn anew: then it stays where it is)
     // Under the button, lined up with the side of it that has room; above it when there is none below.
     const left = a.left + width <= innerWidth - 8 ? a.left : a.right - width;
     const below = a.bottom + 4 + height <= innerHeight - 8;
@@ -117,7 +120,7 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   root.addEventListener('keydown', (e) => {
     const all = rows();
     const i = all.indexOf(document.activeElement);
-    const go = { ArrowDown: (i + 1) % all.length, ArrowUp: (i - 1 + all.length) % all.length, Home: 0, End: all.length - 1 }[e.key];
+    const go = { ArrowDown: (i + 1) % all.length, ArrowUp: (i > 0 ? i : all.length) - 1, Home: 0, End: all.length - 1 }[e.key];
     e.stopPropagation();
     if (go != null) all[go]?.focus();
     else if (e.key === 'ArrowRight' && all[i]?.getAttribute('aria-haspopup')) all[i].click();
@@ -129,15 +132,17 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   scrim.addEventListener('pointerdown', (e) => e.preventDefault());
   scrim.addEventListener('click', () => close());
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
+  // (The page stays where it is, or the menu would no longer be beside what it belongs to.)
+  for (const node of [scrim, root]) node.addEventListener('wheel', (e) => !e.ctrlKey && (e.deltaY < 0 ? node.scrollTop <= 0 : node.scrollTop + node.clientHeight >= node.scrollHeight - 1) && e.preventDefault(), { passive: false });
   addEventListener('resize', spot); // (the keyboard of a phone goes when a menu opens)
   menu = { root, close };
   const uncover = bar.cover(sheet ? 'dim' : 'clear', () => close());
   anchor?.setAttribute('aria-expanded', 'true');
-  document.body.append(scrim, root);
+  topmost().append(scrim, root);
   draw();
   // (A list to pick from begins at what is picked, any other menu at its first row, whatever is ticked further down.)
   const [top] = rows();
-  (top?.hasAttribute('aria-checked') && rows().find((r) => r.getAttribute('aria-checked') === 'true') || top)?.focus({ preventScroll: true });
+  (top?.hasAttribute('aria-checked') && rows().find((r) => r.getAttribute('aria-checked') === 'true') || top || root).focus({ preventScroll: true });
   animate(root, sheet ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: sheet ? 250 : 150 });
   if (sheet) animate(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
 }

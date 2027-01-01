@@ -1,6 +1,6 @@
 // A code block: each line of its text is a row that can be ticked off. What someone types in the note at the same moment isn't lost (changesTo), and
 // Ctrl+Z takes a tick back (historyOf).
-import { changesTo, el, historyOf, place, snack, start, undoKey } from 'notes-kit';
+import { changesTo, el, historyOf, place, snack, start, t, trouble, undoKey } from 'notes-kit';
 import { block, context, onContext, ui } from 'notes-sdk';
 import { toggled } from './lines.js';
 
@@ -17,7 +17,7 @@ const changes = changesTo({
   lost(change, error) {
     history.lost();
     draw();
-    ui.toast(error.message);
+    ui.toast(trouble(error, t("Couldn't save that. Try again.")));
   },
 });
 const change = (edit, more) => {

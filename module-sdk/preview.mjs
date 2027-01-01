@@ -11,7 +11,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { pageOf, viteConfig } from './build.mjs';
+import { pageOf, SHARED, viteConfig } from './build.mjs';
 import { filesOf } from './files.mjs';
 import { STANDS_IN } from './preview/stand-in.js';
 import { check } from './rules.mjs';
@@ -28,12 +28,22 @@ const { values: options, positionals } = parseArgs({ allowPositionals: true, opt
 if (!positionals[0]) stop('Usage: node module-sdk/preview.mjs <module folder> [--packed] [--port 5199] [--open]');
 const root = resolve(positionals[0]);
 if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) stop(`There is no folder ${root}`);
-const readManifest = () => JSON.parse(readFileSync(join(root, 'module.json'), 'utf8'));
+const isFile = (file) => !!statSync(file, { throwIfNoEntry: false })?.isFile();
+function readManifest() {
+  const file = join(root, 'module.json');
+  if (!isFile(file)) throw new Error(`There is no ${file}`);
+  try {
+    const read = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); // (as Windows may begin a file)
+    return read && typeof read === 'object' ? read : {};
+  } catch (e) {
+    throw new Error(`${file}: ${e.message}`, { cause: e });
+  }
+}
 let manifest;
 try {
   manifest = readManifest();
 } catch (e) {
-  stop(`${join(root, 'module.json')}: ${e.message}`);
+  stop(e.message);
 }
 let vite;
 try {
@@ -42,17 +52,20 @@ try {
   stop('The preview needs the libraries of this repository: run `npm ci` in its folder once');
 }
 
-// As the server says it (app/modules/custom/ext_host.py), for everything under `own`.
+// As the server says it (app/modules/custom/ext_host.py), for everything under `own`. writing: the page while it is being written, which has a script of the
+// preview's own in it. That one is known by what it says, so a script or an onclick of the module's in there does as little as in the app.
 const rules = (own, origin, writing) =>
   [
     "default-src 'none'",
-    `script-src ${own} 'wasm-unsafe-eval'${writing ? " 'unsafe-inline'" : ''}`,
+    `script-src ${own} 'wasm-unsafe-eval'${[...(writing || '').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(([, code]) => ` 'sha256-${createHash('sha256').update(code).digest('base64')}'`).join('')}`,
     `style-src ${own} 'unsafe-inline'`,
     `img-src ${own} data: blob: ${origin}/uploads/ ${(manifest.network || []).join(' ')}`,
     `font-src ${own} data:`,
     `media-src ${own} blob:`,
     `connect-src ${own} ${writing ? origin.replace(/^http/, 'ws') : ''} ${(manifest.network || []).join(' ')}`,
     `worker-src ${own} blob:`,
+    "base-uri 'none'",
+    "form-action 'none'",
   ].join('; ');
 
 const folder = `/@fs${root.startsWith('/') ? '' : '/'}${root.replaceAll('\\', '/')}/`;
@@ -63,7 +76,7 @@ async function pack() {
   for (const line of [...errors, ...warnings]) console.warn(`  - ${line}`);
   packed = { base: `/packed/${randomUUID().slice(0, 8)}/`, files };
 }
-if (options.packed) await pack();
+if (options.packed) await pack().catch((e) => stop(e.message));
 
 const uploads = new Map();
 const own = (title) => `<!doctype html>
@@ -84,16 +97,18 @@ const pages = {
   name: 'module-preview',
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
-      const { pathname } = new URL(req.url, 'http://localhost');
+      const { pathname: address } = new URL(req.url, 'http://localhost');
       const origin = `http://${req.headers.host}`;
       const send = (type, body, headers = {}) => {
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', ...headers });
         res.end(body);
       };
       try {
+        const pathname = decodeURIComponent(address); // (a folder may have spaces in its name)
+        if (pathname.split(/[\\/]/).includes('..')) return next();
         if (pathname === '/') return send('text/html', await server.transformIndexHtml('/', own(`${manifest.name} - preview`)));
         if (pathname === '/app' || pathname.startsWith('/app/')) return send('text/html', await server.transformIndexHtml('/app/', own(manifest.name)));
-        if (pathname === '/module.json') return send('application/json', JSON.stringify({ manifest: readManifest(), base: packed?.base || folder, packed: !!packed }));
+        if (pathname === '/module.json') return send('application/json', JSON.stringify({ manifest: (manifest = readManifest()), base: encodeURI(packed?.base || folder), packed: !!packed }));
         if (pathname === '/uploads/' && req.method === 'POST') {
           const parts = [];
           for await (const part of req) parts.push(part);
@@ -103,12 +118,19 @@ const pages = {
         }
         if (uploads.has(pathname)) return send(uploads.get(pathname).type, uploads.get(pathname).body);
         if (packed && pathname.startsWith(packed.base)) {
-          const body = packed.files.get(decodeURIComponent(pathname.slice(packed.base.length)));
+          const body = packed.files.get(pathname.slice(packed.base.length));
           return body ? send(TYPES[extname(pathname)] || 'text/plain', body, { 'Content-Security-Policy': rules(origin + packed.base, origin) }) : (res.writeHead(404), res.end());
         }
-        if (!packed && pathname.startsWith(folder) && pathname.endsWith('.html')) {
-          const html = pageOf(root, { path: decodeURIComponent(pathname.slice(folder.length)), title: manifest.name });
-          if (html != null) return send('text/html', await server.transformIndexHtml(pathname, html), { 'Content-Security-Policy': rules(`${origin}/`, origin, true) });
+        if (!packed && pathname.startsWith(folder)) {
+          const path = pathname.slice(folder.length);
+          let html = path.endsWith('.html') ? pageOf(root, { path, title: manifest.name }) : null;
+          if (html != null) {
+            html = await server.transformIndexHtml(address, html);
+            return send('text/html', html, { 'Content-Security-Policy': rules(`${origin}/`, origin, html) });
+          }
+          // (In the package, what is in "public" is beside the pages.)
+          const file = join(root, 'public', path);
+          if (isFile(file) && !existsSync(join(root, path))) return send(TYPES[extname(file)] || 'text/plain', readFileSync(file));
         }
       } catch (e) {
         server.ssrFixStacktrace?.(e);
@@ -139,6 +161,7 @@ const server = await vite.createServer({
   // (One for each module: several previews can be open.)
   cacheDir: join(repo, 'node_modules/.vite-module-preview', createHash('sha1').update(`${root} ${!!packed}`).digest('hex').slice(0, 12)),
   plugins: [pages, standIn, ...config.plugins],
+  resolve: { dedupe: SHARED }, // (from `root`: also for what is made ready in advance, which the plugins don't see)
   optimizeDeps: {
     entries: [join(here, 'preview/{start.js,App.jsx,Shell.jsx}'), ...(packed ? [] : [join(root, '**/*.{js,jsx}')])].map((p) => p.replaceAll('\\', '/')),
     include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-dev-runtime', 'react/jsx-runtime', '@mui/material', '@mui/material/styles', '@mui/material/Fade', '@mui/material/SvgIcon', '@emotion/react', '@emotion/styled', 'react-router-dom'],
@@ -155,13 +178,15 @@ const server = await vite.createServer({
 await server.listen();
 const [url] = server.resolvedUrls.local;
 console.log(`${manifest.name}: ${url}${packed ? '   (packed)' : ''}`);
-if (!packed) for (const file of ['module.json']) server.watcher.add(join(root, file));
+server.watcher.add(root);
 /** (What goes into the package. Anything else of this repository doesn't change it.) */
 const inPackage = (file) => [root + sep, join(here, 'kit') + sep, join(here, 'notes-sdk.js')].some((start) => file.startsWith(start));
+// (Vite follows the scripts and styles by itself, but not when one that was asked for in vain is made.)
+const isRead = (file, what) => file === join(root, 'module.json') || (file.startsWith(root + sep) && (what === 'add' || file.endsWith('.html'))) || file.startsWith(join(root, 'public') + sep);
 let packing = null;
-server.watcher.on('change', (name) => {
+function onFile(what, name) {
   const file = resolve(name);
-  if (!packed) return file === join(root, 'module.json') && server.ws.send({ type: 'full-reload' });
+  if (!packed) return isRead(file, what) && server.ws.send({ type: 'full-reload' });
   if (!inPackage(file)) return;
   // (Several files are often saved at once.)
   clearTimeout(packing);
@@ -171,8 +196,8 @@ server.watcher.on('change', (name) => {
       server.ws.send({ type: 'full-reload' });
     } catch (e) {
       console.error(e.message); // (half a change: the next one may put it right)
+      server.ws.send({ type: 'error', err: { message: e.message, stack: '' } });
     }
   }, 150);
-});
-if (packed) server.watcher.add(root);
-if (!existsSync(join(root, 'module.json'))) stop('module.json is gone');
+}
+for (const what of ['add', 'change', 'unlink']) server.watcher.on(what, (name) => onFile(what, name));

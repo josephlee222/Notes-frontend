@@ -10,8 +10,10 @@ let made = 0;
  * every change. All else goes to the <input>: placeholder, maxLength, type, 'data-focus'.
  */
 export function field({ label, value = '', hint = '', check = () => '', onInput, ...props }) {
-  const note = el('span', { class: 'note', id: `field-${++made}` }, hint);
-  const input = el('input', { type: 'text', value, autocomplete: 'off', 'aria-describedby': note.id, ...props });
+  const name = el('span', { class: 'name', id: `name-${++made}` }, label);
+  const note = el('span', { class: 'note', id: `note-${made}` }, hint);
+  // (Called by its name alone: the note is in the <label>, too.)
+  const input = el('input', { type: 'text', value, autocomplete: 'off', 'aria-labelledby': name.id, 'aria-describedby': note.id, ...props });
   const show = () => {
     const wrong = input.value ? check(input.value) : '';
     note.textContent = wrong.trim() || hint;
@@ -20,7 +22,7 @@ export function field({ label, value = '', hint = '', check = () => '', onInput,
     onInput?.(!check(input.value), input);
   };
   input.addEventListener('input', show);
-  return { el: el('label', { class: 'field' }, el('span', { class: 'name' }, label), input, note), input, show, read: () => (check(input.value) ? undefined : input.value) };
+  return { el: el('label', { class: 'field' }, name, input, note), input, show, read: () => (check(input.value) ? undefined : input.value) };
 }
 
 /** Round buttons to pick one from: options [{ value, label, hint? }]. Gives { el, read() }; onPick(value) runs at once. */

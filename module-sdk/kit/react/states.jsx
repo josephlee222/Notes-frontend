@@ -1,3 +1,4 @@
+import { Component, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import { t, trouble } from '../texts.js';
@@ -26,9 +27,43 @@ export function Empty({ icon, title, action, children }) {
 }
 
 /** Something that went wrong, with a button to try again. */
-export const Failed = ({ error, onRetry, title = t("Couldn't load this. Try again.") }) => (
-  <Empty icon={ErrorOutlineRounded} title={trouble(error, title)} action={onRetry && <Button variant="contained" onClick={onRetry}>{t('Try again')}</Button>} />
-);
+export function Failed({ error, onRetry, title = t("Couldn't load this. Try again.") }) {
+  const [busy, setBusy] = useState(false);
+  const again = async () => {
+    setBusy(true);
+    await onRetry();
+    setBusy(false);
+  };
+  return (
+    <Empty
+      icon={ErrorOutlineRounded}
+      title={trouble(error, title)}
+      action={
+        onRetry && (
+          <Button variant="contained" loading={busy} onClick={again}>
+            {t('Try again')}
+          </Button>
+        )
+      }
+    />
+  );
+}
+
+/** A mistake in the module shouldn't leave an empty page. onError: what to do instead of saying so in its place. */
+export class Safe extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch() {
+    this.props.onError?.();
+  }
+  render() {
+    const { onError, children } = this.props;
+    if (!this.state.error) return children;
+    return onError ? null : <Failed error={this.state.error} title={t('Something went wrong')} onRetry={() => this.setState({ error: null })} />;
+  }
+}
 
 /** (Only when it takes a while, so that what comes at once doesn't flash it.) */
 export const Loading = () => (
@@ -48,7 +83,7 @@ export function Load({ from, empty, children }) {
   const all = [from].flat();
   // (What is there already stays, also when it can't be had anew.)
   const failed = all.find((one) => one.error && one.loading !== false);
-  if (failed) return <Failed error={failed.error} onRetry={() => all.forEach((one) => one.error && one.reload())} />;
+  if (failed) return <Failed error={failed.error} onRetry={() => Promise.all(all.map((one) => one.error && one.reload()))} />;
   if (all.some((one) => one.loading)) return <Loading />;
   if (empty !== undefined && all.some(nothing)) return empty;
   return typeof children === 'function' ? children(...all) : children;

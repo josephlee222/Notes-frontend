@@ -12,7 +12,7 @@
 // order the copies come in, and a device that sees its own missing sends it again.
 //
 // createStore() takes the SDK's storage, so store.test.js can hand it its own.
-import { eachAtOnce } from 'notes-kit';
+import { dateOf, eachAtOnce } from 'notes-kit';
 import { dayIn, monthOf } from './days.js';
 import { moodOf } from './moods.js';
 
@@ -242,7 +242,8 @@ export function createStore({ storage, onChange = () => {}, onState = () => {}, 
       return Object.keys(days)
         .map(Number)
         .sort((a, b) => a - b)
-        .filter((d) => moodOf(days[d][MOOD]))
+        // (The 31st of a short month isn't a day: it has no weekday to draw it at.)
+        .filter((d) => moodOf(days[d][MOOD]) && dateOf(dayOf(name, d)))
         .map((d) => ({ day: dayOf(name, d), mood: days[d][MOOD], words: days[d][WORDS] }));
     },
     /** The months that have something, the oldest first. */

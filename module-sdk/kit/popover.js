@@ -1,7 +1,7 @@
 // A card that opens under something, for what doesn't fit in a menu. In a code block the frame is only as tall as its page, so the page
 // grows with the card.
 import { ui } from '../notes-sdk.js';
-import { el } from './elements.js';
+import { el, giveBack, topmost } from './elements.js';
 import { isEscape } from './keys.js';
 import { animate, leave } from './motion.js';
 
@@ -16,16 +16,19 @@ export const popoverOpen = () => !!open;
  */
 export function popover(anchor, children, { label, onClose } = {}) {
   closePopover({ focus: false });
-  const card = el('div', { class: 'popover', role: 'dialog', 'aria-label': label, tabindex: '-1' }, children);
-  document.body.append(card);
+  const where = topmost();
+  const inPage = where === document.body; // (a dialog neither grows with it nor may cut it off)
+  const card = el('div', { class: 'popover', role: 'dialog', 'aria-label': label, tabindex: '-1', style: !inPage && { position: 'fixed' } }, children);
+  where.append(card);
   const root = document.documentElement;
   const spot = () => {
     if (!anchor.isConnected) return close({ focus: false });
     const a = anchor.getBoundingClientRect();
-    const top = a.bottom + scrollY + 4;
-    const left = Math.max(4, Math.min(a.left + scrollX, document.body.clientWidth - card.offsetWidth - 4));
-    Object.assign(card.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${a.left + a.width / 2 + scrollX - left}px 0` });
-    root.style.minHeight = `${Math.ceil(top + card.offsetHeight + 10)}px`;
+    const [x, width] = inPage ? [scrollX, document.body.clientWidth] : [0, innerWidth];
+    const left = Math.max(4, Math.min(a.left + x, width - card.offsetWidth - 4));
+    const top = inPage ? a.bottom + scrollY + 4 : Math.max(4, Math.min(a.bottom + 4, innerHeight - card.offsetHeight - 4));
+    Object.assign(card.style, { left: `${left}px`, top: `${top}px`, transformOrigin: `${a.left + a.width / 2 + x - left}px 0` });
+    if (inPage) root.style.minHeight = `${Math.ceil(top + card.offsetHeight + 10)}px`;
     return undefined;
   };
   function close({ focus = true } = {}) {
@@ -36,7 +39,7 @@ export function popover(anchor, children, { label, onClose } = {}) {
     removeEventListener('blur', away);
     root.style.minHeight = '';
     leave(card, { duration: 100 });
-    if (focus && anchor.isConnected) anchor.focus({ preventScroll: true });
+    if (focus) giveBack(anchor);
     onClose?.();
   }
   const outside = (e) => !card.contains(e.target) && !anchor.contains(e.target) && close({ focus: false });
@@ -48,7 +51,8 @@ export function popover(anchor, children, { label, onClose } = {}) {
       e.stopPropagation();
       return close();
     }
-    const all = [...card.querySelectorAll('button:not(:disabled), select, input, textarea')];
+    // (Of round buttons to pick one from, Tab only goes to the one that is picked.)
+    const all = [...card.querySelectorAll('a[href], :is(button, select, input, textarea):not(:disabled), [tabindex="0"]')].filter((n) => n.getClientRects().length && (n.type !== 'radio' || n.checked || !card.querySelector(`[name="${CSS.escape(n.name)}"]:checked`)));
     const i = all.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!/^(BUTTON|DIV)$/.test(e.target.tagName)) return undefined; // (a field and a list have a use for them)
