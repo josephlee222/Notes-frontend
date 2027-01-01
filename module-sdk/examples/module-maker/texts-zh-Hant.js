@@ -102,6 +102,8 @@ export default {
   'Beside a note, with some code': '顯示在筆記旁，含少許程式碼',
   'Random picker': '隨機抽籤',
   'Lets luck decide, and rolls dice': '讓運氣決定，也能擲骰子',
+  'Week planner': '週計畫',
+  'Tasks on a board and in a month': '用看板和月曆安排任務',
   'My module': '我的模組',
   'Hello!': '你好！',
   'This is the first screen of your module.': '這是模組的第一個畫面。',

@@ -10,6 +10,7 @@ import PlusOneOutlined from '@mui/icons-material/PlusOneOutlined';
 import ShuffleOutlined from '@mui/icons-material/ShuffleOutlined';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined';
+import ViewKanbanOutlined from '@mui/icons-material/ViewKanbanOutlined';
 
 /** One that is made in English (see written.js), as the person gets it: in their language. */
 const own = (get) => async () => {
@@ -21,6 +22,7 @@ export const TEMPLATES = [
   { id: 'blank', name: 'Blank', about: 'An empty page', icon: AddRounded, color: null, load: async () => (await import('./blank.js')).blank() },
   { id: 'counter', name: 'Counter', about: 'Counts, and shows your week', icon: PlusOneOutlined, color: '#1a73e8', load: own(() => import('./counter.js')) },
   { id: 'habit', name: 'Habit tracker', about: 'A tick a day, and your streaks', icon: TaskAltOutlined, color: '#1b7f4b', load: own(() => import('./habit.js')) },
+  { id: 'week', name: 'Week planner', about: 'Tasks on a board and in a month', icon: ViewKanbanOutlined, color: '#b3386b', load: own(() => import('./week.js')) },
   { id: 'quicknote', name: 'Quick note', about: 'Write, save, and go on', icon: StickyNote2Outlined, color: '#c2571a', load: own(() => import('./quicknote.js')) },
   { id: 'reading', name: 'Reading list', about: 'Books, and how far you are', icon: MenuBookOutlined, color: '#9a5b00', load: own(() => import('./reading.js')) },
   { id: 'notestats', name: 'Note statistics', about: 'Beside a note, with some code', icon: InsightsOutlined, color: '#00838f', load: own(() => import('./notestats.js')) },
