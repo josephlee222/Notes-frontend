@@ -26,6 +26,11 @@ describe('fold', () => {
   });
 });
 
+it('leaves out what nobody sees', () => {
+  expect(fold('Wasser\u00adfall\u200b und \ufeffBach')).toBe('wasserfall und bach');
+  expect(marked('der Wasser\u00adfall\u200b', 'wasserfall')).toEqual(['Wasser\u00adfall']);
+});
+
 describe('searchTerms', () => {
   it('splits words, and keeps quoted phrases together', () => {
     expect(searchTerms('  Budget　2026 ')).toEqual(['budget', '2026']);
@@ -53,7 +58,7 @@ describe('findIn', () => {
     expect(marked('Le Café et le cafe\u0301', 'cafe')).toEqual(['Café', 'cafe\u0301']);
     expect(marked('在庫ｶﾀﾛｸﾞ：ＡＢＣ', 'カタログ abc')).toEqual(['ｶﾀﾛｸﾞ', 'ＡＢＣ']);
     expect(marked('りんごとリンゴ', 'リンゴ')).toEqual(['りんご', 'リンゴ']);
-    expect(marked('한국어'.normalize('NFD'), '국')[0].normalize('NFC')).toBe('한국어'); // (parts can't be told apart)
+    expect(marked('한국어'.normalize('NFD'), '국')[0].normalize('NFC')).toBe('국');
     expect(marked('the ﬁrst 👍🏽 One', 'first one')).toEqual(['ﬁrst', 'One']);
   });
   it('marks half of a letter as the whole of it', () => expect(marked('㍿ㇰ', '株式')).toEqual(['㍿']));

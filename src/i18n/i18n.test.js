@@ -1,5 +1,6 @@
 // Every text in the app is wrapped for translation and has one in each language. When this fails, run
 // `npm run i18n` for the whole list and `npm run i18n -- --write` to add new texts to the language files.
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkLanguage, collect, languageFiles, rawTexts } from '../../scripts/i18n.mjs';
 import { LANGUAGES, matchLanguage, pickLanguage } from './languages';
@@ -18,6 +19,10 @@ describe('language files', () => {
   for (const id of languageFiles()) {
     it(`${id} has every text, no old ones, and the same {names} and <tags>`, () => {
       expect(checkLanguage(id, keys)).toEqual({ missing: [], unused: [], marks: [] });
+    });
+    it(`${id} has no text twice`, () => {
+      const said = readFileSync(new URL(`./locales/${id}.json`, import.meta.url), 'utf8').match(/^ {2}".*?":/gm);
+      expect(said.filter((k, i) => said.indexOf(k) < i)).toEqual([]);
     });
   }
 });

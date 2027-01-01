@@ -4,13 +4,15 @@
 
 const PLAIN = /^[\0-\x7f]*$/;
 const ACCENTS = /[\u0300-\u036f]/g; // (the Japanese voiced marks aren't among them: が stays another letter than か)
+// Soft hyphens and the like, which come along with what is copied from web pages.
+const UNSEEN = /[\u00ad\u200b\u200c\u200e\u200f\u2060\ufeff]/g;
 const KATAKANA = /[\u30a1-\u30f6\u30fd\u30fe]/g;
 const hiragana = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 
 export function fold(text) {
   if (PLAIN.test(text)) return text.toLowerCase();
   // (Greek has a small s of its own at the end of a word.)
-  return text.normalize('NFKD').replace(ACCENTS, '').normalize('NFC').replace(KATAKANA, hiragana).toLowerCase().replaceAll('ς', 'σ');
+  return text.normalize('NFKD').replace(ACCENTS, '').replace(UNSEEN, '').normalize('NFC').replace(KATAKANA, hiragana).toLowerCase().replaceAll('ς', 'σ');
 }
 
 // Quotes keep words together. Phones turn straight ones into curly ones, and one that isn't closed yet counts as well.
@@ -39,23 +41,26 @@ export function finder(query) {
 }
 
 // One letter with what belongs to it: its accents and voiced marks, or a Korean syllable written in parts.
-const LETTERS = /[\u1100-\u11ff]+|[^][\u0300-\u036f\u3099\u309a\uff9e\uff9f]*/gu;
+const LETTERS = /[\u1100-\u115f]+[\u1160-\u11a7]+[\u11a8-\u11ff]*|[^][\u0300-\u036f\u3099\u309a\uff9e\uff9f]*/gu;
+/** A text folded, and for every place in that where its letter starts and ends in the text (null: at the same place). */
+export function letters(text) {
+  if (PLAIN.test(text)) return { folded: text.toLowerCase(), at: null };
+  let folded = '';
+  const at = [];
+  let start = 0;
+  for (const [letter] of text.matchAll(LETTERS)) {
+    const f = fold(letter);
+    for (let i = 0; i < f.length; i++) at.push([start, start + letter.length]);
+    folded += f;
+    start += letter.length;
+  }
+  return { folded, at };
+}
+
 /** Where the terms are in a text as it is written: [[from, to], ...], in order and never overlapping. */
 export function findIn(text, terms) {
   if (!text || !terms.length) return [];
-  let folded = '';
-  let at = null; // for every place in the folded text, where its letter starts and ends in the text
-  if (PLAIN.test(text)) folded = text.toLowerCase();
-  else {
-    at = [];
-    let start = 0;
-    for (const [letter] of text.matchAll(LETTERS)) {
-      const f = fold(letter);
-      for (let i = 0; i < f.length; i++) at.push([start, start + letter.length]);
-      folded += f;
-      start += letter.length;
-    }
-  }
+  const { folded, at } = letters(text);
   const found = [];
   for (const term of terms) {
     for (let i = folded.indexOf(term); i >= 0; i = folded.indexOf(term, i + term.length)) {
