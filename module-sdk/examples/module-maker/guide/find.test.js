@@ -135,6 +135,7 @@ describe('the search in Japanese', () => {
     has('四捨五入', 'round', 1);
     has('もし', 'if', 1);
     has('うまく動かない', 'tip-errors', 1);
+    has('データの中身を見たい', 'watch-it-run');
     has('localStorageは使える?', 'sandbox', 1);
     has('リマインダーを設定', 'notes.update');
   });

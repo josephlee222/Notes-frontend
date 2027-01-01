@@ -1,6 +1,6 @@
 // What runs where one can't see it in the editor just now, for RunsAway.jsx: out of what the trace says (../preview/trace.js).
 export const STAYS = 4000; // ms that a word about it stays
-const AT_MOST = 12000; // ms: what goes on and on, as every second, is said at first and then no more
+const AT_MOST = 6000; // ms: what goes on and on, as every second, is said at first and then no more
 
 /**
  * say({ file, at }) is called with the last that ran in another file than this one, or else in this one when nothing of it can be seen. inSight(places): whether one of them can.

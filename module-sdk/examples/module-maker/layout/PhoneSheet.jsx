@@ -1,7 +1,8 @@
 // The properties on a phone: a sheet over the lower half, with the part that they are about still in view above it. It is pulled higher, or down and away.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, IconButton, useMediaQuery } from '@mui/material';
+import { Box, Button, IconButton, useMediaQuery } from '@mui/material';
+import BookmarkAddOutlined from '@mui/icons-material/BookmarkAddOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
@@ -29,7 +30,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
   const side = useSideways();
   const start = useRef(0);
   const sheet = useRef(null);
-  const { selected } = usePlanner();
+  const { selected, do: act } = usePlanner();
   if (!open && tall) setTall(false); // (next time it is low again)
   useLayoutEffect(() => {
     const tell = () => onHeight(open && !side ? halfOf(innerHeight) : 0);
@@ -78,7 +79,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
         </Box>
       )}
       <Box data-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <Properties end={<Buttons onClose={onClose} />} sx={{ pt: side ? 1 : 0, px: 2 }} />
+        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save as your own part')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
       </Box>
     </Box>,
     document.body,

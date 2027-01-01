@@ -15,6 +15,7 @@ import { Icon, isTyping, Load, say, t, TopBar, undoKey } from 'notes-kit/react';
 import { GuidePage } from './guide/GuidePage.jsx';
 import { projectMenu } from './home/projectMenu.js';
 import { useProblems } from './problems/useProblems.js';
+import { readParts } from './state/parts.js';
 import { ProjectProvider, useOpening, useProject } from './state/useProject.jsx';
 import { arrive } from './ui/arrive.js';
 import { BackPlace, Segments, ToolsPlace, useVeryWide, useWide } from './ui/controls.jsx';
@@ -34,6 +35,7 @@ const TABS = [
 
 export function ProjectPage({ id }) {
   const opening = useOpening(id);
+  useEffect(() => void readParts(), []);
   return (
     <>
       {!opening.value && <TopBar title={t('Module maker')} />}
