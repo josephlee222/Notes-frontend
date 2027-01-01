@@ -31,7 +31,7 @@ export function TileButton({ id, icon, name, tall, best, own, busy, sx, ...rest 
       ].flat()}
     >
       {busy ? <CircularProgress size={size} color="inherit" sx={{ flex: 'none' }} /> : icon && <Icon of={icon} sx={{ fontSize: size, color: tall && own ? 'inherit' : 'text.secondary', flex: 'none' }} />}
-      <Box component="span" sx={{ minWidth: 0, overflowWrap: 'break-word', '&:lang(ja)': { wordBreak: 'keep-all', overflowWrap: 'anywhere' } }}>{overAtWords(name)}</Box>
+      <Box component="span" sx={{ minWidth: 0, overflowWrap: 'break-word', '&:lang(ja)': { wordBreak: 'keep-all', overflowWrap: 'anywhere' }, ...(own && { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: '2', overflow: 'hidden', overflowWrap: 'anywhere' }) }}>{overAtWords(name)}</Box>
     </ButtonBase>
   );
 }

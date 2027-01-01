@@ -29,6 +29,8 @@ home, layout, blocks, code, words, details
 - **A part of one's own** is a small project: one page, its screen `main` with the part and nothing else, and only the data, screens, pictures, files and words that it uses. So everything that works on a
   project works on it. `model/own.js` takes one out of a project (a copy, cut down), `model/putOwn.js` puts it into another (names become others until none meets one that is there, then the two are laid
   together). What a screen does is taken and joined in pieces, each handler and each function one: `model/pieces.js` for blocks, `model/ownCode.js` for code, which is only fetched where there is some.
+  They are kept like the projects (`state/parts.js`: a key for each and one for the list). `layout/SavePart.jsx` is the sheet that saves one, `layout/OwnTiles.jsx` has those in the list of parts, and
+  `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
@@ -40,7 +42,7 @@ home, layout, blocks, code, words, details
 | --- | --- |
 | `index.jsx`, `ProjectPage.jsx` | The pages, and what one works on a module with: tabs, undo, what shows over them |
 | `home/` | The first page: templates, your modules, opening a zip, earlier versions |
-| `layout/` | The planner: the list of parts, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
+| `layout/` | The planner: the list of parts, those of one's own too, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
 | `blocks/` | `catalogue.js` and `list/` say which blocks there are, `write/` what code they become, `editor/` is Blockly |
 | `code/` | The editor (CodeMirror), completion, and checks. `sandbox.js` says what can't work in a module, before it is tried |
 | `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |

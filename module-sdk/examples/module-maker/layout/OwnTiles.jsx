@@ -110,10 +110,11 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
       { label: name },
     );
   return (
-    <Box ref={box} sx={{ position: 'relative', display: 'grid', scrollMarginTop: '40px', '& > [data-more]': { opacity: 0 }, '&:hover > [data-more], &:focus-within > [data-more]': { opacity: 1 }, '@media (pointer: coarse)': { '& > [data-more]': { opacity: 1 } } }}>
+    <Box ref={box} sx={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, scrollMarginTop: '40px', '& > [data-more]': { opacity: 0 }, '&:hover > [data-more], &:focus-within > [data-more]': { opacity: 1 }, '@media (pointer: coarse)': { '& > [data-more]': { opacity: 1 } } }}>
       <TileButton
         id={idOf(tile)}
         own
+        title={name}
         {...{ icon, name, tall, best, busy }}
         tabIndex={isStop ? 0 : -1}
         onFocus={() => onStop(idOf(tile))}
@@ -128,7 +129,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
           e.preventDefault();
           if (pointer.current !== 'touch') menu(box.current.querySelector('[data-more]')); // (a finger that rests there takes it along)
         }}
-        sx={{ ...(!isKnown && { opacity: 0.55 }), ...(tall ? {} : { pr: 3.5, '@media (pointer: coarse)': { pr: 5 } }) }}
+        sx={{ ...(!isKnown && { opacity: 0.55 }), ...(tall ? {} : { pr: 3.25, '@media (pointer: coarse)': { pr: 5 } }) }}
       />
       {/* (Beside the button and not in it: some browsers lose a press on a button in a button.) */}
       <IconButton
@@ -138,8 +139,8 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
         tabIndex={isStop ? 0 : -1}
         onClick={menu}
         sx={{
-          ...{ position: 'absolute', color: tall ? 'primaryContainer.contrastText' : 'text.secondary', p: 0, width: 28, height: 28, minWidth: 0, minHeight: 0, transition: 'opacity 150ms, background-color 150ms' },
-          ...(tall ? { top: 0, right: 0, '@media (pointer: coarse)': { top: -5, right: -7, width: 40, height: 40 } } : { top: 'calc(50% - 14px)', right: 4, '@media (pointer: coarse)': { top: 'calc(50% - 20px)', right: 0, width: 40, height: 40 } }),
+          ...{ position: 'absolute', color: tall ? 'primaryContainer.contrastText' : 'text.secondary', p: 0, width: tall ? 28 : 24, height: 28, minWidth: 0, minHeight: 0, transition: 'opacity 150ms, background-color 150ms' },
+          ...(tall ? { top: 0, right: 0, '@media (pointer: coarse)': { top: -5, right: -7, width: 40, height: 40 } } : { top: 'calc(50% - 14px)', right: 2, '@media (pointer: coarse)': { top: 'calc(50% - 20px)', right: 0, width: 40, height: 40 } }),
         }}
       >
         <MoreVertRounded sx={{ fontSize: 18 }} />
