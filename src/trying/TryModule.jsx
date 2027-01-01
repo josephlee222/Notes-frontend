@@ -51,7 +51,7 @@ export default function TryModule({ open, onClose, ask, file, name, version, onF
   const [mode, setMode] = useState(null); // 'dark' or 'light'; null: as the app
   const dark = (mode || app) === 'dark';
   const other = dark ? t('Light', { ctx: 'theme' }) : t('Dark', { ctx: 'theme' });
-  const quietLine = t('Made-up notes and no internet. Nothing is kept.');
+  const quietLine = t('Made-up notes, no internet. Nothing is saved.');
   return (
     <FullScreenDialog
       open={open}
@@ -137,11 +137,11 @@ function Running({ info, dark, phone, foot, sx }) {
     tryServer({
       consent: (allow, { optional = [] }) => setGranted((now) => (allow ? [...new Set([...now, ...optional])] : now.filter((p) => !optional.includes(p)))),
       openNote: (to) => {
-        if (!inNote || !to) return toast(t('This would open a note.'));
+        if (!inNote || !to) return toast(t('Would open a note'));
         setNote(to);
         return setPlace('note');
       },
-      navigate: (path) => (page && new URL(path, window.location.origin).pathname === modulePath(id) ? setPlace('page') : toast(t('This would go to {path}.', { path }))),
+      navigate: (path) => (page && new URL(path, window.location.origin).pathname === modulePath(id) ? setPlace('page') : toast(t('Would go to {path}', { path }))),
     }),
   );
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: true, taken: phone ? 0 : 96, toast }), [phone, toast]);
@@ -203,7 +203,7 @@ function Page({ user, slot, shown, toast }) {
   const module = useMemo(() => ({ id, info, slot }), [id, info, slot]);
   const [bar, setBar] = useState(null);
   const notHere = async () => {
-    toast(t('Not while you are trying it.'));
+    toast(t('Not while trying it'));
     return null;
   };
   const ui = { bar: setBar, offer: notHere, share: notHere, report: notHere };

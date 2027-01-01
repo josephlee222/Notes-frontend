@@ -11,7 +11,7 @@ import { Quote } from './PackageParts';
 
 const HOW = {
   __proto__: null,
-  waiting: (date) => t('Waits for an admin · {date}', { date }),
+  waiting: (date) => t('Waiting for an admin · {date}', { date }),
   installed: (date) => t('Installed · {date}', { date }),
   declined: (date) => t('Declined · {date}', { date }),
 };
@@ -76,10 +76,10 @@ export default function YouAskedFor({ modules, onTurnOn }) {
             )}
             {waits ? (
               <Button onClick={() => takeBack(a, i)} disabled={off} sx={{ flex: 'none', px: 1.5, mr: -1.5 }}>
-                {t('Take it back')}
+                {t('Take back')}
               </Button>
             ) : (
-              <IconButton onClick={() => takeBack(a, i)} disabled={off} aria-label={t('Remove from the list')} sx={{ flex: 'none', mt: -0.5, mr: -1.5 }}>
+              <IconButton onClick={() => takeBack(a, i)} disabled={off} aria-label={t('Remove from list')} sx={{ flex: 'none', mt: -0.5, mr: -1.5 }}>
                 <CloseRounded fontSize="small" />
               </IconButton>
             )}

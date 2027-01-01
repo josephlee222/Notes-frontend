@@ -150,8 +150,8 @@ storage or sign-in.
   package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
   themselves in one go. Everybody else can ask an admin for it, see "Asking an admin" below.
-- `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called, who
-  will see it and how large it is. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
+- `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called and who
+  will see it. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
   server (`../gallery.js`); what a module may call itself (`gallery.list`, `get`, `take`, and `remove` after a press) goes through the bridge. `gallery.js` there checks what the module wants to share.
   A page opened at `/m/<id>?gallery=<item>` gets `{ gallery: '<item>' }` as its context, to show that one. Admins come there from Admin › Marketplace › From modules (`pages/admin/GalleryAdmin.jsx`, with the calls in
   `../galleryAdmin.js`), where they hide, show again and delete what people shared in all modules, as they do with templates (`pages/admin/Moderation.jsx` is the list of both).

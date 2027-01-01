@@ -11,6 +11,3 @@ export const Gallery = {
   // The reason as in templateReports.js.
   report: (module, id, reason) => api(`${of(module)}/${encodeURIComponent(id)}/report`, { method: 'POST', body: { reason } }).then(resultOf),
 };
-
-/** About how many bytes the server will count. */
-export const sizeOf = ({ card, content }) => new Blob([JSON.stringify(card), JSON.stringify(content)]).size;

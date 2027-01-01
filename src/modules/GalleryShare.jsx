@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
@@ -10,11 +10,10 @@ import { useAuth } from '../AuthContext';
 import { aboveKeyboard } from '../components/edges';
 import LabelledField from '../components/LabelledField';
 import { useShell } from '../components/shell';
-import { formatBytes } from '../format';
-import { LANGUAGES, sentences, t } from '../i18n';
+import { LANGUAGES, t } from '../i18n';
 import { isEnter } from '../keys';
 import { Morph } from '../motion';
-import { Gallery, sizeOf } from './gallery';
+import { Gallery } from './gallery';
 import { Line } from './PackageParts';
 import { DESCRIPTION_MAX, TITLE_MAX } from './custom/gallery';
 
@@ -45,7 +44,6 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
   const [before, setBefore] = useState(item.id); // what it takes the place of
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const size = useMemo(() => formatBytes(sizeOf(item)).replace(' ', '\u00a0'), [item]);
   const changed = title !== item.title || description !== item.description;
 
   const share = async () => {
@@ -54,12 +52,11 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
     setProblem('');
     try {
       const shared = await Gallery.share(from, { ...item, id: before, title, description });
-      toast(t('Shared. You can take it out of the gallery at any time.'));
+      toast(t('Shared', { ctx: 'gallery' }));
       onClose(shared);
     } catch (e) {
-      const isGone = before && e.code === 'gone';
-      if (isGone) setBefore(undefined);
-      setProblem(isGone ? t("It isn't shared any more. You can share it as something new.") : e.message);
+      if (e.code === 'gone') setBefore(undefined); // (From here on it is shared as something new.)
+      setProblem(e.message);
     }
     setBusy(false);
   };
@@ -81,11 +78,11 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
           <LabelledField label={t('Title')} value={title} onChange={setTitle} maxLength={TITLE_MAX} readOnly={busy} onKeyDown={onEnter(() => true)} />
           <LabelledField label={t('Description')} value={description} onChange={setDescription} maxLength={DESCRIPTION_MAX} readOnly={busy} onKeyDown={onEnter((e) => e.ctrlKey || e.metaKey)} multiline minRows={2} maxRows={6} sx={{ mt: 2 }} />
           <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, display: 'grid', gap: 1.5 }}>
-            <Say Icon={GroupsOutlined}>{t('Everyone on this server who uses {module} can find it and take a copy.', { module })}</Say>
-            <Say Icon={PersonOutlined}>{t('Your name is shown with it: {name}.', { name: user?.display_name || user?.username })}</Say>
-            <Say Icon={VisibilityOutlined}>{sentences(t('Look through its texts and pictures first: whatever is in it goes along.'), size)}</Say>
-            {before && <Say Icon={HistoryRounded}>{t('Who took it keeps what they have and can take the new one.')}</Say>}
-            {Object.keys({ ...item.title_localized, ...item.description_localized }).length > 0 && <Say Icon={TranslateRounded}>{t('Its title in other languages stays as it is in {module}.', { module })}</Say>}
+            <Say Icon={GroupsOutlined}>{t('Everyone with {module} can see and copy it.', { module })}</Say>
+            <Say Icon={PersonOutlined}>{t('Your name is shown: {name}.', { name: user?.display_name || user?.username })}</Say>
+            <Say Icon={VisibilityOutlined}>{t('Everything in it is shared, pictures too.')}</Say>
+            {before && <Say Icon={HistoryRounded}>{t('Copies people took stay as they are.')}</Say>}
+            {Object.keys({ ...item.title_localized, ...item.description_localized }).length > 0 && <Say Icon={TranslateRounded}>{t('Titles in other languages stay the same.')}</Say>}
           </Box>
           {item.languages.length > 0 && (
             <Box role="list" aria-label={t('Languages')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 2 }}>

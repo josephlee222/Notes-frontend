@@ -10,12 +10,12 @@ const told = new Set(); // (the server hears of it a moment later, or can't be r
 
 /** What to say about these answers: [text, the button's word, where that goes]. */
 export function newsOf(news, user) {
-  if (news.length > 1) return [t('There are answers to what you asked for.'), t('Look'), FEATURES];
+  if (news.length > 1) return [t('Your requests were answered'), t('Look'), FEATURES];
   const [a] = news;
   const name = localized(a, 'name');
-  if (a.state === 'declined') return [t('An admin declined {name}.', { name }), t('Why?'), FEATURES];
+  if (a.state === 'declined') return [t('{name} was declined', { name }), t('Why?'), FEATURES];
   const m = customEntry(user, a.id);
-  const said = t('{name} is installed. You asked for it.', { name });
+  const said = t('{name} is installed', { name });
   if (m && !m.enabled) return [said, t('Turn on'), FEATURES];
   return pageSlot(m?.custom) ? [said, t('Open'), modulePath(m.id)] : [said];
 }
