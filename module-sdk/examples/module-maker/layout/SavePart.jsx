@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Checkbox, Switch, Typography } from '@mui/material';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
 import { commas, Icon, isEnter, snack, t, trouble } from 'notes-kit/react';
 import { describe } from '../blocks/edit.js';
@@ -13,6 +12,7 @@ import { freeTitle } from '../home/names.js';
 import { parts, readParts, savePart } from '../state/parts.js';
 import { useProject } from '../state/useProject.jsx';
 import { GroupName, Sheet, TextInput, Tile, useWide } from '../ui/controls.jsx';
+import { Note } from '../ui/Note.jsx';
 import { pickIcon } from '../ui/pickIcon.js';
 import { goesAlong, titleFor } from './goesAlong.js';
 import { iconOfPart } from './icons.js';
@@ -161,10 +161,3 @@ function Row({ title, text, isOn, onChange }) {
     </Box>
   );
 }
-/** What is worth knowing before it is saved. */
-const Note = ({ children }) => (
-  <Box role="note" sx={{ display: 'flex', gap: 1.5, mt: 1.5, p: 1.5, borderRadius: '14px', bgcolor: 'action.hover' }}>
-    <InfoOutlined sx={{ fontSize: 20, color: 'text.secondary', flex: 'none' }} />
-    <Typography variant="body2" component="div" sx={{ minWidth: 0 }}>{children}</Typography>
-  </Box>
-);

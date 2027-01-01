@@ -17,12 +17,13 @@ const subscribe = (fn) => {
   return () => listeners.delete(fn);
 };
 
-/** Open another page over this one, by its name in <Pages>, with props for it. The app bar then has a back arrow. */
-export function openPage(name, props = {}) {
+/** Open another page over this one, by its name in <Pages>, with props for it. The app bar then has a back arrow. alone: those that are open over the first page go, so that back
+ *  leads to that one. */
+export function openPage(name, props = {}, { alone = false } = {}) {
   const here = stack.at(-1);
   here.top = scroller()?.scrollTop || 0;
   here.focus = document.activeElement;
-  go([...stack, { id: ++count, name, props, top: 0, focus: null }], 1);
+  go([...(alone ? stack.slice(0, 1) : stack), { id: ++count, name, props, top: 0, focus: null }], 1);
 }
 /** Back to the page before. */
 export const goBack = () => stack.length > 1 && go(stack.slice(0, -1), -1);

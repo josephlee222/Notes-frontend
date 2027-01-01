@@ -37,11 +37,12 @@ const FIRST = {
  *   noteNow(), openNote(id), write(id, fields), look(id), follow(project) }
  */
 export function previewOf(key) {
-  if (!stores.has(key)) stores.set(key, make());
+  if (!stores.has(key)) stores.set(key, makePreview());
   return stores.get(key);
 }
 
-function make() {
+/** One that nobody else has: what is tried with it is gone with whoever made it. */
+export function makePreview() {
   const listeners = new Set();
   // (The menu of the full preview is there already when the first day is kept: it has to hear of it.)
   const made = madeUpServer({ notes: freshNotes(madeUpNotes()), keep: () => it.hasDay() !== it.state.day && it.set({ day: it.hasDay() }) });
