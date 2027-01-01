@@ -1,0 +1,243 @@
+// What the maker knows about each part (made/parts has how they work): what it is called, what can be set, what a new one starts with. The planner, the
+// blocks, the words table, the checks and the guide all read this, so a new part or property only has to be described here. Names are English, and are
+// translated where they show: t(part.name). (catalogue.test.js sees to it that this and made/parts agree.)
+
+// Kinds of properties, and what stands in them:
+//   text     words people read, with sums in {…}; translated. long: several lines; raw: not for people, so the same in every language
+//   sum      a sum: glasses / goal      yesSum: one that is yes or no
+//   data     the name of the data it shows and changes, or item.done in a list. of: the kinds of data that fit
+//   list     a sum that gives a list     field: the name of a field of the things in that list (`in`: the property that names the list)
+//   choice   one of `options`    icon    { name, d }    yesno    number    screen: the name of a screen
+//   options  a list of texts, translated    picture: pictures/cat.webp or an address, sums in {…}    label: a label of the person's notes
+const word = (value, name) => ({ value, name });
+const GAP = { key: 'gap', kind: 'choice', name: 'Space between', options: [word('none', 'None'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true };
+const ALIGN = { key: 'align', kind: 'choice', name: 'Side', options: [word('start', 'Left'), word('center', 'Middle'), word('end', 'Right')], start: 'start' };
+const OPENS = { key: 'opens', kind: 'screen', name: 'Opens screen', help: 'Goes there when it is pressed. Without any blocks or code.' };
+const LABEL = { key: 'label', kind: 'text', name: 'Label' };
+
+export const GROUPS = [
+  { id: 'show', name: 'Show' },
+  { id: 'press', name: 'Press and fill in' },
+  { id: 'arrange', name: 'Arrange' },
+];
+
+/** What every part has. */
+export const COMMON = [
+  { key: 'showWhen', kind: 'yesSum', name: 'Show only when', help: 'A sum that is yes or no, such as glasses < goal. Without one it always shows.' },
+  { key: 'grow', kind: 'yesno', name: 'Takes the room that is left', help: 'In a row: as wide as there is room.', inRow: true },
+];
+
+export const CATALOGUE = [
+  // ---- Show
+  {
+    type: 'heading', group: 'show', name: 'Heading', icon: 'TitleOutlined', about: 'The name of a screen or of a part of it.',
+    props: [
+      { key: 'text', kind: 'text', name: 'Text', start: 'Heading' },
+      { key: 'size', kind: 'choice', name: 'Size', options: [word('big', 'Big'), word('medium', 'Medium'), word('small', 'Small')], start: 'medium' },
+      ALIGN,
+    ],
+  },
+  {
+    type: 'text', group: 'show', name: 'Text', icon: 'NotesOutlined', about: 'Words, with data in them: {glasses} of {goal} glasses.',
+    props: [
+      { key: 'text', kind: 'text', long: true, name: 'Text', start: 'Some words' },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('normal', 'Normal'), word('strong', 'Strong'), word('quiet', 'Quiet'), word('small', 'Small'), word('huge', 'Huge')], start: 'normal' },
+      ALIGN,
+    ],
+  },
+  {
+    type: 'picture', group: 'show', name: 'Picture', icon: 'ImageOutlined', about: 'A picture of your own, or one from the data.', pressed: true,
+    props: [
+      { key: 'from', kind: 'picture', name: 'Picture' },
+      { key: 'words', kind: 'text', name: 'What is in it', help: "For people who can't see it, and when it can't be shown." },
+      { key: 'height', kind: 'choice', name: 'Height', options: [word('icon', 'Icon'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large'), word('whole', 'As it is')], start: 'medium' },
+      { key: 'fit', kind: 'choice', name: 'Fills', options: [word('cover', 'All of the room'), word('contain', 'Show all of it')], start: 'cover', more: true },
+    ],
+  },
+  {
+    type: 'progress', group: 'show', name: 'Progress', icon: 'LinearScaleOutlined', about: 'How far something is: a bar or a ring.',
+    props: [
+      { key: 'value', kind: 'sum', name: 'How far', start: '', help: 'A number or a sum, such as glasses.' },
+      { key: 'most', kind: 'sum', name: 'Out of', start: '1', help: 'What is all of it, such as goal.' },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('bar', 'Bar'), word('ring', 'Ring')], start: 'bar' },
+      LABEL,
+    ],
+  },
+  {
+    type: 'chart', group: 'show', name: 'Bar chart', icon: 'BarChartOutlined', about: 'The numbers of a list as bars.',
+    props: [
+      { key: 'values', kind: 'list', name: 'Numbers', help: 'A list of numbers, or of things with a number in them.' },
+      { key: 'field', kind: 'field', in: 'values', name: 'Field with the number' },
+      { key: 'most', kind: 'number', name: 'How many bars', start: 7, min: 1, max: 60 },
+      { key: 'labels', kind: 'choice', name: 'Under the bars', help: 'With weekdays the last bar is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none' },
+      { key: 'now', kind: 'sum', name: 'The number of today', help: 'The last bar, when the list only has the days before, such as glasses.', when: (props) => props.labels === 'weekdays' },
+      { key: 'nameField', kind: 'field', in: 'values', name: 'Field with the name', when: (props) => props.labels === 'names' },
+      { key: 'mark', kind: 'choice', name: 'Stands out', options: [word('last', 'The last'), word('highest', 'The highest'), word('none', 'None')], start: 'last', more: true },
+      { key: 'top', kind: 'sum', name: 'Full height is', help: 'Without one it is the highest number.', more: true },
+      { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true },
+    ],
+  },
+  { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', props: [] },
+
+  // ---- Press and fill in
+  {
+    type: 'button', group: 'press', name: 'Button', icon: 'SmartButtonOutlined', about: 'Does something when it is pressed.', pressed: true,
+    props: [
+      { key: 'text', kind: 'text', name: 'Text', start: 'Button' },
+      { key: 'icon', kind: 'icon', name: 'Icon' },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('filled', 'Filled'), word('tonal', 'Soft'), word('outlined', 'Outlined'), word('text', 'Only text')], start: 'filled' },
+      OPENS,
+      { key: 'wide', kind: 'yesno', name: 'Full width' },
+      { key: 'danger', kind: 'yesno', name: 'For deleting', help: "Red, for what can't be taken back.", more: true },
+    ],
+  },
+  {
+    type: 'iconButton', group: 'press', name: 'Icon button', icon: 'AddCircleOutlineOutlined', about: 'A round button with only an icon.', pressed: true,
+    props: [
+      { key: 'icon', kind: 'icon', name: 'Icon', start: { name: 'Add', d: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z' } },
+      { key: 'label', kind: 'text', name: 'What it does', start: 'Add', help: "For people who can't see the icon, and shown on a long press." },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('plain', 'Plain'), word('filled', 'Filled'), word('tonal', 'Soft'), word('outlined', 'Outlined')], start: 'plain' },
+      OPENS,
+    ],
+  },
+  {
+    type: 'textField', group: 'press', name: 'Text field', icon: 'TextFieldsOutlined', about: 'A line or several lines to write in.', pressed: true, edited: true,
+    props: [
+      LABEL,
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its text in' },
+      { key: 'hint', kind: 'text', name: 'Hint', help: 'Shows while nothing is written.' },
+      { key: 'lines', kind: 'number', name: 'How many lines', start: 1, min: 1, max: 12 },
+    ],
+  },
+  {
+    type: 'numberField', group: 'press', name: 'Number', icon: 'PinOutlined', about: 'A number with minus and plus.', edited: true, pressed: true,
+    props: [
+      LABEL,
+      { key: 'data', kind: 'data', of: ['number'], name: 'Keeps its number in' },
+      { key: 'min', kind: 'sum', name: 'Not less than' },
+      { key: 'max', kind: 'sum', name: 'Not more than' },
+      { key: 'step', kind: 'number', name: 'Each step', start: 1, more: true },
+      { key: 'unit', kind: 'text', name: 'Unit', help: 'Stands after the number, such as km.', more: true },
+    ],
+  },
+  {
+    type: 'checkbox', group: 'press', name: 'Checkbox', icon: 'CheckBoxOutlined', about: 'Done or not done.', edited: true,
+    props: [
+      { ...LABEL, start: 'Done' },
+      { key: 'data', kind: 'data', of: ['yesno'], name: 'Keeps it in' },
+      { key: 'strike', kind: 'yesno', name: 'Strike through when done' },
+      { key: 'note', kind: 'text', name: 'Line under it', more: true },
+    ],
+  },
+  {
+    type: 'switch', group: 'press', name: 'Switch', icon: 'ToggleOnOutlined', about: 'On or off, such as a setting.', edited: true,
+    props: [
+      { ...LABEL, start: 'Switch' },
+      { key: 'data', kind: 'data', of: ['yesno'], name: 'Keeps it in' },
+      { key: 'note', kind: 'text', name: 'Line under it' },
+    ],
+  },
+  {
+    type: 'choice', group: 'press', name: 'Choice', icon: 'ArrowDropDownCircleOutlined', about: 'One of several.', edited: true,
+    props: [
+      LABEL,
+      { key: 'options', kind: 'options', name: 'To choose from', start: ['One', 'Two', 'Three'], when: (props) => !props.from },
+      { key: 'data', kind: 'data', of: ['text', 'number'], name: 'Keeps the choice in' },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('menu', 'Menu'), word('buttons', 'Beside each other'), word('list', 'Under each other')], start: 'menu' },
+      { key: 'from', kind: 'list', name: 'Choices from data', help: "A list of the module's own instead of the texts above.", more: true },
+    ],
+  },
+  {
+    type: 'date', group: 'press', name: 'Date', icon: 'EventOutlined', about: 'A day from the calendar.', edited: true,
+    props: [LABEL, { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the day in' }],
+  },
+
+  // ---- Arrange
+  {
+    type: 'row', group: 'arrange', name: 'Row', icon: 'ViewWeekOutlined', about: 'Parts beside each other.', holds: true,
+    props: [
+      { ...ALIGN, options: [...ALIGN.options, word('between', 'To both sides')] },
+      GAP,
+      { key: 'wrap', kind: 'yesno', name: 'Goes on below when it is full', start: true, more: true },
+    ],
+  },
+  {
+    type: 'column', group: 'arrange', name: 'Column', icon: 'ViewAgendaOutlined', about: 'Parts under each other, inside a row for example.', holds: true,
+    props: [{ ...ALIGN, options: [word('fill', 'Full width'), ...ALIGN.options], start: 'fill' }, { ...GAP, start: 'small' }],
+  },
+  {
+    type: 'card', group: 'arrange', name: 'Card', icon: 'Crop169Outlined', about: 'Parts that belong together, on a card.', holds: true, pressed: true,
+    props: [
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('outlined', 'Card'), word('filled', 'Coloured'), word('plain', 'Plain')], start: 'outlined' },
+      OPENS,
+      GAP,
+    ],
+  },
+  {
+    type: 'grid', group: 'arrange', name: 'Grid', icon: 'GridViewOutlined', about: 'Parts beside and under each other, as many as fit.', holds: true,
+    props: [{ key: 'cells', kind: 'choice', name: 'Width of each', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium' }, GAP],
+  },
+  {
+    type: 'list', group: 'arrange', name: 'List', icon: 'FormatListBulletedOutlined', about: 'The parts in it are drawn for each thing in a list. {item} is the thing, {title} one of its fields.', holds: true, pressed: true, repeats: true,
+    props: [
+      { key: 'items', kind: 'list', name: 'The list' },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('lines', 'Lines'), word('cards', 'Cards'), word('plain', 'Plain')], start: 'lines' },
+      { key: 'empty', kind: 'text', name: 'When there is nothing', start: 'Nothing here yet' },
+      OPENS,
+      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
+      { key: 'sortBy', kind: 'field', in: 'items', name: 'In order of', more: true },
+      { key: 'down', kind: 'yesno', name: 'The other way round', help: 'The last or the highest first.', more: true },
+      { key: 'most', kind: 'number', name: 'At most', min: 0, max: 1000, more: true },
+    ],
+  },
+  {
+    type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true,
+    props: [
+      { key: 'label', kind: 'label', name: 'With the label' },
+      { key: 'nested', kind: 'yesno', name: 'And the labels under it', when: (props) => !!props.label },
+      { key: 'query', kind: 'text', raw: true, name: 'With the words', help: 'May be data, such as {search}.' },
+      { key: 'most', kind: 'number', name: 'At most', start: 10, min: 1, max: 100 },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('cards', 'Cards'), word('lines', 'Lines')], start: 'cards' },
+      { key: 'excerpt', kind: 'yesno', name: 'Show how it begins', start: true },
+      { key: 'empty', kind: 'text', name: 'When there is nothing', start: 'No notes' },
+    ],
+  },
+  { type: 'area', group: 'arrange', name: 'Free area', icon: 'HighlightAltOutlined', about: "Room for code to draw in: part('name').node.", props: [] },
+];
+
+export const kindOf = (type) => CATALOGUE.find((k) => k.type === type);
+/** All properties of a part, its own and the common ones. */
+export const propsOf = (type) => [...(kindOf(type)?.props || []), ...COMMON];
+/** What a new one starts with. */
+export const startProps = (type) => Object.fromEntries((kindOf(type)?.props || []).filter((p) => p.start != null && p.start !== '').map((p) => [p.key, p.start]));
+
+/** The kinds of data there are. */
+export const KINDS = [
+  { kind: 'number', name: 'Number', icon: 'PinOutlined', start: 0 },
+  { kind: 'text', name: 'Text', icon: 'NotesOutlined', start: '' },
+  { kind: 'yesno', name: 'Yes or no', icon: 'CheckBoxOutlined', start: false },
+  { kind: 'date', name: 'Day', icon: 'EventOutlined', start: '' },
+  { kind: 'list', name: 'List', icon: 'FormatListBulletedOutlined', start: [], about: 'Of numbers or texts.' },
+  { kind: 'records', name: 'List of things', icon: 'TableRowsOutlined', start: [], about: 'Each with fields, such as a title and a number.' },
+];
+/** Where data is kept. */
+export const KEEPS = [
+  { keep: 'person', name: 'For each person', about: 'The same on all their devices.' },
+  { keep: 'block', name: 'In the note', about: 'In the text of the block, so everyone who reads the note sees it.' },
+  { keep: 'open', name: 'Only while it is open', about: 'Such as what is typed in a search.' },
+];
+/** Where a module can show. id: what its files and the code call it; type: the same in module.json. */
+export const PLACES = [
+  { id: 'page', type: 'page', name: 'Page', icon: 'WebAssetOutlined', about: 'A page of its own, in the menu of the app.', width: 390 },
+  { id: 'block', type: 'codeblock', name: 'Block in a note', icon: 'ViewDayOutlined', about: 'In the text of a note, from the Insert menu.', width: 360 },
+  { id: 'panel', type: 'panel', name: 'Panel beside a note', icon: 'VerticalSplitOutlined', about: 'Opens beside the note, from its menu.', width: 360 },
+  { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note, or asks first in a window.', width: 360 },
+];
+export const placeOf = (id) => PLACES.find((p) => p.id === id);
+
+/** Every English text in here that goes through t(), for the translations: also what a new part starts with. */
+export const catalogueWords = () => {
+  const props = [...COMMON, ...CATALOGUE.flatMap((part) => part.props)];
+  const starts = props.filter(({ kind, start }) => start && ['text', 'options'].includes(kind)).flatMap(({ start }) => start);
+  return [...new Set([...[...GROUPS, ...CATALOGUE, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, options = [] }) => [name, help, ...options.map((o) => o.name)]), ...starts])].filter(Boolean);
+};

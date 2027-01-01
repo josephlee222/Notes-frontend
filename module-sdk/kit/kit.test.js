@@ -187,6 +187,25 @@ describe('a dialog', () => {
     await gone;
     expect(end).toHaveBeenCalledWith(true);
   });
+  it('makes a frame that is as tall as its page tall enough, for as long as it is open', async () => {
+    const made = [];
+    const node = (tag) => ({ tag, on: {}, style: {}, offsetHeight: tag === 'form' ? 158 : 0, setAttribute() {}, append() {}, focus() {}, remove() {}, showModal() {}, close() {}, scrollIntoView() {}, matches: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener(name, fn) { this.on[name] = fn; } });
+    const style = {};
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    Object.assign(document, { body: node('body'), documentElement: { dataset: {}, style }, querySelectorAll: () => [], createElement: (tag) => (made.push(node(tag)), made.at(-1)) });
+    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '0ms' }));
+    const heights = [];
+    for (const overflowY of ['', 'hidden']) {
+      Object.assign(style, { overflowY, minHeight: '' });
+      made.length = 0;
+      const gone = dialog({ title: 'Delete it?', actions: [{ label: 'Cancel', value: null }] });
+      heights.push(style.minHeight);
+      made.find((n) => n.tag === 'button').on.click();
+      await gone;
+      heights.push(style.minHeight);
+    }
+    expect(heights).toEqual(['', '', '190px', '']);
+  });
 });
 
 describe('less motion', () => {
@@ -512,6 +531,15 @@ describe('what is kept', () => {
     await vi.advanceTimersByTimeAsync(50);
     expect([s.value, s.sets, it.saving]).toEqual([{ sound: false, size: 3 }, 1, false]);
     expect(new Set(states).size).toBe(states.length); // (a new object each time, as React wants it)
+  });
+  it('goes without half an emoji: the server keeps nothing that has one in it', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const it = keep(s);
+    await it.load();
+    it.set({ title: '😀 a'.slice(1), list: [{ note: 'whole 😀, and \\ud83d written out' }], n: 1 });
+    await vi.advanceTimersByTimeAsync(50);
+    expect([s.value, it.saving]).toEqual([{ title: '\ufffd a', list: [{ note: 'whole 😀, and \\ud83d written out' }], n: 1 }, false]);
   });
   it('takes in what another device changed, field by field', async () => {
     vi.useFakeTimers();

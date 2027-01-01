@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS, wentInside } from './bridge';
-import { fileName, pictureType, sendInTurn } from './pictures';
+import { fileName, isPackage, packageName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
 
@@ -320,6 +320,12 @@ describe('module slots inside notes', () => {
     expect(t.sent[0].msg.result.features).toEqual(['reminders']);
   });
 
+  it('speaks the language it is told to', async () => {
+    const t = setup({ speaks: () => 'ja' });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result.language).toBe('ja');
+  });
+
   it('closes slots that can close', async () => {
     const close = vi.fn();
     const t = setup({ ui: { toast: vi.fn(), close } });
@@ -564,5 +570,71 @@ describe('pictures', () => {
     upload.mockRejectedValueOnce(Object.assign(new Error('Storage quota exceeded'), { status: 413, data: { error: 'x', code: 'quota_full' }, code: 'quota_full' }));
     expect((await ask(4, { file: PNG })).error).toMatchObject({ message: 'Storage quota exceeded', data: { code: 'quota_full' } });
     expect(upload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a package that a module offers', () => {
+  const zip = new Blob(['PK\x03\x04 and the rest']);
+  const page = (over = {}) => {
+    const closes = [];
+    const offer = vi.fn(() => new Promise((resolve) => closes.push(resolve)));
+    const t = setup({ granted: ['packages'], ui: { toast: vi.fn(), offer }, ...over });
+    return { ...t, offer, close: async (answer) => (closes.shift()(answer), await new Promise((r) => setTimeout(r, 0))) };
+  };
+  const ask = (t, id = 1, params = { file: zip, name: 'water-1.3.0.zip' }) => t.send(req(id, 'packages.offer', params)).then(() => vi.waitFor(() => expect(t.offer.mock.calls.length + t.sent.length).toBeGreaterThan(0)));
+  const code = (t) => t.sent.at(-1).msg.error?.data?.code;
+
+  it('is shown, and the module hears how that ended', async () => {
+    const t = page();
+    await ask(t);
+    const [blob, name] = t.offer.mock.calls[0];
+    expect([blob.type, blob.size, name]).toEqual(['application/zip', zip.size, 'water-1.3.0.zip']);
+    expect(t.sent).toEqual([]);
+    await t.close({ saved: true, installed: '1.3.0', more: 'not for the module' });
+    expect(t.sent[0].msg.result).toEqual({ saved: true, installed: '1.3.0' });
+    await ask(t, 2);
+    await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(2));
+    await t.close(undefined); // (the window couldn't be fetched)
+    expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null } });
+  });
+
+  it('is shown one at a time', async () => {
+    const t = page();
+    await ask(t);
+    await t.send(req(2, 'packages.offer', { file: zip }));
+    await vi.waitFor(() => expect(t.sent.length).toBe(1));
+    expect([t.sent[0].msg.id, code(t), t.offer.mock.calls.length]).toEqual([2, 'busy', 1]);
+  });
+
+  it('needs the permission, a press and a page', async () => {
+    const without = page({ granted: ['notes.read'] });
+    await ask(without);
+    expect(without.sent[0].msg.error.data).toEqual({ code: 'consent_needed', permission: 'packages' });
+    const unasked = page({ acted: () => false });
+    await ask(unasked);
+    expect(code(unasked)).toBe('no_click');
+    const panel = page({ ui: { toast: vi.fn() } });
+    await ask(panel);
+    expect(code(panel)).toBe('not_here');
+    for (const t of [without, unasked, panel]) expect(t.offer).not.toHaveBeenCalled();
+  });
+
+  it('has to be a zip, of up to 10 MB', async () => {
+    const t = page();
+    await ask(t, 1, { file: new Blob(['<html>']), name: 'a.zip' });
+    expect(t.sent[0].msg.error).toMatchObject({ code: -32600, message: expect.stringMatching(/10 MB/) });
+    const big = new Blob(['PK\x03\x04', new Uint8Array(10 * 1024 * 1024)]);
+    for (const not of [new Blob([]), new Blob(['PK']), new Blob(['PK\x05\x06']), big, 'PK\x03\x04', null, undefined]) expect(await isPackage(not)).toBe(false);
+    expect(await isPackage(zip)).toBe(true);
+    expect(t.offer).not.toHaveBeenCalled();
+  });
+
+  it('is saved under a plain name', () => {
+    expect(packageName('water-1.3.0.zip')).toBe('water-1.3.0.zip');
+    expect(packageName('Water tracker 1.3.0')).toBe('Water-tracker-1.3.0.zip');
+    expect(packageName('水分 記録.ZIP')).toBe('水分-記録.zip');
+    expect(packageName('..\\../evil.exe\u202e')).toBe('evil.exe.zip');
+    for (const none of ['', '.zip', '...', '/', undefined, 7]) expect(packageName(none)).toBe('module.zip');
+    expect(packageName('板'.repeat(200))).toBe(`${'板'.repeat(76)}.zip`);
   });
 });

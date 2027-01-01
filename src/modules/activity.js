@@ -18,6 +18,7 @@ const METHOD_WORDS = {
   'storage.set': msg('Saved its data'),
   'storage.delete': msg('Deleted some of its data'),
   'uploads.add': msg('Added a picture'),
+  'packages.offer': msg('Offered a module package'),
   webhook: msg('Sent a change to its server'),
 };
 export const methodWord = (m) => t(METHOD_WORDS[m] || m);

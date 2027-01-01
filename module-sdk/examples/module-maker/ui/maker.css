@@ -1,0 +1,27 @@
+:root {
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+}
+
+/* An iPhone goes closer to a field with smaller letters than these, and stays there. */
+@media (pointer: coarse) {
+  input:not(.blocklyHtmlInput),
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+/* With the keyboard open on a small phone, or one held sideways, the code has the room of what stands over it. */
+@media (max-height: 420px) and (pointer: coarse) {
+  :root:has([data-code-editor] :is(.cm-content, input):focus) [data-over] {
+    display: none;
+  }
+}
+
+/* Who wants less movement: small things that turn or slide are there at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 1ms !important;
+  }
+}

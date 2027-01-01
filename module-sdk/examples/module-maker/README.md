@@ -1,0 +1,61 @@
+# Module maker
+
+A module that makes modules. People lay out screens, say what happens with blocks or with code, translate, try it beside their work, and pack a zip that the
+app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()`.
+
+```sh
+node module-sdk/preview.mjs module-sdk/examples/module-maker            # try it while you change it
+node module-sdk/preview.mjs module-sdk/examples/module-maker --packed   # the same as it is packed, with the app's content policy
+node module-sdk/pack.mjs module-sdk/examples/module-maker               # the zip
+npx vitest run module-sdk/examples/module-maker                         # the tests
+```
+
+## How it hangs together
+
+```
+project ──► model/generate.js ──► files of a module ──► pack/build.js ──► zip ──► the app's window (packages.offer)
+   ▲              ▲                       │
+   │              └ blocks/generate.js    └──► preview/player.js ──► a frame that runs them
+home, layout, blocks, code, words, details
+```
+
+- **A project** is one plain object that is never changed in place ([`model/project.js`](model/project.js) says what is in it). All changes are functions there: they
+  take a project and give a new one. So undo is going back to an earlier one, and each view only draws what is different.
+- **What a module does** is always code in the end. Blocks are saved as Blockly saves them, and `blocks/generate.js` writes the code for them, as a person would. It reads the
+  saved blocks and needs nothing of Blockly, so packing, the preview and the tests work without it.
+- **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
+  (`standalone/made.js`), which goes into every package. The preview runs the very same file.
+- **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
+  app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
+- **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
+  `state/saver.js` saves a moment after the last change. Of two devices that changed the same project, the one before goes under "Earlier versions".
+
+## Where things are
+
+| Folder | |
+| --- | --- |
+| `index.jsx`, `ProjectPage.jsx` | The pages, and what one works on a module with: tabs, undo, what shows over them |
+| `home/` | The first page: templates, your modules, opening a zip, earlier versions |
+| `layout/` | The planner: the list of parts, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
+| `blocks/` | `catalogue.js` and `list/` say which blocks there are, `write/` what code they become, `editor/` is Blockly |
+| `code/` | The editor (CodeMirror), completion, and checks. `sandbox.js` says what can't work in a module, before it is tried |
+| `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |
+| `data/`, `details/` | What the module remembers; its name, icon, version, places, permissions, pictures and files |
+| `problems/` | What to look at before packing, each with a way to go there or to repair it |
+| `preview/`, `standalone/` | The module as it runs, its messages, and what of it runs in a frame of its own |
+| `pack/` | The last step: the version, the check, and handing the zip to the app |
+| `guide/` | The documentation of everything a module can do. `data/` has the entries; completion and help in the code editor read them too |
+| `templates/` | What one can start from |
+| `model/` | The project, what there is to choose from, and the files that come out |
+| `state/`, `ui/` | Keeping and undoing; fields, sheets, the icon picker and the field for sums |
+
+Blockly, CodeMirror, the guide, the icons and the preview are only fetched when they are needed.
+
+## Adding something
+
+- **A part**: describe it in `CATALOGUE` of `model/catalogue.js`, draw it in `made/parts/`, give it an icon in `layout/icons.js`. The list of parts, its settings, the guide and completion
+  follow by themselves.
+- **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code.
+- **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
+- **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
+- **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js`. The tests find what has no translation.

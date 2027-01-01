@@ -31,7 +31,7 @@ function wanted() {
   })(join(import.meta.dirname, 'start.js'));
   return { files, names, missing };
 }
-const has = (file, name) => new RegExp(name === 'default' ? 'export default|export \\{[^}]*\\bdefault\\b' : `export (?:const|(?:async )?function) ${name}\\b|export \\{[^}]*\\b${name}\\b`).test(readFileSync(join(repo, file), 'utf8'));
+const has = (file, name) => new RegExp(name === 'default' ? 'export default|export \\{[^}]*\\bdefault\\b' : `export (?:const|class|(?:async )?function) ${name}\\b|export \\{[^}]*\\b${name}\\b`).test(readFileSync(join(repo, file), 'utf8'));
 
 describe('the preview, when the app changes', () => {
   const { files, names, missing } = wanted();
@@ -45,8 +45,10 @@ describe('the preview, when the app changes', () => {
     expect(Object.keys(STANDS_IN).filter((path) => !fileAt(join(repo, path)))).toEqual([]);
   });
   it('answers all calls to the server that the app makes for a module', () => {
-    const answered = [...files.get(join(import.meta.dirname, 'start.js')).matchAll(/\b(module\w+):/g)].map(([, name]) => name).sort();
+    const answered = [...files.get(join(import.meta.dirname, 'start.js')).matchAll(/\b(module\w+|offeredPackage):/g)].map(([, name]) => name).sort();
     const asked = [...files].filter(([file]) => short(file).startsWith('src/modules/custom/')).flatMap(([, text]) => [...text.matchAll(/\bApi\.(\w+)/g)].map(([, name]) => name));
-    expect([...new Set(asked)].sort()).toEqual(answered);
+    // (Only an admin is asked whether to install a package that a module offers, and nobody is one in the preview.)
+    const forAdmins = ['installModule', 'setModulePolicy'];
+    expect([...new Set(asked)].filter((name) => !forAdmins.includes(name)).sort()).toEqual(answered);
   });
 });

@@ -30,7 +30,7 @@ export const GIVE_UP = 15000;
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole), bar(what) }
+ *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole), bar(what), offer(zip, name) }
  *              bar gets what the module has in the app bar (bar.js) with press(id, value) and focus(), which goes to
  *              the frame; or null when there is no module to show it for
  *   before     async (method, params), run before a server call (save the open note, say)
@@ -71,7 +71,14 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     // (While Firefox handles a key press it doesn't move the focus into a frame: then right after it.)
     const focus = () => {
       el.focus({ preventScroll: true });
-      if (document.activeElement !== el) queueMicrotask(() => el.focus({ preventScroll: true }));
+      if (document.activeElement !== el) setTimeout(() => el.focus({ preventScroll: true }));
+    };
+    // (A window can't tell that the focus came from a frame, so it doesn't give it back.)
+    const offer = async (zip, name) => {
+      const here = document.activeElement === el;
+      const answer = await latest.current.ui.offer(zip, name);
+      if (here) focus();
+      return answer;
     };
     const showBar = (what) => {
       bar = what;
@@ -120,6 +127,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
+        ...(now.ui?.offer ? { offer } : {}),
         ...(now.ui?.bar ? { bar: showBar, barSearch: () => bar && (finds++, showBar(bar)) } : {}),
         // (Whether the block can be changed may change while the frame runs.)
         get update() {

@@ -231,6 +231,13 @@ export const Api = {
     form.append('file', file);
     return api(`/api/ext/${encodeURIComponent(id)}/uploads`, { method: 'POST', form, retry: false });
   },
+  // What is in a zip that a module offers (packages.offer) -> { result: { id, name, version, icon, permissions, slots, size,
+  // installed, code } }, or 422 with what is wrong with it. Nothing is kept: to install it, see installModule.
+  offeredPackage: (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api(`/api/ext/${encodeURIComponent(id)}/packages`, { method: 'POST', form, retry: false });
+  },
   backups: () => api('/api/admin/backups'),
   runBackup: () => api('/api/admin/backups/run', { method: 'POST' }),
   // onProgress(0..1, bytesSent, bytesTotal) while the file is sent; signal (AbortSignal) cancels it.

@@ -11,7 +11,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { pageOf, SHARED, viteConfig } from './build.mjs';
+import { buildAlone, pageOf, SHARED, viteConfig } from './build.mjs';
 import { filesOf } from './files.mjs';
 import { STANDS_IN } from './preview/stand-in.js';
 import { check } from './rules.mjs';
@@ -52,12 +52,13 @@ try {
   stop('The preview needs the libraries of this repository: run `npm ci` in its folder once');
 }
 
-// As the server says it (app/modules/custom/ext_host.py), for everything under `own`. writing: the page while it is being written, which has a script of the
-// preview's own in it. That one is known by what it says, so a script or an onclick of the module's in there does as little as in the app.
+// As the server says it (app/modules/custom/ext_host.py), for everything under `own`. (A module that makes modules may run what it made.) writing: the page
+// while it is being written, which has a script of the preview's own in it. That one is known by what it says, so a script or an onclick of the module's in
+// there does as little as in the app.
 const rules = (own, origin, writing) =>
   [
     "default-src 'none'",
-    `script-src ${own} 'wasm-unsafe-eval'${[...(writing || '').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(([, code]) => ` 'sha256-${createHash('sha256').update(code).digest('base64')}'`).join('')}`,
+    `script-src ${own} 'wasm-unsafe-eval'${manifest.permissions?.includes('packages') ? ' blob:' : ''}${[...(writing || '').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(([, code]) => ` 'sha256-${createHash('sha256').update(code).digest('base64')}'`).join('')}`,
     `style-src ${own} 'unsafe-inline'`,
     `img-src ${own} data: blob: ${origin}/uploads/ ${(manifest.network || []).join(' ')}`,
     `font-src ${own} data:`,
@@ -77,6 +78,10 @@ async function pack() {
   packed = { base: `/packed/${randomUUID().slice(0, 8)}/`, files };
 }
 if (options.packed) await pack().catch((e) => stop(e.message));
+
+// The scripts in "standalone" are made as in the package, when they are asked for and something has changed since.
+let alone = null;
+const aloneFile = async (path) => (await (alone ||= buildAlone(root, manifest))).get(path);
 
 const uploads = new Map();
 const own = (title) => `<!doctype html>
@@ -123,6 +128,8 @@ const pages = {
         }
         if (!packed && pathname.startsWith(folder)) {
           const path = pathname.slice(folder.length);
+          const made = /^standalone\/[^/]+\.(?:js|css)$/.test(path) && (await aloneFile(path));
+          if (made) return send(TYPES[extname(path)], made);
           // (Not a script that is written in the page, or a page that a script reads with ?raw: those Vite knows.)
           const isPage = path.endsWith('.html') && !searchParams.has('html-proxy') && !searchParams.has('import');
           let html = isPage ? pageOf(root, { path, title: manifest.name }) : null;
@@ -165,8 +172,8 @@ const server = await vite.createServer({
   root: repo,
   base: '/',
   appType: 'custom',
-  // (One for each module: several previews can be open.)
-  cacheDir: join(repo, 'node_modules/.vite-module-preview', createHash('sha1').update(`${root} ${!!packed}`).digest('hex').slice(0, 12)),
+  // (One for each that is open: two would take things away from each other.)
+  cacheDir: join(repo, 'node_modules/.vite-module-preview', createHash('sha1').update(`${root} ${!!packed} ${options.port}`).digest('hex').slice(0, 12)),
   plugins: [pages, standIn, ...config.plugins],
   resolve: { dedupe: SHARED }, // (from `root`: also for what is made ready in advance, which the plugins don't see)
   optimizeDeps: {
@@ -193,6 +200,7 @@ const isRead = (file, what) => file === join(root, 'module.json') || (file.start
 let packing = null;
 function onFile(what, name) {
   const file = resolve(name);
+  alone = null;
   if (!packed) return isRead(file, what) && server.ws.send({ type: 'full-reload' });
   if (!inPackage(file)) return;
   // (Several files are often saved at once.)

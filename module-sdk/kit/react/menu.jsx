@@ -14,6 +14,8 @@ export function OpenMenu({ anchor, items, label, open, close }) {
   const list = (typeof from === 'function' ? from() : from).filter(Boolean);
   const inset = list.some((i) => i.icon || i.checked != null); // (the words of all start at one line)
   const [came, setCame] = useState(null); // from which item, back here: that one has the focus again
+  // (A list to pick from begins at what is picked, any other menu at its first row, whatever is ticked further down.)
+  const now = !top && came == null && list.find((i) => !i.divider && !i.heading)?.checked != null ? list.find((i) => i.checked) : null;
   const back = () => {
     setCame(top.at);
     setPath(path.slice(0, -1));
@@ -52,13 +54,14 @@ export function OpenMenu({ anchor, items, label, open, close }) {
             role={item.checked == null ? 'menuitem' : 'menuitemcheckbox'}
             aria-checked={item.checked == null ? undefined : !!item.checked}
             aria-haspopup={item.menu ? 'menu' : undefined}
+            selected={item === now}
             disabled={item.disabled}
             onClick={() => pick(item, i)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight' && item.menu) pick(item, i);
               else if (e.key === 'ArrowLeft' && top) back();
             }}
-            sx={{ minHeight: { xs: 48, sm: 40 }, ...(item.danger && { color: 'error.main', '& .MuiListItemIcon-root': { color: 'inherit' } }) }}
+            sx={{ minHeight: { xs: 48, sm: 40 }, ...(item.danger && { color: 'error.main', '& .MuiListItemIcon-root': { color: 'inherit' } }), ...(item === now && { '&.Mui-selected': { bgcolor: 'transparent' }, '&.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': { bgcolor: 'action.hover' } }) }}
           >
             {inset && <ListItemIcon>{item.icon ? <Icon of={item.icon} fontSize="small" /> : item.checked && <Check fontSize="small" />}</ListItemIcon>}
             <ListItemText disableTypography sx={{ m: 0, overflowWrap: 'anywhere' }}>

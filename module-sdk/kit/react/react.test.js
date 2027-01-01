@@ -34,3 +34,8 @@ it('has the app’s look, in the colours that the app tells', () => {
   expect(transitions.create('opacity')).toMatch(/0ms|none|0s/);
   expect(themeOf({ mode: 'light' }).palette.mode).toBe('light');
 });
+it('joins paths that begin with a relative step', () => {
+  const Two = createElement('svg', null, createElement('path', { d: 'M1 1h2z' }), createElement('path', { d: 'm5 6 1-2z' }));
+  const Drawn = { type: { render: () => ({ props: { children: Two.props.children } }) } };
+  expect(outlineOf(Drawn)).toBe('M1 1h2zM5 6l1-2z');
+});

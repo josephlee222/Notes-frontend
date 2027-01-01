@@ -148,7 +148,7 @@ Most of these fail without a word on the page; the browser's console says more.
 | `alert()`, `confirm()`, `prompt()`, `print()` | `snack()`, `confirm()` and `ask()` of [the kit](#the-kit), or `ui.toast()` and a `<dialog>` in your page |
 | `ui.openNote()` and `ui.navigate()` without a press | They work shortly after the person clicked or pressed a key, in a code block or a side panel only when that was in your module; else they fail with `no_click`. Menu actions may always use them |
 | Links to websites, `window.open()` | Nothing opens from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
-| Downloads | [`ui.saveFile()`](#pictures) hands the person a picture that your page made. Other files can't be saved from here |
+| Downloads | [`ui.saveFile()`](#pictures) hands the person a picture that your page made, and [`packages.offer()`](#modules-that-make-modules) a module. Other files can't be saved from here |
 | Sending a form (`<form action>`) | Take the `submit` event, call `preventDefault()` and do the work in your script |
 | Cookies, `localStorage`, IndexedDB, service workers | [`storage`](#storage), which is on the server |
 | `fetch()` and pictures from hosts that aren't in `network` | List the host; people are asked about it |
@@ -190,8 +190,8 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
-- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `events`, `webhooks`. Ask only for what
-  you use: people see each one in plain words. A new version that asks for more is asked about again.
+- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `packages`, `events`, `webhooks`. Ask only
+  for what you use: people see each one in plain words. A new version that asks for more is asked about again.
 - `network`: up to 10 https origins (`https://api.example.com`, no path) your pages may connect to and load pictures
   from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
@@ -270,6 +270,8 @@ the block would have with them in it, and `block.draft('')` once they are saved.
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
 when the block was deleted, or without `code`, it gives them their words back in a message. `changesTo()` of
 [the kit](#the-kit) makes changes again by itself, and the examples with a code block show how to go with it, in `block.js`.
+
+A block without any text isn't run: give it a `template` that says something, even if it is only a name.
 
 *Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
 `scrollIntoView()` on to it, Safari doesn't, and none of them knows of the app's bars that lie over a note on phones. Call
@@ -423,8 +425,8 @@ start({
 | `el(tag, props, ...children)`, `svg(…)`, `icon(path)` | Elements. Text only ever becomes text, never HTML. What is `null` or `false` is left out, so `done && icon(DONE)` is fine |
 | `place(parent, nodes)`, `refill(node, key, make)`, `keepFocus(root, draw)`, `oncePerFrame(draw)` | Drawing again without losing the focus, the animations or a press |
 | `openMenu(anchor, items, { label })` | A menu, or a sheet from the bottom on phones. `still`: whether what it is about is still there when something is picked |
-| `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs |
-| `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu and a dialog have no room |
+| `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs. In a code block the page gets tall enough for them by itself |
+| `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu has no room |
 | `field({ label, value, check, onInput })`, `select`, `choices`, `button(label, { icon, class, onclick })`, `grow(textarea)` | Fields and buttons: put the `el` of a field in the page, `read()` gives what is in it. A text area as tall as its text |
 | `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved. In a code block `snack()` lies over your last line: take `ui.toast()` there, and a button of your own for Undo |
 | `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back. A change is a function from the text as it is to the text as it should be, or to null when what it is about is gone; `block.js` in `examples/parts` has all of it. `history.can('undo')`: whether there is something to take back |
@@ -489,7 +491,7 @@ Scripts can't be written in the page itself (see [above](#what-doesnt-work-in-th
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, uploads, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', 'zh-Hans', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -516,6 +518,7 @@ await storage.delete('view');
 const { items } = await storage.list('order/'); // [{ key, size, updated_at }] of the keys that start with this, or of all
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
+await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save or install
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
@@ -624,10 +627,10 @@ counts as one of the 30 changes a minute.
 | `notes.list` | 20 notes unless you ask for more, 200 at most; go on with `offset` |
 | `notes.updateMany` | 200 notes |
 | `storage` | 1 MB and 1,000 keys for each person; keys up to 128 characters |
-| `uploads.add` | 30 a minute and 1,000 a day for each person; a picture up to 25 MB, as in a note |
+| `uploads.add`, `packages.offer` | 30 a minute and 1,000 a day for each person, together; a picture up to 25 MB, as in a note, and a package up to 10 MB |
 | A code block | 100,000 characters |
 | `ui.toast` | 200 characters |
-| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes |
+| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes, `packages.offer` after 30 |
 
 ### Error codes
 
@@ -637,7 +640,7 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
 | `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal` or `ui.saveFile` without a click or a key press just before. Each press saves one picture |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile` or `packages.offer` without a click or a key press just before. Each press saves one picture |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -648,20 +651,28 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `too_big` | The picture is over 25 MB |
 | `quota_full` | There is no room left for the person's files |
 | `gone` | `uploads.again` for an upload that this app doesn't know |
+| `not_here` | `packages.offer` in anything but a page |
+| `busy` | The window of an earlier `packages.offer` is still open |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method` | This version of Notes doesn't know the call |
 | `no_bar` | Only a page has the app bar |
-| `-32600` | The call to `ui`, `block` or `bar` got something it can't use (`bar.set` says what in the console) |
+| `-32600` | The call to `ui`, `block`, `bar` or `packages` got something it can't use (`bar.set` says what in the console) |
 | `network` | The server can't be reached |
 | `timeout` | No answer came in time. The change may still have been made |
 | `http_<status>` | Anything else: `http_404` for a note that is gone or no longer shared, `http_400` for a value that isn't right (the message says which) |
 
 ### The look
 
-`connect()` applies the app's theme as CSS variables on `<html>` (`--notes-primary`, `--notes-background`,
-`--notes-paper`, `--notes-text`, `--notes-text-muted`, `--notes-divider`, `--notes-hover`, `--notes-font`,
-`--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`...) and `data-theme="light|dark"`, and keeps
-them up to date when the person switches themes. Durations are `0ms` when they prefer reduced motion.
+`connect()` applies the app's theme as CSS variables on `<html>` and keeps them up to date when the person switches themes,
+with `data-theme="light|dark"`:
+
+- `--notes-primary`, `--notes-accent` and `--notes-primary-container`, each with the colour for what lies on it
+  (`--notes-on-primary`, `--notes-on-accent`, `--notes-on-primary-container`)
+- `--notes-background`, `--notes-surface`, `--notes-paper`, `--notes-hover`, `--notes-divider`
+- `--notes-text`, `--notes-text-muted`, `--notes-error`
+- `--notes-font`, `--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`
+
+Durations are `0ms` when they prefer reduced motion.
 
 ## Storage
 
@@ -716,6 +727,29 @@ with their downloads; an iPhone or iPad asks where it should go, as only that ca
 `{ saved, shared }`: `saved` is false when they changed their mind, and `shared` is true when they chose where it goes. That may
 have been a chat, so don't say then that it was saved. It needs no permission, but a click or a key press just before.
 
+## Modules that make modules
+
+With the `packages` permission, a page may offer a module package that it made: a zip of up to 10 MB, as a `Blob`. It can't save or
+install anything itself. The app opens a window that says what the server found in the zip: its name and version, what it asks
+for and where it shows, or what is wrong with it. There the person saves the zip, or installs it if they are an admin.
+
+```js
+button.onclick = async () => {
+  const { saved, installed } = await packages.offer(zip, { name: 'water-1.3.0.zip' });
+  // once the window is closed. saved: they saved the zip; installed: the version that an admin installed, or null
+};
+```
+
+It works only in a page (`not_here`), just after a click or a key press (`no_click`), and one window at a time (`busy`). So have
+the zip ready, or make it within a few seconds of the press.
+
+Such a module may also run scripts from `blob:` addresses, to try what it makes in a frame of its own inside its page:
+`<iframe sandbox="allow-scripts" srcdoc="…">`. That frame has no origin either, and may load and reach no more than your page.
+Other modules can't run scripts that aren't in their package.
+
+`examples/module-maker` is such a module: people lay out screens in it, join blocks or write code, translate, try it and pack it.
+The guide inside it says what each method of the SDK and the kit does, with an example for each.
+
 ## Hearing about changes
 
 With the `events` permission, `notes.onChange` runs while the page is open, about a second after a note changes
@@ -725,7 +759,7 @@ A person's own labels, colour and reminder on a note shared with them don't chan
 `shared` notes whatever it says.
 
 While someone types, changes come every second or so. Don't call the server for each of them: wait a few seconds
-between refreshes, as the sample's `follow()` does.
+between refreshes, as `atMost()` of [the kit](#the-kit) does.
 
 ## Webhooks
 
@@ -1033,7 +1067,7 @@ packed as text. A photo is on the board at once and is uploaded meanwhile; until
 | --- | --- |
 | `app.js` | Starts, reads, says what is wrong; the boards and the app bar |
 | `page.js` | The open board and everything around it. The parts below don't know each other; they meet here |
-| `store.js` | A list of things that several devices change, kept under one key |
+| `store.js`, `merge.js` | A list of things that several devices change, kept under one key, and a thing that was changed on two of them |
 | `board.js` | The things of the open board in their order, every change to them, and undoing it |
 | `geometry.js` | Places on the board and on the screen, turning, and finding a free place for something new |
 | `canvas.js`, `selection.js` | The board on the screen: moving over it, coming closer, what is under a finger; the outline and the buttons of a thing |

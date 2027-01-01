@@ -1,5 +1,6 @@
 import { Activity, useLayoutEffect, useRef } from 'react';
 import { Box } from '@mui/material';
+import { isTyping } from '../keys.js';
 import { animate } from '../motion.js';
 import { drawBar } from './bar.js';
 import { comeBack, lastWay, useStack } from './stack.js';
@@ -29,14 +30,27 @@ export function Pages(pages) {
 
 function Coming({ page, children }) {
   const node = useRef(null);
+  const had = useRef(null); // what had the focus here last
   // (Runs each time that the page is shown.)
   useLayoutEffect(() => {
     if (!lastWay()) return;
     comeBack(page);
     // (Only a fade: with a transform, what is fixed to the window would hang on the page until it ends. <Page> moves what is in it.)
     animate(node.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'linear' });
+    // Who goes on with the keyboard is where they were on a page that shows again, and at the beginning of a new one. (A field would bring up the keys of a phone.)
+    if (document.activeElement !== document.body && document.activeElement?.checkVisibility?.() !== false) return;
+    const to = lastWay() < 0 && had.current?.isConnected && !isTyping({ target: had.current }) ? had.current : node.current;
+    if (to === node.current) {
+      to.tabIndex = -1; // (only for now: a press beside everything isn't meant for the page)
+      to.addEventListener('blur', () => to.removeAttribute('tabindex'), { once: true });
+    }
+    to.focus({ preventScroll: true });
   }, [page]);
-  return <div ref={node}>{children}</div>;
+  return (
+    <div ref={node} style={{ outline: 'none' }} onFocus={(e) => e.target !== node.current && node.current.contains(e.target) && (had.current = e.target)}>
+      {children}
+    </div>
+  );
 }
 
 /**

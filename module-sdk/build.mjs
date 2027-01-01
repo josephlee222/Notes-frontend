@@ -159,6 +159,40 @@ export async function viteConfig(root, manifest) {
   };
 }
 
+/**
+ * The scripts in a folder "standalone", each joined into one file with all that it needs and its exports kept: Map of path -> bytes. They are for what isn't a
+ * page of the module: standalone/a.js stays at ./standalone/a.js in the package, with its styles in a.css beside it, for a frame that the page makes or a worker.
+ */
+export async function buildAlone(root, manifest) {
+  const folder = join(root, 'standalone');
+  const files = new Map();
+  if (!existsSync(folder)) return files;
+  const vite = await import('vite');
+  const { config } = await viteConfig(root, manifest);
+  const text = new TextEncoder();
+  const scripts = readdirSync(folder).filter((name) => /\.jsx?$/.test(name) && !/\.test\.jsx?$/.test(name));
+  const made = scripts.map((name) =>
+    vite.build({
+      ...config,
+      mode: 'production',
+      build: {
+        write: false,
+        modulePreload: { polyfill: false },
+        reportCompressedSize: false,
+        chunkSizeWarningLimit: 2000,
+        rolldownOptions: {
+          input: join(folder, name),
+          preserveEntrySignatures: 'strict',
+          output: { codeSplitting: false, entryFileNames: 'standalone/[name].js', assetFileNames: 'standalone/[name][extname]' },
+          onLog: (level, log, go) => log.code !== 'MODULE_LEVEL_DIRECTIVE' && go(level, log),
+        },
+      },
+    }),
+  );
+  for (const { output } of await Promise.all(made)) for (const file of output) files.set(file.fileName, text.encode(file.code ?? file.source));
+  return files;
+}
+
 /** The licences of these fonts, as lie beside them or in the folder of their package. */
 function fontLicences(files, root) {
   const all = new Map(); // licence -> the fonts that have it
@@ -191,7 +225,8 @@ function loadOf(page, output, root) {
 
 /**
  * The module as browsers can run it: { files: Map of path -> bytes, pages: what each page fetches }. What the pages use is found by itself; of `given` (what is in the
- * folder, path -> bytes) module.json, the icon and the files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt").
+ * folder, path -> bytes) module.json, the icon and the files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt"). Scripts in
+ * "standalone" are made by themselves (see above).
  */
 export async function build(root, manifest, given) {
   let vite;
@@ -241,6 +276,7 @@ export async function build(root, manifest, given) {
     files.set(file.fileName, typeof body === 'string' ? text.encode(body) : body);
   }
   for (const path of files.keys()) if (/\.(?:woff|ttf)$/.test(path) && !styles.join('').replaceAll('.woff2', '').includes(posix.basename(path))) files.delete(path);
+  for (const [path, body] of await buildAlone(root, manifest)) files.set(path, body);
   for (const [path, body] of given) {
     const name = path.startsWith('public/') ? path.slice('public/'.length) : path === 'module.json' || path === manifest.icon ? path : null;
     if (name && path !== name && files.has(name)) throw new Error(`${path} would take the place of ${name} in the package: give it another name`);

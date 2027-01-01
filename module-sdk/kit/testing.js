@@ -13,6 +13,7 @@ function partsFrom(code, at) {
   const parts = [''];
   let depth = 0;
   while (at < code.length) {
+    if (/^\\['"`]/.test(code.slice(at, at + 2))) return []; // (a call that stands in a text, as in a guide for developers, isn't one)
     string.lastIndex = at;
     const [bit] = string.exec(code) || [code[at]];
     if (/^[)\]}]$/.test(bit) && depth-- === 0) break;
@@ -47,7 +48,7 @@ export function checkWords(folder, texts, more = []) {
     }
   }
   return Object.entries(texts).flatMap(([id, all]) => [
-    ...[...used].filter((text) => !all[text] && !OWN[id]?.[text]).map((text) => `${id} has no "${text}"`),
+    ...[...used].filter((text) => text && !all[text] && !OWN[id]?.[text]).map((text) => `${id} has no "${text}"`),
     ...Object.keys(all).filter((text) => !used.has(text)).map((text) => `${id} has "${text}", which nothing uses`),
     ...Object.entries(all).filter(([text, own]) => names(text) !== names(own)).map(([text]) => `${id} has other {names} in "${text}"`),
   ]);

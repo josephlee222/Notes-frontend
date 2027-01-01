@@ -107,6 +107,8 @@ describe('files', () => {
   it('says when module.json is missing or broken', () => {
     expect(check(new Map()).errors[0]).toMatch(/no module\.json/);
     expect(check(new Map([['module.json', Buffer.from('{ "id": }')]])).errors[0]).toMatch(/isn't valid JSON/);
+    expect(check(pack({ ...manifest(), name: 'Half \ud83d' })).errors).toEqual(['module.json has half a character in one of its texts']);
+    for (const name of ['\ud83d\ude00', '\\ud83d', '\\\\ud83d']) expect(check(pack({ ...manifest(), name })).errors, name).toEqual([]);
   });
 });
 

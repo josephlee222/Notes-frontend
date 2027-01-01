@@ -12,6 +12,12 @@ const isPlain = (v) => !!v && typeof v === 'object' && Object.getPrototypeOf(v) 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const copy = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
+// An emoji that was cut in two, as by text.slice(0, 20), leaves half a character. The server keeps nothing with one in it, so all that goes with it would never be saved.
+const HALF = /\p{Surrogate}/gu;
+const whole = (v) => (typeof v === 'string' ? v.replace(HALF, '\ufffd') : Array.isArray(v) ? v.map(whole) : isPlain(v) ? Object.fromEntries(Object.entries(v).map(([key, one]) => [whole(key), whole(one)])) : v);
+/** A value as it can be kept. (Written out, such a half is "\ud83d", and every whole character is itself.) */
+const keepable = (value) => (/\\ud[89a-f]/i.test(JSON.stringify(value) ?? '') ? whole(value) : value);
+
 /** What two devices made of the same value: of an object, each field from the one that changed it. Of anything else, mine. */
 export function mergeFields(mine, theirs, before) {
   if (!isPlain(mine) || !isPlain(theirs)) return mine;
@@ -133,7 +139,7 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
     dirty = false;
     saves++;
     const answer = (async () => {
-      unheard.push((sent = copy(it.value)));
+      unheard.push((sent = keepable(copy(it.value))));
       return store.set(key, sent, over);
     })();
     // (In turn, when there is one on its way already.)

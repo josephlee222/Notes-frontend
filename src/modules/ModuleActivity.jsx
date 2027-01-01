@@ -5,6 +5,7 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import ImageOutlined from '@mui/icons-material/ImageOutlined';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import SendOutlined from '@mui/icons-material/SendOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
@@ -26,7 +27,7 @@ const rowsIn = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
-const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, uploads: ImageOutlined, webhook: SendOutlined };
+const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, uploads: ImageOutlined, packages: ExtensionOutlined, webhook: SendOutlined };
 
 function Row({ row }) {
   const bad = isProblem(row.outcome, row.method);

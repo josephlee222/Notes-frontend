@@ -1,6 +1,7 @@
 // Where the preview's two pages start: "/" with the buttons, "/app/..." with the app in the frame below them.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { lookAt } from './packages.js';
 
 const given = await (await fetch('/module.json')).json();
 const draw = (part) => createRoot(document.getElementById('root')).render(createElement(part, given));
@@ -24,7 +25,7 @@ if (location.pathname === '/') {
   const { id } = given.manifest;
   window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, fail: how.fail || '', slow: 40, allow: () => [] };
   Object.assign(window.preview, { kept: () => server.keptBy(id), keep: (key, value) => server.keepFor(id, key, value) });
-  Object.assign(Api, { moduleCall: server.call, moduleUpload: server.upload, moduleConsent: async () => window.preview.allow() });
+  Object.assign(Api, { moduleCall: server.call, moduleUpload: server.upload, offeredPackage: lookAt, moduleConsent: async () => window.preview.allow() });
   document.title = given.manifest.name;
   await startLanguage();
   installOverlayScrollbars();

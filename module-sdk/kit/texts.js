@@ -50,7 +50,8 @@ export const language = () => id;
 export const locale = () => (tag ??= [...(globalThis.navigator?.languages || [])].find((l) => script(l) === script(id)) || id);
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => values?.[k] ?? all);
-const wordOf = (words, text) => (words && Object.hasOwn(words, text) ? words[text] : null);
+// (Only what was put there: "constructor" is a word like any other.)
+const wordOf = (words, text) => (words && Object.hasOwn(words, text) && typeof words[text] === 'string' ? words[text] : null);
 const lookUp = (text) => wordOf(texts, text) ?? wordOf(OWN[id], text) ?? text;
 
 /** t('{name} was added', { name }) */

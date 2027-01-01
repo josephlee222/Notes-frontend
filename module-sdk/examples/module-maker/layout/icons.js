@@ -1,0 +1,41 @@
+// The icons of parts, data and places: the catalogue only has their names, so that it can be read without any of this.
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import AddCircleOutlineOutlined from '@mui/icons-material/AddCircleOutlineOutlined';
+import ArrowDropDownCircleOutlined from '@mui/icons-material/ArrowDropDownCircleOutlined';
+import BarChartOutlined from '@mui/icons-material/BarChartOutlined';
+import CheckBoxOutlined from '@mui/icons-material/CheckBoxOutlined';
+import Crop169Outlined from '@mui/icons-material/Crop169Outlined';
+import EventOutlined from '@mui/icons-material/EventOutlined';
+import FormatListBulletedOutlined from '@mui/icons-material/FormatListBulletedOutlined';
+import GridViewOutlined from '@mui/icons-material/GridViewOutlined';
+import HighlightAltOutlined from '@mui/icons-material/HighlightAltOutlined';
+import HorizontalRuleOutlined from '@mui/icons-material/HorizontalRuleOutlined';
+import ImageOutlined from '@mui/icons-material/ImageOutlined';
+import LinearScaleOutlined from '@mui/icons-material/LinearScaleOutlined';
+import NotesOutlined from '@mui/icons-material/NotesOutlined';
+import PinOutlined from '@mui/icons-material/PinOutlined';
+import RadioButtonCheckedOutlined from '@mui/icons-material/RadioButtonCheckedOutlined';
+import SmartButtonOutlined from '@mui/icons-material/SmartButtonOutlined';
+import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
+import TableRowsOutlined from '@mui/icons-material/TableRowsOutlined';
+import TextFieldsOutlined from '@mui/icons-material/TextFieldsOutlined';
+import TitleOutlined from '@mui/icons-material/TitleOutlined';
+import ToggleOnOutlined from '@mui/icons-material/ToggleOnOutlined';
+import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
+import VerticalSplitOutlined from '@mui/icons-material/VerticalSplitOutlined';
+import ViewAgendaOutlined from '@mui/icons-material/ViewAgendaOutlined';
+import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
+import ViewWeekOutlined from '@mui/icons-material/ViewWeekOutlined';
+import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
+import { kindOf, KINDS, placeOf } from '../model/catalogue.js';
+
+const ICONS = {
+  ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
+  ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, SmartButtonOutlined, StickyNote2Outlined, TableRowsOutlined },
+  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewWeekOutlined, WebAssetOutlined },
+};
+/** The icon with this name in the catalogue. */
+export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;
+export const iconOfPart = (type) => iconNamed(kindOf(type)?.icon);
+export const iconOfData = (kind) => iconNamed(KINDS.find((k) => k.kind === kind)?.icon);
+export const iconOfPlace = (id) => iconNamed(placeOf(id)?.icon);

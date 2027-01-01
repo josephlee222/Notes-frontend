@@ -1,0 +1,784 @@
+/* How made modules look: the app's own look, from the variables it gives (--notes-…). In a layer over the kit's, so that whatever stands in a style.css
+   of the module wins. The maker draws its canvas with this, too. */
+@layer notes-kit, notes-made;
+@layer notes-made {
+  body {
+    --gap: 12px;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  body[data-wide='true'] main {
+    max-width: 1100px;
+  }
+  body[data-slot='codeblock'] main {
+    max-width: none;
+    padding: 8px 12px 12px;
+  }
+  body[data-slot='panel'] main,
+  body[data-slot='note_action'] main {
+    padding-top: 4px;
+  }
+  /* (A question of a menu action without a screen: it is in a dialog of the app already.) */
+  body[data-once] .dialog {
+    width: 100%;
+    max-height: none;
+    margin: 0 auto;
+    background: none;
+    box-shadow: none;
+  }
+  body[data-once] .dialog::backdrop {
+    background: none;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 2.75rem;
+    padding: 4px 8px 0;
+  }
+  .line h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0 8px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .loading {
+    margin: 20vh auto;
+  }
+  body[data-slot='codeblock'] .loading {
+    margin: 12px auto;
+  }
+  .unread .button {
+    margin-top: 16px;
+  }
+  body[data-slot='codeblock'] .unread {
+    padding: 12px;
+  }
+
+  /* ---- Arranging ---- */
+  .screen,
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-width: 0;
+  }
+  .screen {
+    gap: 16px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    min-width: 0;
+  }
+  .row.wraps {
+    flex-wrap: wrap;
+  }
+  .grid {
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell)), 1fr));
+  }
+  .cells-small {
+    --cell: 104px;
+  }
+  .cells-medium {
+    --cell: 168px;
+  }
+  .cells-large {
+    --cell: 260px;
+  }
+  .gap-none {
+    --gap: 0px;
+  }
+  .gap-small {
+    --gap: 6px;
+  }
+  .gap-medium {
+    --gap: 12px;
+  }
+  .gap-large {
+    --gap: 24px;
+  }
+  .row.align-center {
+    justify-content: center;
+  }
+  .row.align-end {
+    justify-content: flex-end;
+  }
+  .row.align-between {
+    justify-content: space-between;
+  }
+  .column.align-start {
+    align-items: flex-start;
+  }
+  .column.align-center {
+    align-items: center;
+  }
+  .column.align-end {
+    align-items: flex-end;
+  }
+  .part {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .row > .part {
+    flex: 0 1 auto;
+  }
+  .row > .part[data-grow],
+  .row > .column,
+  .row > .field,
+  .row > .progress.bar,
+  .row > .list,
+  .row > .chart,
+  .row > .card,
+  .row > .choice {
+    flex: 1 1 8rem;
+  }
+  .screen > .button,
+  .column > .button,
+  .screen > .picture,
+  .column > .onoff {
+    align-self: flex-start;
+  }
+  .column > .onoff,
+  .button.wide {
+    align-self: stretch;
+  }
+  .row > .button.wide {
+    flex: 1;
+  }
+  .column.align-center > .button,
+  .column.align-end > .button {
+    align-self: auto;
+  }
+  .card {
+    padding: 16px;
+    border-radius: var(--notes-radius);
+    transition: background-color var(--notes-short) linear;
+  }
+  .card.outlined {
+    background: var(--notes-paper);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+  }
+  .card.filled {
+    background: var(--notes-primary-container);
+    color: var(--notes-on-primary-container);
+  }
+  .card.plain {
+    background: var(--fill);
+  }
+  .pressable {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  @media (hover: hover) {
+    .card.pressable:hover,
+    .item > .pressable:hover {
+      background-image: linear-gradient(var(--notes-hover), var(--notes-hover));
+    }
+  }
+  .card.pressable:active,
+  .item > .pressable:active {
+    background-image: linear-gradient(var(--notes-divider), var(--notes-divider));
+  }
+
+  /* ---- Showing ---- */
+  .heading,
+  .text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .heading {
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  .heading.big {
+    font-size: 1.75rem;
+  }
+  .heading.medium {
+    font-size: 1.25rem;
+  }
+  .heading.small {
+    font-size: 1rem;
+  }
+  .text {
+    font-size: 1rem;
+  }
+  .text.quiet {
+    color: var(--notes-text-muted);
+  }
+  .card.filled .text.quiet,
+  .card.filled .progress .label {
+    color: inherit;
+    opacity: 0.75;
+  }
+  .text.small {
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+  }
+  .text.strong {
+    font-weight: 600;
+  }
+  .text.huge {
+    font-size: 3.5rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .picture {
+    display: grid;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .picture.small {
+    height: 96px;
+  }
+  .picture.medium {
+    height: 180px;
+  }
+  .picture.large {
+    height: 320px;
+  }
+  .picture.cover img {
+    object-fit: cover;
+  }
+  .picture.contain img {
+    object-fit: contain;
+  }
+  .picture.whole img {
+    height: auto;
+  }
+  .picture.icon {
+    width: 48px;
+    height: 48px;
+    flex: none;
+  }
+  .row > .picture:not(.icon) {
+    flex: 1 1 8rem;
+  }
+  .picture:empty {
+    display: none;
+  }
+  .missing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 8px 12px;
+    background: var(--fill);
+    color: var(--notes-text-muted);
+  }
+  .picture.icon .missing {
+    padding: 0;
+  }
+  .picture.icon .missing span {
+    display: none;
+  }
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .progress .track {
+    flex: 1;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--notes-divider);
+    overflow: hidden;
+  }
+  .progress i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--notes-accent);
+    transform-origin: 0 0;
+    transition: transform var(--notes-medium) var(--notes-ease);
+  }
+  .progress .label {
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+  }
+  .progress.ring {
+    position: relative;
+    justify-content: center;
+    width: 128px;
+    margin-inline: auto;
+  }
+  .row > .progress.ring {
+    margin: 0;
+  }
+  .progress.ring svg {
+    display: block;
+    width: 100%;
+    transform: rotate(-90deg);
+  }
+  .progress circle {
+    fill: none;
+    stroke: var(--notes-divider);
+    stroke-width: 9;
+  }
+  .progress circle.done {
+    stroke: var(--notes-accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--notes-medium) var(--notes-ease);
+  }
+  .progress.ring .label {
+    position: absolute;
+    inset: 16px;
+    display: grid;
+    place-content: center;
+    color: inherit;
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .progress.ring .label[hidden] {
+    display: none;
+  }
+  .chart {
+    display: flex;
+    gap: 6px;
+    height: 148px;
+  }
+  .chart.small {
+    height: 88px;
+  }
+  .chart.large {
+    height: 240px;
+  }
+  .chart .bar {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+  .chart .space {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .chart i {
+    display: block;
+    width: 100%;
+    max-width: 56px;
+    border-radius: 6px;
+    background: var(--notes-accent);
+    opacity: 0.5;
+    transition: height var(--notes-medium) var(--notes-ease), opacity var(--notes-short) linear;
+  }
+  .chart .marked i {
+    opacity: 1;
+  }
+  /* (A line says that there is nothing: without it an empty week is only a hole.) */
+  .chart .zero i {
+    min-height: 3px;
+    border-radius: 2px;
+    background: var(--notes-divider);
+    opacity: 1;
+  }
+  .chart small {
+    color: var(--notes-text-muted);
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .divider {
+    width: 100%;
+    height: 1px;
+    margin: 4px 0;
+    border: 0;
+    background: var(--notes-divider);
+  }
+  .row > .divider {
+    align-self: stretch;
+    width: 1px;
+    height: auto;
+    margin: 0;
+  }
+
+  /* ---- Pressing and filling in (on top of the kit's buttons and fields) ---- */
+  .button.outlined {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--notes-text-muted);
+  }
+  .button.primary.danger {
+    background: var(--notes-error);
+    color: var(--notes-paper);
+  }
+  .button[aria-busy='true'] {
+    opacity: 0.6;
+  }
+  .button.round.primary {
+    background: var(--notes-accent);
+    color: var(--notes-on-accent);
+  }
+  .button.round.tonal {
+    background: var(--notes-primary-container);
+    color: var(--notes-on-primary-container);
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 12px;
+    background: var(--fill);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+  }
+  .stepper .value {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    min-width: 3.5rem;
+  }
+  /* (Beside others it takes the room that its place in the row has, as a text field does: so their edges are in line.) */
+  .row > .field .stepper {
+    width: auto;
+  }
+  .row > .field .stepper .value {
+    flex: 1;
+  }
+  .field > .name:empty {
+    display: none;
+  }
+  .field .stepper input {
+    flex: 1 1 auto;
+    width: 4rem;
+    min-width: 0;
+    padding: 8px 0;
+    background: none;
+    box-shadow: none;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    field-sizing: content;
+    min-width: 2.5rem;
+  }
+  @supports (field-sizing: content) {
+    .field .stepper input {
+      width: auto;
+      max-width: 8rem;
+    }
+  }
+  .stepper:has(input:focus) {
+    box-shadow: inset 0 0 0 2px var(--notes-primary);
+  }
+  .stepper .unit {
+    color: var(--notes-text-muted);
+    white-space: nowrap;
+  }
+  .field .room,
+  .field .select {
+    min-width: 0;
+    width: 100%;
+  }
+  .field .select select {
+    min-height: 2.75rem;
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+  }
+  .field .choices input {
+    width: 1.125rem;
+    min-height: 0;
+    height: 1.125rem;
+    margin: 1px 0 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-appearance: auto;
+    appearance: auto;
+  }
+  .field .choices label {
+    font-size: 1rem;
+  }
+  .onoff {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+  .onoff:has(input:disabled) {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .onoff input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .onoff .label {
+    flex: 1;
+    min-width: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .onoff small {
+    display: block;
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+  }
+  .onoff .words {
+    transition: opacity var(--notes-short) linear;
+  }
+  .onoff.struck .words {
+    opacity: 0.6;
+    text-decoration: line-through;
+  }
+  .mark.check {
+    flex: none;
+    display: grid;
+    place-content: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px var(--notes-text-muted);
+    color: var(--notes-on-accent);
+    transition: background-color var(--notes-short) linear, box-shadow var(--notes-short) linear;
+  }
+  .mark.check .icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity var(--notes-short) linear, transform var(--notes-short) var(--notes-ease);
+  }
+  :checked ~ .mark.check {
+    background: var(--notes-accent);
+    box-shadow: none;
+  }
+  :checked ~ .mark.check .icon {
+    opacity: 1;
+    transform: none;
+  }
+  .mark.switch {
+    flex: none;
+    width: 2.75rem;
+    height: 1.625rem;
+    padding: 3px;
+    border-radius: 1rem;
+    background: var(--notes-divider);
+    transition: background-color var(--notes-short) linear;
+  }
+  .mark.switch i {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    background: var(--notes-paper);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform var(--notes-short) var(--notes-ease), background-color var(--notes-short) linear;
+  }
+  [data-theme='dark'] .mark.switch i {
+    background: #c4c4c4;
+  }
+  :checked ~ .mark.switch {
+    background: var(--notes-accent);
+  }
+  :root :checked ~ .mark.switch i {
+    background: var(--notes-on-accent);
+    transform: translateX(1.125rem);
+  }
+  :focus-visible ~ .mark {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: 2px;
+  }
+  .segments {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--fill);
+  }
+  .segments label {
+    position: relative;
+    flex: 1;
+    display: grid;
+    place-content: center;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 4px 10px;
+    border-radius: 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color var(--notes-short) linear;
+  }
+  .segments input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .segments label:has(:checked) {
+    background: var(--notes-primary-container);
+    color: var(--notes-on-primary-container);
+    font-weight: 600;
+  }
+  .segments label:has(:focus-visible) {
+    outline: 2px solid var(--notes-primary);
+  }
+  .segments .label {
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- Lists ---- */
+  .list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .list.cards {
+    gap: 8px;
+  }
+  .list.cards > .item {
+    border-radius: var(--notes-radius);
+    background: var(--notes-paper);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+  }
+  .list.cards > .item > * {
+    padding: 12px 16px;
+    border-radius: inherit;
+  }
+  .list.lines > .item + .item {
+    border-top: 1px solid var(--notes-divider);
+  }
+  .list.lines > .item > * {
+    padding: 8px 4px;
+    border-radius: 10px;
+  }
+  .list.plain {
+    gap: 4px;
+  }
+  .nothing {
+    margin: 0;
+    padding: 20px 12px;
+    color: var(--notes-text-muted);
+    text-align: center;
+  }
+  /* What one can choose from in a window: a press is the answer. */
+  .picks {
+    display: grid;
+    gap: 2px;
+    margin: 0 -12px;
+  }
+  .picks button {
+    min-height: 2.75rem;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: background-color var(--notes-short) linear;
+  }
+  .picks button:active {
+    background: var(--notes-hover);
+  }
+  @media (hover: hover) {
+    .picks button:hover {
+      background: var(--notes-hover);
+    }
+  }
+  .picks button:focus-visible {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
+  .found {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    border: 0;
+    background: none;
+    text-align: start;
+    cursor: pointer;
+  }
+  .found .icon {
+    margin-top: 1px;
+    color: var(--notes-text-muted);
+  }
+  .found .label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .found b {
+    display: block;
+    font-weight: 600;
+  }
+  .found small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+  }
+  @media (hover: hover) {
+    .found:hover {
+      background: var(--notes-hover);
+    }
+  }
+
+  /* ---- The contrast themes of Windows ---- */
+  /* (They take away colours and shadows: what is done, chosen or on shows in the colour that the person has for that, and edges are lines.) */
+  @media (forced-colors: active) {
+    .card,
+    .list.cards > .item,
+    .progress .track,
+    .segments,
+    input:not(:focus-visible) ~ .mark {
+      outline: 1px solid;
+      outline-offset: -1px;
+    }
+    .progress i,
+    .chart i,
+    .mark.switch i,
+    :checked ~ .mark {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    .chart .bar:not(.marked) i,
+    .mark.switch i {
+      background: CanvasText;
+    }
+    :root :checked ~ .mark.switch i {
+      background: HighlightText;
+    }
+    .progress circle {
+      stroke: GrayText;
+    }
+    .progress circle.done {
+      stroke: Highlight;
+    }
+    .segments label:has(:checked):not(:has(:focus-visible)) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

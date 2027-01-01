@@ -147,7 +147,9 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   draw();
   // (A list to pick from begins at what is picked, any other menu at its first row, whatever is ticked further down.)
   const [top] = rows();
-  (top?.hasAttribute('aria-checked') && rows().find((r) => r.getAttribute('aria-checked') === 'true') || top || root).focus({ preventScroll: true });
+  const first = (top?.hasAttribute('aria-checked') && rows().find((r) => r.getAttribute('aria-checked') === 'true')) || top;
+  (first || root).focus({ preventScroll: true });
+  if (first) root.scrollTop = first.offsetTop + first.offsetHeight + 8 - root.clientHeight; // (it may be below the edge of a long one)
   animate(root, sheet ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], { duration: sheet ? 250 : 150 });
   if (sheet) animate(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
 }

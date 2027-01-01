@@ -122,6 +122,16 @@ it('says what a value is written over, and gives it back with its time', async (
   expect(await entry).toEqual({ value: 5, updated_at: 't2' });
 });
 
+it('offers a package under its name, and waits for as long as the person looks at it', async () => {
+  const zip = new File(['PK'], 'water-1.0.0.zip');
+  const answer = sdk.packages.offer(zip);
+  sdk.packages.offer(zip, { name: 'other.zip' });
+  expect(sent.map((m) => [m.method, m.params.name])).toEqual([['packages.offer', 'water-1.0.0.zip'], ['packages.offer', 'other.zip']]);
+  vi.advanceTimersByTime(20 * 60_000);
+  tell({ id: sent[0].id, result: { saved: true, installed: null } });
+  expect(await answer).toEqual({ saved: true, installed: null });
+});
+
 it('says who it is as the page goes, while browsers no longer do', async () => {
   vi.stubGlobal('document', { documentElement: { style: {}, dataset: {} }, addEventListener: () => {} });
   const ready = sdk.connect();
