@@ -3,9 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, IconButton, Typography } from '@mui/material';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import InterestsOutlined from '@mui/icons-material/InterestsOutlined';
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
-import { animate, ask, openMenu, reduced, snack, t, trouble } from 'notes-kit/react';
+import { animate, ask, openMenu, openPage, reduced, snack, t, trouble } from 'notes-kit/react';
+import { useHasGallery } from '../gallery/here.js';
+import { sharePart } from '../gallery/sharePart.js';
+import { shareItem } from '../gallery/sharing.js';
+import { wasDeleted } from '../home/actions.js';
 import { kindOf, tileOf } from '../model/catalogue.js';
 import { changePart, parts, removePart, useParts } from '../state/parts.js';
 import { GroupName } from '../ui/controls.jsx';
@@ -31,6 +36,7 @@ export function useOwnTiles() {
 export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, onStop, onAdded }) {
   const [all, setAll] = useState(false);
   const group = useRef(null);
+  const canFind = useHasGallery();
   if (loading && !error) return null;
   const shown = few && !all && tiles.length > FEW ? tiles.slice(0, FEW) : tiles;
   const more = () => {
@@ -53,6 +59,7 @@ export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, o
       ) : (
         <Typography variant="body2" color="textSecondary">{t('Select a part and save it with what it does and its data. It then shows here, in all your modules.')}</Typography>
       )}
+      {canFind && <Button size="small" startIcon={<GroupsOutlined />} onClick={() => openPage('gallery', { kind: 'part' })} sx={{ mt: 0.5, ml: -1.25 }}>{t('Find parts from others')}</Button>}
     </Box>
   );
 }
@@ -91,8 +98,9 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
   };
   async function remove() {
     try {
+      const isShared = !!parts.value[own]?.shared;
       const bringBack = await removePart(own);
-      snack(t('“{name}” was deleted', { name }), { undo: () => bringBack().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again.")))) });
+      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again.")))) });
       onGone();
     } catch (e) {
       snack(trouble(e, t("That couldn't be deleted. Try again.")));
@@ -104,6 +112,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
       [
         { label: t('Rename…'), icon: EditOutlined, onPick: rename },
         { label: t('Choose an icon…'), icon: InterestsOutlined, onPick: choose },
+        shareItem(() => sharePart(own)),
         { divider: true },
         { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: remove },
       ],

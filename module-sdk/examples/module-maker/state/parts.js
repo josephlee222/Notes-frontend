@@ -1,5 +1,5 @@
 // The parts of one's own (see model/own.js), kept as the projects are: those of a person are there in all their modules, on all their devices.
-//   parts     { [key]: { name, icon: 'M…' (an outline) or '', type, about, data: [names], at, size, from: the key of the project it is from, part: its name there } }   the list of parts shows these
+//   parts     { [key]: { name, icon: 'M…' (an outline) or '', type, about, data: [names], at, size, from: the key of the project it is from, part: its name there, shared: see noteShared() in store.js } }   the list of parts shows these
 //   o:<key>   the small project, packed like p:<key>
 // What a card says counts: another name or icon is only changed there.
 import { storage } from 'notes-sdk';
@@ -48,7 +48,7 @@ export async function savePart(own, card, over) {
     setCard(key, before);
   };
 }
-/** fields: name or icon. */
+/** fields: name, icon or shared. */
 export const changePart = (key, fields) => parts.value[key] && setCard(key, { ...parts.value[key], ...fields });
 /** Take one away. Gives a function that brings it back. */
 export async function removePart(key) {

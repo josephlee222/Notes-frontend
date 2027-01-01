@@ -31,7 +31,7 @@ export default function App({ manifest, base }) {
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: false, taken: 0, toast: (text, action) => setMessage({ text, action, key: Date.now() }) }), []);
   const user = useMemo(() => {
     const info = infoOf(manifest);
-    return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...info, base, granted } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
+    return { display_name: 'You', modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...info, base, granted } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
   }, [manifest, base, granted]);
   const auth = useMemo(() => ({ user, updateUser: quiet }), [user]);
   useEffect(() => {

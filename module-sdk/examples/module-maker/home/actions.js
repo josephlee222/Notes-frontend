@@ -26,11 +26,14 @@ export async function duplicate(key, project, then) {
   }
 }
 
+/** What is said of something that went. */
+export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted. Others can still take it.', { name }) : t('“{name}” was deleted', { name }));
 /** Take one away, with the way back for a moment. Gives whether it is gone. */
 export async function remove(key, name) {
   try {
+    const isShared = !!index.value[key]?.shared;
     const bringBack = await removeProject(key);
-    snack(t('“{name}” was deleted', { name }), { undo: () => bringBack().catch((e) => sayTrouble(e, t("That couldn't be brought back. Try again."))) });
+    snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => sayTrouble(e, t("That couldn't be brought back. Try again."))) });
     return true;
   } catch (e) {
     sayTrouble(e, t("That couldn't be deleted. Try again."));

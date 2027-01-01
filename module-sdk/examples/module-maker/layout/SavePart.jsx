@@ -1,10 +1,10 @@
 // The sheet "Save as your own part": what it is called, how it looks, and what goes along with it. Saving the same part once more takes the place of the one before.
 import { useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Checkbox, Switch, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Checkbox, Typography } from '@mui/material';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
-import { commas, Icon, isEnter, snack, t, trouble } from 'notes-kit/react';
+import { commas, isEnter, snack, t, trouble } from 'notes-kit/react';
 import { describe } from '../blocks/edit.js';
 import { takePart, takesCode } from '../model/own.js';
 import { findPart } from '../model/project.js';
@@ -13,6 +13,7 @@ import { parts, readParts, savePart } from '../state/parts.js';
 import { useProject } from '../state/useProject.jsx';
 import { GroupName, Sheet, TextInput, Tile, useWide } from '../ui/controls.jsx';
 import { Note } from '../ui/Note.jsx';
+import { Row, Rows } from '../ui/Row.jsx';
 import { pickIcon } from '../ui/pickIcon.js';
 import { goesAlong, titleFor } from './goesAlong.js';
 import { iconOfPart } from './icons.js';
@@ -117,9 +118,9 @@ function SavePart({ open, close, part: wanted, code }) {
       <Box sx={{ mt: 2 }}><Still key={taken.name} {...{ project, screen, part }} /></Box>
 
       <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('What goes along')}</GroupName>
-      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-        {goesAlong(project, part, { all, now: taken, options }).map((row) => <Row key={row.id} {...row} onChange={(on) => setOptions({ ...options, [row.id]: on })} />)}
-      </Box>
+      <Rows>
+        {goesAlong(project, part, { all, now: taken, options }).map((row) => <Goes key={row.id} {...row} onChange={(on) => setOptions({ ...options, [row.id]: on })} />)}
+      </Rows>
 
       {taken.also.length > 0 && (
         <Box role="group" aria-label={t('Also on this screen')}>
@@ -145,19 +146,4 @@ function SavePart({ open, close, part: wanted, code }) {
 }
 
 /** One thing that goes along. isOn: whether it does, where one can choose. */
-function Row({ title, text, isOn, onChange }) {
-  const canChoose = isOn !== undefined;
-  const off = isOn === false;
-  return (
-    <Box component="li">
-      <Box component={canChoose ? 'label' : 'div'} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75, cursor: canChoose ? 'pointer' : undefined }}>
-        <Icon of={off ? RadioButtonUncheckedRounded : CheckCircleOutlineRounded} sx={{ fontSize: 20, flex: 'none', alignSelf: 'flex-start', color: ({ palette }) => (off ? 'text.disabled' : palette.mode === 'dark' ? '#8fd4a5' : '#14602f') }} />
-        <Box sx={{ flex: 1, minWidth: 0, opacity: off ? 0.7 : 1, transition: 'opacity 150ms' }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>{title}</Typography>
-          {text && <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere' }}>{text}</Typography>}
-        </Box>
-        {canChoose && <Switch checked={isOn} onChange={(e) => onChange(e.target.checked)} />}
-      </Box>
-    </Box>
-  );
-}
+const Goes = ({ isOn, ...row }) => <Row {...row} isOn={isOn} icon={isOn === false ? RadioButtonUncheckedRounded : CheckCircleOutlineRounded} color={({ palette }) => (isOn === false ? palette.text.disabled : palette.mode === 'dark' ? '#8fd4a5' : '#14602f')} />;
