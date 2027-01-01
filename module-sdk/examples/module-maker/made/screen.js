@@ -182,8 +182,8 @@ function makePart(first, world) {
       const showWhen = part.props?.showWhen;
       const hidden = set?.hidden ?? (showWhen ? !isYes(compile(showWhen).error || compile(showWhen).run(get)) : false);
       toggle(view.el, hidden && !p.design);
+      view.el.dataset.part = part.name;
       if (p.design) {
-        view.el.dataset.part = part.name;
         view.el.toggleAttribute('data-sometimes', !!showWhen);
         view.el.toggleAttribute('data-away', hidden);
       }

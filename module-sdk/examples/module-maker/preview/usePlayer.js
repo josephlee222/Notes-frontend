@@ -23,11 +23,12 @@ const readFile = (file) =>
  * usePlayer({ project, store, place, tokens, paused, wanted, watching, ui }):
  *   wanted   false: it isn't to run now (a menu action before it was pressed, or it runs elsewhere)
  *   watching its data shows under it
+ *   tracing  each step is to say that it runs
  *   ui       { toast(text), openNote(id), navigate(path), saveFile(file, name), close(quiet), fit(height) }, what the place has of them
  * Gives { ...state of the player, setBox, waiting, again({ fresh }), stop, press, focus, run, context, ask, setData, resetData }: setBox goes to the element that the frame fills as its ref;
  * waiting: { path, line, text } while the code can't run.
  */
-export function usePlayer({ project, store, state: settings, place, language, tokens, paused, wanted = true, watching = false, ui }) {
+export function usePlayer({ project, store, state: settings, place, language, tokens, paused, wanted = true, watching = false, tracing = false, ui }) {
   const [box, setBox] = useState(null);
   const [player, setPlayer] = useState(null);
   const [waiting, setWaiting] = useState(null);
@@ -66,6 +67,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
       onLog: (rows, left) => store.log.add(...rows.map((row) => (row.site ? { ...row, text: siteLine(latest.project, row.site) } : row)), ...(left ? [{ level: 'note', text: t('And {n} more', { n: left }) }] : [])),
       onPlace: (at) => (store.kept[place] = { ...store.kept[place], ...at }),
       onData: store.live.take,
+      onRan: (...what) => store.state.steps && store.trace.take(...what), // (one that was switched off may still speak for a moment)
       host: (next) => ({
         theme: latest.tokens,
         // (The first one may come before the page knows of this run.)
@@ -132,9 +134,14 @@ export function usePlayer({ project, store, state: settings, place, language, to
     const timer = setTimeout(async () => {
       Object.assign(last.current, { player, project, turn });
       try {
-        const [tools, { prepare }, long] = await Promise.all([kitFiles(), import('../code/transform.js'), lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null]);
+        const [tools, { prepare }, long, seeing] = await Promise.all([
+          kitFiles(),
+          import('../code/transform.js'),
+          lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null,
+          tracing ? store.seeing().catch(() => null) : null, // (without it, it runs all the same)
+        ]);
         if (!mine) return;
-        const made = makeRun(project, { place, language: lang, ...tools, prepare, long });
+        const made = makeRun(project, { place, language: lang, ...tools, prepare, long, marks: seeing?.marks });
         setTrouble(null);
         setWaiting(made.error || null);
         if (made.error) return;
@@ -145,6 +152,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
         if (settings.clean) store.startAfresh();
         store.follow(project);
         store.log.start();
+        if (made.sites) store.trace.begin(made);
         setRun(made);
         player.play(made, { back: turn.fresh && again ? null : settings.clean ? null : first ? store.kept[place] : true });
       } catch (error) {
@@ -155,16 +163,21 @@ export function usePlayer({ project, store, state: settings, place, language, to
       mine = false;
       clearTimeout(timer);
     };
-  }, [player, project, place, lang, paused, wanted, turn, store, settings.clean]);
+  }, [player, project, place, lang, paused, wanted, tracing, turn, store, settings.clean]);
 
   /** Start again. fresh: with nothing kept. */
   const again = ({ fresh = false } = {}) => {
     if (fresh) store.startAfresh();
     setTurn((old) => ({ n: old.n + 1, fresh, player }));
   };
+  const press = (id, value) => {
+    // (The app bar isn't in its frame, so that can't tell.)
+    if (player?.run?.sites && settings.steps) store.trace.take([], [{ parts: [id], isBar: true }], player.run);
+    player?.press(id, value);
+  };
   const setData = (name, value) => {
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press: (id, value) => player?.press(id, value), focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

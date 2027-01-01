@@ -308,6 +308,18 @@ describe('a project that changes', () => {
     const at = code.split('\n').findIndex((line) => line.includes('toast('));
     expect(lines[at]).toMatch(/^say-/);
   });
+  it('knows both blocks of an `if` that is on one line with what it does', () => {
+    const say = b('say', { TEXT: words('Done') });
+    const inner = b('if', { IF0: data_('loud'), DO0: [say] });
+    const outer = b('if', { IF0: data_('loud'), DO0: [inner] });
+    const { code, lines, heads } = make([pressed(outer, b('if', { IF0: data_('loud'), DO0: [b('back'), b('back')] }))]);
+    const all = code.split('\n');
+    const at = all.findIndex((line) => line.includes('toast('));
+    expect(all[at]).toBe("    if (data.loud) toast('Done');");
+    expect([lines[at], heads]).toEqual([say.id, { [at + 1]: inner.id }]);
+    expect(lines[at - 1]).toBe(outer.id);
+    expect(code).not.toContain('\0');
+  });
 });
 
 it('leaves out what lies about, and what is switched off', () => {

@@ -78,17 +78,30 @@ export const indent = (lines) => {
 };
 /** if (…) { … }, or on one line where what is inside is one short thing. short: whether that may be. */
 export function around(head, lines, short = false) {
-  if (short && lines.length === 1 && !/^(?:const|let|if|for|while|try|async|function|\/\/)\b|^\/\//.test(lines[0]) && !lines[0].includes('\n') && head.length + bare(lines[0]).length < LINE) return [`${head} ${lines[0]}`];
+  if (short && lines.length === 1 && !/^(?:const|let|if|for|while|try|async|function|\/\/)\b|^\/\//.test(lines[0]) && !lines[0].includes('\n') && head.length + bare(lines[0]).length < LINE) return [`${head}${EMPTY_HEAD} ${lines[0]}`];
   return lines.length ? [`${head} {`, ...indent(lines), '}'] : [`${head} {}`];
 }
 
-// (Which block a line comes from goes with it behind a sign that no code has, until the file is done.)
+// (Which block a line comes from goes with it behind a sign that no code has, until the file is done. Two blocks share a line where an `if` has one short thing inside: the outer
+// one is then behind its head, with the sign twice.)
 const MARK = /\0([^\0]*)\0/g;
-export const marked = (line, id) => (id && !line.includes('\0') ? line.replace(/^[^\n]*/, (first) => `${first}\0${String(id).replaceAll('\0', '')}\0`) : line);
-export const bare = (line) => line.replace(MARK, '');
-/** { code, lines: [the id of the block of each line, or ''] } */
+const HEAD = /\0\0([^\0]*)\0\0/g;
+const EMPTY_HEAD = '\0\0\0\0';
+export function marked(line, id) {
+  if (!id) return line;
+  const own = String(id).replaceAll('\0', '');
+  const headed = line.replace(EMPTY_HEAD, () => `\0\0${own}\0\0`);
+  return headed.replace(HEAD, '').includes('\0') ? headed : headed.replace(/^[^\n]*/, (first) => `${first}\0${own}\0`);
+}
+export const bare = (line) => line.replace(HEAD, '').replace(MARK, '');
+/** { code, lines: [the id of the block of each line, or ''], heads: { line: the id of the block that the `if` in it is } } */
 export function unmarked(text) {
   let now = '';
-  const lines = text.split('\n').map((line) => (now = [...line.matchAll(MARK)].at(-1)?.[1] || (line.trim() ? now : '')));
-  return { code: text.replace(MARK, ''), lines };
+  const heads = {};
+  const lines = text.split('\n').map((line, i) => {
+    const head = [...line.matchAll(HEAD)][0]?.[1];
+    if (head) heads[i + 1] = head;
+    return (now = [...line.replace(HEAD, '').matchAll(MARK)].at(-1)?.[1] || (line.trim() ? now : ''));
+  });
+  return { code: bare(text), lines, heads };
 }

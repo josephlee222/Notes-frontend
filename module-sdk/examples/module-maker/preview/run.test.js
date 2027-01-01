@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { marks } from '../code/marks.js';
 import { prepare } from '../code/transform.js';
 import { addData, addPlace, addScreen, newProject, putPart, setFields, setLogic, setPicture } from '../model/project.js';
 import { labelOf, languageFor, languagesOf, makeRun } from './run.js';
@@ -65,4 +66,16 @@ it('the languages that it can be seen in', () => {
 it('the name of a place', () => {
   const project = addPlace(base, 'action', { title: 'Add' });
   expect([labelOf(project, 'action', 'en'), labelOf(project, 'action', 'ja'), labelOf(project, 'page', 'ja')]).toEqual(['Add', '追加', '水']);
+});
+it('has marks only when they are asked for, and only in what somebody wrote', () => {
+  const one = withCode("import { when } from './kit.js';\nwhen.pressed('add', () => {});");
+  const plain = run(one);
+  expect(plain).toMatchObject({ count: null, sites: null });
+  const made = run(one, { marks });
+  expect(made.sites).toMatchObject([{ path: 'main.js', line: 2, kind: 'start', when: 'pressed', of: 'add' }]);
+  expect(made.count).toBe(1);
+  expect(made.key).not.toBe(plain.key);
+  expect(made.scripts.filter((one) => one.path !== 'main.js')).toEqual(plain.scripts.filter((one) => one.path !== 'main.js'));
+  expect(run(base, { marks })).toMatchObject({ count: 0, sites: [] });
+  expect(run(base, { marks }).key).not.toBe(run(base).key);
 });

@@ -38,9 +38,12 @@ function reached(order, entry) {
  *   key      changes when anything of it does
  *   slot     as module.json has it; module: { id, name, version }, the name in this language
  *   open     names of the data that is only there while it is open
- * tools: { kit, styles } of pack/kitFiles.js, prepare of code/transform.js, and long: stretchWords() for the test language, when it is that.
+ *   project  what it was made of
+ *   count, sites   how many marks are in the scripts, and what they stand for; null without `marks`
+ * tools: { kit, styles } of pack/kitFiles.js, prepare of code/transform.js, and long: stretchWords() for the test language, when it is that. marks: that of code/marks.js, when
+ * one wants to see it run.
  */
-export function makeRun(given, { place, language, kit, styles, prepare, long = null }) {
+export function makeRun(given, { place, language, kit, styles, prepare, long = null, marks = null }) {
   const project = spoken(given, long);
   const files = textFiles(project);
   // (The package has its pictures as files. Here the screens ask for their addresses: world.file in made/app.js.)
@@ -48,7 +51,8 @@ export function makeRun(given, { place, language, kit, styles, prepare, long = n
   if (long) files.set('words.js', `export default ${JSON.stringify(project.words)};`);
   files.set('kit.js', kit);
   const entry = `${PAGE_FILES[place]}.js`;
-  const { order, errors } = prepare(files, { guard: true });
+  const written = new Set(['shared.js', ...Object.keys(project.screens).map((name) => `${name}.js`), ...Object.keys(project.files)]); // (nobody wants to see ours run)
+  const { order, errors, sites } = prepare(files, { guard: true, marks: marks && { add: marks, of: (path) => written.has(path) } });
   if (!order.some((one) => one.path === entry)) {
     const mine = new Set([`${PAGE_FILES[place]}.js`, 'shared.js', ...project.places[place].screens.map((name) => `${name}.js`), ...Object.keys(project.files)]);
     return { error: errors.find((e) => mine.has(e.path)) || errors[0] || { path: entry, line: 1, text: '' } };
@@ -75,8 +79,11 @@ export function makeRun(given, { place, language, kit, styles, prepare, long = n
     granted,
     open: Object.keys(project.data).filter((n) => project.data[n].keep === 'open'),
     template: place === 'block' ? startOfBlock(project) : '',
+    count: sites ? sites.length : null,
+    sites: sites || null,
+    project: given,
     empty: !project.screens[at.screens[0]].parts.length && !files.has(`${at.screens[0]}.js`),
   };
-  run.key = [language, JSON.stringify([slot, granted, run.module, run.label]), ...scripts.filter((s) => s.path !== 'kit.js').map((s) => s.path + JSON.stringify(s.parts)), ...own, ...Object.entries(pictures).flat()].join('\n');
+  run.key = [language, !!marks, JSON.stringify([slot, granted, run.module, run.label]), ...scripts.filter((s) => s.path !== 'kit.js').map((s) => s.path + JSON.stringify(s.parts)), ...own, ...Object.entries(pictures).flat()].join('\n');
   return run;
 }
