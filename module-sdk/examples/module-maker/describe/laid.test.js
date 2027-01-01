@@ -37,4 +37,12 @@ describe('An answer after another one', () => {
     expect(laidOver({ had: all({ ...WATER, 'more.json': '{}' }), more: true }, next).files['more.json']).toBe('{}');
     expect(Object.keys(laidOver({ had, more: true }, all({ 'module.json': '{ "name": "Water" }' })).files)).toEqual(Object.keys(WATER));
   });
+  it('keeps the screens that it may still name, when it was cut off there', () => {
+    const cut = all({ 'module.json': '{ "name": "Water", "places": { "page": ["main", "da' }, [], 'module.json');
+    for (const more of [true, false]) {
+      const now = laidOver({ had, more }, cut);
+      expect(Object.keys(now.files)).toEqual(Object.keys(WATER));
+      expect(laidOver({ had: now, more: true }, all(head('Water', 'main', 'day')))).toEqual(all(WATER));
+    }
+  });
 });

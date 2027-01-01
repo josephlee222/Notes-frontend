@@ -118,7 +118,7 @@ function Look({ item, project, isLess, runs: may, again }) {
         <Stage of={preview} sx={STAGE} />
       ) : (
         <Box sx={{ ...STAGE, position: 'relative', bgcolor: 'background.default' }}>
-          <Says icon={BlockOutlined} title={t('Stopped')} text={t('Something takes very long, or never ends.')}>
+          <Says icon={BlockOutlined} title={t('Stopped')} text={t('It may have got stuck last time.')}>
             <Button size="small" variant="contained" onClick={() => setRuns(true)}>{t('Run it again')}</Button>
           </Says>
         </Box>

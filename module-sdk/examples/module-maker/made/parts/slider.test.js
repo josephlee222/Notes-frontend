@@ -55,16 +55,21 @@ describe('a slider', () => {
     touch('pointercancel');
     input.dispatchEvent(new Event('change')); // (as Chrome does)
     expect([data.pages, shown(), input.value, heard()]).toEqual([4, '4', '4', []]);
+    const tap = (value) => {
+      touch('pointerdown');
+      pull(input, value, 'input');
+      pull(input, value, 'change');
+    };
+    tap(6); // (right after that it counts again)
+    expect([data.pages, shown(), heard()]).toEqual([6, '6', [6]]);
     touch('pointerdown');
     pull(input, 2, 'input');
     touch('pointermove', 60);
     expect(data.pages).toBe(2);
     pull(input, 3, 'input');
     pull(input, 3, 'change');
-    touch('pointerdown');
-    pull(input, 9, 'input');
-    pull(input, 9, 'change');
-    expect([data.pages, heard()]).toEqual([9, [3, 9]]);
+    tap(9);
+    expect([data.pages, heard()]).toEqual([9, [6, 3, 9]]);
     touch('pointerdown');
     touch('pointermove', 80);
     pull(input, 10, 'input');
@@ -72,6 +77,6 @@ describe('a slider', () => {
     expect([data.pages, input.value]).toEqual([9, '9']);
     pull(input, 8, 'input'); // (with the keys)
     pull(input, 8, 'change');
-    expect([data.pages, heard()]).toEqual([8, [3, 9, 8]]);
+    expect([data.pages, heard()]).toEqual([8, [6, 3, 9, 8]]);
   });
 });

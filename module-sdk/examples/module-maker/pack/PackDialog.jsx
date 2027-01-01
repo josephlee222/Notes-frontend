@@ -167,7 +167,7 @@ const whyNot = (e) =>
     consent_needed: t('“Hand over modules” is off. Allow it in Settings › Features.'),
     not_here: t("To pack, open the module maker from the app's menu."),
     busy: t('Close the other window with a module first.'),
-    no_click: t('That took too long. Try again.'),
+    no_click: t('Try again in a moment.'), // (the last press was long ago, or it is the one that closed the app's window)
   });
 
 /** What went wrong, near the top, and brought into view: who pressed "Pack" may have scrolled past it. */

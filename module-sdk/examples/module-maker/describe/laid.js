@@ -24,8 +24,8 @@ export function laidOver({ had, more, sent }, found) {
   if (!found) return had;
   const { files, gone, cut } = found;
   if (!had || (!more && !sent && isAnother(found, had))) return { files, gone, cut };
-  // (Screens that it no longer names are gone, and so is what happened on them.)
-  const { screens = [] } = headOf(files);
+  // (Screens that it no longer names are gone, and so is what happened on them. Of a list that was cut off nobody knows that.)
+  const { screens = [] } = cut === HEAD ? {} : headOf(files);
   const left = screens.length ? (headOf(had.files).screens || []).filter((name) => !screens.includes(name)).flatMap((name) => [`${name}.json`, `${name}.js`]) : [];
   const rest = Object.entries(had.files).filter(([name]) => !gone.includes(name) && !left.includes(name));
   return { files: { ...Object.fromEntries(rest), ...files }, gone: [...new Set([...had.gone, ...gone])].filter((name) => !Object.hasOwn(files, name)), cut };

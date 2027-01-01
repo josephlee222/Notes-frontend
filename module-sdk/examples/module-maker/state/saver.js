@@ -6,6 +6,12 @@ const RETRY = 10_000;
 const STALE = 15_000; // older than this, it is looked at again when the person comes back to the page
 const TRIES = 5; // so often is it put over what other devices wrote, before it waits for a while
 
+/**
+ * Whether somebody may be about to leave with this 'blur' or 'keydown'. When all of the app is closed or loaded again, nothing that is said at the last moment gets out of a frame. Who
+ * goes for the address line, for another window or for the keys that do it leaves the page a moment before.
+ */
+export const isLeaving = (e) => e.type === 'blur' || e.key === 'F5' || ((e.ctrlKey || e.metaKey) && /^[rwq]$/i.test(e.key));
+
 const savers = new Map(); // key -> the one of a project that is open, or of one that still has something to save
 
 /**
@@ -92,9 +98,7 @@ export function makeSaver({ key, editor, stamp, isKept = true, onState = () => {
     editor.change(written);
     say('newer');
   }
-  // (When all of the app is closed or loaded again, nothing that is said at the last moment gets out of a frame. Who goes for the address line, for another window or for the
-  // keys that do it leaves the page a moment before.)
-  const leaves = (e) => (e.type === 'blur' || e.key === 'F5' || ((e.ctrlKey || e.metaKey) && /^[rwq]$/i.test(e.key))) && void flush();
+  const leaves = (e) => isLeaving(e) && void flush();
   const turned = () => (document.visibilityState === 'hidden' ? void flush() : isOpen && look());
   function end() {
     stop();

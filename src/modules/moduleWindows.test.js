@@ -4,10 +4,11 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ api: vi.fn(), call: vi.fn(), consent: vi.fn() }));
+const server = vi.hoisted(() => ({ api: vi.fn(), call: vi.fn(), consent: vi.fn(), toast: vi.fn() }));
 vi.mock('../api', () => ({ api: server.api, Api: { moduleCall: server.call } }));
 vi.mock('../AuthContext', () => ({ useAuth: () => ({ user: { username: 'mina' }, updateUser: () => {} }) }));
 vi.mock('./custom/server', async () => ({ ServerContext: (await import('react')).createContext({ consent: server.consent }) }));
+vi.mock('../components/shell', () => ({ useShell: () => ({ toast: server.toast }) }));
 const { default: GalleryShare } = await import('./GalleryShare');
 const { default: PermissionQuestion } = await import('./PermissionQuestion');
 const { default: ReportTemplate } = await import('../components/ReportTemplate');
@@ -64,6 +65,16 @@ it('says when others won’t see it, as an admin hid what it takes the place of'
     expect([text().includes("Others can't see it."), text().includes('Everyone with Cards can see and copy it.')]).toEqual([!!hidden, !hidden]);
   }
   expect(server.call.mock.calls[0]).toEqual(['cards', 'gallery.list', { mine: true, limit: 60 }]);
+});
+
+it('says so afterwards when only the server knew that', async () => {
+  for (const [hidden, said] of [[true, "An admin hid this. Others can't see it."], [undefined, 'Shared']]) {
+    server.api.mockResolvedValue({ result: { shared: { id: 'a', revision: 2, hidden } } });
+    await show(GalleryShare, { key: said, from: 'cards', module: 'Cards', item: itemToShare({ key: 'k', kind: 'deck', title: 'Words', content: 1 }) });
+    await pass(700);
+    await press(button('Share'));
+    expect(server.toast).toHaveBeenLastCalledWith(said);
+  }
 });
 
 it('can’t be taken back while it is on its way', async () => {
