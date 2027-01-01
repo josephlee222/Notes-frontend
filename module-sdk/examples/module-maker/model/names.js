@@ -6,7 +6,9 @@ export const LANGUAGES = ['en', 'ja', 'zh-Hans', 'zh-Hant'];
 export const COLORS = ['#1a73e8', '#1b7f4b', '#c2571a', '#7b4fc9', '#b3386b', '#00838f', '#5f6368', '#9a5b00'];
 /** What can't be the name of a screen: these are files of every package, or words of the language. */
 export const RESERVED = ['page', 'panel', 'block', 'action', 'project', 'words', 'kit', 'shared', 'module', 'maker', 'index'];
-const WORDS = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static await async of and or not contains nothing item index given note screen data when part go back t tn arguments eval undefined NaN Infinity'.split(' '));
+/** What these words mean in code and sums is the kit's, so nothing else can be called so. */
+export const TAKEN = 'item index given note screen data when part go back t tn'.split(' ');
+const WORDS = new Set([...'break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static await async of and or not contains nothing arguments eval undefined NaN Infinity'.split(' '), ...TAKEN]);
 // (Of the numbers only those that JavaScript takes: "m²" is no name there. And no $: what a module keeps for itself starts with one.)
 export const NAME = /^[\p{L}_][\p{L}\p{Nd}_]{0,39}$/u;
 /** Whether a name can be used in code and sums. (Every object has a "constructor" and the like already.) */

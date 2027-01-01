@@ -25,17 +25,21 @@ function placeIn(at, { project, files, called }) {
 }
 
 /**
- * The text for the clipboard, or '' when there is nothing to put right.
+ * What isn't right, as lines: '- main.js, line 4, `data.goal += 1`: There is no data called “goal”'.
  *   project, notes, called   as projectFrom gives them (the project with its code, before it became blocks)
- *   files                    those of the answer
+ *   files                    those of the answer, or filesOf(project)
  *   problems                 problemsOf(project) and codeProblems(project)
  */
-export function wrongFor({ project, files, notes = [], problems = [], called = { screens: {}, parts: {} } }) {
+export function toldOf({ project, files, notes = [], problems = [], called = { screens: {}, parts: {} } }) {
   const left = notes.filter(({ level }) => level !== 'hint').map(({ file, where, text }) => [[file, where && `"${where}"`], text]);
   const found = problems.filter(({ level }) => level !== 'hint').map(({ at, text }) => [placeIn(at, { project, files, called }), text]);
-  const all = [...new Set([...left, ...found].map(([place, text]) => `- ${place.filter(Boolean).join(', ')}: ${text}`))].slice(0, MOST);
-  if (!all.length) return '';
-  return ['These things are wrong in your last answer:', ...all, `Put them right. Answer only with the files that change, each of them whole, in one code block as before, with ${END} at the end.`].join('\n');
+  return [...new Set([...left, ...found].map(([place, text]) => `- ${place.filter(Boolean).join(', ')}: ${text}`))].slice(0, MOST);
+}
+/** The text for the clipboard, or '' when there is nothing to put right. */
+export function wrongFor(all) {
+  const told = toldOf(all);
+  if (!told.length) return '';
+  return ['These things are wrong in your last answer:', ...told, `Put them right. Answer only with the files that change, each of them whole, in one code block as before, with ${END} at the end.`].join('\n');
 }
 
 /** What to ask for when an answer was cut off in this file. */

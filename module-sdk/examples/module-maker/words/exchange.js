@@ -5,8 +5,10 @@ import { builtIn, holesOff, sameHoles, setWord, textsOf, wordOf } from '../model
 import { fixHoles, plainHoles } from './holes.js';
 import { readAnswer } from './readAnswer.js';
 
-const NAMES = { en: 'English', ja: 'Japanese', 'zh-Hans': 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
-const STYLE = {
+/** What a language is called in a request. */
+export const NAMES = { en: 'English', ja: 'Japanese', 'zh-Hans': 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
+/** How texts are in each. */
+export const STYLE = {
   en: 'English: plain and friendly, sentence case ("Add a glass"), no full stop after labels and buttons.',
   ja: 'Japanese: sentences in です・ます, buttons and titles as short nouns or verbs (保存, 追加). Never あなた. No space between Japanese and Latin letters or digits.',
   'zh-Hans': 'Simplified Chinese: mainland wording, 你 and not 您, a space between Chinese and Latin letters or digits, full-width punctuation.',

@@ -23,6 +23,13 @@ home, layout, blocks, code, words, details
   take a project and give a new one. So undo is going back to an earlier one, and each view only draws what is different.
 - **What a module does** is always code in the end. Blocks are saved as Blockly saves them, and `blocks/generate.js` writes the code for them, as a person would. It reads the
   saved blocks and needs nothing of Blockly, so packing, the preview and the tests work without it.
+- **Code as blocks** is `blocks/read/`. `tree.js` makes of code what it means, `patterns.js` asks the writers of the blocks what each kind becomes and looks for that in it, and `values.js` and `statements.js`
+  do those that hold others. Nothing is only thought to be right: the blocks are written as code again, and both trees have to mean the same (`same.js`). Where they don't, that place stays code, in a
+  block of its own, and the rest becomes blocks. `blocksFrom()` does it for a file, `withBlocks()` for a project.
+- **An AI app can write one.** Nothing is sent from here: the person copies a request, and pastes the answer. `describe/ask.js` makes the request, out of the catalogue and the guide. The answer is files, each after a line
+  with its name (`describe/format.js`), and `describe/files.js` writes a project in the same way, for a change of it. `describe/read.js` makes a project of them with a kind eye: names, looks and icons that only
+  nearly fit are put right, and what has to be left out is told. `describe/result.js` has all that there is to know of an answer, in one call, `describe/wrong.js` the text to send back when something
+  isn't right, and `describe/changes.js` what is different from before.
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
   (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has
   those too, so that no other module is larger for them (`pack/kitFiles.js`).
@@ -54,9 +61,10 @@ home, layout, blocks, code, words, details
 | `index.jsx`, `ProjectPage.jsx` | The pages, and what one works on a module with: tabs, undo, what shows over them |
 | `home/` | The first page: templates, your modules, opening a zip, earlier versions |
 | `layout/` | The planner: the list of parts, those of one's own too, the canvas with dragging, and what can be set. The canvas shows the real parts of `made/` |
-| `blocks/` | `catalogue.js` and `list/` say which blocks there are, `write/` what code they become, `editor/` is Blockly |
+| `blocks/` | `catalogue.js` and `list/` say which blocks there are, `write/` what code they become, `read/` makes blocks of code, `editor/` is Blockly |
 | `code/` | The editor (CodeMirror), completion, and checks. `sandbox.js` says what can't work in a module, before it is tried |
 | `words/` | The table of texts, a dictionary of common words, and handing the texts to a translator or an assistant and back |
+| `describe/` | A module by way of an AI app: the request, the answer, a project as files and back, and what is different. `answers/` has real answers, for the tests |
 | `data/`, `details/` | What the module remembers; its name, icon, version, places, permissions, pictures and files |
 | `problems/` | What to look at before packing, each with a way to go there or to repair it |
 | `preview/`, `standalone/` | The module as it runs, and under it its messages, its data and what of it runs. `standalone/` is what is in the frame, each file joined into one |
@@ -71,7 +79,7 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 ## Adding something
 
 - **A part**: describe it in `CATALOGUE` of `model/catalogue.js`, draw it in `made/parts/`, give it an icon in `layout/icons.js` and an example in `guide/data/parts.js`. The list of parts, its
-  settings, the blocks, completion, the checks and the guide follow by themselves, out of what the entry says. Where they need to know something about a part, give it a word in the entry and don't ask for its type. The head of `catalogue.js` has all that an
+  settings, the blocks, completion, the checks, the guide and the request for an AI app follow by themselves, out of what the entry says. Where they need to know something about a part, give it a word in the entry and don't ask for its type. The head of `catalogue.js` has all that an
   entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
   in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
 - **A large part**, which only few modules have and which would make all others larger:
@@ -84,7 +92,10 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 - **A part that shows one of its parts at a time**, as the tabs do: give it `only`, and each of those `inside`. On the canvas `p.pane` says which one shows, and an element with `data-tab`, the name of
   the part, is its label: pressed it selects that part, and what is dragged over it opens it. Which one is open is `panes` in `layout/Planner.jsx`, and its list in the settings is `layout/PanesInput.jsx`.
 - **Something else that can happen to a part**: a line in `EVENTS` of `model/catalogue.js`, one in `made/when.js` and a block `when_<event>`, with its entry in the guide.
-- **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code.
+- **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code, and
+  `blocks/read/read.test.js` one that can't be found in code again: those that hold others, give a name or grow have to be put into `blocks/read/values.js` or `statements.js`.
+- **What AI apps get wrong**: another word for something that there is belongs into `describe/aliases.js`, a command that they use in a wrong way into `describe/briefs.js`, and an answer that was read badly
+  into `describe/answers/`.
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
-- **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js`. The tests find what has no translation.
+- **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js` and how texts are in it in `words/exchange.js`. The tests find what has no translation.

@@ -48,7 +48,7 @@ export function value(w, o, env) {
   if (!w || !o) return !w && !o;
   if (env.holes && w.k === 'id' && w.name.startsWith('$_')) {
     if (env.holes.has(w.name)) return sameTree(env.holes.get(w.name), o);
-    if (w.written && o.k !== 'lit') return false;
+    if (w.only && !w.only(o)) return false;
     if (some(o, (x) => x.k === 'id' && env.back.has(x.one))) return false;
     env.holes.set(w.name, o);
     return true;

@@ -10,9 +10,11 @@ import { treeOf } from './tree.js';
 /** Whether nothing but the code of its writer is needed to know a block again. */
 const isPlain = (block) => block.is !== 'when' && !block.grows && !argsOf(block).some((a) => a.body || a.pick === 'name' || (a.write && !a.time));
 const hole = (input) => ({ type: 'code_value', id: input, fields: { CODE: `$_${input}` } });
-/** What is put into a gap once more, as a writer writes something else for what it knows more of: data of the made-up project, and a day that is surely one. */
-const KNOWN = { list: ['$things'], day: ['$day', 'today'], text: ['$text'] };
-const inGap = (is, id) => (is === 'today' ? { type: 'today', id } : is === '$text' ? { type: 'text', id, fields: { TEXT: is } } : { type: 'data', id, fields: { DATA: is } });
+/** What is put into a gap once more, as a writer writes something else for what it knows more of: data of the made-up project, a day that is surely one, a note that has its text with it. */
+const KNOWN = { list: ['$things'], day: ['$day', 'today'], text: ['$text'], note: ['note_beside'] };
+/** What else it can stand for then, where that isn't anything. */
+const ONLY = { $text: (e) => e.k === 'lit', note_beside: (e) => isCall(e, 'note') };
+const inGap = (is, id) => (['today', 'note_beside'].includes(is) ? { type: is, id } : is === '$text' ? { type: 'text', id, fields: { TEXT: is } } : { type: 'data', id, fields: { DATA: is } });
 
 /** What a piece of code is looked up by: most patterns can't be it. */
 function keyOf(e) {
@@ -29,12 +31,12 @@ function weigh(tree) {
   each(tree, (e) => void (sum += e.k === 'id' && e.name.startsWith('$_') ? 0 : e.k === 'lit' && /^\$[A-Z]/.test(e.v) ? 0.2 : 1));
   return sum;
 }
-/** With its sign again, where something known was put into a gap. written: it stands only for what is written out, too. */
+/** With its sign again, where something known was put into a gap. */
 function withSigns(e, signs) {
   if (Array.isArray(e)) return e.map((one) => withSigns(one, signs));
   if (!e || typeof e !== 'object') return e;
-  const is = isData(e) ? e.key.v : isCall(e, 'today') ? 'today' : isLit(e, '$text') && '$text';
-  if (is && signs.has(is)) return { k: 'id', name: signs.get(is), written: is === '$text' };
+  const is = isData(e) ? e.key.v : isCall(e, 'today') ? 'today' : isCall(e, 'note') ? 'note_beside' : isLit(e, '$text') && '$text';
+  if (is && signs.has(is)) return { k: 'id', name: signs.get(is), only: ONLY[is] };
   return Object.fromEntries(Object.entries(e).map(([key, one]) => [key, key === 'one' || BESIDE.has(key) ? one : withSigns(one, signs)]));
 }
 
@@ -74,7 +76,7 @@ function patterns() {
     for (const way of waysOf(block)) {
       const tree = treeFor(block, way);
       if (!tree) continue;
-      const sign = JSON.stringify(tree, (key, v) => (['one', 'written'].includes(key) || BESIDE.has(key) ? undefined : v));
+      const sign = JSON.stringify(tree, (key, v) => (key === 'one' || BESIDE.has(key) ? undefined : v));
       // (More or less than 0 is what the block that compares says, too.)
       const isComparison = block.type !== 'compare' && tree.k === 'bin' && tree.a.name?.startsWith('$_') && tree.b.k === 'lit';
       if (seen.has(sign) || isComparison) continue;
