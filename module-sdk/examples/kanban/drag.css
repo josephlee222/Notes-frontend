@@ -1,4 +1,4 @@
-/* What is dragged (sortable() of the kit) and what flies over the page (motion.js), for the page and for boards in notes. */
+/* What is dragged (sortable() of the kit) and what flies over the page (notes-kit/slide), for the page and for boards in notes. */
 .card {
   list-style: none;
 }
@@ -11,13 +11,4 @@
   to {
     transform: rotate(1.5deg) scale(1.02);
   }
-}
-.flying {
-  position: fixed;
-  z-index: 9;
-  pointer-events: none;
-  list-style: none;
-}
-.flying > * {
-  height: 100%;
 }

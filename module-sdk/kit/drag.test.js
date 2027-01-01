@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   fire('pointercancel', 0, 0);
   document.body.replaceChildren();
+  vi.runOnlyPendingTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -102,8 +103,24 @@ describe('dragging with a mouse', () => {
     expect(names()).toEqual(['bac', 'd', '']);
     fire('pointerdown', 320, 60);
     fire('pointermove', 520, 400);
+    // (The only one in a list has no gap beside it.)
+    expect([...root.querySelectorAll('ul')].map((list) => ['--room', '--less'].map((name) => list.style.getPropertyValue(name)))).toEqual([['0px', '0px'], ['0px', '-40px'], ['40px', '0px']]);
     fire('pointerup', 520, 400);
     expect(names()).toEqual(['bac', '', 'd']);
+  });
+  it('is no click when it is let go', () => {
+    const click = vi.fn();
+    begin();
+    root.addEventListener('click', click);
+    const press = () => at('a').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    fire('pointerdown', 120, 60);
+    fire('pointermove', 320, 62);
+    fire('pointerup', 320, 62);
+    press();
+    expect(click).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    press();
+    expect(click).toHaveBeenCalledTimes(1);
   });
   it('goes back with Escape, and outside', () => {
     begin();

@@ -100,6 +100,7 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       }
       const held = touch && up && !moved;
       over = true;
+      if (!touch) noClick();
       onDrop(node, { list: up && !held ? d.list || null : null, at: d.at, ...d.end });
       if (held) onHold?.(node, start);
     };
@@ -200,8 +201,9 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       }
       if (axis === 'y') {
         const from = l.contains(drag.node);
-        l.style.setProperty('--room', `${l === drag.list && !from ? drag.size : 0}px`);
-        l.style.setProperty('--less', `${from && l !== drag.list ? -drag.size : 0}px`);
+        const size = items.some((n) => n !== drag.node) ? drag.size : drag.h; // (the only one has no gap beside it)
+        l.style.setProperty('--room', `${l === drag.list && !from ? size : 0}px`);
+        l.style.setProperty('--less', `${from && l !== drag.list ? -size : 0}px`);
         if (l !== drag.list) continue;
         l.style.setProperty('--at', `${end}px`);
         l.style.setProperty('--size', `${drag.h}px`);
@@ -214,7 +216,7 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
     drag.y = y;
     Object.assign(drag.copy.style, { left: `${x - drag.dx}px`, top: axis === 'x' ? drag.copy.style.top : `${y - drag.dy}px` });
     const box = (scroller || root).getBoundingClientRect();
-    const over = axis === 'x' ? root : document.elementFromPoint(hold(Math.max(0, Math.min(x, innerWidth - 1)), box.left, box.right), Math.max(0, Math.min(y, innerHeight - 1)))?.closest(zone);
+    const over = axis === 'x' ? root : document.elementFromPoint(hold(Math.max(0, Math.min(x, innerWidth - 1)), box.left, box.right), hold(Math.max(0, Math.min(y, innerHeight - 1)), box.top, box.bottom))?.closest(zone);
     const l = axis === 'x' ? root : over && root.contains(over) ? (over.matches(list) ? over : over.querySelector(list)) : null;
     const at = l ? placeAt(l) : 0;
     if (l !== drag.list || at !== drag.at) {
@@ -241,6 +243,15 @@ export function sortable({ root, item, ignore = 'button, input, textarea, a, lab
       });
     }
   }
+}
+/** Letting go of what was dragged with a mouse is no click on what is there. */
+function noClick() {
+  const stop = (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  addEventListener('click', stop, true);
+  setTimeout(() => removeEventListener('click', stop, true), 50);
 }
 /** As far as the page can still go that way. */
 function pageBy(by) {

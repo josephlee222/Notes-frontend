@@ -309,6 +309,7 @@ gives stands above it in its file there.
 | `notes-kit` | The same without React, for pages that should be light |
 | `notes-kit/icons/Add` | One of MUI's icons as an outline (the `d` of its path), for `icon()`, `bar.set()` and menus without React |
 | `notes-sdk` | [The SDK](#notes-sdkjs). `./notes-sdk.js` is the same |
+| `notes-kit/slide` | `measure()` before and `slide()` after a drawing: things glide from where they were to where they are |
 | `notes-kit/testing` | `checkWords()`, for your tests |
 
 **Which half?** React and MUI are about 150 KB to fetch, and on a slow phone a page of theirs opens about a tenth of a second
@@ -908,10 +909,9 @@ Where to look, for a module of your own:
 | `store.js` | Reading and saving: a change to the boards is a function, made again on the newer ones when another device was faster (`updatedAt`) |
 | `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere, and how the page looks with `kept()` |
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
-| `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill` |
+| `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill`. Cards slide to their places once they were dragged (`sortable`) or moved with the arrow keys: `notes-kit/slide` |
 | `menus.js` | Menus and dialogs of the kit: one menu inside another, a row of colours of its own, and looking a card up again once the answer is there |
 | `block.js` | A code block that several people change at once, with `changesTo` and `historyOf`; what was typed is never dropped |
-| `motion.js` | Cards that slide to their places once they were dragged (`sortable` of the kit) or moved with the arrow keys |
 | `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
 | `texts.js`, `texts-*.js` | Texts in the app's language, each fetched only where it is spoken, with English as the key |
 | `colours.css`, `drag.css` | The colours of columns and notes, and how what is dragged looks, for the pages that need them; the rest of the look is the kit's |
