@@ -833,7 +833,7 @@ button.onclick = async () => {
 - It is gone when the person's account or your module is, and with `gone` when it isn't shared any more by then. `share` and `report` work only in a page (`not_here`). In an older app all of it fails with `unknown_method`, and
   a server that is older doesn't take a module with this permission.
 
-In the [preview](#the-preview) all of this works too, with what you put into `gallery.samples.js`.
+In the [preview](#the-preview) all of this works too, with what you put into `gallery.samples.js`, and a link is `/app/m/<your id>?gallery=shared-1` there.
 
 ## Hearing about changes
 
