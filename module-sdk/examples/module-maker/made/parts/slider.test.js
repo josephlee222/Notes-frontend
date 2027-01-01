@@ -43,4 +43,35 @@ describe('a slider', () => {
     update();
     expect(input.disabled).toBe(true);
   });
+  it('is left alone by a finger that scrolls the page over it, and follows one that goes sideways', () => {
+    const { el, data, heard } = show({ data: { pages: 4 }, parts: [part('slider', 'one', { data: 'pages' })] });
+    const input = el.querySelector('input');
+    const touch = (type, clientX = 50) => input.dispatchEvent(Object.assign(new MouseEvent(type, { clientX }), { pointerType: 'touch' }));
+    const shown = () => el.querySelector('output').textContent;
+    touch('pointerdown');
+    pull(input, 2, 'input');
+    expect([data.pages, shown()]).toEqual([4, '2']);
+    touch('pointermove', 52);
+    touch('pointercancel');
+    input.dispatchEvent(new Event('change')); // (as Chrome does)
+    expect([data.pages, shown(), input.value, heard()]).toEqual([4, '4', '4', []]);
+    touch('pointerdown');
+    pull(input, 2, 'input');
+    touch('pointermove', 60);
+    expect(data.pages).toBe(2);
+    pull(input, 3, 'input');
+    pull(input, 3, 'change');
+    touch('pointerdown');
+    pull(input, 9, 'input');
+    pull(input, 9, 'change');
+    expect([data.pages, heard()]).toEqual([9, [3, 9]]);
+    touch('pointerdown');
+    touch('pointermove', 80);
+    pull(input, 10, 'input');
+    touch('pointercancel');
+    expect([data.pages, input.value]).toEqual([9, '9']);
+    pull(input, 8, 'input'); // (with the keys)
+    pull(input, 8, 'change');
+    expect([data.pages, heard()]).toEqual([8, [3, 9, 8]]);
+  });
 });

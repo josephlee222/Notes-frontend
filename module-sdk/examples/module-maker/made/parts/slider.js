@@ -9,17 +9,35 @@ export const slider = {
     const number = el('output');
     const input = el('input', { type: 'range' });
     const node = el('label', { class: 'field slider' }, el('span', { class: 'over' }, name, number), input);
+    let finger = null; // one that is down: { x, was }, where it came down and the number until then
+    let pulls = false; // the data follows
+    let scrolled = false; // it was for scrolling the page, and what the browser still tells of it doesn't count
     // (The texts beside it follow at once, and the code for it hears of it when it is let go.)
     const pull = (quiet) => {
+      [pulls, scrolled] = [quiet, false];
       if (!p.design) keep.set(+input.value, { quiet });
       draw();
     };
-    input.addEventListener('input', () => pull(true));
-    input.addEventListener('change', () => pull(false));
+    // (The browser moves it as soon as a finger comes down on it, also when that goes on to scroll the page. So until it goes sideways, or is let go, that is only shown.)
+    input.addEventListener('pointerdown', (e) => {
+      finger = e.pointerType === 'mouse' ? null : { x: e.clientX, was: keep.get() };
+      pulls = false;
+    });
+    input.addEventListener('pointermove', (e) => finger && !pulls && Math.abs(e.clientX - finger.x) > 5 && pull(true));
+    input.addEventListener('pointercancel', () => {
+      if (!finger) return;
+      if (pulls) keep.set(finger.was, { quiet: true });
+      [finger, scrolled] = [null, true];
+      draw();
+    });
+    input.addEventListener('input', () => (finger && !pulls ? draw(+input.value) : pull(true)));
+    input.addEventListener('change', () => {
+      finger = null;
+      if (!scrolled) pull(false);
+    });
     if (p.design) input.tabIndex = -1;
 
-    function draw() {
-      const now = numberOf(keep.get(), 0);
+    function draw(now = numberOf(keep.get(), 0)) {
       const min = numberOf(p.value('min'), 0);
       const max = Math.max(numberOf(p.value('max'), 10), min);
       // (A number outside of these stays what it is until someone pulls. It only shows at the end.)
