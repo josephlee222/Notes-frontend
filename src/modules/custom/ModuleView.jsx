@@ -2,14 +2,6 @@ import { useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
-import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
-import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import LabelOutlined from '@mui/icons-material/LabelOutlined';
-import SendOutlined from '@mui/icons-material/SendOutlined';
-import StorageOutlined from '@mui/icons-material/StorageOutlined';
-import PublicOutlined from '@mui/icons-material/PublicOutlined';
-import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
-import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
 import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
@@ -19,23 +11,13 @@ import { t } from '../../i18n';
 import { DUR, EASE, transition, useEnterClass } from '../../motion';
 import { useLatest } from '../../useLatest';
 import { iconFor, missingConsent } from './info';
+import { permissionIcon } from './permissionIcons';
 import { permissionLong, permissionShort } from './words';
 import { useModuleFrame } from './useModuleFrame';
 
 // The parts every place a custom module shows is made of: a message in the middle, the question what it may
 // do, and a frame that fills its container. Pages, side panels and menu actions use them; code blocks use
 // Consent and have their own frame (ModuleBlock.jsx).
-
-const PERMISSION_ICONS = {
-  'notes.read': VisibilityOutlined,
-  'notes.write': EditNoteOutlined,
-  'labels.read': LabelOutlined,
-  storage: StorageOutlined,
-  uploads: AddPhotoAlternateOutlined,
-  events: NotificationsActiveOutlined,
-  webhooks: SendOutlined,
-  network: PublicOutlined,
-};
 
 /** A module slot that fills its container: offline, asking for permission, or the module's frame. */
 export function ModuleView({ module, onCancel, ...rest }) {
@@ -138,7 +120,7 @@ export function Consent({ id, info, onCancel, onDone }) {
         </span>
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, textAlign: 'left', display: 'grid', gap: 1 }}>
           {missing.map((p, i) => {
-            const PIcon = PERMISSION_ICONS[p.split(':')[0]] || ExtensionOutlined;
+            const PIcon = permissionIcon(p);
             return (
               <Box
                 component="li"

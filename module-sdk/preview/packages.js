@@ -1,0 +1,46 @@
+// What is in a module, as the app's server says it (app/modules/custom in the backend): for the module in the preview, and for a
+// package that it offers itself (packages.offer). Nothing is checked here: pack.mjs does that, and the server.
+
+/** module.json as the app gets it. */
+export const infoOf = (manifest) => ({
+  ...manifest,
+  permissions: [...(manifest.permissions || []).filter((p) => p !== 'ui'), ...(manifest.network || []).map((host) => `network:${host}`)],
+  slots: (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' })),
+});
+
+/** The files of a zip: a Map of their names to a function that gives one as a Blob. */
+async function filesOf(zip) {
+  const view = new DataView(await zip.arrayBuffer());
+  const two = (at) => view.getUint16(at, true);
+  const four = (at) => view.getUint32(at, true);
+  let end = view.byteLength - 22;
+  while (four(end) !== 0x06054b50) end--; // (the list of what is in it, which is at the end; without one this throws)
+  const files = new Map();
+  for (let at = four(end + 16), left = two(end + 10); left--; at += 46 + two(at + 28) + two(at + 30) + two(at + 32)) {
+    const [packed, size, head] = [two(at + 10), four(at + 20), four(at + 42)];
+    const name = new TextDecoder().decode(new Uint8Array(view.buffer, at + 46, two(at + 28)));
+    const from = head + 30 + two(head + 26) + two(head + 28);
+    const body = zip.slice(from, from + size);
+    files.set(name, () => (packed ? new Response(body.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : body));
+  }
+  return files;
+}
+
+const dataUrl = (blob, type) =>
+  new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(new Blob([blob], { type }));
+  });
+
+/** What Api.offeredPackage gives for a package. */
+export async function lookAt(id, zip) {
+  try {
+    const files = await filesOf(zip);
+    const manifest = JSON.parse(await (await files.get('module.json')()).text());
+    const icon = files.has(manifest.icon) ? await dataUrl(await files.get(manifest.icon)(), manifest.icon.endsWith('.svg') ? 'image/svg+xml' : 'image/png') : null;
+    return { result: { ...infoOf(manifest), icon, files: files.size - 1, size: zip.size, code: null, installed: null } };
+  } catch (e) {
+    throw Object.assign(new Error(`The preview can't read this package: ${e.message}`), { code: 'bad_package' });
+  }
+}

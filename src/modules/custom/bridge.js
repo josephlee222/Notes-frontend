@@ -17,11 +17,17 @@
 // their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
-// picture for the person's files), uploads.again (one that was on its way when the page was left), and the server methods (notes.*, labels.* and storage.*, listed below). Those and
-// uploads.add need the permission the person agreed to and are checked again by the server.
+// picture for the person's files), uploads.again (one that was on its way when the page was left), packages.offer (show the
+// person a module package that the module made; a page only), and the server methods (notes.*, labels.* and storage.*, listed
+// below). Those, uploads.add and packages.offer need the permission the person agreed to and are checked again by the server.
 //
-// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, and ui.saveFile puts something on their device, so they
-// work only after a click or key of theirs (see justActed), and the address of a new note only with notes.write.
+// ui.openNote, ui.navigate and ui.reveal take the person elsewhere, ui.saveFile puts something on their device, and
+// packages.offer opens a window over the app, so they work only after a click or key of theirs (see justActed), and the address
+// of a new note only with notes.write.
+//
+// A module can't save or install a package: it only offers one. The app's own window (PackageOffer.jsx) says what the server
+// found in it, and the person decides there. Once that is closed the module hears { saved, installed }: whether they saved the
+// zip, and the version that an admin installed, or null.
 //
 // When the person leaves a page, its frame is taken away at once. What the page still keeps then (storage.*, sent on pagehide)
 // is kept, though nobody hears the answer. Firefox and Safari no longer say who sent it, so such a call carries `bye`, a word
@@ -32,7 +38,7 @@
 import { language } from '../../i18n';
 import { onSignOut } from '../../session';
 import { cleanBar } from './bar';
-import { fileName, pictureType } from './pictures';
+import { fileName, isPackage, packageName, pictureType } from './pictures';
 
 export const HOST_API = 2;
 
@@ -106,14 +112,15 @@ onSignOut('moduleUploads', () => sent.clear());
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). upload(file): sends a picture there, for
- * { result }. ui: { toast, openNote, navigate, saveFile(blob, name), resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
+ * { result }. ui: { toast, openNote, navigate, saveFile(blob, name), offer?, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; offer(zip, name)
+ * shows what a package is, for { saved, installed } once that is closed; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
  * barSearch() goes to its search: the module hears that it can use them. features: ids of the app's own features this person
- * has on. acted(): whether the person has just done something. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
+ * has on. acted(): whether the person has just done something. speaks(): the language the module is told. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), speaks = language, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   // (The title as its module.json has it, in every language: a module may tell its panels apart by it.)
   const place = slot ? { type: slot.type, title: slot.written || slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
@@ -123,13 +130,14 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   let over = false;
   let savedAt = -Infinity; // when a picture was saved
   let unspentAt = -Infinity; // like actedAt, without the press that it was saved for
+  let offering = false; // while the window with a package is open
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
     __proto__: null,
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: language(), granted: state.granted, features, bye, ...(ui.bar ? { bar: true } : {}) };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: speaks(), granted: state.granted, features, bye, ...(ui.bar ? { bar: true } : {}) };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -185,6 +193,20 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       const made = sent.get(`${module.id} ${id}`);
       if (!made) throw rpcError(APP_ERROR, "This upload isn't known here", { code: 'gone' });
       return made;
+    },
+    'packages.offer': async ({ file, name } = {}) => {
+      need('packages');
+      if (!ui.offer) throw rpcError(APP_ERROR, 'Only a page can offer a package', { code: 'not_here' });
+      if (!(await isPackage(file))) throw rpcError(INVALID, 'packages.offer needs a zip of up to 10 MB as a Blob');
+      afterAct();
+      if (offering) throw rpcError(APP_ERROR, 'The window for a package is open already', { code: 'busy' });
+      offering = true;
+      try {
+        const answer = await ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name));
+        return { saved: !!answer?.saved, installed: answer?.installed || null };
+      } finally {
+        offering = false;
+      }
     },
     'ui.close': () => {
       ui.close?.();

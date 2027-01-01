@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, uploads, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -294,6 +294,20 @@ export const uploads = {
   /** (id) -> what add() gives, for an upload that was on its way when your page was left. Rejects with code "gone" when the app doesn't
    *  know it: it was closed or reloaded meanwhile, or this is another device. */
   again: (id) => request('uploads.again', { id }, 600_000),
+};
+
+/** Modules that your module made. Needs the "packages" permission, and a page ("page" slot). */
+export const packages = {
+  /**
+   * (zip, { name? }) -> { saved, installed }. Offer a module package, as a Blob of up to 10 MB; name is what its file is called when
+   * it is saved ("water-1.3.0.zip"). You can't save or install it: the app opens a window that says what the server found in the
+   * zip, and there the person saves it, or installs it if they are an admin. The answer comes once they close that window: saved is
+   * true when they saved the zip, and installed the version that they installed, or null. What is wrong with a package is said in
+   * the window too. Only right after a click or a key press ("no_click"). Rejects with code "not_here" in anything but a page,
+   * "busy" while the window is open, "consent_needed" when the person took the permission back, or "unknown_method" where the app
+   * is older: let people save the zip in another way then.
+   */
+  offer: (file, { name = file?.name } = {}) => request('packages.offer', { file, name }, 1_800_000),
 };
 
 export const labels = {

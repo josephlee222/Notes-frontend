@@ -12,6 +12,7 @@ import { codeRenderers, noteMenuItems } from '../../src/modules/custom/info.js';
 import { buildTheme } from '../../src/theme.js';
 import { Auth } from './auth.js';
 import { how } from './how.js';
+import { infoOf } from './packages.js';
 import { allNotes, onNotesChanged } from './server.js';
 
 // The app around the module: its own components, with a made-up server. Opened by itself it is at /app/m/<id> for a page and
@@ -30,9 +31,8 @@ export default function App({ manifest, base }) {
   const theme = useMemo(() => buildTheme(how.theme === 'dark' ? 'dark' : 'light', reduced), [reduced]);
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: false, taken: 0, toast: (text, action) => setMessage({ text, action, key: Date.now() }) }), []);
   const user = useMemo(() => {
-    const permissions = [...(manifest.permissions || []).filter((p) => p !== 'ui'), ...(manifest.network || []).map((host) => `network:${host}`)];
-    const slots = (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' }));
-    return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...manifest, base, permissions, granted: allowed ? permissions : [], slots } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
+    const info = infoOf(manifest);
+    return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...info, base, granted: allowed ? info.permissions : [] } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
   }, [manifest, base, allowed]);
   const auth = useMemo(() => ({ user, updateUser: quiet }), [user]);
   useEffect(() => {

@@ -1,4 +1,4 @@
-// Pictures that go from a module to the person: what they are is read from their first bytes, not from what the module says.
+// Pictures that go from a module to the person, and packages: what they are is read from their first bytes, not from what the module says.
 const starts = (bytes, at, text) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0));
 const KINDS = [
   ['image/png', 'png', (b) => starts(b, 0, '\x89PNG')],
@@ -14,7 +14,23 @@ export async function pictureType(file) {
   return KINDS.find(([, , is]) => is(bytes))?.[0] || null;
 }
 
-/** A name for it that any system takes, with the ending of what it is. */
+const MAX_PACKAGE = 10 * 1024 * 1024; // as the server has it
+/** Whether this is a zip that could be a module package: a Blob of up to 10 MB with something in it. (The server reads it.) */
+export async function isPackage(file) {
+  if (!(file instanceof Blob) || !file.size || file.size > MAX_PACKAGE) return false;
+  return starts(new Uint8Array(await file.slice(0, 4).arrayBuffer()), 0, 'PK\x03\x04');
+}
+
+/** A name for it like kanban-1.3.0.zip, of letters of any language, digits, dots and dashes. */
+export function packageName(name) {
+  const plain = (typeof name === 'string' ? name : '')
+    .replace(/\.zip\s*$/i, '')
+    .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, '-')
+    .replace(/^[.-]+/, '');
+  return `${[...plain].slice(0, 76).join('').replace(/[.-]+$/, '') || 'module'}.zip`;
+}
+
+/** A name for a picture that any system takes, with the ending of what it is. */
 export function fileName(name, type) {
   const plain = (typeof name === 'string' ? name : '')
     .replace(/[\\/:*?"<>|\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ') // (the last ones turn the reading direction around)

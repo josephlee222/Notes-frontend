@@ -146,6 +146,10 @@ storage or sign-in.
   pressing the arrow or the back button again goes without it. `TopBar` has `face`, `over`, `inert`, `under` and
   `tinted` for all this. While a window of the app is open,
   frames under it get no taps (`src/viewport.css`): Chrome on Android gave them some of those on the window.
+- `PackageOffer.jsx` (lazy): the window for a module package that a page made and offers (`packages.offer` in the SDK, with the
+  `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
+  can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
+  themselves in one go.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
   block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in
@@ -163,7 +167,7 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize` and `ui.close` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close` and `packages.offer` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
   sent as `host.theme`, changes of the block's code or the open note as `host.context`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
