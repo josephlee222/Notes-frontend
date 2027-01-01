@@ -1,8 +1,7 @@
 // Parts that show something. How a part is made: make(p) builds its element once, and update() makes it right for p.props and the data of now. It is
 // called often, so it touches the page only where something is different.
 import IMAGE from 'notes-kit/icons/ImageOutlined';
-import { dateText, el, icon, num, refill, svg, t as own } from 'notes-kit';
-import { addDays, today } from '../functions.js';
+import { el, icon, refill, svg, t as own } from 'notes-kit';
 import { put, say } from './tools.js';
 
 export const heading = {
@@ -85,50 +84,6 @@ export const progress = {
         label.hidden = !words;
         node.setAttribute('aria-valuenow', String(Math.round(share * 100)));
         node.setAttribute('aria-label', words || own('Progress'));
-      },
-    };
-  },
-};
-
-const number = (v) => (Number.isFinite(+v) ? Math.max(+v, 0) : 0);
-const SAMPLE = [4, 6, 5, 7, 3, 6, 5];
-export const chart = {
-  make(p) {
-    const node = el('div', { role: 'img' });
-    return {
-      el: node,
-      update() {
-        const { labels = 'none', mark = 'last', height = 'medium', field, nameField } = p.props;
-        const most = +p.props.most ? +p.props.most : 7;
-        let list = p.value('values', []);
-        // (A list that gets its number when the day is over has none for today yet.)
-        list = [...(Array.isArray(list) ? list : [list]), ...(labels === 'weekdays' && p.props.now ? [p.value('now', 0)] : [])].slice(-most);
-        let values = list.map((v) => number(field && v && typeof v === 'object' ? v[field] : v));
-        // (A week has all of its days, also in the first one.)
-        if (labels === 'weekdays') values = [...Array.from({ length: most - values.length }, () => 0), ...values];
-        // (On the canvas: how it looks once there is something in it.)
-        if (p.design && !values.some(Boolean)) values = Array.from({ length: Math.min(values.length || 7, most) }, (_, i) => SAMPLE[i % 7]);
-        const names = values.map((_, i) => {
-          if (labels === 'weekdays') return dateText(addDays(today(), i - values.length + 1), { weekday: 'narrow' });
-          if (labels === 'numbers') return num(i + 1);
-          return labels === 'names' && nameField ? String(list[i]?.[nameField] ?? '') : '';
-        });
-        const top = Math.max(...values, number(p.value('top', 0)), 1e-9);
-        const marked = mark === 'last' ? values.length - 1 : mark === 'highest' ? values.indexOf(Math.max(...values)) : -1;
-        put(node, { className: `part chart ${height}` });
-        node.setAttribute('aria-label', values.map((v, i) => `${names[i]} ${num(v)}`.trim()).join(', '));
-        // (Bars that stay, so that they grow.)
-        while (node.children.length > values.length) node.lastChild.remove();
-        while (node.children.length < values.length) node.append(el('div', { class: 'bar' }, el('span', { class: 'space' }, el('i')), el('small')));
-        values.forEach((v, i) => {
-          const bar = node.children[i];
-          bar.title = [names[i], num(v)].filter(Boolean).join(': ');
-          bar.classList.toggle('marked', i === marked);
-          bar.classList.toggle('zero', !v);
-          bar.querySelector('i').style.height = `${Math.max((v / top) * 100, v ? 4 : 0)}%`;
-          say(bar.lastChild, names[i]);
-          bar.lastChild.hidden = labels === 'none';
-        });
       },
     };
   },

@@ -86,6 +86,10 @@ describe('the parts', () => {
     const p = putPart(good(), newPart(good(), 'chart', {}), { screen: 'main' });
     expect(fixes(p, 'list chart').data.chart).toMatchObject({ kind: 'list' });
     expect(one(setProps(p, 'chart', { values: 'books' }), 'field field chart').fix).toBeFalsy();
+    // (A pie without a number shows how many there are. What its slices are called it has to know.)
+    const pie = setProps(p, 'chart', { look: 'pie', values: 'books' });
+    expect(ids(pie)).toEqual(['field nameField chart']);
+    expect(ids(fixes(pie, 'field nameField chart'))).toEqual([]);
   });
 });
 

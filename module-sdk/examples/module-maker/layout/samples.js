@@ -13,11 +13,11 @@ const called = (name) => lookUp(upper(name), language()) ?? upper(name);
 const valueOf = (name, kind, n, before) => ({ number: n * Math.max(5 - 2 * before, 1), text: `${called(name)} ${n}`, yesno: n === 2, date: today(), list: [], records: [] })[kind] ?? '';
 const made = new WeakMap();
 
-/** Three things such as this list has: its fields filled in, or texts when it has none. items: the sum that gives the list. */
+/** Four things such as this list has: its fields filled in, or texts when it has none. items: the sum that gives the list. */
 export function samplesOf(project, items) {
   const fields = fieldsOf(project, items);
-  if (!fields) return [1, 2, 3].map((n) => `${t('Text')} ${n}`);
-  if (!made.has(fields)) made.set(fields, [1, 2, 3].map((n) => ({ id: `sample ${n}`, ...Object.fromEntries(Object.entries(fields).map(([name, { kind }], i, all) => [name, valueOf(name, kind, n, all.slice(0, i).filter(([, f]) => f.kind === 'number').length)])) })));
+  if (!fields) return [1, 2, 3, 4].map((n) => `${t('Text')} ${n}`);
+  if (!made.has(fields)) made.set(fields, [1, 2, 3, 4].map((n) => ({ id: `sample ${n}`, ...Object.fromEntries(Object.entries(fields).map(([name, { kind }], i, all) => [name, valueOf(name, kind, n, all.slice(0, i).filter(([, f]) => f.kind === 'number').length)])) })));
   return made.get(fields);
 }
 /** What a screen is given when a list opens it, { fields, sample }: the things of that list. Null when none does. */

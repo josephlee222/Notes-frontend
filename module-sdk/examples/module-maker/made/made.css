@@ -355,15 +355,38 @@
     display: none;
   }
   .chart {
-    display: flex;
-    gap: 6px;
+    position: relative;
     height: 148px;
+    --c1: #c98200;
+    --c2: #257de0;
+    --c3: #e24d8b;
+    --c4: #6a4ce2;
+    --c5: #00a07f;
+    --c0: #8f8f8f;
+  }
+  [data-theme='dark'] .chart {
+    --c1: #d28e05;
+    --c2: #338ced;
+    --c4: #9887ef;
+    --c5: #00a888;
+    --c0: #8a8a8a;
   }
   .chart.small {
     height: 88px;
   }
   .chart.large {
     height: 240px;
+  }
+  .chart small {
+    color: var(--notes-text-muted);
+    font-size: 0.75rem;
+  }
+  .chart .nothing {
+    padding: 0;
+  }
+  .chart.look-bars {
+    display: flex;
+    gap: min(6px, calc(25% / var(--bars)));
   }
   .chart .bar {
     flex: 1 1 0;
@@ -380,7 +403,7 @@
     align-items: flex-end;
     justify-content: center;
   }
-  .chart i {
+  .chart .bar i {
     display: block;
     width: 100%;
     max-width: 56px;
@@ -399,12 +422,253 @@
     background: var(--notes-divider);
     opacity: 1;
   }
-  .chart small {
-    color: var(--notes-text-muted);
-    font-size: 0.75rem;
+  .chart .bar small {
+    min-height: 1.45em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* (So many that only some have their name below: those go over what is beside them.) */
+  .chart.many .bar i {
+    border-radius: 2px;
+  }
+  .chart.many .bar small {
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+  }
+  /* What is pointed at, and the others. */
+  .chart .near i {
+    opacity: 1;
+  }
+  .picked .bar:not(.near) i {
+    opacity: 0.3;
+  }
+  .picked [data-n]:not(.near),
+  .picked .dot:not(.near) {
+    opacity: 0.4;
+  }
+  .chart [data-n] {
+    transition: opacity var(--notes-short) linear;
+  }
+  .tip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 30;
+    width: max-content;
+    max-width: min(16rem, 100vw - 16px);
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--notes-paper);
+    box-shadow: var(--shadow);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  .chart.look-line {
+    display: grid;
+    grid-template: 1fr auto / auto 1fr;
+    gap: 6px 8px;
+    padding-top: 1.25rem;
+  }
+  .scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-block: -0.5rem;
+    line-height: 1rem;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .plot {
+    position: relative;
+    grid-column: 2;
+    min-height: 0;
+    margin-inline: 14px;
+  }
+  /* (The lines of the scale go on to the edges of what stands below.) */
+  .plot::before {
+    content: '';
+    position: absolute;
+    inset: 0 -14px;
+    border-block: 1px solid var(--notes-divider);
+    border-top-style: dashed;
+  }
+  .plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .plot path {
+    fill: none;
+    stroke: var(--notes-primary);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .plot .area {
+    fill: var(--notes-accent);
+    stroke: none;
+    opacity: 0.16;
+  }
+  .plot .ground,
+  .plot .stroke.none {
+    stroke: var(--notes-divider);
+  }
+  .plot .nothing {
+    position: absolute;
+    inset: 0 0 45%;
+    display: grid;
+    place-content: center;
+  }
+  .dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    margin: -4px;
+    border-radius: 50%;
+    background: var(--notes-primary);
+    box-shadow: 0 0 0 2px var(--notes-paper);
+    transition: opacity var(--notes-short) linear;
+  }
+  .dot.marked,
+  .dot.near {
+    width: 12px;
+    height: 12px;
+    margin: -6px;
+  }
+  .many .dot:not(.marked, .near) {
+    opacity: 0;
+  }
+  .dot b {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    font-size: 0.8125rem;
+    font-style: normal;
+    line-height: 1;
+    text-shadow: 0 0 2px var(--notes-paper), 0 0 2px var(--notes-paper), 0 0 4px var(--notes-paper);
+    white-space: nowrap;
+  }
+  .picked .dot b {
+    opacity: 0;
+  }
+  .names {
+    position: relative;
+    grid-column: 2;
+    height: 1rem;
+    margin-inline: 14px;
+  }
+  .names small {
+    position: absolute;
+    max-width: 7rem;
+    line-height: 1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .names .marked {
+    color: inherit;
+    font-weight: 600;
+  }
+  .chart.look-pie {
+    --ring: 160px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px 24px;
+    height: auto;
+  }
+  .chart.look-pie.small {
+    --ring: 112px;
+  }
+  .chart.look-pie.large {
+    --ring: 224px;
+  }
+  .ring-box {
+    position: relative;
+    flex: none;
+    width: var(--ring);
+  }
+  .ring-box svg {
+    display: block;
+    transform: rotate(-90deg);
+  }
+  .ring-box circle {
+    fill: none;
+    stroke: var(--tone, var(--notes-divider));
+    stroke-width: 16;
+  }
+  .ring-box :is(b, .nothing) {
+    position: absolute;
+    inset: 22%;
+    display: grid;
+    place-content: center;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .ring-box b {
+    font-size: min(1.5rem, calc(var(--ring) * 0.86 / var(--letters)));
+  }
+  .ring-box .nothing {
+    font-size: 0.75rem;
+  }
+  .legend {
+    flex: 1 1 10rem;
+    max-width: 20rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 1.75rem;
+  }
+  .legend i {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--tone);
+  }
+  .legend .label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .legend span:not(.label),
+  .legend small {
+    font-variant-numeric: tabular-nums;
+  }
+  .legend small {
+    min-width: 2.5rem;
+    text-align: end;
+  }
+  .tone-0 {
+    --tone: var(--c0);
+  }
+  .tone-1 {
+    --tone: var(--c1);
+  }
+  .tone-2 {
+    --tone: var(--c2);
+  }
+  .tone-3 {
+    --tone: var(--c3);
+  }
+  .tone-4 {
+    --tone: var(--c4);
+  }
+  .tone-5 {
+    --tone: var(--c5);
   }
   .divider {
     width: 100%;
@@ -514,6 +778,116 @@
   }
   .field .choices label {
     font-size: 1rem;
+  }
+  .over {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .over .name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .over output {
+    margin-inline-start: auto;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .field.slider input {
+    display: block;
+    height: 2.75rem;
+    padding: 0;
+    border-radius: 12px;
+    background: none;
+    box-shadow: none;
+    touch-action: pan-y;
+    cursor: pointer;
+  }
+  .field.slider input:focus-visible {
+    outline: 2px solid var(--notes-primary);
+  }
+  .field.slider input:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* (One rule for each: what a browser doesn't know takes the whole rule away.) */
+  .slider input::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--notes-accent) var(--at), var(--notes-divider) var(--at));
+  }
+  .slider input::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--notes-accent) var(--at), var(--notes-divider) var(--at));
+  }
+  .slider input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--notes-accent);
+    box-shadow: inset 0 0 0 2px var(--notes-primary), 0 1px 4px rgba(0, 0, 0, 0.3);
+  }
+  .slider input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--notes-accent);
+    box-shadow: inset 0 0 0 2px var(--notes-primary), 0 1px 4px rgba(0, 0, 0, 0.3);
+  }
+  /* (The first star is in line with the name over it: each has more room than it fills, as long as there is any.) */
+  .stars {
+    display: flex;
+    margin-inline-start: calc((2rem - clamp(2rem, 100% / var(--all), 2.75rem)) / 2);
+    border-radius: 12px;
+  }
+  .stars > * {
+    position: relative;
+    flex: 0 1 2.75rem;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 2.75rem;
+    border-radius: 12px;
+  }
+  .stars label {
+    cursor: pointer;
+  }
+  .stars input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .stars .icon {
+    width: min(2rem, 100%);
+    height: 2rem;
+    fill: transparent;
+    stroke: var(--notes-text-muted);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    overflow: visible;
+    transition: fill var(--notes-short) linear, stroke var(--notes-short) linear;
+  }
+  .stars .on .icon {
+    fill: var(--notes-accent);
+    stroke: var(--notes-primary);
+  }
+  @media (hover: hover) {
+    .stars label:not(.on):is(:hover, :has(~ label:hover)) .icon {
+      fill: color-mix(in srgb, var(--notes-accent) 50%, transparent);
+    }
+  }
+  .stars label:active .icon {
+    transform: scale(0.85);
+  }
+  .stars label:has(:focus-visible) {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
   }
   .onoff {
     position: relative;
@@ -756,7 +1130,7 @@
       outline-offset: -1px;
     }
     .progress i,
-    .chart i,
+    .chart .bar i,
     .mark.switch i,
     :checked ~ .mark {
       forced-color-adjust: none;
@@ -769,6 +1143,31 @@
     }
     :root :checked ~ .mark.switch i {
       background: HighlightText;
+    }
+    .ring-box circle,
+    .legend i,
+    .slider input {
+      forced-color-adjust: none;
+    }
+    .slider input {
+      --notes-accent: Highlight;
+      --notes-primary: CanvasText;
+      --notes-divider: GrayText;
+    }
+    .plot path,
+    .stars .icon {
+      stroke: CanvasText;
+    }
+    .dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      box-shadow: 0 0 0 2px Canvas;
+    }
+    .stars .on .icon {
+      fill: Highlight;
+    }
+    .tip {
+      border: 1px solid;
     }
     .progress circle {
       stroke: GrayText;
