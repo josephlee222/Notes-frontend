@@ -75,7 +75,7 @@ export function About({ info, children }) {
       {optional.length > 0 && (
         <>
           <Typography variant="body2" component="h3" sx={heading}>
-            {t('It may ask for this later')}
+            {t('May ask later')}
           </Typography>
           <Chips words={optional.map(permissionShort)} />
         </>

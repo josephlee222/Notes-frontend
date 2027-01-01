@@ -24,10 +24,10 @@ export function pageContext(search) {
 /** Throws an Error that says what is wrong. */
 export function itemToShare(given) {
   const { id, kind, title, title_localized, description, description_localized, languages, card, content } = given || {};
-  if (id != null && (typeof id !== 'string' || !ID.test(id))) throw new Error('"id" is that of something the person shared before');
-  if (!KIND.test(kind)) throw new Error('"kind" must be a word of up to 20 lower case letters, digits or dashes');
-  if (typeof title !== 'string' || !title.trim() || !isText(description)) throw new Error('"title" and "description" must be text, and a title there has to be');
-  if (!areTexts(title_localized) || !areTexts(description_localized)) throw new Error('"title_localized" and "description_localized" hold a text for each language: { "ja": "…" }');
+  if (id != null && (typeof id !== 'string' || !ID.test(id))) throw new Error('"id" must be one that the person shared');
+  if (!KIND.test(kind)) throw new Error('"kind" must be up to 20 of a-z, 0-9 and -');
+  if (typeof title !== 'string' || !title.trim() || !isText(description)) throw new Error('"title" and "description" must be text, and "title" not empty');
+  if (!areTexts(title_localized) || !areTexts(description_localized)) throw new Error('"title_localized" and "description_localized" must be like { "ja": "…" }');
   if (languages != null && !(Array.isArray(languages) && languages.every((tag) => TAG.test(tag)))) throw new Error('"languages" is a list like ["en", "ja"]');
   if (card != null && !isObject(card)) throw new Error('"card" must be an object');
   let plain;
@@ -36,7 +36,7 @@ export function itemToShare(given) {
   } catch {
     // (A number that JSON doesn't know, or something that is in itself.)
   }
-  if (plain?.content == null) throw new Error('"content" must be JSON, and something');
+  if (plain?.content == null) throw new Error('"content" must be JSON');
   return {
     ...(id != null && { id }),
     kind,
