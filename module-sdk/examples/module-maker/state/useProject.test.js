@@ -33,7 +33,8 @@ it('goes on where a dialog was opened, and in the page when nothing on it did th
     await act(async () => void show(Dialog));
     expect(document.activeElement.closest('[role=dialog]')).toBeTruthy();
     await act(async () => document.querySelector('[role=dialog] [aria-label=Close]').click());
-    await soon(900);
+    await soon(600); // (it is gone at the end of this)
+    await soon(300);
     expect(document.activeElement).toBe(document.querySelector(from || '[data-canvas]'));
   }
 });
