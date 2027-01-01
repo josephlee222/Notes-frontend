@@ -20,7 +20,8 @@ const same = (a, b) => a.when === b.when && a.of === b.of && a.name === b.name;
 const placeOf = ({ file, at }) => `${file} ${at}`;
 
 /**
- * makeTrace() gives { state, onChange(fn), begin(run), take(rows, pressed, run), clear(), stop() }. run: what makeRun() gave, with marks. state, a new one after each change:
+ * makeTrace() gives { state, project, onChange(fn), begin(run), take(rows, pressed, run), clear(), stop() }. run: what makeRun() gave, with marks; project: the one that runs.
+ * state, a new one after each change:
  *   events   [{ id, line: true }: it started again, or { id, text, time, times, steps, hint? }], the newest at the end
  *            steps: [{ file, line, block?, at, kind, text, category?, says }]: at: the id of the block or the line; says: 'Yes', '= 4', '12×' or ''
  *            hint: the part that was pressed without anything that comes of it
@@ -42,6 +43,9 @@ export function makeTrace({ now = Date.now, still = reduced, seen = () => docume
 
   const it = {
     state: NOTHING,
+    get project() {
+      return last;
+    },
     onChange(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

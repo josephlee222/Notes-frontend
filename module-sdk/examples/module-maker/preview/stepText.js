@@ -44,7 +44,7 @@ function valueText({ kind, v }) {
     number: () => num(v, { maximumFractionDigits: 6 }),
     list: () => tn(v, '{n} thing', '{n} things'),
     thing: () => v && t('“{words}”', { words: v }),
-    text: () => (v === '' ? t('empty') : dateOf(v) ? dateText(v) : t('“{words}”', { words: v })),
+    text: () => (v === '' ? t('empty') : dateOf(v) ? dateText(v) : t('“{words}”', { words: v.replace(/\s+/g, ' ').trim() })), // (on one line)
   }[kind]();
   return text && `= ${text}`;
 }

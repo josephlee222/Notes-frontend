@@ -1644,6 +1644,8 @@ export default {
   'Other code ran': '其他代码已运行',
   'The time of “{name}” was up': '“{name}”的时间到了',
   'A card in “{name}” was moved': '“{name}”中的卡片被移动了',
+  'It runs in “{name}”': '正在“{name}”中运行',
+  'It runs further away': '在看不到的位置运行',
 
   // The preview: made-up notes
   Groceries: '买菜清单',
@@ -2307,4 +2309,17 @@ export default {
   'One to five stars.': '一到五颗星。',
   'How many stars': '星星数量',
   'Another icon': '换一个图标',
+  'Month calendar': '月历',
+  'A month with marks on its days. A press picks a day.': '一个月的日历，可在日子上加标记。按一下即可选择一天。',
+  'When a day is picked': '选择日期时',
+  'Marked days': '有标记的日子',
+  'A list of days, or of things with a day in them.': '日期列表，或含有日期的条目列表。',
+  'Field with the day': '日期所在的字段',
+  'Keeps the picked day in': '所选日期保存到',
+  Marks: '标记',
+  Dots: '圆点',
+  'Can be picked': '可以选择',
+  'All days': '所有日子',
+  'Until today': '到今天为止',
+  'From today': '从今天起',
 };

@@ -1,9 +1,10 @@
 // The large parts. They are only in the bigger build of what modules run on (standalone/made-all.js), which a package gets when one of its screens has such a part (pack/kitFiles.js);
 // the canvas of the maker has them all. To add one: write it in a file of its own, put it in here, describe it in catalogue.js with `large: true`; its styles go into more.css and its words into moreWords.js.
 import { addWords } from '../words.js';
+import { calendar } from './calendar.js';
 import { PARTS } from './index.js';
 import { WORDS } from './moreWords.js';
 import { rating } from './rating.js';
 
-Object.assign(PARTS, { rating });
+Object.assign(PARTS, { calendar, rating });
 addWords(WORDS);

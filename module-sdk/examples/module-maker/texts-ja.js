@@ -1671,6 +1671,8 @@ export default {
   'Other code ran': 'その他のコードが実行されました',
   'The time of “{name}” was up': '「{name}」の時間になりました',
   'A card in “{name}” was moved': '「{name}」のカードが移動されました',
+  'It runs in “{name}”': '「{name}」で動いています',
+  'It runs further away': '離れた場所で動いています',
 
   // The preview: made-up notes
   Groceries: '買い物',
@@ -2338,4 +2340,17 @@ export default {
   'One to five stars.': '1つから5つまでの星。',
   'How many stars': '星の数',
   'Another icon': '別のアイコン',
+  'Month calendar': '月間カレンダー',
+  'A month with marks on its days. A press picks a day.': '日にマークを付けられる1か月分のカレンダー。押すと日付を選べます。',
+  'When a day is picked': '日付が選ばれたとき',
+  'Marked days': 'マークを付ける日',
+  'A list of days, or of things with a day in them.': '日付のリスト、または日付のフィールドがある項目のリスト。',
+  'Field with the day': '日付のフィールド',
+  'Keeps the picked day in': '選んだ日付の保存先',
+  Marks: 'マーク',
+  Dots: '点',
+  'Can be picked': '選べる日',
+  'All days': 'すべての日',
+  'Until today': '今日まで',
+  'From today': '今日から',
 };

@@ -4,3 +4,5 @@ export const runs = (palette) => (palette.mode === 'dark' ? '#63e08f' : '#0b8a3e
 export const runsText = (palette) => (palette.mode === 'dark' ? '#8ff0b2' : '#0a6a30');
 /** So much of it, to lay under something. */
 export const runsSoft = (palette) => (palette.mode === 'dark' ? 'rgba(99, 224, 143, 0.2)' : 'rgba(11, 138, 62, 0.14)');
+/** The same where nothing may shine through. */
+export const runsPaper = (palette) => (palette.mode === 'dark' ? '#1f3d2a' : '#dff0e5');
