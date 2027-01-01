@@ -1,5 +1,6 @@
 // A picture without what cameras and programs write into it beside what one sees: where it was taken and when, with which phone, by whom. That is cut out of the file, so the picture stays
 // exactly as it is, and what moves in it goes on moving.
+import { crc32 } from '../../../zip.mjs';
 
 const word = (bytes, at, length = 4) => String.fromCharCode(...bytes.subarray(at, at + length));
 const viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -25,8 +26,17 @@ function turnOf(tiff) {
   }
   return 1;
 }
-/** Only that, for a JPEG: without it the photo would lie on its side. */
-const turned = (way) => new Uint8Array([0xff, 0xe1, 0, 34, ...[...'Exif\0\0MM\0*'].map((c) => c.charCodeAt(0)), 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, way, 0, 0, 0, 0, 0, 0]);
+const letters = (text) => [...text].map((c) => c.charCodeAt(0));
+/** Only that: without it the photo would lie on its side. */
+const onlyTurn = (way) => [...letters('MM\0*'), 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, way, 0, 0, 0, 0, 0, 0];
+const turnedJpeg = (way) => new Uint8Array([0xff, 0xe1, 0, 34, ...letters('Exif\0\0'), ...onlyTurn(way)]);
+function turnedPng(way) {
+  const named = [...letters('eXIf'), ...onlyTurn(way)];
+  const piece = new Uint8Array([0, 0, 0, named.length - 4, ...named, 0, 0, 0, 0]);
+  viewOf(piece).setUint32(4 + named.length, crc32(new Uint8Array(named)));
+  return piece;
+}
+const isTurned = (way) => way > 1 && way < 9;
 
 /** JPEG: pieces that begin with FF and what they are, and are as long as they say. After SOS comes the picture itself, as far as the next FF that means something. */
 function jpeg(bytes) {
@@ -46,7 +56,7 @@ function jpeg(bytes) {
     const isMore = (kind >= 0xe1 && kind <= 0xef && kind !== 0xee && !(kind === 0xe2 && word(piece, 4, 11) === 'ICC_PROFILE')) || kind === 0xfe;
     const way = kind === 0xe1 && word(piece, 4) === 'Exif' ? turnOf(piece.subarray(10)) : 1;
     if (!isMore) kept.push(piece);
-    else if (way > 1 && way < 9) kept.push(turned(way));
+    else if (isTurned(way)) kept.push(turnedJpeg(way));
     at = end;
   }
   // (What comes after its end is another, larger picture with some phones.)
@@ -59,7 +69,9 @@ function png(bytes) {
   const kept = [bytes.subarray(0, 8)];
   for (let at = 8; at + 12 <= bytes.length; ) {
     const [name, end] = [word(bytes, at + 4), at + 12 + view.getUint32(at)];
+    const way = name === 'eXIf' ? turnOf(bytes.subarray(at + 8, end - 4)) : 1;
     if (!['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'].includes(name)) kept.push(bytes.subarray(at, end));
+    else if (isTurned(way)) kept.push(turnedPng(way));
     if (name === 'IEND') break;
     at = end;
   }
