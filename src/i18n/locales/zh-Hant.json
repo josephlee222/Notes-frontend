@@ -957,7 +957,7 @@
   "Your name is shown: {name}.": "會顯示你的名字：{name}。",
   "Everything in it is shared, pictures too.": "其中所有內容都會分享，包括圖片。",
   "Existing copies stay as they are.": "已複製的不受影響。",
-  "Other languages keep their titles.": "其他語言的標題不變。",
+  "Other languages": "其他語言",
   "Languages": "語言",
   "Share again": "再次分享",
   "Share||gallery": "分享",

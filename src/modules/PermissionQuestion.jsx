@@ -7,6 +7,7 @@ import { useShell } from '../components/shell';
 import { sentences, t } from '../i18n';
 import { Morph } from '../motion';
 import { Line, Permissions } from './PackageParts';
+import { useHeldPresses } from './custom/heldPresses';
 import { CustomIcon } from './custom/info';
 import { ServerContext } from './custom/server';
 
@@ -23,6 +24,7 @@ export default function PermissionQuestion({ open, id, info, names, onClose }) {
   const title = useId();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  useHeldPresses(open);
   const allow = async () => {
     if (busy) return;
     setBusy(true);

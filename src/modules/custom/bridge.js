@@ -48,7 +48,7 @@ import { shorten } from '../../format';
 import { language } from '../../i18n';
 import { onSignOut } from '../../session';
 import { cleanBar } from './bar';
-import { itemToShare, TITLE_MAX } from './gallery';
+import { isItemId, itemToShare, TITLE_MAX } from './gallery';
 import { fileName, isPackage, packageName, pictureType } from './pictures';
 
 export const HOST_API = 2;
@@ -105,10 +105,10 @@ for (const type of ['focus', 'pointerdown', 'keydown']) globalThis.addEventListe
 /**
  * Whether the person has just done something: in the app or the module (browsers count a click in a frame for the page
  * around it too). Inside a note only what they did in the module itself: they came to read or write, and typing isn't
- * asking to go elsewhere. A menu action is what they just asked for.
+ * asking to go elsewhere. A menu action is what they just asked for, but not `again`.
  */
-const justActed = (slot, frame) =>
-  slot?.type === 'note_action' || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame || inside));
+const justActed = (slot, frame, again) =>
+  (slot?.type === 'note_action' && !again) || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame || inside));
 // What someone asks for may need a few answers from the server first, on a slow line. Browsers count a click for 5 s.
 const ACTED_FOR = 20_000;
 // Scrolling is an answer to that press or none: any later, and it takes the page out of the hands of whoever scrolls on.
@@ -125,6 +125,8 @@ const MAX_CODE = 100_000;
 const LAST_WORDS = 2000;
 // One press saves one picture. For so long after it, a browser may still count the same press.
 const SAME_PRESS = 5000;
+// And "Not now" is no press for the next question: nobody gets from there to a button of the module's in less than this.
+const TO_PRESS_AGAIN = 1000;
 
 // The last uploads that a module gave a name of its own: `${module id} ${name}` -> the answer to come. They go on when the frame
 // that asked is taken away, and the page asks for them when it is opened again (uploads.again).
@@ -143,10 +145,10 @@ onSignOut('moduleUploads', () => sent.clear());
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
  * barSearch() goes to its search: the module hears that it can use them. features: ids of the app's own features this person
- * has on. acted(): whether the person has just done something. speaks(): the language the module is told. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
+ * has on. acted(again): whether the person has just done something; again: what opened the module doesn't count. speaks(): the language the module is told. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, optional = [], features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), speaks = language, target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, optional = [], features = [], call, upload, ui, onHello, acted = (again) => justActed(slot, frame, again), speaks = language, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   // (The title as its module.json has it, in every language: a module may tell its panels apart by it.)
   const place = slot ? { type: slot.type, title: slot.written || slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
@@ -157,6 +159,9 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
   let savedAt = -Infinity; // when a picture was saved
   let unspentAt = -Infinity; // like actedAt, without the press that it was saved for
   let asking = false; // while a window of the app's that the module opened is there
+  let noAt = -Infinity; // when the person said no in such a window
+  let freshAt = -Infinity; // like actedAt, without the press that they said it with
+  let noFor = 0; // how long after that no press counts
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
@@ -224,7 +229,10 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       need('packages');
       if (!ui.offer) throw rpcError(APP_ERROR, 'Only a page can offer a package', { code: 'not_here' });
       if (!(await isPackage(file))) throw rpcError(INVALID, 'packages.offer needs a zip of up to 10 MB as a Blob');
-      const answer = await inWindow(() => ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name)));
+      const answer = await inWindow(async () => {
+        const how = await ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name));
+        return (how?.saved || how?.installed || how?.asked) && how;
+      });
       return { saved: !!answer?.saved, installed: answer?.installed || null, asked: answer?.asked || null };
     },
     'gallery.share': async (given) => {
@@ -234,7 +242,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       try {
         item = itemToShare(given);
       } catch (e) {
-        throw rpcError(INVALID, `gallery.share: ${e.message}`);
+        throw e.code ? rpcError(APP_ERROR, e.message, { code: e.code }) : rpcError(INVALID, `gallery.share: ${e.message}`);
       }
       const shared = await inWindow(() => ui.share(item));
       return shared ? { id: shared.id, revision: shared.revision } : null;
@@ -242,7 +250,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
     'gallery.report': async ({ id, title } = {}) => {
       need('gallery');
       if (!ui.report) throw rpcError(APP_ERROR, 'Only a page can report something', { code: 'not_here' });
-      if (typeof id !== 'string' || !id) throw rpcError(INVALID, 'gallery.report needs an id');
+      if (!isItemId(id)) throw rpcError(INVALID, 'gallery.report needs an id');
       return !!(await inWindow(() => ui.report({ id, title: typeof title === 'string' ? shorten(title.trim(), TITLE_MAX) : '' })));
     },
     'permissions.ask': async ({ names } = {}) => {
@@ -293,17 +301,27 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
   };
 
   const noClick = () => rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
-  const afterAct = (within = ACTED_FOR) => {
-    if (Date.now() - actedAt >= within) throw noClick();
+  const afterAct = (within = ACTED_FOR, at = actedAt) => {
+    if (Date.now() - at >= within) throw noClick();
   };
 
-  /** Opens a window of the app's for the module, one at a time, and waits for what the person did there. */
+  /**
+   * Opens a window of the app's for the module, one at a time, and waits for what the person did there: nothing when they closed it. The next one
+   * needs another press then, or the module could ask until they give in. (Where that isn't certain it gets one more, and no third.)
+   */
   const inWindow = async (open) => {
-    afterAct();
+    afterAct(ACTED_FOR, freshAt);
     if (asking) throw rpcError(APP_ERROR, 'A window is still open', { code: 'busy' });
     asking = true;
+    const unsure = freshAt - noAt < SAME_PRESS;
     try {
-      return await open();
+      const answer = await open();
+      if (!answer) {
+        noAt = Date.now();
+        noFor = unsure ? SAME_PRESS : TO_PRESS_AGAIN;
+        freshAt = -Infinity;
+      }
+      return answer;
     } finally {
       asking = false;
     }
@@ -346,6 +364,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       actedAt = Date.now();
       if (actedAt - savedAt >= SAME_PRESS) unspentAt = actedAt;
     }
+    if (Date.now() - noAt >= noFor && acted(noAt > -Infinity)) freshAt = Date.now();
     answer(msg.id, msg.method, msg.params && typeof msg.params === 'object' ? msg.params : undefined);
   };
   target.addEventListener('message', onMessage);
@@ -370,7 +389,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
     },
     /** Something of the module's in the app bar was pressed (id: which), or typed in (value: the text). */
     press(rev, id, value) {
-      savedAt = -Infinity;
+      savedAt = noAt = -Infinity;
       post({ method: 'host.bar', params: { rev, id, ...(value === undefined ? {} : { value }) } });
     },
     dispose() {

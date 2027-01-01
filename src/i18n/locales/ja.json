@@ -957,7 +957,7 @@
   "Your name is shown: {name}.": "名前「{name}」も表示されます。",
   "Everything in it is shared, pictures too.": "画像も含め、中身はすべて共有されます。",
   "Existing copies stay as they are.": "コピー済みのものはそのまま残ります。",
-  "Other languages keep their titles.": "ほかの言語のタイトルは変わりません。",
+  "Other languages": "ほかの言語",
   "Languages": "言語",
   "Share again": "もう一度共有",
   "Share||gallery": "共有",

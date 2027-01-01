@@ -446,6 +446,37 @@ describe('what a module can do without', () => {
     expect(ask).not.toHaveBeenCalled();
     expect((await said(['labels.read'])).result).toEqual({ granted: false });
   });
+  it('is not asked for until they give in: after a no they have to press something else', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let active = true; // whether the browser counts a press; the one on "Not now" too
+      let answer = false;
+      const ui = { ask: vi.fn(async () => answer), share: vi.fn(async () => null), openNote: vi.fn(), bar: vi.fn() };
+      // As in a menu action: what opened it counts for as long as it runs, but not again.
+      const t = setup({ ui, granted: ['gallery'], optional: ['labels.read'], acted: (again) => active || !again });
+      const code = async (after = 0, method = 'permissions.ask', params = { names: ['labels.read'] }) => {
+        vi.advanceTimersByTime(after);
+        await t.send(req(1, method, params));
+        return t.sent.at(-1).msg.error?.data.code || 'ok';
+      };
+      const share = (after) => code(after, 'gallery.share', { kind: 'deck', title: 'Words', content: 1 });
+      expect([await code(), await code(), await share(900)]).toEqual(['ok', 'no_click', 'no_click']);
+      expect(await code(0, 'ui.openNote', { id: 'a' })).toBe('ok'); // (it goes on without)
+      // They may have pressed the same button once more. After the second no that has to be certain.
+      expect([await code(200), await code(1100), await share(3800)]).toEqual(['ok', 'no_click', 'no_click']);
+      active = false;
+      expect(await code(200)).toBe('no_click');
+      active = true;
+      expect([await share(), await code()]).toEqual(['ok', 'no_click']);
+      // A button of the app bar was pressed: that is another press, however soon it came.
+      t.b.press(1, 'ask');
+      answer = true;
+      expect([await code(), await share()]).toEqual(['ok', 'ok']);
+      expect([ui.ask.mock.calls.length, ui.share.mock.calls.length]).toEqual([3, 2]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('can’t be asked for where there is no window for it', async () => {
     const t = setup({ optional: ['labels.read'] });
     await t.send(req(1, 'host.hello'));
@@ -650,6 +681,8 @@ describe('a package that a module offers', () => {
     await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(2));
     await t.close(undefined); // (the window couldn't be fetched)
     expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null, asked: null } });
+    t.b.press(1, 'offer');
+    t.sent.pop();
     await ask(t, 3);
     await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(3));
     await t.close({ saved: false, installed: null, asked: '1.3.0' });
@@ -720,6 +753,7 @@ describe('the gallery of a module', () => {
     await t.send(req(3, 'gallery.share', { ...words, id: 'a' }));
     await t.close(null);
     expect(t.sent[2].msg).toMatchObject({ id: 3, result: null });
+    t.b.press(1, 'report');
     for (const sent of [true, undefined]) {
       await t.send(req(4, 'gallery.report', { id: 'a', title: 'Words', more: 1 }));
       await t.close(sent);
@@ -749,9 +783,29 @@ describe('the gallery of a module', () => {
     expect(itemToShare(all)).toEqual({ kind: 'deck', title: '猫'.repeat(80), title_localized: { ja: 'ことば' }, description: '', description_localized: {}, languages: ['en', 'ja'], card: {}, content: { cards: [1] } });
     const loop = {};
     loop.loop = loop;
-    const wrongs = [{ id: '../x' }, { kind: 'My deck' }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { card: [] }, { content: undefined }, { content: loop }];
+    const wrongs = [{ id: '../x' }, { kind: 'My deck' }, { kind: undefined }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { languages: [['en']] }, { languages: Array(31).fill('en') }, { card: [] }, { content: undefined }, { content: loop }];
     for (const wrong of wrongs) expect(() => itemToShare({ ...words, ...wrong }), JSON.stringify(Object.keys(wrong))).toThrow(/^"/);
     expect(() => itemToShare()).toThrow();
+  });
+
+  it('is called what the person wrote, for all who have it in that language', () => {
+    const all = { ...words, title_localized: { en: 'Words of Mina', ja: 'ことば' }, description_localized: { en: 'For Mina' } };
+    const { title_localized, description_localized } = itemToShare({ ...all, languages: ['en', 'ja'] });
+    expect([title_localized, description_localized]).toEqual([{ ja: 'ことば' }, {}]);
+    expect(itemToShare(all).title_localized).toEqual(all.title_localized); // (nobody said which one that is)
+  });
+
+  it('asks nobody about what the server wouldn’t take', async () => {
+    const t = page();
+    // (With the two quotes around it.)
+    for (const fits of ['x'.repeat(300 * 1024 - 2), '猫'.repeat(100 * 1024 - 1)]) expect(itemToShare({ ...words, content: fits }).content).toBe(fits);
+    for (const more of [{ content: 'x'.repeat(300 * 1024) }, { content: '猫'.repeat(100 * 1024) }, { card: { text: 'x'.repeat(6 * 1024) } }]) {
+      await t.send(req(1, 'gallery.share', { ...words, ...more }));
+      expect(code(t)).toBe('too_big');
+    }
+    await t.send(req(2, 'gallery.report', { id: '..' }));
+    expect(t.sent.at(-1).msg.error.code).toBe(-32600);
+    expect([t.ui.share.mock.calls, t.ui.report.mock.calls]).toEqual([[], []]);
   });
 
   it('leads to one of them by the address of the page', () => {
