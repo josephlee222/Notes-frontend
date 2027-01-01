@@ -56,7 +56,7 @@ export default function LookPage({ id, title }) {
   return (
     <Page>
       <TopBar title={title || t('From others here')} />
-      {isMissing ? <NoGallery /> : from.error?.code === 'gone' ? <Cant icon={LinkOffRounded} title={t("This isn't shared any more")} /> : <Load from={from} />}
+      {isMissing ? <NoGallery /> : from.error?.code === 'gone' ? <Cant icon={LinkOffRounded} title={t('No longer shared')} /> : <Load from={from} />}
     </Page>
   );
 }
@@ -118,12 +118,12 @@ function Look({ item, project, isLess, runs: may, again }) {
         <Stage of={preview} sx={STAGE} />
       ) : (
         <Box sx={{ ...STAGE, position: 'relative', bgcolor: 'background.default' }}>
-          <Says icon={BlockOutlined} title={t('Stopped')} text={t('Something in it takes very long, or goes round and round.')}>
+          <Says icon={BlockOutlined} title={t('Stopped')} text={t('Something takes very long, or never ends.')}>
             <Button size="small" variant="contained" onClick={() => setRuns(true)}>{t('Run it again')}</Button>
           </Says>
         </Box>
       )}
-      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is kept.')}</Typography>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is saved.')}</Typography>
     </>
   );
   return (

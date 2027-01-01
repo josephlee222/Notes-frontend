@@ -64,14 +64,14 @@ function explain(code, error) {
   if (/^Unterminated comment/.test(message)) return at(pos, pos + 2, t('This comment has no end. It ends with */'));
   if (/^Unterminated regular/.test(message)) return here(t('This pattern has no end. A / is missing.'));
   const twice = given(/^Identifier '(.+)' has already been declared/);
-  if (twice) return here(t('“{name}” is there already. Give this one another name.', { name: twice }));
+  if (twice) return here(t('“{name}” is there already.', { name: twice }));
   const lost = given(/^Export '(.+)' is not defined/);
   if (lost) return here(t('There is no “{name}” in this file to export', { name: lost }));
   if (/outside an async function|^Cannot use 'await'|^Cannot use keyword 'await'/.test(message)) return here(t('“await” only works in a function with “async” before it'), asyncFix(code, pos));
-  if (/keyword|reserved/i.test(message)) return here(t('“{name}” is a word of the language. Take another name.', { name: wordAt(code, pos) }));
+  if (/keyword|reserved/i.test(message)) return here(t('“{name}” is a word of the language.', { name: wordAt(code, pos) }));
   if (/^'return' outside/.test(message)) return here(t('“return” only works in a function'));
   if (/^Unsyntactic (break|continue)/.test(message)) return here(t('“{name}” only works in a loop', { name: given(/(break|continue)/) }));
-  if (/^'import' and 'export' may only/.test(message)) return here(t('“{name}” has to stand by itself, outside of all brackets. Is a } missing before it?', { name: wordAt(code, pos) }));
+  if (/^'import' and 'export' may only/.test(message)) return here(t('“{name}” has to be outside of all brackets. Is a } missing?', { name: wordAt(code, pos) }));
   if (/^(?:Assigning to|Binding) rvalue/.test(message)) return here(t('Nothing can be put in here. To compare two things, write ==='));
   if (/^Identifier directly after number/.test(message)) return here(t("A name can't begin with a number"));
   if (/^Invalid regular|^Invalid number|^Bad|^Octal|^Invalid/.test(message)) return here(t("This isn't written right"));
@@ -86,18 +86,18 @@ function explain(code, error) {
   }
   if (CLOSES.has(word)) {
     if (!last) return here(t('This {close} is one too many', { close: word }));
-    if (OPENS[last.label] !== word) return here(t('A {close} is missing before this. The {open} of line {line} is still open.', { close: OPENS[last.label], open: last.label, line: lineAt(code, last.start).line }));
+    if (OPENS[last.label] !== word) return here(t('A {close} is missing: the {open} of line {line} is still open.', { close: OPENS[last.label], open: last.label, line: lineAt(code, last.start).line }));
     const was = before(code, pos).trimEnd();
     if (/[\p{L}\p{N}_$)\]'"`]\??\.$/u.test(was)) return at(was.length + pos - before(code, pos).length - 1, was.length + pos - before(code, pos).length, t('Something is missing after this dot'));
     if (/(?:[=+\-*/<>&|?:!]|=>)$/.test(was)) return here(t('Something is missing before this {sign}', { sign: word }));
     return here(t("“{word}” isn't expected here", { word }));
   }
   const was = before(code, pos);
-  if (/\b(?:const)\s+[\p{L}\p{N}_$]+\s*$/u.test(was)) return here(t('“const” needs a value at once: const name = … For one that comes later, write let.'));
-  if (word === ';' && last && last.label !== '{') return here(t('A {close} is missing before this. The {open} of line {line} is still open.', { close: OPENS[last.label], open: last.label, line: lineAt(code, last.start).line }));
-  if (word === 'else') return here(t('There is no “if” that this “else” belongs to. Is a } too many before it?'));
+  if (/\b(?:const)\s+[\p{L}\p{N}_$]+\s*$/u.test(was)) return here(t('“const” needs a value: const name = … Or write let.'));
+  if (word === ';' && last && last.label !== '{') return here(t('A {close} is missing: the {open} of line {line} is still open.', { close: OPENS[last.label], open: last.label, line: lineAt(code, last.start).line }));
+  if (word === 'else') return here(t('This “else” has no “if”. Is there one } too many?'));
   if (word === '=' || word === '=>') return here(t("“{word}” isn't expected here", { word }));
-  if (/^[\p{L}\p{N}_$'"`]/u.test(word) && /[\p{L}\p{N}_$'"`)\]}]\s*$/u.test(was)) return here(t('Something is missing before “{word}”: a comma, a sign such as +, or a bracket', { word: word.length > 24 ? `${word.slice(0, 24)}…` : word }));
+  if (/^[\p{L}\p{N}_$'"`]/u.test(word) && /[\p{L}\p{N}_$'"`)\]}]\s*$/u.test(was)) return here(t('A comma, a sign or a bracket is missing before “{word}”', { word: word.length > 24 ? `${word.slice(0, 24)}…` : word }));
   return here(t("“{word}” isn't expected here", { word }));
 }
 

@@ -104,7 +104,7 @@ export default function GalleryPage({ kind: first = 'module' }) {
 
 function Search({ value, onChange }) {
   const field = useRef(null);
-  const words = t('Search what others shared');
+  const words = t('Search');
   return (
     <InputBase
       inputRef={field}
@@ -130,13 +130,13 @@ function Search({ value, onChange }) {
   );
 }
 
-const HOW = () => t('To share one of yours, open its menu.');
+const HOW = () => t('Share yours from its menu.');
 const ShareYours = () => <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>{HOW()}</Note>;
 
 function Nothing({ query, mine, all }) {
   if (query) return <Empty icon={SearchOffOutlined} title={t('Nothing for “{words}”', { words: query })} action={<Button onClick={all}>{t('Show all')}</Button>} />;
   return (
-    <Empty icon={GroupsOutlined} title={mine ? t("You haven't shared anything yet") : t('Nothing shared yet')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
+    <Empty icon={GroupsOutlined} title={t('Nothing shared yet')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
       {HOW()}
     </Empty>
   );
@@ -144,7 +144,7 @@ function Nothing({ query, mine, all }) {
 
 /** An app that is older than the maker. */
 export const NoGallery = () => (
-  <Empty icon={GroupsOutlined} title={t("Sharing isn't available here")} action={<Button variant="contained" onClick={goBack}>{t('Back')}</Button>}>
-    {t('This needs a newer version of the app. Reload it first.')}
+  <Empty icon={GroupsOutlined} title={t('Sharing needs a newer app')} action={<Button variant="contained" onClick={goBack}>{t('Back')}</Button>}>
+    {t('Reload the app.')}
   </Empty>
 );

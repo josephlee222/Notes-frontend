@@ -105,7 +105,7 @@ describe('the parts', () => {
     expect(ids(fixes(p, 'list board'))).toEqual(['column board']);
     const books = setProps(p, 'board', { items: 'books' });
     const made = fixes(books, 'column board');
-    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Make a field for it', 'state', { kind: 'text' }, []]);
+    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Add a field', 'state', { kind: 'text' }, []]);
     expect(one(setProps(made, 'board', { field: undefined }), 'column board').fix.label).toBe('Take state');
     const twice = setProps(made, 'board', { columns: ['New', 'Old', 'New'] });
     expect([ids(twice), one(twice, 'columns board').text, ids(setProps(twice, 'board', { from: 'books' }))]).toEqual([['columns board'], 'Two columns are called “New”', []]);

@@ -20,7 +20,7 @@ describe('what is wrong', () => {
     const line = filesIn(bad).files['main.js'].split('\n').findIndex((one) => one.includes('cheerd')) + 1;
     expect(wrong).toBe(`These things are wrong in your last answer:
 - module.json, "unused": “unused” can't be “matrix”
-- main.json, "${notes.find(({ text }) => /compass/.test(text)).where}": No kind of part is called “compass”
+- main.json, "${notes.find(({ text }) => /compass/.test(text)).where}": No kind of part “compass”
 - main.json, "weekChart": Numbers: There is no data called “weeks”
 - main.js, line ${line}, \`data.cheerd = true;\`: There is no data called “cheerd”
 Put them right. Answer only with the files that change, each of them whole, in one code block as before, with === end === at the end.`);
@@ -41,6 +41,6 @@ Put them right. Answer only with the files that change, each of them whole, in o
     // (What can't be read stays code, and says why.)
     const broken = await of(WATER.replace('data.cheered = true;', 'data.cheered = ;'));
     expect(broken.project.logic.main.use).toBe('code');
-    expect(broken.left[0].why).toMatch(/^There is a mistake in line \d+/);
+    expect(broken.left[0].why).toMatch(/^Fix the mistake in line \d+ first/);
   });
 });

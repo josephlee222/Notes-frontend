@@ -28,7 +28,7 @@ export function Languages() {
     <>
       <PickInput
         label={t('Written in')}
-        help={t('The language of the texts in your layout, blocks and code. This only says which one it is, it changes no text.')}
+        help={t('The language you write in. No text changes.')}
         value={project.language}
         onChange={(language) => change((p) => writtenIn(p, language))}
         options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))}

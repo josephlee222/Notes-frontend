@@ -8,23 +8,23 @@ import { atDetails, atLogic, languageName } from './titles.js';
 const TYPES = { page: 'page', codeblock: 'block', panel: 'panel', note_action: 'action' };
 // [a pattern for the sentence, (match, project) => { field, text, section? }]. field: what it is about, the same for all of its languages.
 const WORDS = [
-  [/^module\.json: "id" must/, () => ['id', t('The id needs 3 to 32 small letters, digits or dashes, and begins with a letter')]],
-  [/^module\.json: "(.+)" is taken by the app itself/, ([, id]) => ['id', t('“{id}” is taken by the app itself. Choose another id.', { id })]],
+  [/^module\.json: "id" must/, () => ['id', t('The id: 3 to 32 small letters, digits or dashes, a letter first')]],
+  [/^module\.json: "(.+)" is taken by the app itself/, ([, id]) => ['id', t('“{id}” is taken by the app.', { id })]],
   [/^module\.json: "version"/, () => ['version', t('The version needs three numbers, such as 1.0.0')]],
   [/^module\.json: "name"/, () => ['name', t('The module needs a name of up to {n} letters', { n: 60 })]],
   [/^module\.json: "summary"/, () => ['summary', t('The summary can have up to {n} letters', { n: 200 })]],
   [/^module\.json: "([\w-]+)" in "(name|summary)_localized"/, ([, l, key]) => [`${key} ${l}`, t('In {language} it is too long: up to {n} letters', { language: languageName(l), n: key === 'name' ? 60 : 200 }), 'words']],
   [/^module\.json: "([\w-]+)" in the (\w+) slot's "title_localized"/, ([, l, type]) => [`title ${TYPES[type]} ${l}`, t('In {language} the title for “{place}” is too long: up to {n} letters', { language: languageName(l), place: t(placeOf(TYPES[type]).name), n: 40 }), 'words']],
   [/^module\.json: the (\w+) slot's "title"/, ([, type]) => [`title ${TYPES[type]}`, t('The title for “{place}” needs 1 to {n} letters', { place: t(placeOf(TYPES[type]).name), n: 40 }), 'places']],
-  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t('The block needs a name of its own in the note: small letters, digits and dashes, and not one that the app has itself, such as math'), 'places']],
-  [/^module\.json: the codeblock slot's "template"/, () => ['template', t('What a new block starts with can have up to 2,000 letters, and no ```'), 'places']],
+  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t("Block name: small letters, digits and dashes, none of the app's"), 'places']],
+  [/^module\.json: the codeblock slot's "template"/, () => ['template', t('A new block starts with up to 2,000 letters, and no ```'), 'places']],
   [/^module\.json: "network" lists/, () => ['network', t('A module can use up to {n} websites', { n: 10 }), 'permissions']],
-  [/^module\.json: "(.*)" in "network"/, ([, site]) => [`network ${site}`, t('“{site}” is not the address of a website. It looks like https://api.example.com', { site }), 'permissions']],
+  [/^module\.json: "(.*)" in "network"/, ([, site]) => [`network ${site}`, t('“{site}” is no website such as https://api.example.com', { site }), 'permissions']],
   [/^(.+): (?:(\.\w+) files|files without an ending) can't be/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
   [/^(.+): a package can't hold a file/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
-  [/^(.+) and (.+) differ only in capitals/, ([, a, b]) => [`file ${a}`, t('{a} and {b} differ only in capitals. Give one another name.', { a, b }), 'files']],
-  [/^(\d+) files: a package holds/, () => ['files', t('There are too many files: a module holds up to {n}', { n: 500 }), 'files']],
-  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('It is too big: {size}. A module holds up to {most} MB.', { size, most: 25 }), 'files']],
+  [/^(.+) and (.+) differ only in capitals/, ([, a, b]) => [`file ${a}`, t('{a} and {b} differ only in capitals.', { a, b }), 'files']],
+  [/^(\d+) files: a package holds/, () => ['files', t('Too many files: up to {n}', { n: 500 }), 'files']],
+  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('Too big: {size}. Up to {most} MB.', { size, most: 25 }), 'files']],
 ];
 
 /** One of the sentences as a problem. */

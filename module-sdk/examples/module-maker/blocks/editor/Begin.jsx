@@ -25,10 +25,7 @@ export function Begin({ narrow, side, name, hidden, add }) {
       }}
     >
       <Box sx={{ maxWidth: 340, textAlign: 'center' }}>
-        <Typography variant="h6" sx={{ fontWeight: 600 }}>{shared ? t('What all screens can use') : t('What happens here?')}</Typography>
-        <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, mb: 2.5 }}>
-          {shared ? t('Put blocks together once, give them a name, and use them on every screen.') : narrow ? t('Begin with one of these, then take more blocks from below and put them under it.') : t('Begin with one of these, then take more blocks from the left and put them under it.')}
-        </Typography>
+        <Typography variant="h6" sx={{ fontWeight: 600, mb: 2.5 }}>{shared ? t('What all screens can use') : t('What happens here?')}</Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
           {ways.map(({ type, fields, text }) => (
             <Button

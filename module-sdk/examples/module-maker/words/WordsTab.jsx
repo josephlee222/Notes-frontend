@@ -65,7 +65,7 @@ export default function WordsTab() {
     return (
       <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
         <Empty icon={TranslateOutlined} title={t('Only in one language')} action={<Button variant="contained" onClick={() => chooseLanguages(open)}>{t('Add a language')}</Button>}>
-          {t('Add a language, and you can translate every text of your module here.')}
+          {t('Add a language to translate your module.')}
         </Empty>
       </Box>
     );

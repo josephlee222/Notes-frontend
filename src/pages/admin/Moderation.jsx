@@ -96,7 +96,7 @@ const BELONGS = { reported: (item) => item.report_count > 0 && !item.hidden, hid
  *   change      (id, { hidden?, clear_reports? }) -> the item as it is then
  *   remove      (id)
  *   card        (item) -> { title, facts: […], text, look }; look: what the button that shows it gets
- *   words       { offline, hidden, back, removed (toasts), forGood (what deleting means), noneHidden }, and if there is more to say, reported and kept (below "No open reports" and below noneHidden)
+ *   words       { offline, hidden, back, removed (toasts), forGood (what deleting means), noneHidden }
  *   onChange()  something was done, so the number of reports may be another one
  */
 export default function Moderation({ title, which: lists, search, load, change, remove, card, words, onChange }) {
@@ -192,9 +192,9 @@ export default function Moderation({ title, which: lists, search, load, change, 
         (q.trim() || which === 'all' ? (
           <EmptyState {...empty} icon={SearchOffRounded} title={t('No matches')} />
         ) : which === 'hidden' ? (
-          <EmptyState {...empty} icon={VisibilityOffOutlined} title={words.noneHidden} text={words.kept} />
+          <EmptyState {...empty} icon={VisibilityOffOutlined} title={words.noneHidden} />
         ) : (
-          <EmptyState {...empty} good icon={FlagOutlined} title={t('No open reports')} text={words.reported} />
+          <EmptyState {...empty} good icon={FlagOutlined} title={t('No open reports')} />
         ))}
       <ConfirmDialog
         open={doomed.open}

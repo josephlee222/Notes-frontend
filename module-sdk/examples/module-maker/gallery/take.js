@@ -23,7 +23,7 @@ const count = ({ id }) => gallery.take(id).catch(() => {});
 /** Asks what it is to be called, makes it and goes there. */
 export async function startWith(item, project) {
   if (!index.ready) await index.load().catch(() => {}); // (for the names that are in use)
-  const key = await show(NewModule, { from: titleOf(item), project: copyOf(item, project), isCopy: true });
+  const key = await show(NewModule, { project: copyOf(item, project), isCopy: true });
   if (!key) return;
   count(item);
   openPage('project', { id: key }, { alone: true });
@@ -36,10 +36,10 @@ export async function addToYours(item, project) {
     const own = copyOf(item, project);
     await savePart({ ...own, name }, { name, icon: cardOf(item).icon, from: '', part: own.screens.main.parts[0].name });
     count(item);
-    snack(t('“{name}” is under “Yours” in the list of parts.', { name }));
+    snack(t('“{name}” is in “Yours”', { name }));
     return true;
   } catch (e) {
-    snack(trouble(e, t("That couldn't be saved. Try again.")));
+    snack(trouble(e, t("Couldn't save that. Try again.")));
     return false;
   }
 }

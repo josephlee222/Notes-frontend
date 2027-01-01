@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`the package > can be read 1`] = `
-"// The screens and the data of Water tracker. The parts are described in the guide of the module maker.
+"// The screens and data of Water tracker. See the guide of the module maker.
 import words from './words.js';
 
 export default {

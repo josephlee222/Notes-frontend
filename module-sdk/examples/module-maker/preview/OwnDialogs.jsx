@@ -18,15 +18,15 @@ function Says({ open, close, title, text, children }) {
 
 /** It came out of the gallery. name: what had the code, which may be a part. */
 export const NotWithThis = ({ open, close, name }) => (
-  <Says {...{ open, close }} title={t('Not with this module')} text={t('The code of “{name}” is from somebody else and could pass on your notes. Install the module to use them.', { name })}>
+  <Says {...{ open, close }} title={t('Not with this module')} text={t("Someone else's code in “{name}” could leak your notes. Install the module to use them.", { name })}>
     <Button autoFocus onClick={() => close()}>{t('Close')}</Button>
   </Says>
 );
 
 /** It came in a file, which may be their own. Closes with true when it is. */
 export const IsItYours = ({ open, close, name }) => (
-  <Says {...{ open, close }} title={t('Did you write it yourself?')} text={t('“{name}” came in a file. Code from somebody else could pass on your notes.', { name })}>
+  <Says {...{ open, close }} title={t('Did you write this?')} text={t("“{name}” is from a file. Someone else's code could leak your notes.", { name })}>
     <Button autoFocus color="inherit" onClick={() => close()}>{t('Use made-up notes')}</Button>
-    <Button variant="contained" onClick={() => close(true)}>{t('Yes, I did')}</Button>
+    <Button variant="contained" onClick={() => close(true)}>{t('Yes')}</Button>
   </Says>
 );

@@ -5,12 +5,14 @@ import { briefOf, unlinked } from '../guide/entry.js';
 import { CATALOGUE, COMMON, EVENTS, KINDS, PLACES } from '../model/catalogue.js';
 import { COLORS, LANGUAGES, RESERVED, TAKEN } from '../model/names.js';
 import { NAMES, STYLE } from '../words/exchange.js';
-import { AT, BRIEFS, MORE } from './briefs.js';
+import { AT, BRIEFS, LONGER, MORE } from './briefs.js';
 import { EXAMPLE, EXAMPLE_WISH } from './example.js';
 import { END, HEAD, LAST, mark, SHARED, WORDS, written } from './format.js';
 
 /** The first sentence of a text of the guide or the catalogue, without signs and a full stop. */
 const first = (text = '') => unlinked(briefOf(text)).replaceAll('`', '').replace(/\.$/, '');
+/** What the maker shows is often too short for a model. */
+const told = (text) => LONGER[text] ?? text;
 const fenced = (text) => `\`\`\`\n${text}\n\`\`\``;
 
 // ---- Parts ----
@@ -29,13 +31,13 @@ function propLine(prop) {
   if (kind === 'choice') return `${key}: ${[start, ...options.map(({ value }) => value).filter((value) => value !== start)].join('|')}`;
   if (kind === 'yesno') return `${key}: ${start ? 'true|false' : 'true'}`;
   const stands = kind === 'data' ? of.join('|') : STANDS[kind] || kind;
-  const isFor = TOLD.includes(kind) || (kind === 'data' && help) ? ` (${name}${help && (HELPS.get(help) || prop) === prop ? `: ${first(help)}` : ''})` : '';
+  const isFor = TOLD.includes(kind) || (kind === 'data' && help) ? ` (${told(name)}${help && (HELPS.get(help) || prop) === prop ? `: ${first(told(help))}` : ''})` : '';
   return `${key}${key === kind && ALONE.includes(kind) ? '' : `: ${stands}`}${['sum', 'number'].includes(kind) && start ? `=${start}` : ''}${isFor}`;
 }
 /** '- button [pressed]: Does something when it is pressed. { text, icon, … }' */
 export function partLine({ type, about, props, holds, only, inside, does = [], ...part }) {
   const marks = [inside && `only in ${inside}`, holds && (only ? `parts: only ${only.join(', ')}` : 'parts'), ...Object.keys(EVENTS).filter((event) => part[event]), ...does.map((what) => `.${what}()`)].filter(Boolean);
-  return `- ${type}${marks.length ? ` [${marks.join(', ')}]` : ''}: ${first(about)}.${props.length ? ` { ${props.map(propLine).join(', ')} }` : ''}`;
+  return `- ${type}${marks.length ? ` [${marks.join(', ')}]` : ''}: ${first(told(about))}.${props.length ? ` { ${props.map(propLine).join(', ')} }` : ''}`;
 }
 
 // ---- Commands and functions ----
@@ -106,7 +108,7 @@ const rules = ({ places, languages, isNew }) => [
   `Each part has a type and a name. Names of parts, data, fields, screens and functions are letters and digits, begin with a small letter, and are different in the whole module. These can't be names: ${TAKEN.join(' ')}; nor those of screens: ${RESERVED.join(' ')}.`,
   'The parts, with what can be set. In [ ]: whether other parts can be in it ("parts": [ … ]), what can happen to it, as in when.pressed(\'name\', …), and what only it can do, as in part(\'name\').start(). Of several words the first is meant when none is given, else what stands after =.',
   ...CATALOGUE.map(partLine),
-  `Every part can have ${COMMON.map((prop) => `${propLine(prop)}${prop.inRow ? ` (in a row: ${first(prop.name).toLowerCase()})` : ''}`).join(' and ')}. "data" is the name of data of that kind, or item.done for a field in a list.`,
+  `Every part can have ${COMMON.map((prop) => `${propLine(prop)}${prop.inRow ? ` (in a row: ${first(told(prop.name)).toLowerCase()})` : ''}`).join(' and ')}. "data" is the name of data of that kind, or item.done for a field in a list.`,
   '',
   `Sums stand where it says sum or list, and in {…} in words: "{glasses} of {goal} glasses". They know data, item, its fields in a list ({title} is {item.title}), index (from 0), given, numbers, 'texts', true, false, + - * / %, = != < <= > >=, contains, and, or, not, yes ? this : that, and these functions, as the code does:`,
   ...functionLines(),

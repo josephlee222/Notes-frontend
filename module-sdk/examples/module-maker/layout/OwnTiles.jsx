@@ -48,7 +48,7 @@ export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, o
       <GroupName sx={{ mb: 1 }}>{t('Yours')}</GroupName>
       {error && !tiles.length ? (
         <Typography variant="body2" color="textSecondary" component="div">
-          {t("Your parts couldn't be fetched.")}
+          {t("Couldn't load your parts.")}
           <Button size="small" onClick={reload} sx={{ display: 'block', ml: -0.75 }}>{t('Try again')}</Button>
         </Typography>
       ) : tiles.length ? (
@@ -57,7 +57,7 @@ export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, o
           {shown.length < tiles.length && <TileButton id="all" name={t('Show all {n}', { n: tiles.length })} tall={tall} tabIndex={-1} onClick={more} sx={{ justifyContent: 'center', px: 1, color: 'text.secondary', bgcolor: 'transparent' }} />}
         </Box>
       ) : (
-        <Typography variant="body2" color="textSecondary">{t('Select a part and save it with what it does and its data. It then shows here, in all your modules.')}</Typography>
+        <Typography variant="body2" color="textSecondary">{t('Save a part to use it in all your modules.')}</Typography>
       )}
       {canFind && <Button size="small" startIcon={<GroupsOutlined />} onClick={() => openPage('gallery', { kind: 'part' })} sx={{ mt: 0.5, ml: -1.25 }}>{t('Find parts from others')}</Button>}
     </Box>
@@ -89,7 +89,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
     here();
   };
   const rename = async () => {
-    const next = await ask({ title: t('Rename this part'), ok: t('Rename'), value: name, taken: Object.values(parts.value).map((card) => card.name) });
+    const next = await ask({ title: t('Rename part'), ok: t('Rename'), value: name, taken: Object.values(parts.value).map((card) => card.name) });
     if (next) changePart(own, { name: next });
   };
   const choose = async () => {
@@ -100,10 +100,10 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
     try {
       const isShared = !!parts.value[own]?.shared;
       const bringBack = await removePart(own);
-      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again.")))) });
+      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again.")))) });
       onGone();
     } catch (e) {
-      snack(trouble(e, t("That couldn't be deleted. Try again.")));
+      snack(trouble(e, t("Couldn't delete it. Try again.")));
     }
   }
   const menu = (at) =>

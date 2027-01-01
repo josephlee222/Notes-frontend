@@ -64,7 +64,7 @@ export function screenFrom(raw, { icon, before, say }) {
       const inside = partsFrom(parts ?? children, deep + 1);
       const is = partNamed(given ?? 'column');
       if (!is) {
-        say(text(name), t('No kind of part is called “{type}”', { type: shown(given) }));
+        say(text(name), t('No kind of part “{type}”', { type: shown(given) }));
         return inside;
       }
       const kind = kindOf(is.type);
@@ -72,7 +72,7 @@ export function screenFrom(raw, { icon, before, say }) {
       const was = old?.type === is.type ? old : null;
       const part = { type: is.type, name: text(name) || nameFrom(wordsOf(raw), is.type), props: propsFrom(is.type, text(name), { ...(is.look && { look: is.look }), ...flat, ...(isObject(props) && props) }, was) };
       if (kind.holds) return [{ ...part, parts: inside }];
-      if (inside.length) say(part.name, t('There can\'t be other parts in “{part}”. They are under it now.', { part: is.type }));
+      if (inside.length) say(part.name, t("“{part}” can't hold parts. They are below it now.", { part: is.type }));
       return [part, ...inside];
     });
   }

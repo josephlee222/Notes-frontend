@@ -8,7 +8,7 @@ import { DataThere } from './DataThere.jsx';
 import { roomForPictures } from './pictures.js';
 
 /** Someone saved it with a newer maker. */
-export const sayNewer = (name) => snack(t('“{name}” needs a newer module maker. Reload the app.', { name }));
+export const sayNewer = (name) => snack(t('“{name}” is too new. Reload the app.', { name }));
 
 /** Those of `names` that get another name when this comes: ['count2']. */
 const namesApart = (project, own, to, names, code) => {
@@ -18,8 +18,8 @@ const namesApart = (project, own, to, names, code) => {
 async function asksToTurn(project, screens, name) {
   const [screen] = screens;
   return confirm({
-    title: screen === 'shared' ? t('This turns the shared functions into code') : t('This turns the blocks of “{screen}” into code', { screen: screenTitle(project, screen) }),
-    text: t('“{name}” does something that blocks can\'t say. What the blocks do stays the same, written as code. Undo brings the blocks back.', { name }),
+    title: screen === 'shared' ? t('Turn the shared functions into code?') : t('Turn “{screen}” into code?', { screen: screenTitle(project, screen) }),
+    text: t('“{name}” needs code. Nothing else changes, and Undo brings the blocks back.', { name }),
     ok: t('Go on in code'),
   });
 }
@@ -42,14 +42,14 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
     if (turnsToCode(project, own, to(project)).length) own = inBlocks(project, own, to(project), (await import('../blocks/read/index.js')).withBlocks);
   } catch (e) {
     if (e?.code === 'gone') readParts(); // (the list still had it)
-    return void snack(trouble(e, t("That couldn't be fetched. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));
+    return void snack(trouble(e, t("Couldn't load this. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));
   }
   onFetched?.();
 
   const clashes = clashOf(project, own, to(project));
   let join = false;
   if (clashes.some(({ same }) => same)) {
-    const answer = await show(DataThere, { name, clashes, apart: namesApart(project, own, to(project), clashes.map((one) => one.name), code), first: from === key ? 'join' : 'apart' });
+    const answer = await show(DataThere, { clashes, apart: namesApart(project, own, to(project), clashes.map((one) => one.name), code), first: from === key ? 'join' : 'apart' });
     if (!answer) return false;
     join = answer === 'join';
   }
@@ -64,6 +64,6 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
   });
   const after = editor.project;
   const isLess = unknown.parts || unknown.blocks || left.unread;
-  snack(left.pictures.length ? t('“{name}” is in, without its pictures: there is no room for more in this module.', { name }) : isLess ? t("“{name}” is in, without what this module maker doesn't know.", { name }) : t('“{name}” is in', { name }), { undo: () => editor.project === after && undo() });
+  snack(left.pictures.length ? t('Added “{name}” without its pictures: no room left', { name }) : isLess ? t("Added “{name}” without what can't be read", { name }) : t('Added “{name}”', { name }), { undo: () => editor.project === after && undo() });
   return true;
 }

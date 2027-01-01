@@ -59,3 +59,31 @@ export const AT = {
   panel: 'beside a note that is open. In sums that note is note: {note.title}, {words(note.content)} words. In code it is note(), and when.noteChange((note) => …) runs when it is there and each time its text changes.',
   action: "a command in the menu of a note, which is note() in code and note in sums. Its code runs in when.opens(async () => { await notes.change(note(), (one) => ({ content: [one.content, dateText(today())].filter(Boolean).join('\\n') })); toast('Date added'); }). Without parts nothing shows; with parts a window does, until ui.close().",
 };
+
+/** What a part or a property is for, where the maker says it in fewer words: what it shows -> what a model is told. (These words are tested with models, so they stay when the maker's change.) */
+export const LONGER = {
+  'Cards to drag between columns.': 'Cards in columns, to be dragged from one to the other.',
+  'Each thing is a card.': 'A list of things.',
+  'Gets the name of the new column.': 'A card that is dragged gets the name of its new column there.',
+  'Several pages, one at a time.': 'Several pages in one place.',
+  'If empty, the first tab opens.': 'It gets the name of the tab.',
+  'If the list ends yesterday, such as glasses.': 'The last one, when the list only has the days before, such as glasses.',
+  'If empty, it fits the numbers.': 'The lowest number that shows.',
+  'A month to mark and pick days.': 'A month with marks on its days.',
+  'Days, or things with a day.': 'A list of days, or of things with a day in them.',
+  'Counts down or up, even with the screen off.': 'Counts down or up, also while the screen is off.',
+  'Goes on while the module is closed.': 'Then it goes on when the module is closed and opened again.',
+  'A picture people take or choose.': 'A picture that the person adds, from their device or the camera.',
+  'Shows its parts for each thing in a list.': 'The parts in it are drawn for each thing in a list.',
+  'Such as not done or contains(title, search).': 'A sum for each thing, such as not done or contains(title, search).',
+  'Such as glasses < goal. If empty, always.': 'A sum that is yes or no, such as glasses < goal.',
+  'Such as glasses.': 'A number or a sum, such as glasses.',
+  'Such as rest / 60.': 'A number or a sum, such as rest / 60.',
+  'Such as goal.': 'What is all of it, such as goal.',
+  'Numbers, or things with a number.': 'A list of numbers, or of things with a number in them.',
+  'A list instead of the texts above.': "A list of the module's own instead of the texts above.",
+  'If empty, the highest number.': 'Without one it is the highest number.',
+  'Fills the row': 'Takes the room that is left',
+  'Words and data: {glasses} of {goal} glasses.': 'Words, with data in them: {glasses} of {goal} glasses.',
+  'Parts under each other.': 'Parts under each other, inside a row for example.',
+};

@@ -74,7 +74,7 @@ function goodParts(project, own, say) {
       all.add(to);
       taken.add(to);
       called[to] = name;
-      if (!isFirst) say(`${screen}.json`, name, t('Two things are called “{name}”. One of them is called “{other}” now.', { name, other: to }));
+      if (!isFirst) say(`${screen}.json`, name, t('“{name}” was there twice. One is “{other}” now.', { name, other: to }));
       else if (isSayable(name)) renamed.push([name, to]);
       return { ...part, name: to };
     };
@@ -137,7 +137,7 @@ function withField(project, list, from, to) {
  * fresh: the screens that came with the answer, the others have theirs already. say(file, where, text, level)
  */
 export function withGoodNames(project, { fresh, say }) {
-  const told = (file, name, to, where = name) => say(file, where, t('“{name}” means something else here, so it is called “{other}” now.', { name, other: to }), 'hint');
+  const told = (file, name, to, where = name) => say(file, where, t("“{name}” can't be a name. It is “{other}” now.", { name, other: to }), 'hint');
   const { project: named, names } = goodScreens(project, fresh, told);
   const { project: withParts, called } = goodParts(named, names, say);
   const now = goodData(withParts, told);

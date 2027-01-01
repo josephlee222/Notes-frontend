@@ -49,7 +49,7 @@ function Frame({ of: { player, project, place }, onGo }) {
       <Box ref={setBox} sx={{ position: 'absolute', inset: 0 }} />
       {phase === 'shown' && place === 'page' && run?.empty && (
         <Typography variant="body2" color="textSecondary" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', p: 4, pointerEvents: 'none' }}>
-          {t('This screen is still empty. What you put on it in Layout shows here.')}
+          {t('This screen is empty. Add parts in Layout.')}
         </Typography>
       )}
       {(phase === 'starting' || phase === 'idle') && !waiting && <Spinner />}
@@ -62,7 +62,7 @@ function Frame({ of: { player, project, place }, onGo }) {
         </Says>
       )}
       {phase === 'stuck' && (
-        <Says over icon={HourglassEmptyRounded} title={t("It doesn't answer any more")} text={t('Something in it takes very long, or goes round and round.')} small={place === 'block'}>
+        <Says over icon={HourglassEmptyRounded} title={t("It doesn't answer any more")} text={t('Something takes very long, or never ends.')} small={place === 'block'}>
           <Button size="small" color="inherit" onClick={stop}>{t('Stop')}</Button>
           <Button size="small" variant="contained" onClick={() => again()}>{t('Run it again')}</Button>
         </Says>

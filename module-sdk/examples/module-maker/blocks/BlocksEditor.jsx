@@ -142,7 +142,7 @@ function Board({ name, narrow }) {
       {empty && <Begin narrow={narrow} side={SIDE} name={name} hidden={!!drawer} add={(block) => board.current.add(block)} />}
       {begun && (
         <Typography variant="body2" color="textSecondary" sx={{ position: 'absolute', zIndex: 4, top: '42%', left: narrow ? 0 : SIDE, right: 0, px: 4, mx: 'auto', maxWidth: 360, textAlign: 'center', pointerEvents: 'none', opacity: drawer || dragged ? 0 : 1, transition: 'opacity 150ms' }}>
-          {narrow ? t('Now take blocks from below and put them under it. They happen one after the other.') : t('Now take blocks from the left and put them under it. They happen one after the other.')}
+          {narrow ? t('Now put blocks from below under it.') : t('Now put blocks from the left under it.')}
         </Typography>
       )}
       {!(narrow && empty) && <ZoomBar narrow={narrow} board={board} selected={selected} onDelete={() => board.current.selected() && removeBlock(board.current.selected())} />}

@@ -17,8 +17,8 @@ export function DescribeCard() {
       if (key) openPage('project', { id: key });
     } catch (e) {
       setComing(false);
-      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+      snack(trouble(e, t("Couldn't load this. Try again.")));
     }
   }
-  return <WideCard first icon={AutoAwesomeOutlined} title={t('Describe it')} text={t('An AI app writes it for you')} coming={coming} onClick={open} />;
+  return <WideCard first icon={AutoAwesomeOutlined} title={t('Describe it')} text={t('An AI app writes it')} coming={coming} onClick={open} />;
 }

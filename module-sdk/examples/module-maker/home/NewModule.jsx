@@ -1,6 +1,6 @@
 // A new module from a template, or from what somebody shared: what it is called, its colour and its icon. Closes with the key that it is kept under.
 import { useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Typography } from '@mui/material';
+import { Box, Button, ButtonBase } from '@mui/material';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import { isEnter, snack, t, trouble } from 'notes-kit/react';
 import { ColorDots } from '../ui/ColorDots.jsx';
@@ -9,8 +9,8 @@ import { pickIcon } from '../ui/pickIcon.js';
 import { createFrom, namesNow } from './actions.js';
 import { freeTitle } from './names.js';
 
-/** project: what it begins as; from: what that is called; isCopy: see createFrom(). */
-export function NewModule({ open, close, from, project, isCopy }) {
+/** project: what it begins as; isCopy: see createFrom(). */
+export function NewModule({ open, close, project, isCopy }) {
   const wide = useWide();
   const [name, setName] = useState(() => freeTitle(project.name, namesNow()));
   const [color, setColor] = useState(project.color);
@@ -27,7 +27,7 @@ export function NewModule({ open, close, from, project, isCopy }) {
       close(await createFrom({ ...project, color, icon }, name.trim(), { isCopy }));
     } catch (e) {
       setBusy(false);
-      snack(trouble(e, t("That couldn't be made. Try again.")));
+      snack(trouble(e, t("Couldn't create it. Try again.")));
     }
   }
   const choose = async () => {
@@ -48,9 +48,6 @@ export function NewModule({ open, close, from, project, isCopy }) {
         </>
       }
     >
-      <Typography variant="body2" color="textSecondary" sx={{ mb: 2.5 }}>
-        {t('It starts from “{template}”. You can change all of this later.', { template: from })}
-      </Typography>
       <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'flex-start' }}>
         <ButtonBase aria-label={t('Choose an icon')} title={t('Choose an icon')} onClick={choose} sx={{ borderRadius: '20px', flex: 'none', mt: '4px', position: 'relative' }}>
           <Tile color={color} icon={icon?.d} size={72} sx={{ transition: 'background-color 200ms' }} />

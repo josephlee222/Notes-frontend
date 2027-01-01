@@ -1,4 +1,4 @@
-// The sheet "Save as your own part": what it is called, how it looks, and what goes along with it. Saving the same part once more takes the place of the one before.
+// The sheet 'Save part': what it is called, how it looks, and what goes along with it. Saving the same part once more takes the place of the one before.
 import { useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Checkbox, Typography } from '@mui/material';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
@@ -52,12 +52,12 @@ function SavePart({ open, close, part: wanted, code }) {
     setBusy(true);
     try {
       const back = await savePart(taken.own, { name: name.trim(), icon, from: key, part: taken.name }, over?.id);
-      const undo = () => back().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again."))));
-      snack(t('“{name}” is under “Yours” in the list of parts.', { name: name.trim() }), over ? { undo } : {});
+      const undo = () => back().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again."))));
+      snack(t('“{name}” is in “Yours”', { name: name.trim() }), over ? { undo } : {});
       close(true);
     } catch (e) {
       setBusy(false);
-      snack(trouble(e, t("That couldn't be saved. Try again.")));
+      snack(trouble(e, t("Couldn't save that. Try again.")));
     }
   }
   const choose = async () => {
@@ -69,18 +69,18 @@ function SavePart({ open, close, part: wanted, code }) {
     setOptions({ screens: true, start: true, also: undefined });
   };
   const notes = [
-    taken.unread.length && t('The code of this screen has a mistake, so what the part does can\'t be read. Only how it looks is saved.'),
-    taken.wider && t('It shows something of each thing in “{list}”, so the whole list is saved.', { list: taken.wider }),
-    taken.needs === 'given' && t('It shows something of what was opened. Put it on a screen that a list opens.'),
-    taken.needs === 'note' && t('It is about a note. Put it where the module shows beside a note, or in its menu.'),
-    taken.brings.styles && t("Styles of this module don't go along."),
+    taken.unread.length && t("This screen's code has a mistake. Only the look is saved."),
+    taken.wider && t('It needs “{list}”, so the whole list is saved.', { list: taken.wider }),
+    taken.needs === 'given' && t('Only for a screen that a list opens.'),
+    taken.needs === 'note' && t("Only for a note's panel or menu."),
+    taken.brings.styles && t("Styles aren't saved."),
   ].filter(Boolean);
 
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Save as your own part')}
+      title={t('Save part')}
       width={520}
       actions={
         <>
@@ -100,7 +100,7 @@ function SavePart({ open, close, part: wanted, code }) {
           label={t('Name')}
           value={name}
           onChange={setTyped}
-          note={over && !busy && t('You have one with this name. It is replaced.')}
+          note={over && !busy && t('Replaces the one with this name.')}
           autoFocus={wide} // (On a phone the keyboard would be over half of the sheet before anyone has seen it.)
           onFocus={(e) => {
             if (untouched.current) e.target.select();
@@ -117,7 +117,7 @@ function SavePart({ open, close, part: wanted, code }) {
       </Box>
       <Box sx={{ mt: 2 }}><Still key={taken.name} {...{ project, screen, part }} /></Box>
 
-      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('What goes along')}</GroupName>
+      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('Saved with it')}</GroupName>
       <Rows>
         {goesAlong(project, part, { all, now: taken, options }).map((row) => <Goes key={row.id} {...row} onChange={(on) => setOptions({ ...options, [row.id]: on })} />)}
       </Rows>
@@ -136,7 +136,7 @@ function SavePart({ open, close, part: wanted, code }) {
 
       {taken.stays.length > 0 && (
         <Note>
-          {t('What it does also uses {parts}, which stays here.', { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
+          {t("It also uses {parts}, which isn't saved.", { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
           {taken.around && <Button size="small" color="inherit" onClick={instead} sx={{ display: 'flex', mt: 0.5, ml: -0.75 }}>{t('Save “{part}” instead', { part: titleFor(findPart(project, taken.around).part) })}</Button>}
         </Note>
       )}

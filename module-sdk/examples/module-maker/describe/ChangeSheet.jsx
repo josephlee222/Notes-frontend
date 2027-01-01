@@ -37,7 +37,7 @@ function ChangeSheet({ open, close, talk }) {
     <TalkSheet
       {...{ open, close, talk, take }}
       title={t('Change it with an AI app')}
-      first={t('Copy the request. The whole module is in it, without pictures.')}
+      first={t('Copy the request. The whole module is in it.')}
       canAsk={!!wish.trim() || (fix && wrong.length > 0)}
       requestOf={({ changeRequest }, state) => changeRequest(project, { wish: state.wish, problems: state.fix ? wrong : [] })}
       base={project}
@@ -47,7 +47,7 @@ function ChangeSheet({ open, close, talk }) {
       takes={t('Apply')}
     >
       <Wish label={t('What should change?')} examples={examples} value={wish} onChange={(text) => talk.set({ wish: text })} />
-      {wrong.length > 0 && <SwitchRow label={t("Fix what isn't right")} note={tn(wrong.length, '{n} thing', '{n} things')} checked={fix} onChange={(on) => talk.set({ fix: on })} sx={{ mt: 1.5 }} />}
+      {wrong.length > 0 && <SwitchRow label={t('Fix problems')} note={tn(wrong.length, '{n} thing', '{n} things')} checked={fix} onChange={(on) => talk.set({ fix: on })} sx={{ mt: 1.5 }} />}
     </TalkSheet>
   );
 }

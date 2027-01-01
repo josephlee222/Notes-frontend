@@ -23,11 +23,11 @@ function nameOf(language) {
 }
 /** What to tell people about something in the answer that isn't right. */
 function why({ why: kind, text, language }) {
-  if (kind === 'nothing') return t('There are no translations in this. It has to have the part between { and } of the answer.');
+  if (kind === 'nothing') return t('No translations in this. It needs the part from { to }.');
   if (kind === 'language') return t("{language} isn't a language of this module", { language: nameOf(language) });
   if (kind === 'unknown') return t('This text is not in the module: “{text}”', { text });
   if (kind === 'empty') return t('Still without a translation: “{text}”', { text });
-  return t("What is in {…} isn't the same as in the original. It is taken anyway, and marked in the table.");
+  return t('{…} differs from the original. The table marks it.');
 }
 const rank = { nothing: 0, holes: 1, language: 2, unknown: 3, empty: 4 };
 
@@ -58,7 +58,7 @@ export function PasteSheet({ open, close }) {
         </>
       }
     >
-      <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('Paste all of what came back. You see here what it gives before anything changes.')}</Typography>
+      <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('Paste the whole answer.')}</Typography>
       <OutlinedInput
         fullWidth
         multiline
@@ -114,7 +114,7 @@ export function PasteSheet({ open, close }) {
 
 const Steps = () => (
   <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.25, '& li': { display: 'flex', gap: 1.5, alignItems: 'baseline' }, '& b': { flex: 'none', width: 24, height: 24, lineHeight: '24px', borderRadius: '12px', textAlign: 'center', fontSize: '0.75rem', bgcolor: 'action.hover' } }}>
-    {[t('Copy the texts for translation.'), t('Paste that into an AI app such as Claude, or send it to someone who knows the language.'), t('Copy the answer and paste it here.')].map((step, i) => (
+    {[t('Copy the texts for translation.'), t('Paste it into an AI app such as Claude, or send it to a translator.'), t('Paste the whole answer here.')].map((step, i) => (
       <Typography key={i} component="li" variant="body2" color="textSecondary"><b>{num(i + 1)}</b><span>{step}</span></Typography>
     ))}
   </Box>

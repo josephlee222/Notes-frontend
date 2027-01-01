@@ -1,11 +1,11 @@
-// "Share with others here…" in the menus. What comes then (ShareSheet.jsx) is fetched when it is pressed.
+// 'Share…' in the menus. What comes then (ShareSheet.jsx) is fetched when it is pressed.
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import { snack, t, trouble } from 'notes-kit/react';
 import { index, noteShared, readProject } from '../state/store.js';
 import { hasGallery } from './here.js';
 
 /** The item of a menu, or nothing where there is no gallery. */
-export const shareItem = (onPick) => hasGallery() && { label: t('Share with others here…'), icon: GroupsOutlined, onPick };
+export const shareItem = (onPick) => hasGallery() && { label: t('Share…'), icon: GroupsOutlined, onPick };
 
 /**
  * what: { kind: 'module' or 'part', key (here), name, icon (of a part), at: when it was changed last, shared: how it was shared, see noteShared() in state/store.js, or nothing, note(shared): keeps that }.

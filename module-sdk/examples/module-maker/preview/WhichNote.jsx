@@ -41,7 +41,7 @@ export function WhichNote({ open, close, server }) {
           />
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 1.5, pb: 2 }}>
-          <Load from={found} empty={<Typography role="status" color="textSecondary" sx={{ px: 1.5, pt: 2 }}>{words ? t('Nothing found for “{query}”', { query: words }) : t('You have no notes yet.')}</Typography>}>
+          <Load from={found} empty={<Typography role="status" color="textSecondary" sx={{ px: 1.5, pt: 2 }}>{words ? t('Nothing found for “{query}”', { query: words }) : t('No notes yet.')}</Typography>}>
             {({ data }) => data.map((note) => <Row key={note.id} note={note} now={note.id === server.beside?.id} onPick={() => close(note.id)} />)}
           </Load>
         </Box>

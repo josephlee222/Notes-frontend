@@ -101,7 +101,7 @@ const Nothing = () => (
       <ExtensionOutlined sx={{ fontSize: 36 }} />
     </Box>
     <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 2 }}>{t('Nothing here yet')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Choose something above to start with. You lay out its screens, say what happens, and try it right here.')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Choose something above to start.')}</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 2.5 }}>
       <Button variant="outlined" startIcon={<MenuBookOutlined />} onClick={() => openPage('guide')}>{t('Read the guide')}</Button>
       <Button startIcon={<FileOpenOutlined />} onClick={() => openFile()}>{t('Open a module zip')}</Button>

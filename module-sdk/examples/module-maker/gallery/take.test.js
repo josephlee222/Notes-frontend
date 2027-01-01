@@ -50,7 +50,7 @@ describe('a copy', () => {
 it('a module is asked about, then it is there, and back from it is the first page', async () => {
   kit.show.mockResolvedValue('abc');
   await startWith(item, project);
-  expect(kit.show.mock.calls[0][1]).toMatchObject({ from: 'Water', project: { version: '1.0.0' }, isCopy: true });
+  expect(kit.show.mock.calls[0][1]).toMatchObject({ project: { version: '1.0.0' }, isCopy: true });
   expect(kit.openPage).toHaveBeenCalledWith('project', { id: 'abc' }, { alone: true });
   await vi.waitFor(() => expect(made.all[0].takes).toBe(2));
 });
@@ -68,7 +68,7 @@ it('a part is under those of one’s own, beside one with the same name', async 
   expect([await addToYours(part, own), await addToYours(part, own)]).toEqual([true, true]);
   expect(Object.values(parts.value).map(({ name, icon, type, from }) => [name, icon, type, from])).toEqual([['Button', 'M1 1h1', 'button', ''], ['Button 2', 'M1 1h1', 'button', '']]);
   expect((await partBody(Object.keys(parts.value)[1])).from).toEqual([{ kind: 'gallery', what: 'part', name: 'Button', by: 'Mei' }]);
-  expect(kit.snack).toHaveBeenLastCalledWith('“Button 2” is under “Yours” in the list of parts.');
+  expect(kit.snack).toHaveBeenLastCalledWith('“Button 2” is in “Yours”');
 });
 it('says when a part could not be kept', async () => {
   server.fails = error('network');

@@ -32,7 +32,7 @@ export default function LogicTab() {
       const { turnToBlocks } = await import('./turnToBlocks.jsx');
       await turnToBlocks(open, name);
     } catch (e) {
-      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+      snack(trouble(e, t("Couldn't load this. Try again.")));
     }
   }
   const goOnInCode = () => {

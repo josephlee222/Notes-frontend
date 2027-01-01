@@ -12,7 +12,7 @@ const TITLES = { number: () => t('Number'), text: () => t('Text'), words: () => 
 /** What is wrong with it, or nothing. */
 function wrongWith(kind, text) {
   if (kind === 'number') return text.trim() && Number.isFinite(Number(plainNumber(text))) ? '' : t('That is no number.');
-  if (kind === 'name') return isName(text.trim()) ? '' : t('A name is one word: letters and numbers, with a letter first.');
+  if (kind === 'name') return isName(text.trim()) ? '' : t('Letters and numbers, a letter first.');
   if (kind === 'day' || kind === 'time') return text ? '' : t('Something is missing here.');
   return '';
 }
@@ -35,7 +35,7 @@ export function FieldSheet({ open, close, kind, value, around, screen }) {
     kind === 'words' || kind === 'sum' ? (
       <SumInput {...all} error={undefined} label={kind === 'sum' ? t('With the names of your data') : t('What people read')} mode={kind === 'sum' ? 'sum' : 'text'} long={kind === 'words'} project={project} around={around} screen={screen} />
     ) : kind === 'code' ? (
-      <TextInput {...all} label={t('JavaScript')} mono multiline minRows={6} maxRows={16} note={t('The names of your data, and all of the guide, are there without any import.')} inputProps={{ spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }} />
+      <TextInput {...all} label={t('JavaScript')} mono multiline minRows={6} maxRows={16} note={t('No imports needed.')} inputProps={{ spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }} />
     ) : kind === 'text' || kind === 'comment' ? (
       <TextInput {...all} label={kind === 'text' ? t('Stays the same in every language') : t('What these blocks are for')} multiline minRows={2} maxRows={10} placeholder={kind === 'comment' ? t('Only you see it') : undefined} />
     ) : (

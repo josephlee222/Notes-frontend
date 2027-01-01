@@ -112,4 +112,6 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
 - **Something in the gallery of the preview**: a line in `gallery.samples.js`, with a small project of `gallery/small.samples.js` if no template does. `gallery.samples.test.js` looks whether it works.
+- **A text**: short and simple, in every language: as few words as possible, no hint that nobody would miss. The English one is the key in `texts-<language>.js`. What an AI app is told about a part stays as it is
+  tested: when that text of the catalogue gets shorter, the longer one goes into `LONGER` of `describe/briefs.js`.
 - **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js` and how texts are in it in `words/exchange.js`. The tests find what has no translation.

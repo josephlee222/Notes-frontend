@@ -40,7 +40,7 @@ const without = (object, key) => Object.fromEntries(Object.entries(object).filte
 function withWords(project, answer, say) {
   const came = readAnswer(answer).map(({ language }) => language).filter((one) => LANGUAGES.includes(one) && one !== project.language);
   const { project: now, problems } = takeBack({ ...project, languages: [...new Set([...project.languages, ...came])] }, answer);
-  for (const { language, text, why } of problems) if (why === 'holes') say(text, t('What stands in {…} is different in a translation ({language})', { language: languageName(language) }));
+  for (const { language, text, why } of problems) if (why === 'holes') say(text, t('{…} differs in a translation ({language})', { language: languageName(language) }));
   return now;
 }
 /** Without a file that is to go. The last screen of a place takes the place with it, and the last one of all stays. */
@@ -75,7 +75,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
   const sayIn = (file) => (...what) => say(file, ...what);
   const json = (file, text) => {
     const { value, whole } = jsonOf(text);
-    if (!whole) say(file, '', t('This file stops in the middle'));
+    if (!whole) say(file, '', t('This file is cut off'));
     return value;
   };
   // (Those that came back as they were sent say nothing.)
@@ -103,7 +103,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
     const name = nameOf(file);
     if (/\.json$/i.test(file)) continue;
     if (file === SHARED || now.screens[name]) now = setLogic(now, name, { use: 'code', text: codeFrom(text) });
-    else if (isOurs(file)) say(file, '', t('The module makes this file itself, so this one is left out'));
+    else if (isOurs(file)) say(file, '', t('Left out: the module makes this file itself'));
     else {
       if (/\bwhen\.\w+\(/.test(text)) say(file, '', t('There is no screen called “{name}”', { name }));
       now = setFile(now, file, isCode(file) ? codeFrom(text) : `${text.trim()}\n`);

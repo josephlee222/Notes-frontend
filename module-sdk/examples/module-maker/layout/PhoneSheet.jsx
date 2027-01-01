@@ -79,7 +79,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
         </Box>
       )}
       <Box data-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save as your own part')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
+        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save part')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
       </Box>
     </Box>,
     document.body,

@@ -12,7 +12,7 @@ const AFTER = 700; // ms after the last change
 const ANSWER = 40; // ms that the made-up server takes
 const NOTHING = { phase: 'idle', bar: null, height: null, failed: null, page: 0 };
 /** Something from another website: the frame of the maker can't load it, whatever module.json says. */
-const siteLine = (project, site) => (project.network.includes(site) ? t("{site} can't be reached from here. It works once the module is installed.", { site }) : t('The module may not load anything from {site}. You can add it in Details.', { site }));
+const siteLine = (project, site) => (project.network.includes(site) ? t('{site} only works once the module is installed.', { site }) : t("{site} isn't allowed. Add it in Details.", { site }));
 /** Whether the module belongs to a note there, and what it is told of it. */
 const besideNote = (place) => place === 'panel' || place === 'action';
 const contextOf = (note) => (note ? { note: { id: note.id, permission: note.permission, updated_at: note.updated_at } } : {});
@@ -64,7 +64,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
     const latest = now.current;
     const made = makePlayer({
       box,
-      words: { endless: t('This loop goes on without an end, so it was stopped.'), missing: t('There is no “{name}” to import from {file}.') },
+      words: { endless: t('This loop never ends, so it was stopped.'), missing: t('There is no “{name}” to import from {file}.') },
       onLog: (rows, left) => store.log.add(...rows.map((row) => (row.site ? { ...row, text: siteLine(latest.project, row.site) } : row)), ...(left ? [{ level: 'note', text: t('And {n} more', { n: left }) }] : [])),
       onPlace: (at) => (store.kept[place] = { ...store.kept[place], ...at }),
       onData: store.live.take,
@@ -186,5 +186,5 @@ export function usePlayer({ project, store, state: settings, place, language, to
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('It may not read your notes any more.') : t("Your notes can't be read now."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('No access to your notes.') : t("Couldn't load your notes."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

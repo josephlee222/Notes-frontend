@@ -23,21 +23,21 @@ export async function duplicate(key, project, then) {
     if (then) then(made, copy.name);
     else snack(t('“{name}” was made', { name: copy.name }));
   } catch (e) {
-    sayTrouble(e, t("That couldn't be copied. Try again."));
+    sayTrouble(e, t("Couldn't copy it. Try again."));
   }
 }
 
 /** What is said of something that went. */
-export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted. Others can still take it.', { name }) : t('“{name}” was deleted', { name }));
+export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted, but is still shared.', { name }) : t('“{name}” was deleted', { name }));
 /** Take one away, with the way back for a moment. Gives whether it is gone. */
 export async function remove(key, name) {
   try {
     const isShared = !!index.value[key]?.shared;
     const bringBack = await removeProject(key);
-    snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => sayTrouble(e, t("That couldn't be brought back. Try again."))) });
+    snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => sayTrouble(e, t("Couldn't restore it. Try again."))) });
     return true;
   } catch (e) {
-    sayTrouble(e, t("That couldn't be deleted. Try again."));
+    sayTrouble(e, t("Couldn't delete it. Try again."));
     return false;
   }
 }
@@ -60,15 +60,15 @@ export async function takeIn(came, { over, beside, packed } = {}) {
 /** Go to what came out of a file. found: what OpenDialog gave. */
 export function goToOpened({ key, name, missing, over }) {
   openPage('project', { id: key });
-  if (over && !missing.length) return snack(t('“{name}” is open. What was here before is among its earlier versions.', { name }));
-  snack(missing.length ? t('“{name}” is open, without the pictures that were not in the file', { name }) : t('“{name}” is open, and kept here from now on', { name }));
+  if (over && !missing.length) return snack(t('“{name}” is open. The one before is in “Earlier versions”.', { name }));
+  snack(missing.length ? t('“{name}” is open, but pictures are missing', { name }) : t('“{name}” is open', { name }));
 }
 
 /** Why a file can't be opened, in words (see openFile.js). */
 export function whyNot(e) {
-  if (e.why === 'foreign') return e.called ? t('“{name}” was not made here, or was packed without its project. Only modules from the module maker can be opened.', { name: e.called }) : t('This module was not made here, or was packed without its project. Only modules from the module maker can be opened.');
+  if (e.why === 'foreign') return e.called ? t("“{name}” has no project in it, so it can't be opened.", { name: e.called }) : t("There is no project in it, so it can't be opened.");
   if (e.why === 'empty') return t('There is no module in this file.');
-  if (e.why === 'newer') return t('This was made with a newer module maker. Reload the app first, and if that changes nothing, ask whoever looks after it for an update.');
-  if (e.why === 'unreadable') return t("This file can't be read. Choose the zip of a module.");
-  return trouble(e, t("This file couldn't be opened. Try again."));
+  if (e.why === 'newer') return t('Made with a newer module maker. Reload the app, or ask an admin to update it.');
+  if (e.why === 'unreadable') return t("Can't read this file. Choose a module zip.");
+  return trouble(e, t("Couldn't open it. Try again."));
 }

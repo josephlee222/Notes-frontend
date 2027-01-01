@@ -80,7 +80,7 @@ export function PlannerProvider({ children }) {
     const isPart = (name) => !!name && !!findPart(editor.project, name);
     const fit = (p, to, type) => fitPlace(p, to, type, now.current.panes) || to;
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
-    const notNow = (e) => void snack(trouble(e, t("That couldn't be fetched. Try again.")));
+    const notNow = (e) => void snack(trouble(e, t("Couldn't load this. Try again.")));
     /** One of one's own goes to(project), a place as in putPart. */
     const putOwn = async (tile, to, onFetched) => {
       const { putIn, sayNewer } = await import('./putting.js');
