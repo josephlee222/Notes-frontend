@@ -1,9 +1,19 @@
 {
   "id": "kanban",
   "name": "Kanban",
-  "version": "2.1.0",
+  "name_localized": {
+    "ja": "カンバン",
+    "zh-Hans": "看板",
+    "zh-Hant": "看板"
+  },
+  "version": "2.1.1",
   "hostApi": 2,
   "summary": "Boards of your notes: columns, dates, checklists and labels",
+  "summary_localized": {
+    "ja": "ノートを並べるボード。列、日付、チェックリスト、ラベルで整理できます",
+    "zh-Hans": "用看板整理笔记：列、日期、清单和标签",
+    "zh-Hant": "用看板整理筆記：欄、日期、清單和標籤"
+  },
   "icon": "icon.svg",
   "entry": "index.html",
   "permissions": [
@@ -20,17 +30,37 @@
       "type": "codeblock",
       "language": "kanban",
       "title": "Kanban board",
+      "title_localized": {
+        "ja": "カンバンボード",
+        "zh-Hans": "看板",
+        "zh-Hant": "看板"
+      },
       "entry": "block.html",
-      "template": "To do\n- First card\n- Second card\nDoing\nDone"
+      "template": "To do\n- First card\n- Second card\nDoing\nDone",
+      "template_localized": {
+        "ja": "未着手\n- 1枚目のカード\n- 2枚目のカード\n進行中\n完了",
+        "zh-Hans": "待办\n- 第一张卡片\n- 第二张卡片\n进行中\n已完成",
+        "zh-Hant": "待辦\n- 第一張卡片\n- 第二張卡片\n進行中\n已完成"
+      }
     },
     {
       "type": "panel",
       "title": "Board",
+      "title_localized": {
+        "ja": "ボード",
+        "zh-Hans": "看板",
+        "zh-Hant": "看板"
+      },
       "entry": "panel.html"
     },
     {
       "type": "note_action",
       "title": "Add to board",
+      "title_localized": {
+        "ja": "ボードに追加",
+        "zh-Hans": "添加到看板",
+        "zh-Hant": "加入看板"
+      },
       "entry": "action.html"
     }
   ]

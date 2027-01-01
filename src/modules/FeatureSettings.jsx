@@ -26,7 +26,7 @@ import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
 import { useModuleChange, useModuleSwitch } from './useModuleSwitch';
-import { CustomIcon } from './custom/info';
+import { CustomIcon, translated } from './custom/info';
 import { permissionShort } from './custom/words';
 
 /**
@@ -44,7 +44,7 @@ export default function FeatureSettings({ online }) {
   // { m, open }: waiting for "Delete" of what a custom module saved.
   const [clearing, setClearing] = useState(null);
   const closeClearing = () => setClearing((c) => c && { ...c, open: false });
-  const all = user?.modules || [];
+  const all = (user?.modules || []).map(translated);
   // Built-in modules by category; custom ones (installed by an admin) under their own heading.
   const list = all.filter((m) => !m.custom);
   const custom = all.filter((m) => m.custom);

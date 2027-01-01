@@ -1,9 +1,19 @@
 {
   "id": "tables",
   "name": "Tables and charts",
-  "version": "1.0.0",
+  "name_localized": {
+    "ja": "表とグラフ",
+    "zh-Hans": "表格和图表",
+    "zh-Hant": "表格與圖表"
+  },
+  "version": "1.0.1",
   "hostApi": 2,
   "summary": "Tables that calculate, charts of their numbers, and lines of sums, right in your notes",
+  "summary_localized": {
+    "ja": "計算できる表、その数値のグラフ、計算メモを、ノートの中でそのまま使えます",
+    "zh-Hans": "在笔记里直接使用能自动计算的表格、数据图表和算式",
+    "zh-Hant": "在筆記裡直接使用能自動計算的表格、數據圖表和算式"
+  },
   "icon": "icon.svg",
   "entry": "block.html",
   "permissions": [
@@ -15,22 +25,52 @@
       "type": "codeblock",
       "language": "table",
       "title": "Table with sums",
+      "title_localized": {
+        "ja": "計算できる表",
+        "zh-Hans": "计算表格",
+        "zh-Hant": "計算表格"
+      },
       "entry": "block.html",
-      "template": "Item | Price | Qty | Total = Price * Qty\nRice | 4.50 | 2\nEggs | 3.20 | 3\n---\nTotal | | | =sum"
+      "template": "Item | Price | Qty | Total = Price * Qty\nRice | 4.50 | 2\nEggs | 3.20 | 3\n---\nTotal | | | =sum",
+      "template_localized": {
+        "ja": "品目 | 単価 | 数量 | 小計 = 単価 * 数量\n米 | 450 | 2\n卵 | 320 | 3\n---\n合計 | | | =合計",
+        "zh-Hans": "项目 | 单价 | 数量 | 小计 = 单价 * 数量\n大米 | 4.50 | 2\n鸡蛋 | 3.20 | 3\n---\n合计 | | | =合计",
+        "zh-Hant": "項目 | 單價 | 數量 | 小計 = 單價 * 數量\n米 | 45 | 2\n雞蛋 | 32 | 3\n---\n總計 | | | =總計"
+      }
     },
     {
       "type": "codeblock",
       "language": "chart",
       "title": "Chart",
+      "title_localized": {
+        "ja": "グラフ",
+        "zh-Hans": "图表",
+        "zh-Hant": "圖表"
+      },
       "entry": "block.html",
-      "template": "Month | Income | Spending\nJan | 2400 | 1850\nFeb | 2400 | 2100\nMar | 2650 | 1900\n\nchart: columns"
+      "template": "Month | Income | Spending\nJan | 2400 | 1850\nFeb | 2400 | 2100\nMar | 2650 | 1900\n\nchart: columns",
+      "template_localized": {
+        "ja": "月 | 収入 | 支出\n1月 | 240000 | 185000\n2月 | 240000 | 210000\n3月 | 265000 | 190000\n\nchart: columns",
+        "zh-Hans": "月份 | 收入 | 支出\n1月 | 2400 | 1850\n2月 | 2400 | 2100\n3月 | 2650 | 1900\n\nchart: columns",
+        "zh-Hant": "月份 | 收入 | 支出\n1月 | 24000 | 18500\n2月 | 24000 | 21000\n3月 | 26500 | 19000\n\nchart: columns"
+      }
     },
     {
       "type": "codeblock",
       "language": "calc",
       "title": "Calculation",
+      "title_localized": {
+        "ja": "計算",
+        "zh-Hans": "计算",
+        "zh-Hant": "計算"
+      },
       "entry": "calc.html",
-      "template": "Rent = 1200\nFood = 85 * 4\nLeft = 2500 - Rent - Food\n20% of 350"
+      "template": "Rent = 1200\nFood = 85 * 4\nLeft = 2500 - Rent - Food\n20% of 350",
+      "template_localized": {
+        "ja": "家賃 = 80000\n食費 = 1200 * 30\n残り = 250000 - 家賃 - 食費\n3500 * 20%",
+        "zh-Hans": "房租 = 1200\n伙食 = 85 * 4\n剩余 = 2500 - 房租 - 伙食\n350 * 20%",
+        "zh-Hant": "房租 = 12000\n伙食 = 850 * 4\n剩餘 = 25000 - 房租 - 伙食\n350 * 20%"
+      }
     },
     {
       "type": "panel",

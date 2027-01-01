@@ -21,12 +21,13 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
-import { num, serverText, t, tn } from '../i18n';
+import { localized, num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE, Morph, reducedMotion, TIMING } from '../motion';
 import InstallQuestion from './InstallQuestion';
 import { isQuestion } from './installQuestions';
 import PolicyPicker from './PolicyPicker';
+import { translated } from './custom/info';
 import { permissionShort, slotText } from './custom/words';
 
 const ModuleActivity = lazyDialog(() => import('./ModuleActivity'));
@@ -105,7 +106,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
         installed = r.installed;
         return r.modules;
       });
-      const m = modules.find((x) => x.id === installed.id);
+      const m = translated(modules.find((x) => x.id === installed.id));
       const what = { name: m?.name || installed.id, version: installed.version };
       toast(m?.policy === 'off' ? t('{name} {version} installed. Choose who can use it below.', what) : t('{name} {version} installed', what));
     } catch (e) {
@@ -116,7 +117,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
     flushSync(() => setBusy(null));
     if (document.activeElement.matches('body, [role=dialog] *')) button.current?.focus({ preventScroll: true });
     if (!failed) return;
-    if (isQuestion(failed) && !sure) setAsking({ ...failed.data, open: true, at, file, on: list.find((m) => m.id === at)?.name });
+    if (isQuestion(failed) && !sure) setAsking({ ...failed.data, name: localized(failed.data, 'name'), open: true, at, file, on: list.find((m) => m.id === at)?.name });
     else setProblem({ at, title: FAULTY.includes(failed.status) && t("This file can't be installed"), text: failed.message });
   };
   const act = async (m, run, done) => {

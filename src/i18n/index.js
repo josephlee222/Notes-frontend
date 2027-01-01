@@ -3,7 +3,7 @@
 // text without a translation still reads as English. README.md says how to write texts and add a language.
 import { createElement, Fragment, useSyncExternalStore } from 'react';
 import { API_BASE } from '../config';
-import { languageOf, matchLanguage, pickLanguage } from './languages';
+import { languageOf, matchLanguage, pickLanguage, tagFor } from './languages';
 import { msg } from './msg';
 
 export { msg };
@@ -57,6 +57,13 @@ function nodes(text, vars) {
 export const tx = (text, vars) => nodes(lookUp(keyOf(text, vars)), vars);
 /** tn() for text with elements in it. */
 export const txn = (n, one, other, vars) => nodes(lookUpCount(n, one, other, vars), { n: num(n), ...vars });
+
+/** A text that brings its own translations, as in a web app manifest: localized({ name, name_localized: { ja } }, 'name').
+ *  `other` is for a language it doesn't come in: the text as it is, or something better. */
+export function localized(from, key, other = from[key]) {
+  const own = from[`${key}_localized`];
+  return (own && own[tagFor(Object.keys(own), lang)]) || other;
+}
 
 /** "A, B and C" the way the language joins a list. (British English for English: American adds a comma before "and".) */
 export const listOf = (items) =>

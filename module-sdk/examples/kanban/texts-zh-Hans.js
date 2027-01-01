@@ -162,7 +162,7 @@ export default {
   "Couldn't move the note. Try again.": '无法移动笔记。请重试。',
   "Couldn't keep the order of the cards.": '无法保存卡片的顺序。',
   "Couldn't reach the server. Check your connection and try again.": '无法连接服务器。请检查网络后重试。',
-  'Allow Kanban to use your notes to see the board.': '要查看看板，请允许 Kanban 使用你的笔记。',
+  'Allow Kanban to use your notes to see the board.': '请先允许“看板”使用你的笔记，才能查看。',
   "Couldn't load the board.": '无法加载看板。',
   'Search this board': '搜索这个看板',
   Clear: '清除',

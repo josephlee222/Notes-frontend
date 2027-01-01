@@ -28,7 +28,9 @@ import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined';
 import PeoplePanel from './PeoplePanel';
 import FullScreenDialog from './FullScreenDialog';
 import { usePhone } from './usePhone';
+import { useAuth } from '../AuthContext';
 import { useBackToClose } from '../backstack';
+import { madeBy } from '../modules/custom/info';
 import { Api } from '../api';
 import Markdown from './Markdown';
 import { plainNote } from '../markdown/plain';
@@ -329,6 +331,7 @@ async function readable(versions) {
 }
 
 export function HistoryDialog({ open, note, onClose, onRestore }) {
+  const { user } = useAuth();
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
   const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
@@ -395,7 +398,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                             ? t('Before Notes tidied the formatting')
                             : v.source.startsWith('Live: ')
                               ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
-                              : t('Before {name} edited', { name: v.source.replace(/ \(access token\)$/, '') })
+                              : t('Before {name} edited', { name: madeBy(v.source.replace(/ \(access token\)$/, ''), user) })
                         }
                         sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                       />

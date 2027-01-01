@@ -157,6 +157,8 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
 }
 ```
 
+- `name` and `summary` are what people read in the menus and in Settings, up to 60 and 200 characters. See
+  [Other languages](#other-languages) for what they are called elsewhere.
 - `id`: 3 to 32 lower case letters, digits and dashes; not a built-in module's id. `version`: semver;
   installing a higher version updates the module (the admin can undo once). For the same version or a lower one the
   app asks first.
@@ -171,6 +173,42 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
 - `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
   otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
+
+### Other languages
+
+The app speaks English (`en`), Japanese (`ja`), Simplified Chinese (`zh-Hans`) and Traditional Chinese (`zh-Hant`). Each text
+of `module.json` that people see may have a twin with its translations, as in a web app manifest: the same name with
+`_localized` behind it.
+
+```json
+{
+  "name": "Kanban",
+  "name_localized": { "ja": "カンバン", "zh-Hans": "看板", "zh-Hant": "看板" },
+  "summary": "A board of your notes",
+  "summary_localized": { "ja": "ノートを並べるボード" },
+  "slots": [
+    { "type": "page" },
+    { "type": "panel", "title": "Board", "title_localized": { "ja": "ボード", "zh-Hans": "看板", "zh-Hant": "看板" }, "entry": "panel.html" }
+  ]
+}
+```
+
+- That goes for `name`, `summary`, and the `title` and `template` of a slot. The app shows them wherever the module is named: the
+  menu, the note's menu, the Insert menu, over a code block, in Settings and in Admin. A new code block starts with the
+  `template` in the person's language.
+- The text without `_localized` is for everyone else, so it need not be English: write that one in the language you like, and
+  add `"en"`.
+- A page without a `title`, or a title that is the same as the name, is translated with the name.
+- The languages are written as tags (`ja`, `pt-BR`), up to 30 for each text, and the app takes the closest one: `zh-TW` also
+  serves `zh-Hant`, and `zh` serves both kinds of Chinese. Ones that it doesn't speak yet do no harm. Every translation has the
+  same limits as the text itself.
+- Older versions of the app show the text without `_localized`.
+
+What is in your own pages is up to you: `connect()` says which `language` the app speaks, and what the module is called in it
+(`module.name`). The examples keep their texts in `texts.js` or `texts-<language>.js`, with the English text as the key. The
+`slot.title` of `connect()` stays as it is in `module.json`, so you can tell two panels apart by it in every language.
+
+`pack.mjs` says which texts lack a language that others have.
 
 ## Slots
 
@@ -228,7 +266,7 @@ Panels and actions aren't offered on locked notes.
 ```js
 import { connect, notes, labels, storage, uploads, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
-const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', ...
+const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', 'zh-Hans', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
 const note = await notes.get(list[0].id);
 await notes.update(note.id, { tags: ['Board/Done'] }, { updatedAt: note.updated_at });
@@ -511,10 +549,12 @@ node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-<version>.zip
 
 The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would
 refuse there is no zip, and mistakes that would install and then do nothing (a script in a page, a file that isn't there) are
-listed. Hidden files and .md files are left out, and so are tests (`*.test.js`), `node_modules` and earlier zips.
+listed. So are texts of `module.json` that lack a language which others there have. Hidden files and .md files are left out,
+and so are tests (`*.test.js`), `node_modules` and earlier zips.
 
 Packages may hold .html, .js, .mjs, .css, .json, .svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to
-10 MB zipped, 25 MB unpacked and 500 files.
+10 MB zipped, 25 MB unpacked and 500 files. `module.json` may be up to 100 KB with all its translations: it goes to the app of
+everyone, each time it starts.
 
 ## Example: Kanban
 

@@ -1,9 +1,19 @@
 {
   "id": "flashcards",
   "name": "Flashcards",
-  "version": "2.1.0",
+  "name_localized": {
+    "ja": "フラッシュカード",
+    "zh-Hans": "抽认卡",
+    "zh-Hant": "字卡"
+  },
+  "version": "2.1.1",
   "hostApi": 2,
   "summary": "Study cards written in your notes, each one asked again just before you would forget it",
+  "summary_localized": {
+    "ja": "ノートに書いたカードを、忘れそうになる直前にもう一度出題します",
+    "zh-Hans": "写在笔记里的学习卡片，每张都会在你快要忘记之前再问一次",
+    "zh-Hant": "寫在筆記裡的學習字卡，每張都會在你快要忘記之前再問一次"
+  },
   "icon": "icon.svg",
   "entry": "index.html",
   "permissions": [
@@ -21,7 +31,12 @@
       "language": "flashcards",
       "title": "Flashcards",
       "entry": "block.html",
-      "template": "Question :: Answer\nWord ::: Meaning"
+      "template": "Question :: Answer\nWord ::: Meaning",
+      "template_localized": {
+        "ja": "質問 :: 答え\n単語 ::: 意味",
+        "zh-Hans": "问题 :: 答案\n单词 ::: 意思",
+        "zh-Hant": "問題 :: 答案\n單字 ::: 意思"
+      }
     },
     {
       "type": "panel",

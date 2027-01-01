@@ -8,7 +8,7 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import { t } from '../../i18n';
-import { moduleState } from '../../modules/state';
+import { customEntry } from '../../modules/custom/info';
 
 const noteTitle = (p) => (p.locked ? t('Locked note') : p.title || t('Untitled'));
 
@@ -27,7 +27,7 @@ export function describe(place, user) {
     case 'template':
       return { Icon: StorefrontOutlined, title: place.title, more: place.mine ? t('Your template on the marketplace') : t('Template on the marketplace'), short: t('Template') };
     case 'module':
-      return { Icon: ExtensionOutlined, title: moduleState(user, place.id)?.name || place.id, more: t('In a custom module') };
+      return { Icon: ExtensionOutlined, title: customEntry(user, place.id)?.name || place.id, more: t('In a custom module') };
     default:
       return { Icon: PeopleOutlined, title: t("Someone else's notes"), more: '' };
   }

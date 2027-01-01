@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { check, manifestProblems, pageProblems } from './rules.mjs';
+import { check, manifestProblems, missingLanguages, pageProblems } from './rules.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const read = (path) => readFileSync(here(path));
@@ -54,10 +55,37 @@ describe('module.json', () => {
     ['https address', { permissions: ['webhooks'], webhook: { url: 'http://a.example/' } }],
     ['https address', { permissions: ['webhooks'], webhook: { url: 'https://a.example:99999/' } }],
     ['notes.read', { permissions: ['webhooks'], webhook: { url: 'https://a.example/', include: 'note' } }],
+    ['"name_localized" must hold a text for each language', { name_localized: ['ボード'] }],
+    ['"name_localized" must hold a text for each language', { name_localized: { Japanese: 'ボード' } }],
+    ['"ja" in "name_localized" must be text of 1 to 60', { name_localized: { ja: ' ' } }],
+    ['"zh-Hant" in "summary_localized" must be text of 1 to 200', { summary: 'x', summary_localized: { 'zh-Hant': 'x'.repeat(201) } }],
+    ['"summary_localized" needs a "summary" too', { summary_localized: { ja: 'x' } }],
+    ['the page slot\'s "title_localized" needs a "title" too', { slots: [{ type: 'page', title_localized: { ja: 'x' } }] }],
+    ['"ja" in the panel slot\'s "title_localized" must be text', { slots: [{ type: 'panel', title: 'A', title_localized: { ja: 1 } }] }],
+    ['"ja" in the codeblock slot\'s "template_localized" must be text', { slots: [{ type: 'codeblock', language: 'board', template: '- a', template_localized: { ja: '```' } }] }],
+    ['over 100 KB', { slots: Array.from({ length: 20 }, (_, i) => ({ type: 'codeblock', language: `b${i}`, template: 'x', template_localized: { ja: 'x'.repeat(2000), de: 'x'.repeat(2000), fr: 'x'.repeat(2000) } })) }],
   ])('says what is wrong: %s', (says, more) => {
     const problems = wrong(more);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(says);
+  });
+
+  it('takes texts in other languages, and says which ones are missing somewhere', () => {
+    const ja = { ja: 'ボード' };
+    const own = { name_localized: ja, slots: [{ type: 'page' }, { type: 'panel', title: 'Board' }, { type: 'codeblock', language: 'board', template: '- a', template_localized: { 'pt-BR': '- b' } }] };
+    expect(wrong(own)).toEqual([]);
+    expect(missingLanguages(manifest(own))).toEqual([
+      `module.json: "name" isn't in pt-BR`,
+      `module.json: "title" of the panel slot isn't in pt-BR`,
+      `module.json: "template" of the codeblock slot "board" isn't in ja`,
+    ]);
+    expect(missingLanguages(manifest())).toEqual([]);
+    // One tag can do for another, as it does in the app.
+    const two = (name, summary) => missingLanguages(manifest({ name_localized: name, summary: 'A', summary_localized: summary, slots: [{ type: 'page' }] }));
+    expect(two({ zh: 'A' }, { 'zh-Hans': 'A', 'zh-TW': 'A' })).toEqual([]);
+    expect(two({ 'zh-Hant': 'A' }, { 'zh-TW': 'A' })).toEqual([]);
+    expect(two({ 'zh-Hans': 'A' }, { 'zh-TW': 'A' })).toHaveLength(2);
+    expect(check(pack(manifest(own))).hints).toHaveLength(3);
   });
 
   it('lists every mistake at once', () => {
@@ -109,10 +137,16 @@ describe('pages', () => {
 });
 
 describe('the examples', () => {
-  const folder = (dir) => new Map(readdirSync(here(dir)).filter((n) => !/\.test\.js$/.test(n)).map((n) => [n, read(`${dir}/${n}`)]));
-  it.each(['hello', 'kanban', 'flashcards', 'tables'])('%s has nothing to put right', (name) => {
+  const folder = (dir) =>
+    new Map(
+      readdirSync(here(dir), { recursive: true, withFileTypes: true })
+        .filter((d) => d.isFile() && !/\.(test\.js|md)$/.test(d.name))
+        .map((d) => relative(here(dir), join(d.parentPath, d.name)).split(sep).join('/'))
+        .map((path) => [path, read(`${dir}/${path}`)]),
+    );
+  it.each(['hello', 'kanban', 'flashcards', 'tables', 'mood-garden', 'sticker-board'])('%s has nothing to put right', (name) => {
     const files = folder(`examples/${name}`).set('notes-sdk.js', read('notes-sdk.js'));
-    expect(check(files)).toEqual({ errors: [], warnings: [] });
+    expect(check(files)).toEqual({ errors: [], warnings: [], hints: [] });
   });
   it('are in the guide as they are', () => {
     const guide = read('README.md').toString();

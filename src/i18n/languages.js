@@ -57,6 +57,10 @@ export function matchLanguage(tag) {
   return (want && LANGUAGES.find((l) => script(l.id) === want)?.id) || null;
 }
 
+/** Which of `tags` (the languages a text comes in) serves someone who reads `id`, one of the app's: that one, one that
+ *  means the same (zh-TW for zh-Hant), or the language without its script (zh). Undefined when none does. */
+export const tagFor = (tags, id) => tags.find((tag) => tag === id) || tags.find((tag) => matchLanguage(tag) === id) || tags.find((tag) => tag === id.split('-')[0]);
+
 /** The first language in the browser's list that the app speaks, else English. */
 export function pickLanguage(tags) {
   for (const tag of tags || []) {
