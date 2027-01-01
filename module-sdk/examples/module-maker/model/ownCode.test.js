@@ -1,11 +1,13 @@
 import { describe as suite, expect, it } from 'vitest';
 import { b, project as water, run, savedAs, under, words } from '../blocks/testing.js';
 import { describe } from '../blocks/edit.js';
-import { putOwn, takePart, turnsToCode } from './own.js';
+import { withBlocks } from '../blocks/read/index.js';
+import { inBlocks, putOwn, takePart, turnsToCode } from './own.js';
 import { codePieces, joinCode, renameOwn, takesAllData, withImports } from './ownCode.js';
 import * as code from './ownCode.js';
 import { codeOf } from './logic.js';
-import { newProject, setFields, setFile, setLogic } from './project.js';
+import { newProject, partsOf, setFields, setFile, setLogic } from './project.js';
+import { TEMPLATES } from '../templates/index.js';
 
 const CODE = `// What the first screen does.
 
@@ -166,9 +168,11 @@ suite('blocks and code', () => {
     for (const from of [blocks, inCode(blocks)]) {
       for (const to of [there, inCode(there), newProject()]) {
         const { own } = takePart(from, 'add', { code });
-        const { project, name } = putOwn(to, own, { screen: 'main' }, { code, join: true });
-        expect(await does(project, name)).toEqual([['toast', '{glasses} glasses', 1]]);
-        if (to.data.glasses) expect(await does(project, 'add')).toEqual([['toast', 'Other', 0]]);
+        for (const one of [own, inBlocks(to, own, { screen: 'main' }, withBlocks)]) {
+          const { project, name } = putOwn(to, one, { screen: 'main' }, { code, join: true });
+          expect(await does(project, name)).toEqual([['toast', '{glasses} glasses', 1]]);
+          if (to.data.glasses) expect(await does(project, 'add')).toEqual([['toast', 'Other', 0]]);
+        }
       }
     }
   });
@@ -177,15 +181,31 @@ suite('blocks and code', () => {
     expect(turnsToCode(there, own, { screen: 'main' })).toEqual(['main', 'shared']);
     expect(turnsToCode(inCode(there), own, { screen: 'main' })).toEqual([]);
     expect(turnsToCode(newProject(), own, { screen: 'main' })).toEqual([]);
-    const made = { main: blocks.logic.main.blocks, shared: blocks.logic.shared.blocks };
-    const asked = [];
-    const back = (text, { name }) => (asked.push(name), made[name]);
-    expect(turnsToCode(there, own, { screen: 'main' }, back)).toEqual([]);
-    expect(asked).toEqual(['main', 'shared']);
-    const { project } = putOwn(there, own, { screen: 'main' }, { code, blocks: back });
+    const back = inBlocks(there, own, { screen: 'main' }, withBlocks);
+    expect(turnsToCode(there, back, { screen: 'main' })).toEqual([]);
+    const { project } = putOwn(there, back, { screen: 'main' }, { code });
     expect([project.logic.main.use, project.logic.shared.use]).toEqual(['blocks', 'blocks']);
+    // What nothing makes blocks of stays code, and where there is code already it is left alone.
+    const hard = setLogic(own, 'main', { text: `const seen = new Set();\n${own.logic.main.text}` });
+    expect(turnsToCode(there, inBlocks(there, hard, { screen: 'main' }, withBlocks), { screen: 'main' })).toEqual(['main']);
+    expect(inBlocks(inCode(there), own, { screen: 'main' }, withBlocks)).toBe(own);
     // The old ones stay behind, as when somebody goes on in code.
     expect(putOwn(there, own, { screen: 'main' }, { code }).project.logic.main).toMatchObject({ use: 'code', blocks: there.logic.main.blocks });
+  });
+  it('every part of the templates comes to blocks as blocks, also when it was written in code', async () => {
+    const templates = await Promise.all(TEMPLATES.map(({ load }) => load()));
+    const to = templates.find(({ name }) => name === 'Counter');
+    let many = 0;
+    for (const template of templates) {
+      const from = Object.keys(template.logic).reduce((p, name) => setLogic(p, name, { use: 'code', blocks: null, text: codeOf(p, name).code }), template);
+      for (const { name } of partsOf(from)) {
+        const { own } = takePart(from, name, { code });
+        if (!turnsToCode(to, own, { screen: 'main' }).length) continue;
+        many++;
+        expect(turnsToCode(to, inBlocks(to, own, { screen: 'main' }, withBlocks), { screen: 'main' }), `${template.name}: ${name}`).toEqual([]);
+      }
+    }
+    expect(many).toBeGreaterThan(40);
   });
   it('leaves out what has a mistake in it', () => {
     const { own } = takePart(inCode(blocks), 'add', { code });

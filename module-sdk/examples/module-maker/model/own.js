@@ -16,7 +16,7 @@ import { blockPieces } from './pieces.js';
 import { allParts, emptyScreen, fieldsOf, findPart, freeName, partNames, renameScreen, tidy } from './project.js';
 import { textsOf } from './words.js';
 
-export { clashOf, needsCode, putOwn, turnsToCode, unknownIn } from './putOwn.js';
+export { clashOf, inBlocks, needsCode, putOwn, turnsToCode, unknownIn } from './putOwn.js';
 
 const SHARED = 'shared';
 const only = (object, fits) => Object.fromEntries(Object.entries(object).filter(([key, value]) => fits(key, value)));
