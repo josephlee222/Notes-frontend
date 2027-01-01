@@ -62,6 +62,12 @@ describe('the request for a new module', () => {
     expect(Object.keys(AT).filter((id) => !placeOf(id))).toEqual([]);
     expect(Object.keys(LONGER).filter((text) => !catalogueWords().includes(text))).toEqual([]);
   });
+  // (Each of these was taken for something else by a model.)
+  it('says where the code of a screen goes, what stands in an empty column, and how one thing is counted', () => {
+    expect(page).toContain('its code in NAME.js: book.json, book.js');
+    expect(lineOf(page, '- board [')).toContain('empty: words in every empty column');
+    expect(page).toContain("{plural(count(books), 'book', 'books')}");
+  });
   it('says what is new by itself', () => {
     const about = 'A [map](parts.map) with `pins`. It moves.';
     const part = { type: 'map', about, holds: true, only: ['pin'], inside: 'world', does: ['fly'], moved: 'When it was moved', props: [{ key: 'zoom', kind: 'number', name: 'How near', start: 3 }, { key: 'at', kind: 'list', name: 'Pins', help: 'A list of places. Each is a pin.' }, { key: 'keeps', kind: 'data', of: ['text', 'list'], name: 'Keeps' }, { key: 'flat', kind: 'yesno', name: 'Flat' }] };
