@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as guide from '../guide/data/index.js';
 import { setFile } from '../model/project.js';
 import { putMadeUp, withMadeUp } from '../model/testing.js';
@@ -17,6 +17,8 @@ const fixed = (code, head = KIT) => {
   const [{ fix }] = check(head + code);
   return applyChanges(head + code, fix.changes).slice(head && applyChanges(head + code, fix.changes).startsWith(head) ? head.length : 0);
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('the checks of code', () => {
   it('say nothing about code that is fine', () => {
@@ -44,6 +46,12 @@ export class Thing { a = 1; b() { return this.a; } }
   });
   it('only say what is wrong first while the code cannot be read', () => {
     expect(said('toast(;\nnope();')).toEqual(["error [;] A ) is missing before this. The ( of line 2 is still open."]);
+  });
+  it('know what has to be imported, also where a new browser has one of the same name', () => {
+    vi.stubGlobal('document', {});
+    vi.stubGlobal('when', () => {});
+    vi.stubGlobal('brandNew', 1);
+    expect(said("when.opens(() => brandNew);", '')).toEqual(['error [when] “when” has to be imported from kit.js']);
   });
   it('know what has to be imported', () => {
     expect(said("toast('Hi');\ntoast('Ho');", '')).toEqual(['error [toast] “toast” has to be imported from kit.js']);
