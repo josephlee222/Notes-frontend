@@ -82,7 +82,7 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
             <Say Icon={PersonOutlined}>{t('Your name is shown: {name}.', { name: user?.display_name || user?.username })}</Say>
             <Say Icon={VisibilityOutlined}>{t('Everything in it is shared, pictures too.')}</Say>
             {before && <Say Icon={HistoryRounded}>{t('Copies people took stay as they are.')}</Say>}
-            {Object.keys({ ...item.title_localized, ...item.description_localized }).length > 0 && <Say Icon={TranslateRounded}>{t('Titles in other languages stay the same.')}</Say>}
+            {Object.keys({ ...item.title_localized, ...item.description_localized }).length > 0 && <Say Icon={TranslateRounded}>{t('Other languages keep their titles.')}</Say>}
           </Box>
           {item.languages.length > 0 && (
             <Box role="list" aria-label={t('Languages')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 2 }}>
