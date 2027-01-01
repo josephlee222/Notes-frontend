@@ -18,7 +18,7 @@ const LOW = '@media (max-height: 520px)'; // with the keyboard open
 /**
  *   talk        talkOf() of talk.js
  *   title       of the first step; children: what one fills in there; first: what that step is called in the list of steps
- *   canAsk      whether there is enough for a request; requestOf(requests, state): { text, sent } out of requests.js
+ *   canAsk      whether there is enough for a request; requestOf(requests, state): { text, sent, isLong } out of requests.js
  *   base, known   the project that is changed, and what isn't right in it
  *   shows(answer)   what came of it; canTake(answer), take(answer), takes: the button that ends it all. take() may be waited for
  */
@@ -48,8 +48,8 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
       snack(t("Couldn't load this. Try again."));
     }
     if (!requests.value) return;
-    const { text, sent } = requestOf(requests.value, state);
-    copy(text, t('Copied. Paste it into an AI app.'), () => talk.asked(sent));
+    const { text, sent, isLong } = requestOf(requests.value, state);
+    copy(text, isLong ? t('Copied. It is long: some AI apps may not take all of it.') : t('Copied. Paste it into an AI app.'), () => talk.asked(sent));
   }
   async function end() {
     if (!isReady) return;
