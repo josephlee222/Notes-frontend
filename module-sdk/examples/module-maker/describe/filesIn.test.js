@@ -38,6 +38,14 @@ describe('files in an answer', () => {
     same(`${each((name, text) => `=== ${name} ===\n\`\`\`${kind(name)}\n${text}\n\`\`\``)}\n=== end ===`);
     same(each((name, text) => `=== ${name} ===\n\`\`\`${kind(name)}\n${text}\n\`\`\``));
   });
+  it('come all in one fence, each after its name', () => {
+    for (const head of ['// NAME', '**NAME**', '### NAME', '`NAME`:', '/* File: NAME */', 'NAME']) same(`Here it is:\n\`\`\`js\n${each((name, text) => `${head.replace('NAME', name)}\n${text}`)}\n\`\`\`\nHave fun!`);
+    // (One of them is the file itself, and one in the middle says something about another.)
+    const code = "// main.js\nlet a;\n\n// settings.js\nlet b;";
+    expect(filesIn(`**main.js**\n\`\`\`js\nlet n;\n${code}\n\`\`\``).files).toEqual({ 'main.js': `let n;\n${code}` });
+    expect(filesIn(`\`\`\`js\n${code.split('\n\n')[0]}\n\`\`\``).files).toEqual({ 'main.js': 'let a;' });
+    expect(filesIn(`\`\`\`js\n${code}`)).toMatchObject({ files: { 'main.js': 'let a;', 'settings.js': 'let b;' }, whole: false, cut: 'settings.js' });
+  });
   it('come as a page that was copied', () => {
     same(written(FILES).replaceAll('\n', '\r\n').replaceAll('  ', '\u00a0 '));
     same(each((name, text) => `**=== ${name} ===**\n\n${text}`) + '\n\n**=== end ===**');

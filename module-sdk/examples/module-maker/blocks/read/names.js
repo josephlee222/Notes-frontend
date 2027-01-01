@@ -5,7 +5,7 @@ import { namesIn } from '../../code/scope.js';
 import { freeName, isName } from '../../model/names.js';
 import { ownName } from '../write/writer.js';
 import { fixedIn, inLine, isMany } from './fixed.js';
-import { headOf } from './heads.js';
+import { headless, headOf } from './heads.js';
 import { scopesOf } from './scopes.js';
 
 const OURS = { './kit.js': true, './shared.js': true };
@@ -62,7 +62,10 @@ export function withBlockNames(code, file) {
       tops.push({ node, head, fn: head.fn });
       continue;
     }
-    if (inner.type !== 'VariableDeclaration' || !inner.declarations.every((d) => d.id.type === 'Identifier' && fixedIn(d.init) && !isChanged(of.get(d.id)))) return no('top', node);
+    if (inner.type !== 'VariableDeclaration' || !inner.declarations.every((d) => d.id.type === 'Identifier' && fixedIn(d.init) && !isChanged(of.get(d.id)))) {
+      const { why = 'top', given } = headless(node) || {};
+      return no(why, node, given);
+    }
     for (const d of inner.declarations) fixed.push({ named: of.get(d.id), ...fixedIn(d.init) });
     change(node.start, node.end, code.slice(node.start, node.end).replace(/[^\n]/g, ''));
   }

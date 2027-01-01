@@ -2353,6 +2353,8 @@ export default {
   "Line {line}: blocks can't use the name “{name}”.": '第 {line} 行：積木不能用「{name}」這個名稱。',
   "Line {line}: blocks can't use what this is given.": '第 {line} 行：積木不能使用傳入的值。',
   'Fix the mistake in line {line} first.': '請先修正第 {line} 行的錯誤。',
+  'Line {line}: this belongs to the screen “{name}”.': '第 {line} 行：這屬於畫面「{name}」。',
+  'Line {line}: there is no block for this “when …”.': '第 {line} 行：沒有這樣的「當……時」積木。',
   'Line {line}: blocks begin with “when …” or a function.': '第 {line} 行：積木以「當……時」或函式開頭。',
   Board: '看板',
   'Cards to drag between columns.': '可在各欄間拖曳的卡片。',

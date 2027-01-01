@@ -2324,6 +2324,8 @@ export default {
   "Line {line}: blocks can't use the name “{name}”.": '第 {line} 行：积木不能用“{name}”这个名称。',
   "Line {line}: blocks can't use what this is given.": '第 {line} 行：积木不能使用传入的值。',
   'Fix the mistake in line {line} first.': '请先改正第 {line} 行的错误。',
+  'Line {line}: this belongs to the screen “{name}”.': '第 {line} 行：这属于界面“{name}”。',
+  'Line {line}: there is no block for this “when …”.': '第 {line} 行：没有这样的“当……时”积木。',
   'Line {line}: blocks begin with “when …” or a function.': '第 {line} 行：积木以“当……时”或函数开头。',
   Board: '看板',
   'Cards to drag between columns.': '可在各列间拖动的卡片。',

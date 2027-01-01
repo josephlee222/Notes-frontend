@@ -10,6 +10,7 @@ import { takeBack } from '../words/exchange.js';
 import { jsonOf } from '../words/loosely.js';
 import { readAnswer } from '../words/readAnswer.js';
 import { aboutFrom } from './about.js';
+import { atScreens } from './atScreens.js';
 import { codeFrom, withImports } from './code.js';
 import { dataFrom } from './data.js';
 import { filesOf } from './files.js';
@@ -99,7 +100,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
   now.screens = { ...(base && base.screens), ...screens };
   now.places = placesFrom(places, { screens: Object.keys(now.screens), was: base?.places, asked });
 
-  const all = withoutStrays(files, { project: now, before, say });
+  const all = atScreens(withoutStrays(files, { project: now, before, say }), { screens: Object.keys(now.screens), before });
   for (const [file, text] of Object.entries(all)) {
     const name = nameOf(file);
     if (/\.json$/i.test(file)) continue;

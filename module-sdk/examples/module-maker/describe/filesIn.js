@@ -12,6 +12,8 @@ const INSIDE = new RegExp(String.raw`^(.*[}\]);\x60]|)\s*(={3,}\s*(?:${FILE}|end
 const ENDS = new RegExp(String.raw`(?:^|[\s\x60*"(:])${FILE}[\s\x60*":)]*$`, 'iu');
 const HEADING = new RegExp(String.raw`^\s*(?:#+|\*\*|\d+[.)])[\s\x60*]*${FILE}(?![\w.])`, 'iu');
 const COMMENT = new RegExp(String.raw`^\s*(?:\/\/|\/\*|#)\s*(?:file\s*:\s*)?${FILE}\s*(?:\*\/)?\s*$`, 'iu');
+/** A line with the name and nothing else: // main.js, **main.js**, ### main.js */
+const ALONE = new RegExp(String.raw`^\s*(?:\/\/|\/\*|#+)?[\s\x60*]*(?:file\s*:\s*)?${FILE}[\s\x60*:]*(?:\*\/)?\s*$`, 'iu');
 const FENCE = /^\s*(?:\x60{3,}|~{3,})/;
 const BARE = /^\s*(?:\x60{3,}|~{3,})\s*$/;
 const LONG = 400; // letters: a line with more of them is no name of a file
@@ -59,6 +61,12 @@ function bySections(lines) {
   return { files, gone: gone.filter((name) => !Object.hasOwn(files, name)), whole, last };
 }
 
+/** The files that are in one fence, each after a line with its name: [[name, text]], or nothing when it is only one. */
+function severalIn(lines) {
+  const at = lines.flatMap((line, i) => (fits(ALONE, line) ? [i] : []));
+  if (at.length < 2 || lines.slice(0, at[0]).some((line) => line.trim())) return [];
+  return at.map((from, i) => [called(fits(ALONE, lines[from])[1]), lines.slice(from + 1, at[i + 1]).join('\n').trim()]);
+}
 /** Without them: a fence for each file. */
 function byFences(lines) {
   const files = {};
@@ -72,9 +80,14 @@ function byFences(lines) {
     }
     const [, name] = fits(ENDS, lines[i]) || fits(COMMENT, lines[i + 1]) || fits(ENDS, above) || fits(HEADING, above) || [];
     const end = endOf(lines, i + 1);
-    const text = textFrom(lines.slice(i + 1, end < 0 ? undefined : end));
+    const inner = lines.slice(i + 1, end < 0 ? undefined : end);
+    const text = textFrom(inner);
+    const several = severalIn(inner);
     whole = end >= 0;
-    if (name) files[(last = called(name))] = text;
+    if (several.length) {
+      Object.assign(files, Object.fromEntries(several));
+      last = several.at(-1)[0];
+    } else if (name) files[(last = called(name))] = text;
     else others.push(text);
     above = '';
     i = whole ? end : lines.length;

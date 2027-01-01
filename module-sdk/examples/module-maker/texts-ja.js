@@ -2355,6 +2355,8 @@ export default {
   "Line {line}: blocks can't use the name “{name}”.": '{line}行目：「{name}」はブロックでは使えない名前です。',
   "Line {line}: blocks can't use what this is given.": '{line}行目：ブロックでは、受け取る値を使えません。',
   'Fix the mistake in line {line} first.': '先に{line}行目の間違いを直してください。',
+  'Line {line}: this belongs to the screen “{name}”.': '{line}行目：これは画面「{name}」のものです。',
+  'Line {line}: there is no block for this “when …”.': '{line}行目：この「…とき」のブロックはありません。',
   'Line {line}: blocks begin with “when …” or a function.': '{line}行目：ブロックは「…とき」か関数で始まります。',
   Board: 'ボード',
   'Cards to drag between columns.': '列の間でドラッグできるカード。',

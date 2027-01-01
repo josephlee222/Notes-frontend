@@ -59,6 +59,12 @@ export function headOf(statement, file) {
   }
   return found && { ...found, asked: ASKED[what], fn: call.arguments.at(-1) };
 }
+/** Why such a statement has no block, as { why, given } for why.js: when.opens('book', …) is one of the screen “book”, and for when.every(0.5, …) there is none. Or null where it says nothing of the kind. */
+export function headless({ type, expression: call }) {
+  if (type !== 'ExpressionStatement' || !isWhen(call)) return null;
+  const name = call.callee.property.name === 'opens' && call.arguments.length > 1 && textOf(call.arguments[0]);
+  return name ? { why: 'screen', given: { name } } : { why: 'when', given: {} };
+}
 /** What the names are in this project: Map of name -> type. Only those that there are: outside of a list there is no item. */
 export function typesOf({ type, fields, names }, { project, name }) {
   const code = { type: 'code', id: 'c', fields: { CODE: '1' } };
