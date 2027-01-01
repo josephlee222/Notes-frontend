@@ -1743,4 +1743,17 @@ export default {
   'Not everybody can drag. Give them another way, such as a button that moves it up. [A board](parts.board) has one.': 'ドラッグできない人もいます。上へ動かすボタンなど、ほかの方法も用意してください。[ボード](parts.board)にはその方法があります。',
   'Whether something is being dragged now.': '今、何かがドラッグされているかどうか。',
   "Don't draw its list again meanwhile: what is dragged would be gone from under the finger.": 'その間は、リストを描き直さないでください。ドラッグしているものが指の下から消えてしまいます。',
+  // Your own parts and those of others
+  'From others here': 'ほかの人の作品',
+  'Modules and parts that people on this server share. Take a copy of theirs, and share yours.': 'このサーバーの人たちが共有しているモジュールとパーツです。コピーして使えます。自分のものも共有できます。',
+  'Take one': '使う',
+  'Press "From others here" on the first page, or "Find parts from others" in the list of parts.': '最初のページの「ほかの人の作品」か、パーツの一覧の「ほかの人のパーツを探す」を押します。',
+  'Press one of them. It runs with made-up notes, so try it.': 'どれかを押すと、架空のノートで動きます。試してみましょう。',
+  'Press "Start with this", or "Add to yours" for a part. The copy is yours to change.': '「これをもとに作る」を押します。パーツなら「自分のパーツに追加」です。コピーは自由に変更できます。',
+  'Share one': '共有する',
+  'Choose "Share with others here" in the menu of a module or a part. What may be private in it shows first, such as names, websites and pictures.': 'モジュールやパーツのメニューで「ほかの人と共有」を選びます。名前、ウェブサイト、画像など、個人的かもしれない内容が先に表示されます。',
+  'Changed something? Share it again in the same way.': '変更したら、同じ方法でもう一度共有します。',
+  '"Stop sharing" takes it out. Copies that others made stay with them.': '「共有を停止」で取り下げられます。ほかの人が作ったコピーは残ります。',
+  'Your name is shown with it.': 'あなたの名前も表示されます。',
+  'Is something there that shouldn\'t be? "Report" in its menu tells the admins.': '不適切なものがあれば、そのメニューの「報告」で管理者に知らせます。',
 };
