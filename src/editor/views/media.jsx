@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { NodeViewWrapper } from '@tiptap/react';
 import Picture from '../../components/Picture';
 import Attachment from '../../components/Attachment';
 import FileButton from '../../components/FileButton';
+import { useShell } from '../../components/shell';
 import { imageSize, isOwnUpload, sized } from '../../media';
 import { useNoteView } from './context';
 import { useContentModules } from '../../modules/content';
@@ -25,7 +27,10 @@ function useRemoving(editor, getPos) {
 // ![alt](url): a picture that holds its space while loading, as in the reading view; voice notes
 // (![🎤 name](url.webm)) get their player.
 export function ImageView({ node, selected, editor, getPos }) {
-  const { imageSizes } = useNoteView();
+  const { imageSizes, readOnly } = useNoteView();
+  const { openPicture } = useShell();
+  const box = useRef(null);
+  const chosen = useRef(false);
   const removing = useRemoving(editor, getPos);
   const { media } = useContentModules();
   const { src, alt } = node.attrs;
@@ -44,10 +49,26 @@ export function ImageView({ node, selected, editor, getPos }) {
     );
   }
   const name = alt || t('Image');
+  const view = () => openPicture(box.current);
+  // The first tap selects it, as it does a card; the next one (so also a double click) opens it. In a note that can only be
+  // read, the first one does. (A press selects it already, so what was selected is looked at before.)
+  const press = () => {
+    chosen.current = readOnly || editor.state.selection.node === node;
+    openPicture();
+  };
+  const click = (e) => {
+    // A picture can be a link. Then the browser follows that in a note that can only be read, and Ctrl+click opens it in
+    // others (plugins/links.js; Firefox would open it once more): only that.
+    if (e.target.closest('a[href]') && (readOnly || e.ctrlKey || e.metaKey)) return void (readOnly || e.preventDefault());
+    if (!chosen.current) return;
+    // Whoever has a keyboard may go on writing after a look at it: not in its place.
+    if (!readOnly && matchMedia('(pointer: fine)').matches) editor.commands.setTextSelection(getPos() + 1);
+    view();
+  };
   return (
-    <NodeViewWrapper as="span" className={`pic-node${selected ? ' is-selected' : ''}`} data-drag-handle="">
+    <NodeViewWrapper as="span" ref={box} className={`pic-node${selected ? ' is-selected' : ''}`} data-drag-handle="" onPointerDown={press} onClick={click}>
       <Picture key={src} src={sized(src, WIDTH)} original={src} alt={alt || ''} size={imageSize(src, imageSizes)} maxWidth={isOwnUpload(src) ? WIDTH : Infinity} draggable={false} />
-      <FileButton className="pic-menu" file={{ name, href: src }} {...removing(name)} />
+      <FileButton className="pic-menu" file={{ name, href: src }} onView={view} {...removing(name)} />
     </NodeViewWrapper>
   );
 }

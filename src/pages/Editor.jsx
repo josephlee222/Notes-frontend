@@ -151,6 +151,8 @@ ChecklistEditor.preload().catch(() => {});
 // The bar about a reminder that rang has the rules of those that repeat with it. (Here in time to be drawn with the note.)
 const ReminderBar = lazyPart(() => import('./note/ReminderBar'));
 ReminderBar.preload().catch(() => {});
+// The bubble at the link that the caret is in, fetched when the first link is touched.
+const LinkBubble = lazyPart(() => import('./note/LinkBubble'));
 // Very long notes open in the Markdown editor, which stays quick at any length.
 const RICH_MAX = 200000;
 // The module side panel open beside the note (its key in noteMenuItems): it stays open as you go from note to
@@ -191,7 +193,7 @@ export default function Editor() {
   const { id } = useParams();
   const loc = useLocation();
   const nav = useNavigate();
-  const { toast, makeFile, trouble: syncTrouble } = useShell();
+  const { toast, makeFile, closeViews, trouble: syncTrouble } = useShell();
   const labelColors = useLabelPrefs('colors');
   const [initial] = useState(() => noteNow(id));
   const showRef = useRef(null);
@@ -210,6 +212,10 @@ export default function Editor() {
   };
   const doc = useNoteDoc(id, initial, { toast, showRef, isNew: !!loc.state?.isNew, onCopy });
   const { note, setNote, missing, unsaved, title, content, unlocked, setUnlocked, decrypted, latest, liveRef, flush, change, put } = doc;
+  const shut = !!note?.locked && (!unlocked || !decrypted);
+  useEffect(() => {
+    if (shut) closeViews();
+  }, [shut, closeViews]);
   const [mdStyling] = usePref('mdStyling');
   // Rich text (the default) or Markdown (Settings › Editor); the note menu switches one note to the other.
   const [editorPref] = usePref('editor');
@@ -283,12 +289,33 @@ export default function Editor() {
     setFlipped((f) => !f);
   };
   const [linkEdit, setLinkEdit] = useState(null);
-  const openLink = () => {
+  const linkFrom = useRef(null); // what had the focus before its window
+  const openLink = (begin) => {
     const rd = richEd();
     if (!rd) return insert('[', '](https://)', t('link text'));
+    const link = rd.link(begin);
     const ed = rd.editor;
-    setLinkEdit({ href: ed.getAttributes('link').href || '', hasText: !ed.state.selection.empty || ed.isActive('link') });
+    linkFrom.current = document.activeElement;
+    setLinkEdit({ href: link?.href || ed.getAttributes('link').href || '', hasText: !!link || !ed.state.selection.empty, begin: link?.from });
   };
+  // (An open window takes the focus back, so it closes first: then the text gets it, and phones keep the keyboard up. Not from
+  // the window itself: the text is longer than the screen, and browsers go to its beginning for that.)
+  const closeLink = () => {
+    flushSync(() => setLinkEdit(null));
+    linkFrom.current.focus({ preventScroll: true });
+  };
+  const saveLink = (link) => {
+    closeLink();
+    richEd()?.command('link', link, linkEdit.begin);
+  };
+  // (Drawn once it is here, not in a Suspense: React would keep it back for a moment.)
+  const [linksOn, setLinksOn] = useState(false);
+  const linkTapped = useRef(null); // the <a>, which says more than the caret where two links touch
+  const bringLinks = useCallback(() => LinkBubble.preload().then(() => setLinksOn(true), () => {}), []);
+  const atLink = isOn('link');
+  useEffect(() => {
+    if (atLink) bringLinks();
+  }, [atLink, bringLinks]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lockWarning, setLockWarning] = useState(null);
   const closeLockWarning = () => setLockWarning((w) => ({ ...w, open: false }));
@@ -583,6 +610,10 @@ export default function Editor() {
   const findByTitle = (t) => {
     const k = t.trim().toLowerCase();
     return (others || []).find((n) => n.id === t || (!isLocked(n) && (n.title || '').trim().toLowerCase() === k));
+  };
+  const titleOf = (noteId) => {
+    const n = (others || []).find((x) => x.id === noteId);
+    return n && (isLocked(n) ? t('Locked note') : n.title || t('Untitled'));
   };
   const openWiki = async (t) => {
     await flush();
@@ -887,7 +918,7 @@ export default function Editor() {
     </MountOnOpen>
   );
 
-  if (note.locked && (!unlocked || !decrypted)) {
+  if (shut) {
     // Locked on another device with a PIN that was changed or removed since.
     const old = doc.noKey ? unlocked : !hasPin(user) && hasOldPin(user);
     return (
@@ -1278,6 +1309,13 @@ export default function Editor() {
               key={rich ? 'rich' : 'markdown'}
               className={enter('anim-fade-in')}
               onFocus={(e) => !textMode && !checklistMode && e.target !== titleRef.current && setTextMode(true)}
+              onPointerDown={(e) => {
+                const a = !readOnly && e.target.closest('.wysiwyg a');
+                if (!a) return;
+                linkTapped.current = a;
+                bringLinks();
+              }}
+              sx={{ position: 'relative' }}
             >
               <Box sx={{ position: 'relative' }}>
               {titleCursors.map((c) => (
@@ -1389,6 +1427,18 @@ export default function Editor() {
               />
               )}
               </ErrorBoundary>
+              {linksOn && rich && richEditor && !readOnly && !checklistMode && (
+                <ErrorBoundary resetKey={atLink} fallback={() => null}>
+                  <LinkBubble
+                    editor={richEditor}
+                    link={(begin) => richEd()?.link(begin)}
+                    now={() => linkTapped.current || !(Date.now() - latest.current.typedAt < 1000)}
+                    onEdit={openLink}
+                    titleOf={titleOf}
+                    onNote={openWiki}
+                  />
+                </ErrorBoundary>
+              )}
             </Stack>
           {!checklistMode && !rich && contentOn.attachments && <AttachmentStrip content={content} readOnly={readOnly} onChange={(c) => source.setText(c)} onRemove={(name, c) => takeOut(name, () => source.setText(c))} />}
           <UploadProgress noteId={id} />
@@ -1421,15 +1471,9 @@ export default function Editor() {
       <LinkDialog
         open={!!linkEdit}
         initial={linkEdit}
-        onClose={() => setLinkEdit(null)}
-        onRemove={() => {
-          setLinkEdit(null);
-          richEd()?.command('link', null);
-        }}
-        onSave={(l) => {
-          setLinkEdit(null);
-          richEd()?.command('link', l);
-        }}
+        onClose={closeLink}
+        onRemove={() => saveLink(null)}
+        onSave={saveLink}
       />
       <input
         ref={attachRef}

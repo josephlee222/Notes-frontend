@@ -1,7 +1,7 @@
 {
   "startupJsGzipKB": 272,
   "startupCssGzipKB": 30,
-  "precacheKB": 2540,
+  "precacheKB": 2560,
   "editorGzipKB": 170,
   "modules": {
     "calendar": 6,

@@ -5,6 +5,7 @@ import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import AddRounded from '@mui/icons-material/AddRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import FullScreenDialog from '../FullScreenDialog';
+import { useDownload } from '../useDownload';
 import { usePhone } from '../usePhone';
 import PdfPage from './PdfPage';
 import PdfPassword from './PdfPassword';
@@ -27,6 +28,7 @@ export default function PdfViewer({ open, onClose, url, name }) {
   const low = useMediaQuery('(max-height: 480px)');
   const page = phone || low;
   const [at, setAt] = useState(null); // { page, total }
+  const onDownload = useDownload();
   return (
     <FullScreenDialog
       open={open}
@@ -44,7 +46,7 @@ export default function PdfViewer({ open, onClose, url, name }) {
             </IconButton>
           </Tooltip>
           <Tooltip title={t('Download')}>
-            <IconButton color="inherit" edge="end" component="a" href={`${url}?download=1`} aria-label={t('Download')}>
+            <IconButton color="inherit" edge="end" component="a" href={`${url}?download=1`} aria-label={t('Download')} onClick={onDownload}>
               <FileDownloadOutlined />
             </IconButton>
           </Tooltip>

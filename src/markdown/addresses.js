@@ -24,6 +24,9 @@ function trimmed(url) {
   return url.slice(0, end);
 }
 
+/** Whether a link is opened from the app: web, mail and phone addresses, and places in the app. Never code (javascript:). */
+export const canOpen = (href) => /^(?:https?:|mailto:|tel:|\/(?![/\\])|#)/i.test(href || '');
+
 /** The part of an address (text without spaces) that is the address: all of it, or up to the Japanese or Chinese after it. */
 export function addressIn(text) {
   const stop = text.search(STOP);

@@ -18,7 +18,8 @@ function wordsOnly() {
 }
 const PLUGINS = [...GFM, wordsOnly];
 
-const keepNotes = (url) => (url.startsWith('wiki:') ? url : defaultUrlTransform(url));
+const keepPhones = (url) => (/^tel:/i.test(url) ? url : defaultUrlTransform(url));
+const keepNotes = (url) => (url.startsWith('wiki:') ? url : keepPhones(url));
 
 // One line of Markdown (bold, italics, strikethrough, code, links) without block layout, for task text. Links to notes
 // are plain words, or open the note where onNote (which gets its title) is given.
@@ -31,7 +32,7 @@ export default function InlineMarkdown({ children, onNote }) {
       allowedElements={INLINE}
       unwrapDisallowed
       skipHtml
-      urlTransform={onNote && keepNotes}
+      urlTransform={onNote ? keepNotes : keepPhones}
       components={{
         p: Fragment,
         code: ({ children: c }) => (

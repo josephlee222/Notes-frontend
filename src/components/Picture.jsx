@@ -12,6 +12,7 @@ const mountedAt = new WeakMap(); // <img> -> when it was put on the page
 //             'cover':     fills the width of its container in the picture's shape (or fallbackRatio
 //                          when unknown); style can cap the height, and the picture is cropped to fit.
 //   original  the picture's own URL when src is a resized copy, so what is learned is filed under it.
+//             (Both that and the size are on the <img> too, for the picture viewer: images/pictures.js.)
 // Any other props go to the <img>. Give it key={src} where the same spot can show another picture.
 export default function Picture({ src, original = src, size, fit = 'intrinsic', maxWidth = Infinity, fallbackRatio = 4 / 3, className = '', style, ...img }) {
   let box = null;
@@ -51,6 +52,8 @@ export default function Picture({ src, original = src, size, fit = 'intrinsic', 
       <img
         ref={ref}
         src={src}
+        data-original={original}
+        data-size={size}
         loading="lazy"
         decoding="async"
         {...img}

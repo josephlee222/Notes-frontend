@@ -21,3 +21,7 @@ it('opens note links only where the page says how', () => {
   expect(html('see [[Trip to Rome|the trip]]', { onNote: () => {} })).toMatch(/^see <a href="#" title="Open &quot;Trip to Rome&quot;".*>the trip<\/a>$/);
   expect(html('[x](wiki:%E0) [y](javascript:alert)', { onNote: () => {} })).toContain('>x</a> <a href="" target');
 });
+
+it('phone numbers can be called', () => {
+  for (const props of [undefined, { onNote: () => {} }]) expect(html('[desk](tel:+81-75-1)', props)).toContain('<a href="tel:+81-75-1"');
+});

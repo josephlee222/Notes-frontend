@@ -41,6 +41,11 @@ export function cleanHtml(html) {
   classStyles(doc);
   dropComments(body);
   all(body, JUNK).forEach((el) => el.remove());
+  // From a shared note or another page of this app, where a picture is a link to itself and may be a smaller copy.
+  all(body, 'a.image-full').forEach((el) => {
+    all(el, 'img').forEach((img) => img.setAttribute('src', el.getAttribute('href')));
+    unwrap(el);
+  });
   // Pictures that are only on the other computer (Word's are at file:///C:/...).
   all(body, 'img').forEach((el) => SAFE_URL.test(el.getAttribute('src') || '') || el.remove());
   all(body, 'o\\:p, a[href^="#"]').forEach(unwrap);

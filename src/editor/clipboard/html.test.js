@@ -17,6 +17,12 @@ const md = (html) => {
   return doc.content.content.map((node) => bridge.serializeBlock(node) || '(empty)').join('\n\n');
 };
 
+it('a picture from a shared note is the picture itself, not a link with a small copy', () => {
+  const own = 'https://notes.example.com/uploads/1.jpg';
+  expect(md(`<p>Lake:</p><p><a href="${own}" target="_blank" class="image-full"><span class="pic"><img src="${own}?w=960" alt="Lake"></span></a></p>`)).toBe(`Lake:\n\n![Lake](${own})`);
+  expect(md('<p><a href="https://example.com"><img src="https://example.com/a.png" alt="A"></a></p>')).toBe('[![A](https://example.com/a.png)](https://example.com)');
+});
+
 describe('checklists keep their ticks', () => {
   it('from Google Docs, with sub-items, without the crossing out', () => {
     expect(md(from.docsChecklist)).toBe('- [ ] Tent\n  - [ ] Pegs\n- [x] Stove\n- [ ] Rope');
