@@ -7,13 +7,15 @@
 //                                                            { id, error: { code, message, data: { code } } }
 //   app -> module   { jsonrpc: '2.0', method: 'host.theme', params: theme }       when the theme changes
 //                   { jsonrpc: '2.0', method: 'host.context', params: context }   when what the slot shows changes
+//                   { jsonrpc: '2.0', method: 'host.granted', params: { granted } }   when the person allowed something more, or
+//                                                   took it back
 //                   { jsonrpc: '2.0', method: 'host.bar', params: { rev, id, value? } }   when something of the module's in the
 //                                                   app bar was pressed or typed in (see bar.js)
 //                   { jsonrpc: '2.0', method: 'notes.changed', params: { changes: [{ id, type, updated_at }] } }
 //                                                   with the events permission, when the person's notes change
 //
-// Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, the app's
-// features the person has on), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
+// Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, optional ones, the app's
+// features the person has on), permissions.ask (ask the person for some of the optional ones), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
 // their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
@@ -22,8 +24,11 @@
 // below). Those, uploads.add and packages.offer need the permission the person agreed to and are checked again by the server.
 //
 // ui.openNote, ui.navigate and ui.reveal take the person elsewhere, ui.saveFile puts something on their device, and
-// packages.offer opens a window over the app, so they work only after a click or key of theirs (see justActed), and the address
-// of a new note only with notes.write.
+// packages.offer and permissions.ask open a window over the app, so they work only after a click or key of theirs (see justActed),
+// and the address of a new note only with notes.write.
+//
+// What module.json lists as "optionalPermissions" isn't asked for when the module is opened. The module asks for it when somebody
+// wants what needs it, and the app's own window (PermissionQuestion.jsx) says what that is, without a word of the module's.
 //
 // A module can't save or install a package: it only offers one. The app's own window (PackageOffer.jsx) says what the server
 // found in it, and the person decides there. Once that is closed the module hears { saved, installed }: whether they saved the
@@ -120,7 +125,8 @@ onSignOut('moduleUploads', () => sent.clear());
  * Listen to one module frame. `frame` is the iframe element; messages from anything else are ignored.
  * slot: the module.json slot shown ({ type, title, language }); context: what it shows (see above).
  * call(method, params): the server call (Api.moduleCall bound to the module). upload(file): sends a picture there, for
- * { result }. ui: { toast, openNote, navigate, saveFile(blob, name), offer?, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }; offer(zip, name)
+ * { result }. optional: the permissions that the module may ask for. ui: { toast, openNote, navigate, saveFile(blob, name), ask?, offer?, resize?,
+ * reveal?, close?, update?, draft?, bar?, barSearch? }; ask(names) asks the person for permissions, for true when they allow them; offer(zip, name)
  * shows what a package is, for { saved, installed } once that is closed; resize(height) returns the height given, reveal(top, bottom) scrolls, update(code, was) changes the
  * code block, or throws an error with a `code`; draft(text, whole) hears what is typed there and not in it yet, and
  * the { code, was } to change the block with that in it (or null); bar(what cleanBar() gives) draws it in the app bar and
@@ -128,7 +134,7 @@ onSignOut('moduleUploads', () => sent.clear());
  * has on. acted(): whether the person has just done something. speaks(): the language the module is told. Returns { theme(next), granted(next), context(next), changed(changes), press(rev, id, value), dispose() }; onHello runs when the
  * module says hello (the page then shows the frame).
  */
-export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), speaks = language, target = window }) {
+export function connectModule({ frame, module, slot, context, theme, granted, optional = [], features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), speaks = language, target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
   // (The title as its module.json has it, in every language: a module may tell its panels apart by it.)
   const place = slot ? { type: slot.type, title: slot.written || slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
@@ -138,14 +144,14 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   let over = false;
   let savedAt = -Infinity; // when a picture was saved
   let unspentAt = -Infinity; // like actedAt, without the press that it was saved for
-  let offering = false; // while the window with a package is open
+  let asking = false; // while a window of the app's that the module opened is there
   const post = (msg) => frame.contentWindow?.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
   const handlers = {
     __proto__: null,
     'host.hello': () => {
       onHello?.();
-      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: speaks(), granted: state.granted, features, bye, ...(ui.bar ? { bar: true } : {}) };
+      return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: speaks(), granted: state.granted, ...(ui.ask ? { optional } : {}), features, bye, ...(ui.bar ? { bar: true } : {}) };
     },
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
@@ -206,15 +212,16 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       need('packages');
       if (!ui.offer) throw rpcError(APP_ERROR, 'Only a page can offer a package', { code: 'not_here' });
       if (!(await isPackage(file))) throw rpcError(INVALID, 'packages.offer needs a zip of up to 10 MB as a Blob');
-      afterAct();
-      if (offering) throw rpcError(APP_ERROR, 'The window for a package is open already', { code: 'busy' });
-      offering = true;
-      try {
-        const answer = await ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name));
-        return { saved: !!answer?.saved, installed: answer?.installed || null };
-      } finally {
-        offering = false;
-      }
+      const answer = await inWindow(() => ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name)));
+      return { saved: !!answer?.saved, installed: answer?.installed || null };
+    },
+    'permissions.ask': async ({ names } = {}) => {
+      if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');
+      const missing = [...new Set(names)].filter((name) => !state.granted.includes(name));
+      if (!missing.length) return { granted: true };
+      const other = missing.find((name) => !ui.ask || !optional.includes(name));
+      if (other !== undefined) throw rpcError(APP_ERROR, `"optionalPermissions" in module.json doesn't list ${other.slice(0, 40)}`, { code: 'not_declared', permission: other });
+      return { granted: !!(await inWindow(() => ui.ask(missing))) };
     },
     'ui.close': () => {
       ui.close?.();
@@ -258,6 +265,18 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
   const noClick = () => rpcError(APP_ERROR, 'This works only right after a click or a key press', { code: 'no_click' });
   const afterAct = (within = ACTED_FOR) => {
     if (Date.now() - actedAt >= within) throw noClick();
+  };
+
+  /** Opens a window of the app's for the module, one at a time, and waits for what the person did there. */
+  const inWindow = async (open) => {
+    afterAct();
+    if (asking) throw rpcError(APP_ERROR, 'A window that you opened is still open', { code: 'busy' });
+    asking = true;
+    try {
+      return await open();
+    } finally {
+      asking = false;
+    }
   };
 
   /** What the server answers, or its error in the module's terms. */
@@ -306,7 +325,10 @@ export function connectModule({ frame, module, slot, context, theme, granted, fe
       post({ method: 'host.theme', params: next });
     },
     granted(next) {
+      const before = state.granted;
       state = { ...state, granted: next || [] };
+      // (The list comes anew with the account, mostly the same.)
+      if (String(before) !== String(state.granted)) post({ method: 'host.granted', params: { granted: state.granted } });
     },
     context(next) {
       state = { ...state, context: next || {} };

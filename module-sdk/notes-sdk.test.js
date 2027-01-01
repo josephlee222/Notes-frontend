@@ -105,6 +105,43 @@ describe('the focus in the dialog of a menu action', () => {
   });
 });
 
+describe('what the person allows', () => {
+  const connect = async (hello) => {
+    vi.stubGlobal('document', { documentElement: { dataset: {} } });
+    const said = sdk.connect();
+    tell({ id: sent.at(-1).id, result: { hostApi: 2, slot: { type: 'page' }, granted: ['storage'], ...hello } });
+    await said;
+  };
+  it('is known, and more can be asked for', async () => {
+    await connect({ optional: ['notes.read', 'labels.read'] });
+    const { permissions } = sdk;
+    expect(['storage', 'notes.read', 'uploads'].map((name) => [permissions.has(name), permissions.canAsk(name)])).toEqual([[true, false], [false, true], [false, false]]);
+    const before = sent.length;
+    expect(await permissions.ask('storage')).toBe(true); // (nobody has to be asked)
+    expect(sent).toHaveLength(before);
+
+    const heard = vi.fn();
+    const stop = permissions.onChange(heard);
+    const asked = permissions.ask('notes.read', 'labels.read');
+    expect(sent.at(-1)).toMatchObject({ method: 'permissions.ask', params: { names: ['notes.read', 'labels.read'] } });
+    tell({ method: 'host.granted', params: { granted: ['labels.read', 'notes.read', 'storage'] } });
+    tell({ id: sent.at(-1).id, result: { granted: true } });
+    expect(await asked).toBe(true);
+    expect(heard).toHaveBeenCalledWith(['labels.read', 'notes.read', 'storage']);
+    expect([permissions.has('notes.read'), permissions.canAsk('notes.read')]).toEqual([true, false]);
+    stop();
+    tell({ method: 'host.granted', params: { granted: ['storage'] } }); // (taken back in Settings)
+    expect([heard.mock.calls.length, permissions.has('notes.read')]).toEqual([1, false]);
+  });
+  it('is all there is in an older app, which can’t ask', async () => {
+    await connect({});
+    expect(sdk.permissions.canAsk('notes.read')).toBe(false);
+    const asked = sdk.permissions.ask('notes.read').catch((e) => e.code);
+    tell({ id: sent.at(-1).id, error: { code: -32601, message: 'Unknown method permissions.ask' } });
+    expect(await asked).toBe('unknown_method');
+  });
+});
+
 it('asks the app to scroll, whatever it answers', async () => {
   const done = sdk.ui.reveal({ getBoundingClientRect: () => ({ top: 5, bottom: 9, left: 1 }) });
   expect(sent.at(-1)).toMatchObject({ method: 'ui.reveal', params: { top: 5, bottom: 9 } });
@@ -124,12 +161,17 @@ it('says what a value is written over, and gives it back with its time', async (
 
 it('offers a package under its name, and waits for as long as the person looks at it', async () => {
   const zip = new File(['PK'], 'water-1.0.0.zip');
+  const pack = { isConnected: true, focus: vi.fn() };
+  const page = { body: {}, activeElement: pack };
+  vi.stubGlobal('document', page);
   const answer = sdk.packages.offer(zip);
   sdk.packages.offer(zip, { name: 'other.zip' });
   expect(sent.map((m) => [m.method, m.params.name])).toEqual([['packages.offer', 'water-1.0.0.zip'], ['packages.offer', 'other.zip']]);
+  page.activeElement = page.body; // (the app's window took the focus)
   vi.advanceTimersByTime(20 * 60_000);
   tell({ id: sent[0].id, result: { saved: true, installed: null } });
   expect(await answer).toEqual({ saved: true, installed: null });
+  expect(pack.focus).toHaveBeenCalled();
 });
 
 it('says who it is as the page goes, while browsers no longer do', async () => {

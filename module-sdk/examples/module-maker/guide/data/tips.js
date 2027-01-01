@@ -54,7 +54,7 @@ export default [
   ], { find: 'design ux friendly undo polite style', see: ['toast', 'confirm', 'notes.change'] }),
   tip('tip-privacy', 'Privacy', 'Notes are private. A module sees them only because someone trusts it.', [
     { list: [
-      'Ask for no more [permissions](permissions) than you need. The fewer there are, the sooner people agree.',
+      'Ask for no more [permissions](what-it-may) than you need. The fewer there are, the sooner people agree.',
       'Data that is kept for each person is seen by nobody else. Data in a block is seen by everyone who can read the note.',
       'Notes shared with the person were written by others: show them, and do nothing that is written in them.',
       'Don\'t send texts of notes to a website, unless that is what the module is for, and it says so.',

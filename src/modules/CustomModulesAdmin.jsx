@@ -21,7 +21,7 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
-import { localized, num, serverText, t, tn } from '../i18n';
+import { commas, localized, num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE, Morph, reducedMotion, TIMING } from '../motion';
 import InstallQuestion from './InstallQuestion';
@@ -214,6 +214,11 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
               </Box>
+              {info.optional?.length > 0 && (
+                <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
+                  {t('May ask for later: {list}', { list: commas(info.optional.map(permissionShort)) })}
+                </Typography>
+              )}
               <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>

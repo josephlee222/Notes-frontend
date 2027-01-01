@@ -58,7 +58,7 @@ try {
 const rules = (own, origin, writing) =>
   [
     "default-src 'none'",
-    `script-src ${own} 'wasm-unsafe-eval'${manifest.permissions?.includes('packages') ? ' blob:' : ''}${[...(writing || '').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(([, code]) => ` 'sha256-${createHash('sha256').update(code).digest('base64')}'`).join('')}`,
+    `script-src ${own} 'wasm-unsafe-eval'${[manifest.permissions, manifest.optionalPermissions].some((list) => list?.includes('packages')) ? ' blob:' : ''}${[...(writing || '').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(([, code]) => ` 'sha256-${createHash('sha256').update(code).digest('base64')}'`).join('')}`,
     `style-src ${own} 'unsafe-inline'`,
     `img-src ${own} data: blob: ${origin}/uploads/ ${(manifest.network || []).join(' ')}`,
     `font-src ${own} data:`,

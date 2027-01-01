@@ -6,6 +6,7 @@ const host = (url) => String(url).replace(/^https?:\/\//, '').replace(/\/.*/, ''
 export const infoOf = (manifest) => ({
   ...manifest,
   permissions: [...(manifest.permissions || []).filter((p) => p !== 'ui').map((p) => (p === 'webhooks' && manifest.webhook ? `webhooks:${manifest.webhook.include || 'ids'}:${host(manifest.webhook.url)}` : p)), ...(manifest.network || []).map((url) => `network:${host(url)}`)],
+  optional: manifest.optionalPermissions || [],
   slots: (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' })),
 });
 

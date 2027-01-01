@@ -5,10 +5,12 @@ import { useLatest } from '../useLatest';
 import { changeQueue } from './changeQueue';
 import { applySwitch } from './state';
 
+/** The list with a change in it: { id, on }, or with `granted`, a list, what the person allows a custom module. */
+const apply = (list, { id, on, granted }) => (granted ? list.map((m) => (m.id === id ? { ...m, custom: { ...m.custom, granted } } : m)) : applySwitch(list || [], id, on));
 // One line for the whole app: a switch flipped here and a page that opens meanwhile are about the same list.
-const send = changeQueue({ apply: (list, { id, on }) => applySwitch(list || [], id, on), reload: () => Api.modules() });
+const send = changeQueue({ apply, reload: () => Api.modules() });
 
-/** Sends something that the server answers with the person's modules, and shows them: change(what, request), see changeQueue(). */
+/** Sends something that the server answers with the person's modules, and shows them: change(what, request), see apply() and changeQueue(). */
 export function useModuleChange() {
   const { user, updateUser } = useAuth();
   const latest = useLatest(user);

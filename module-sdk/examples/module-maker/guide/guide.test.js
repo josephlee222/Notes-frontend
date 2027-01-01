@@ -39,7 +39,7 @@ describe('everything there is', () => {
   });
   it('has an entry for everything on their objects', () => {
     const missing = [];
-    for (const name of ['notes', 'labels', 'storage', 'uploads', 'packages', 'block', 'bar', 'ui', 'when']) for (const member of Object.keys(kit[name])) if (!entryOf(`${name}.${member}`)) missing.push(`${name}.${member}`);
+    for (const name of ['notes', 'labels', 'storage', 'uploads', 'packages', 'permissions', 'block', 'bar', 'ui', 'when']) for (const member of Object.keys(kit[name])) if (!entryOf(`${name}.${member}`)) missing.push(`${name}.${member}`);
     for (const member of Object.getOwnPropertyNames(kit.part('x'))) if (!entryOf(`part.${member}`)) missing.push(`part.${member}`);
     expect(missing).toEqual([]);
   });
@@ -155,7 +155,7 @@ describe('the examples', () => {
   it('use methods that there are', () => {
     const wrong = [];
     for (const { id, code } of CODE) {
-      for (const [, top, member] of code.matchAll(/(?<![\w$.])(notes|labels|storage|uploads|packages|block|bar|ui|when|part\([^)]*\))\.(\w+)/g)) {
+      for (const [, top, member] of code.matchAll(/(?<![\w$.'])(notes|labels|storage|uploads|packages|permissions|block|bar|ui|when|part\([^)]*\))\.(\w+)/g)) {
         if (!entryOf(`${top.replace(/\(.*/, '')}.${member}`) && !scopeOf(read(code)).made.has(top)) wrong.push(`${id}: ${top}.${member}`);
       }
     }
