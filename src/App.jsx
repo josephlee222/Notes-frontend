@@ -182,7 +182,7 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
 }
 
 function Shell({ themePref, setThemePref }) {
-  const { user, logout, signingOut } = useAuth();
+  const { user, updateUser, logout, signingOut } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
   useLabelAddress();
@@ -444,6 +444,13 @@ function Shell({ themePref, setThemePref }) {
     }),
     [rail, taken, logoutRef],
   );
+
+  // An admin answered something that this person asked for.
+  const answers = user?.asked?.filter((a) => a.state !== 'waiting' && !a.seen).map((a) => a.ask).join();
+  const teller = useLatest({ user, updateUser, toast: shell.toast, navigate });
+  useEffect(() => {
+    if (answers) import('./modules/askedNews').then((m) => m.tellNews(() => teller.current), () => {});
+  }, [answers, teller]);
 
   return (
     <ShellContext.Provider value={shell}>

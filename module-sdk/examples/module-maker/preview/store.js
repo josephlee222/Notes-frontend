@@ -21,13 +21,14 @@ const FIRST = {
   code: null, //      the text of the block; null: as a new one
   note: null, //      the id of the note that the panel or the menu belongs to
   shown: true, //     the box under it is open
-  tab: 'messages', // or 'data': what shows in that
+  tab: 'messages', // or 'data' or 'steps': what shows in that
+  steps: false, //    each step says that it runs, and lights up
   size: 'phone', //   or 'computer', of the full one
   closed: false, //   the panel was closed
   day: false, //      it keeps something that goes by the day
 };
 
-/** { state, set(fields), onChange, server, log, live, kept, startAfresh(), follow(project) } */
+/** { state, set(fields), onChange, server, log, live, trace, see(yes), seeing(), kept, startAfresh(), follow(project) } */
 export function previewOf(key) {
   if (!stores.has(key)) stores.set(key, make());
   return stores.get(key);
@@ -40,11 +41,33 @@ function make() {
   let fields = null; // what the data starts with, as it was at the last run
   let template = null;
   let beside = null;
+  let seeing = null;
   const it = {
     state: FIRST,
     server,
     log: makeLog(),
     live: makeLive(),
+    trace: null, // what ran, see trace.js: once somebody wanted to see it
+    /** What it takes to see it run: { marks }. Only fetched when it is wanted. */
+    seeing: () =>
+      (seeing ||= Promise.all([import('../code/marks.js'), import('./trace.js')]).then(([{ marks }, { makeTrace }]) => {
+        it.trace = makeTrace();
+        it.set({});
+        return { marks };
+      })),
+    /** See it run, or not any more. Fails when that can't be fetched, and then it is off again. */
+    async see(yes) {
+      if (!yes) it.trace?.clear();
+      it.set({ steps: yes });
+      if (!yes) return;
+      try {
+        await it.seeing();
+      } catch (error) {
+        seeing = null;
+        it.set({ steps: false });
+        throw error;
+      }
+    },
     kept: {}, // place -> where it was: the screens, what was typed in its search…
     set(what) {
       const notes = what.notes && what.notes !== it.state.notes ? what.notes : null;
@@ -96,3 +119,7 @@ function make() {
 
 export const usePreviewState = (store) => useSyncExternalStore(store.onChange, () => store.state);
 export const useLog = (log) => useSyncExternalStore(log.onChange, () => log.rows);
+const nothing = [];
+const never = () => () => {};
+/** The events of the trace, see trace.js. */
+export const useEvents = ({ trace }) => useSyncExternalStore(trace?.onChange ?? never, () => trace?.state.events ?? nothing);

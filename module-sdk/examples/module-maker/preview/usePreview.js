@@ -1,6 +1,6 @@
 // All that the small preview and the full one need: what is set, the module as it runs, and what there is to choose from.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { language as appLanguage, t } from 'notes-kit/react';
+import { language as appLanguage, snack, t } from 'notes-kit/react';
 import { PLACES } from '../model/catalogue.js';
 import { useProject } from '../state/useProject.jsx';
 import { useLook } from './look.js';
@@ -21,6 +21,7 @@ const between = (least, n, most) => Math.min(Math.max(n, least), most);
  *   look, tokens (look.js), player (usePlayer.js), lang
  *   toast: { text, n } or null, say(text)
  *   open, setOpen(yes): whether the panel or the menu action is open
+ *   see(yes): see it run, or not any more
  *   stage: a ref for the element that it all is in
  */
 export function usePreview({ language, paused = false, away = false, alone = false }) {
@@ -68,6 +69,7 @@ export function usePreview({ language, paused = false, away = false, alone = fal
     ...(place === 'block' && { fit: (height) => between(24, height, 2400) }),
     ...(place === 'action' && { fit: (height) => between(48, height, Math.max((stage.current?.clientHeight || 600) - 180, 160)) }),
   };
-  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, watching: !alone && settings.shown && settings.tab === 'data', ui });
-  return { project, store, settings, set, places, place, pick: (id) => set({ place: id }), look, tokens, player, lang, toast: toast?.place === place ? toast : null, say, open, setOpen, stage };
+  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, watching: !alone && settings.shown && settings.tab === 'data', tracing: !alone && settings.steps, ui });
+  const see = (yes) => store.see(yes).catch(() => snack(t("Couldn't load this. Try again.")));
+  return { project, store, settings, set, places, place, pick: (id) => set({ place: id }), look, tokens, player, lang, toast: toast?.place === place ? toast : null, say, open, setOpen, see, stage };
 }

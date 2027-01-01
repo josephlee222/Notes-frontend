@@ -12,13 +12,14 @@ const FIRST = { phase: 'idle', bar: null, finds: 0, height: null, failed: null, 
 const pageOf = (runner, mode) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:${mode}}</style><script type="module" src="${runner}"></script></head><body></body></html>`;
 
 /**
- * makePlayer({ box, host, onLog, onPlace, onData, words }):
+ * makePlayer({ box, host, onLog, onPlace, onData, onRan, words }):
  *   box         the element that the frames go into; they fill it
  *   host(run)   what makeHost() needs besides: { theme, context, answer, upload, features, ui, onCall }. Of ui, bar, barSearch and resize(height) are done here:
  *               ui.fit(height) says how tall it may be
  *   onLog(rows, left)   what it says with console.log, and its mistakes
  *   onPlace(at)         another of its screens is open
  *   onData(told)        what its data is, while data(true): see standalone/watch.js
+ *   onRan(rows, pressed, run)   what ran of a run with marks, and what was pressed in it: see makeTrace() there
  *   words       { endless, missing }: what its frame says itself, in the app's language
  * It gives
  *   state       { phase, bar, finds, height, failed, page }, a new one after each change; onChange(fn)
@@ -29,7 +30,7 @@ const pageOf = (runner, mode) => `<!doctype html><html><head><meta charset="utf-
  *   theme(tokens), context(what), changed(changes), press(id, value), focus()
  *   data(on)     whether onData() is to be told; ask(name): a promise of one value, all of it; setData(name, value), resetData(name)
  */
-export function makePlayer({ box, host, onLog, onPlace, onData, words = {}, runner = new URL('./standalone/runner.js', document.baseURI).href }) {
+export function makePlayer({ box, host, onLog, onPlace, onData, onRan, words = {}, runner = new URL('./standalone/runner.js', document.baseURI).href }) {
   const listeners = new Set();
   let shown = null;
   let next = null;
@@ -192,7 +193,7 @@ export function makePlayer({ box, host, onLog, onPlace, onData, words = {}, runn
     if (maker === 'ready') {
       const { run } = take;
       take.ready = true;
-      tell(take, 'run', { scripts: run.scripts, styles: run.styles, pictures: run.pictures, entry: run.entry, lang: run.lang, title: run.title, back: take.back, words });
+      tell(take, 'run', { scripts: run.scripts, styles: run.styles, pictures: run.pictures, entry: run.entry, lang: run.lang, title: run.title, back: take.back, words, count: run.count });
     } else if (maker === 'log') onLog(more.rows, more.left);
     else if (maker === 'drawn') show(take);
     else if (maker === 'failed') failed(take, more);
@@ -202,7 +203,8 @@ export function makePlayer({ box, host, onLog, onPlace, onData, words = {}, runn
     } else if (maker === 'at') {
       take.at = more;
       if (take === shown || !shown) onPlace?.(more);
-    } else if (maker === 'data') {
+    } else if (maker === 'ran') onRan?.(more.rows, more.pressed, take.run); // (also while it starts: a screen that opens does things before it can be seen)
+    else if (maker === 'data') {
       if (take === shown) onData?.(more);
     } else if (maker === 'value') {
       for (const one of take.asked) if (one.name === more.name) one.done(more.value);

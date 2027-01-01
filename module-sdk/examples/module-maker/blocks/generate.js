@@ -79,15 +79,16 @@ function finished(w, parts, name) {
   ];
   const body = parts.map((lines) => lines.join('\n')).join('\n\n');
   const text = body ? `${imports.length ? `${imports.join('\n')}\n\n` : ''}${body}\n` : '';
-  const { code, lines } = unmarked(text);
-  return { code, lines, problems: w.problems(), functions: name === 'shared' ? w.made.map((fn) => fn.name) : [], made: w.made, types: w.types, reach: w.reach };
+  const { code, lines, heads } = unmarked(text);
+  return { code, lines, heads, problems: w.problems(), functions: name === 'shared' ? w.made.map((fn) => fn.name) : [], made: w.made, types: w.types, reach: w.reach };
 }
 
 /**
- * { code, problems: [{ block, text, level }], functions, lines }: the whole file of a screen, or of the shared functions. level: 'error' for what won't work, 'warning' for
- * what may not be meant, 'hint' for what isn't finished. functions: the names of those that it has for others. lines: the block that each line comes from.
+ * { code, problems: [{ block, text, level }], functions, lines, heads }: the whole file of a screen, or of the shared functions. level: 'error' for what won't work, 'warning' for
+ * what may not be meant, 'hint' for what isn't finished. functions: the names of those that it has for others. lines: the block that each line comes from;
+ * heads: { line: the block } for an `if` that shares its line with what is inside.
  */
 export function codeFrom(saved, { project, name }) {
-  const { code, problems, functions, lines } = readBlocks(saved, { project, name });
-  return { code, problems, functions, lines };
+  const { code, problems, functions, lines, heads } = readBlocks(saved, { project, name });
+  return { code, problems, functions, lines, heads };
 }

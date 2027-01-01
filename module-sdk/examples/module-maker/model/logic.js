@@ -9,7 +9,7 @@ export const hasLogic = (project, name) => !!codeOf(project, name).code.trim();
 
 /**
  * { code, use, problems, functions }: the whole file, with its imports. problems: [{ block, text }] what isn't right in the blocks; functions: the names of
- * those it has for others.
+ * those it has for others. Of blocks also lines and heads: which of them each line comes from, see blocks/generate.js.
  */
 export function codeOf(project, name) {
   const logic = project.logic[name];
