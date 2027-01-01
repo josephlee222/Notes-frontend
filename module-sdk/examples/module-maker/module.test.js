@@ -9,5 +9,5 @@ it('reaches no other website: the modules that are tried in it have the same lim
 });
 it('asks for real notes only to read them, and only when somebody wants to try a module with them', () => {
   expect(manifest.permissions.filter((name) => /^(notes|labels)\./.test(name))).toEqual([]);
-  expect((manifest.optionalPermissions || []).filter((name) => !['notes.read', 'labels.read'].includes(name))).toEqual([]);
+  expect(manifest.optionalPermissions).toEqual(['notes.read', 'labels.read']);
 });

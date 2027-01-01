@@ -9,5 +9,6 @@
   "author": "Notes",
   "icon": "icon.svg",
   "permissions": ["storage", "packages"],
+  "optionalPermissions": ["notes.read", "labels.read"],
   "slots": [{ "type": "page" }]
 }

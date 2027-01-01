@@ -39,8 +39,12 @@ home, layout, blocks, code, words, details
   Code that comes to a screen with blocks is made into blocks (`blocks/read/`), and only where that can't be done the blocks there become code, which is asked first.
   They are kept like the projects (`state/parts.js`: a key for each and one for the list). `layout/SavePart.jsx` is the sheet that saves one, `layout/OwnTiles.jsx` has those in the list of parts, and
   `layout/putting.js` puts one in: what has to be asked is asked first, and then all of it is one step.
-- **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
+- **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes (`preview/store.js`); `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
+- **One's own notes** in the preview are only read. `preview/realNotes.js` stands between the module and the app: of the app it asks `notes.list`, `notes.get` and `labels.list`, and never anything else. A
+  note that is changed is brought into a second made-up server which holds only such notes, and the lists of the app are put right by what is in there, so to the module all of it looks as if it had been
+  saved. `preview/realNotes.test.js` compares that with a server which really changes its notes, and the one behind byte for byte. The permissions are optional ones of the maker, asked for when somebody
+  chooses it (`preview/ownNotes.js`). Code from elsewhere isn't given them: `canReadNotes()` below says when, and `store.useMine()` refuses on its own, too.
 - **Watching it run**: with "See it run" switched on, `code/marks.js` puts a call (`__at(12)`, `__saw(13, …)`) before each statement of the screens and files when they are made ready for the frame, and
   never into a package. `standalone/watch.js` counts them there and sends at most every 50 ms what ran, so an endless loop costs no more than any other. `preview/trace.js` makes of it what people see: events
   with their steps (`preview/Steps.jsx`), and what lights up in the blocks (`blocks/editor/lights.js`) and in the lines of code (`code/runs.js`), one after the other. Which block a line comes from is what
