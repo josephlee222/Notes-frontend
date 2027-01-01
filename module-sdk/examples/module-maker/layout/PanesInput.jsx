@@ -8,7 +8,7 @@ import { OptionsInput } from './fields.jsx';
 import { kindName, usePlanner } from './Planner.jsx';
 
 export function PanesInput({ part }) {
-  const { project, change, undo } = useProject();
+  const { project, editor, change, undo } = useProject();
   const { screen, openPane } = usePlanner();
   const typing = useTyping();
   const { name: inside, parts } = part;
@@ -21,7 +21,8 @@ export function PanesInput({ part }) {
     } else if (how === 'move') change((p) => movePart(p, one.name, { screen, inside, at: to > from ? to + 1 : to }), { merge });
     else if (how === 'remove') {
       change((p) => removePart(p, one.name));
-      if (one.parts.length) snack(t('{part} was deleted', { part: one.props.text || kindName(one) }), { undo });
+      const after = editor.project;
+      if (one.parts.length) snack(t('{part} was deleted', { part: one.props.text || kindName(one) }), { undo: () => editor.project === after && undo() });
     } else change((p) => typing.keep(p, setProps(p, one.name, { text: now }), was, now), { merge });
   };
   return (

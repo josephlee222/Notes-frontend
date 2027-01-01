@@ -62,7 +62,8 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
     ({ left } = done);
     return done;
   });
+  const after = editor.project;
   const isLess = unknown.parts || unknown.blocks || left.unread;
-  snack(left.pictures.length ? t('“{name}” is in, without its pictures: there is no room for more in this module.', { name }) : isLess ? t("“{name}” is in, without what this module maker doesn't know.", { name }) : t('“{name}” is in', { name }), { undo });
+  snack(left.pictures.length ? t('“{name}” is in, without its pictures: there is no room for more in this module.', { name }) : isLess ? t("“{name}” is in, without what this module maker doesn't know.", { name }) : t('“{name}” is in', { name }), { undo: () => editor.project === after && undo() });
   return true;
 }

@@ -22,11 +22,11 @@ const { putIn } = await import('./putting.js');
 
 const [count, tasks] = await Promise.all(['counter', 'reading'].map((id) => TEMPLATES.find((one) => one.id === id).load()));
 const here = setLogic(tasks, 'main', { use: 'blocks', blocks: savedAs(under(b('when_opens'), b('say', { TEXT: words('Hello') }))) });
-const undo = () => {};
 /** Puts a part in as the planner does, and says what came of it. */
 async function put(project, own, { selected = null, from = 'other', meanwhile } = {}) {
   const editor = makeEditor(project);
   const order = [];
+  const undo = () => order.push('undo');
   body = typeof own === 'function' ? own : () => own;
   const run = (fn) => {
     const done = fn(editor.project);
@@ -53,9 +53,16 @@ describe('putting in a part of one’s own', () => {
     expect([isIn, order, asked]).toEqual([true, ['fetched', 'in'], []]);
     expect(findPart(editor.project, 'today')).toMatchObject({ screen: 'main', part: { type: 'card' } });
     expect(editor.project.data).toHaveProperty('count');
-    expect(said).toEqual([['“Mine” is in', undo]]);
+    expect(said.map(([text]) => text)).toEqual(['“Mine” is in']);
+    const [[, takeBack]] = said;
+    takeBack();
+    expect(order).toEqual(['fetched', 'in', 'undo']);
     editor.undo();
     expect(editor.project).toBe(tasks);
+    // (Once something else was done, that would be taken back.)
+    editor.change({ ...tasks, name: 'Other' });
+    takeBack();
+    expect(order).toHaveLength(3);
   });
   it('asks first when its data could be that which is here', async () => {
     const { own } = takePart(count, 'today');
