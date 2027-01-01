@@ -1722,4 +1722,17 @@ export default {
   'Not everybody can drag. Give them another way, such as a button that moves it up. [A board](parts.board) has one.': '不是每个人都能拖动。请提供其他方式，例如一个向上移动的按钮。[看板](parts.board)里就有。',
   'Whether something is being dragged now.': '现在是否正在拖动某项内容。',
   "Don't draw its list again meanwhile: what is dragged would be gone from under the finger.": '这期间不要重新绘制它的列表，否则正在拖动的内容会从手指下消失。',
+  // Your own parts and those of others
+  'From others here': '大家的分享',
+  'Modules and parts that people on this server share. Take a copy of theirs, and share yours.': '这台服务器上的人分享的模块和组件。你可以复制来用，也可以分享自己的。',
+  'Take one': '拿来用',
+  'Press "From others here" on the first page, or "Find parts from others" in the list of parts.': '点击首页的“大家的分享”，或组件列表中的“查找大家的组件”。',
+  'Press one of them. It runs with made-up notes, so try it.': '点击其中一个，它会用虚构的笔记运行，可以先试试。',
+  'Press "Start with this", or "Add to yours" for a part. The copy is yours to change.': '点击“从这个开始”；如果是组件，则点击“添加到我的”。副本可以随意修改。',
+  'Share one': '分享',
+  'Choose "Share with others here" in the menu of a module or a part. What may be private in it shows first, such as names, websites and pictures.': '在模块或组件的菜单中选择“分享给大家”。可能涉及隐私的内容会先显示出来，例如名字、网站和图片。',
+  'Changed something? Share it again in the same way.': '改动之后，用同样的方法再次分享。',
+  '"Stop sharing" takes it out. Copies that others made stay with them.': '“停止分享”会将它撤下。别人已有的副本会保留。',
+  'Your name is shown with it.': '你的名字会一起显示。',
+  'Is something there that shouldn\'t be? "Report" in its menu tells the admins.': '看到不合适的内容？用它菜单中的“举报”告诉管理员。',
 };
