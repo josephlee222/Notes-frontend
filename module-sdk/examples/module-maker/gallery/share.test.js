@@ -68,6 +68,14 @@ describe('sharing', () => {
     expect(kit.show.mock.calls.map(([, { what, inside }]) => [!!what.shared, inside.starts.length])).toEqual([[false, 1], [true, 0]]);
     expect(shared()).toHaveLength(1);
   });
+  it('is there once, also when the answer got lost', async () => {
+    const key = await addProject(water);
+    await shareModule(key);
+    index.set((all) => ({ ...all, [key]: { ...all[key], shared: undefined } }));
+    await shareModule(key);
+    await shareModule(await addProject(water));
+    expect(made.all.map(({ revision }) => revision)).toEqual([2, 1]);
+  });
   it('takes what is open as it is now', async () => {
     const key = await addProject(water);
     const flush = vi.fn(async () => {});

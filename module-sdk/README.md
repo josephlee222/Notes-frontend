@@ -814,7 +814,7 @@ open(check(item.content));
 await gallery.take(item.id); // once the person has their copy, so that others see how many took it
 
 button.onclick = async () => {
-  const shared = await gallery.share({ id: deck.shared?.id, kind: 'deck', title: deck.name, description: '', languages: ['en'], card: { color: deck.color }, content: deck });
+  const shared = await gallery.share({ id: deck.shared?.id, key: `deck-${deck.id}`, kind: 'deck', title: deck.name, description: '', languages: ['en'], card: { color: deck.color }, content: deck });
   if (shared) keep({ ...deck, shared }); // { id, revision }, or null when they changed their mind
 };
 ```
@@ -827,6 +827,8 @@ button.onclick = async () => {
   your page as HTML, and say what it does before it does it. `author` is the name of the person.
 - To share a newer one, send the `id` that you got. It takes the place of the one before, with the same link and the same `takes`, and its `revision` goes up by one. Keep `{ id, revision }` of what was taken with the copy:
   when the list has a higher one, you can offer it. Nothing changes by itself.
+- **`key` is your own name for it**: up to 64 letters, numbers, `-` and `_`. What the person shared under the same one before is replaced too, without an `id`. So it isn't there twice when the connection
+  broke just as they shared it, or when your page was open in two tabs.
 - **A link to one of them** is `/m/<your id>?gallery=<id>` in the app. Your page then gets `{ gallery: id }` as its `context()`, and shows that one. Admins come this way from a report, to something that
   is hidden too, so a module with a gallery has to do it. Use `onContext`, which runs at once and again when another link is followed.
 - `gallery.list({ mine: true })` has what the person shares themselves. `hidden` there means that an admin hid it from the others. `gallery.remove(id)` takes one of these out, right after a press: ask before.

@@ -395,10 +395,11 @@ export const gallery = {
    *  after a click or a key press ("no_click"). */
   remove: (id) => request('gallery.remove', { id }).then((r) => r.removed),
   /**
-   * { id?, kind, title, title_localized?, description, description_localized?, languages, card?, content } -> { id, revision }, or null when the
+   * { id?, key?, kind, title, title_localized?, description, description_localized?, languages, card?, content } -> { id, revision }, or null when the
    * person changed their mind. The app asks them in a window of its own, where they can change the title and the description, and says who will
    * see it: nothing is shared without that. With the id of one of their own it takes the place of that one, and its revision goes up. Who took
-   * a copy before keeps it: keep { id, revision } with the copy, and you can say that there is a newer one. Only a page can share
+   * a copy before keeps it: keep { id, revision } with the copy, and you can say that there is a newer one. key: your own name for it, as 'deck-12'.
+   * What the person shared under the same one is never there twice, also when they went away before you had the id. Only a page can share
    * ("not_here"), and only right after a click or a key press ("no_click"). "busy" while a window that you opened is there, "too_big" when content or card are
    * over their limits. What is wrong with it otherwise is said in the window.
    */

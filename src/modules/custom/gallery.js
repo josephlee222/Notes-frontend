@@ -33,7 +33,7 @@ function plain(value, name, most) {
   return JSON.parse(text);
 }
 
-/** Whether this can be the id of something in a gallery. */
+/** Whether this can be the id of something in a gallery. (The names that modules have for theirs look the same: `key`.) */
 export const isItemId = (id) => typeof id === 'string' && ID.test(id);
 
 /** The context of a page (see bridge.js): /m/<module>?gallery=<id> has it show this one. */
@@ -44,8 +44,9 @@ export function pageContext(search) {
 
 /** Throws an Error that says what is wrong. (code: 'too_big' when it is only too much.) */
 export function itemToShare(given) {
-  const { id, kind, title, title_localized, description, description_localized, languages, card, content } = given || {};
+  const { id, key, kind, title, title_localized, description, description_localized, languages, card, content } = given || {};
   if (id != null && !isItemId(id)) throw new Error('"id" must be one that the person shared');
+  if (key != null && !isItemId(key)) throw new Error('"key" must be up to 64 of a-z, A-Z, 0-9, _ and -');
   if (typeof kind !== 'string' || !KIND.test(kind)) throw new Error('"kind" must be up to 20 of a-z, 0-9 and -');
   if (typeof title !== 'string' || !title.trim() || !isText(description)) throw new Error('"title" and "description" must be text, and "title" not empty');
   if (!areTexts(title_localized) || !areTexts(description_localized)) throw new Error('"title_localized" and "description_localized" must be like { "ja": "…" }');
@@ -53,6 +54,7 @@ export function itemToShare(given) {
   if (card != null && !isObject(card)) throw new Error('"card" must be an object');
   return {
     ...(id != null && { id }),
+    ...(key != null && { key }),
     kind,
     title: first(title, TITLE_MAX),
     title_localized: firsts(title_localized, TITLE_MAX, languages?.[0]),
