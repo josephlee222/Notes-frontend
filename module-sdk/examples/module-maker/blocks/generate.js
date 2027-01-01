@@ -33,6 +33,7 @@ export function readBlocks(saved, { project, name }) {
   const shared = name === 'shared' ? [] : functionsOf(project, 'shared');
   const own = listed(tops);
   const known = {
+    saved,
     parts: new Map([...partsOf(project).map((part) => [part.name, part.type]), ...partNames(project).map((one) => [one, null])].reverse()),
     given: givenOf(project, name),
     alias: new Set(),

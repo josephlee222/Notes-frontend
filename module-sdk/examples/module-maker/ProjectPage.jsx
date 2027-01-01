@@ -1,6 +1,6 @@
 // A module that is being made: its tabs, what is over them in the app bar, and what opens from there.
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Typography, useMediaQuery } from '@mui/material';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
@@ -16,7 +16,7 @@ import { GuidePage } from './guide/GuidePage.jsx';
 import { projectMenu } from './home/projectMenu.js';
 import { useProblems } from './problems/useProblems.js';
 import { ProjectProvider, useOpening, useProject } from './state/useProject.jsx';
-import { Segments, ToolsPlace, useWide } from './ui/controls.jsx';
+import { Segments, ToolsPlace, useVeryWide, useWide } from './ui/controls.jsx';
 
 const LayoutTab = lazy(() => import('./layout/LayoutTab.jsx'));
 const LogicTab = lazy(() => import('./logic/LogicTab.jsx'));
@@ -51,6 +51,7 @@ function Inside() {
   const open = useProject();
   const { project, view, setView, undo, redo, canUndo, canRedo } = open;
   const wide = useWide();
+  const beside = useVeryWide() && (view.tab === 'logic' || view.tab === 'words'); // the preview is there already
   const [tools, setTools] = useState(null);
   const problems = useProblems();
   const { Tab } = TABS.find((tab) => tab.value === view.tab);
@@ -61,6 +62,8 @@ function Inside() {
   // Ctrl+Z goes one way back in all of it: what is typed and moved here is in one history. (A dialog has its own fields.)
   useEffect(() => {
     const onKey = (e) => {
+      // (Selecting everything is for what is in a field, not for the names of the buttons.)
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && !isTyping(e) && !over) return void e.preventDefault();
       const way = undoKey(e);
       if (!way || e.defaultPrevented || e.target.closest?.('[role=dialog]') || (isTyping(e) && e.target.closest('[data-own-undo]'))) return;
       e.preventDefault();
@@ -85,12 +88,17 @@ function Inside() {
     <ToolsPlace value={tools}>
       {/* (What is over it has a bar of its own.) */}
       {!over && (
-        <TopBar title={project.name} menu={projectMenu(open)} menuLabel={t('This module')} actions={wide ? [a.undo, a.redo, p, a.pack, guide, a.preview] : [a.undo, a.preview, a.pack, p, guide, a.redo]} />
+        <TopBar title={project.name} menu={projectMenu(open)} menuLabel={t('This module')} actions={wide ? [a.undo, a.redo, p, guide, a.pack] : [a.undo, a.preview, a.pack, p, guide, a.redo]} />
       )}
       <Box inert={!!over} sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 2, sm: 2.5 }, minHeight: wide ? 64 : 0, borderBottom: wide ? 1 : 0, borderColor: 'divider', flex: 'none' }}>
           {wide && <Segments label={t('Parts of the module')} value={view.tab} onChange={(tab) => setView({ tab })} options={TABS.map((tab) => ({ value: tab.value, label: t(tab.name), icon: tab.icon }))} />}
           <Box ref={setTools} sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, justifyContent: wide ? 'flex-end' : 'space-between', py: wide ? 0 : 1, '&:empty': { display: 'none' } }} />
+          {wide && !beside && (
+            <Button variant="contained" disableElevation startIcon={<PlayArrowOutlined />} onClick={actions.preview.onPress} sx={{ flex: 'none', px: 2, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '&:hover': { bgcolor: 'primaryContainer.main', filter: 'brightness(0.97)' } }}>
+              {t('Try it')}
+            </Button>
+          )}
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
           <Suspense fallback={<Load from={{ loading: true }} />}>
@@ -111,18 +119,48 @@ function Inside() {
   );
 }
 
-const BottomTabs = ({ value, onChange }) => (
-  <Box component="nav" aria-label={t('Parts of the module')} sx={{ display: 'flex', flex: 'none', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)', bgcolor: 'background.default' }}>
-    {TABS.map((tab) => {
-      const on = tab.value === value;
-      return (
-        <ButtonBase key={tab.value} aria-current={on ? 'page' : undefined} onClick={() => onChange(tab.value)} sx={{ flex: 1, flexDirection: 'column', gap: 0.5, pt: 1, pb: 1, color: on ? 'text.primary' : 'text.secondary' }}>
-          <Box sx={{ display: 'grid', placeItems: 'center', width: 56, height: 30, borderRadius: '15px', transition: 'background-color 200ms', ...(on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }) }}>
-            <Icon of={tab.icon} sx={{ fontSize: 22 }} />
-          </Box>
-          <Typography variant="caption" sx={{ fontWeight: on ? 700 : 500, lineHeight: 1.3 }}>{t(tab.name)}</Typography>
-        </ButtonBase>
-      );
-    })}
-  </Box>
-);
+// (The app leaves room for the home bar of an iPhone under a module's page, so none is left here or under what opens from below.)
+function BottomTabs({ value, onChange }) {
+  // A phone held sideways, or with its keyboard open: the names stand beside the icons then, and while one writes there are no tabs, so that what is written has the room.
+  const low = useMediaQuery('(max-height: 480px)', { noSsr: true });
+  const flat = useMediaQuery('(min-width: 560px)', { noSsr: true }) && low;
+  const writing = useWriting();
+  return (
+    <Box component="nav" aria-label={t('Parts of the module')} sx={{ display: low && writing ? 'none' : 'flex', flex: 'none', borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+      {TABS.map((tab) => {
+        const on = tab.value === value;
+        return (
+          <ButtonBase key={tab.value} aria-current={on ? 'page' : undefined} onClick={() => onChange(tab.value)} sx={{ flex: 1, flexDirection: flat ? 'row' : 'column', gap: flat ? 1 : 0.5, pt: flat ? 0.5 : 1, pb: flat ? 0.5 : 1, minHeight: 40, color: on ? 'text.primary' : 'text.secondary' }}>
+            <Box sx={{ display: 'grid', placeItems: 'center', width: flat ? 44 : 56, height: 30, borderRadius: '15px', transition: 'background-color 200ms', ...(on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }) }}>
+              <Icon of={tab.icon} sx={{ fontSize: 22 }} />
+            </Box>
+            <Typography variant="caption" sx={{ fontWeight: on ? 700 : 500, lineHeight: 1.3 }}>{t(tab.name)}</Typography>
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
+/** Whether the cursor is in something to write in. (It ends a moment later, so that nothing moves away under the finger that presses elsewhere.) */
+function useWriting() {
+  const [writing, setWriting] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const look = () => {
+      clearTimeout(timer);
+      const at = document.activeElement;
+      const on = isTyping({ target: at }) && at.matches('input, textarea, [contenteditable]');
+      if (on) setWriting(true);
+      else timer = setTimeout(() => setWriting(false), 300);
+    };
+    const later = () => setTimeout(look);
+    addEventListener('focusin', look);
+    addEventListener('focusout', later);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('focusin', look);
+      removeEventListener('focusout', later);
+    };
+  }, []);
+  return writing;
+}

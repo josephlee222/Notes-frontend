@@ -2,7 +2,7 @@
 // What the code of blocks does when it runs, with names, functions, questions and things that are gone.
 import { parse } from 'acorn';
 import { describe, expect, it } from 'vitest';
-import { renameData, renamePart, renameScreen, setLogic } from '../model/project.js';
+import { newPart, putPart, renameData, renamePart, renameScreen, setLogic } from '../model/project.js';
 import { textsInCode } from '../model/words.js';
 import { codeFrom } from './generate.js';
 import { b, data_, item, n, project, run, savedAs, txt, under, words } from './testing.js';
@@ -135,6 +135,23 @@ describe('sums and texts', () => {
       b('log', { VALUE: b('several', { N: b('count', { LIST: b('where', { LIST: data_('books'), FIELD: 'title', VALUE: txt('x') }) }), ONE: '{n} book', TEXT: '{n} books' }) }), b('set_prop', { PROP: 'text', PART: 'add', VALUE: words('More') }),
     )]);
     expect(textsInCode(out.code).sort()).toEqual(["It's {title}", 'Sure?', 'Yes, do', 'A note', 'Which?', 'Small', 'Large', 'You took {size}', 'Good.', '{n} books', 'More'].sort());
+  });
+});
+
+describe('what is chosen', () => {
+  const LIST = b('list', { ITEM0: words('Small'), ITEM1: words('Large') });
+  const isLarge = (A) => b('if', { IF0: b('compare', { A, OP: '=', B: words('Large') }), DO0: [b('say', { TEXT: words('Large') })] });
+  it('is compared as it is kept, and not as it is translated', () => {
+    const { code } = make([pressed(b('choose', { TITLE: words('Which?'), LIST, VAR: 'size', DO: [isLarge(item('size'))] }), b('if', { IF0: b('compare', { A: data_('draft'), OP: '=', B: words('Hello') }), DO0: [b('stop')] }))]);
+    expect(code).toContain("if (size === 'Large') toast('Large');");
+    expect(code).toContain("data.draft === t('Hello')");
+  });
+  it('goes into the data of a Choice as it is there', () => {
+    const p = putPart(project(), { ...newPart(project(), 'choice', { options: ['Small', 'Large'], data: 'draft' }), name: 'size' }, { screen: 'main' });
+    const { code } = make([pressed(b('set_data', { DATA: 'draft', VALUE: words('Large') }), b('set_data', { DATA: 'draft', VALUE: words('Else') }), isLarge(data_('draft')))], { p });
+    expect(code).toContain("data.draft = 'Large';");
+    expect(code).toContain("data.draft = t('Else');");
+    expect(code).toContain("data.draft === 'Large'");
   });
 });
 

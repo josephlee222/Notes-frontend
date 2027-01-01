@@ -146,7 +146,16 @@ export function compile(source) {
   const key = String(source ?? '');
   if (!known.has(key)) {
     try {
-      known.set(key, { run: parse(key), error: '' });
+      const run = parse(key);
+      // (What can't be worked out, as with a unit that doesn't exist, comes to nothing: the rest of the screen has to go on.)
+      const safe = (get) => {
+        try {
+          return run(get);
+        } catch {
+          return undefined;
+        }
+      };
+      known.set(key, { run: safe, error: '' });
     } catch (e) {
       known.set(key, { run: () => undefined, error: e.message });
     }

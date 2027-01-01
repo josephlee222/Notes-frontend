@@ -1,10 +1,11 @@
 // All parts there are, as tiles to press or to drag onto the screen.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box, ButtonBase, IconButton, InputAdornment, Tooltip, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { Icon, isEnter, t } from 'notes-kit/react';
 import { CATALOGUE, GROUPS } from '../model/catalogue.js';
+import { goByArrows } from '../ui/arrows.js';
 import { GroupName, TextInput } from '../ui/controls.jsx';
 import { iconOfPart } from './icons.js';
 import { usePlanner } from './Planner.jsx';
@@ -26,19 +27,27 @@ function found(asked) {
   };
 }
 
+const TILE = '[data-tile]';
 /** tall: the icon over the name, as many beside each other as fit, for a phone and where there is little room. onAdded: after a press. */
 export function PartsList({ tall = false, search = true, onAdded }) {
   const [asked, setAsked] = useState('');
   const planner = usePlanner();
   const { groups, best } = useMemo(() => found(asked), [asked]);
+  const [stop, setStop] = useState(null); // the kind of part that Tab goes to: one of them, or there would be twenty stops before the canvas
+  const shown = groups.flatMap((group) => group.parts.map((part) => part.type));
+  const at = shown.includes(stop) ? stop : shown[0];
+  const list = useRef(null);
   const onKeyDown = (e) => {
     if (e.key === 'Escape' && asked) {
       e.stopPropagation();
       setAsked('');
+    } else if (e.key === 'ArrowDown' && shown.length) {
+      e.preventDefault();
+      list.current.querySelector(TILE).focus();
     } else if (isEnter(e) && best) planner.do.add(best.type);
   };
   return (
-    <Box>
+    <Box ref={list} onKeyDown={(e) => goByArrows(e, TILE)}>
       {search && (
         <TextInput
           value={asked}
@@ -54,7 +63,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
         <Box key={group.id} component="section" aria-label={t(group.name)} sx={{ mb: 2 }}>
           <GroupName sx={{ mb: 1 }}>{t(group.name)}</GroupName>
           <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: tall ? 'repeat(auto-fill, minmax(76px, 1fr))' : 'repeat(2, minmax(0, 1fr))' }}>
-            {group.parts.map((part) => <PartTile key={part.type} part={part} tall={tall} best={part === best} onAdded={onAdded} />)}
+            {group.parts.map((part) => <PartTile key={part.type} part={part} tall={tall} best={part === best} isStop={part.type === at} onStop={setStop} onAdded={onAdded} />)}
           </Box>
         </Box>
       ))}
@@ -63,13 +72,16 @@ export function PartsList({ tall = false, search = true, onAdded }) {
   );
 }
 
-/** best: Enter in the search would take this one. */
-function PartTile({ part: { type, name, about }, tall, best, onAdded }) {
+/** best: Enter in the search would take this one. isStop: Tab goes to this one; onStop(type): it got the focus. */
+function PartTile({ part: { type, name, about }, tall, best, isStop, onStop, onAdded }) {
   const planner = usePlanner();
   const icon = iconOfPart(type);
   return (
     <Tooltip describeChild title={t(about)} placement={tall ? 'bottom' : 'right'} enterDelay={600} enterNextDelay={300} disableTouchListener>
       <ButtonBase
+        data-tile={type}
+        tabIndex={isStop ? 0 : -1}
+        onFocus={() => onStop(type)}
         onPointerDown={(e) => planner.drag.grab(e, { type, label: t(name), icon })}
         onClick={() => {
           planner.do.add(type);
@@ -78,12 +90,12 @@ function PartTile({ part: { type, name, about }, tall, best, onAdded }) {
         onContextMenu={(e) => e.preventDefault()}
         sx={{
           ...{ borderRadius: '12px', border: 1, borderColor: best ? 'text.secondary' : 'divider', bgcolor: 'background.paper', fontSize: '0.875rem', fontWeight: 500, touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
-          ...(tall ? { flexDirection: 'column', gap: 0.75, px: 0.5, py: 1.25, minHeight: 76, fontSize: '0.8125rem', textAlign: 'center', lineHeight: 1.25, border: 0, bgcolor: 'action.hover', borderRadius: '16px' } : { justifyContent: 'flex-start', gap: 1, pl: 1.25, pr: 0.75, minHeight: 40, textAlign: 'start', lineHeight: 1.2, fontSize: '0.8125rem' }),
+          ...(tall ? { flexDirection: 'column', gap: 0.75, px: 0.5, py: 1.25, minHeight: 76, fontSize: '0.8125rem', textAlign: 'center', lineHeight: 1.25, border: 0, bgcolor: 'action.hover', borderRadius: '16px' } : { justifyContent: 'flex-start', gap: 0.875, pl: 1.25, pr: 0.5, minHeight: 40, textAlign: 'start', lineHeight: 1.2, fontSize: '0.8125rem' }),
           transition: 'border-color 150ms, background-color 150ms, box-shadow 150ms',
           '@media (hover: hover)': { cursor: 'grab', '&:hover': tall ? { bgcolor: 'action.selected' } : { borderColor: 'text.secondary', boxShadow: '0 1px 4px rgba(0, 0, 0, 0.12)' } },
         }}
       >
-        <Icon of={icon} sx={{ fontSize: tall ? 24 : 20, color: 'text.secondary', flex: 'none' }} />
+        <Icon of={icon} sx={{ fontSize: tall ? 24 : 18, color: 'text.secondary', flex: 'none' }} />
         <Box component="span" sx={{ minWidth: 0, overflowWrap: 'break-word' }}>{t(name)}</Box>
       </ButtonBase>
     </Tooltip>

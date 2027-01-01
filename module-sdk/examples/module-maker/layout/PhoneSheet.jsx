@@ -14,6 +14,11 @@ import { Properties } from './Properties.jsx';
 
 const HALF = 0.5; // of the page
 const WHOLE = 0.9;
+const LEAST = 264; // px, so that the first field shows: with the keyboard open, or the phone held sideways, half of the page is less
+/** Whether the phone is held sideways: then the sheet is at the side, or nothing of the canvas would be left. */
+export const useSideways = () => useMediaQuery('(max-height: 480px) and (min-width: 640px)', { noSsr: true });
+export const SIDE = 344; // px
+const halfOf = (height) => Math.round(Math.min(Math.max(height * HALF, LEAST), height * WHOLE));
 
 /** open: whether it shows; onClose; onHeight(px): how much of the canvas it covers. */
 export function PhoneSheet({ open, onClose, onHeight }) {
@@ -21,11 +26,17 @@ export function PhoneSheet({ open, onClose, onHeight }) {
   const [pulled, setPulled] = useState(null); // px up (negative) or down while it is pulled
   const dragging = useDragging();
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const side = useSideways();
   const start = useRef(0);
   const sheet = useRef(null);
   const { selected } = usePlanner();
   useEffect(() => void (open || setTall(false)), [open]);
-  useLayoutEffect(() => onHeight(open ? Math.round(innerHeight * HALF) : 0), [open, onHeight]);
+  useLayoutEffect(() => {
+    const tell = () => onHeight(open && !side ? halfOf(innerHeight) : 0);
+    tell();
+    addEventListener('resize', tell); // (the keyboard comes and goes)
+    return () => removeEventListener('resize', tell);
+  }, [open, side, onHeight]);
   useEffect(() => void sheet.current?.querySelector('[data-scroll]')?.scrollTo({ top: 0 }), [selected]);
 
   const onDown = (e) => {
@@ -44,7 +55,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
     setPulled(null);
   };
   const shown = open && !dragging;
-  const share = tall ? WHOLE : HALF;
+  const height = tall ? `${WHOLE * 100}dvh` : `clamp(${HALF * 100}dvh, ${LEAST}px, ${WHOLE * 100}dvh)`;
   return createPortal(
     <Box
       ref={sheet}
@@ -54,17 +65,20 @@ export function PhoneSheet({ open, onClose, onHeight }) {
       inert={!shown}
       onKeyDown={(e) => e.key === 'Escape' && !isComposing(e) && !e.defaultPrevented && onClose()}
       sx={{
-        ...{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 'drawer', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', borderRadius: '24px 24px 0 0', boxShadow: '0 -2px 16px rgba(0, 0, 0, 0.16)', maxWidth: 640, mx: 'auto', pb: 'env(safe-area-inset-bottom)' },
+        ...{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 'drawer', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper', borderRadius: '24px 24px 0 0', boxShadow: '0 -2px 16px rgba(0, 0, 0, 0.16)', maxWidth: 640, mx: 'auto' },
         transition: pulled == null && !still ? 'transform 250ms cubic-bezier(0.2, 0, 0, 1), height 250ms cubic-bezier(0.2, 0, 0, 1), visibility 250ms' : 'none',
         visibility: shown ? 'visible' : 'hidden',
+        ...(side && { left: 'auto', top: 0, width: SIDE, borderRadius: '24px 0 0 24px' }),
       }}
-      style={{ height: `calc(${share * 100}dvh + ${Math.max(-(pulled || 0), 0)}px)`, maxHeight: '92dvh', transform: shown ? `translateY(${Math.max(pulled || 0, 0)}px)` : 'translateY(105%)' }}
+      style={side ? { transform: shown ? 'none' : 'translateX(105%)' } : { height: `calc(${height} + ${Math.max(-(pulled || 0), 0)}px)`, maxHeight: '92dvh', transform: shown ? `translateY(${Math.max(pulled || 0, 0)}px)` : 'translateY(105%)' }}
     >
-      <Box onPointerDown={onDown} onPointerMove={(e) => pulled != null && setPulled(e.clientY - start.current)} onPointerUp={onUp} onPointerCancel={() => setPulled(null)} sx={{ flex: 'none', height: 28, display: 'grid', placeItems: 'center', touchAction: 'none', cursor: 'grab' }}>
-        <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'text.disabled' }} />
-      </Box>
+      {!side && (
+        <Box onPointerDown={onDown} onPointerMove={(e) => pulled != null && setPulled(e.clientY - start.current)} onPointerUp={onUp} onPointerCancel={() => setPulled(null)} sx={{ flex: 'none', height: 28, display: 'grid', placeItems: 'center', touchAction: 'none', cursor: 'grab' }}>
+          <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'text.disabled' }} />
+        </Box>
+      )}
       <Box data-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <Properties end={<Buttons onClose={onClose} />} sx={{ pt: 0, px: 2 }} />
+        <Properties end={<Buttons onClose={onClose} />} sx={{ pt: side ? 1 : 0, px: 2 }} />
       </Box>
     </Box>,
     document.body,

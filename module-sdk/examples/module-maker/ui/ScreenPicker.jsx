@@ -4,6 +4,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import FunctionsOutlined from '@mui/icons-material/FunctionsOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { ask, confirm, openMenu, snack, t } from 'notes-kit/react';
@@ -77,7 +78,8 @@ function items({ project, change, view, setView }, { shared, pick }) {
   ];
 }
 
-export function ScreenPicker({ shared = false }) {
+/** shared: see items(); slim: without its sign where there is little room, so that the name shows. */
+export function ScreenPicker({ shared = false, slim = false }) {
   const open = useProject();
   const { project, view, setView } = open;
   const now = shared && view.logic === 'shared' ? 'shared' : view.screen;
@@ -87,9 +89,10 @@ export function ScreenPicker({ shared = false }) {
       variant="outlined"
       color="inherit"
       startIcon={now === 'shared' ? <FunctionsOutlined /> : <SmartphoneOutlined />}
+      endIcon={<ExpandMoreRounded />}
       aria-haspopup="menu"
       onClick={(e) => openMenu(e, items(open, { shared, pick }), { label: t('Screens') })}
-      sx={{ borderRadius: '12px', borderColor: 'divider', px: 1.75, minWidth: 0, flex: '0 1 auto', '& .MuiButton-startIcon': { mr: 1 } }}
+      sx={{ borderRadius: '12px', borderColor: 'divider', pl: 1.75, pr: 1.25, minWidth: 0, flex: '0 1 auto', '& .MuiButton-startIcon': { mr: 1, ...(slim && { '@media (max-width: 429px)': { display: 'none' } }) }, '& .MuiButton-endIcon': { ml: 0.5, color: 'text.secondary' } }}
     >
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{screenTitle(project, now)}</span>
     </Button>

@@ -1,16 +1,16 @@
 // A project as the files of an installable module: what is written here is meant to be read, and to be worked on by hand by whoever wants to go on that way.
-import { writeBlock } from '../made/data.js';
+import { writeBlock } from '../made/blockText.js';
 import { codeOf } from './logic.js';
 import { placeOf, PLACES } from './catalogue.js';
 import { print, quote } from './print.js';
 import { permissionsOf } from './uses.js';
-import { packedWords } from './words.js';
+import { ownWord, packedWords } from './words.js';
 
 /** The files of a place: its page and the script that starts it. */
 export const PAGE_FILES = { page: 'page', block: 'block', panel: 'panel', action: 'action' };
 
 const inAll = (project, text) => {
-  const all = Object.fromEntries(project.languages.map((l) => [l, project.words[l]?.[text]]).filter(([, word]) => word));
+  const all = Object.fromEntries(project.languages.map((l) => [l, ownWord(project, l, text)]).filter(([, word]) => word));
   return Object.keys(all).length ? all : undefined;
 };
 const localized = (project, key, text) => (text ? { [key]: text, [`${key}_localized`]: inAll(project, text) } : {});
@@ -85,7 +85,7 @@ export const packedProject = (project) => ({
 function projectFile(project) {
   const { title, language, data, places, screens } = packedProject(project);
   const words = project.languages.length > 0;
-  return `// The screens and the data of ${project.name.replace(/\n/g, ' ')}. The parts are described in the guide of the module maker.
+  return `// The screens and the data of ${project.name.replace(/[\r\n\u2028\u2029]+/g, ' ')}. The parts are described in the guide of the module maker.
 ${words ? "import words from './words.js';\n" : ''}
 export default {
   title: ${quote(title)},

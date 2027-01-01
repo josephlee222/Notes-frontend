@@ -5,7 +5,7 @@ export const LIST = {
   signs: [
     'Signs',
     `Add=Plus plus new create more
-    Remove=Minus minus less
+    Remove=Minus minus less take fewer
     Check=Tick done tick yes ok right
     Close=Cross cross cancel no x times
     AddCircleOutline=Plus_in_a_circle plus new
@@ -168,11 +168,11 @@ export const LIST = {
     ChevronLeft back previous
     ChevronRight forward next
     UnfoldMore=Up_or_down up down open
-    Refresh again reload update
+    Refresh again reload update start
     Sync again refresh update
     Autorenew again refresh circle
-    Replay again restart
-    RestartAlt again reset
+    Replay again restart start over
+    RestartAlt=Start_again restart reset begin zero over
     Undo back
     Redo forward
     Reply answer back

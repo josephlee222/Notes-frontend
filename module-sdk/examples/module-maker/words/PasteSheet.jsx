@@ -112,7 +112,7 @@ export function PasteSheet({ open, close }) {
 
 const Steps = () => (
   <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.25, '& li': { display: 'flex', gap: 1.5, alignItems: 'baseline' }, '& b': { flex: 'none', width: 24, height: 24, lineHeight: '24px', borderRadius: '12px', textAlign: 'center', fontSize: '0.75rem', bgcolor: 'action.hover' } }}>
-    {[t('Press “Copy for translation”.'), t('Paste that into an AI app such as Claude, or send it to someone who knows the language.'), t('Copy the answer and paste it here.')].map((step, i) => (
+    {[t('Copy the texts for translation.'), t('Paste that into an AI app such as Claude, or send it to someone who knows the language.'), t('Copy the answer and paste it here.')].map((step, i) => (
       <Typography key={i} component="li" variant="body2" color="textSecondary"><b>{num(i + 1)}</b><span>{step}</span></Typography>
     ))}
   </Box>

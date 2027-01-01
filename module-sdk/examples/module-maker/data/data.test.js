@@ -66,7 +66,7 @@ describe('a field with another name', () => {
 
 describe('start values', () => {
   it('are read from a field', () => {
-    expect([numberFrom('2,5'), numberFrom(''), numberFrom('-3'), numberFrom('ten')]).toEqual([2.5, 0, -3, null]);
+    expect([numberFrom('2,5'), numberFrom(''), numberFrom('-3'), numberFrom('ten'), numberFrom('－１２．５')]).toEqual([2.5, 0, -3, null, -12.5]);
     expect(listFrom('6\n8,5\n\n7 ')).toEqual([6, 8.5, 7]);
     expect(listFrom('Pizza\n 12 eggs ')).toEqual(['Pizza', '12 eggs']);
     expect(listFrom('007\n1')).toEqual(['007', '1']);

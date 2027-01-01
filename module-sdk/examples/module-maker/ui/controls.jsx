@@ -1,10 +1,10 @@
 // The controls that all parts of the maker share, so that it looks like one thing. Labels stand over a field, in small letters; groups are on the ground without boxes.
-import { createContext, useContext, useId, useState } from 'react';
+import { createContext, useContext, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, ButtonBase, Dialog, Drawer, IconButton, MenuItem, OutlinedInput, Select, Switch, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
-import { Icon, t } from 'notes-kit/react';
+import { Icon, reduced, t } from 'notes-kit/react';
 
 /** Whether there is room for things beside each other. (The menu of the app is beside the page, too.) */
 export const useWide = () => useMediaQuery('(min-width: 860px)', { noSsr: true });
@@ -13,11 +13,24 @@ export const useVeryWide = () => useMediaQuery('(min-width: 1100px)', { noSsr: t
 
 const R = '12px';
 
-/** One of a few, beside each other: options [{ value, label, icon?, name? }]. Only icons when there is no label; `name` is for who can't see them. */
+/**
+ * One of a few, beside each other: options [{ value, label, icon?, name? }]. Only icons when there is no label; `name` is for who can't see them. As with all radio buttons Tab goes to the
+ * one that is on, and the arrow keys choose another.
+ */
 export function Segments({ value, onChange, options, label, small = false, sx }) {
+  const isOne = options.some((o) => o.value === value);
+  const onKeyDown = (e) => {
+    const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!way || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const all = [...e.currentTarget.children];
+    const next = all[(all.indexOf(e.target) + way + all.length) % all.length];
+    next.focus();
+    next.click();
+  };
   return (
-    <Box role="radiogroup" aria-label={label} sx={[{ display: 'inline-flex', gap: '2px', p: '4px', borderRadius: small ? '12px' : '16px', bgcolor: 'action.hover', maxWidth: '100%' }, sx].flat()}>
-      {options.map((o) => {
+    <Box role="radiogroup" aria-label={label} onKeyDown={onKeyDown} sx={[{ display: 'inline-flex', gap: '2px', p: '4px', borderRadius: small ? '12px' : '16px', bgcolor: 'action.hover', maxWidth: '100%' }, sx].flat()}>
+      {options.map((o, i) => {
         const on = o.value === value;
         const button = (
           <ButtonBase
@@ -25,6 +38,7 @@ export function Segments({ value, onChange, options, label, small = false, sx })
             role="radio"
             aria-checked={on}
             aria-label={o.label ? undefined : o.name}
+            tabIndex={on || (!isOne && !i) ? 0 : -1}
             onClick={() => onChange(o.value)}
             sx={{
               ...{ minHeight: small ? 32 : 40, minWidth: small ? 36 : 44, px: o.label ? 1.75 : 1, gap: 1, borderRadius: small ? '9px' : '12px', fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap', color: on ? 'text.primary' : 'text.secondary' },
@@ -57,12 +71,14 @@ export function Labelled({ label, help, end, htmlFor, children, sx }) {
     </Box>
   );
 }
+/** For small signs: a finger may also land beside them. */
+export const fingerRoom = { '@media (pointer: coarse)': { position: 'relative', '&::after': { content: '""', position: 'absolute', inset: -9 } } };
 /** (A press shows it, too: there is nothing to point with on a phone.) */
 export function Help({ text }) {
   const [open, setOpen] = useState(false);
   return (
     <Tooltip title={text} open={open} onOpen={() => setOpen(true)} onClose={() => setOpen(false)} enterTouchDelay={0} leaveTouchDelay={6000}>
-      <IconButton size="small" aria-label={text} onClick={() => setOpen(true)} sx={{ minWidth: 24, minHeight: 24, p: 0, ml: 0.5, color: 'text.secondary' }}>
+      <IconButton size="small" aria-label={text} onClick={() => setOpen(true)} sx={{ minWidth: 24, minHeight: 24, p: 0, ml: 0.5, color: 'text.secondary', ...fingerRoom }}>
         <HelpOutlineRounded sx={{ fontSize: 16 }} />
       </IconButton>
     </Tooltip>
@@ -94,6 +110,19 @@ export function TextInput({ label, help, end, error, note, mono, value, onChange
     </>
   );
   return label ? <Labelled {...{ label, help, end, sx }} htmlFor={id}>{input}</Labelled> : <Box sx={sx}>{input}</Box>;
+}
+
+/** At the end of a field for a number, for fingers: many phones have no minus on the keys for numbers. */
+export function MinusButton({ value, onChange }) {
+  const touch = useMediaQuery('(pointer: coarse)', { noSsr: true });
+  const text = String(value ?? '').trim();
+  if (!touch) return null;
+  // (The cursor stays in the field, and the keyboard with it.)
+  return (
+    <ButtonBase aria-label={t('Plus or minus')} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(/^[-−]/.test(text) ? text.slice(1) : `-${text}`)} sx={{ width: 44, height: 40, mr: -1.5, borderRadius: R, fontSize: '1.25rem', color: 'text.secondary', flex: 'none' }}>
+      ±
+    </ButtonBase>
+  );
 }
 
 /** One of several in a menu: options [{ value, label, icon?, note? }]. */
@@ -188,6 +217,31 @@ export const GroupName = ({ children, sx }) => (
   </Typography>
 );
 
+/** The handle of a sheet from below: pulled down, the sheet goes along, and far enough it closes. (There is a button for that, too.) */
+export function Grip({ onClose }) {
+  const from = useRef(null); // { y, paper } while it is pulled
+  const by = (e) => Math.max(0, e.clientY - from.current.y);
+  const onPointerDown = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    from.current = { y: e.clientY, paper: e.currentTarget.closest('.MuiDrawer-paper') };
+  };
+  const onPointerMove = (e) => from.current && Object.assign(from.current.paper.style, { transition: 'none', transform: `translateY(${by(e)}px)` });
+  const onUp = (e) => {
+    if (!from.current) return;
+    const far = e.type === 'pointerup' && by(e) > 64;
+    const { style } = from.current.paper;
+    from.current = null;
+    style.transition = reduced() ? 'none' : 'transform 200ms cubic-bezier(0.2, 0, 0, 1)';
+    if (far) onClose();
+    else style.transform = 'none';
+  };
+  return (
+    <Box aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onUp} onPointerCancel={onUp} sx={{ flex: 'none', height: 28, display: 'grid', placeItems: 'center', touchAction: 'none' }}>
+      <Box sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'text.disabled' }} />
+    </Box>
+  );
+}
+
 /**
  * Something that opens over the page: from below on a phone, as a dialog where there is room. title: its heading; actions: buttons at its end; head: beside the title. Its content
  * scrolls. show(Sheet, …) works, too: it takes open and onClose.
@@ -197,9 +251,9 @@ export function Sheet({ open, onClose, title, head, actions, width = 560, childr
   const id = useId();
   const inner = (
     <>
-      {!wide && <Box aria-hidden sx={{ width: 32, height: 4, borderRadius: 2, bgcolor: 'divider', mx: 'auto', mt: 1.5, flex: 'none' }} />}
+      {!wide && <Grip onClose={onClose} />}
       {title && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: wide ? 2 : 1, pb: 1, flex: 'none' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none' }}>
           <Typography id={id} variant="h6" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{title}</Typography>
           {head}
           <IconButton aria-label={t('Close')} onClick={onClose}><CloseRounded /></IconButton>
@@ -214,7 +268,7 @@ export function Sheet({ open, onClose, title, head, actions, width = 560, childr
       {inner}
     </Dialog>
   ) : (
-    <Drawer anchor="bottom" open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { role: 'dialog', sx: { maxHeight: '88dvh', borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column', pb: 'env(safe-area-inset-bottom)' } } }}>
+    <Drawer anchor="bottom" open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { role: 'dialog', sx: { maxHeight: '88dvh', borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column' } } }}>
       {inner}
     </Drawer>
   );

@@ -2,7 +2,7 @@ import { give, inside, num, one, txt, write } from './make.js';
 
 export const LOGIC = [
   { type: 'if', is: 'do', grows: 'if', text: 'if %1', args: [give('IF0', 'yesno')], more: [['%1', [inside('DO0')]]], guide: 'blocks-and-code', find: 'condition else otherwise when', about: 'What is inside runs only if this is so. Plus adds “else” and “else if”.' },
-  { type: 'compare', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'any', num(0)), one('OP', [['=', '='], ['!=', '≠'], ['<', '<'], ['<=', '≤'], ['>', '>'], ['>=', '≥']]), give('B', 'any', num(0))], guide: 'blocks-and-code', find: 'equal is less more greater than same', about: 'Compares two values. Days and texts can be compared, too.' },
+  { type: 'compare', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'any', num(0)), one('OP', [['=', '=', 'is'], ['!=', '≠', "isn't"], ['<', '<', 'is less than'], ['<=', '≤', 'is at most'], ['>', '>', 'is more than'], ['>=', '≥', 'is at least']]), give('B', 'any', num(0))], guide: 'blocks-and-code', find: 'equal is less more greater than same', about: 'Compares two values. Days and texts can be compared, too.' },
   { type: 'and_or', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'yesno'), one('OP', [['and', 'and'], ['or', 'or']]), give('B', 'yesno')], guide: 'blocks-and-code', find: 'both either', about: 'And: both are so. Or: at least one of them is.' },
   { type: 'not', is: 'value', gives: 'yesno', text: 'not %1', args: [give('A', 'yesno')], guide: 'blocks-and-code', find: 'opposite', about: 'Yes when this is not so.' },
   { type: 'yes_no', is: 'value', gives: 'yesno', text: '%1', args: [one('YES', [['true', 'yes'], ['false', 'no']])], guide: 'blocks-and-code', find: 'true false on off', about: 'Yes or no.' },

@@ -82,7 +82,7 @@ export function textsOf(project) {
         for (const prop of propsOf(part.type)) {
           const value = part.props[prop.key];
           const where = { kind: 'part', name: part.name, type: part.type, key: prop.key, screen: name };
-          if (prop.kind === 'text') add(value, where);
+          if (prop.kind === 'text' && !prop.raw) add(value, where);
           if (prop.kind === 'options' && Array.isArray(value) && !part.props.from) value.forEach((v) => add(v, where));
         }
       }
@@ -103,10 +103,13 @@ export function textsOf(project) {
   return [...all.values()];
 }
 
+const ownOf = (all, text) => (all && Object.hasOwn(all, text) ? all[text] : undefined); // ("constructor" is a word, too)
+/** The translation that the project itself has of a text, or undefined. */
+export const ownWord = (project, language, text) => ownOf(project.words[language], text);
 /** What a text is called in a language, without one of its own: what the kit knows already ('Cancel'), or nothing. */
-export const builtIn = (language, text) => WORDS[language]?.[text] ?? OWN[language]?.[text];
+export const builtIn = (language, text) => ownOf(WORDS[language], text) ?? ownOf(OWN[language], text);
 /** The translation of a text, or undefined while there is none. */
-export const wordOf = (project, language, text) => project.words[language]?.[text] || (project.language === 'en' ? builtIn(language, text) : undefined);
+export const wordOf = (project, language, text) => ownWord(project, language, text) || (project.language === 'en' ? builtIn(language, text) : undefined);
 
 const bare = (hole) => hole.replace(/\s+/g, '');
 const needed = (text) => [...new Map(holes(text).filter((h) => !saysWords(h)).map((h) => [bare(h), h])).values()];
@@ -124,7 +127,7 @@ export const sameHoles = (text, word) => {
 /** How far a language is: { done, total, missing: [text], wrong: [text] }. */
 export function progressOf(project, language, texts = textsOf(project)) {
   const missing = texts.filter(({ text }) => !wordOf(project, language, text)).map(({ text }) => text);
-  const wrong = texts.filter(({ text }) => project.words[language]?.[text] && !sameHoles(text, project.words[language][text])).map(({ text }) => text);
+  const wrong = texts.filter(({ text }) => ownWord(project, language, text) && !sameHoles(text, ownWord(project, language, text))).map(({ text }) => text);
   return { done: texts.length - missing.length, total: texts.length, missing, wrong };
 }
 export const setWord = (project, language, text, word) => {
@@ -137,6 +140,6 @@ export const setWord = (project, language, text, word) => {
 export function packedWords(project) {
   const texts = textsOf(project).filter(({ where }) => where.some((w) => !['name', 'summary', 'place'].includes(w.kind)));
   const out = {};
-  for (const language of project.languages) out[language] = Object.fromEntries(texts.map(({ text }) => [text, project.words[language]?.[text]]).filter(([, word]) => word));
+  for (const language of project.languages) out[language] = Object.fromEntries(texts.map(({ text }) => [text, ownWord(project, language, text)]).filter(([, word]) => word));
   return out;
 }

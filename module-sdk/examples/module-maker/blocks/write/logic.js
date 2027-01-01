@@ -1,6 +1,7 @@
 // What the blocks of "Logic" and "Maths" become.
 import { t } from '../../../../kit/texts.js';
 import { ANY, NUMBER, TEXT, YESNO } from '../types.js';
+import { asChosen } from './chosen.js';
 import { opposite } from './data.js';
 import { either, writeSum } from './sum.js';
 import { compared, not, SIGN, testOf } from './test.js';
@@ -40,7 +41,7 @@ export const LOGIC = {
     return [...out, '}'];
   },
   compare(w, block) {
-    const [a, b] = [w.value(block, 'A'), w.value(block, 'B')];
+    const [a, b] = ['A', 'B'].map((side) => asChosen(w, w.value(block, side)));
     const sign = w.choice(block, 'OP');
     const isSame = sign === '=' || sign === '!=';
     for (const [one, other] of [[a, b], [b, a]]) {

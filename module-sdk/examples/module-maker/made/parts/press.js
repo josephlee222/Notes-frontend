@@ -97,12 +97,12 @@ export const textField = {
         input.readOnly = p.locked;
       },
       get value() {
-        return input.value;
+        return String(keep.get() ?? '');
       },
       set value(value) {
         keep.set(String(value ?? ''));
       },
-      focus: () => input.focus(),
+      focus: () => input?.focus(), // (there is none before it showed)
     };
   },
 };
@@ -114,10 +114,12 @@ export const numberField = {
     const name = el('label', { class: 'name', for: id });
     const input = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done' });
     const unit = el('span', { class: 'unit' });
-    const step = (way) => set(round((+keep.get() || 0) + way * (+p.props.step || 1), 6));
-    const [less, more] = [[MINUS, 'Less', -1], [PLUS, 'More', 1]].map(([path, label, way]) => el('button', { type: 'button', class: 'button round', 'aria-label': t(label), title: t(label), onclick: () => !p.design && step(way) }, icon(path)));
+    const step = (way) => !p.design && !p.locked && set(round((+keep.get() || 0) + way * (+p.props.step || 1), 6));
+    const [less, more] = [[MINUS, 'Less', -1], [PLUS, 'More', 1]].map(([path, label, way]) => el('button', { type: 'button', class: 'button round', 'aria-label': t(label), title: t(label), onclick: () => step(way) }, icon(path)));
     const node = el('div', { class: 'field number' }, name, el('div', { class: 'stepper' }, less, el('span', { class: 'value' }, input, unit), more));
-    const limits = () => [p.value('min', -Infinity), p.value('max', Infinity)].map(Number);
+    // (A limit that is no number is none.)
+    const limit = (key, none) => ((v) => (v === '' || v == null || Number.isNaN(+v) ? none : +v))(p.value(key));
+    const limits = () => [limit('min', -Infinity), limit('max', Infinity)];
     function set(value) {
       const [low, high] = limits();
       keep.set(Math.min(Math.max(value, low), high));
@@ -210,7 +212,9 @@ export const choice = {
     const room = el('div', { class: 'room' });
     const node = el('div', { class: 'field choice' }, name, room);
     let input = null;
-    const pick = (value) => !p.design && !p.locked && keep.set(value);
+    // (The choices are texts. Data that is a number stays one: '2' + 1 would be 21.)
+    const asData = (value) => (typeof keep.get() === 'number' && typeof value === 'string' && value.trim() && Number.isFinite(+value) ? +value : value);
+    const pick = (value) => !p.design && !p.locked && keep.set(asData(value));
     /** What there is to pick from, [{ value, label }]: the words of the part, or a list from the data. */
     function options() {
       const from = p.props.from ? p.value('from', []) : p.props.options;
@@ -251,7 +255,7 @@ export const choice = {
         return keep.get();
       },
       set value(value) {
-        keep.set(value);
+        keep.set(asData(value));
       },
       focus: () => (input || room.querySelector('input:checked') || room.querySelector('input'))?.focus(),
     };

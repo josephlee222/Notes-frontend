@@ -2,15 +2,16 @@
 import { useState } from 'react';
 import { Box, Button, Popover, Typography } from '@mui/material';
 import { isComposing, t } from 'notes-kit/react';
+import { plainNumber } from '../../data/values.js';
 import { isName } from '../../model/project.js';
 import { useProject } from '../../state/useProject.jsx';
-import { Sheet, TextInput } from '../../ui/controls.jsx';
+import { MinusButton, Sheet, TextInput } from '../../ui/controls.jsx';
 import { SumInput } from '../../ui/SumInput.jsx';
 
 const TITLES = { number: 'Number', text: 'Text', words: 'Words', sum: 'Sum', name: 'Name', code: 'Code', day: 'Day', time: 'Time', comment: 'Comment' };
 /** What is wrong with it, or nothing. */
 function wrongWith(kind, text) {
-  if (kind === 'number') return text.trim() && Number.isFinite(Number(text.trim().replace(',', '.'))) ? '' : t('That is no number.');
+  if (kind === 'number') return text.trim() && Number.isFinite(Number(plainNumber(text))) ? '' : t('That is no number.');
   if (kind === 'name') return isName(text.trim()) ? '' : t('A name is one word: letters and numbers, with a letter first.');
   if (kind === 'day' || kind === 'time') return text ? '' : t('Something is missing here.');
   return '';
@@ -32,13 +33,13 @@ export function FieldSheet({ open, close, kind, value, around, screen }) {
   const all = { value: text, onChange: setText, autoFocus: true, error: tried && wrong, onFocus: (e) => kind !== 'code' && e.target.select?.() };
   const input =
     kind === 'words' || kind === 'sum' ? (
-      <SumInput {...all} error={undefined} onFocus={undefined} label={kind === 'sum' ? t('With the names of your data') : t('What people read')} mode={kind === 'sum' ? 'sum' : 'text'} long={kind === 'words'} project={project} around={around} screen={screen} />
+      <SumInput {...all} error={undefined} label={kind === 'sum' ? t('With the names of your data') : t('What people read')} mode={kind === 'sum' ? 'sum' : 'text'} long={kind === 'words'} project={project} around={around} screen={screen} />
     ) : kind === 'code' ? (
       <TextInput {...all} label={t('JavaScript')} mono multiline minRows={6} maxRows={16} note={t('The names of your data, and all of the guide, are there without any import.')} inputProps={{ spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }} />
     ) : kind === 'text' || kind === 'comment' ? (
       <TextInput {...all} label={kind === 'text' ? t('Stays the same in every language') : t('What these blocks are for')} multiline minRows={2} maxRows={10} placeholder={kind === 'comment' ? t('Only you see it') : undefined} />
     ) : (
-      <TextInput {...all} label={t(TITLES[kind])} type={{ day: 'date', time: 'time' }[kind]} mono={kind === 'name'} inputProps={{ inputMode: kind === 'number' ? 'decimal' : undefined, ...(kind === 'name' && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }) }} />
+      <TextInput {...all} label={t(TITLES[kind])} type={{ day: 'date', time: 'time' }[kind]} mono={kind === 'name'} endAdornment={kind === 'number' && <MinusButton value={text} onChange={setText} />} inputProps={{ inputMode: kind === 'number' ? 'decimal' : undefined, ...(kind === 'name' && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }) }} />
     );
   return (
     <Sheet

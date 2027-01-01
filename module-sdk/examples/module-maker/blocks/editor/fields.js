@@ -1,6 +1,7 @@
 // What can be set in a block: something chosen (a dark pill), something written (a white one) and the plus and minus of blocks that grow.
 import * as Blockly from 'blockly/core';
 import { dateText, openMenu, t } from 'notes-kit/react';
+import { plainNumber } from '../../data/values.js';
 import { iconOfData } from '../../layout/icons.js';
 import { isName } from '../../model/project.js';
 import { choicesFor, labelFor } from './choices.js';
@@ -117,7 +118,7 @@ export class Line extends FieldTextInput {
   doClassValidation_(value) {
     const text = String(value ?? '');
     if (this.arg.write === 'number') {
-      const n = Number(text.trim().replace(',', '.').replace('−', '-'));
+      const n = Number(plainNumber(text));
       return text.trim() && Number.isFinite(n) ? Math.max(n, this.arg.min ?? -Infinity) : null;
     }
     if (this.arg.write === 'name') return isName(text.trim()) ? text.trim() : null;
@@ -162,7 +163,15 @@ export class Line extends FieldTextInput {
     Object.assign(input, { autocomplete: 'off', maxLength: 2000, inputMode: this.arg.write === 'number' ? 'decimal' : 'text' });
     input.dataset.ownUndo = '';
     input.setAttribute('aria-label', this.says());
-    if (this.arg.write === 'words') Blockly.WidgetDiv.getDiv().append(putButton(this, input));
+    if (this.arg.write === 'words') {
+      const button = putButton(this, input);
+      Blockly.WidgetDiv.getDiv().append(button);
+      // (At the edge of the blocks it would be cut off.)
+      requestAnimationFrame(() => {
+        const over = button.getBoundingClientRect().right + 8 - (button.closest('.maker')?.getBoundingClientRect().right ?? Infinity);
+        if (over > 0) button.style.left = `${-over}px`;
+      });
+    }
     return input;
   }
   widgetDispose_() {

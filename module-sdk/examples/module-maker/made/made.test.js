@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compile, fillIn, holes, namesIn, renameIn, renameInText, work } from './expr.js';
 import * as functions from './functions.js';
-import { mergeData, readBlock, writeBlock } from './data.js';
+import { readBlock, writeBlock } from './blockText.js';
+import { mergeData } from './data.js';
 import * as kit from './kit.js';
 
 const values = { glasses: 5, goal: 8, done: false, name: 'Ken', none: null, week: [3, 4, 5], books: [{ title: 'B', pages: 10, done: true }, { title: 'A', pages: 5, done: false }], item: { title: 'Kitchen', tags: ['a', 'b'] }, 杯: 2 };

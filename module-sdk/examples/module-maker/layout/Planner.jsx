@@ -61,7 +61,7 @@ export function PlannerProvider({ children }) {
     const isPart = (name) => !!name && !!findPart(editor.project, name);
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
     const actions = {
-      add: (type) => run((p) => addNew(p, type, placeFor(p, now.current.screen, now.current.selected), translated), () => t('{part} was added', { part: kindName(type) })),
+      add: (type) => run((p) => addNew(p, type, placeFor(p, now.current.screen, now.current.selected, type), translated), () => t('{part} was added', { part: kindName(type) })),
       drop: (what, { inside, at, same }) => {
         const to = { screen: now.current.screen, inside: inside ?? undefined, at };
         if (what.type) run((p) => addNew(p, what.type, to, translated), () => t('{part} was added', { part: kindName(what.type) }));
@@ -115,14 +115,18 @@ function pasteAt(project, screen, name) {
   if (at?.screen !== screen) return { screen };
   return at.part.parts && !at.part.parts.length ? placeFor(project, screen, name) : { screen, inside: at.path.at(-1)?.name, at: at.index + 1 };
 }
+let from = null; // what had the focus before the properties got it
 function edit(text = false) {
   const panel = document.querySelector('[data-properties]');
+  if (document.activeElement !== document.body && !panel?.contains(document.activeElement)) from = document.activeElement;
   const field = (text && panel?.querySelector('[data-words] :is(input, textarea)')) || panel?.querySelector('[data-fields] :is(input:not([type=checkbox]), textarea, [role=combobox], [role=radio][aria-checked=true])') || panel?.querySelector('[data-fields] :is(button, input)');
   field?.focus();
   if (!field?.select) return;
   if (text) field.select();
   else field.setSelectionRange(field.value.length, field.value.length); // (to go on writing)
 }
+/** The way back from edit(): to the canvas, or the outline. */
+export const leaveEdit = () => (from?.isConnected ? from : document.querySelector('[data-canvas]'))?.focus();
 /** "Button, Add a glass. 1 of 2 in Row" */
 function spoken(project, name) {
   const at = findPart(project, name);

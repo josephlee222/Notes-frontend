@@ -20,7 +20,7 @@ function allIcons() {
 
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
-export function IconPicker({ open, close, value }) {
+export function IconPicker({ open, close, value, needed }) {
   const wide = useWide();
   const [query, setQuery] = useState('');
   const wanted = useDeferredValue(query).trim();
@@ -39,7 +39,7 @@ export function IconPicker({ open, close, value }) {
       title={t('Choose an icon')}
       width={600}
       flush
-      head={value && <Button color="inherit" onClick={() => close({ icon: null })}>{t('No icon')}</Button>}
+      head={value && !needed && <Button color="inherit" onClick={() => close({ icon: null })}>{t('No icon')}</Button>}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', height: wide ? 'min(620px, calc(100vh - 140px))' : 'calc(88dvh - 92px)' }}>
         <Box sx={{ px: 3, pb: 1, flex: 'none' }}>

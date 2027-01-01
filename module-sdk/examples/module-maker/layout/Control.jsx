@@ -8,7 +8,7 @@ import AlignHorizontalRightRounded from '@mui/icons-material/AlignHorizontalRigh
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
-import { ask, t } from 'notes-kit/react';
+import { ask, language, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { KINDS } from '../model/catalogue.js';
 import { addScreen, fieldsOf, keepWords, placeOfScreen, setProps } from '../model/project.js';
@@ -17,7 +17,7 @@ import { useProject } from '../state/useProject.jsx';
 import { Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
 import { screenTitle } from '../ui/ScreenPicker.jsx';
 import { SumInput } from '../ui/SumInput.jsx';
-import { IconInput, NumberInput, OptionsInput, PictureInput } from './fields.jsx';
+import { IconInput, NumberInput, OptionsInput, PictureInput, spaced } from './fields.jsx';
 import { iconOfData } from './icons.js';
 import { namesAt } from './sums.js';
 
@@ -49,6 +49,14 @@ export function useTyping() {
   };
 }
 
+/** { label } for another icon, when the label there is now is only what it began with or the name of the icon before. */
+export function labelWith(icon, { project, label, was, first = 'Add' }) {
+  const named = (it) => (it?.name ? [spaced(it.name), ...(language() === project.language ? [t(spaced(it.name))] : [])] : []);
+  if (!icon?.name || (label && ![...named({ name: first }), ...named(was)].includes(label))) return {};
+  const own = named(icon).at(-1);
+  return project.language === 'en' || own !== spaced(icon.name) ? { label: own } : {};
+}
+
 /** prop: as in the catalogue; part: the one it belongs to. */
 export function Control({ prop, part }) {
   const open = useProject();
@@ -70,12 +78,13 @@ export function Control({ prop, part }) {
           mode="text"
           around={name}
           long={prop.long}
+          untouched={!!prop.start && (value === prop.start || (language() === project.language && value === t(prop.start)))}
           onFocus={typing.start}
           onChange={(text) => change((p) => typing.keep(p, setProps(p, name, { [key]: text }), value ?? '', text), { merge: `text ${key} ${name}` })}
         />
       </Box>
     );
-  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} items={part.type === 'list' && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => set(text, 'sum')} placeholder={kind === 'list' ? t('A list') : undefined} />;
+  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={part.type === 'list' ? 'records' : 'list'} items={part.type === 'list' && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => set(text, 'sum')} placeholder={kind === 'list' ? t('A list') : undefined} />;
   if (kind === 'label') return <SumInput {...{ label, help, project, value }} mode="text" around={name} onChange={(text) => set(text, 'label')} placeholder={t('All notes')} />;
   if (kind === 'choice') {
     const now = value ?? prop.start;
@@ -90,7 +99,11 @@ export function Control({ prop, part }) {
   }
   if (kind === 'yesno') return <SwitchRow label={label} note={help} checked={value ?? prop.start ?? false} onChange={(to) => set(to || (prop.start ? false : undefined))} />;
   if (kind === 'number') return <NumberInput {...{ label, help, value, min: prop.min, max: prop.max, start: prop.start }} onChange={(to) => set(to, 'number')} />;
-  if (kind === 'icon') return <IconInput {...{ label, help, value }} needed={part.type === 'iconButton'} onChange={(to) => set(to)} />;
+  if (kind === 'icon') {
+    // (What a button with only an icon does is said by its label. As long as nobody wrote one, it goes with the icon.)
+    const pick = (icon) => change((p) => setProps(p, name, { icon, ...(part.type === 'iconButton' && labelWith(icon, { project, label: part.props.label, was: value })) }));
+    return <IconInput {...{ label, help, value }} needed={part.type === 'iconButton'} onChange={part.type === 'iconButton' ? pick : (to) => set(to)} />;
+  }
   if (kind === 'picture') return <PictureInput {...{ label, help, value }} around={name} onChange={(to, how) => set(to, how === 'write' && 'picture')} />;
   if (kind === 'options') {
     return (

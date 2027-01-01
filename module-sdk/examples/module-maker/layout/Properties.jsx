@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, Collapse, Typography } from '@mui/material';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import { ask, Icon, t } from 'notes-kit/react';
+import { ask, Icon, reduced, t } from 'notes-kit/react';
 import { COMMON, kindOf } from '../model/catalogue.js';
 import { fieldsOf, findPart, isName, nameFrom, partNames, renamePart, setProps } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -114,13 +114,15 @@ function PartFields({ at: { part, path }, end }) {
 }
 function More({ part, props }) {
   const [open, setOpen] = useState(() => props.some((p) => isSet(part, p)));
+  const all = useRef(null);
   return (
-    <Box>
+    <Box ref={all} sx={{ scrollMarginBlock: '12px' }}>
       <ButtonBase aria-expanded={open} onClick={() => setOpen(!open)} sx={{ minHeight: 40, gap: 0.5, borderRadius: '10px', px: 1, ml: -1, color: 'text.secondary', fontSize: '0.875rem', fontWeight: 600, '&:hover': { bgcolor: 'action.hover' } }}>
         <ExpandMoreRounded sx={{ fontSize: 20, transition: 'transform 200ms', transform: open ? 'none' : 'rotate(-90deg)' }} />
         {t('More')}
       </ButtonBase>
-      <Collapse in={open} unmountOnExit>
+      {/* (It is mostly the last thing, so what comes out would be below the edge.) */}
+      <Collapse in={open} unmountOnExit onEntered={() => all.current.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' })}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
           <Fields props={props} part={part} />
         </Box>

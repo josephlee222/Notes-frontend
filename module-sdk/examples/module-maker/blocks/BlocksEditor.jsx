@@ -1,13 +1,14 @@
 // What a screen does, put together out of blocks. Blockly moves and draws them (editor/setup.js); here they are kept in the project, and around them is what the maker has
 // everywhere: a word for who starts, the warning signs, ways to look closer, and a place for each screen that one comes back to.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, GlobalStyles, useTheme } from '@mui/material';
+import { Box, GlobalStyles, Typography, useTheme } from '@mui/material';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import { language, Load } from 'notes-kit/react';
+import { language, Load, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { useWide } from '../ui/controls.jsx';
+import { blockOf } from './catalogue.js';
 import { topBlocks } from './edit.js';
 import { Begin } from './editor/Begin.jsx';
 import { FieldSheet, Said } from './editor/FieldSheet.jsx';
@@ -47,6 +48,7 @@ function Board({ name, narrow }) {
   const [dragged, setDragged] = useState(false);
   const blocks = project.logic[name]?.blocks;
   const empty = !topBlocks(blocks).length;
+  const begun = !empty && topBlocks(blocks).every(({ type, next }) => blockOf(type)?.is === 'when' && !next?.block); // (only “when …”, and nothing that happens then)
   const place = `${open.key} ${name} ${narrow}`;
 
   useLayoutEffect(() => {
@@ -113,9 +115,10 @@ function Board({ name, narrow }) {
   }, [blocks, data, screens]);
 
   useEffect(() => {
-    const timer = setTimeout(() => board.current?.mark(codeFrom(blocks, { project: now.current.project, name }).problems), REST);
+    // (Who has just begun is told what comes next, see below, and not that something is missing.)
+    const timer = setTimeout(() => board.current?.mark(codeFrom(blocks, { project: now.current.project, name }).problems.filter(({ level }) => !begun || level !== 'hint')), REST);
     return () => clearTimeout(timer);
-  }, [blocks, data, screens, project.logic.shared, name]);
+  }, [blocks, data, screens, project.logic.shared, name, begun]);
 
   const wanted = view.reveal?.block;
   useEffect(() => {
@@ -131,7 +134,12 @@ function Board({ name, narrow }) {
       <SearchBlocks narrow={narrow} side={SIDE} drawer={drawer} board={board} />
       <Box ref={host} sx={{ position: 'absolute', inset: 0 }} />
       {empty && <Begin narrow={narrow} side={SIDE} name={name} hidden={!!drawer} add={(block) => board.current.add(block)} />}
-      <ZoomBar narrow={narrow} board={board} selected={selected} onDelete={() => board.current.selected() && removeBlock(board.current.selected())} />
+      {begun && (
+        <Typography variant="body2" color="textSecondary" sx={{ position: 'absolute', zIndex: 4, top: '42%', left: narrow ? 0 : SIDE, right: 0, px: 4, mx: 'auto', maxWidth: 360, textAlign: 'center', pointerEvents: 'none', opacity: drawer || dragged ? 0 : 1, transition: 'opacity 150ms' }}>
+          {narrow ? t('Now take blocks from below and put them under it. They happen one after the other.') : t('Now take blocks from the left and put them under it. They happen one after the other.')}
+        </Typography>
+      )}
+      {!(narrow && empty) && <ZoomBar narrow={narrow} board={board} selected={selected} onDelete={() => board.current.selected() && removeBlock(board.current.selected())} />}
       {dragged && <Bin narrow={narrow} />}
     </Box>
   );
@@ -142,7 +150,7 @@ const Bin = ({ narrow }) => (
   <Box
     aria-hidden
     sx={{
-      ...{ position: 'absolute', zIndex: 30, left: 0, bottom: 0, pointerEvents: 'none', display: 'grid', placeItems: 'center', color: 'text.secondary', bgcolor: 'var(--b-side)', opacity: 0.86 },
+      ...{ position: 'absolute', zIndex: 30, left: 0, bottom: 0, pointerEvents: 'none', display: 'grid', placeItems: 'center', color: 'text.secondary', bgcolor: 'var(--b-side)', opacity: 0.94 },
       ...(narrow ? { right: 0, height: 59 } : { top: 0, width: SIDE }),
       animation: 'maker-in 150ms',
       '@keyframes maker-in': { from: { opacity: 0 } },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newPart, newProject, putPart } from '../model/project.js';
-import { copyOf, freeTitle, idFor, renameProject } from './names.js';
+import { freeTitle, idFor } from './names.js';
+import { copyOf, renameProject } from './rename.js';
 
 const water = () => ({ ...newProject({ name: 'Water tracker', version: '1.4.0' }), words: { ja: { 'Water tracker': '水分' } } });
 const ID = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;

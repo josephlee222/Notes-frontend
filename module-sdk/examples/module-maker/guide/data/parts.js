@@ -22,7 +22,7 @@ const MORE = {
   text: ["when.pressed('tip', () => part('hint').set({ text: 'Drink one before lunch' }));", ['sums-in-texts'], 'paragraph label words'],
   picture: ["when.pressed('next', () => part('cover').set({ from: 'pictures/cat.webp' }));", ['uploads.add', 'tip-pictures'], 'image photo img'],
   progress: ["part('bar').set({ value: 'glasses', most: 'goal', look: 'ring' });", ['percent'], 'bar ring loading circle percent'],
-  chart: ["part('week').set({ values: 'lastDays(log, 7)', field: 'glasses', labels: 'weekdays' });", ['lastDays', 'average'], 'graph diagram statistics bars'],
+  chart: ["part('chart').set({ values: 'week', labels: 'weekdays', now: 'glasses' });", ['when.newDay', 'average'], 'graph diagram statistics bars'],
   divider: ["when.changes('compact', (compact) => (compact ? part('line').hide() : part('line').show()));", [], 'line separator hr'],
   button: ["when.pressed('add', () => {\n  data.glasses += 1;\n});", ['when.pressed', 'part.disable'], 'press click action'],
   iconButton: ["when.pressed('star', () => {\n  data.loved = !data.loved;\n  part('star').set({ look: data.loved ? 'filled' : 'plain' });\n});", ['when.pressed'], 'press click round'],

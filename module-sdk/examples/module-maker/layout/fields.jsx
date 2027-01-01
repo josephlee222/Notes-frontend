@@ -10,6 +10,7 @@ import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRound
 import LinkRounded from '@mui/icons-material/LinkRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import { Icon, isEnter, t } from 'notes-kit/react';
+import { plainNumber } from '../data/values.js';
 import { useProject } from '../state/useProject.jsx';
 import { Labelled } from '../ui/controls.jsx';
 import { pickIcon } from '../ui/pickIcon.js';
@@ -19,13 +20,14 @@ import { SumInput } from '../ui/SumInput.jsx';
 const box = { border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper', minHeight: 44, width: '100%' };
 const press = { ...box, justifyContent: 'flex-start', gap: 1, px: 1.5, fontSize: '1rem', textAlign: 'start', transition: 'border-color 150ms', '&:hover': { borderColor: 'text.primary' } };
 const cut = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0 };
-const spaced = (name) => name.replace(/(\p{Ll})(\p{Lu}|\d)/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
+/** 'AddCircle' -> 'Add circle' */
+export const spaced = (name) => name.replace(/(\p{Ll})(\p{Lu}|\d)/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
 
 /** An icon: { name, d } or nothing. */
 export function IconInput({ label, help, value, onChange, needed }) {
   const id = useId();
   const pick = async () => {
-    const icon = await pickIcon({ value });
+    const icon = await pickIcon({ value, needed });
     if (icon !== undefined && (icon || !needed)) onChange(icon ?? undefined);
   };
   return (
@@ -46,7 +48,7 @@ export function NumberInput({ label, help, value, onChange, min = -Infinity, max
   const shown = value ?? start;
   const put = (n) => onChange(Math.min(Math.max(n, min), max));
   const done = () => {
-    const n = Number(String(typed ?? '').trim().replace(',', '.'));
+    const n = Number(plainNumber(typed));
     if (typed != null) {
       if (!typed.trim()) onChange(undefined);
       else if (Number.isFinite(n)) put(n);

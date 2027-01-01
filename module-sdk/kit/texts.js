@@ -45,7 +45,9 @@ export const language = () => id;
 export const locale = () => (tag ??= [...(globalThis.navigator?.languages || [])].find((l) => script(l) === script(id)) || id);
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => values?.[k] ?? all);
-const lookUp = (text) => texts?.[text] ?? OWN[id]?.[text] ?? text;
+// (Only what was put there: "constructor" is a word like any other.)
+const from = (all, text) => (all && Object.hasOwn(all, text) && typeof all[text] === 'string' ? all[text] : undefined);
+const lookUp = (text) => from(texts, text) ?? from(OWN[id], text) ?? text;
 
 /** t('{name} was added', { name }) */
 export const t = (text, values) => fill(lookUp(text), values);

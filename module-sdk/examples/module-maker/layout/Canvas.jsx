@@ -102,7 +102,8 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
     setTimeout(() => planner.edit(true));
   };
 
-  // What is selected from somewhere else comes into view, above what lies over the canvas.
+  // What is selected from somewhere else comes into view, above what lies over the canvas, and so does one that gets taller.
+  const tall = Math.round((selected && boxes?.all.get(selected)?.rect.h) || 0);
   useEffect(() => {
     const rect = selected && now.current?.all.get(selected)?.rect;
     if (!rect || drag.state) return;
@@ -111,7 +112,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
     const space = view.clientHeight - (bare ? below : 76);
     const by = top < 8 ? top - 24 : top + Math.min(rect.h, space - 60) > space - 36 ? top + Math.min(rect.h, space - 60) - space + 48 : 0;
     if (by) view.scrollBy({ top: by, behavior: reduced() ? 'instant' : 'smooth' });
-  }, [selected, below, now, layer, drag, screen, bare]);
+  }, [selected, tall, below, now, layer, drag, screen, bare]);
   useLayoutEffect(() => void (scroller.current.scrollTop = 0), [screen]);
 
   const canvas = (

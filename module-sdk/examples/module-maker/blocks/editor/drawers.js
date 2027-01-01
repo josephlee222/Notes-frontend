@@ -96,7 +96,7 @@ class Drawer extends VerticalFlyout {
   position() {
     if (!this.isVisible() || !this.targetWorkspace.isVisible()) return;
     const view = this.targetWorkspace.getMetrics();
-    this.height_ = this.narrow ? Math.round(Math.min(this.tall || 0, view.viewHeight * 0.66)) : view.viewHeight;
+    this.height_ = this.narrow ? Math.round(Math.min(this.tall || 0, Math.max(view.viewHeight * 0.66, Math.min(220, view.viewHeight - 12)))) : view.viewHeight;
     const [w, h, r] = [this.getWidth(), this.height_, 20];
     this.svgBackground_.setAttribute('d', this.narrow ? `M0 ${r}a${r} ${r} 0 0 1 ${r} ${-r}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h}H0z` : `M0 0h${w}v${h}H0z`);
     this.positionAt_(w, h, this.narrow ? 0 : this.getX(), this.narrow ? view.viewHeight - h : 0);

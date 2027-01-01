@@ -71,7 +71,7 @@ export function completionsAt(text, caret, { mode = 'sum', names, asked = false 
     const signs = SIGNS.filter((s) => s.text.startsWith(small) && (compared ? ['and', 'or'].includes(s.text) : mode !== 'yes' || done.length > 1 || !['+', '-', '*', '/'].includes(s.text)));
     return signs.length ? { from, to, word, items: signs.map((s) => ({ kind: 'sign', ...s })) } : null;
   }
-  const shown = names.filter((n) => (word ? n.name.toLowerCase().includes(small) : true) && (n.from !== 'path' || small.includes('.')));
+  const shown = names.filter((n) => (word ? n.name.toLowerCase().includes(small) : mode !== 'list' || done.length || fits(n.kind)) && (n.from !== 'path' || small.includes('.')));
   const found = [
     ...order(shown, [(n) => begins(n.name), (n) => !done.length && fits(n.kind)]).map((n) => ({ kind: 'name', text: n.name, of: n.kind, from: n.from })),
     ...(small.includes('.') ? [] : order(FUNCTION_HELP.filter((f) => !word || begins(f.name)), [(f) => !done.length && fits(f.gives)]).map((f) => ({ kind: 'function', text: f.name, call: f.call, about: f.about }))),
@@ -126,10 +126,20 @@ function plainly(error) {
   }
   return [error, {}];
 }
-/** What is wrong with a sum, or with one of those in a text. Nothing written is fine. */
-export function wrongIn(text, { mode = 'sum', names }) {
+function knownIn(names) {
   const known = new Set(names.flatMap((n) => [n.name, n.name.split('.')[0]]).concat('item', 'index', 'given', 'note', 'screen'));
   if (!names.some((n) => n.from === 'item')) ['item', 'index'].forEach((name) => known.delete(name));
+  return known;
+}
+/** The first name that stands for nothing and could be made, or undefined. (Not in a list: there it may be a field of its things that is meant.) */
+export function missingIn(text, { mode = 'sum', names }) {
+  if (names.some((n) => n.from === 'item')) return undefined;
+  const known = knownIn(names);
+  return (mode === 'text' ? holes(text) : [text]).flatMap((sum) => (compile(sum).error ? [] : namesIn(sum))).find((name) => !known.has(name) && !['item', 'index'].includes(name));
+}
+/** What is wrong with a sum, or with one of those in a text. Nothing written is fine. */
+export function wrongIn(text, { mode = 'sum', names }) {
+  const known = knownIn(names);
   for (const sum of mode === 'text' ? holes(text) : text.trim() ? [text] : []) {
     const { error } = compile(sum);
     if (error) return plainly(error);

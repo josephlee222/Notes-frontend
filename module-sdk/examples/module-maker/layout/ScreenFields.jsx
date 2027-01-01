@@ -13,7 +13,7 @@ import { addData, freeName, partNames, placeOfScreen, setBar, setPlace, setScree
 import { useProject } from '../state/useProject.jsx';
 import { GroupName, PickInput, SwitchRow, TextInput, ToolButton } from '../ui/controls.jsx';
 import { screenTitle } from '../ui/ScreenPicker.jsx';
-import { ScreenInput, useTyping } from './Control.jsx';
+import { labelWith, ScreenInput, useTyping } from './Control.jsx';
 import { IconInput, Small } from './fields.jsx';
 import { iconOfData, iconOfPlace } from './icons.js';
 import { usePlanner } from './Planner.jsx';
@@ -119,7 +119,7 @@ function Search({ typing }) {
 }
 
 export function BarButtonFields({ button, end }) {
-  const { change } = useProject();
+  const { project, change } = useProject();
   const { screen, bar, select } = usePlanner();
   const typing = useTyping();
   const at = bar.indexOf(button);
@@ -136,7 +136,7 @@ export function BarButtonFields({ button, end }) {
         <Box data-words>
           <TextInput label={t('What it does')} help={t('Shown when it is pointed at, and read out.')} value={button.label} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: text } : b))), button.label ?? '', text), { merge: `label ${button.name}` })} />
         </Box>
-        <IconInput label={t('Icon')} value={button.icon} needed onChange={(icon) => set({ icon })} />
+        <IconInput label={t('Icon')} value={button.icon} needed onChange={(icon) => set({ icon, ...labelWith(icon, { project, label: button.label, was: button.icon, first: 'Button' }) })} />
         <WhenPressed part={button} />
         <ScreenInput label={t('Opens screen')} value={button.opens} onChange={(name, next) => set({ opens: name || undefined }, undefined, next && (() => next))} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mx: -1 }}>

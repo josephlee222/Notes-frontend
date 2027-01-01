@@ -8,11 +8,13 @@ export const kindNamed = (kind) => KINDS.find((k) => k.kind === kind) || { kind,
 export const emptyOf = (kind) => structuredClone(kindNamed(kind).start ?? '');
 
 const NUMBER = /^[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+/** A number as people write it, as JavaScript does: 2,5 and the wide ８ of a Japanese keyboard, too. */
+export const plainNumber = (text) => String(text ?? '').normalize('NFKC').trim().replace(',', '.').replace('−', '-');
 /** '2,5' -> 2.5, or null when it isn't a number. Nothing is 0. */
 export function numberFrom(text) {
-  const plain = String(text ?? '').trim();
+  const plain = plainNumber(text);
   if (!plain) return 0;
-  return NUMBER.test(plain) ? +plain.replace(',', '.') : null;
+  return NUMBER.test(plain) ? +plain : null;
 }
 /** A number in a list, not '007' or a phone number: those are texts. */
 const isCount = (text) => NUMBER.test(text) && !/^[-+]?0\d/.test(text) && !text.startsWith('+') && text.length < 16;

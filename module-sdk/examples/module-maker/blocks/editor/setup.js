@@ -1,5 +1,6 @@
 // The place where the blocks are: makes it, puts the saved blocks in, tells when they are others, and does what is asked from outside. No React here (../BlocksEditor.jsx has that).
 import * as Blockly from 'blockly/core';
+import { reduced } from 'notes-kit/react';
 import { renameCalls, topBlocks } from '../edit.js';
 import { blockOf } from '../catalogue.js';
 import { readBlocks } from '../generate.js';
@@ -16,11 +17,29 @@ const { Events, registry, serialization } = Blockly;
 const EDGE = 28; // px around the blocks when they are shown from the start
 const CALM = 500; // ms
 const ROOM = 32; // px between blocks that make room
+const NEAR = 20; // px between gaps that one can't aim at one by one
 let lenient = false; // while saved blocks are put in: what was there is there, also when it doesn't fit any more
 
 class Checker extends Blockly.ConnectionChecker {
   doTypeChecks(a, b) {
     return lenient || super.doTypeChecks(a, b);
+  }
+  // (The gap of "if" and the first one of "0 = 0" in it lie on each other. What is dropped there is meant for the 0, and not to throw the whole comparison out,
+  // unless it is just what the outer gap is for.)
+  doDragChecks(a, b, distance) {
+    if (!super.doDragChecks(a, b, distance)) return false;
+    if (b.type !== Blockly.ConnectionType.INPUT_VALUE) return true;
+    const isMeant = b.getCheck() && a.getCheck()?.some((one) => b.getCheck().includes(one));
+    return isMeant || !this.roomAtStart(a, b);
+  }
+  /** Whether what is in this gap has one for it right at its beginning, with nothing of the person's in it. */
+  roomAtStart(a, gap) {
+    const there = gap.targetBlock();
+    if (!there || there.isShadow()) return false;
+    const first = there.inputList.find((input) => input.connection)?.connection;
+    if (first?.type !== Blockly.ConnectionType.INPUT_VALUE || Math.abs(first.x - gap.x) > NEAR || Math.abs(first.y - gap.y) > NEAR) return false;
+    const inner = first.targetBlock();
+    return ((!inner || inner.isShadow()) && this.doTypeChecks(a, first)) || this.roomAtStart(a, first);
   }
 }
 registry.register(registry.Type.CONNECTION_CHECKER, 'maker', Checker);
@@ -65,6 +84,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
   ws.MAX_UNDO = 0; // (the way back is that of the whole module)
   setWorld(ws, world);
   fillDrawers(ws);
+  let fresh = null; // the block that somebody was led to: that nothing is under it yet is no fault
   let lost = []; // blocks that could not be put in: they are kept as they are
   let last = ''; // what is there, as text, as it was told or put in
   let timer = 0;
@@ -110,6 +130,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     for (const type of ['run', 'result']) for (const block of ws.getBlocksByType(type)) GROWS.given.match(block);
     blocks = serialized();
     last = JSON.stringify(blocks);
+    if (!narrow && !ws.getFlyout()?.isVisible()) stepBack();
     const done = renames;
     renames = [];
     onChange(blocks, { also: (project) => done.reduce((p, [from, to]) => renameCalls(p, world.name, from, to), project) });
@@ -119,12 +140,18 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
   ws.addChangeListener((e) => {
     if (e.type === Events.SELECTED) {
       if (e.newElementId && ws.getBlockById(e.newElementId)) selected = e.newElementId;
+      if (e.newElementId && e.newElementId !== fresh) fresh = null;
       onSelect(ws.getBlockById(Blockly.getSelected()?.id) ? Blockly.getSelected().id : null);
     } else if (e.type === Events.CLICK && e.targetType === 'workspace') selected = null;
-    else if (e.type === Events.TOOLBOX_ITEM_SELECT) onDrawer(ws.getToolbox()?.getSelectedItem()?.getId() || null);
+    else if (e.type === Events.TOOLBOX_ITEM_SELECT) {
+      const drawer = ws.getToolbox()?.getSelectedItem()?.getId() || null;
+      onDrawer(drawer);
+      if (drawer && !narrow) stepAside();
+    }
     else if (e.type === Events.BLOCK_DRAG) {
       onDrag(!!e.isStart);
-      if (!e.isStart) soon();
+      if (e.isStart) glide.end?.();
+      else soon();
     }
     else if (e.type === Events.VIEWPORT_CHANGE) {
       // (The bars show only while something moves along them, and not because blocks were put in.)
@@ -173,13 +200,15 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     const x = [left, ...columns].find((at) => at + width <= view.left + view.width && freeAt(at, top, width, height) + height <= view.top + view.height) ?? left;
     return { x, y: freeAt(x, top, width, height) };
   }
-  /** A new block: under the one that was touched last, or where there is room. */
+  /** A new block: under the one that was touched last, or in its gap when it is a value; otherwise where there is room. */
   function add(state) {
     const after = selected && ws.getBlockById(selected);
     return putIn(() => {
       const block = serialization.blocks.append({ ...state, ...spot() }, ws, { recordUndo: true });
       const over = after && (after.outputConnection ? after.getRootBlock() === after ? null : after.getSurroundParent() : after);
       if (block.previousConnection && over?.nextConnection) over.nextConnection.connect(block.previousConnection);
+      const gap = block.outputConnection && after?.inputList.find(({ connection }) => connection && !connection.targetBlock() && ws.connectionChecker.canConnect(connection, block.outputConnection, false));
+      if (gap) gap.connection.connect(block.outputConnection);
       return block;
     });
   }
@@ -215,6 +244,47 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     return block;
   }
   const show = (block) => Blockly.renderManagement.finishQueuedRenders().then(() => block.isDeadOrDying() || ws.scrollBoundsIntoView(aboveBar(block.getBoundingRectangleWithoutChildren()), 24));
+  /** The drawer that opened lies over the blocks: they go to its right, as far as they can be seen there. */
+  function stepAside() {
+    const flyout = ws.getFlyout();
+    if (!flyout?.isVisible()) return;
+    const view = ws.getMetricsManager().getViewMetrics(true);
+    const seen = [...areas().values()].filter((it) => it.bottom > view.top && it.top < view.top + view.height && it.right > view.left && it.left < view.left + view.width);
+    if (!seen.length) return;
+    const wanted = view.left + (flyout.getWidth() + 24) / ws.scale - Math.min(...seen.map((it) => it.left));
+    const room = view.left + view.width - 16 / ws.scale - Math.max(...seen.map((it) => it.right));
+    const by = Math.min(wanted, room) * ws.scale;
+    if (by > 8) glide(by);
+  }
+  /** And back, when what was put together there has become too wide. */
+  function stepBack() {
+    const view = ws.getMetricsManager().getViewMetrics(true);
+    const box = ws.getBlocksBoundingBox();
+    const by = Math.min(box.right + 16 / ws.scale - view.left - view.width, box.left - EDGE / ws.scale - view.left) * ws.scale;
+    if (by > 8) glide(-by);
+  }
+  /** Move what is seen to the right, softly. */
+  function glide(by) {
+    glide.end?.();
+    const [from, y, began] = [ws.scrollX, ws.scrollY, performance.now()];
+    let frame = 0;
+    const at = (part) => ws.scroll(from + by * (1 - (1 - part) ** 3), y);
+    glide.end = () => {
+      cancelAnimationFrame(frame);
+      glide.end = null;
+      at(1);
+    };
+    const go = (time) => {
+      const part = Math.min(Math.max((time - began) / 200, 0), 1);
+      if (part === 1 || ws.isDragging()) return glide.end();
+      at(part);
+      frame = requestAnimationFrame(go);
+      return undefined;
+    };
+    calm = performance.now() + CALM;
+    if (reduced()) glide.end();
+    else frame = requestAnimationFrame(go);
+  }
   /** What has to be seen also shows over the buttons in the corner. */
   const aboveBar = ({ top, bottom, left, right }) => new Blockly.utils.Rect(top, bottom + 72 / ws.scale, left, right);
 
@@ -283,7 +353,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     mark(problems) {
       Events.disable();
       const said = new Map();
-      for (const { block, text, level } of problems) if (level !== 'hint' || blockOf(ws.getBlockById(block)?.type)?.is !== 'value') said.set(block, [...new Set([...(said.get(block) || []), text])]);
+      for (const { block, text, level } of problems) if (level !== 'hint' || (block !== fresh && blockOf(ws.getBlockById(block)?.type)?.is !== 'value')) said.set(block, [...new Set([...(said.get(block) || []), text])]);
       for (const block of ws.getAllBlocks(false)) {
         const text = said.get(block.id)?.join('\n') ?? null;
         if ((block.getIcon(Blockly.icons.WarningIcon.TYPE)?.getText() || null) !== text) block.setWarningText(text);
@@ -295,6 +365,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     reveal(id) {
       const block = ws.getBlockById(id);
       if (!block) return;
+      fresh = id;
       Blockly.renderManagement.finishQueuedRenders().then(() => {
         if (block.isDeadOrDying()) return;
         const view = ws.getMetricsManager().getViewMetrics(true);
@@ -324,6 +395,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
       Blockly.svgResize(ws);
     },
     dispose() {
+      glide.end?.();
       Blockly.WidgetDiv.hide();
       commit();
       clearTimeout(timer);

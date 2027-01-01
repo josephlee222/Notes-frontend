@@ -36,6 +36,6 @@ export const blocksFor = (guideId) => BLOCKS.filter((block) => block.guide === g
 export const blockWords = () => [
   ...new Set([
     ...CATEGORIES.map((c) => c.name),
-    ...BLOCKS.flatMap((b) => [b.heading, b.text, b.about, ...(b.more || []).map(([text]) => text), ...argsOf(b).flatMap((a) => (a.options || []).map(([, name]) => name))]),
+    ...BLOCKS.flatMap((b) => [b.heading, b.text, b.about, ...(b.more || []).map(([text]) => text), ...argsOf(b).flatMap((a) => (a.options || []).flatMap(([, ...names]) => names))]),
   ]),
 ].filter((text) => /\p{L}/u.test(String(text || '').replace(/%\d/g, '')));

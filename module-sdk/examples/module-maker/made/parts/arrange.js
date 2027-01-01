@@ -51,6 +51,8 @@ function things(p) {
   return +most ? all.slice(0, +most) : all;
 }
 
+const SOFT = 40; // no more things than this come and go softly at once: to measure and move a thousand takes long
+
 export const list = {
   make(p) {
     const node = el('div', { role: 'list' });
@@ -68,11 +70,11 @@ export const list = {
         const next = new Map();
         const seen = new Map(); // (the same text twice in a list is two things)
         for (const at of all) {
-          const own = at.item && typeof at.item === 'object' ? at.item.id : `${typeof at.item} ${at.item}`;
-          const name = own ?? `at ${at.index}`;
+          const isThing = at.item && typeof at.item === 'object';
+          const name = !isThing ? `${typeof at.item} ${at.item}` : at.item.id == null ? `at ${at.index}` : `# ${at.item.id}`;
           const times = (seen.get(name) || 0) + 1;
           seen.set(name, times);
-          const key = times > 1 ? `${name} ${times}` : name;
+          const key = `${times} ${name}`;
           let it = rows.get(key);
           if (!it) {
             const line = el('div', { class: 'item', role: 'listitem' });
@@ -87,10 +89,11 @@ export const list = {
           if (p.design) it.el.toggleAttribute('data-copy', next.size > 0);
           next.set(key, it);
         }
-        for (const [key, it] of rows) {
-          if (next.has(key)) continue;
+        const gone = [...rows].filter(([key]) => !next.has(key)).map(([, it]) => it);
+        const fresh = [...next.values()].filter((it) => it.isNew);
+        for (const it of gone) {
           p.drop(it.inner);
-          if (p.design) {
+          if (p.design || gone.length > SOFT) {
             it.el.remove();
             continue;
           }
@@ -105,10 +108,10 @@ export const list = {
         say(nothing, words);
         // (What is on its way out stays between the others until it is gone.)
         const shown = [...next.values()].map((it) => it.el);
-        if (going.length) for (const n of [...node.children]) if (n.inert) shown.splice(Math.min([...node.children].indexOf(n), shown.length), 0, n);
+        if (going.length) [...node.children].forEach((n, i) => n.inert && shown.splice(Math.min(i, shown.length), 0, n));
         place(node, [!next.size && words && nothing, ...shown]);
-        for (const it of next.values()) {
-          if (it.isNew && !first && !p.design) animate(it.el, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
+        for (const it of fresh) {
+          if (!first && !p.design && fresh.length <= SOFT) animate(it.el, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
           it.isNew = false;
         }
         first = false;
@@ -124,10 +127,10 @@ export const notes = {
     return {
       el: node,
       update() {
-        const { look = 'cards', label = '', nested, most = 10, excerpt = true } = p.props;
+        const { look = 'cards', nested, most = 10, excerpt = true } = p.props;
         put(node, { className: `part list notes ${look}` });
         // (Found by the app, which says so when there is something newer.)
-        const { notes: all, error, ready } = p.notes({ label: p.words(label), query: p.text('query'), nested: !!nested, limit: Math.min(+most || 10, 100) });
+        const { notes: all, error, ready } = p.notes({ label: p.raw('label'), query: p.raw('query'), nested: !!nested, limit: Math.min(+most || 10, 100) });
         const words = error ? error : ready ? p.text('empty') : '';
         refill(node, `${words} ${excerpt} ${ready} ${all.map((n) => `${n.id} ${n.updated_at} ${n.title} ${n.excerpt} ${n.color}`).join()}`, () =>
           all.length

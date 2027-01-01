@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Button, OutlinedInput } from '@mui/material';
 import { isEnter, t, tn } from 'notes-kit/react';
-import { Labelled, Segments, TextInput } from '../ui/controls.jsx';
+import { Labelled, MinusButton, Segments, TextInput } from '../ui/controls.jsx';
 import { isNumbers, linesOf, listFrom, numberFrom } from './values.js';
 
 /** value, onChange(value): undefined while what is written isn't a value. onDone: Enter was pressed. */
@@ -38,17 +38,19 @@ export function StartField({ kind, value, onChange, onDone }) {
 function NumberStart({ label, value, onChange, enter }) {
   const [text, setText] = useState(() => String(value ?? 0));
   const wrong = numberFrom(text) === null;
+  const write = (now) => {
+    setText(now);
+    onChange(numberFrom(now) ?? undefined);
+  };
   return (
     <TextInput
       label={label}
       value={text}
       error={wrong && t('Write a number, such as 8 or 2.5.')}
-      onChange={(now) => {
-        setText(now);
-        onChange(numberFrom(now) ?? undefined);
-      }}
+      onChange={write}
       onKeyDown={enter}
       inputProps={{ inputMode: 'decimal' }}
+      endAdornment={<MinusButton value={text} onChange={write} />}
       sx={{ maxWidth: 200 }}
     />
   );

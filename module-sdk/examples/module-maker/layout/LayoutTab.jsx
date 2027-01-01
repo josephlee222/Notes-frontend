@@ -1,6 +1,6 @@
 // The planner: the parts there are, the screen as people will see it, and what can be set about the part that is selected.
 import { useEffect, useRef, useState } from 'react';
-import { Box, Button, Drawer, GlobalStyles, Typography } from '@mui/material';
+import { Box, Button, Drawer, GlobalStyles, Typography, useMediaQuery } from '@mui/material';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import AddRounded from '@mui/icons-material/AddRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
@@ -9,17 +9,17 @@ import DesktopWindowsOutlined from '@mui/icons-material/DesktopWindowsOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { useTheme } from '@mui/material/styles';
-import { t } from 'notes-kit/react';
+import { isComposing, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
-import { Segments, ToolButton, Tools, useVeryWide, useWide } from '../ui/controls.jsx';
+import { Grip, Segments, ToolButton, Tools, useVeryWide, useWide } from '../ui/controls.jsx';
 import { ScreenPicker } from '../ui/ScreenPicker.jsx';
 import { Canvas } from './Canvas.jsx';
 import { Ghost } from './Ghost.jsx';
 import { Outline } from './Outline.jsx';
 import { PartBar } from './PartBar.jsx';
 import { PartsList } from './PartsList.jsx';
-import { PhoneSheet } from './PhoneSheet.jsx';
-import { PlannerProvider, useDragging, usePlanner } from './Planner.jsx';
+import { PhoneSheet, SIDE, useSideways } from './PhoneSheet.jsx';
+import { leaveEdit, PlannerProvider, useDragging, usePlanner } from './Planner.jsx';
 import { Properties } from './Properties.jsx';
 
 // How the planner was looked at last, while the page is open: other tabs take its place meanwhile.
@@ -71,7 +71,7 @@ function OnComputer() {
         <Canvas wide={asWide} dark={dark ?? isDark} />
         <PartBar />
       </Box>
-      <Box sx={{ ...column, width: roomy ? 312 : 288, borderLeft: 1, borderColor: 'divider' }}>
+      <Box onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && !isComposing(e) && leaveEdit()} sx={{ ...column, width: roomy ? 312 : 288, borderLeft: 1, borderColor: 'divider' }}>
         <Properties />
       </Box>
     </Box>
@@ -86,7 +86,9 @@ function OnPhone() {
   const [about, setAbout] = useState(null); // the screen whose own settings show
   const [below, setBelow] = useState(0);
   const now = useDragging();
+  const narrow = useMediaQuery('(max-width: 379px)', { noSsr: true });
   const shown = !!selected || about === screen;
+  const sideways = useSideways();
   const close = () => {
     setAbout(null);
     select(null);
@@ -99,16 +101,16 @@ function OnPhone() {
   return (
     <>
       <Tools>
-        <ScreenPicker />
+        <ScreenPicker slim />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, ml: 'auto', flex: 'none' }}>
           <ToolButton icon={look ? LightModeOutlined : DarkModeOutlined} label={look ? t('In light colours') : t('In dark colours')} onClick={() => setDark(!look)} />
           <ToolButton icon={AccountTreeOutlined} label={t('Outline')} onClick={() => setSheet('outline')} />
-          <Button startIcon={<AddRounded />} onClick={() => setSheet('parts')} sx={{ ml: 0.5, px: 1.75, borderRadius: '12px', whiteSpace: 'nowrap', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '&:hover': { bgcolor: 'primaryContainer.main' }, '& .MuiButton-startIcon': { mr: 0.75 } }}>
-            {t('Add a part')}
+          <Button startIcon={<AddRounded />} aria-label={t('Add a part')} onClick={() => setSheet('parts')} sx={{ ml: 0.5, px: 1.75, borderRadius: '12px', whiteSpace: 'nowrap', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '&:hover': { bgcolor: 'primaryContainer.main' }, '& .MuiButton-startIcon': { mr: 0.75 } }}>
+            {narrow ? t('Add') : t('Add a part')}
           </Button>
         </Box>
       </Tools>
-      <Canvas bare dark={look} below={below} onScreen={() => setAbout(screen)} sx={{ borderTop: 1, borderColor: 'divider' }} />
+      <Canvas bare dark={look} below={below} onScreen={() => setAbout(screen)} sx={{ borderTop: 1, borderColor: 'divider', mr: sideways && shown && !sheet ? `${SIDE}px` : 0 }} />
       <PhoneSheet open={shown && !sheet} onClose={close} onHeight={setBelow} />
       <LowSheet open={!!sheet} title={sheet === 'outline' ? t('Outline') : t('Add a part')} away={!!now} onClose={() => setSheet(null)}>
         {sheet === 'outline' ? <Outline onPicked={picked} /> : <PartsList tall search={false} onAdded={() => setSheet(null)} />}
@@ -132,10 +134,10 @@ function LowSheet({ open, title, away, onClose, children }) {
       anchor="bottom"
       open={open}
       onClose={onClose}
-      slotProps={{ backdrop: { sx: { transition: 'opacity 150ms', ...gone } }, paper: { role: 'dialog', 'aria-label': title, sx: { maxHeight: '82dvh', borderRadius: '24px 24px 0 0', pb: 'env(safe-area-inset-bottom)', transition: 'opacity 150ms', ...gone } } }}
+      slotProps={{ backdrop: { sx: { transition: 'opacity 150ms', ...gone } }, paper: { role: 'dialog', 'aria-label': title, sx: { maxHeight: '82dvh', borderRadius: '24px 24px 0 0', transition: 'opacity 150ms', ...gone } } }}
     >
-      <Box aria-hidden sx={{ width: 36, height: 4, borderRadius: 2, bgcolor: 'text.disabled', mx: 'auto', mt: 1.5, flex: 'none' }} />
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1, pb: 0.5, flex: 'none' }}>
+      <Grip onClose={onClose} />
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pb: 0.5, flex: 'none' }}>
         <Typography component="h2" sx={{ flex: 1, fontSize: '1.125rem', fontWeight: 600 }}>{shown.current.title}</Typography>
         <ToolButton icon={CloseRounded} label={t('Close')} onClick={onClose} />
       </Box>

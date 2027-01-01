@@ -42,7 +42,7 @@ export const picture = {
     image.addEventListener('error', () => draw(true));
     let wrong = '';
     function draw(failed) {
-      const from = p.text('from');
+      const from = p.raw('from');
       if (failed) wrong = from;
       const show = !!from && from !== wrong;
       const src = show ? p.file(from) : '';
@@ -91,6 +91,7 @@ export const progress = {
 };
 
 const number = (v) => (Number.isFinite(+v) ? Math.max(+v, 0) : 0);
+const SAMPLE = [4, 6, 5, 7, 3, 6, 5];
 export const chart = {
   make(p) {
     const node = el('div', { role: 'img' });
@@ -100,9 +101,13 @@ export const chart = {
         const { labels = 'none', mark = 'last', height = 'medium', field, nameField } = p.props;
         const most = +p.props.most ? +p.props.most : 7;
         let list = p.value('values', []);
-        list = (Array.isArray(list) ? [...list] : [list]).slice(-most);
-        if (p.design && !list.length) list = [4, 6, 5, 7, 3, 6, 5].slice(0, most);
-        const values = list.map((v) => number(field && v && typeof v === 'object' ? v[field] : v));
+        // (A list that gets its number when the day is over has none for today yet.)
+        list = [...(Array.isArray(list) ? list : [list]), ...(labels === 'weekdays' && p.props.now ? [p.value('now', 0)] : [])].slice(-most);
+        let values = list.map((v) => number(field && v && typeof v === 'object' ? v[field] : v));
+        // (A week has all of its days, also in the first one.)
+        if (labels === 'weekdays') values = [...Array.from({ length: most - values.length }, () => 0), ...values];
+        // (On the canvas: how it looks once there is something in it.)
+        if (p.design && !values.some(Boolean)) values = Array.from({ length: Math.min(values.length || 7, most) }, (_, i) => SAMPLE[i % 7]);
         const names = values.map((_, i) => {
           if (labels === 'weekdays') return dateText(addDays(today(), i - values.length + 1), { weekday: 'narrow' });
           if (labels === 'numbers') return num(i + 1);
@@ -119,6 +124,7 @@ export const chart = {
           const bar = node.children[i];
           bar.title = [names[i], num(v)].filter(Boolean).join(': ');
           bar.classList.toggle('marked', i === marked);
+          bar.classList.toggle('zero', !v);
           bar.querySelector('i').style.height = `${Math.max((v / top) * 100, v ? 4 : 0)}%`;
           say(bar.lastChild, names[i]);
           bar.lastChild.hidden = labels === 'none';

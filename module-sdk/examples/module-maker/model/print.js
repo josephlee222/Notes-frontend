@@ -3,7 +3,8 @@ const NAME = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 const WIDTH = 120;
 
 export const quote = (text) => `'${JSON.stringify(String(text)).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'").replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}'`;
-export const printKey = (key) => (NAME.test(key) ? key : quote(key));
+// (__proto__: is not a field but what the object is made from, unless it stands in brackets.)
+export const printKey = (key) => (key === '__proto__' ? "['__proto__']" : NAME.test(key) ? key : quote(key));
 
 /** A value as it is written in code, on one line where it fits. */
 export function print(value, indent = '') {

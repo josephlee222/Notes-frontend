@@ -4,7 +4,7 @@ import { Alert, Box, Button, ButtonBase, Collapse } from '@mui/material';
 import EditRounded from '@mui/icons-material/EditRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import { t } from 'notes-kit/react';
-import { renameProject } from '../home/names.js';
+import { renameProject } from '../home/rename.js';
 import { setFields } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { ColorDots } from '../ui/ColorDots.jsx';

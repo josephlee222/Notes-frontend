@@ -19,7 +19,7 @@ export function Begin({ narrow, side, name, hidden, add }) {
   return (
     <Box
       sx={{
-        ...{ position: 'absolute', zIndex: 4, top: 0, left: narrow ? 0 : side, right: 0, bottom: narrow ? 60 : 0, display: 'grid', placeItems: 'center', p: 3, pointerEvents: 'none' },
+        ...{ position: 'absolute', zIndex: 4, top: 0, left: narrow ? 0 : side, right: 0, bottom: narrow ? 60 : 0, display: 'grid', placeItems: 'safe center', p: 3, overflowY: 'auto', pointerEvents: narrow ? 'auto' : 'none' },
         ...{ opacity: hidden ? 0 : 1, visibility: hidden ? 'hidden' : 'visible', transition: 'opacity 150ms, visibility 150ms' },
       }}
     >

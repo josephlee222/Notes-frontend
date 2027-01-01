@@ -60,7 +60,7 @@ export function choicesFor(block, arg) {
     case 'function':
       return functionsAt(at).filter((fn) => !arg.of || fn.gives).map((fn) => ({ value: fn.name, label: fn.name, ...(fn.shared && { hint: t('Shared functions') }) }));
     default:
-      return (arg.options || []).map(([value, label]) => ({ value, label: t(label) }));
+      return (arg.options || []).map(([value, label, hint]) => ({ value, label: t(label), ...(hint && { hint: t(hint) }) }));
   }
 }
 

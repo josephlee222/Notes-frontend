@@ -11,6 +11,12 @@ test('where a new one goes', () => {
   expect(placeFor(project, 'main', 'add')).toEqual({ screen: 'main', inside: 'row', at: 1 });
   expect(placeFor(project, 'main', 'card')).toEqual({ screen: 'main', inside: 'card' });
   expect(placeFor(project, 'main', 'gone')).toEqual({ screen: 'main' });
+  const wide = (name, type) => placeFor(project, 'main', name, type);
+  expect(wide('add', 'chart')).toEqual({ screen: 'main', inside: 'card', at: 2 });
+  expect(wide('add', 'text')).toEqual({ screen: 'main', inside: 'row', at: 1 });
+  for (const name of ['add', 'text', 'card']) expect(wide(name, 'card')).toEqual({ screen: 'main', inside: undefined, at: 2 });
+  expect(wide('row', 'card')).toEqual({ screen: 'main', inside: 'row' });
+  expect(wide('title', 'card')).toEqual({ screen: 'main', inside: undefined, at: 1 });
   const made = addNew(project, 'button', placeFor(project, 'main', 'add'), (text) => text.toUpperCase());
   expect(tree(made.project)).toBe('title card[text row[add button undo]] end');
   expect(allParts(made.project.screens.main.parts).find((p) => p.name === made.name).props.text).toBe('BUTTON');

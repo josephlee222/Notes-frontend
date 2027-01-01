@@ -2,7 +2,7 @@
 import BACK from 'notes-kit/icons/ArrowBack';
 import { bar as appBar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
 import { atMost, button, el, enter, makeNotice, oncePerFrame, retrying, start as begin, t as own, trouble } from 'notes-kit';
-import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, takeBlock } from './data.js';
+import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, readAgain, takeBlock } from './data.js';
 import { now } from './now.js';
 import { outline } from './parts/tools.js';
 import { makeScreen } from './screen.js';
@@ -58,7 +58,12 @@ export function part(name) {
       if (it && 'value' in it) it.value = value;
       draw();
     },
-    focus: () => requestAnimationFrame(() => view()?.focus?.()),
+    focus() {
+      if (!opened) return void waiting.push(() => part(name).focus());
+      // (At once: what was changed just now may be what makes it show, and a phone opens its keyboard only right after a press.)
+      update();
+      return void view()?.focus?.();
+    },
   };
 }
 
@@ -146,7 +151,8 @@ function head({ name }) {
   document.body.dataset.wide = String(!!wide);
   const error = problems.storage || problems.block;
   notice.show(error ? trouble(error) : '');
-  const shown = buttons.filter((b) => !set.get(b.name)?.hidden);
+  // (As the code set them, as with the parts.)
+  const shown = buttons.filter((b) => !set.get(b.name)?.hidden).map((b) => ({ ...b, ...set.get(b.name)?.props, name: b.name, disabled: !!set.get(b.name)?.disabled }));
   const press = (b) => {
     const done = run(handlers('pressed', b.name));
     if (b.opens) Promise.resolve(done).then(() => go(b.opens));
@@ -158,13 +164,13 @@ function head({ name }) {
       depth: stack.length - 1,
       back,
       search: search ? { value: String(data[search] ?? ''), placeholder: searchHint ? t(searchHint) : own('Search'), onInput: (text) => (data[search] = text) } : undefined,
-      actions: shown.slice(0, 6).map((b) => ({ id: b.name, icon: outline(b.icon), label: t(set.get(b.name)?.props?.label ?? b.label), disabled: !!set.get(b.name)?.disabled, onPress: () => press(b) })),
+      actions: shown.slice(0, 6).map((b) => ({ id: b.name, icon: outline(b.icon), label: t(b.label), disabled: b.disabled, onPress: () => press(b) })),
       ...more,
     });
     return;
   }
   // (Elsewhere there is no bar: a line over the screen, when there is something to put in it.)
-  const key = JSON.stringify([stack.length, words, shown.map((b) => [b.name, t(b.label), set.get(b.name)?.disabled])]);
+  const key = JSON.stringify([stack.length, words, shown.map((b) => [b.name, t(b.label), outline(b.icon), b.disabled])]);
   line.hidden = stack.length < 2 && !shown.length && !(words && slot === 'page');
   if (line.dataset.key === key) return;
   line.dataset.key = key;
@@ -172,7 +178,7 @@ function head({ name }) {
     ...[
       stack.length > 1 && button(own('Back'), { icon: BACK, round: true, onclick: back }),
       el('h1', null, words),
-      ...shown.map((b) => button(t(b.label), { icon: outline(b.icon), round: true, disabled: !!set.get(b.name)?.disabled, onclick: () => press(b) })),
+      ...shown.map((b) => button(t(b.label), { icon: outline(b.icon), round: true, disabled: b.disabled, onclick: () => press(b) })),
     ].filter(Boolean),
   );
 }
@@ -221,6 +227,9 @@ export const given = () => now.given;
 // ---- Changes ----
 
 const before = new Map(); // what data was, for when.changes
+function remember() {
+  for (const name of names('changes')) if (!before.has(name)) before.set(name, plain(data[name]));
+}
 let rounds = 0;
 function told(changed) {
   draw();
@@ -270,19 +279,21 @@ async function open(hello) {
     draw();
   });
   // What is kept is mostly here before anyone could see that something is missing; else the screen waits for it, and doesn't jump.
-  const loading = Promise.all([load({ isBlock, told: draw }), isBlock ? null : readNote().catch(fail)]);
-  const slow = await Promise.race([loading.then(() => false), new Promise((done) => setTimeout(done, 300, true))]);
+  let slow = false;
+  const loading = Promise.all([load({ isBlock, told: () => (opened ? draw() : slow && showWaiting()) }), isBlock ? null : readNote().catch(fail)]);
+  slow = await Promise.race([loading.then(() => false), new Promise((done) => setTimeout(done, 300, true))]);
   if (slow) {
-    root.replaceChildren(el('div', { class: 'spinner loading', role: 'progressbar', 'aria-label': own('Loading') }));
+    showWaiting();
     await loading;
   }
-  for (const name of names('changes')) before.set(name, plain(data[name]));
+  remember();
   const [first] = project.places[place] || Object.keys(project.screens);
   stack.push({ name: first });
   show(0);
   opened = true;
   ticks();
-  onWhen((kind) => kind === 'every' && ticks());
+  if (!isBlock) readNote().catch(fail); // (another one may have been opened while it waited)
+  onWhen((kind) => (kind === 'every' ? ticks() : kind === 'changes' && remember()));
   if (may('events')) notes.onChange((changes) => (refind(), run(handlers('notesChange'), changes)));
   const done = Promise.all([run(handlers('opens', '')), run(handlers('opens', first)), now.note && run(handlers('noteChange'), now.note)]);
   waiting.splice(0).forEach((fn) => fn());
@@ -293,6 +304,15 @@ async function open(hello) {
     await done;
     setTimeout(() => stack.length === 1 && !document.querySelector('dialog[open]') && ui.close(), 50);
   }
+}
+
+/** Instead of the screen, for as long as what is kept can't be read: with the data as it is at first, people would think that theirs is gone. */
+function showWaiting(error = problems.storage) {
+  const again = () => (showWaiting(null), readAgain());
+  const spinner = () => el('div', { class: 'spinner loading', role: 'progressbar', 'aria-label': own('Loading') });
+  root.replaceChildren(error ? el('div', { class: 'message unread', role: 'status' }, el('p', null, trouble(error, own("Couldn't load this. Try again."))), button(own('Try again'), { onclick: again })) : spinner());
+  // (Nobody would see what a menu action is waiting for.)
+  if (error && slot === 'note_action') fitHeight();
 }
 
 const ticking = new Set();

@@ -2,6 +2,7 @@
 import { t } from '../../../../kit/texts.js';
 import { quote } from '../../model/print.js';
 import { ANY, listOf, NUMBER, typeOfData, YESNO } from '../types.js';
+import { forChoice } from './chosen.js';
 import { compared, not, testOf } from './test.js';
 import { around, ATOM, CHOICE, inside, isOf, joined, memberOf, object, UNARY, value } from './tools.js';
 
@@ -45,7 +46,7 @@ const TOTALS = { sum: 'sum', average: 'average', max: 'max', min: 'min' };
 export const DATA = {
   set_data(w, block) {
     const to = w.data(block);
-    return to.data && `${to.code} = ${asKind(w, to.type, w.value(block, 'VALUE')).code};`;
+    return to.data && `${to.code} = ${asKind(w, to.type, forChoice(w, w.value(block, 'VALUE'), (data) => data === to.data)).code};`;
   },
   change_data: (w, block) => w.data(block).data && changedBy(w.data(block).code, w.value(block, 'BY', 'number')),
   switch_data: (w, block) => w.data(block).data && `${w.data(block).code} = !${w.data(block).code};`,
@@ -142,7 +143,8 @@ export const DATA = {
   field: (w, block) => w.member(block, w.value(block, 'THING')),
   set_field: (w, block) => withThing(w, w.value(block, 'THING'), (v) => {
     const to = w.member(block, v);
-    return `${to.code} = ${asKind(w, to.type, w.value(block, 'VALUE')).code};`;
+    const field = String(w.field(block, 'FIELD'));
+    return `${to.code} = ${asKind(w, to.type, forChoice(w, w.value(block, 'VALUE'), (data) => String(data ?? '').split('.').slice(1).join('.') === field)).code};`;
   }),
   change_field: (w, block) => withThing(w, w.value(block, 'THING'), (v) => changedBy(w.member(block, v).code, w.value(block, 'BY', 'number'))),
   switch_field: (w, block) => withThing(w, w.value(block, 'THING'), (v) => `${w.member(block, v).code} = !${w.member(block, v).code};`),

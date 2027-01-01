@@ -3,7 +3,7 @@
 // translated where they show: t(part.name). (catalogue.test.js sees to it that this and made/parts agree.)
 
 // Kinds of properties, and what stands in them:
-//   text     words people read, with sums in {…}; translated. long: several lines
+//   text     words people read, with sums in {…}; translated. long: several lines; raw: not for people, so the same in every language
 //   sum      a sum: glasses / goal      yesSum: one that is yes or no
 //   data     the name of the data it shows and changes, or item.done in a list. of: the kinds of data that fit
 //   list     a sum that gives a list     field: the name of a field of the things in that list (`in`: the property that names the list)
@@ -69,7 +69,8 @@ export const CATALOGUE = [
       { key: 'values', kind: 'list', name: 'Numbers', help: 'A list of numbers, or of things with a number in them.' },
       { key: 'field', kind: 'field', in: 'values', name: 'Field with the number' },
       { key: 'most', kind: 'number', name: 'How many bars', start: 7, min: 1, max: 60 },
-      { key: 'labels', kind: 'choice', name: 'Under the bars', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays up to today'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none' },
+      { key: 'labels', kind: 'choice', name: 'Under the bars', help: 'With weekdays the last bar is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none' },
+      { key: 'now', kind: 'sum', name: 'The number of today', help: 'The last bar, when the list only has the days before, such as glasses.', when: (props) => props.labels === 'weekdays' },
       { key: 'nameField', kind: 'field', in: 'values', name: 'Field with the name', when: (props) => props.labels === 'names' },
       { key: 'mark', kind: 'choice', name: 'Stands out', options: [word('last', 'The last'), word('highest', 'The highest'), word('none', 'None')], start: 'last', more: true },
       { key: 'top', kind: 'sum', name: 'Full height is', help: 'Without one it is the highest number.', more: true },
@@ -194,7 +195,7 @@ export const CATALOGUE = [
     props: [
       { key: 'label', kind: 'label', name: 'With the label' },
       { key: 'nested', kind: 'yesno', name: 'And the labels under it', when: (props) => !!props.label },
-      { key: 'query', kind: 'text', name: 'With the words', help: 'May be data, such as {search}.' },
+      { key: 'query', kind: 'text', raw: true, name: 'With the words', help: 'May be data, such as {search}.' },
       { key: 'most', kind: 'number', name: 'At most', start: 10, min: 1, max: 100 },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('cards', 'Cards'), word('lines', 'Lines')], start: 'cards' },
       { key: 'excerpt', kind: 'yesno', name: 'Show how it begins', start: true },

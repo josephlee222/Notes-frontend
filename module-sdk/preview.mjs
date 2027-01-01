@@ -165,8 +165,10 @@ const [url] = server.resolvedUrls.local;
 console.log(`${manifest.name}: ${url}${packed ? '   (packed)' : ''}`);
 if (!packed) for (const file of ['module.json']) server.watcher.add(join(root, file));
 server.watcher.on('change', async (file) => {
-  if (resolve(file).startsWith(root)) alone = null;
-  if (packed && resolve(file).startsWith(root)) await pack();
+  // (The whole repository is watched, and most of it is nothing to this module.)
+  if (!resolve(file).startsWith(root)) return;
+  alone = null;
+  if (packed) await pack();
   if (packed || resolve(file) === join(root, 'module.json')) server.ws.send({ type: 'full-reload' });
 });
 if (packed) server.watcher.add(root);

@@ -7,7 +7,7 @@ import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import { ask, goBack, openPage, snack, t } from 'notes-kit/react';
 import { index } from '../state/store.js';
 import { duplicate, namesNow, remove } from './actions.js';
-import { renameProject } from './names.js';
+import { renameProject } from './rename.js';
 
 /** open: what useProject() gives. */
 export function projectMenu(open) {

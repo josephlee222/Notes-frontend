@@ -1,5 +1,5 @@
 // The first page: what to start from, and the modules that are there.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import FileOpenOutlined from '@mui/icons-material/FileOpenOutlined';
@@ -8,6 +8,7 @@ import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import { Empty, Load, openPage, Page, show, t, TopBar } from 'notes-kit/react';
 import { useProjects } from '../state/store.js';
 import { goToOpened, remove } from './actions.js';
+import { aheadWhenIdle } from './ahead.js';
 import { useFileDrop } from './drop.js';
 import { ModuleCard, nameOf } from './ModuleCard.jsx';
 import { OpenDialog } from './OpenDialog.jsx';
@@ -31,6 +32,7 @@ export function Home() {
   const [going, setGoing] = useState([]); // keys of what is being deleted: it is off the page at once
   const heading = useRef(null);
   const over = useFileDrop(openFile);
+  useEffect(aheadWhenIdle, []);
 
   const projects = from.projects.filter((p) => !going.includes(p.key));
   const many = projects.length >= SEARCH_FROM;

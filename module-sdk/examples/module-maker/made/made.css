@@ -42,6 +42,12 @@
   body[data-slot='codeblock'] .loading {
     margin: 12px auto;
   }
+  .unread .button {
+    margin-top: 16px;
+  }
+  body[data-slot='codeblock'] .unread {
+    padding: 12px;
+  }
 
   /* ---- Arranging ---- */
   .screen,
@@ -373,6 +379,13 @@
     transition: height var(--notes-medium) var(--notes-ease), opacity var(--notes-short) linear;
   }
   .chart .marked i {
+    opacity: 1;
+  }
+  /* (A line says that there is nothing: without it an empty week is only a hole.) */
+  .chart .zero i {
+    min-height: 3px;
+    border-radius: 2px;
+    background: var(--notes-divider);
     opacity: 1;
   }
   .chart small {

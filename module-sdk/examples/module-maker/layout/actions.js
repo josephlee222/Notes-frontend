@@ -2,12 +2,21 @@
 import { kindOf } from '../model/catalogue.js';
 import { allParts, copyPart, findPart, freeName, movePart, newPart, partNames, putPart, removePart, stepPart } from '../model/project.js';
 
-/** Where something new goes when it is only pressed: into the selected part when that holds others, else after it, else at the end. */
-export function placeFor(project, screen, name) {
+const AS_WIDE = ['row', 'grid', 'list', 'notes', 'chart', 'divider', 'card']; // (between the buttons of a row nobody wants these)
+/** Where something new of this kind goes when it is only pressed: into the selected part when that holds others, else after it, else at the end. A card goes beside a card, not into it. */
+export function placeFor(project, screen, name, type) {
   const at = name ? findPart(project, name) : null;
   if (!at || at.screen !== screen) return { screen };
-  if (kindOf(at.part.type).holds) return { screen, inside: name };
-  return { screen, inside: at.path.at(-1)?.name, at: at.index + 1 };
+  const after = (part) => {
+    const there = findPart(project, part.name);
+    return { screen, inside: there.path.at(-1)?.name, at: there.index + 1 };
+  };
+  const holds = kindOf(at.part.type).holds;
+  if (holds && !(type === 'card' && at.part.type === 'card')) return { screen, inside: name };
+  const card = type === 'card' && [...at.path, at.part].findLast((part) => part.type === 'card');
+  if (card) return after(card);
+  const around = at.path.at(-1);
+  return after(around?.type === 'row' && AS_WIDE.includes(type) ? around : at.part);
 }
 /** A new part of this kind at a place. words(text): what it starts with in the project's language. */
 export function addNew(project, type, to, words = (text) => text) {

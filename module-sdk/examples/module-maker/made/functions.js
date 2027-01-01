@@ -12,7 +12,7 @@ const at = (item, field) => (field == null || field === '' ? item : item?.[field
 // ---- Numbers
 /** round(2.345, 1) is 2.3 */
 export function round(value, digits = 0) {
-  const by = 10 ** n(digits);
+  const by = 10 ** clamp(digits, -15, 15);
   return Math.round(+(n(value) * by).toPrecision(15)) / by;
 }
 export const floor = (value) => Math.floor(n(value));
@@ -24,7 +24,10 @@ export const max = (...values) => values.flat().reduce((a, b) => Math.max(a, n(b
 /** A number kept between two others. */
 export const clamp = (value, low, high) => Math.min(Math.max(n(value), n(low)), n(high));
 /** A whole number from the one to the other, both included, by chance. */
-export const random = (from = 1, to = 6) => Math.floor(Math.random() * (n(to) - n(from) + 1)) + n(from);
+export function random(from = 1, to = 6) {
+  const [low, high] = [n(from), n(to)].sort((a, b) => a - b);
+  return Math.floor(Math.random() * (high - low + 1)) + low;
+}
 /** What a text says as a number, 0 when it isn't one: number('12') */
 export const number = (value) => n(typeof value === 'string' ? value.trim().replace(',', '.') : value);
 
@@ -44,11 +47,11 @@ export function words(value) {
 }
 export const replace = (value, from, to) => text(value).split(text(from)).join(text(to));
 /** Letters of a text by their place, the first is 1: letters('Notes', 1, 3) is 'Not' */
-export const letters = (value, from = 1, to = from) => [...text(value)].slice(n(from) - 1, n(to)).join('');
+export const letters = (value, from = 1, to = from) => [...text(value)].slice(Math.max(n(from) - 1, 0), Math.max(n(to), 0)).join('');
 /** A text cut into a list: split('a, b', ',') . Lines without a second value. */
 export const split = (value, by = '\n') => text(value).split(text(by)).map((part) => part.trim()).filter(Boolean);
 /** A list as one text, with what goes between, or the way the language writes lists. */
-export const join = (list, by) => (by == null ? commas(all(list)) : all(list).join(text(by)));
+export const join = (list, by) => (by == null ? commas(all(list).map(text)) : all(list).join(text(by)));
 /** Whether a text has another in it (capitals don't matter), or a list a thing. An empty text is in every other one. */
 export const contains = (where, what) => (Array.isArray(where) ? where.some((item) => text(item) === text(what)) : lower(where).includes(lower(what)));
 /** The word for one or for several: plural(3, 'book', 'books') */
@@ -93,7 +96,10 @@ export const upTo = (many) => Array.from({ length: Math.min(Math.max(n(many), 0)
 // ---- Days: written 2026-12-30
 const isDay = (day) => !!dateOf(text(day));
 /** The day so many days later, or earlier with a minus. */
-export const addDays = (day, many) => (isDay(day) ? daysAfter(day, n(many)) : '');
+export function addDays(day, many) {
+  const later = isDay(day) ? daysAfter(day, n(many)) : '';
+  return isDay(later) ? later : ''; // (so many that no calendar has it)
+}
 /** How many days from one day to another. */
 export const daysBetween = (from, to) => (isDay(from) && isDay(to) ? between(from, to) : 0);
 /** The name of the day of the week: 'Wednesday', or 'Wed' with 'short'. */

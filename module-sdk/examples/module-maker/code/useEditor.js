@@ -128,6 +128,14 @@ export function useEditor({ open, name, readOnly, touch, wrap, hint, onGuide }) 
     tell(view);
     setMade({ view, world });
 
+    // Where there is less room all at once (a phone's keyboard opens, a row with a problem comes) the line with the cursor stays in sight.
+    let tall = host.current.clientHeight;
+    const seen = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.height < tall && view.hasFocus) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { yMargin: 12 }) });
+      tall = contentRect.height;
+    });
+    seen.observe(host.current);
+
     // What the project says now. (What was typed here is there already.)
     let around = editor.project;
     const stop = editor.onChange(() => {
@@ -154,6 +162,7 @@ export function useEditor({ open, name, readOnly, touch, wrap, hint, onGuide }) 
       const { anchor, head } = view.state.selection.main;
       remember(key, { places: { ...memoryOf(key).places, [name]: { anchor, head, scroll: view.scrollSnapshot() } } });
       stop();
+      seen.disconnect();
       view.destroy();
       setMade(null);
       setPanel(null);

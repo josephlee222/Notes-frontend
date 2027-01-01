@@ -1,7 +1,7 @@
 // What can be done with the modules that are kept here, from their cards and from the menu of an open one. Each says what came of it.
 import { openPage, snack, t, trouble } from 'notes-kit/react';
 import { addProject, index, readProject, removeProject } from '../state/store.js';
-import { copyOf, freeTitle } from './names.js';
+import { freeTitle } from './names.js';
 
 /** The names that are in use. */
 export const namesNow = () => Object.values(index.value).map((card) => card.name);
@@ -12,6 +12,7 @@ const sayTrouble = (e, otherwise) => snack(trouble(e, otherwise));
 export async function duplicate(key, project, then) {
   try {
     const from = project || (await readProject(key)).project;
+    const { copyOf } = await import('./rename.js');
     const copy = copyOf(from, freeTitle(t('{name} (copy)', { name: from.name }), namesNow()));
     const made = await addProject(copy);
     if (then) then(made, copy.name);

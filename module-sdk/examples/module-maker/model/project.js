@@ -12,35 +12,11 @@
 // Names are what things are called everywhere: a part is 'addButton' in the layout, in blocks and in code. So renaming is a change in all of these.
 import { kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
 import { renameIn, renameInText } from '../made/expr.js';
+import { COLORS, FORMAT, freeName, idFrom, isName, nameFrom, RESERVED } from './names.js';
+import { tidy } from './tidy.js';
 
-export const FORMAT = 1;
-export const LANGUAGES = ['en', 'ja', 'zh-Hans', 'zh-Hant'];
-export const COLORS = ['#1a73e8', '#1b7f4b', '#c2571a', '#7b4fc9', '#b3386b', '#00838f', '#5f6368', '#9a5b00'];
-/** What can't be the name of a screen: these are files of every package, or words of the language. */
-export const RESERVED = ['page', 'panel', 'block', 'action', 'project', 'words', 'kit', 'shared', 'module', 'maker', 'index'];
-const WORDS = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static await async of and or not contains nothing item index given note screen data when part go back t tn arguments eval undefined NaN Infinity'.split(' '));
-export const NAME = /^[\p{L}_$][\p{L}\p{N}_$]{0,39}$/u;
-/** Whether a name can be used in code and sums. */
-export const isName = (name) => NAME.test(name) && !WORDS.has(name);
-
-/** A name from words: 'Add a glass' -> 'addAGlass'. What is left of a text that has no letters for it is `otherwise`. */
-export function nameFrom(words, otherwise = 'thing') {
-  const parts = String(words || '').normalize('NFC').replace(/\{[^}]*\}/g, ' ').match(/[\p{L}\p{N}]+/gu) || [];
-  const name = parts.slice(0, 4).map((p, i) => (i ? p[0].toUpperCase() + p.slice(1) : p[0].toLowerCase() + p.slice(1))).join('').replace(/^\p{N}+/u, '').slice(0, 30);
-  return isName(name) ? name : otherwise;
-}
-/** The same name, or with the first number behind it that is free. */
-export function freeName(name, taken) {
-  const has = new Set(taken);
-  if (!has.has(name) && isName(name)) return name;
-  const base = name.replace(/\d+$/, '') || name;
-  for (let n = 2; ; n++) if (!has.has(`${base}${n}`) && isName(`${base}${n}`)) return `${base}${n}`;
-}
-/** An id for module.json: 'Water tracker' -> 'water-tracker'. */
-export function idFrom(name) {
-  const id = String(name).normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
-  return id.length > 2 ? id : `my-module${id ? `-${id}` : ''}`.slice(0, 32);
-}
+export * from './names.js';
+export { tidy };
 
 const without = (object, key) => Object.fromEntries(Object.entries(object || {}).filter(([k]) => k !== key));
 /** The same object with a key changed, in its place. */
@@ -58,80 +34,6 @@ export const emptyScreen = (title = '') => ({ title, parts: [], bar: [] });
 export function newProject(more = {}) {
   const name = more.name || 'My module';
   return tidy({ format: FORMAT, id: idFrom(name), name, version: '1.0.0', summary: '', color: COLORS[0], icon: null, language: 'en', languages: ['ja', 'zh-Hans', 'zh-Hant'], words: {}, data: {}, places: { page: { screens: ['main'] } }, screens: { main: emptyScreen() }, logic: {}, files: {}, pictures: {}, network: [], asks: [], ...more });
-}
-
-const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const text = (v) => (typeof v === 'string' ? v : '');
-/** Put a project right that comes from a file or from an older version: what isn't understood goes, and what has to be there is. */
-export function tidy(raw) {
-  if (!isObject(raw)) throw new Error('This is not a module that was made here');
-  if (raw.format > FORMAT) throw new Error('This module was made with a newer version of the maker');
-  const kinds = new Set(KINDS.map((k) => k.kind));
-  const names = new Set();
-  const part = (p) => {
-    if (!isObject(p) || !kindOf(p.type)) return [];
-    const name = freeName(isName(text(p.name)) ? p.name : p.type, names);
-    names.add(name);
-    return [{ type: p.type, name, props: isObject(p.props) ? p.props : {}, ...(kindOf(p.type).holds && { parts: (Array.isArray(p.parts) ? p.parts : []).flatMap(part) }) }];
-  };
-  const screens = Object.fromEntries(
-    Object.entries(isObject(raw.screens) ? raw.screens : {}).filter(([name, s]) => isName(name) && !RESERVED.includes(name) && isObject(s)).map(([name, s]) => [
-      name,
-      {
-        ...s,
-        title: text(s.title),
-        parts: (Array.isArray(s.parts) ? s.parts : []).flatMap(part),
-        bar: (Array.isArray(s.bar) ? s.bar : []).filter(isObject).map((b) => {
-          const own = freeName(isName(text(b.name)) ? b.name : 'barButton', names);
-          names.add(own);
-          return { ...b, name: own, label: text(b.label) };
-        }),
-      },
-    ]),
-  );
-  const placed = new Set();
-  const places = {};
-  for (const { id } of PLACES) {
-    const place = raw.places?.[id];
-    if (!isObject(place)) continue;
-    const own = (Array.isArray(place.screens) ? place.screens : []).filter((name) => screens[name] && !placed.has(name));
-    own.forEach((name) => placed.add(name));
-    if (!own.length) {
-      const name = freeName(id === 'page' ? 'main' : `${id}Screen`, Object.keys(screens));
-      screens[name] = emptyScreen();
-      placed.add(name);
-      own.push(name);
-    }
-    places[id] = { ...place, screens: own };
-  }
-  if (!Object.keys(places).length) {
-    const name = freeName('main', Object.keys(screens).filter((n) => placed.has(n)));
-    screens[name] ||= emptyScreen();
-    places.page = { screens: [name] };
-    placed.add(name);
-  }
-  const data = Object.fromEntries(Object.entries(isObject(raw.data) ? raw.data : {}).filter(([name, f]) => isName(name) && kinds.has(f?.kind)).map(([name, f]) => [name, { keep: 'person', ...f }]));
-  return {
-    format: FORMAT,
-    id: text(raw.id) || 'my-module',
-    name: text(raw.name) || 'My module',
-    version: text(raw.version) || '1.0.0',
-    summary: text(raw.summary),
-    author: text(raw.author),
-    color: COLORS.includes(raw.color) || /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : COLORS[0],
-    icon: isObject(raw.icon) && raw.icon.d ? { name: text(raw.icon.name), d: text(raw.icon.d) } : null,
-    language: LANGUAGES.includes(raw.language) ? raw.language : 'en',
-    languages: [...new Set(Array.isArray(raw.languages) ? raw.languages : [])].filter((l) => LANGUAGES.includes(l) && l !== (raw.language || 'en')),
-    words: isObject(raw.words) ? raw.words : {},
-    data,
-    places,
-    screens: Object.fromEntries(Object.entries(screens).filter(([name]) => placed.has(name))),
-    logic: Object.fromEntries(Object.entries(isObject(raw.logic) ? raw.logic : {}).filter(([name, l]) => (name === 'shared' || placed.has(name)) && isObject(l)).map(([name, l]) => [name, { use: l.use === 'code' ? 'code' : 'blocks', blocks: isObject(l.blocks) ? l.blocks : null, text: text(l.text) }])),
-    files: Object.fromEntries(Object.entries(isObject(raw.files) ? raw.files : {}).filter(([, body]) => typeof body === 'string')),
-    pictures: Object.fromEntries(Object.entries(isObject(raw.pictures) ? raw.pictures : {}).filter(([, url]) => /^data:image\//.test(url))),
-    network: (Array.isArray(raw.network) ? raw.network : []).filter((n) => typeof n === 'string'),
-    asks: (Array.isArray(raw.asks) ? raw.asks : []).filter((n) => typeof n === 'string'),
-  };
 }
 
 // ---- Looking around ----

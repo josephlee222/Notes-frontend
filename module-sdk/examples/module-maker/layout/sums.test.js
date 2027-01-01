@@ -3,7 +3,7 @@ import { FUNCTIONS } from '../made/functions.js';
 import { compile } from '../made/expr.js';
 import { newProject } from '../model/project.js';
 import { FUNCTION_HELP } from './functionHelp.js';
-import { complete, completionsAt, holeAt, insertName, inWords, namesAt, valueNow, valuesAt, wrongIn } from './sums.js';
+import { complete, completionsAt, holeAt, insertName, inWords, missingIn, namesAt, valueNow, valuesAt, wrongIn } from './sums.js';
 
 const project = newProject({
   data: { glasses: { kind: 'number', start: 5 }, goal: { kind: 'number', start: 8 }, week: { kind: 'list', start: [1, 2] }, books: { kind: 'records', start: [], fields: { title: { kind: 'text' }, done: { kind: 'yesno' } } } },
@@ -82,6 +82,12 @@ test('what is wrong, in plain words', () => {
   expect(wrong('{glasses} of {cups}', 'text')[1]).toEqual({ a: '“cups”' });
   expect(wrong('50 } and {{ 3', 'text')).toBe(null);
   expect(wrong('item.title')).not.toBe(null);
+});
+test('which data could be made for a sum', () => {
+  expect(missingIn('{glasses} of {cups} {spoons}', { mode: 'text', names })).toBe('cups');
+  expect(missingIn('glasses < cups', { names })).toBe('cups');
+  for (const text of ['glasses < goal', 'glasses <', 'item.title', 'note.title', '"cups"', 'round(glasses)']) expect(missingIn(text, { names })).toBe(undefined);
+  expect(missingIn('{cups}', { mode: 'text', names: namesAt(project, { around: 'line' }) })).toBe(undefined);
 });
 test('what it comes to now', () => {
   const get = valuesAt(project, { around: 'text' });
