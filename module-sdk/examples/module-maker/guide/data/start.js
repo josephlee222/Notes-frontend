@@ -131,7 +131,7 @@ export default [
     { heading: 'Try it' },
     { list: [
       'The preview starts again a moment after each change.',
-      'Under it are the messages: what `console.log()` says, what went wrong and where, and what the module asked of the app. Press one to get to its line.',
+      'Under it you can [watch it run](watch-it-run): its messages, its data, and which blocks run.',
       'Try it in each language, in dark, and with no notes at all.',
       'Websites can\'t be reached from the preview, and nothing calls a webhook there. Both work once the module is installed.',
     ] },
@@ -142,7 +142,28 @@ export default [
       'The project goes into the file. Whoever gets it can open it here and change it. You can switch that off.',
       'Who runs the server decides who may install modules.',
     ] },
-  ], { find: 'preview debug console test run install zip export publish share version update backup', see: ['tip-errors', 'limits-package', 'field.version'] }),
+  ], { find: 'preview debug console test run install zip export publish share version update backup', see: ['watch-it-run', 'tip-errors', 'limits-package', 'field.version'] }),
+
+  topic('watch-it-run', 'Watch it run', 'Under the preview you see what the module says, what its data is at the moment, and which blocks run.', [
+    { heading: 'Messages' },
+    'What `console.log()` says, what went wrong and where, and what the module asked of the app. Press one to get to its block or its line.',
+    { heading: 'Data' },
+    'Each piece of data as it is now. What changes lights up for a moment.',
+    { list: [
+      'Press one to change it, and the module follows as if it had done that itself. So you can look at the tenth glass without pressing ten times.',
+      '"Start afresh" gives it back what it starts with.',
+      'This only changes what is in the preview. What the data starts with is set in Details.',
+    ] },
+    { heading: 'See it run' },
+    'Switch this on, and press something in the preview.',
+    { list: [
+      'The blocks light up one after the other as they run, and so do lines of code.',
+      'Beside them stands what came of it: "Yes" or "No" at an "if", `= 4` where data was changed, `12×` where something was repeated.',
+      'The list under the preview says the same in words. Press a step to get to its block or its line.',
+      'When something runs on another screen, a word at the bottom says where, and "Show" leads there.',
+    ] },
+    { tip: 'Does nothing happen when you press a button? Then it says so here, and "Add blocks" leads to where they go.' },
+  ], { find: 'debugger trace step inspect variable value live highlight log console', see: ['try-and-pack', 'tip-errors', 'data'] }),
 
   topic('with-keys', 'With the keyboard', 'Everything here can be done without a mouse. These keys are for the module maker itself.', [
     { table: { head: ['Everywhere', 'What it does'], rows: [
