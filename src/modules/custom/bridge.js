@@ -242,7 +242,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
     'gallery.report': async ({ id, title } = {}) => {
       need('gallery');
       if (!ui.report) throw rpcError(APP_ERROR, 'Only a page can report something', { code: 'not_here' });
-      if (typeof id !== 'string' || !id) throw rpcError(INVALID, 'gallery.report needs the id of something in the gallery');
+      if (typeof id !== 'string' || !id) throw rpcError(INVALID, 'gallery.report needs an id');
       return !!(await inWindow(() => ui.report({ id, title: typeof title === 'string' ? shorten(title.trim(), TITLE_MAX) : '' })));
     },
     'permissions.ask': async ({ names } = {}) => {
@@ -300,7 +300,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
   /** Opens a window of the app's for the module, one at a time, and waits for what the person did there. */
   const inWindow = async (open) => {
     afterAct();
-    if (asking) throw rpcError(APP_ERROR, 'A window that you opened is still open', { code: 'busy' });
+    if (asking) throw rpcError(APP_ERROR, 'A window is still open', { code: 'busy' });
     asking = true;
     try {
       return await open();

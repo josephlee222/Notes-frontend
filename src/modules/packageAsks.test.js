@@ -13,15 +13,15 @@ describe('what the window of a package says to somebody who can’t install it',
     expect(at(undefined)).toEqual({ text: 'An admin can install it in Admin › Features.' }); // (a server that doesn't know of asking)
   });
   it('is what they asked for before', () => {
-    expect(at(ask, { version: '1.0.0' })).toEqual({ text: 'You asked for this on Dec 30, 2026. It waits for an admin.', back: true });
-    expect(at(ask)).toEqual({ text: 'You asked for version 1.0.0 on Dec 30, 2026. Asking again puts this one in its place.', main: 'Ask for this one' });
+    expect(at(ask, { version: '1.0.0' })).toEqual({ text: 'Waiting for an admin · Dec 30, 2026', back: true });
+    expect(at(ask)).toEqual({ text: 'Replaces your request for version 1.0.0.', main: 'Ask the admin' });
     const decided = { ...ask, decided_at: '2027-01-02T08:00:00Z' };
-    expect(at({ ...decided, state: 'declined', answer: 'Not before March' })).toEqual({ text: 'An admin declined version 1.0.0.', quote: 'Not before March', main: 'Ask again' });
-    expect(at({ ...decided, state: 'installed' })).toEqual({ text: 'An admin installed version 1.0.0 on Jan 2, 2027.', main: 'Ask the admin' });
+    expect(at({ ...decided, state: 'declined', answer: 'Not before March' })).toEqual({ text: 'Version 1.0.0 was declined.', quote: 'Not before March', main: 'Ask again' });
+    expect(at({ ...decided, state: 'installed' })).toEqual({ main: 'Ask the admin' });
   });
   it('is that it runs already, and then there is nothing to ask for', () => {
     expect(at(null, { code: 'older', installed: { version: '2.0.0' } })).toEqual({ text: 'This is older than 2.0.0, which is installed now.' });
-    expect(at({ ...ask, version: '1.1.0' }, { code: 'same_version', installed: { version: '1.1.0' } })).toEqual({ text: 'This version is installed already.' });
+    expect(at({ ...ask, version: '1.1.0' }, { code: 'same_version', installed: { version: '1.1.0' } })).toEqual({ text: 'Already installed.' });
   });
 });
 

@@ -217,7 +217,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
               </Box>
               {info.optional?.length > 0 && (
                 <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-                  {t('May ask for later: {list}', { list: commas(info.optional.map(permissionShort)) })}
+                  {t('May ask later: {list}', { list: commas(info.optional.map(permissionShort)) })}
                 </Typography>
               )}
               <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
@@ -276,7 +276,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
           </Typography>
           {hasGallery(gone?.custom) && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
-              {t('What people shared in its gallery is deleted too.')}
+              {t('Its gallery is deleted too.')}
             </Typography>
           )}
           {gone?.custom.saved?.people > 0 && (
