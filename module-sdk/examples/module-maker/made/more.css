@@ -2,6 +2,7 @@
 @layer notes-made {
   /* ---- A month ---- */
   .calendar {
+    container-type: inline-size;
     width: 100%;
     max-width: 30rem;
     margin-inline: auto;
@@ -24,6 +25,18 @@
   .month-head .button {
     flex: none;
   }
+  /* (In a narrow column: the month over its buttons, and "Today" behind the others, so that those stay where they are.) */
+  @container (max-width: 15rem) {
+    .month-head {
+      flex-wrap: wrap;
+    }
+    .month-head h3 {
+      flex-basis: 100%;
+    }
+    .month-head .text {
+      order: 1;
+    }
+  }
   .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -37,6 +50,7 @@
   .week button {
     position: relative;
     display: grid;
+    grid-template-columns: 100%;
     place-items: center;
     height: 2.75rem;
     padding: 0;
@@ -45,6 +59,7 @@
     background: none;
     color: inherit;
     font: inherit;
+    font-size: clamp(0.625rem, 8cqw, 1em);
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -52,8 +67,8 @@
   .week button > span {
     display: grid;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: min(2.25rem, 100%);
+    aspect-ratio: 1;
     border-radius: 50%;
     font-variant-numeric: tabular-nums;
     transition: background-color var(--notes-short) linear;
@@ -126,7 +141,7 @@
     gap: 12px;
   }
   .row > .timer {
-    flex: 1 1 10rem;
+    flex: 1 1 12rem;
   }
   .timer.look-ring {
     flex-direction: column;
@@ -151,7 +166,9 @@
   }
   .timer .keys {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 12px;
   }
   .timer .keys svg {
@@ -168,8 +185,13 @@
     width: 3.5rem;
     height: 3.5rem;
   }
+  /* (Its buttons go below it when they have no room beside it.) */
+  .timer.look-plain {
+    flex-wrap: wrap;
+  }
   .look-plain .face {
-    flex: 1;
+    flex: 1 0 0;
+    min-width: min-content;
   }
   .look-ring .face {
     position: relative;
@@ -219,9 +241,13 @@
   }
 
   /* ---- A photo ---- */
+  .photo {
+    width: 100%;
+  }
   .photo-room {
     position: relative;
     display: grid;
+    container-type: inline-size;
     height: 180px;
     border-radius: 12px;
     outline-offset: 2px;
@@ -316,6 +342,25 @@
   .photo .on-it .button {
     background-color: rgba(0, 0, 0, 0.6);
     color: #fff;
+  }
+  /* (In a narrow one: a phone offers its camera among the files, too.) */
+  @container (max-width: 8rem) {
+    .photo .shoot,
+    .photo.small .add span {
+      display: none;
+    }
+  }
+  @container (max-width: 6.5rem) {
+    .photo .on-it {
+      right: 2px;
+      bottom: 2px;
+      gap: 2px;
+    }
+    .photo .on-it .button {
+      width: 2.25rem;
+      min-height: 2.25rem;
+      height: 2.25rem;
+    }
   }
 
   /* ---- Stars ---- */
