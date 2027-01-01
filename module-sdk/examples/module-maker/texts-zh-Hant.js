@@ -1339,6 +1339,7 @@ export default {
   'Mistakes and ideas for this module show up here while you work.': '在你製作時，這個模組的錯誤和建議會顯示在這裡。',
   '{file}, line {line}': '{file}，第 {line} 行',
   "What is filled in here isn't kept anywhere": '在這裡填寫的內容沒有儲存到任何地方',
+  'Without data it stops when another tab opens': '沒有資料時，開啟其他分頁它就會停止',
   'Make data for it': '為它建立資料',
   '“{name}” is of the kind “{kind}”. This needs “{wanted}”.': '「{name}」的類型是「{kind}」，這裡需要「{wanted}」。',
   "It doesn't say which list it shows": '尚未指定要顯示哪個清單',

@@ -1335,6 +1335,7 @@ export default {
   'Mistakes and ideas for this module show up here while you work.': '作っている間に、このモジュールの間違いや提案がここに表示されます。',
   '{file}, line {line}': '{file}の{line}行目',
   "What is filled in here isn't kept anywhere": 'ここに入力したものは、どこにも保存されません',
+  'Without data it stops when another tab opens': 'データがないと、別のタブを開いたときに止まります',
   'Make data for it': '保存用のデータを作る',
   '“{name}” is of the kind “{kind}”. This needs “{wanted}”.': '「{name}」の種類は「{kind}」です。ここに必要なのは「{wanted}」です。',
   "It doesn't say which list it shows": '表示するリストが決まっていません',

@@ -1312,6 +1312,7 @@ export default {
   'Mistakes and ideas for this module show up here while you work.': '你在制作时，此模块的错误和建议会显示在这里。',
   '{file}, line {line}': '{file}，第 {line} 行',
   "What is filled in here isn't kept anywhere": '这里填写的内容没有保存到任何地方',
+  'Without data it stops when another tab opens': '没有数据时，打开其他标签页它就会停止',
   'Make data for it': '为它新建数据',
   '“{name}” is of the kind “{kind}”. This needs “{wanted}”.': '“{name}”的类型是“{kind}”，这里需要“{wanted}”。',
   "It doesn't say which list it shows": '还没有指定要显示哪个列表',
