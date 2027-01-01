@@ -1,8 +1,9 @@
 // What the parts of the planner share: what is selected, what can be done to it, and dragging.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { commas, language, say, snack, t } from 'notes-kit/react';
+import { commas, language, say, snack, t, trouble } from 'notes-kit/react';
 import { kindOf, tileOf } from '../model/catalogue.js';
 import { findPart, movePart } from '../model/project.js';
+import { partBody } from '../state/parts.js';
 import { useProject } from '../state/useProject.jsx';
 import { addNew, copy, moveIn, moveOut, neighbour, paste, pasteAt, placeFor, remove, step } from './actions.js';
 import { makeDrag } from './drag.js';
@@ -14,6 +15,8 @@ const Place = createContext(null);
  *   selected                 the name of the part or the button in the app bar that is selected, null for the screen itself
  *   select(name)
  *   do.add(tile), .drop(what, drop), .step(name, way), .out(name), .in(name), .remove(name), .copy(name), .take(name), .cut(name), .paste(), .walk(way, from)
+ *   do.keep(name)            opens the sheet that saves it as a part of one's own. Such a part (see OwnTiles) is added and dropped like the others, once do.fetch(tile) has it; then
+ *                            add(tile, onFetched) gives a promise, and onFetched() runs before anything is asked
  *   drag                     see drag.js. whatIs(part): what is told to drag.grab()
  *   edit(text)               puts the cursor into the properties; text: into the words of the part, all of them selected
  */
@@ -36,7 +39,7 @@ export const kindName = (part) => t(tileOf(part).name);
 
 export function PlannerProvider({ children }) {
   const open = useProject();
-  const { project, editor, change, view, setView, undo } = open;
+  const { key, project, editor, change, view, setView, undo, show } = open;
   const { screen } = view;
   const { parts, bar } = project.screens[screen];
   const isThere = (name) => !!name && (bar.some((b) => b.name === name) || findPart(project, name)?.screen === screen);
@@ -63,11 +66,24 @@ export function PlannerProvider({ children }) {
     };
     const isPart = (name) => !!name && !!findPart(editor.project, name);
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
+    const notNow = (e) => void snack(trouble(e, t("That couldn't be fetched. Try again.")));
+    /** One of one's own goes to(project), a place as in putPart. */
+    const putOwn = async (tile, to, onFetched) => {
+      const { putIn, sayNewer } = await import('./putting.js');
+      return tile.isKnown ? putIn({ key, editor, show, undo }, tile, { to, run, onFetched }) : sayNewer(tile.name);
+    };
     const actions = {
-      add: (tile) => run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type), translated), () => t('{part} was added', { part: t(tile.name) })),
+      fetch: (tile) => {
+        import('./putting.js').catch(() => {});
+        partBody(tile.own).catch(() => {});
+      },
+      keep: (name) => isPart(name) && import('./SavePart.jsx').then(({ openSave }) => openSave({ editor, show }, name)).catch(notNow),
+      add: (tile, onFetched) => tile.own ? putOwn(tile, (p) => placeFor(p, now.current.screen, now.current.selected, tile.type), onFetched).catch(notNow) : run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type), translated), () => t('{part} was added', { part: t(tile.name) })),
       drop: (what, { inside, at, same }) => {
         const to = { screen: now.current.screen, inside: inside ?? undefined, at };
-        if (what.tile) run((p) => addNew(p, what.tile, to, translated), () => t('{part} was added', { part: what.label }));
+        // (Until it is here, what it goes into may be gone.)
+        if (what.own) putOwn(what.own, (p) => (to.inside && !findPart(p, to.inside) ? { screen: to.screen } : to)).catch(notNow);
+        else if (what.tile) run((p) => addNew(p, what.tile, to, translated), () => t('{part} was added', { part: what.label }));
         else if (same) select(what.name);
         else run((p) => ({ project: movePart(p, what.name, to), name: what.name }), () => t('{part} was moved', { part: what.label }));
       },
@@ -100,7 +116,7 @@ export function PlannerProvider({ children }) {
     };
     const drag = makeDrag({ onDrop: actions.drop });
     return { select, do: actions, drag, whatIs: (part) => ({ name: part.name, label: wordsOf(part) || kindName(part), icon: iconOfPart(part) }), edit };
-  }, [change, editor, setView, undo]);
+  }, [change, editor, key, setView, show, undo]);
 
   useEffect(() => {
     // (A finger that drags must not scroll the page. Only a listener that is there from the start of the touch can say so.)
