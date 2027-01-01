@@ -1,62 +1,9 @@
-// Parts to say how much: a slider and stars. Like all that is filled in, they show the data they belong to, or keep the number themselves.
+// Stars to say how good something is. (A large part: most modules have none, see more.js.)
 import STAR from 'notes-kit/icons/Star';
 import { animate, el, icon, num, refill, t as own } from 'notes-kit';
 import { keeper, numberOf, outline, say } from './tools.js';
 
-export const slider = {
-  make(p) {
-    const keep = keeper(p, 0);
-    const name = el('span', { class: 'name' });
-    const number = el('output');
-    const input = el('input', { type: 'range' });
-    const node = el('label', { class: 'field slider' }, el('span', { class: 'over' }, name, number), input);
-    // (The texts beside it follow at once, and the code for it hears of it when it is let go.)
-    const pull = (quiet) => {
-      if (!p.design) keep.set(+input.value, { quiet });
-      draw();
-    };
-    input.addEventListener('input', () => pull(true));
-    input.addEventListener('change', () => pull(false));
-    if (p.design) input.tabIndex = -1;
-
-    function draw() {
-      const now = numberOf(keep.get(), 0);
-      const min = numberOf(p.value('min'), 0);
-      const max = Math.max(numberOf(p.value('max'), 10), min);
-      // (A number outside of these stays what it is until someone pulls. It only shows at the end.)
-      for (const [key, value] of Object.entries({ min, max, step: +p.props.step || 1 })) if (input[key] !== String(value)) input[key] = value;
-      if (+input.value !== now) input.value = now;
-      input.style.setProperty('--at', `${max > min ? ((+input.value - min) / (max - min)) * 100 : 0}%`);
-      const words = [num(now), p.text('unit')].filter(Boolean).join(' ');
-      say(number, words);
-      input.setAttribute('aria-valuetext', words);
-    }
-    return {
-      el: node,
-      update() {
-        const label = p.text('label');
-        say(name, label);
-        name.hidden = !label;
-        number.hidden = p.props.number === false;
-        name.parentNode.hidden = name.hidden && number.hidden;
-        input.setAttribute('aria-label', label); // (the number beside it would be a part of its name)
-        input.disabled = p.locked;
-        draw();
-      },
-      get value() {
-        return numberOf(keep.get(), 0);
-      },
-      set value(value) {
-        keep.set(numberOf(value, 0));
-      },
-      focus: () => input.focus(),
-    };
-  },
-};
-
 let made = 0;
-/** What a key makes of so many stars. */
-const KEYS = { ArrowRight: (n) => n + 1, ArrowUp: (n) => n + 1, ArrowLeft: (n) => n - 1, ArrowDown: (n) => n - 1, Home: () => 1, End: (n, all) => all, Delete: () => 0, Backspace: () => 0 };
 export const rating = {
   make(p) {
     const keep = keeper(p, 0);
@@ -78,10 +25,11 @@ export const rating = {
     room.addEventListener('click', (e) => e.target.matches('input') && +e.target.value === now() && pick(0));
     // (Not as the browser has it: there the first arrow goes past the first star, and none leads back to nothing.)
     room.addEventListener('keydown', (e) => {
-      const next = /^\d$/.test(e.key) ? () => +e.key : KEYS[e.key];
-      if (!next || e.altKey || e.ctrlKey || e.metaKey) return;
+      const [less, more] = [now() - 1, now() + 1];
+      const next = /^\d$/.test(e.key) ? +e.key : { ArrowRight: more, ArrowUp: more, ArrowLeft: less, ArrowDown: less, Home: 1, End: all, Delete: 0, Backspace: 0 }[e.key];
+      if (next == null || e.altKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      pick(next(now(), all));
+      pick(next);
       focus();
     });
     const focus = () => (room.querySelector('input:checked') || room.querySelector('input'))?.focus();

@@ -2,12 +2,12 @@
 import { area, card, column, grid, list, notes, row } from './arrange.js';
 import { button, checkbox, choice, date, iconButton, numberField, textField, toggle } from './press.js';
 import { chart } from './chart.js';
-import { rating, slider } from './howMuch.js';
 import { divider, heading, picture, progress, text } from './show.js';
+import { slider } from './slider.js';
 
 export const PARTS = {
   ...{ heading, text, picture, progress, chart, divider },
-  ...{ button, iconButton, textField, numberField, checkbox, switch: toggle, choice, date, slider, rating },
+  ...{ button, iconButton, textField, numberField, checkbox, switch: toggle, choice, date, slider },
   ...{ row, column, card, grid, list, notes, area },
   // (From a newer version of the maker.)
   unknown: { make: () => ({ el: document.createElement('div'), update() {} }) },

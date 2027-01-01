@@ -1,6 +1,6 @@
-// The lines and pies of a chart (chart.js): what they show of some numbers, and how that is drawn. Each look is makeLine(node) or makePie(node), which gives { marks, draw(what) }:
-// draw() changes the page only when there is something else to show, and marks are what one can point at, [{ x, words, nodes, spot() }], spot() being where its label belongs.
-import { animate, el, enter, num, percent, svg } from 'notes-kit';
+// The lines and pies of a chart (chart.js): what they show of some numbers, and how that is drawn. Each look is drawn by line(node, what) or pie(node, what), which gives { marks }:
+// what one can point at, [{ x, words, nodes, spot() }], spot() being where its label belongs.
+import { animate, el, num, percent, svg } from 'notes-kit';
 import { round } from '../functions.js';
 
 const MANY = 31; // more dots than this would be a line of their own
@@ -43,42 +43,36 @@ export function pathsOf(values, { min, max }) {
 const aside = (x, text) => `translateX(${-([...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 5 ? x : 50)}%)`;
 const nameAt = (name, x, isMarked) => el('small', { class: isMarked && 'marked', style: { left: `${x}%`, transform: aside(x, name) } }, name);
 
-/** draw({ rows: [{ value, name, long }], marked, low, soft }) */
-export function makeLine(node) {
-  let key = '';
-  const line = { marks: [], draw };
-  function draw({ rows, marked, low, nothing, soft }) {
-    const now = JSON.stringify([rows, marked, low, nothing]);
-    if (now === key) return;
-    const isNew = !key;
-    key = now;
-    const values = rows.map((row) => row.value);
-    const isEmpty = values.every((v) => v == null);
-    const { min, max } = scale(values, low);
-    const { d, area, at, ground } = pathsOf(values, { min, max });
-    const every = everyOf(rows.length);
-    const dots = at.map((point, i) => {
-      if (!point) return null;
-      const words = num(values[i]);
-      return el('i', { class: i === marked ? 'dot marked' : 'dot', style: { left: `${point.x}%`, top: `${point.y}%` } }, i === marked && el('b', { style: { transform: aside(point.x, words) } }, words));
-    });
-    const plot = el(
-      'div',
-      { class: `plot${rows.length > MANY ? ' many' : ''}` },
-      svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, svg('path', { d: area, class: 'area' }), ground < 100 && ground > 0 && svg('path', { d: `M0 ${ground}H100`, class: 'ground' }), svg('path', { d: isEmpty ? 'M0 88L25 74L50 82L75 62L100 68' : d, class: isEmpty ? 'stroke none' : 'stroke' })),
-      dots,
-      isEmpty && el('p', { class: 'nothing' }, nothing),
-    );
-    line.plot = plot;
-    line.marks = rows.flatMap(({ value, long }, i) => (at[i] ? [{ x: at[i].x / 100, words: [long, num(value)].filter(Boolean).join(': '), nodes: [dots[i]], spot: () => dots[i].getBoundingClientRect() }] : []));
-    node.replaceChildren(
-      ...(isEmpty ? [] : [el('div', { class: 'scale' }, el('small', null, num(max)), el('small', null, num(min)))]),
-      plot,
-      ...(rows.some((row) => row.name) ? [el('div', { class: 'names' }, rows.map(({ name }, i) => name && (rows.length - 1 - i) % every === 0 && nameAt(name, along(i, rows.length), i === marked)))] : []),
-    );
-    if (soft && !isNew) animate(plot, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-  }
-  return line;
+/** What stands for a number when it is pointed at, and for who can't see it. */
+export const named = (name, value) => (name ? `${name}: ${num(value)}` : num(value));
+const fade = (node) => animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+
+/** what: { rows: [{ value, name, long }], marked, low, nothing, soft }. Gives the plot too, as x is the share of its width. */
+export function line(node, { rows, marked, low, nothing, soft }) {
+  const values = rows.map((row) => row.value);
+  const isEmpty = values.every((v) => v == null);
+  const { min, max } = scale(values, low);
+  const { d, area, at, ground } = pathsOf(values, { min, max });
+  const every = everyOf(rows.length);
+  const dots = at.map((point, i) => {
+    if (!point) return null;
+    const words = num(values[i]);
+    return el('i', { class: i === marked ? 'dot marked' : 'dot', style: { left: `${point.x}%`, top: `${point.y}%` } }, i === marked && el('b', { style: { transform: aside(point.x, words) } }, words));
+  });
+  const plot = el(
+    'div',
+    { class: `plot${rows.length > MANY ? ' many' : ''}` },
+    svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, svg('path', { d: area, class: 'area' }), ground < 100 && ground > 0 && svg('path', { d: `M0 ${ground}H100`, class: 'ground' }), svg('path', { d: isEmpty ? 'M0 88L25 74L50 82L75 62L100 68' : d, class: isEmpty ? 'stroke none' : 'stroke' })),
+    dots,
+    isEmpty && el('p', { class: 'nothing' }, nothing),
+  );
+  if (soft && node.firstChild) fade(plot);
+  node.replaceChildren(
+    ...(isEmpty ? [] : [el('div', { class: 'scale' }, el('small', null, num(max)), el('small', null, num(min)))]),
+    plot,
+    ...(rows.some((row) => row.name) ? [el('div', { class: 'names' }, rows.map(({ name }, i) => name && (rows.length - 1 - i) % every === 0 && nameAt(name, along(i, rows.length), i === marked)))] : []),
+  );
+  return { plot, marks: rows.flatMap(({ value, long }, i) => (at[i] ? [{ x: at[i].x / 100, words: named(long, value), nodes: [dots[i]], spot: () => dots[i].getBoundingClientRect() }] : [])) };
 }
 
 const MOST = 5; // as many colours as can be told apart, whoever looks
@@ -93,43 +87,31 @@ export function slicesOf(rows, other) {
 
 const ROUND = 2 * Math.PI * 38;
 const BETWEEN = 1.6; // between two slices
-/** draw({ slices, nothing, soft }) */
-export function makePie(node) {
-  let key = '';
-  const pie = { marks: [], draw };
-  function draw({ slices, nothing, soft }) {
-    const now = JSON.stringify([slices, nothing]);
-    if (now === key) return;
-    key = now;
-    const total = slices.reduce((n, { value }) => n + value, 0);
-    const ring = svg('svg', { viewBox: '0 0 100 100' });
-    const middle = num(round(total, 2));
-    let from = 0;
-    const arcs = slices.map(({ value, tone }, n) => {
-      const part = (value / total) * ROUND;
-      const length = slices.length > 1 ? Math.max(part - BETWEEN, 0.4) : ROUND;
-      // (Counted back from a whole round: older Safaris draw nothing with an offset below 0.)
-      const arc = svg('circle', { cx: 50, cy: 50, r: 38, class: `tone-${tone}`, 'data-n': n, ...(slices.length > 1 && { 'stroke-dasharray': `${length} ${ROUND - length}`, 'stroke-dashoffset': ROUND - from - BETWEEN / 2 }) });
-      const turn = ((from + part / 2) / ROUND) * 2 * Math.PI;
-      from += part;
-      return { arc, length, turn };
-    });
-    ring.append(...(arcs.length ? arcs.map(({ arc }) => arc) : [svg('circle', { cx: 50, cy: 50, r: 38, class: 'none' })]));
-    const names = slices.map(({ name, value, tone }, n) => el('li', { 'data-n': n }, el('i', { class: `tone-${tone}` }), el('span', { class: 'label' }, name || '–'), el('span', null, num(round(value, 2))), el('small', null, percent(value / total))));
-    pie.marks = slices.map(({ name, value }, n) => ({
-      words: `${[name, num(round(value, 2))].filter(Boolean).join(': ')} (${percent(value / total)})`,
-      nodes: [arcs[n].arc, names[n]],
-      spot() {
-        const { left, top, width } = ring.getBoundingClientRect();
-        return { left: left + width * (0.5 + 0.38 * Math.sin(arcs[n].turn)), top: top + width * (0.5 - 0.38 * Math.cos(arcs[n].turn)), width: 0 };
-      },
-    }));
-    const isFirst = !node.querySelector('.tone-1');
-    node.replaceChildren(el('div', { class: 'ring-box', style: { '--letters': middle.length } }, ring, slices.length ? el('b', null, middle) : el('p', { class: 'nothing' }, nothing)), ...(slices.length ? [el('ul', { class: 'legend' }, names)] : []));
-    if (!soft || !slices.length) return;
-    if (!isFirst) return void animate(ring, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-    if (slices.length > 1) for (const { arc, length } of arcs) animate(arc, [{ strokeDasharray: `0 ${ROUND}` }, { strokeDasharray: `${length} ${ROUND - length}` }], { duration: 300 });
-    else enter(ring);
-  }
-  return pie;
+const circle = (more) => svg('circle', { cx: 50, cy: 50, r: 38, ...more });
+/** what: { slices, nothing, soft } */
+export function pie(node, { slices, nothing, soft }) {
+  const total = slices.reduce((n, { value }) => n + value, 0);
+  const isFirst = !node.querySelector('.tone-1');
+  let from = 0;
+  const all = slices.map(({ name, value, tone }, n) => {
+    const part = (value / total) * ROUND;
+    const length = slices.length > 1 ? Math.max(part - BETWEEN, 0.4) : ROUND;
+    // (Counted back from a whole round: older Safaris draw nothing with an offset below 0.)
+    const arc = circle({ class: `tone-${tone}`, 'data-n': n, ...(slices.length > 1 && { 'stroke-dasharray': `${length} ${ROUND - length}`, 'stroke-dashoffset': ROUND - from - BETWEEN / 2 }) });
+    const turn = ((from + part / 2) / ROUND) * 2 * Math.PI;
+    from += part;
+    const [sum, share] = [round(value, 2), percent(value / total)];
+    const row = el('li', { 'data-n': n }, el('i', { class: `tone-${tone}` }), el('span', { class: 'label' }, name || '–'), el('span', null, num(sum)), el('small', null, share));
+    const spot = () => {
+      const { left, top, width } = ring.getBoundingClientRect();
+      return { left: left + width * (0.5 + 0.38 * Math.sin(turn)), top: top + width * (0.5 - 0.38 * Math.cos(turn)), width: 0 };
+    };
+    return { arc, length, row, mark: { words: `${named(name, sum)} (${share})`, nodes: [arc, row], spot } };
+  });
+  const ring = svg('svg', { viewBox: '0 0 100 100' }, all.length ? all.map(({ arc }) => arc) : circle({ class: 'none' }));
+  const middle = num(round(total, 2));
+  node.replaceChildren(el('div', { class: 'ring-box', style: { '--letters': middle.length } }, ring, all.length ? el('b', null, middle) : el('p', { class: 'nothing' }, nothing)), ...(all.length ? [el('ul', { class: 'legend' }, all.map(({ row }) => row))] : []));
+  if (soft && !isFirst) fade(ring);
+  else if (soft && all.length > 1) for (const { arc, length } of all) animate(arc, [{ strokeDasharray: `0 ${ROUND}` }, { strokeDasharray: `${length} ${ROUND - length}` }], { duration: 300 });
+  return { marks: all.map(({ mark }) => mark) };
 }

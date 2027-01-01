@@ -2,7 +2,7 @@
 import { dateOf, dateText, el, num } from 'notes-kit';
 import { addDays, today } from '../functions.js';
 import { show } from '../texts.js';
-import { everyOf, makeLine, makePie, slicesOf } from './plot.js';
+import { everyOf, line, named, pie, slicesOf } from './plot.js';
 import { numberOf, put, say } from './tools.js';
 import { hideTip, showTip } from './tip.js';
 
@@ -44,41 +44,34 @@ const markedIn = (rows, mark = 'last') => {
 };
 
 const FEW = 14; // no more bars than this have all of their names below
-/** draw({ rows, marked, top, named }). (The bars stay, so that they grow.) */
-function makeBars(node) {
-  let key = '';
-  const bars = { marks: [], draw };
-  function draw({ rows, marked, top, named }) {
-    const now = JSON.stringify([rows, marked, top, named]);
-    if (now === key) return;
-    key = now;
-    const values = rows.map(({ value }) => Math.max(value ?? 0, 0));
-    const full = Math.max(...values, top, 1e-9);
-    const every = rows.length > FEW ? everyOf(rows.length) : 1;
-    while (node.children.length > rows.length) node.lastChild.remove();
-    while (node.children.length < rows.length) node.append(el('div', { class: 'bar' }, el('span', { class: 'space' }, el('i')), el('small')));
-    node.style.setProperty('--bars', rows.length);
-    node.classList.toggle('many', every > 1);
-    bars.marks = rows.map(({ name, long }, i) => {
-      const bar = node.children[i];
-      const fill = bar.firstChild.firstChild;
-      const share = values[i] ? Math.max((values[i] / full) * 100, 4) : 0;
-      bar.classList.toggle('marked', i === marked);
-      bar.classList.toggle('zero', !values[i]);
-      if (fill.style.height !== `${share}%`) fill.style.height = `${share}%`;
-      say(bar.lastChild, (rows.length - 1 - i) % every ? '' : name);
-      bar.lastChild.hidden = !named;
-      return { x: (i + 0.5) / rows.length, words: [long, num(values[i])].filter(Boolean).join(': '), nodes: [bar], spot: () => fill.getBoundingClientRect() };
-    });
-  }
-  return bars;
+/** what: { rows, marked, top, labels }. (The bars stay, so that they grow.) */
+function bars(node, { rows, marked, top, labels }) {
+  const values = rows.map(({ value }) => Math.max(value ?? 0, 0));
+  const full = Math.max(...values, top, 1e-9);
+  const every = rows.length > FEW ? everyOf(rows.length) : 1;
+  while (node.children.length > rows.length) node.lastChild.remove();
+  while (node.children.length < rows.length) node.append(el('div', { class: 'bar' }, el('span', { class: 'space' }, el('i')), el('small')));
+  node.style.setProperty('--bars', rows.length);
+  node.classList.toggle('many', every > 1);
+  const marks = rows.map(({ name, long }, i) => {
+    const bar = node.children[i];
+    const fill = bar.firstChild.firstChild;
+    bar.classList.toggle('marked', i === marked);
+    bar.classList.toggle('zero', !values[i]);
+    fill.style.height = `${values[i] ? Math.max((values[i] / full) * 100, 4) : 0}%`;
+    say(bar.lastChild, (rows.length - 1 - i) % every ? '' : name);
+    bar.lastChild.hidden = labels === 'none';
+    return { x: (i + 0.5) / rows.length, words: named(long, values[i]), nodes: [bar], spot: () => fill.getBoundingClientRect() };
+  });
+  return { marks };
 }
 
-const LOOKS = { bars: makeBars, line: makeLine, pie: makePie };
+const LOOKS = { bars, line, pie };
 export const chart = {
   make(p) {
     const node = el('div', { role: 'img' });
     let look = '';
+    let key = ''; // what is drawn
     let drawn = null; // what one of LOOKS gave
     let near = null; // the one of its marks that is pointed at
     let finger = false;
@@ -115,21 +108,17 @@ export const chart = {
       el: node,
       update() {
         const { mark, height = 'medium', labels = 'none' } = p.props;
-        const now = Object.hasOwn(LOOKS, p.props.look ?? '') ? p.props.look : 'bars';
-        put(node, { className: `part chart look-${now} ${height}` });
-        if (now !== look) {
-          leave();
-          node.replaceChildren();
-          drawn = LOOKS[(look = now)](node);
-        }
-        const before = drawn.marks;
+        const next = Object.hasOwn(LOOKS, p.props.look ?? '') ? p.props.look : 'bars';
         const nothing = p.words('Nothing here yet');
-        if (look === 'pie') drawn.draw({ slices: slicesOf(sharesOf(p), p.words('Other')), nothing, soft: !p.design });
-        else {
-          const rows = rowsOf(p);
-          drawn.draw({ rows, marked: markedIn(rows, mark), named: labels !== 'none', top: numberOf(p.value('top'), 0), low: numberOf(p.value('low'), null), nothing, soft: !p.design });
-        }
-        if (near && drawn.marks !== before) leave();
+        put(node, { className: `part chart look-${next} ${height}` });
+        const rows = next === 'pie' ? [] : rowsOf(p);
+        const what = next === 'pie' ? { slices: slicesOf(sharesOf(p), p.words('Other')) } : { rows, labels, marked: markedIn(rows, mark), top: numberOf(p.value('top'), 0), low: numberOf(p.value('low'), null) };
+        const now = JSON.stringify([next, what, nothing]);
+        if (now === key) return;
+        leave();
+        if (next !== look) node.replaceChildren();
+        [key, look] = [now, next];
+        drawn = LOOKS[look](node, { ...what, nothing, soft: !p.design });
         node.setAttribute('aria-label', drawn.marks.map(({ words }) => words).join(', ') || nothing);
       },
       remove: leave,

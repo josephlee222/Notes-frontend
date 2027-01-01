@@ -158,7 +158,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'rating', group: 'press', name: 'Star rating', icon: 'StarBorderOutlined', about: 'One to five stars.', edited: true, valued: 'number',
+    type: 'rating', group: 'press', name: 'Star rating', icon: 'StarBorderOutlined', about: 'One to five stars.', edited: true, valued: 'number', large: true,
     props: [
       LABEL,
       { key: 'data', kind: 'data', of: ['number'], name: 'Keeps its number in' },
