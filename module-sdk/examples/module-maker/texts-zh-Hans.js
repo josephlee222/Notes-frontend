@@ -2285,6 +2285,12 @@ export default {
   '“{name}” has no cards to move, so this never runs': '“{name}”没有可以移动的卡片，所以这永远不会运行',
   "“{name}” isn't a tab, so it can't be opened": '“{name}”不是标签页，所以无法打开',
   "“{name}” isn't a timer, so this does nothing": '“{name}”不是计时器，所以这没有任何作用',
+  // Code as blocks, and building with an AI app
+  "Line {line} imports “{file}”. Blocks can't do that.": '第 {line} 行导入了“{file}”。积木做不到这一点。',
+  "Line {line}: “{name}” is a name that blocks can't have. Call it something else.": '第 {line} 行：积木不能用“{name}”这个名称。请换一个名称。',
+  "Line {line}: blocks can't do anything with what this is given.": '第 {line} 行：积木无法使用这里得到的内容。',
+  'There is a mistake in line {line}. Put that right first.': '第 {line} 行有错误。请先改正。',
+  'Line {line}: blocks can only begin with “when …” or a function.': '第 {line} 行：积木只能以“当……时”或函数开头。',
   Board: '看板',
   'Cards in columns, to be dragged from one to the other.': '按列排列的卡片，可以在各列之间拖动。',
   'When a card is pressed': '按下卡片时',
