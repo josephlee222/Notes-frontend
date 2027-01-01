@@ -1,0 +1,87 @@
+// What can be done to the blocks of a screen from elsewhere, on how Blockly saves them: { blocks: { languageVersion: 0, blocks: [{ type, id, x, y, fields, inputs, next }] } }.
+// Nothing of Blockly is needed for it.
+import { t } from '../../../kit/texts.js';
+import { allParts, mapBlocks, screenOfPart, setLogic } from '../model/project.js';
+import { blockOf } from './catalogue.js';
+
+/** Where the first block goes, and how far the next one is from it. */
+const FIRST = 32;
+const ROW = 48;
+const APART = 56;
+
+export const newId = () => Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 7)).join('');
+export const topBlocks = (saved) => saved?.blocks?.blocks || [];
+export const savedWith = (saved, blocks) => ({ ...saved, blocks: { languageVersion: 0, ...saved?.blocks, blocks } });
+/** The blocks that are right inside this one: what stands in its rooms, and the one under it. */
+export const innerOf = (block) => [...Object.values(block.inputs || {}).map((input) => input.block || input.shadow), block.next?.block].filter(Boolean);
+/** This block and all in it and under it. */
+export const allBlocks = (block) => [block, ...innerOf(block).flatMap(allBlocks)];
+export const findBlock = (saved, id) => topBlocks(saved).flatMap(allBlocks).find((block) => block.id === id);
+
+const isDoing = (block) => blockOf(block.type)?.is === 'do';
+/** About how tall a stack is: nothing is drawn here. */
+const heightOf = (block) => allBlocks(block).filter((b) => b === block || isDoing(b)).reduce((sum, b) => sum + ROW * (1 + (blockOf(b.type)?.more?.length ? 1 : 0)), 0);
+/** A place where nothing is: under all the others, at the left. */
+export function freePlace(saved) {
+  const tops = topBlocks(saved);
+  if (!tops.length) return { x: FIRST, y: FIRST };
+  return { x: Math.round(Math.min(...tops.map((b) => b.x || 0))), y: Math.round(Math.max(...tops.map((b) => (b.y || 0) + heightOf(b))) + APART) };
+}
+
+const TYPES = { pressed: 'when_pressed', edited: 'when_edited', opens: 'when_opens' };
+const isFor = (block, type, part) => block.type === type && (type === 'when_opens' || block.fields?.PART === part);
+/**
+ * The blocks for when a part is pressed or changed, or a screen opens: the ones that are there, or new ones at a free place. Gives { project, block: its id }; block is
+ * null where the screen is written in code.
+ */
+export function addHandler(project, { kind, part, screen = screenOfPart(project, part) }) {
+  const logic = project.logic[screen];
+  if (!screen || logic?.use === 'code') return { project, block: null };
+  const type = TYPES[kind];
+  const tops = topBlocks(logic?.blocks);
+  const there = tops.find((block) => isFor(block, type, part));
+  if (there) return { project, block: there.id };
+  const block = { type, id: newId(), ...freePlace(logic?.blocks), ...(part && { fields: { PART: part } }) };
+  return { project: setLogic(project, screen, { use: 'blocks', blocks: savedWith(logic?.blocks, [...tops, block]) }), block: block.id };
+}
+
+/** How many blocks run when this part is pressed or changed (without it: in the whole screen). */
+export function countIn(project, screen, part) {
+  const logic = project.logic[screen];
+  if (!logic || logic.use === 'code') return 0;
+  const tops = topBlocks(logic.blocks).filter((block) => (part ? isFor(block, 'when_pressed', part) || isFor(block, 'when_edited', part) : blockOf(block.type)?.is === 'when'));
+  return tops.flatMap(allBlocks).filter(isDoing).length;
+}
+
+/** What people see on a part: 'Add a glass', or its name when it has no words. */
+export function partTitle(project, name) {
+  const part = Object.values(project.screens).flatMap((s) => [...allParts(s.parts), ...s.bar]).find((p) => p.name === name);
+  const words = part && (part.label ?? part.props?.text ?? part.props?.label ?? part.props?.words);
+  return typeof words === 'string' && /[\p{L}\p{N}]/u.test(words.replace(/\{[^}]*\}/g, '')) ? words.trim() : name;
+}
+/** A block in words, as it is read: 'when Add a glass is pressed'. project: to call parts and screens what people call them. */
+export function describe(block, project) {
+  const known = blockOf(block?.type);
+  if (!known) return block?.type || '';
+  if (block.type === 'text' || block.type === 'words') return `“${block.fields?.TEXT ?? ''}”`;
+  const args = known.args || [];
+  const say = (arg) => {
+    if (arg.input) {
+      const inner = block.inputs?.[arg.input]?.block || block.inputs?.[arg.input]?.shadow;
+      return inner ? describe(inner, project) : '…';
+    }
+    const value = block.fields?.[arg.field] ?? arg.start ?? '';
+    if (arg.pick === 'part' && project) return partTitle(project, value);
+    if (arg.pick === 'screen' && project) return project.screens[value]?.title || value;
+    return arg.options ? t(arg.options.find(([v]) => v === value)?.[1] ?? arg.options[0][1]) : String(value);
+  };
+  return t(known.text).replace(/%(\d)/g, (_, n) => say(args[n - 1] || {})).trim();
+}
+
+/** A function gets another name where it is used: in this file, and those of "shared" everywhere. */
+export function renameCalls(project, file, from, to) {
+  const rename = (block) => ((block.type === 'run' || block.type === 'result') && block.fields?.NAME === from ? { ...block, fields: { ...block.fields, NAME: to } } : block);
+  const mine = (name) => name === file || file === 'shared';
+  return { ...project, logic: Object.fromEntries(Object.entries(project.logic).map(([name, l]) => [name, l.blocks && mine(name) ? { ...l, blocks: mapBlocks(l.blocks, rename) } : l])) };
+}
+

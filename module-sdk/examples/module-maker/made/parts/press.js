@@ -214,11 +214,11 @@ export const choice = {
     /** What there is to pick from, [{ value, label }]: the words of the part, or a list from the data. */
     function options() {
       const from = p.props.from ? p.value('from', []) : p.props.options;
-      return (Array.isArray(from) ? from : []).map((o) => (o && typeof o === 'object' ? { value: o.id ?? o.title ?? o.name, label: String(o.title ?? o.name ?? '') } : { value: o, label: p.props.from ? String(o) : t(String(o)) }));
+      return (Array.isArray(from) ? from : []).map((o) => (o && typeof o === 'object' ? { value: o.id ?? o.title ?? o.name, label: String(o.title ?? o.name ?? '') } : { value: o, label: p.props.from ? String(o) : p.words(String(o)) }));
     }
     function draw(look, all) {
       if (look === 'menu') {
-        input = el('select', { 'aria-labelledby': id, onchange: () => pick(all[input.selectedIndex - 1]?.value) }, el('option', { value: '', hidden: true }, t('Choose')), all.map((o, i) => el('option', { value: String(i) }, o.label)));
+        input = el('select', { 'aria-labelledby': id, onchange: () => pick(all[input.selectedIndex - 1]?.value) }, el('option', { value: '', hidden: true }, p.words('Choose')), all.map((o, i) => el('option', { value: String(i) }, o.label)));
         if (p.design) input.tabIndex = -1;
         return el('span', { class: 'select' }, input, icon(DOWN));
       }

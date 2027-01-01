@@ -1,0 +1,41 @@
+// All blocks there are, as plain data: what they say, what can be set in them and what they are for. The blocks themselves (editor/define.js), what there is to take
+// (toolbox.js), the code they make (write/*.js) and the guide read it, so a new block only has to be described here and given its code. list/make.js says how.
+// Everything is English here and goes through t() where it shows.
+import { DATA } from './list/data.js';
+import { LOGIC, MATHS } from './list/logic.js';
+import { MESSAGES, NOTES } from './list/notes.js';
+import { DATES, FUNCTIONS, TEXT } from './list/text.js';
+import { SCREEN, WHEN } from './list/when.js';
+
+/** color: of the blocks, white words can be read on it. dark: the same in the dark look; dot: beside the name of the category there. */
+export const CATEGORIES = [
+  { id: 'when', name: 'When', color: '#9a5b00', dark: '#96590a', dot: '#d18a1f', blocks: WHEN },
+  { id: 'screen', name: 'Screen', color: '#1c62b9', dark: '#2464b4', dot: '#5b9be8', blocks: SCREEN },
+  { id: 'data', name: 'Data', color: '#b0400f', dark: '#ad4316', dot: '#e9763f', blocks: DATA },
+  { id: 'notes', name: 'Notes', color: '#1b7340', dark: '#207445', dot: '#4caf78', blocks: NOTES },
+  { id: 'messages', name: 'Messages', color: '#a1326b', dark: '#a03a6e', dot: '#dd6ea6', blocks: MESSAGES },
+  { id: 'logic', name: 'Logic', color: '#5d48b5', dark: '#6350b8', dot: '#9a88ea', blocks: LOGIC },
+  { id: 'maths', name: 'Maths', color: '#3a6b70', dark: '#3f7076', dot: '#6fabb2', blocks: MATHS },
+  { id: 'text', name: 'Text', color: '#7a4b8f', dark: '#7e5192', dot: '#b583cb', blocks: TEXT },
+  { id: 'dates', name: 'Dates', color: '#8a5a2b', dark: '#895c31', dot: '#c29263', blocks: DATES },
+  { id: 'functions', name: 'Functions', color: '#8c3f3f', dark: '#904747', dot: '#cf7f7f', blocks: FUNCTIONS },
+];
+
+export const BLOCKS = CATEGORIES.flatMap(({ id, blocks }) => blocks.map((block) => ({ ...block, category: id })));
+const byType = new Map(BLOCKS.map((block) => [block.type, block]));
+/** What there is to know of a block, or undefined. */
+export const blockOf = (type) => byType.get(type);
+export const categoryOf = (type) => CATEGORIES.find((c) => c.id === byType.get(type)?.category);
+/** All args of a block, those of its further lines too. */
+export const argsOf = (block) => [...(block.args || []), ...(block.more || []).flatMap(([, args]) => args)];
+
+/** The blocks that do what an entry of the guide is about: blocksFor('toast') is ['say', …]. */
+export const blocksFor = (guideId) => BLOCKS.filter((block) => block.guide === guideId).map((block) => block.type);
+
+/** Every English text of the blocks that goes through t(), for the translations. */
+export const blockWords = () => [
+  ...new Set([
+    ...CATEGORIES.map((c) => c.name),
+    ...BLOCKS.flatMap((b) => [b.heading, b.text, b.about, ...(b.more || []).map(([text]) => text), ...argsOf(b).flatMap((a) => (a.options || []).map(([, name]) => name))]),
+  ]),
+].filter((text) => /\p{L}/u.test(String(text || '').replace(/%\d/g, '')));

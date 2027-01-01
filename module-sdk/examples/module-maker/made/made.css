@@ -433,6 +433,9 @@
     gap: 6px;
     min-width: 3.5rem;
   }
+  .field > .name:empty {
+    display: none;
+  }
   .field .stepper input {
     flex: 1 1 auto;
     width: 4rem;

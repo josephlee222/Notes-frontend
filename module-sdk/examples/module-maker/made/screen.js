@@ -2,12 +2,18 @@
 // the others. Whenever data changes the whole screen is gone through once per frame, and each part changes on the page only what is different: a
 // hundred parts take about a millisecond. The maker's canvas draws with this, too: what is planned there is what people get.
 import { animate, el, place, reduced } from 'notes-kit';
-import { compile, isYes } from './expr.js';
-import { namesOf, t } from './texts.js';
+import { compile, fillIn, isYes } from './expr.js';
+import { namesOf, show, t } from './texts.js';
 import { PARTS } from './parts/index.js';
 
 /** One letter for the styles: what a row or a column does with its parts. */
 const LAYOUT = ['grow'];
+/** On the canvas: the words as they are written in the project, and not in the language of the app around it. One that would come to nothing shows what is written. */
+const asPlanned = (world) => (text, values) => {
+  const own = String(text ?? '');
+  const shown = fillIn(world.wordFor?.(own) ?? own, namesOf(values), show);
+  return shown.trim() ? shown : own;
+};
 
 /**
  * A screen of these parts: makeScreen(parts, world) gives { el, update(parts?) }. world is what is around it:
@@ -16,7 +22,8 @@ const LAYOUT = ['grow'];
  *   changed(name)      what the code set for this part: { hidden, disabled, props } or nothing
  *   canChange(field)   whether this data can be changed here
  *   file(path)         the address of a picture of the module's own
- *   design             true on the maker's canvas: nothing can be pressed, and what is empty shows where it is
+ *   design             true on the maker's canvas: nothing can be pressed, and what is empty shows where it is. With it:
+ *                      wordFor(text) a word that the parts have themselves ('Choose') in the project's language; samples(items) things to show in a list that has none
  *   made(part, instance), gone(part)   (optional) to find them again
  */
 export function makeScreen(parts, world) {
@@ -64,6 +71,7 @@ function makePart(first, world) {
   let set = null; // what the code says about it
   let busy = false;
   const get = (name) => namesOf(scope)(name);
+  const words = world.design ? asPlanned(world) : t;
 
   // What a part gets to work with.
   const p = {
@@ -78,7 +86,11 @@ function makePart(first, world) {
     },
     design: !!world.design,
     /** The words of this property, translated and filled in. */
-    text: (key) => t(p.props[key] ?? '', scope),
+    text: (key) => words(p.props[key] ?? '', scope),
+    /** The same for any other words of the part. */
+    words: (text) => words(text, scope),
+    /** (On the canvas.) Things for a list that has none. */
+    samples: (items) => world.samples?.(items) || [{}],
     /** What a sum comes to, or the number, the list… that the code set instead of one. */
     value(key, otherwise) {
       const source = p.props[key];
@@ -160,6 +172,7 @@ function makePart(first, world) {
       if (p.design) {
         view.el.dataset.part = part.name;
         view.el.toggleAttribute('data-sometimes', !!showWhen);
+        view.el.toggleAttribute('data-away', hidden);
       }
       for (const name of LAYOUT) view.el.toggleAttribute(`data-${name}`, !!part.props?.[name]);
       if (!hidden || p.design) view.update();

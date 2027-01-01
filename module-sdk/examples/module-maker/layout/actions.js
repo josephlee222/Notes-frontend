@@ -1,0 +1,79 @@
+// What is done to parts in the planner, as plain functions: each gives the project after it, and the name of what is selected then.
+import { kindOf } from '../model/catalogue.js';
+import { allParts, copyPart, findPart, freeName, movePart, newPart, partNames, putPart, removePart, stepPart } from '../model/project.js';
+
+/** Where something new goes when it is only pressed: into the selected part when that holds others, else after it, else at the end. */
+export function placeFor(project, screen, name) {
+  const at = name ? findPart(project, name) : null;
+  if (!at || at.screen !== screen) return { screen };
+  if (kindOf(at.part.type).holds) return { screen, inside: name };
+  return { screen, inside: at.path.at(-1)?.name, at: at.index + 1 };
+}
+/** A new part of this kind at a place. words(text): what it starts with in the project's language. */
+export function addNew(project, type, to, words = (text) => text) {
+  const part = newPart(project, type);
+  for (const { key, kind } of kindOf(type).props) {
+    const value = part.props[key];
+    if (kind === 'text' && value) part.props[key] = words(value);
+    if (kind === 'options' && Array.isArray(value)) part.props[key] = value.map(words);
+  }
+  return { project: putPart(project, part, to), name: part.name };
+}
+const freshNames = (part, taken) => {
+  const name = freeName(part.name, taken);
+  taken.push(name);
+  return { ...part, name, ...(part.parts && { parts: part.parts.map((p) => freshNames(p, taken)) }) };
+};
+/** A part that was copied or cut before goes to a place, under names that are free. */
+export function paste(project, part, to) {
+  const fresh = freshNames(part, partNames(project));
+  return { project: putPart(project, fresh, to), name: fresh.name };
+}
+export const copy = (project, name) => copyPart(project, name);
+/** It goes; what is beside it is selected, or what it was in. */
+export function remove(project, name) {
+  const { list, index, path } = findPart(project, name);
+  return { project: removePart(project, name), name: (list[index + 1] || list[index - 1] || path.at(-1))?.name ?? null };
+}
+/** One further up or down; at the end of what it is in, out of that. */
+export const step = (project, name, way) => ({ project: stepPart(project, name, way), name });
+/** Out of what it is in, right after that. */
+export function moveOut(project, name) {
+  const around = findPart(project, name)?.path.at(-1);
+  if (!around) return { project, name };
+  const outer = findPart(project, around.name);
+  return { project: movePart(project, name, { screen: outer.screen, inside: outer.path.at(-1)?.name, at: outer.index + 1 }), name };
+}
+/** Into the part before it, or else the one after it, if that holds others. */
+export function moveIn(project, name) {
+  const { screen, list, index } = findPart(project, name);
+  const [before, after] = [list[index - 1], list[index + 1]];
+  if (before && kindOf(before.type).holds) return { project: movePart(project, name, { screen, inside: before.name }), name };
+  if (after && kindOf(after.type).holds) return { project: movePart(project, name, { screen, inside: after.name, at: 0 }), name };
+  return { project, name };
+}
+/** Whether it can be moved up or down at all. */
+export function canStep(project, name, way) {
+  const at = findPart(project, name);
+  return !!at && (!!at.path.length || (way < 0 ? at.index > 0 : at.index < at.list.length - 1));
+}
+
+/** The part that an arrow goes to from this one: 'up' and 'down' beside it, 'out' and 'in'. Without one the first. */
+export function neighbour(project, screen, name, way) {
+  const { parts } = project.screens[screen];
+  const at = name ? findPart(project, name) : null;
+  if (!at || at.screen !== screen) return (way === 'up' ? allParts(parts).at(-1) : parts[0])?.name ?? null;
+  const { part, path, list, index } = at;
+  if (way === 'in') return part.parts?.[0]?.name ?? name;
+  if (way === 'out') return path.at(-1)?.name ?? null;
+  const next = list[index + (way === 'up' ? -1 : 1)];
+  if (next) return next.name;
+  // (At the end of what it is in it goes on beside that.)
+  if (way === 'up') return path.at(-1)?.name ?? name;
+  for (let i = path.length - 1; i >= 0; i--) {
+    const around = i ? path[i - 1].parts : parts;
+    const beside = around[around.indexOf(path[i]) + 1];
+    if (beside) return beside.name;
+  }
+  return name;
+}

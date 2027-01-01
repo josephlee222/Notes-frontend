@@ -10,8 +10,9 @@ export const toast = (text, { undo, action, ...values } = {}) => snack(t(text, v
 /** Whether to go on: if (await confirm('Delete this book?', { ok: 'Delete', danger: true })) … text: more about it. */
 export const confirm = (title, { text, ok = word('OK'), danger = false, ...values } = {}) => question({ title: t(title, values), text: text && t(text, values), ok: words(ok), danger });
 
-/** Ask for a line of text: const name = await ask('What is it called?'). Null when it was dismissed. value: what is there already; label, hint; ok: the button. */
-export const ask = (title, { value = '', label = word('Name'), hint, ok = word('OK'), most = 200 } = {}) => prompt({ title: t(title), value: String(value ?? ''), label: words(label), placeholder: words(hint) || '', ok: words(ok), maxLength: most });
+/** Ask for a line of text: const name = await ask('What is it called?'). Null when it was dismissed. value: what is there already; label: over the field; hint: in it, while it is empty; ok: the button. */
+export const ask = (title, { value = '', label = '', hint, ok = word('OK'), most = 200, ...values } = {}) =>
+  prompt({ title: t(title, values), value: String(value ?? ''), label: words(label), ...(!label && { 'aria-label': t(title, values) }), placeholder: words(hint) || '', ok: words(ok), maxLength: most });
 
 /** Let the person pick one: const size = await choose('Which size?', ['Small', 'Large']). Gives the one that was picked, null when it was dismissed. They may be things with a
  *  title, such as records. */

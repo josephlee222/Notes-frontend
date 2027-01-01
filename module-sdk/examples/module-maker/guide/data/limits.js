@@ -1,0 +1,73 @@
+// How much there may be of what (the server's and the app's own numbers), and what the closed box doesn't let through.
+const topic = (id, title, text, body, more) => ({ id, kind: 'topic', title, code: '', text, body, ...more });
+const table = (head, ...rows) => ({ table: { head, rows } });
+
+export default [
+  topic('limits-calls', 'How often you can ask', 'What a module may ask of the server in a minute and a day. Over that, calls fail with `rate_limited`.', [
+    table(['What', 'For each person'],
+      ['All calls to notes, labels, storage and files together', '240 in a minute'],
+      ['Notes made or changed', '30 in a minute, 1,000 in a day. Each note of `notes.updateMany()` counts.'],
+      ['Pictures and packages sent', '30 in a minute, 1,000 in a day']),
+    'That is plenty when you don\'t ask again and again:',
+    { list: [
+      'Keep what you have read, and ask again in `when.notesChange()` only.',
+      'While someone types a search, wait until they stop, as with `atMost()`.',
+      'For many notes, one `notes.updateMany()` is one call.',
+      'Your own data is saved together, a moment after the last change.',
+    ] },
+  ], { find: 'rate quota requests per minute speed many', see: ['error:rate_limited', 'atMost', 'notes.updateMany'] }),
+  topic('limits-notes', 'How much fits in notes', 'How long and how many, for what a module reads and writes.', [
+    table(['What', 'At most'],
+      ['Notes from one `notes.list()`', '200, and 20 when you don\'t say. Get more with `offset`.'],
+      ['Notes in one `notes.updateMany()`', '200'],
+      ['A title', '255 letters'],
+      ['Labels of a note', '50, with up to 255 letters each'],
+      ['The words in `query`', '200 letters, of which the first 10 words count'],
+      ['The text of a block', '100,000 letters'],
+      ['The height of a block', '2,400 pixels'],
+      ['A message of `ui.toast()`', '200 letters']),
+  ], { find: 'maximum size length characters', see: ['notes.list', 'notes.updateMany'] }),
+  topic('limits-storage', 'How much can be kept', 'Each module has 1 MB for each person.', [
+    table(['What', 'At most'],
+      ['All of it together', '1 MB, which is about 500 pages of text'],
+      ['Keys', '1,000'],
+      ['The name of a key', '128 letters']),
+    'The data of your module is one of those keys. When a list grows for years, such as one line for each glass, keep a line for each day, or only the last year:',
+    { code: 'data.log = lastOf(data.log, 365);' },
+  ], { find: 'maximum space size megabyte keys full', see: ['storage', 'error:storage_full', 'lastOf'] }),
+  topic('limits-files', 'How big pictures can be', 'How big they may be.', [
+    table(['What', 'At most'],
+      ['A picture for `uploads.add()`', '25 MB. Photos are made smaller by the app first.'],
+      ['A zip for `packages.offer()`', '10 MB'],
+      ['Waiting for an upload', '10 minutes']),
+  ], { find: 'maximum size upload megabyte', see: ['uploads.add', 'limits-package'] }),
+  topic('limits-package', 'How big a package can be', 'What the zip of a module may be. The maker looks after this, and says when something is too much.', [
+    table(['What', 'At most'],
+      ['The zip', '10 MB, and 25 MB unpacked'],
+      ['Files', '500, each with a path of up to 200 letters'],
+      ['`module.json`', '100 KB'],
+      ['Places where it shows', '20'],
+      ['Websites in `network`', '10'],
+      ['Languages of a text in `module.json`', '30']),
+    'Only these kinds of files may be in it: .html .js .mjs .css .json .map .txt .svg .png .jpg .jpeg .webp .gif .ico .woff2 .wasm',
+  ], { find: 'maximum zip size files types', see: ['manifest', 'try-and-pack'] }),
+  topic('sandbox', 'What doesn\'t work in here', 'A module runs in a closed box in the page. Some things that work on a website do nothing there, often without a word.', [
+    table(['This does nothing', 'Do this'],
+      ['`alert()`, `confirm()`, `prompt()` of the browser', '`tell()`, `confirm()` and `ask()`. They have the same names, but need `await`.'],
+      ['`localStorage`, cookies, IndexedDB', '`data`, or `storage`'],
+      ['Links to websites, `window.open()`', 'Show the address, and let people copy it with `copyText()`.'],
+      ['Downloads', '`ui.saveFile()` for a picture. For a text, make a note of it or copy it.'],
+      ['`fetch()` from websites that weren\'t named', 'Add the website under Details, in Permissions.'],
+      ['Scripts, styles and fonts from other websites', 'Put a copy into the module as a file.'],
+      ['`<script>` in the page, `onclick="…"`, `eval()`', 'Code in files, and `onclick` of `el()`'],
+      ['Reading the clipboard', 'A field that people paste into'],
+      ['`navigator.clipboard.writeText()`', '`copyText()`, right after a press'],
+      ['`print()`, full screen, camera, microphone, location', 'There is no way to ask for them.'],
+      ['Sending a form', 'The `submit` event with `preventDefault()`'],
+      ['`new Worker(\'./worker.js\')`', 'Start it from a blob, as below.']),
+    { heading: 'A worker' },
+    'For long calculations that would stop the page:',
+    { code: "const file = new URL('./worker.js', import.meta.url).href;\nconst start = `importScripts(${JSON.stringify(file)})`;\nconst worker = new Worker(URL.createObjectURL(new Blob([start], { type: 'text/javascript' })));\nworker.onmessage = ({ data: answer }) => (data.result = answer);\nworker.postMessage(1000);" },
+    'WebAssembly works, too: `WebAssembly.instantiateStreaming(fetch(\'./engine.wasm\'))`.',
+  ], { find: 'forbidden blocked not working localstorage alert popup download link fetch cookie security', see: ['storage', 'ui.saveFile', 'copyText', 'permission:network'] }),
+];

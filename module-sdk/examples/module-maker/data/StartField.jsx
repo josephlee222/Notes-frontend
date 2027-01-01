@@ -1,0 +1,96 @@
+// What a piece of data is at first: a field that fits its kind.
+import { useState } from 'react';
+import { Button, OutlinedInput } from '@mui/material';
+import { isEnter, t, tn } from 'notes-kit/react';
+import { Labelled, Segments, TextInput } from '../ui/controls.jsx';
+import { isNumbers, linesOf, listFrom, numberFrom } from './values.js';
+
+/** value, onChange(value): undefined while what is written isn't a value. onDone: Enter was pressed. */
+export function StartField({ kind, value, onChange, onDone }) {
+  const label = t('At first');
+  const enter = (e) => isEnter(e) && !e.shiftKey && (e.preventDefault(), onDone?.());
+  if (kind === 'number') return <NumberStart {...{ label, value, onChange, enter }} />;
+  if (kind === 'text')
+    return <TextInput label={label} value={value} onChange={onChange} multiline maxRows={6} placeholder={t('Empty')} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && enter(e)} />;
+  if (kind === 'yesno')
+    return (
+      <Labelled label={label}>
+        <Segments label={label} value={!!value} onChange={onChange} options={[{ value: true, label: t('Yes') }, { value: false, label: t('No') }]} />
+      </Labelled>
+    );
+  if (kind === 'date')
+    return (
+      <TextInput
+        label={label}
+        type="date"
+        value={value}
+        onChange={onChange}
+        onKeyDown={enter}
+        note={value ? undefined : t('No day is chosen at first.')}
+        endAdornment={value && <Button size="small" onClick={() => onChange('')} sx={{ minHeight: 32, ml: 1, flex: 'none' }}>{t('No day')}</Button>}
+        sx={{ maxWidth: 320 }}
+      />
+    );
+  if (kind === 'list') return <ListStart {...{ label, value, onChange }} />;
+  return null;
+}
+
+function NumberStart({ label, value, onChange, enter }) {
+  const [text, setText] = useState(() => String(value ?? 0));
+  const wrong = numberFrom(text) === null;
+  return (
+    <TextInput
+      label={label}
+      value={text}
+      error={wrong && t('Write a number, such as 8 or 2.5.')}
+      onChange={(now) => {
+        setText(now);
+        onChange(numberFrom(now) ?? undefined);
+      }}
+      onKeyDown={enter}
+      inputProps={{ inputMode: 'decimal' }}
+      sx={{ maxWidth: 200 }}
+    />
+  );
+}
+
+function ListStart({ label, value, onChange }) {
+  const [text, setText] = useState(() => linesOf(value));
+  const list = listFrom(text);
+  return (
+    <TextInput
+      label={label}
+      value={text}
+      onChange={(now) => {
+        setText(now);
+        onChange(listFrom(now));
+      }}
+      multiline
+      minRows={3}
+      maxRows={9}
+      placeholder={t('One on each line')}
+      note={!list.length ? t('One number or text on each line. Or leave it empty.') : isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts')}
+    />
+  );
+}
+
+/** A small number field, for the cells of a table. */
+export function NumberCell({ label, value, onChange, sx }) {
+  const [text, setText] = useState(() => String(value ?? 0));
+  return (
+    <OutlinedInput
+      fullWidth
+      size="small"
+      value={text}
+      error={numberFrom(text) === null}
+      onChange={(e) => {
+        setText(e.target.value);
+        const now = numberFrom(e.target.value);
+        if (now !== null) onChange(now);
+      }}
+      onBlur={() => setText(String(value ?? 0))}
+      slotProps={{ input: { inputMode: 'decimal', autoComplete: 'off', 'aria-label': label } }}
+      sx={sx}
+    />
+  );
+}

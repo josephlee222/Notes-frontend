@@ -28,12 +28,20 @@ export function textsInCode(code) {
   if (/\b(?:confirm|ask|choose)\(/.test(plain)) for (const [, one] of plain.matchAll(MORE)) found.add(read(one));
   return [...found];
 }
+/** What tn() is given, by the text for several: that is the one which gets translated. */
+const onesInCode = (code) => new Map([...withoutComments(code).matchAll(TWO)].map(([, one, several]) => [read(several), read(one)]));
+
+const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+const COMPARED = new RegExp(`(?:[=<>]|\\bcontains\\b)\\s*(?:${QUOTED.source})`, 'g');
+/** Whether what stands in {…} has words of its own that are shown: {plural(n, "glass", "glasses")}, {done ? "Done" : "Open"}. Not {sum(books, "pages")}. */
+export const saysWords = (hole) => /\b(?:plural|if)\s*\(|\?|\bor\b/.test(hole) && (hole.replace(COMPARED, '').match(QUOTED) || []).some((words) => /\p{L}/u.test(words));
 /** Whether there is anything to translate: not in '5' or '{glasses} / {goal}'. */
-export const hasWords = (text) => /\p{L}/u.test(String(text).replace(/\{\{|\}\}|\{[^{}]*\}/g, ''));
+export const hasWords = (text) => /\p{L}/u.test(String(text).replace(/\{\{|\}\}|\{[^{}]*\}/g, '')) || holes(text).some(saysWords);
 
 /**
- * All texts: [{ text, where: [{ kind, name, type?, key? }] }], in the order in which people meet them. kind: 'name' and 'summary' of the module, 'place' (a title
- * in the app's menus), 'screen', 'bar', 'part', 'blocks' or 'code' (name: of the screen or the file).
+ * All texts: [{ text, one?, where: [{ kind, name, type?, key? }] }], in the order in which people meet them. kind: 'name' and 'summary' of the module, 'place' (a title
+ * in the app's menus), 'screen', 'bar', 'part', 'blocks' or 'code' (name: of the screen or the file). one: how it says it for a single thing, where the text is the
+ * one for several (tn); Japanese and Chinese have one way for both.
  */
 export function textsOf(project) {
   const all = new Map();
@@ -65,10 +73,15 @@ export function textsOf(project) {
     }
   }
   addLogic('shared');
-  for (const [name, body] of Object.entries(project.files)) if (name.endsWith('.js')) textsInCode(body).forEach((text) => add(text, { kind: 'code', name }));
+  for (const [name, body] of Object.entries(project.files)) if (name.endsWith('.js')) addCode(body, { kind: 'code', name });
   function addLogic(name) {
     const { code, use } = codeOf(project, name);
-    textsInCode(code).forEach((text) => add(text, { kind: use, name }));
+    addCode(code, { kind: use, name });
+  }
+  function addCode(code, where) {
+    if (!code.trim()) return;
+    textsInCode(code).forEach((text) => add(text, where));
+    for (const [several, one] of onesInCode(code)) if (all.has(several) && one !== several) all.get(several).one = one;
   }
   return [...all.values()];
 }
@@ -78,9 +91,18 @@ export const builtIn = (language, text) => WORDS[language]?.[text] ?? OWN[langua
 /** The translation of a text, or undefined while there is none. */
 export const wordOf = (project, language, text) => project.words[language]?.[text] || (project.language === 'en' ? builtIn(language, text) : undefined);
 
-const sorted = (text) => holes(text).map((h) => h.replace(/\s+/g, '')).sort().join('|');
-/** What is in {…} in the one and not in the other: a translation has to have the same, in any order. */
-export const sameHoles = (text, other) => sorted(text) === sorted(other);
+const bare = (hole) => hole.replace(/\s+/g, '');
+const needed = (text) => [...new Map(holes(text).filter((h) => !saysWords(h)).map((h) => [bare(h), h])).values()];
+const without = (these, those) => these.filter((h) => !those.some((other) => bare(other) === bare(h)));
+/**
+ * How what stands in {…} differs in a translation: { missing, more }, as written and without the brackets. It has to have the same, in any order and as often as it
+ * likes. Only what says words itself ({plural(n, "glass", "glasses")}) is up to each language.
+ */
+export const holesOff = (text, word) => ({ missing: without(needed(text), needed(word)), more: without(needed(word), needed(text)) });
+export const sameHoles = (text, word) => {
+  const { missing, more } = holesOff(text, word);
+  return !missing.length && !more.length;
+};
 
 /** How far a language is: { done, total, missing: [text], wrong: [text] }. */
 export function progressOf(project, language, texts = textsOf(project)) {

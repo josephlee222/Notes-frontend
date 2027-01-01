@@ -138,12 +138,13 @@ export function ProjectProvider({ value: { key, project: first, stamp: firstStam
 }
 
 const GONE = 400; // ms after which a dialog that was closed has faded away
+let count = 0;
 function useDialogs() {
   const [dialogs, set] = useState([]);
   const show = useCallback(
     (Component, props) =>
       new Promise((resolve) => {
-        const id = Symbol('dialog');
+        const id = ++count;
         const close = (value = null) => {
           set((all) => all.map((d) => (d.id === id ? { ...d, open: false } : d)));
           setTimeout(() => set((all) => all.filter((d) => d.id !== id)), GONE);

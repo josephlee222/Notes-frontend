@@ -3,7 +3,7 @@ import NOTE from 'notes-kit/icons/StickyNote2Outlined';
 import { animate, el, icon, leave, place, refill, titleOf } from 'notes-kit';
 import { sorted } from '../functions.js';
 import { compile, isYes } from '../expr.js';
-import { namesOf, t } from '../texts.js';
+import { namesOf } from '../texts.js';
 import { gapOf, pressable, put, say } from './tools.js';
 
 const box = (look) => ({
@@ -63,7 +63,8 @@ export const list = {
         const { look = 'lines' } = p.props;
         put(node, { className: `part list ${look}` });
         let all = things(p);
-        if (p.design && !all.length) all = (p.samples?.(p.props.items) || [{}]).map((item, index) => ({ item, index }));
+        // (On the canvas a few are enough: the first is the one that is planned, the others show how it goes on.)
+        if (p.design) all = (all.length ? all : p.samples(p.props.items).map((item, index) => ({ item, index }))).slice(0, 3);
         const next = new Map();
         const seen = new Map(); // (the same text twice in a list is two things)
         for (const at of all) {
@@ -83,11 +84,16 @@ export const list = {
           it.at = at;
           it.turn(!p.design && p.pressable);
           p.children(it.inner, at);
+          if (p.design) it.el.toggleAttribute('data-copy', next.size > 0);
           next.set(key, it);
         }
         for (const [key, it] of rows) {
           if (next.has(key)) continue;
           p.drop(it.inner);
+          if (p.design) {
+            it.el.remove();
+            continue;
+          }
           // (It closes up instead of jumping.)
           it.el.style.overflow = 'hidden';
           leave(it.el, { frames: [{ height: `${it.el.offsetHeight}px`, opacity: 1 }, { height: 0, opacity: 0, paddingBlock: 0 }], duration: 200 });
@@ -121,7 +127,7 @@ export const notes = {
         const { look = 'cards', label = '', nested, most = 10, excerpt = true } = p.props;
         put(node, { className: `part list notes ${look}` });
         // (Found by the app, which says so when there is something newer.)
-        const { notes: all, error, ready } = p.notes({ label: t(label, p.scope), query: p.text('query'), nested: !!nested, limit: Math.min(+most || 10, 100) });
+        const { notes: all, error, ready } = p.notes({ label: p.words(label), query: p.text('query'), nested: !!nested, limit: Math.min(+most || 10, 100) });
         const words = error ? error : ready ? p.text('empty') : '';
         refill(node, `${words} ${excerpt} ${ready} ${all.map((n) => `${n.id} ${n.updated_at} ${n.title} ${n.excerpt} ${n.color}`).join()}`, () =>
           all.length
