@@ -120,13 +120,13 @@ export function canStep(project, name, way) {
   return !!at && ((way < 0 ? at.index > 0 : at.index < at.list.length - 1) || !!placeOut(project, name, way));
 }
 
-/** The part that an arrow goes to from this one: 'up' and 'down' beside it, 'out' and 'in'. Without one the first. */
-export function neighbour(project, screen, name, way) {
+/** The part that an arrow goes to from this one: 'up' and 'down' beside it, 'out' and 'in'. Without one the first. panes: see fitPlace. */
+export function neighbour(project, screen, name, way, panes) {
   const { parts } = project.screens[screen];
   const at = name ? findPart(project, name) : null;
   if (!at || at.screen !== screen) return (way === 'up' ? allParts(parts).at(-1) : parts[0])?.name ?? null;
   const { part, path, list, index } = at;
-  if (way === 'in') return part.parts?.[0]?.name ?? name;
+  if (way === 'in') return panes?.[name] ?? part.parts?.[0]?.name ?? name;
   if (way === 'out') return path.at(-1)?.name ?? null;
   const next = list[index + (way === 'up' ? -1 : 1)];
   if (next) return next.name;

@@ -8,13 +8,14 @@ import { dropAt } from './drop.js';
 import { EmptyWords, Frame } from './Frame.jsx';
 import { onCanvasKey } from './keys.js';
 import { varsOf } from './looks.js';
-import { elementsIn, partsAt } from './measure.js';
+import { elementsIn, partsAt, viewOf } from './measure.js';
 import { Overlay } from './Overlay.jsx';
 import { kindName, useDragging, usePlanner } from './Planner.jsx';
 import { useScreen } from './useScreen.js';
 
 const COMPUTER = { page: 960, block: 720 }; // how wide the computer's look is
 const ROOM = 24; // around the frame
+const WAIT = 500; // ms over the label of a tab before it opens for what is dragged
 
 /** wide: as on a computer; dark: in dark colours; bare: the phone is the frame; below: px at the bottom that something lies over; onScreen: the bar or the head of the screen was pressed. */
 export function Canvas(props) {
@@ -23,7 +24,7 @@ export function Canvas(props) {
 }
 function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
   const planner = usePlanner();
-  const { project, screen, parts, selected, select, drag, whatIs } = planner;
+  const { project, screen, parts, selected, select, drag, grab, panes, openPane } = planner;
   const place = placeOfScreen(project, screen);
   const first = project.places[place].screens[0] === screen;
   const scroller = useRef(null);
@@ -47,7 +48,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
 
   const mode = dark ? 'dark' : 'light';
   const vars = useMemo(() => varsOf(mode), [mode]);
-  const { host, layer, boxes, now } = useScreen(project, screen, { mode, layoutKey: `${width} ${scale}` });
+  const { host, layer, boxes, now } = useScreen(project, screen, { mode, layoutKey: `${width} ${scale}`, panes });
   const node = useCallback((name) => host.current?.shadowRoot && elementsIn(host.current.shadowRoot).get(name), [host]);
   const label = selected && boxes?.all.has(selected) ? kindName(findPart(project, selected).part) : '';
 
@@ -61,7 +62,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
         find({ x, y }, what) {
           if (!now.current) return null;
           const { left, top } = layer.current.getBoundingClientRect();
-          return dropAt(now.current.root, { x: x - left, y: y - top }, what.name);
+          return dropAt(now.current.root, { x: x - left, y: y - top }, what.name, what.type);
         },
       }),
     [drag, now, layer],
@@ -72,7 +73,13 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
     const it = node(moving);
     if (it) it.style.opacity = '0.35';
     return () => void (it && (it.style.opacity = ''));
-  }, [moving, node]);
+  }, [moving, node, panes]);
+  const over = dragging?.target?.id === 'canvas' && dragging.drop?.pane;
+  useEffect(() => {
+    if (!over) return undefined;
+    const timer = setTimeout(openPane, WAIT, over);
+    return () => clearTimeout(timer);
+  }, [over, openPane]);
 
   // ---- Pressing ----
   const last = useRef(null); // the innermost part of the press before
@@ -83,7 +90,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
   const onPointerDown = (e) => {
     const path = under(e);
     const name = path.includes(selected) ? selected : path[0];
-    if (name) drag.grab(e, whatIs(findPart(project, name).part));
+    if (name) grab(e, findPart(project, name).part);
   };
   const onClick = (e) => {
     e.stopPropagation();
@@ -105,7 +112,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
   // What is selected from somewhere else comes into view, above what lies over the canvas, and so does one that gets taller.
   const tall = Math.round((selected && boxes?.all.get(selected)?.rect.h) || 0);
   useEffect(() => {
-    const rect = selected && now.current?.all.get(selected)?.rect;
+    const rect = selected && now.current && viewOf(now.current, selected);
     if (!rect || drag.state) return;
     const view = scroller.current;
     const top = rect.y + layer.current.getBoundingClientRect().top - view.getBoundingClientRect().top;

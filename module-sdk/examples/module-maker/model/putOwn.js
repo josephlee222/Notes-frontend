@@ -18,17 +18,12 @@ const meeting = (project, own, screen) => [['main', screen], [SHARED, SHARED]].f
 
 /** Whether ownCode.js has to be there to put this in: [that] as `code` of putOwn. */
 export const needsCode = (project, own, { screen }) => Object.values(own.logic).some(isCode) || meeting(project, own, screen).some(([, here]) => isCode(project.logic[here]));
-/** The screens (and 'shared') whose blocks become code, as what it does can't be said in blocks. blocks: as in putOwn. */
-export const turnsToCode = (project, own, { screen }, blocks) => {
-  const now = asBlocks(project, own, screen, blocks);
-  return meeting(project, now, screen).filter(([mine, here]) => isCode(now.logic[mine]) && !isCode(project.logic[here])).map(([, here]) => here);
-};
-/** Code that comes to blocks is made into blocks where it can be. */
-const asBlocks = (project, own, screen, blocks) =>
-  meeting(project, own, screen).reduce((now, [mine, here]) => {
-    const made = blocks && isCode(own.logic[mine]) && !isCode(project.logic[here]) ? blocks(own.logic[mine].text, { project: own, name: mine }) : null;
-    return made ? setLogic(now, mine, { use: 'blocks', text: '', blocks: made }) : now;
-  }, own);
+/** The files of a part that are code and come to blocks: [its own, that of the project]. */
+const toBlocks = (project, own, { screen }) => meeting(project, own, screen).filter(([mine, here]) => isCode(own.logic[mine]) && !isCode(project.logic[here]));
+/** The screens (and 'shared') whose blocks become code when this is put in. */
+export const turnsToCode = (project, own, to) => toBlocks(project, own, to).map(([, here]) => here);
+/** The part with blocks where its code comes to blocks, as far as blocks can say it. withBlocks: that of blocks/read/index.js. */
+export const inBlocks = (project, own, to, withBlocks) => withBlocks(own, toBlocks(project, own, to).map(([mine]) => mine)).project;
 
 /** Whether one piece of data can be both: the same kind, and no field of both is of another kind. */
 const isSameData = (a, b) => a.kind === b.kind && entries(a.fields || {}).every(([name, { kind }]) => !has(b.fields || {}, name) || b.fields[name].kind === kind);
@@ -121,16 +116,14 @@ function renameShared(own, names, code) {
  * Put it where `to` says, as in putPart: { project, name: what it is called here, left: { pictures: [names], unread } }.
  *   join     data that is here by the same name is used, where it can be (clashOf); without it, what comes gets another name
  *   code     ownCode.js, where needsCode() says so
- *   blocks   blocks(code, { project, name }) gives the blocks (as Blockly saves them) that say the same, or null
  *   room     how many letters of pictures may still come; when there are more they stay out. unread: what it does has a mistake in it, and stayed out
  */
-export function putOwn(project, given, to, { join = false, code, blocks, room = Infinity } = {}) {
+export function putOwn(project, given, to, { join = false, code, room = Infinity } = {}) {
   const left = { pictures: [], unread: false };
   if (!given.screens.main?.parts.length) return { project, name: null, left };
-  let own = asBlocks(project, given, to.screen, blocks);
-  const readable = Object.fromEntries(entries(own.logic).filter(([, logic]) => !isCode(logic) || code.codePieces(logic.text)));
-  left.unread = Object.keys(readable).length < Object.keys(own.logic).length;
-  own = turnTo({ ...own, logic: readable, name: '-' }, project.language); // (what it is called isn't one of its texts)
+  const readable = Object.fromEntries(entries(given.logic).filter(([, logic]) => !isCode(logic) || code.codePieces(logic.text)));
+  left.unread = Object.keys(readable).length < Object.keys(given.logic).length;
+  let own = turnTo({ ...given, logic: readable, name: '-' }, project.language); // (what it is called isn't one of its texts)
 
   own = renamePictures(project, own);
   for (const name of partNames(own)) if (partNames(project).includes(name)) own = renamePart(own, name, freeName(name, [...partNames(project), ...partNames(own)]));
@@ -151,8 +144,8 @@ export function putOwn(project, given, to, { join = false, code, blocks, room = 
 
   // What it does. First what is shared: what comes with it is called by its name there.
   const taken = [project, own].flatMap(functionsOf);
-  const inBlocks = Object.entries(project.logic).filter(([name, logic]) => name !== SHARED && !isCode(logic)).flatMap(([, logic]) => [...blockPieces(logic.blocks).makers.keys()]);
-  const shared = joinLogic(project, own, SHARED, SHARED, { avoid: new Set(inBlocks), taken }, code);
+  const ofScreens = entries(project.logic).filter(([name, logic]) => name !== SHARED && !isCode(logic)).flatMap(([, logic]) => [...blockPieces(logic.blocks).makers.keys()]);
+  const shared = joinLogic(project, own, SHARED, SHARED, { avoid: new Set(ofScreens), taken }, code);
   let now = shared.project;
   own = renameFiles(project, renameShared(own, shared.names, code));
   if (now.logic[SHARED]) own = { ...own, logic: { ...own.logic, [SHARED]: now.logic[SHARED] } }; // (what is written in code from here on has to know them)

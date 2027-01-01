@@ -1,5 +1,6 @@
 // What lies over the canvas: a line around the part that is selected or pointed at, with its name, and where something goes that is dragged.
 import { Box } from '@mui/material';
+import { labelOf } from './measure.js';
 import { useDragging } from './Planner.jsx';
 
 const BLUE = '#1a73e8'; // (the one of the mockups; it is readable on light and on dark)
@@ -12,12 +13,12 @@ export function Overlay({ boxes, selected, hovered, node, height, label }) {
   const dragging = useDragging();
   const drop = dragging?.target?.id === 'canvas' ? dragging.drop : null;
   const box = selected && boxes.all.get(selected);
-  const over = hovered && hovered !== selected && !dragging && boxes.all.get(hovered);
+  const over = hovered && hovered !== selected && !dragging && (boxes.all.get(hovered)?.rect || labelOf(boxes, hovered));
   const around = drop?.inside != null && boxes.all.get(drop.inside);
   const below = box && box.rect.y + box.rect.h + 6 + TAG < height;
   return (
     <Box aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
-      {over && <Box sx={{ ...line, border: `1px solid ${BLUE}`, opacity: 0.7 }} style={style(over.rect, 3, radiusOf(node(hovered), 3))} />}
+      {over && <Box sx={{ ...line, border: `1px solid ${BLUE}`, opacity: 0.7 }} style={style(over, 3, radiusOf(node(hovered), 3))} />}
       {box && !dragging && (
         <>
           <Box data-testid="selected" sx={{ ...line, border: `2px solid ${BLUE}` }} style={style(box.rect, 4, radiusOf(node(selected), 4))} />

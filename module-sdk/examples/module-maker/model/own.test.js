@@ -102,6 +102,12 @@ suite('taking a part', () => {
     const all = takePart(p, 'add', { also: also.map(({ id }) => id) });
     expect([topBlocks(all.own.logic.main.blocks).length, all.brings.data]).toEqual([3, ['glasses', 'goal']]);
   });
+  it('takes all data for what does something with all of it', () => {
+    const { also, own } = takePart(templates.notestats, 'headingsCard', { code });
+    expect([also.map(({ block, on }) => [block.type, on]), Object.keys(own.data)]).toEqual([[['when_note_change', false]], ['headings']]);
+    const all = takePart(templates.notestats, 'headingsCard', { code, also: [also[0].id] });
+    expect(all).toMatchObject({ needs: 'note', own: { data: templates.notestats.data }, brings: { files: ['stats.js'] } });
+  });
   it('leaves out what the data starts with', () => {
     const { own, brings } = takePart(templates.picker, 'pickOne', { start: false });
     expect([own.data.choices.start, own.data.picked.start]).toEqual([[], '']);
