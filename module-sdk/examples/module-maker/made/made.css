@@ -749,6 +749,11 @@
     flex-basis: 9.5rem;
     min-width: min-content;
   }
+  /* (A day with its year, and the sign for the calendar.) */
+  .row > .field.date {
+    flex-basis: 11rem;
+    min-width: min(11rem, 100%);
+  }
   .field > .name:empty {
     display: none;
   }

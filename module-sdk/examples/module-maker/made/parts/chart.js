@@ -41,9 +41,11 @@ function sharesOf(p) {
   if (!p.design || all.some(({ value }) => value > 0)) return all;
   return p.samples(p.props.values).map((one, i, { length }) => ({ name: nameOf(nameField && isThing(one) ? one[nameField] : one), value: length - i }));
 }
+/** Which ones stand out. (Equal ones that are the highest all do.) */
 const markedIn = (rows, mark = 'last') => {
   const values = rows.map(({ value }) => value ?? -Infinity);
-  return mark === 'none' ? -1 : mark === 'highest' ? values.indexOf(Math.max(...values)) : values.findLastIndex((v) => v > -Infinity);
+  const highest = Math.max(...values);
+  return mark === 'none' ? [] : mark === 'highest' ? values.flatMap((v, i) => (v === highest ? [i] : [])) : [values.findLastIndex((v) => v > -Infinity)];
 };
 
 const FEW = 14; // no more bars than this have all of their names below
@@ -59,7 +61,7 @@ function bars(node, { rows, marked, top, labels }) {
   const marks = rows.map(({ name, long }, i) => {
     const bar = node.children[i];
     const fill = bar.firstChild.firstChild;
-    bar.classList.toggle('marked', i === marked);
+    bar.classList.toggle('marked', marked.includes(i));
     bar.classList.toggle('zero', !values[i]);
     fill.style.height = `${values[i] ? Math.max((values[i] / full) * 100, 4) : 0}%`;
     say(bar.lastChild, (rows.length - 1 - i) % every ? '' : name);
@@ -119,7 +121,8 @@ export const chart = {
         const nothing = p.words('Nothing here yet');
         put(node, { className: `part chart look-${next} ${height}` });
         const rows = next === 'pie' ? [] : rowsOf(p);
-        const what = next === 'pie' ? { slices: slicesOf(sharesOf(p), p.words('Other')) } : { rows, labels, marked: markedIn(rows, mark), top: numberOf(p.value('top'), 0), low: numberOf(p.value('low'), null) };
+        const marked = markedIn(rows, mark);
+        const what = next === 'pie' ? { slices: slicesOf(sharesOf(p), p.words('Other')) } : { rows, labels, marked: next === 'line' ? marked[0] : marked, top: numberOf(p.value('top'), 0), low: numberOf(p.value('low'), null) };
         const now = JSON.stringify([next, what, nothing]);
         if (now === key) return;
         leave();

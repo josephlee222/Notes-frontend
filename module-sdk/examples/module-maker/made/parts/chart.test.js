@@ -31,6 +31,12 @@ describe('a chart', () => {
     update();
     expect([el.querySelectorAll('.bar')[0] === first, el.querySelectorAll('.bar').length, first.querySelector('i').style.height]).toEqual([true, 3, '25%']);
   });
+  it('marks the highest, and all of them when there are several', () => {
+    const { el } = show({ data: { points: [14, 3, 14, 5] }, parts: ['bars', 'line'].map((look) => part('chart', look, { look, values: 'points', mark: 'highest' })) });
+    expect([...el.querySelectorAll('.bar')].map((bar) => bar.classList.contains('marked'))).toEqual([true, false, true, false]);
+    // (A number stands at the one of a line, and two would be in each other's way.)
+    expect([...el.querySelectorAll('.dot')].map((dot) => dot.classList.contains('marked'))).toEqual([true, false, false, false]);
+  });
   it('is a line with its numbers, and a gap where one is missing', () => {
     const { el } = show({ data: { all: [{ id: 'a', day: '2026-12-30', kg: 71 }, { id: 'b', day: '2026-12-31' }, { id: 'c', day: '2027-01-01', kg: 70 }] }, parts: [part('chart', 'one', { look: 'line', values: 'all', field: 'kg', labels: 'names', nameField: 'day' })] });
     expect([...el.querySelectorAll('.scale small, .names small')].map((one) => one.textContent)).toEqual(['71', '70', '12/30', '12/31', '1/1']);

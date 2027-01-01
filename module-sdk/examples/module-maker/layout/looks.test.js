@@ -17,3 +17,8 @@ test('the colours, light and dark', () => {
   expect(varsOf('dark')['--notes-background']).toBe('#1c1c1c');
   expect(varsOf('dark')['--notes-on-primary-container']).toBe('#FFE082');
 });
+test('a day in a row has room for its year', () => {
+  // (Chrome needs the most for one, 171px; what is beside it goes to the next line before that.)
+  const [, least] = /\.row > \.field\.date \{[^}]*min-width: min\((\d+)rem, 100%\)/.exec(styles());
+  expect(least * 16).toBeGreaterThan(171);
+});
