@@ -3,7 +3,7 @@
 import { ui } from 'notes-sdk';
 import { snack, t as own, trouble } from 'notes-kit';
 
-const all = { pressed: new Map(), edited: new Map(), changes: new Map(), opens: new Map(), newDay: [], notesChange: [], noteChange: [], every: [] };
+const all = { pressed: new Map(), edited: new Map(), done: new Map(), moved: new Map(), changes: new Map(), opens: new Map(), newDay: [], notesChange: [], noteChange: [], every: [] };
 const listeners = new Set(); // told when one was added
 const add = (kind, name, fn) => {
   if (typeof fn !== 'function') throw new TypeError(`when.${kind} needs a function`);
@@ -22,6 +22,11 @@ export const when = {
   pressed: (part, fn) => add('pressed', part, fn),
   /** Something was filled in or switched: when.edited('name', (value, item) => …). It is in the part's data already. */
   edited: (part, fn) => add('edited', part, fn),
+  /** The time of a timer is up, also when that was while the module was closed: when.done('rest', () => …). In a list it gets the thing and its place. */
+  done: (part, fn) => add('done', part, fn),
+  /** A card of a board was moved: when.moved('board', (item, column, before) => …), with the names of the column it is in now and of the one it came from. Those are the
+   *  same when only its place in it changed. */
+  moved: (part, fn) => add('moved', part, fn),
   /** Data changed, whoever did it, on this device or another: when.changes('glasses', (now, before) => …). */
   changes: (name, fn) => add('changes', name, fn),
   /** A new day began, since the module was last open or while it is: when.newDay((day, before) => …). Once a day for each person. Data that starts afresh each day is

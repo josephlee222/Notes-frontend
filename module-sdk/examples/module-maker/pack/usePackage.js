@@ -6,7 +6,7 @@ import { buildPackage } from './build.js';
 const PAUSE = 200; // ms after the last change, while someone types a version
 
 async function make({ project, source }) {
-  const { zip, ...about } = await buildPackage(project, { ...(await kitFiles()), source });
+  const { zip, ...about } = await buildPackage(project, { ...(await kitFiles(project)), source });
   return { ...about, size: zip?.length, file: zip && new Blob([zip], { type: 'application/zip' }) };
 }
 

@@ -129,7 +129,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
     const timer = setTimeout(async () => {
       Object.assign(last.current, { player, project, turn });
       try {
-        const [tools, { prepare }, long] = await Promise.all([kitFiles(), import('../code/transform.js'), lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null]);
+        const [tools, { prepare }, long] = await Promise.all([kitFiles(project), import('../code/transform.js'), lang === LONG ? import('../words/stretch.js').then((m) => m.stretchWords(project)) : null]);
         if (!mine) return;
         const made = makeRun(project, { place, language: lang, ...tools, prepare, long });
         setTrouble(null);
