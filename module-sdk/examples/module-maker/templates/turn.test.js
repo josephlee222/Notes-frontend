@@ -51,6 +51,16 @@ describe('a project in another of its languages', () => {
     expect(codeOf(ja, 'main').code).toContain("notes.create({ title: 'Add a book', tags: ['Books'] })");
     expect(ja.data).toEqual(books().data);
   });
+  it('keeps what can be picked the same in the parts, the blocks and the data', () => {
+    let p = books();
+    const sizes = [{ id: 'a', size: 'Large', title: 'Books' }, { id: 'b', size: '' }];
+    p = addData(p, 'shelves', { kind: 'records', start: sizes, fields: { size: { kind: 'text' }, title: { kind: 'text' } } }).project;
+    p = addData(p, 'size', { kind: 'text', start: 'Small' }).project;
+    p = setLogic(p, 'main', { blocks: savedAs(under(b('when_starts'), b('set_data', { DATA: 'size', VALUE: txt('Large') }))) });
+    const turned = turnTo(p, 'ja');
+    expect([turned.data.shelves.start, turned.data.size.start, turned.data.goal]).toEqual([[{ id: 'a', size: '大', title: 'Books' }, { id: 'b', size: '' }], '小', p.data.goal]);
+    expect(codeOf(turned, 'main').code).toContain("data.size = '大';");
+  });
   it('can still say one and several in English', () => {
     expect(ja.words.en['{n}冊']).toBe('{n} {plural(n, "book", "books")}');
   });

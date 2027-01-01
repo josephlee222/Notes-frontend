@@ -101,6 +101,8 @@ export default {
   'Beside a note, with some code': '显示在笔记旁边，用到一些代码',
   'Random picker': '随机抽取',
   'Lets luck decide, and rolls dice': '交给运气决定，还能掷骰子',
+  'Week planner': '周计划',
+  'Tasks on a board and in a month': '用看板和月历安排任务',
   'My module': '我的模块',
   'Hello!': '你好！',
   'This is the first screen of your module.': '这是你的模块的第一个界面。',

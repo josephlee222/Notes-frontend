@@ -102,6 +102,8 @@ export default {
   'Beside a note, with some code': 'ノートの横に表示。コードも少し',
   'Random picker': 'くじ引き',
   'Lets luck decide, and rolls dice': '運にまかせて選ぶ。サイコロも',
+  'Week planner': '週間プランナー',
+  'Tasks on a board and in a month': 'タスクをボードとカレンダーで',
   'My module': 'マイモジュール',
   'Hello!': 'こんにちは!',
   'This is the first screen of your module.': 'これがモジュールの最初の画面です。',
