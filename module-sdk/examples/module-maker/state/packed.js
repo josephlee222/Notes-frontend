@@ -5,7 +5,7 @@ const MOST = 8 * 1024 * 1024; // letters that may come out of a packed one: noth
 
 const text = new TextEncoder();
 /** (In pieces: a long list of arguments is too much for some browsers.) */
-function base64(bytes) {
+export function base64(bytes) {
   let all = '';
   for (let i = 0; i < bytes.length; i += 8192) all += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(all);
