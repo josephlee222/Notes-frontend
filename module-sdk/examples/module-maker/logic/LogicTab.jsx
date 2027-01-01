@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import CodeRounded from '@mui/icons-material/CodeRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { confirm, Load, t } from 'notes-kit/react';
+import { Load, snack, t, trouble } from 'notes-kit/react';
 import { codeOf } from '../model/logic.js';
 import { setLogic } from '../model/project.js';
 import { PreviewPane } from '../preview/PreviewPane.jsx';
@@ -15,7 +15,8 @@ const BlocksEditor = lazy(() => import('../blocks/BlocksEditor.jsx'));
 const CodeEditor = lazy(() => import('../code/CodeEditor.jsx'));
 
 export default function LogicTab() {
-  const { project, change, view, setView } = useProject();
+  const open = useProject();
+  const { project, change, view, setView } = open;
   const wide = useWide();
   const roomy = useVeryWide();
   const name = view.logic || view.screen; // a screen, 'shared' or a file ('week.js')
@@ -27,11 +28,12 @@ export default function LogicTab() {
   async function turn(to) {
     if (to === shown) return;
     if (use === 'blocks') return void setView({ asCode: to === 'code' });
-    // Code isn't made into blocks: those that were there before are what one goes back to.
-    const go = !logic.text.trim() || (await confirm({ title: t('Go back to blocks?'), text: logic.blocks ? t('The blocks are as they were when you went on in code. What you wrote since then goes; Undo brings it back.') : t('This screen starts again with no blocks. The code goes; Undo brings it back.'), ok: t('Go back') }));
-    if (!go) return;
-    setView({ asCode: false });
-    change((p) => setLogic(p, name, { use: 'blocks', text: '' }));
+    try {
+      const { turnToBlocks } = await import('./turnToBlocks.jsx');
+      await turnToBlocks(open, name);
+    } catch (e) {
+      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+    }
   }
   const goOnInCode = () => {
     setView({ asCode: false });

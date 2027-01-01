@@ -63,7 +63,7 @@ export function withImports(project, names) {
       const other = renamed.find(({ as }) => as === one)?.name;
       if (other) bring(own.get(other) ?? './kit.js', `${other} as ${one}`);
       // (Some of the kit's names are also names of the browser: screen.width is that one, screen() is ours.)
-      else if (own.has(one) || (KIT.has(one) && (isCalled || !isGlobal(one)))) bring(own.get(one) ?? './kit.js', one);
+      else if (own.has(one) || (KIT.has(one) && (isCalled || !isGlobal(one, true)))) bring(own.get(one) ?? './kit.js', one);
     }
     const sources = [...from.keys()].sort((a, b) => (b === './kit.js') - (a === './kit.js') || (a < b ? -1 : 1));
     const lines = sources.map((source) => `import { ${inOrder(from.get(source)).join(', ')} } from '${source}';\n`).join('');
