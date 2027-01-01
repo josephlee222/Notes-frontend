@@ -68,7 +68,7 @@ it('a part is under those of one’s own, beside one with the same name', async 
   expect([await addToYours(part, own), await addToYours(part, own)]).toEqual([true, true]);
   expect(Object.values(parts.value).map(({ name, icon, type, from }) => [name, icon, type, from])).toEqual([['Button', 'M1 1h1', 'button', ''], ['Button 2', 'M1 1h1', 'button', '']]);
   expect((await partBody(Object.keys(parts.value)[1])).from).toEqual([{ kind: 'gallery', what: 'part', name: 'Button', by: 'Mei' }]);
-  expect(kit.snack).toHaveBeenLastCalledWith('“Button 2” is under “Yours” in the list of parts.');
+  expect(kit.snack).toHaveBeenLastCalledWith('“Button 2” is in “Yours”');
 });
 it('says when a part could not be kept', async () => {
   server.fails = error('network');

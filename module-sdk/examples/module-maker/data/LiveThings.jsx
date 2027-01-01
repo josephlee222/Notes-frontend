@@ -32,7 +32,7 @@ export function LiveThings({ open, close, name, field, things }) {
         </>
       }
     >
-      {things.length > MOST && <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('The first {n} of {all}. The others stay as they are.', { n: MOST, all: things.length })}</Typography>}
+      {things.length > MOST && <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('The first {n} of {all}. The rest stays as it is.', { n: MOST, all: things.length })}</Typography>}
       <ThingRows now fields={fields} rows={rows} onChange={setRows} />
     </Sheet>
   );

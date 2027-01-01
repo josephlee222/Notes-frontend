@@ -160,7 +160,7 @@ describe('what only some parts can do', () => {
   });
   it('is said about the others', () => {
     expect(all("when.done('add', () => {}); when.moved('rest', () => {}); when.done('about', () => {});")).toEqual(['warning “add” isn\'t a timer, so this never runs', 'warning “rest” has no cards to move, so this never runs', 'warning “about” isn\'t a timer, so this never runs']);
-    expect(all("part('add').start(); part('about').reset(); part('rest').open(); part('boxes').open();")).toEqual(['error “add” isn\'t a timer, so this does nothing', 'error “about” isn\'t a timer, so this does nothing', 'error “rest” isn\'t a tab, so it can\'t be opened', 'error “boxes” isn\'t a tab, so it can\'t be opened']);
+    expect(all("part('add').start(); part('about').reset(); part('rest').open(); part('boxes').open();")).toEqual(['error “add” isn\'t a timer', 'error “about” isn\'t a timer', 'error “rest” isn\'t a tab', 'error “boxes” isn\'t a tab']);
     const code = `${KIT}when.moved('add', () => {});`;
     expect(applyChanges(code, checkCode(code, { project, name: 'main', guide })[0].fix.changes)).toBe(`${KIT}when.pressed('add', () => {});`);
     expect(all("when.done('ret', () => {});")).toEqual(['error There is no part called “ret”']);

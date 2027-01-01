@@ -186,5 +186,5 @@ export function usePlayer({ project, store, state: settings, place, language, to
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('It may not read your notes any more.') : t("Your notes can't be read now."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('No access to your notes.') : t("Couldn't load your notes."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

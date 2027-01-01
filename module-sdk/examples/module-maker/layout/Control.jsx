@@ -119,7 +119,7 @@ export function Control({ prop, part }) {
         return next === p ? p : keepWords(next, was, now, new Set(textsOf(next).map((one) => one.text)));
       });
       const after = editor.project;
-      if (after !== before) snack(t('Also changed where “{name}” was used', { name: was }), { undo: () => editor.project === after && undo() });
+      if (after !== before) snack(t('Renamed everywhere'), { undo: () => editor.project === after && undo() });
     };
     return (
       <OptionsInput

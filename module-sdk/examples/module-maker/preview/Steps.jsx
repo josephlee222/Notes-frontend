@@ -34,11 +34,11 @@ export function Steps({ of: { store, settings, see, player }, onGo }) {
   return (
     <Box ref={box} onScroll={onScroll}>
       <Box component="label" sx={{ position: 'sticky', top: 0, zIndex: 1, display: 'flex', alignItems: 'center', gap: 1.5, minHeight: HEAD, pl: 2, pr: 1, py: 0.5, bgcolor: 'background.paper', cursor: 'pointer' }}>
-        <Typography variant="body2" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>{settings.steps ? t('Each block lights up as it runs') : t('Each block lights up as it runs, and what ran is listed here.')}</Typography>
+        <Typography variant="body2" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>{t('Blocks light up as they run')}</Typography>
         <Switch checked={settings.steps} onChange={(e) => see(e.target.checked)} slotProps={{ input: { 'aria-label': t('See it run') } }} />
       </Box>
       {settings.steps && !last && player.run?.sites && (
-        <Typography variant="body2" color="textSecondary" sx={{ px: 2, pt: 0.5 }}>{player.run.count ? t('Press something in the preview. What runs shows here.') : t('No blocks or code run in this module yet.')}</Typography>
+        <Typography variant="body2" color="textSecondary" sx={{ px: 2, pt: 0.5 }}>{player.run.count ? t('Press something in the preview.') : t('No blocks or code yet.')}</Typography>
       )}
       <Box ref={list} component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {events.map((event) =>
@@ -49,7 +49,7 @@ export function Steps({ of: { store, settings, see, player }, onGo }) {
               {event.steps.map((step) => <Step key={`${step.file} ${step.at}`} {...step} onPress={() => onGo(viewOf(project, step))} />)}
               {event.hint && (
                 <Box sx={{ pl: 2, pr: 1 }}>
-                  <Typography variant="body2" color="textSecondary">{t('Nothing happens then yet.')}</Typography>
+                  <Typography variant="body2" color="textSecondary">{t('Nothing happens yet.')}</Typography>
                   <Button size="small" onClick={() => goToHandler(open, { addHandler }, { kind: 'pressed', part: event.hint })} sx={{ ml: -2.5 }}>
                     {project.logic[screenOfPart(project, event.hint)]?.use === 'code' ? t('Write code') : t('Add blocks')}
                   </Button>

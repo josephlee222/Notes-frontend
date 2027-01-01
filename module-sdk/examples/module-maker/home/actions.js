@@ -27,7 +27,7 @@ export async function duplicate(key, project, then) {
 }
 
 /** What is said of something that went. */
-export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted. Others can still take it.', { name }) : t('“{name}” was deleted', { name }));
+export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted, but is still shared.', { name }) : t('“{name}” was deleted', { name }));
 /** Take one away, with the way back for a moment. Gives whether it is gone. */
 export async function remove(key, name) {
   try {

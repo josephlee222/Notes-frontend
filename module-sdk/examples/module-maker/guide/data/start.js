@@ -149,7 +149,7 @@ export default [
     { heading: 'Save one' },
     { steps: [
       'Select it: a button, or a card with what is in it.',
-      'Press "Save as your own part" under the screen, or on a phone at the end of its settings.',
+      'Press "Save part" under the screen, or on a phone at the end of its settings.',
       'Look at what goes along, and give it a name.',
     ] },
     'What happens on a press or a change goes along, and the data, shared functions, screens and pictures it uses. It is a copy: changes in the module don\'t reach it. Saving under the same name replaces it.',
@@ -158,7 +158,7 @@ export default [
     { heading: 'When a name is there already' },
     { list: [
       'Parts, functions and screens get a new one, in blocks and code too: `add` becomes `add2`.',
-      'About data you are asked: "Use what is here" shares `count`, "Keep it apart" makes `count2`.',
+      'About data you are asked: "Use the same" shares `count`, "Keep apart" makes `count2`.',
     ] },
     'A part with code can go onto a screen with blocks. You are asked before those become code.',
     { tip: 'Only you have your parts, on all your devices.' },
@@ -172,7 +172,7 @@ export default [
       'For a copy of your own, press "Start with this", or "Add to yours" for a part.',
     ] },
     { heading: 'Share one' },
-    'Choose "Share with others here" in its menu. What may be private shows first, such as websites and pictures.',
+    'Choose "Share" in its menu. What may be private shows first, such as websites and pictures.',
     { list: [
       'After a change, share it again.',
       '"Stop sharing" takes it out. Copies of others stay.',
@@ -206,7 +206,7 @@ export default [
     'All data as it is now. What changes lights up.',
     { list: [
       'Press one to change it. The module follows, so you can look at the tenth glass without ten presses.',
-      '"Start afresh" sets it back to its first value.',
+      '"Reset" sets it back to its first value.',
       'This changes only the preview. What data starts with is set in Details.',
     ] },
     { heading: 'See it run' },

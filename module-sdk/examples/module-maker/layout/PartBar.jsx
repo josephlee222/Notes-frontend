@@ -37,7 +37,7 @@ export function PartBar() {
       <ToolButton icon={SelectAllRounded} label={around ? t('Select what it is in: {part}', { part: kindName(around) }) : t('Select what it is in')} disabled={!around} onClick={() => select(around.name)} />
       <Divider orientation="vertical" flexItem sx={{ my: 1, mx: 0.25 }} />
       <ToolButton icon={ContentCopyOutlined} label={keys(t('Copy'), 'Ctrl+D')} onClick={() => act.copy(selected)} />
-      <ToolButton icon={BookmarkAddOutlined} label={t('Save as your own part')} onClick={() => act.keep(selected)} />
+      <ToolButton icon={BookmarkAddOutlined} label={t('Save part')} onClick={() => act.keep(selected)} />
       <ToolButton icon={DeleteOutlineRounded} label={keys(t('Delete'), 'Del')} disabled={!shown || !canRemove(project, selected)} onClick={() => act.remove(selected)} />
     </Box>
   );

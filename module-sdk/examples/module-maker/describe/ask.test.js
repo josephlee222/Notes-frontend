@@ -2,13 +2,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blocksFrom } from '../blocks/read/index.js';
 import { ENTRIES, entryOf } from '../guide/data/index.js';
-import { CATALOGUE, eventsOf, KINDS, placeOf, PLACES } from '../model/catalogue.js';
+import { CATALOGUE, catalogueWords, eventsOf, KINDS, placeOf, PLACES } from '../model/catalogue.js';
 import { COLORS, TAKEN } from '../model/names.js';
 import { newProject } from '../model/project.js';
 import { TEMPLATES } from '../templates/index.js';
 import { NAMES } from '../words/exchange.js';
 import { askChange, askNew, partLine } from './ask.js';
-import { AT, BRIEFS, MORE } from './briefs.js';
+import { AT, BRIEFS, LONGER, MORE } from './briefs.js';
 import { EXAMPLE } from './example.js';
 import { filesOf } from './files.js';
 import { END, LAST, written } from './format.js';
@@ -60,6 +60,7 @@ describe('the request for a new module', () => {
     // (None of them is about something that isn't there any more.)
     expect(Object.keys(BRIEFS).filter((id) => !entryOf(id))).toEqual([]);
     expect(Object.keys(AT).filter((id) => !placeOf(id))).toEqual([]);
+    expect(Object.keys(LONGER).filter((text) => !catalogueWords().includes(text))).toEqual([]);
   });
   it('says what is new by itself', () => {
     const about = 'A [map](parts.map) with `pins`. It moves.';

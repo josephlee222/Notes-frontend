@@ -14,7 +14,7 @@ export default function Look({ project }) {
     <Box sx={{ height: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5, p: { xs: 1, sm: 2 } }}>
       <PlaceSegments of={preview} />
       <Stage of={preview} sx={{ flex: 1, width: 1, maxWidth: 420, minHeight: 0, borderRadius: '24px', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.14)' }} />
-      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none' }}>{t('Made-up notes. Nothing is kept.')}</Typography>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none' }}>{t('Made-up notes. Nothing is saved.')}</Typography>
     </Box>
   );
 }

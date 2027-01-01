@@ -28,9 +28,9 @@ export function goesAlong(project, part, { all, now, options }) {
   const { screens, starts } = all.brings;
   const pictures = brings.pictures.reduce((sum, one) => sum + one.size, 0);
   return [
-    { id: 'part', title: brings.parts ? tn(brings.parts, '{part} with one part in it', '{part} with {n} parts in it', { part: kind }) : kind },
+    { id: 'part', title: brings.parts ? tn(brings.parts, '{part} with one part', '{part} with {n} parts', { part: kind }) : kind },
     (brings.blocks || brings.lines) && {
-      id: 'does', title: t('What happens when it is pressed or changed'),
+      id: 'does', title: t('What happens'),
       text: brings.blocks ? tn(brings.blocks, 'One set of blocks', '{n} sets of blocks') : tn(brings.lines, 'One line of code', '{n} lines of code'),
     },
     brings.data.length && { id: 'data', title: t('Data'), text: commas(brings.data) },
@@ -42,7 +42,7 @@ export function goesAlong(project, part, { all, now, options }) {
     },
     brings.pictures.length && { id: 'pictures', title: tn(brings.pictures.length, 'One picture', '{n} pictures'), text: sizeText(pictures) },
     brings.files.length && { id: 'files', title: t('Files'), text: commas(brings.files) },
-    brings.languages.length && { id: 'words', title: tn(brings.languages.length, 'Words in one more language', 'Words in {n} more languages') },
-    starts.length && { id: 'start', isOn: options.start, title: t('What the data starts with'), text: starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ') },
+    brings.languages.length && { id: 'words', title: tn(brings.languages.length, 'One translation', '{n} translations') },
+    starts.length && { id: 'start', isOn: options.start, title: t('Starting data'), text: starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ') },
   ].filter(Boolean);
 }
