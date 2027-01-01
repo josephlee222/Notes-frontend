@@ -2386,4 +2386,7 @@ export default {
   'Keeps how it stands in': '状態の保存先',
   'Then it goes on when the module is closed and opened again.': 'モジュールを閉じて開き直しても、続きから進みます。',
   'Show its buttons': 'ボタンを表示',
+  Photo: '写真',
+  'A picture that the person adds, from their device or the camera.': '使う人が端末やカメラから追加する画像。',
+  'Keeps its address in': 'アドレスの保存先',
 };

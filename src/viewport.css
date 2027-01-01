@@ -13,15 +13,16 @@ body { padding-bottom: var(--kb-inset, 0px); }
 
 /* What the camera and the round corners take of the sides of a phone held sideways. Whatever stands at the edge of the
    screen leaves it free; what has something beside it at that edge (the rail, the note beside the list) sets it to 0.
-   --rail-w: the navigation rail, 80px beside the camera. */
+   --rail-w: the navigation rail, 80px beside the camera. --edge-t: the same above, for a bar at the top; a window that has one inside sets it to 0. */
 :root {
+  --edge-t: env(safe-area-inset-top, 0px);
   --edge-l: env(safe-area-inset-left, 0px);
   --edge-r: env(safe-area-inset-right, 0px);
   --rail-w: calc(80px + env(safe-area-inset-left, 0px));
 }
 /* Bars and pages reach the very edge, and what is in them stays clear of it. */
 .MuiAppBar-root, [data-page-body] { padding-left: var(--edge-l); padding-right: var(--edge-r); }
-.MuiDialog-paper:not(.MuiDialog-paperFullScreen) { --edge-l: 0px; --edge-r: 0px; }
+.MuiDialog-paper:not(.MuiDialog-paperFullScreen) { --edge-t: 0px; --edge-l: 0px; --edge-r: 0px; }
 
 /* In the home screen app iOS writes the clock and the battery in white over the page (black-translucent in index.html), so
    a light page is a little darker behind them. The dark theme needs nothing, and a phone held sideways has no clock. */

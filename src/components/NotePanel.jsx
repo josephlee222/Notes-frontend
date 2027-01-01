@@ -30,7 +30,7 @@ export default function NotePanel({ open, onClose, inline = false, label, title 
   }, [inline]);
   const content = (
     <>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, px: 2.5, pt: phone ? 0 : 'calc(12px + env(safe-area-inset-top))', pb: 1 }}>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.25, px: 2.5, pt: phone ? 0 : 'calc(12px + var(--edge-t))', pb: 1 }}>
         {icon}
         <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0 }}>
           {title}

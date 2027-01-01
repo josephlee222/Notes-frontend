@@ -43,12 +43,11 @@ it('goes around those that run, and only while they do', () => {
   lights.show({});
   expect([runs('a'), runs('b')]).toEqual([false, false]);
 });
-it('says beside a block what came of it, as high as its first line, and not in the gap of another', async () => {
+it('says beside a block what came of it, as high as its first line, and not in the gap of another', () => {
   block('a', { field: 4 });
   block('sum', { value: true });
   const lights = makeLights(ws);
   lights.show({ ran: ran({ a: '= 4', sum: '= 2' }) });
-  await drawn();
   expect(pill('a').textContent).toBe('= 4');
   expect(pill('a').getAttribute('transform')).toBe('translate(111, 11)');
   expect(pill('a').getAttribute('aria-hidden')).toBe('true');
@@ -67,7 +66,6 @@ it('moves along when its block gets wider, and comes back after the blocks were 
   const lights = makeLights(ws);
   const now = { lit: new Set(['a']), ran: ran({ a: 'Yes' }) };
   lights.show(now);
-  await drawn();
   blocks.a.width = 160;
   ws.tell({ type: 'change' });
   await drawn();

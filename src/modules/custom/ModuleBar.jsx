@@ -177,7 +177,7 @@ function Search({ search, value, type, inputRef, wide, open, covered, buttons, o
           ? { flex: '1 1 160px', minWidth: 160, maxWidth: 320, height: 44, ml: 1, mr: 0.5, borderRadius: '22px', animation: enter(), transition: transition('box-shadow', DUR.short3, EASE.linear), '&:focus-within': { boxShadow: (th) => `inset 0 0 0 2px ${th.palette.primary.main}` } }
           : {
               position: 'absolute',
-              top: 'calc(4px + env(safe-area-inset-top))',
+              top: 'calc(4px + var(--edge-t))',
               bottom: 4,
               left: 'calc(8px + var(--edge-l))',
               right: `calc(${buttons ? buttons * 48 + 8 : 8}px + var(--edge-r))`,

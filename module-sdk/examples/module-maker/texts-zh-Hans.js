@@ -2355,4 +2355,7 @@ export default {
   'Keeps how it stands in': '状态保存到',
   'Then it goes on when the module is closed and opened again.': '这样关闭模块再打开后，计时也会继续。',
   'Show its buttons': '显示按钮',
+  Photo: '照片',
+  'A picture that the person adds, from their device or the camera.': '由使用者添加的图片，来自设备或相机。',
+  'Keeps its address in': '地址保存到',
 };

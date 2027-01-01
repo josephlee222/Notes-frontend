@@ -1,6 +1,6 @@
 // Which permissions a project needs, found by what is in it: people are asked for no more than that.
 import { codeOf } from './logic.js';
-import { PLACES } from './catalogue.js';
+import { kindOf, PLACES } from './catalogue.js';
 import { QUOTED } from './inLogic.js';
 import { partsOf } from './project.js';
 import { namesIn, holes } from '../made/expr.js';
@@ -43,10 +43,8 @@ export function needsOf(project) {
     if (keep === 'block' && project.places.block) add('notes.write', name);
   }
   for (const part of partsOf(project)) {
-    if (part.type === 'notes') {
-      add('notes.read', part.name);
-      add('events', part.name);
-    } else if (sumsOf(part).some((sum) => namesIn(sum).includes('note')) && !project.data.note) add('notes.read', part.name);
+    for (const permission of kindOf(part.type)?.needs || []) add(permission, part.name);
+    if (sumsOf(part).some((sum) => namesIn(sum).includes('note')) && !project.data.note) add('notes.read', part.name);
   }
   for (const { name, code } of allCode(project)) {
     const plain = bareCode(code);

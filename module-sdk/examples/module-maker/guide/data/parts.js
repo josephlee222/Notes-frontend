@@ -48,6 +48,7 @@ const MORE = {
   numberField: ["when.edited('goal', (goal) => toast('The goal is {goal} now', { goal }));", ['when.edited', 'number'], 'input stepper plus minus'],
   slider: ["when.edited('pages', (pages) => {\n  // Once, when it is let go. The data follows while it is pulled.\n  if (pages >= data.goal) toast('Goal reached!');\n});", ['when.edited', 'parts.numberField', 'clamp'], 'range pull volume amount'],
   rating: ["when.edited('stars', (stars, book) => {\n  if (stars === 5) book.loved = true;\n});", ['when.edited', 'average'], 'rate rating score review favourite'],
+  photo: ["when.edited('cover', (address, book) => {\n  // The address is empty when the picture was taken away.\n  book.hasCover = address !== '';\n});", ['when.edited', 'parts.picture', 'uploads.add', 'permission:uploads'], 'photo camera image upload file take'],
   checkbox: ["when.edited('done', (done, book) => {\n  if (done) book.finished = today();\n});", ['when.edited', 'lists-of-things'], 'check tick todo done'],
   switch: ["when.edited('sound', (on) => toast(on ? 'With sound' : 'Without sound'));", ['when.edited'], 'toggle setting on off'],
   choice: ["when.edited('size', (size) => {\n  data.goal = size === 'Large' ? 6 : 8;\n});", ['when.edited', 'choose'], 'select dropdown radio option menu segmented'],

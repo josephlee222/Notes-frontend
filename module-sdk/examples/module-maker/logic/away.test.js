@@ -37,10 +37,10 @@ it("doesn't go on about what runs every second", () => {
     run({ 'settings.js': [1] });
     time += 1000;
   }
-  expect(said).toHaveLength(12);
+  expect(said).toHaveLength(6);
   time += 5000; // (after a rest it is news again)
   run({ 'settings.js': [1] });
-  expect(said).toHaveLength(13);
+  expect(said).toHaveLength(7);
 });
 it('ends', () => {
   trace.stop();
