@@ -34,6 +34,24 @@ export default [
     { tip: 'Nothing here can break your notes. The preview never changes them.' },
   ], { find: 'tutorial begin example step by step hello world counter learn', see: ['when.pressed', 'data', 'sums-in-texts', 'try-and-pack'] }),
 
+  topic('describe-it', 'Describe it to an AI app', 'Say what you want, and an AI app such as Claude writes the module. You see it run before you keep it.', [
+    { heading: 'A new one' },
+    { steps: [
+      'Press "Describe it" on the first page, and write what the module should do.',
+      'Press "Copy the request". It also tells the AI app how modules are made here.',
+      'Paste it into the AI app, and copy the whole answer.',
+      'Paste the answer here and try what came of it. "Open it" makes it one of your modules.',
+    ] },
+    { heading: 'Change one' },
+    'Press the name of an open module, then "Change it with an AI app…". The whole module goes into the request, without its pictures. You see what the answer changes before you apply it, and can undo it in one step.',
+    { heading: 'When it isn\'t right' },
+    { list: [
+      '"Copy what is wrong" copies what the AI app has to put right. Paste it into the same chat, and the new answer here.',
+      'When an answer was cut off, "Ask for the rest" gets you the rest in the same way.',
+    ] },
+    { tip: 'Nothing is sent from here. Only what you paste into an AI app goes there.' },
+  ], { find: 'ai chatgpt claude gemini copilot prompt generate assistant artificial intelligence llm', see: ['first-module', 'try-and-pack', 'blocks-and-code'] }),
+
   topic('screens-parts-data', 'Screens, parts and data', 'A screen shows parts. Parts show data. When the data changes, what shows it follows.', [
     { heading: 'Screens' },
     'A module begins with its first screen. A button or a list can open another one, with "Opens screen" in the layout or with `go()`. The way back is there by itself.',
@@ -100,7 +118,7 @@ export default [
     { code: "import { data, toast, when } from './kit.js';\n\nwhen.pressed('add', () => {\n  data.glasses += 1;\n});" },
     'Everything you use from this guide stands in the first line. The editor adds it while you type.',
     { heading: 'From one to the other' },
-    'You can go on in code from blocks at any time. The way back brings the blocks as they were before. So start with blocks, and switch when one is missing.',
+    'You can go on in code from blocks at any time, and turn code into blocks again. What no block can say stays code, in a block for that.',
     'For one line of code you don\'t need to switch: there is a block for code, too.',
     { heading: 'What takes a while' },
     'Notes are on the server, so asking for them takes a moment. In code that is what `await` is for, and the function around it is then `async`:',

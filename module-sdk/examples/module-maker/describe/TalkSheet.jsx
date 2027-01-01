@@ -14,6 +14,14 @@ const Look = lazy(() => import('./Look.jsx'));
 const fetchRequests = () => import('./requests.js');
 const isDone = (e) => isEnter(e) && (e.ctrlKey || e.metaKey);
 const LOW = '@media (max-height: 520px)'; // with the keyboard open
+/** On a phone messages stand over the buttons, which are what one needs next. A ref for those. */
+const underMessages = (box) => {
+  const { style } = document.documentElement;
+  const before = style.getPropertyValue('--fab');
+  const watch = new ResizeObserver(() => style.setProperty('--fab', `${box.parentElement.offsetHeight}px`));
+  watch.observe(box);
+  return () => (watch.disconnect(), style.setProperty('--fab', before));
+};
 
 /**
  *   talk        talkOf() of talk.js
@@ -90,7 +98,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
       side={wide && look}
       flush={view === 'try'}
       actions={
-        wide ? buttons : <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, '& > button': { minHeight: 48 }, [LOW]: { flexDirection: 'row-reverse', '& > button': { minHeight: 40, flex: '0 1 auto' } } }}>{buttons.toReversed()}</Box>
+        wide ? buttons : <Box ref={underMessages} sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, '& > button': { minHeight: 48 }, [LOW]: { flexDirection: 'row-reverse', '& > button': { minHeight: 40, flex: '0 1 auto' } } }}>{buttons.toReversed()}</Box>
       }
     >
       <Box ref={top} key={view} sx={{ height: view === 'try' ? 1 : undefined, animation: reduced() ? 'none' : 'comes 150ms linear', '@keyframes comes': { from: { opacity: 0 } } }}>
