@@ -1,9 +1,10 @@
 // The two small questions about a module that somebody asked for (AskedFor.jsx): to install it, and to decline it. Whoever opens them sends the
 // answer, and throws what the window says then.
 import { useId, useState } from 'react';
-import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormHelperText, OutlinedInput, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import { aboveKeyboard } from '../components/edges';
+import LabelledField from '../components/LabelledField';
 import { SwitchRow } from '../components/SwitchRow';
 import { localized, t } from '../i18n';
 import { isEnter } from '../keys';
@@ -96,15 +97,10 @@ export function InstallAsked({ open, asked, off, onYes, onClose }) {
 
 /** "Decline Water?", with a word to who asked. onYes(that word) */
 export function DeclineAsked({ open, asked, onYes, onClose }) {
-  const id = useId();
   const [answer, setAnswer] = useState('');
   return (
     <Question open={open} title={t('Decline {name}?', { name: localized(asked, 'name') })} yes={t('Decline')} onYes={() => onYes(answer.trim())} onClose={onClose}>
-      <Typography variant="body2" component="label" htmlFor={id} sx={{ display: 'block', mb: 1, fontWeight: 600, color: 'text.secondary' }}>
-        {t('A word to {name}', { name: asked.by.name })}
-      </Typography>
-      <OutlinedInput id={id} value={answer} onChange={(e) => setAnswer(e.target.value)} multiline minRows={2} maxRows={6} fullWidth inputProps={{ maxLength: WORDS_MAX, 'aria-describedby': `${id}-hint` }} sx={{ borderRadius: '12px' }} />
-      <FormHelperText id={`${id}-hint`}>{t('They read this. You can leave it empty.')}</FormHelperText>
+      <LabelledField label={t('A word to {name}', { name: asked.by.name })} hint={t('They read this. You can leave it empty.')} value={answer} onChange={setAnswer} multiline minRows={2} maxRows={6} maxLength={WORDS_MAX} />
     </Question>
   );
 }

@@ -12,10 +12,11 @@ if (location.pathname === '/') {
   await import('../../src/backstack.js'); // (before the router, as in src/main.jsx)
   const { how } = await import('./how.js');
   localStorage.setItem('notes.lang', how.lang || 'en');
-  const [{ default: App }, { Api }, { Asks }, { startLanguage }, { installFocusRing }, { installOverlayScrollbars }, server] = await Promise.all([
+  const [{ default: App }, { Api }, { Asks }, { Gallery }, { startLanguage }, { installFocusRing }, { installOverlayScrollbars }, server] = await Promise.all([
     import('./App.jsx'),
     import('../../src/api.js'),
     import('../../src/modules/packageAsks.js'),
+    import('../../src/modules/gallery.js'),
     import('../../src/i18n/index.js'),
     import('../../src/focusRing.js'),
     import('../../src/overlayScrollbars.js'),
@@ -24,9 +25,11 @@ if (location.pathname === '/') {
     import('../../src/viewport.css'),
   ]);
   const { id } = given.manifest;
-  window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, fail: how.fail || '', slow: 40, consent: () => {}, takeBack: () => {} };
+  window.preview = { changeNote: server.changeNote, startAfresh: server.startAfresh, notes: server.allNotes, gallery: () => server.server.data.gallery, fail: how.fail || '', slow: 40, consent: () => {}, takeBack: () => {} };
   Object.assign(window.preview, { decide, kept: () => server.keptBy(id), keep: (key, value) => server.keepFor(id, key, value) });
   Object.assign(Asks, { ask: askFor, takeBack });
+  Object.assign(Gallery, { share: async (from, item) => (await server.reply(() => server.server.share(item, given.manifest))).result, report: (from, which) => server.reply(() => server.server.report({ id: which })) });
+  if (given.gallery) server.fillGallery(await (await import(/* @vite-ignore */ given.gallery)).default());
   Object.assign(Api, { moduleCall: (from, method, params) => (method === 'packages.asked' ? server.reply(() => ({ asked: askedFor() })) : server.call(from, method, params)), moduleUpload: server.upload, offeredPackage: lookAt, moduleConsent: async (id, ...what) => (window.preview.consent(...what), []) });
   document.title = given.manifest.name;
   await startLanguage();

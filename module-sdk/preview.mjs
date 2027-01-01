@@ -69,6 +69,7 @@ const rules = (own, origin, writing) =>
     "form-action 'none'",
   ].join('; ');
 
+const GALLERY = 'gallery.samples.js'; // what others share in the module, for its gallery: a default export, async () => [{ kind, title, content, … }]
 const folder = `/@fs${root.startsWith('/') ? '' : '/'}${root.replaceAll('\\', '/')}/`;
 let packed = null; // { base, files }
 async function pack() {
@@ -113,7 +114,7 @@ const pages = {
         if (pathname.split(/[\\/]/).includes('..')) return next();
         if (pathname === '/') return send('text/html', await server.transformIndexHtml('/', own(`${manifest.name} - preview`)));
         if (pathname === '/app' || pathname.startsWith('/app/')) return send('text/html', await server.transformIndexHtml('/app/', own(manifest.name)));
-        if (pathname === '/module.json') return send('application/json', JSON.stringify({ manifest: (manifest = readManifest()), base: encodeURI(packed?.base || folder), packed: !!packed }));
+        if (pathname === '/module.json') return send('application/json', JSON.stringify({ manifest: (manifest = readManifest()), base: encodeURI(packed?.base || folder), packed: !!packed, gallery: isFile(join(root, GALLERY)) ? encodeURI(folder + GALLERY) : null }));
         if (pathname === '/uploads/' && req.method === 'POST') {
           const parts = [];
           for await (const part of req) parts.push(part);
