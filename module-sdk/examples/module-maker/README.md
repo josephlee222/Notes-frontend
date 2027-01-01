@@ -24,7 +24,8 @@ home, layout, blocks, code, words, details
 - **What a module does** is always code in the end. Blocks are saved as Blockly saves them, and `blocks/generate.js` writes the code for them, as a person would. It reads the
   saved blocks and needs nothing of Blockly, so packing, the preview and the tests work without it.
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
-  (`standalone/made.js`), which goes into every package. The preview runs the very same file.
+  (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has
+  those too, so that no other module is larger for them (`pack/kitFiles.js`).
 - **The preview** is an empty frame without any rights inside the maker's own. `preview/host.js` plays the app for it, with made-up notes; `host.test.js` holds it against the
   app's real bridge. A new version starts unseen over the old one and takes its place once it has drawn, so nothing flashes, and a mistake doesn't take the last good one away.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
@@ -53,8 +54,18 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 
 ## Adding something
 
-- **A part**: describe it in `CATALOGUE` of `model/catalogue.js`, draw it in `made/parts/`, give it an icon in `layout/icons.js`. The list of parts, its settings, the guide and completion
-  follow by themselves.
+- **A part**: describe it in `CATALOGUE` of `model/catalogue.js`, draw it in `made/parts/`, give it an icon in `layout/icons.js` and an example in `guide/data/parts.js`. The list of parts, its
+  settings, the blocks, completion, the checks and the guide follow by themselves, out of what the entry says: no other file asks for the type of a part. The head of `catalogue.js` has all that an
+  entry can say, such as what can happen to the part (`edited`, `pressed`, `done`, `moved`), what code can tell it (`does`), what it can hold and where it can be (`only`, `inside`), what a new one has
+  in it (`starts`), and several tiles in the list of parts for one type (`tiles`). `model/testing.js` has made-up parts to test such things with.
+- **A large part**, which only few modules have and which would make all others larger:
+  1. Describe it as any other, with `large: true`. The budget in `pack/pack.test.js` says what is large: `made.js` has 36 KB zipped, and is 33 KB now.
+  2. Draw it in a file of its own, `made/parts/<type>.js`: `export const timer = { make(p) { … return { el, update, value, focus, does, remove } } }`, of which only `el` and `update` have to be there.
+     What `p` has is in `made/screen.js`, and `does: { start() { … } }` is what `part('rest').start()` runs (a part that holds others can answer for them: `does: { open(name) { … } }`).
+  3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`.
+  4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', column, before)`, which are the other two.
+  5. The canvas always has all parts. The preview and the package take `made-all` as soon as one is on a screen (`needsAll()`), and `catalogue.test.js` fails when `large` and `more.js` don't agree.
+- **Something else that can happen to a part**: a line in `EVENTS` of `model/catalogue.js`, one in `made/when.js` and a block `when_<event>`, with its entry in the guide.
 - **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code.
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
