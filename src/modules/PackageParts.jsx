@@ -1,10 +1,11 @@
 // What the windows and lists about a module's package have in common: its icon, a line on how things stand, and what it may do, in words.
 import { useState } from 'react';
-import { Box, Chip, Typography } from '@mui/material';
+import { Alert, Box, Chip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { t } from '../i18n';
+import { localized, sentences, t } from '../i18n';
 import { DUR, EASE } from '../motion';
+import { renamed } from './installQuestions';
 import { permissionIcon } from './custom/permissionIcons';
 import { permissionLong, permissionShort, slotText } from './custom/words';
 
@@ -62,12 +63,22 @@ export const Chips = ({ words, sx }) => (
   </Box>
 );
 
-/** What the module may do and where it shows, and between the two what belongs to the first. What its installed version doesn't ask for is marked. */
+/** Which module a package takes the place of, when people know that one by another name: a package can call itself what it likes. */
+export const Renames = ({ info, sx }) =>
+  renamed(info) && (
+    <Alert severity="warning" sx={{ borderRadius: '12px', overflowWrap: 'anywhere', ...sx }}>
+      {sentences(t('Replaces {name} {version} for everyone.', { name: localized(info.installed, 'name'), version: info.installed.version }), t('ID: {id}', { id: info.id }))}
+    </Alert>
+  );
+
+/** What the module may do and where it shows, and between the two what belongs to the first. What its installed version doesn't ask for is marked,
+ *  and so is another name. */
 export function About({ info, children }) {
   const { installed: was, optional = [] } = info;
   const heading = { mt: 2.5, mb: 1, fontWeight: 600, color: 'text.secondary' };
   return (
     <>
+      <Renames info={info} sx={{ mt: 2 }} />
       <Typography variant="body2" component="h3" sx={heading}>
         {info.permissions.length ? t('It may') : t('It asks for nothing')}
       </Typography>

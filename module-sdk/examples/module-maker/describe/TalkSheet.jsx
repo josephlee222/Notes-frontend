@@ -42,7 +42,11 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
   const project = state.step === 'answer' ? answer?.project : null;
   const view = trying && project && !wide ? 'try' : state.step;
   const isReady = !!project && !reading.busy && !busy && canTake(answer);
-  useLayoutEffect(() => void top.current?.scrollIntoView({ block: 'start' }), [view]);
+  useLayoutEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' });
+    if (document.activeElement === document.body) top.current?.focus({ preventScroll: true }); // (what was pressed is gone)
+  }, [view]);
+  const name = { ask: title, answer: t('The answer'), try: t('Try it') }[view];
 
   function copy(text, said, then) {
     if (!copyText(text)) return void snack(t("This couldn't be copied. Try again."));
@@ -92,7 +96,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
       open={open}
       onClose={() => close()}
       width={620}
-      title={{ ask: title, answer: t('The answer'), try: t('Try it') }[view]}
+      title={name}
       back={wide || view === 'ask' ? undefined : () => (view === 'try' ? setTrying(false) : talk.set({ step: 'ask' }))}
       head={isBegun && view !== 'try' && <Button size="small" color="inherit" onClick={clear}>{t('Clear')}</Button>}
       side={wide && look}
@@ -101,7 +105,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
         wide ? buttons : <Box ref={underMessages} sx={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1, '& > button': { minHeight: 48 }, [LOW]: { flexDirection: 'row-reverse', '& > button': { minHeight: 40, flex: '0 1 auto' } } }}>{buttons.toReversed()}</Box>
       }
     >
-      <Box ref={top} key={view} sx={{ height: view === 'try' ? 1 : undefined, animation: reduced() ? 'none' : 'comes 150ms linear', '@keyframes comes': { from: { opacity: 0 } } }}>
+      <Box ref={top} key={view} role="group" aria-label={name} tabIndex={-1} sx={{ outline: 'none', height: view === 'try' ? 1 : undefined, animation: reduced() ? 'none' : 'comes 150ms linear', '@keyframes comes': { from: { opacity: 0 } } }}>
         {view === 'ask' && (
           <Box onKeyDown={(e) => isDone(e) && (e.preventDefault(), copyRequest())}>
             {children}

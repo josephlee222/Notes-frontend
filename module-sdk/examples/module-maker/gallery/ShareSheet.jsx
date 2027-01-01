@@ -44,7 +44,13 @@ function ShareSheet({ open, close, what, project, inside }) {
     return () => (here = false);
   }, [what, project, start]);
   const item = made?.start === start ? made.item : null;
-  const there = useLoad(async () => (shared ? (await gallery.list({ kind: what.kind, mine: true, limit: MINE })).items.find(({ id }) => id === shared.id) || null : null), []);
+  const there = useLoad(async () => {
+    if (!shared) return null;
+    const { items } = await gallery.list({ kind: what.kind, mine: true, limit: MINE });
+    const found = items.find(({ id }) => id === shared.id);
+    if (!found) what.note(null); // (An admin deleted it, or it was stopped on another device.)
+    return found || null;
+  }, []);
   const now = there.data;
 
   const go = async () => {

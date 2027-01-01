@@ -96,7 +96,7 @@ export function checkCode(code, { project, name, guide } = {}) {
     if (told.has(word) || (parent?.type === 'UnaryExpression' && parent.operator === 'typeof')) continue;
     const entry = index?.tops.get(word);
     // (Some of the kit's names are also names of the browser: screen.width is that one, screen() is ours.)
-    if (index?.tops.has(word) && (!isGlobal(word) || (called && entry?.kind !== 'value'))) {
+    if (index?.tops.has(word) && (!isGlobal(word, true) || (called && entry?.kind !== 'value'))) {
       told.add(word);
       say('error', node, t('“{name}” has to be imported from kit.js', { name: word }), bring(word));
     } else if (own.has(word)) {
@@ -120,7 +120,7 @@ export function checkCode(code, { project, name, guide } = {}) {
   }
 
   // ---- What is asked of the project: parts, screens, data
-  const ofKit = (word) => (made.has(word) ? made.get(word).length === 1 && imports.get(word)?.source === KIT && imports.get(word).name === word : !isGlobal(word));
+  const ofKit = (word) => (made.has(word) ? made.get(word).length === 1 && imports.get(word)?.source === KIT && imports.get(word).name === word : !isGlobal(word, index?.tops.has(word)));
   const lookFor = (node, names, text) => {
     const word = textOf(node);
     if (word == null || names.has(word)) return word;
