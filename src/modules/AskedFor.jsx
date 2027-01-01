@@ -9,7 +9,7 @@ import { formatBytes, friendlyDate } from '../format';
 import { commas, t } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { useLatest } from '../useLatest';
-import { useLoad } from '../useReset';
+import { useLoad, useResetOn } from '../useReset';
 import { Asks } from './packageAsks';
 import { Quote, Tile } from './PackageParts';
 import { translated } from './custom/info';
@@ -41,6 +41,8 @@ export default function AskedFor({ modules, online, change }) {
     if (now.length !== expected) updateUser((u) => ({ ...u, asks_waiting: now.length })); // (for the badges)
   };
   const { error, reload } = useLoad(online, () => Asks.waiting().then(show), []);
+  // (The account was fetched again, and by now there are more of them or fewer.)
+  useResetOn([expected], () => list && list.length !== expected && reload());
 
   const close = () => setAsking((a) => a && { ...a, open: false });
   const stop = () => setTrying((a) => a && { ...a, open: false });
@@ -97,33 +99,36 @@ export default function AskedFor({ modules, online, change }) {
   const there = waiting ? waiting.length > 0 : expected > 0; // (until it is here: what the person's account said)
   const offFor = (asked) => !asked.installed || modules?.find((m) => m.id === asked.id)?.policy === 'off';
   return (
-    <Collapse in={online && there} appear={false} unmountOnExit>
-      <Box component="section" aria-labelledby={id} aria-busy={!list && !error} sx={{ pb: 4 }}>
-        <Typography id={id} variant="subtitle1" component="h2" sx={{ mb: 1, fontWeight: 600 }}>
-          {t('Asked for')}
-        </Typography>
-        {!list && error && (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={reload}>
-                {t('Try again')}
-              </Button>
-            }
-            sx={{ borderRadius: '12px' }}
-          >
-            {error}
-          </Alert>
-        )}
-        {!list && !error && Array.from({ length: Math.min(expected, 2) }, (_, i) => <Skeleton key={i} variant="rounded" height={256} sx={{ borderRadius: '16px', mb: 1.5 }} />)}
-        <TransitionGroup component={null}>
-          {(waiting || []).map((asked) => (
-            <Collapse key={asked.ask} appear={false} onExited={next}>
-              <AskedCard asked={asked} onAsk={(kind) => setAsking({ kind, asked, open: true })} onTry={() => setTrying({ asked, open: true })} />
-            </Collapse>
-          ))}
-        </TransitionGroup>
-      </Box>
+    <>
+      <Collapse in={there && (online || !!list)} appear={false} unmountOnExit>
+        <Box component="section" aria-labelledby={id} aria-busy={!list && !error} sx={{ pb: 4 }}>
+          <Typography id={id} variant="subtitle1" component="h2" sx={{ mb: 1, fontWeight: 600 }}>
+            {t('Asked for')}
+          </Typography>
+          {!list && error && (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={reload}>
+                  {t('Try again')}
+                </Button>
+              }
+              sx={{ borderRadius: '12px' }}
+            >
+              {error}
+            </Alert>
+          )}
+          {!list && !error && Array.from({ length: Math.min(expected, 2) }, (_, i) => <Skeleton key={i} variant="rounded" height={256} sx={{ borderRadius: '16px', mb: 1.5 }} />)}
+          <TransitionGroup component={null}>
+            {(waiting || []).map((asked) => (
+              <Collapse key={asked.ask} appear={false} onExited={next}>
+                <AskedCard asked={asked} disabled={!online} onAsk={(kind) => setAsking({ kind, asked, open: true })} onTry={() => setTrying({ asked, open: true })} />
+              </Collapse>
+            ))}
+          </TransitionGroup>
+        </Box>
+      </Collapse>
+      {/* (Not in there: a list that goes for a moment would take them along, with what is written in them.) */}
       {asking && (
         <>
           <InstallAsked key={`install ${asking.asked.ask}`} open={asking.open && asking.kind === 'install'} asked={asking.asked} off={offFor(asking.asked)} onYes={install} onClose={close} />
@@ -139,28 +144,28 @@ export default function AskedFor({ modules, online, change }) {
           </Button>
         </TryModule>
       )}
-    </Collapse>
+    </>
   );
 }
 
 /** One of them. onAsk('install' or 'decline') opens that question. */
-function AskedCard({ asked, onAsk, onTry }) {
+function AskedCard({ asked, disabled, onAsk, onTry }) {
   const phone = usePhone();
   const { installed: was, by } = asked;
   const isNew = (p) => was && !was.permissions.includes(p);
   const version = was && was.version !== asked.version ? t('Version {from} to {to}', { from: was.version, to: asked.version }) : t('Version {version}', { version: asked.version });
   const tryIt = asked.file && (
-    <Button key="try" variant="contained" color="primaryContainer" startIcon={<PlayArrowRounded />} onClick={onTry} sx={{ mr: { sm: 'auto' } }}>
+    <Button key="try" variant="contained" color="primaryContainer" startIcon={<PlayArrowRounded />} onClick={onTry} disabled={disabled} sx={{ mr: { sm: 'auto' } }}>
       {t('Try it')}
     </Button>
   );
   const decline = (
-    <Button key="decline" onClick={() => onAsk('decline')}>
+    <Button key="decline" onClick={() => onAsk('decline')} disabled={disabled}>
       {t('Decline')}
     </Button>
   );
   const install = asked.file && (
-    <Button key="install" className="main" variant="contained" onClick={() => onAsk('install')}>
+    <Button key="install" className="main" variant="contained" onClick={() => onAsk('install')} disabled={disabled}>
       {t('Install')}
     </Button>
   );
