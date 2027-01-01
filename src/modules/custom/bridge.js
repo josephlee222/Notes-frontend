@@ -115,7 +115,8 @@ onSignOut('moduleUploads', () => sent.clear());
  */
 export function connectModule({ frame, module, slot, context, theme, granted, features = [], call, upload, ui, onHello, acted = () => justActed(slot, frame), target = window }) {
   let state = { theme, granted: granted || [], context: context || {} };
-  const place = slot ? { type: slot.type, title: slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
+  // (The title as its module.json has it, in every language: a module may tell its panels apart by it.)
+  const place = slot ? { type: slot.type, title: slot.written || slot.title || null, ...(slot.language ? { language: slot.language } : {}) } : { type: 'page' };
   let actedAt = 0; // as far as this module's messages tell
   const from = frame.contentWindow;
   const bye = globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');

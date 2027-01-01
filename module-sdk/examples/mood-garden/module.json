@@ -1,9 +1,19 @@
 {
   "id": "mood-garden",
   "name": "Mood garden",
-  "version": "1.0.0",
+  "name_localized": {
+    "ja": "気分の庭",
+    "zh-Hans": "心情花园",
+    "zh-Hant": "心情花園"
+  },
+  "version": "1.0.1",
   "hostApi": 2,
   "summary": "Say how your day was with one tap, and something grows for it in a garden you can look back on",
+  "summary_localized": {
+    "ja": "1回のタップでその日の気分を記録すると植物が育ち、あとで振り返れる庭になります",
+    "zh-Hans": "点一下记录今天的心情，花园里就会长出一株植物，日后可以回顾",
+    "zh-Hant": "點一下記錄今天的心情，花園裡就會長出一株植物，日後可以回顧"
+  },
   "icon": "icon.svg",
   "entry": "index.html",
   "permissions": [

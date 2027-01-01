@@ -53,7 +53,7 @@ describe('packing', () => {
     expect([...files.keys()].sort()).toEqual(['a.js', 'index.html', 'module.json', 'notes-sdk.js']);
     expect(leftOut).toEqual(['.hidden', 'README.md']);
     expect(text(files.get('a.js'))).toBe("import { connect } from './notes-sdk.js'; connect();");
-    expect(check(files)).toEqual({ errors: [], warnings: [] });
+    expect(check(files)).toEqual({ errors: [], warnings: [], hints: [] });
   });
 
   it('one with JSX joins it into a few files, with one SDK in them', async () => {
@@ -69,7 +69,7 @@ describe('packing', () => {
     const names = [...files.keys()];
     expect(names).toEqual(expect.arrayContaining(['index.html', 'panel.html', 'icon.svg', 'module.json', 'licenses.txt', 'words/a.txt']));
     expect(names.length).toBeLessThan(14);
-    expect(check(files)).toEqual({ errors: [], warnings: [] });
+    expect(check(files)).toEqual({ errors: [], warnings: [], hints: [] });
     // (Its addresses have to be its own: the package has no fixed place.)
     for (const page of ['index.html', 'panel.html']) expect(text(files.get(page))).not.toMatch(/(?:src|href)="\//);
     const all = names.filter((n) => n.endsWith('.js')).map((n) => text(files.get(n))).join('\n');
@@ -78,7 +78,7 @@ describe('packing', () => {
     const styles = names.filter((n) => n.endsWith('.css')).map((n) => text(files.get(n))).join('\n');
     expect(styles).toMatch(/\.mine/);
     expect(styles).toMatch(/@layer notes-kit/);
-    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([['assets/roboto-latin-400-normal.woff2'], ['url(roboto-latin-400-normal.woff2)']]);
+    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([['assets/roboto-latin-400-normal.woff2'], ['url(./roboto-latin-400-normal.woff2)']]);
   });
 
   it('says what is wrong, without the insides of the tools', async () => {
@@ -95,7 +95,7 @@ describe('packing', () => {
     expect(examples.length).toBeGreaterThan(5);
     for (const { name } of examples) {
       const { files } = await filesOf(join(import.meta.dirname, 'examples', name));
-      expect({ name, ...check(files) }).toEqual({ name, errors: [], warnings: [] });
+      expect({ name, ...check(files) }).toEqual({ name, errors: [], warnings: [], hints: [] });
     }
   });
 });

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkLanguage, collect, languageFiles, rawTexts } from '../../scripts/i18n.mjs';
-import { LANGUAGES, matchLanguage, pickLanguage } from './languages';
+import { LANGUAGES, matchLanguage, pickLanguage, tagFor } from './languages';
 
 const { keys, problems } = collect();
 
@@ -39,6 +39,13 @@ describe('choosing a language', () => {
     expect(pickLanguage(['fr'])).toBe('en');
     expect(pickLanguage(undefined)).toBe('en');
   });
+  it('finds the translation that serves a language best', () => {
+    expect(tagFor(['zh', 'zh-TW', 'zh-Hant'], 'zh-Hant')).toBe('zh-Hant');
+    expect(tagFor(['zh', 'zh-HK'], 'zh-Hant')).toBe('zh-HK');
+    expect(tagFor(['zh-Hans', 'zh'], 'zh-Hant')).toBe('zh');
+    expect(tagFor(['zh-Hans', 'de', 'x y'], 'zh-Hant')).toBe(undefined);
+    expect(tagFor(['ja-JP', 'en-GB'], 'en')).toBe('en-GB');
+  });
 });
 
 describe('t() and friends', () => {
@@ -65,6 +72,13 @@ describe('t() and friends', () => {
     expect(t('Shared by {name}', { name: 'Ana $&' })).toBe('Shared by Ana $&');
     expect([0, 1, 2].map((n) => tn(n, '{n} note', '{n} notes'))).toEqual(['0 notes', '1 note', '2 notes']);
     expect(serverText('Note not found')).toBe('Note not found');
+  });
+
+  it('takes a text from the translations it brings, else as it is', async () => {
+    const from = { name: 'Board', name_localized: { ja: 'ボード', zh: '' }, title: 'Chart' };
+    const own = ({ localized }) => [localized(from, 'name'), localized(from, 'title'), localized(from, 'title', 'Other'), localized(from, 'none')];
+    expect(own(await load({}))).toEqual(['ボード', 'Chart', 'Other', undefined]);
+    expect(own(await load(null))).toEqual(['Board', 'Chart', 'Other', undefined]);
   });
 
   it('joins lists, brackets and sentences the way the language does', async () => {

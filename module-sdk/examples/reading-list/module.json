@@ -1,9 +1,11 @@
 {
   "id": "reading-list",
   "name": "Reading list",
+  "name_localized": { "ja": "読書リスト", "zh-Hans": "书单", "zh-Hant": "書單" },
   "version": "1.0.0",
   "hostApi": 2,
   "summary": "Books to read, and what you thought of them",
+  "summary_localized": { "ja": "読みたい本と、読んだ感想", "zh-Hans": "想读的书，以及读后的想法", "zh-Hant": "想讀的書，以及讀後的想法" },
   "author": "Notes",
   "icon": "icon.svg",
   "permissions": ["notes.read", "storage", "events"],

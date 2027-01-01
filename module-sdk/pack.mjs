@@ -32,10 +32,11 @@ try {
 }
 const { files, leftOut } = packed;
 
-const { errors, warnings } = check(files);
+const { errors, warnings, hints } = check(files);
 const bullets = (lines) => lines.map((line) => `  - ${line}`);
 if (leftOut.length) console.log(`Left out: ${leftOut.join(', ')}`);
 if (warnings.length) console.warn([`These won't work in the app:`, ...bullets(warnings)].join('\n'));
+if (hints.length) console.log(['Some texts show as they are written where the others are translated:', ...bullets(hints)].join('\n'));
 if (errors.length) stop(`Not packed. First put this right:`, ...bullets(errors));
 const manifest = JSON.parse(new TextDecoder().decode(files.get('module.json')));
 

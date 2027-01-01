@@ -162,7 +162,7 @@ export default {
   "Couldn't move the note. Try again.": 'ノートを移動できませんでした。もう一度お試しください。',
   "Couldn't keep the order of the cards.": 'カードの順番を保存できませんでした。',
   "Couldn't reach the server. Check your connection and try again.": 'サーバーに接続できませんでした。接続を確認して、もう一度お試しください。',
-  'Allow Kanban to use your notes to see the board.': 'ボードを表示するには、Kanbanにノートの使用を許可してください。',
+  'Allow Kanban to use your notes to see the board.': 'ボードを表示するには、「カンバン」にノートの使用を許可してください。',
   "Couldn't load the board.": 'ボードを読み込めませんでした。',
   'Search this board': 'ボード内を検索',
   Clear: 'クリア',

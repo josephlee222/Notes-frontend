@@ -4,13 +4,50 @@
 // rail and menu list custom pages), so it stays small: no MUI, no page code (what a module asks for, in words, is in
 // words.js).
 import { createElement } from 'react';
-import { aside } from '../../i18n';
+import { aside, language, localized, t } from '../../i18n';
+
+// What the server sends about a module -> [the app's language, the same with its texts in that language]. So it stays one
+// object while nothing changes, as the components that draw a module's frame need it.
+const said = new WeakMap();
+function inAppLanguage(info) {
+  const known = said.get(info);
+  if (known?.[0] === language()) return known[1];
+  const name = localized(info, 'name');
+  // (A title that is the module's name, or the one the server gives to a block without a title, goes with the name.)
+  const titles = { __proto__: null, [info.name]: name, [`${info.name} block`]: t('{name} block', { name }) };
+  const slots = (info.slots || []).map((slot) => ({
+    ...slot,
+    title: localized(slot, 'title', titles[slot.title] || slot.title),
+    written: slot.title, // as module.json has it: what the slot is known by, also to the module itself
+    template: localized(slot, 'template'),
+  }));
+  const out = { ...info, name, summary: localized(info, 'summary'), slots };
+  said.set(info, [language(), out]);
+  return out;
+}
+
+/**
+ * An entry of the modules list (the person's or the admin's) with the texts of a custom module in the app's language, which
+ * its module.json may bring (name_localized and so on). Whatever shows a custom module gets it from here or from the
+ * functions below; what is kept and sent stays as the server wrote it.
+ */
+export function translated(m) {
+  if (!m?.custom) return m;
+  const custom = inAppLanguage(m.custom);
+  return { ...m, name: custom.name, custom };
+}
 
 /** Installed custom modules that are on for this person, with their info. */
-export const customModules = (user) => (user?.modules || []).filter((m) => m.custom && m.enabled);
+export const customModules = (user) => (user?.modules || []).filter((m) => m.custom && m.enabled).map(translated);
 
 /** A custom module's entry in the modules list, or null. */
-export const customEntry = (user, id) => (user?.modules || []).find((m) => m.id === id && m.custom) || null;
+export const customEntry = (user, id) => translated((user?.modules || []).find((m) => m.id === id && m.custom)) || null;
+
+/** Who made or changed a note, as the server writes it: an AI app, or "Kanban (module)" (app/modules/custom/rpc.py). */
+export function madeBy(source, user) {
+  const name = /^(.+) \(module\)$/.exec(source)?.[1];
+  return name ? aside(translated(user?.modules?.find((m) => m.custom?.name === name))?.name || name, t('module')) : source;
+}
 
 /** The module's page slot, or null. */
 export const pageSlot = (info) => info?.slots?.find((s) => s.type === 'page') || null;
@@ -42,7 +79,7 @@ export function noteMenuItems(user) {
   const items = customModules(user).flatMap((m) =>
     (m.custom.slots || [])
       .filter((s) => m.custom.base && (s.type === 'panel' || s.type === 'note_action'))
-      .map((slot) => ({ key: `module:${m.id}:${slot.type}:${slot.title}`, type: slot.type, id: m.id, info: m.custom, slot, label: slot.title })),
+      .map((slot) => ({ key: `module:${m.id}:${slot.type}:${slot.written}`, type: slot.type, id: m.id, info: m.custom, slot, label: slot.title })),
   );
   const count = (label) => items.filter((i) => i.slot.title === label).length;
   return items.map((i) => (count(i.label) > 1 ? { ...i, label: aside(i.label, i.info.name) } : i));

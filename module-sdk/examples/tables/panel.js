@@ -269,8 +269,8 @@ function drawStart(can) {
       h(
         'p',
         { class: 'muted' },
-        // (Names in the Insert menu that come from module.json, which has them in English only.)
-        t('To start one, open the Insert menu of the note and pick “{sums}”, “{chart}” or “{calc}”, or “Table” for a plain one.', { sums: 'Table with sums', chart: 'Chart', calc: 'Calculation' }),
+        // (Names in the Insert menu: they come from module.json, so each is the same there.)
+        t('To start one, open the Insert menu of the note and pick “{sums}”, “{chart}” or “{calc}”, or “Table” for a plain one.', { sums: t('Table with sums'), chart: t('Chart'), calc: t('Calculation') }),
       ),
   ]);
 }

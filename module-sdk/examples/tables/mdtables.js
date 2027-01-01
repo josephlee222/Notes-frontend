@@ -471,7 +471,7 @@ export const guide = () => [
   },
   {
     title: t('Lines of sums'),
-    intro: t('“{name}” in the Insert menu is like a paper with a calculator in it: every line has its result beside it.', { name: 'Calculation' }),
+    intro: t('“{name}” in the Insert menu is like a paper with a calculator in it: every line has its result beside it.', { name: t('Calculation') }),
     examples: [
       other('Rent = 1200', t('A line with a name, to use further down'), writeNumber(number(1200))),
       other('Food = 85 * 4', '', writeNumber(number(340))),

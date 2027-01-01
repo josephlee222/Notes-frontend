@@ -31,7 +31,7 @@ export default function App({ manifest, base }) {
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: false, taken: 0, toast: (text, action) => setMessage({ text, action, key: Date.now() }) }), []);
   const user = useMemo(() => {
     const permissions = [...(manifest.permissions || []).filter((p) => p !== 'ui'), ...(manifest.network || []).map((host) => `network:${host}`)];
-    const slots = (manifest.slots || []).map((slot) => ({ title: manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' }));
+    const slots = (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' }));
     return { modules: [{ id: manifest.id, name: manifest.name, enabled: true, custom: { ...manifest, base, permissions, granted: allowed ? permissions : [], slots } }, ...['reminders', 'tasks'].map((id) => ({ id, enabled: true }))] };
   }, [manifest, base, allowed]);
   const auth = useMemo(() => ({ user, updateUser: quiet }), [user]);

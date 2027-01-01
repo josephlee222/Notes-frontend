@@ -1,9 +1,19 @@
 {
   "id": "sticker-board",
   "name": "Sticker board",
-  "version": "1.0.0",
+  "name_localized": {
+    "ja": "ステッカーボード",
+    "zh-Hans": "贴纸板",
+    "zh-Hant": "貼紙板"
+  },
+  "version": "1.0.1",
   "hostApi": 2,
   "summary": "Drag stickers, photos, words and your own drawings around a board as big as you like",
+  "summary_localized": {
+    "ja": "ステッカー、写真、文字、手描きの絵を、好きなだけ広げられるボードに自由に貼れます",
+    "zh-Hans": "把贴纸、照片、文字和自己的画随意摆在贴纸板上，板面要多大就有多大",
+    "zh-Hant": "把貼紙、相片、文字和自己的畫隨意擺在貼紙板上，板面要多大就有多大"
+  },
   "icon": "icon.svg",
   "entry": "index.html",
   "permissions": [

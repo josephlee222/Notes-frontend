@@ -105,7 +105,8 @@ Plain and friendly, like the English: say what happens, in few words. Translate 
   space between Chinese and Latin letters or digits, full-width punctuation, 「」 for quotes.
 - **A person's name in Chinese**: no space around it (由{name}共用, 与{names}协作中). Most are Chinese names, where a space looks
   wrong, and the browser adds the gap beside a Latin one by itself (`text-autospace` in `languages.js`; cards switch it off, so a
-  line with a name there sets `textAutospace: 'normal'`). Spaces stay around @{name}, versions and names of apps and modules.
+  line with a name there sets `textAutospace: 'normal'`). Spaces stay around @{name}, versions and names of AI apps. A module's name
+  may be in Chinese, so it stands in quotes, also in a text that an AI app's name can be in too (由“{name}”添加).
 - A question that asks before something is done: 削除しますか? / 要删除…吗？ / 要刪除…嗎？
 - A full stop where the English has one; labels, buttons and titles have none. "…" stays "…". " · " stays " · ".
 - Names stay as they are: Cloud Notepad, Markdown, Claude, Mermaid, LaTeX, PDF, URL, MCP, key names (Ctrl, Enter).

@@ -12,7 +12,7 @@ import { t } from '../i18n';
 import { useEnterClass } from '../motion';
 import { moduleManifest, moduleState, reasonText } from './state';
 import { useModuleSwitch } from './useModuleSwitch';
-import { CustomIcon } from './custom/info';
+import { CustomIcon, customEntry } from './custom/info';
 
 // Shown instead of a module's page when someone opens it (a bookmark, an old link, another device)
 // while the module is off. Turning it on here shows the page in place.
@@ -27,7 +27,7 @@ export default function ModuleOffPage({ id }) {
   const m = moduleManifest(id);
   const state = moduleState(user, id);
   // A custom module has no manifest here: its name, summary and icon come from the server.
-  const custom = state?.custom;
+  const custom = customEntry(user, id)?.custom;
   const name = m ? t(m.name) : custom?.name || id;
   const about = custom?.summary;
   const summary = m ? t('{text}.', { text: t(m.summary) }) : about && (/[.。！？!?]$/.test(about) ? about : `${about}${hasCjk(about) ? '。' : '.'}`);

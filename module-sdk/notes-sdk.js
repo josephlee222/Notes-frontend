@@ -169,6 +169,7 @@ export function fitHeight() {
 /**
  * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
  * language? }, context, theme, language, granted, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
+ * and name what your module is called in it; title stays as it is in your module.json;
  * granted lists the permissions the person agreed to, and features the app's own features they have on
  * ('reminders', 'tasks', ...). The app shows your page once this is called, so call it as soon
  * as your page can draw something.
