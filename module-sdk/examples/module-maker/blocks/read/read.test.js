@@ -138,6 +138,14 @@ describe('names', () => {
     expect(made("when.newDay((day) => { data.draft = day; data.day = day; });").back).toContain('data.draft = today();\n  data.day = today();');
     expect(made("when.pressed('add', save);\nfunction save() { reset('draft'); }").back).toContain("when.pressed('add', () => {\n  save();\n});");
   });
+  it('of what code gets may be given another value, and be anything', () => {
+    const main = (code) => made(code).back;
+    expect(main("when.pressed('remove', (item) => { item = item.title; data.draft = item; });")).toContain("when.pressed('remove', (item) => {\n  let item2 = item;\n  item2 = item2.title;\n  data.draft = item2;\n});");
+    expect(main("when.pressed('remove', ({ item = {} }, index = 2) => { item = item.title; data.draft = item; data.glasses = index; });")).toContain('  let { item: item2 = {} } = item; const index2 = index === undefined ? 2 : index; item2 = item2.title;\n');
+    expect(main("when.pressed('remove', ([item]) => { data.draft = item; });")).toContain('  const item2 = item[0];\n');
+    expect(main("function first({ item, title }) { title = title || item; return title; }")).toMatch(/ item2 = value1\.item;\n {2}let title = value1\.title;\n {2}title = .*item2/);
+    expect(main("const MOST = 8;\nfunction first(many = MOST) { return many; }")).toContain('(value1 === undefined) ? 8 : value1;');
+  });
   it('that are taken are others, everywhere', () => {
     const { back } = made("when.pressed('add', () => { const data2 = 1; const reset2 = data2; const item = 3; const index = item; data.glasses = reset2 + item + index; });");
     expect(back).toMatch(/const item2 = 3;\n {2}const index2 = item2;\n {2}data\.glasses = .*item2.*index2/);

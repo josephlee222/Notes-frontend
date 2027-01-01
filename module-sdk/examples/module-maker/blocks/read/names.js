@@ -106,7 +106,7 @@ export function withBlockNames(code, file) {
     const mine = (one) => one.top === node && !one.outer;
     const from = head ? head.names : [];
     const taken = new Set([...functions, ...shared, ...from, ...(head?.asked ? [head.asked.slice(0, -2)] : [])]);
-    const start = []; // what has to be said first in it
+    const start = []; // what has to be said first in it: functions, as names may still become others
     // (A name that there isn't would be one of these in blocks.)
     const lost = [...of].find(([use, one]) => !one && from.includes(use.name) && use.start >= node.start && use.end <= node.end);
     if (lost) return no('head', lost[0]);
@@ -115,7 +115,7 @@ export function withBlockNames(code, file) {
       const name = isName(named.name) && !taken.has(named.name) && !made.some((one) => mine(one) && one.name === named.name) ? named.name : freeName(named.name, [...taken, ...made.map((one) => one.name)]);
       if (name !== named.name) named.uses.filter((use) => use.start >= node.start && use.end <= node.end).forEach((use) => say(use, name));
       taken.add(name);
-      start.push(`const ${name} = ${inLine(value)};`);
+      start.push(() => `const ${name} = ${inLine(value)};`);
     }
     if (head && !isFunction(fn)) {
       // when.pressed('add', addBook): the function gets what the handler would.
@@ -161,7 +161,7 @@ export function withBlockNames(code, file) {
         const name = freeName(`value${i + 1}`, [...taken, ...made.map((one) => one.name)]);
         taken.add(name);
         params.push(name);
-        start.push(p.type === 'AssignmentPattern' ? `const ${code.slice(p.left.start, p.left.end)} = ${name} === undefined ? ${code.slice(p.right.start, p.right.end)} : ${name};` : `const ${code.slice(p.start, p.end)} = ${name};`);
+        start.push(() => takenFrom(p, name));
         continue;
       }
       const isName_ = to === from[i];
@@ -170,7 +170,7 @@ export function withBlockNames(code, file) {
           // (A name that gets another value is one of its own.)
           if (named.sets) {
             settled.delete(named);
-            start.push(`let ${named.name} = ${to};`);
+            start.push(() => takenFrom(p, to));
           } else if (named.name !== to) named.uses.forEach((use) => say(use, to));
           continue;
         }
@@ -178,7 +178,7 @@ export function withBlockNames(code, file) {
         if (once || (to === 'today()' && !named.sets && !waits)) named.uses.forEach((use) => say(use, to));
         else {
           settled.delete(named);
-          start.push(`${named.sets ? 'let' : 'const'} ${named.name} = ${to};`);
+          start.push(() => takenFrom(p, to));
         }
         continue;
       }
@@ -190,7 +190,7 @@ export function withBlockNames(code, file) {
           settled.add(one);
           one.uses.forEach((use) => say(use, `${to}.${key}`));
         }
-      } else start.push(`const ${code.slice(p.start, p.end)} = ${to};`);
+      } else start.push(() => takenFrom(p, to));
     }
 
     // What it makes itself.
@@ -199,7 +199,7 @@ export function withBlockNames(code, file) {
     for (const one of made) {
       if (!mine(one) || settled.has(one)) continue;
       const up = parentOf.get(one.node);
-      const isSmall = one.kind === 'param' || (up?.type === 'VariableDeclarator' && /^For(?:Of|In)/.test(parentOf.get(parentOf.get(up))?.type));
+      const isSmall = (one.kind === 'param' && !fn.params.some((p) => p.start <= one.node.start && one.node.end <= p.end)) || (up?.type === 'VariableDeclarator' && /^For(?:Of|In)/.test(parentOf.get(parentOf.get(up))?.type));
       const isFree = (name) => !taken.has(name) && !made.some((other) => mine(other) && other.name === name);
       // (What blocks have a name for already.)
       const its = isNewNote(up) ? 'made' : one.kind === 'catch' ? 'error' : '';
@@ -216,22 +216,34 @@ export function withBlockNames(code, file) {
     // Its head, and what goes first.
     const open = code.indexOf('(', fn.type === 'ArrowFunctionExpression' ? fn.start : fn.id ? fn.id.end : fn.start);
     const [first, last] = [fn.params[0], fn.params.at(-1)];
+    const says = start.map((line) => line()).join(' ');
     if (first) {
       const bare = open < 0 || open > first.start;
       const list = params.join(', ');
       for (const p of fn.params) drop(p.start, p.end);
       change(first.start, last.end, bare && params.length !== 1 ? `(${list})` : bare && !/^[\p{L}\p{N}_$]+$/u.test(list) ? `(${list})` : list);
     }
-    if (start.length) {
+    if (says) {
       const { body } = fn;
-      if (body.type === 'BlockStatement') change(body.start + 1, body.start + 1, ` ${start.join(' ')}`);
+      if (body.type === 'BlockStatement') change(body.start + 1, body.start + 1, ` ${says}`);
       else {
         const after = code.indexOf('=>', last ? last.end : fn.start) + 2;
-        change(after, after, ` { ${start.join(' ')}${head ? '' : ' return ('}`);
+        change(after, after, ` { ${says}${head ? '' : ' return ('}`);
         change(fn.end, fn.end, head ? '; }' : '); }');
       }
     }
     return null;
+  }
+  /** A piece of it with what was changed in there until now. */
+  function now({ start, end }) {
+    return applied(code.slice(start, end), edits.filter(([from, to]) => from >= start && to <= end).map(([from, to, by]) => [from - start, to - start, by]));
+  }
+  /** What a function takes, as a line of its own: let title = item; or const { id } = item; */
+  function takenFrom(p, name) {
+    let sets = 0;
+    namesIn(p, (id) => void (sets += of.get(id).sets));
+    const [what, other] = p.type === 'AssignmentPattern' ? [p.left, p.right] : [p];
+    return `${sets ? 'let' : 'const'} ${now(what)} = ${other ? `${name} === undefined ? ${now(other)} : ${name}` : name};`;
   }
   /** What was to be changed in here is replaced as a whole. */
   function drop(from, to) {
