@@ -13,6 +13,7 @@ export default function Toast({ msg, onClose, anchorOrigin, above }) {
       transitionDuration={msg?.shown ? 0 : undefined}
       anchorOrigin={anchorOrigin}
       autoHideDuration={msg?.action?.stays || (msg?.action ? 5000 : 3500)}
+      disableWindowBlurListener // (focus that goes into a module's frame counts as leaving the window: it would stay then)
       onClose={(_, reason) => reason !== 'clickaway' && onClose()}
       message={msg?.text}
       action={
