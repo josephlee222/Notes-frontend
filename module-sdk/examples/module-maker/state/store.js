@@ -13,10 +13,13 @@ const VERSIONS = 5; // how many are kept of a project that were packed
 const OTHERS = 3; // and how many that were put aside
 export const PICTURES_MOST = 200 * 1024; // of a project, as they are kept
 
-/** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. */
+/** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. One that was deleted stays so, unless what it is the card of was saved since. */
 export function mergeCards(mine, theirs, before) {
   const all = mergeFields(mine, theirs, before);
-  for (const key of Object.keys(all)) if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
+  for (const key of Object.keys(all)) {
+    if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
+    else if (!Object.hasOwn(theirs, key) && before?.[key]?.at === mine[key].at) delete all[key];
+  }
   return all;
 }
 export const index = kept('projects', {}, { merge: mergeCards, store: storage });

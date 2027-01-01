@@ -28,6 +28,12 @@ export function partBody(key) {
   return body;
 }
 
+/** Once the list is kept as it is now. Rejects when that fails. */
+async function listKept() {
+  do await parts.flush();
+  while (parts.saving && !parts.error); // (another device wrote meanwhile)
+  if (parts.error) throw parts.error;
+}
 const setCard = (key, card) => parts.set((all) => (card ? { ...all, [key]: card } : Object.fromEntries(Object.entries(all).filter(([one]) => one !== key))));
 /** card: what of it isn't known by the part itself (name, icon, from, part). over: the key of one whose place it takes. Gives a function that makes that undone. */
 export async function savePart(own, card, over) {
@@ -41,12 +47,19 @@ export async function savePart(own, card, over) {
   const at = Date.now();
   bodies.set(key, { at, body: Promise.resolve(own) });
   setCard(key, { about: '', ...before, ...card, type: own.screens.main.parts[0].type, data: Object.keys(own.data), at, size: JSON.stringify(value).length });
-  await parts.flush();
-  return async () => {
+  const back = async () => {
     if (!was) return void (await removePart(key));
     await storage.set(`o:${key}`, was);
     setCard(key, before);
   };
+  try {
+    await listKept();
+  } catch (e) {
+    if (e.code !== 'storage_full') return back; // (it is tried again by itself)
+    await back().catch(() => {}); // (nobody would find it without its card)
+    throw e;
+  }
+  return back;
 }
 /** fields: name, icon or shared. */
 export const changePart = (key, fields) => parts.value[key] && setCard(key, { ...parts.value[key], ...fields });
@@ -54,8 +67,12 @@ export const changePart = (key, fields) => parts.value[key] && setCard(key, { ..
 export async function removePart(key) {
   const card = parts.value[key];
   const value = await storage.get(`o:${key}`);
-  await storage.delete(`o:${key}`);
   setCard(key, null);
+  // (A card without what it stands for would be worse than the other way round.)
+  await listKept().then(() => storage.delete(`o:${key}`)).catch((e) => {
+    setCard(key, card);
+    throw e;
+  });
   return async () => {
     if (value) await storage.set(`o:${key}`, value);
     setCard(key, card);

@@ -74,6 +74,55 @@ describe("parts of one's own", () => {
     await undo();
     expect([one.names(), server.kept.has(`o:${key}`)]).toEqual([[], false]);
   });
+  it('leaves nothing where there is no room for the card', async () => {
+    const one = await device();
+    await one.savePart(one.own('Hi'), card('Hello'));
+    const key = keyOf(one);
+    const before = structuredClone([...server.kept].map(([at, { value }]) => [at, value]));
+    const room = JSON.stringify(one.parts.value).length + 20;
+    server.fails = (method, at) => method === 'set' && at === 'parts' && JSON.stringify(one.parts.value).length > room && error('storage_full');
+    await expect(one.savePart(one.own('Bye'), card('Bye'))).rejects.toThrow('storage_full');
+    expect([one.names(), one.parts.error]).toEqual([['Hello'], null]);
+    await expect(one.savePart(one.own('Bye'), card('x'.repeat(40)), key)).rejects.toThrow('storage_full');
+    await one.parts.flush();
+    expect([...server.kept].map(([at, { value }]) => [at, value])).toEqual(before);
+  });
+  it('is deleted as a whole or not at all', async () => {
+    const one = await device();
+    await one.savePart(one.own('Hi'), card('Hello'));
+    const key = keyOf(one);
+    for (const what of ['set parts', `delete o:${key}`]) {
+      server.fails = (method, at) => `${method} ${at}` === what && error('unavailable');
+      await expect(one.removePart(key)).rejects.toThrow('unavailable');
+      server.fails = null;
+      await one.parts.flush();
+      const two = await device();
+      expect([two.names(), await two.textOf(key)]).toEqual([['Hello'], 'Hi']);
+    }
+    server.calls.length = 0;
+    await one.removePart(key);
+    expect(server.calls).toEqual([`get o:${key}`, 'set parts', `delete o:${key}`]);
+  });
+  it('stays deleted when another device gives it another name, and comes back when that saves it again', async () => {
+    const [one, two] = [await device(), await device()];
+    await one.savePart(one.own('Hi'), card('Hello'));
+    const key = keyOf(one);
+    await two.parts.load();
+    await one.removePart(key);
+    two.changePart(key, { name: 'Hi' });
+    await two.parts.flush();
+    await two.parts.flush();
+    expect([two.names(), server.kept.get('parts').value]).toEqual([[], {}]);
+
+    const bringBack = await (await one.savePart(one.own('Hi'), card('Hello')), one.removePart(keyOf(one)));
+    await bringBack();
+    await one.parts.flush();
+    const again = keyOf(one);
+    await two.parts.load();
+    await one.removePart(again);
+    await two.savePart(two.own('Bye'), card('Bye'), again);
+    expect([server.kept.get('parts').value[again].name, await two.textOf(again)]).toEqual(['Bye', 'Bye']);
+  });
   it('renames without writing the body', async () => {
     const one = await device();
     await one.savePart(one.own('Hi'), card('Hello'));
