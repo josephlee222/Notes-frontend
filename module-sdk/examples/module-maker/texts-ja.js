@@ -968,10 +968,6 @@ export default {
   'A value from JavaScript of your own.': '自分で書いたJavaScriptの値です。',
 
   // The tab Logic and the block editor
-  'Go back to blocks?': 'ブロックに戻りますか?',
-  'The blocks are as they were when you went on in code. What you wrote since then goes; Undo brings it back.': 'ブロックは、コードに切り替えたときの状態です。その後に書いたコードは消えますが、「元に戻す」で復元できます。',
-  'This screen starts again with no blocks. The code goes; Undo brings it back.': 'この画面はブロックのない状態から始まります。コードは消えますが、「元に戻す」で復元できます。',
-  'Go back': '戻る',
   'Blocks or code': 'ブロックかコード',
   Blocks: 'ブロック',
   'This is what the blocks do. It follows them.': 'ブロックの動きをコードで表したものです。ブロックに合わせて変わります。',
@@ -2541,4 +2537,12 @@ export default {
   '{n} lines new': '{n}行追加',
   '{n} lines gone': '{n}行削除',
   'Your changes since copying are lost.': 'コピー後の変更は失われます。',
+  'These are blocks now': 'ブロックにしました',
+  'Turn into blocks?': 'ブロックにしますか？',
+  'Turn into blocks': 'ブロックにする',
+  '{n} places stay code:': '{n}か所はコードのままです：',
+  'This stays code': 'これはコードのままです',
+  'Use the old blocks': '前のブロックを使う',
+  'Show the line': 'その行を見る',
+  'Line {line}': '{line}行目',
 };

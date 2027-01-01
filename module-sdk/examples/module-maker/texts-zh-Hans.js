@@ -950,10 +950,6 @@ export default {
   'JavaScript of your own. All of the guide can be used, without any import.': '你自己写的 JavaScript。可以使用指南中的所有功能，无需导入。',
   'A value from JavaScript of your own.': '由你自己写的 JavaScript 得出的值。',
   // The tab Logic and the block editor
-  'Go back to blocks?': '要回到积木吗？',
-  'The blocks are as they were when you went on in code. What you wrote since then goes; Undo brings it back.': '积木会恢复成你改用代码时的样子。之后写的代码会消失，可以用“撤销”找回。',
-  'This screen starts again with no blocks. The code goes; Undo brings it back.': '此界面会从头开始，没有任何积木。代码会消失，可以用“撤销”找回。',
-  'Go back': '回到积木',
   'Blocks or code': '积木或代码',
   Blocks: '积木',
   'This is what the blocks do. It follows them.': '这是积木对应的代码，会随积木更新。',
@@ -2510,4 +2506,12 @@ export default {
   '{n} lines new': '新增 {n} 行',
   '{n} lines gone': '删除 {n} 行',
   'Your changes since copying are lost.': '复制后的改动会丢失。',
+  'These are blocks now': '已转为积木',
+  'Turn into blocks?': '转为积木？',
+  'Turn into blocks': '转为积木',
+  '{n} places stay code:': '有 {n} 处仍是代码：',
+  'This stays code': '这部分只能是代码',
+  'Use the old blocks': '用之前的积木',
+  'Show the line': '查看该行',
+  'Line {line}': '第 {line} 行',
 };

@@ -972,10 +972,6 @@ export default {
   'A value from JavaScript of your own.': '由你自己的 JavaScript 計算出的值。',
 
   // The tab Logic and the block editor
-  'Go back to blocks?': '要改回積木嗎？',
-  'The blocks are as they were when you went on in code. What you wrote since then goes; Undo brings it back.': '積木會恢復到你改用程式碼之前的樣子。之後所寫的程式碼會移除，但可以用「復原」還原。',
-  'This screen starts again with no blocks. The code goes; Undo brings it back.': '這個畫面會從沒有積木的狀態重新開始。程式碼會移除，但可以用「復原」還原。',
-  'Go back': '改回積木',
   'Blocks or code': '積木或程式碼',
   Blocks: '積木',
   'This is what the blocks do. It follows them.': '這是積木對應的程式碼，會隨積木更新。',
@@ -2539,4 +2535,12 @@ export default {
   '{n} lines new': '新增 {n} 行',
   '{n} lines gone': '刪除 {n} 行',
   'Your changes since copying are lost.': '複製後的變更會遺失。',
+  'These are blocks now': '已轉為積木',
+  'Turn into blocks?': '轉為積木？',
+  'Turn into blocks': '轉為積木',
+  '{n} places stay code:': '有 {n} 處仍是程式碼：',
+  'This stays code': '這部分只能是程式碼',
+  'Use the old blocks': '用之前的積木',
+  'Show the line': '查看該行',
+  'Line {line}': '第 {line} 行',
 };
