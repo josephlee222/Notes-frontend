@@ -131,6 +131,9 @@
   .row > .part {
     flex: 0 1 auto;
   }
+  .row > .button.round {
+    flex: none;
+  }
   .row > .part[data-grow],
   .row > .column,
   .row > .field,
@@ -739,6 +742,12 @@
   }
   .row > .field .stepper .value {
     flex: 1;
+    min-width: 0;
+  }
+  /* (Two buttons and a few digits. Where there is less room, what is beside it gets smaller or goes to the next line.) */
+  .row > .field.number {
+    flex-basis: 9.5rem;
+    min-width: min-content;
   }
   .field > .name:empty {
     display: none;
@@ -945,8 +954,10 @@
     outline: 2px solid var(--notes-primary);
     outline-offset: 2px;
   }
+  /* As many beside each other as fit with whole words. */
   .segments {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 4px;
     border-radius: 14px;
@@ -955,9 +966,10 @@
   .segments label {
     position: relative;
     flex: 1;
-    display: grid;
-    place-content: center;
-    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
     min-height: 2.25rem;
     padding: 4px 10px;
     border-radius: 10px;
@@ -979,7 +991,9 @@
     outline: 2px solid var(--notes-primary);
   }
   .segments .label {
-    overflow-wrap: anywhere;
+    min-width: 0;
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
 
   /* ---- Lists ---- */
