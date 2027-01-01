@@ -1,5 +1,7 @@
 // What a module may be allowed to do: by permission, what it is for and what people read before they agree (src/modules/custom/words.js in the app).
 // says: the words of the app's own window; they are in its language there, so the page shows them as a quote.
+import { gives, need, no } from './tools.js';
+
 const allow = (name, icon, title, text, says, body, more) => ({ id: `permission:${name}`, kind: 'field', code: name, title, icon, says, text, body, ...more, find: `permission allow consent ${more?.find || ''}` });
 
 export default [
@@ -30,4 +32,28 @@ export default [
   allow('packages', 'ExtensionOutlined', 'Hand over modules', 'Offer a module that it made, as this maker does.', ['Hand over modules', 'Offer module packages that it made. You decide each time whether to save or install one'], ['For `packages.offer()`.'], { find: 'zip install', see: ['packages.offer'] }),
   allow('network', 'PublicOutlined', 'Connect to a website', 'Exchange data with a website, such as one that knows the weather. Each has to be named.', ['Connect to {host}', 'Exchange data with {host}. What it can read, it can send there'], ['For `fetch()` to another website, and for pictures from there. It isn\'t in the list of permissions but in [network](field.network). In the maker you add websites under Details.', 'People are asked about each website, so name only those that you need. The other side has to allow requests from everywhere, which is called CORS.'], { find: 'internet website fetch api host', see: ['field.network', 'sandbox'] }),
   allow('webhooks', 'WebhookOutlined', 'Tell a server about notes', 'Lets Notes tell a server of yours when notes change, also while nobody has the app open.', ['Tell {host} about changes', 'Tell {host} which notes are created, changed or deleted, also while the app is closed. Not what they say'], ['The maker has no page for this. Modules that are written by hand can have it: see [webhooks](outside-webhooks).'], { find: 'server hook', see: ['outside-webhooks', 'field.webhook'] }),
+  { id: 'permissions', kind: 'value', group: 'Asking later', code: 'permissions', text: 'What the person allows, and a way to ask for more while the module is open.', find: 'optional consent allow granted', body: ['For modules that are written by hand, with [optionalPermissions](field.optionalPermissions) in `module.json`. A module made here asks for all that it needs when it is opened, so there is nothing left to ask for.'], example: "when.opens(() => {\n  if (permissions.has('notes.read')) part('notes').show();\n});", see: ['permissions.has', 'permissions.canAsk', 'permissions.ask', 'permissions.onChange'] },
+  {
+    id: 'permissions.has', group: 'Asking later', code: 'permissions.has(name)', find: 'allowed granted check',
+    text: 'Says whether something is allowed now.', params: [need('name', 'text', 'Such as `notes.read`.')], gives: gives('yes or no'),
+    example: "if (permissions.has('events')) notes.onChange(() => toast('Something has changed'));", see: ['permissions.canAsk'],
+  },
+  {
+    id: 'permissions.canAsk', group: 'Asking later', code: 'permissions.canAsk(name)', find: 'optional possible',
+    text: 'Says whether you can ask for it: it is optional, isn\'t allowed yet, and the app knows how to ask.', params: [need('name', 'text', 'Such as `notes.read`.')], gives: gives('yes or no'),
+    body: ['Show the button only then, or when it is allowed already.'],
+    example: "when.opens(() => {\n  if (!permissions.canAsk('notes.read')) part('useNotes').hide();\n});", see: ['permissions.ask'],
+  },
+  {
+    id: 'permissions.ask', group: 'Asking later', code: 'await permissions.ask(…names)', find: 'optional question allow request consent',
+    text: 'Asks the person for one or several things that the module can do without.', params: [need('…names', 'text', 'What it asks for. Several come in one window.')], gives: gives('yes or no', 'Whether all of them are allowed now.'),
+    body: ['The app asks in a window of its own, with its own words. Say what it is good for on your page, before. When all are allowed already, nobody is asked.'],
+    errors: [no('no_click', 'The person didn\'t press anything shortly before.'), no('not_declared', 'It isn\'t in `optionalPermissions`. In a module made here nothing is.'), no('busy', 'A window of the app that you opened is still open.'), no('unknown_method', 'This version of the app doesn\'t know it yet.')],
+    example: "when.pressed('useNotes', async () => {\n  if (await permissions.ask('notes.read', 'labels.read')) data.found = (await notes.list()).total;\n});", see: ['permissions.canAsk', 'permission-how'],
+  },
+  {
+    id: 'permissions.onChange', group: 'Asking later', code: 'permissions.onChange(fn)', find: 'taken back changed listen',
+    text: 'Runs a function when something was allowed or taken back while the module is open.', params: [need('fn', 'function', 'Gets the names of all that is allowed now.')], gives: gives('function', 'Call it to stop.'),
+    example: "permissions.onChange((allowed) => {\n  if (!allowed.includes('notes.read')) part('notes').hide();\n});", see: ['permissions.has'],
+  },
 ];

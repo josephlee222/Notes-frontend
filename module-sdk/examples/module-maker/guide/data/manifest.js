@@ -19,7 +19,8 @@ export default [
   field('author', 'text', 'Who made it. It can be left out, and only stands in the file.', [], '"author": "Ken"', { find: 'creator maker by' }),
   field('icon', 'file', 'An .svg, which is drawn in one colour like the icons of the app, or a .png, which is shown as it is.', [], '"icon": "icon.svg"', { find: 'picture logo' }),
   field('entry', 'file', 'The page that opens where a place doesn\'t name one of its own. Without it: `index.html`.', [], '"entry": "page.html"', { find: 'html start' }),
-  field('permissions', 'list of texts', 'What it asks the person for.', ['`notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `events`, `packages` and `webhooks`. See [what each allows](permissions).'], '"permissions": ["notes.read", "storage"]', { find: 'consent allow', see: ['permission-how'] }),
+  field('permissions', 'list of texts', 'What it asks the person for.', ['`notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `events`, `packages` and `webhooks`. See [what each allows](what-it-may).'], '"permissions": ["notes.read", "storage"]', { find: 'consent allow', see: ['permission-how'] }),
+  field('optionalPermissions', 'list of texts', 'What it can do without, and asks for when somebody wants it.', ['All but `webhooks`, and none that is in `permissions` too. The module asks with `permissions.ask()`. The maker doesn\'t set this.'], '"optionalPermissions": ["notes.read", "labels.read"]', { find: 'consent allow later', see: ['permissions.ask'] }),
   field('slots', 'list of things', 'Where it shows, 1 to 20 places. Each may have a page of its own in `entry`.', [
     { table: { head: ['In it', 'What it is'], rows: [
       ['`type`', '`page`, `codeblock`, `panel` or `note_action`. `settings` and `command` are known, but don\'t show anywhere yet.'],

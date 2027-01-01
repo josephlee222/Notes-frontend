@@ -46,9 +46,9 @@ describe('the preview, when the app changes', () => {
   });
   it('answers all calls to the server that the app makes for a module', () => {
     const answered = [...files.get(join(import.meta.dirname, 'start.js')).matchAll(/\b(module\w+|offeredPackage):/g)].map(([, name]) => name).sort();
-    const asked = [...files].filter(([file]) => short(file).startsWith('src/modules/custom/')).flatMap(([, text]) => [...text.matchAll(/\bApi\.(\w+)/g)].map(([, name]) => name));
+    const asked = [...files].filter(([file]) => short(file).startsWith('src/modules/')).flatMap(([, text]) => [...text.matchAll(/\bApi\.(\w+)/g)].map(([, name]) => name));
     // (Only an admin is asked whether to install a package that a module offers, and nobody is one in the preview.)
-    const forAdmins = ['installModule', 'setModulePolicy'];
+    const forAdmins = ['installModule', 'setModulePolicy', 'setModule', 'modules'];
     expect([...new Set(asked)].filter((name) => !forAdmins.includes(name)).sort()).toEqual(answered);
   });
 });

@@ -10,6 +10,7 @@ const PERMISSION_WORDS = {
   storage: { short: msg('Keep its own data'), long: msg('Keep its own settings and data on this server') },
   uploads: { short: msg('Add pictures'), long: msg('Add pictures to your files on this server. They count towards your storage') },
   packages: { short: msg('Hand over modules'), long: msg('Offer module packages that it made. You decide each time whether to save or install one') },
+  gallery: { short: msg('Use the gallery'), long: msg('Show what others on this server shared, and let you share too. You decide each time whether something is shared') },
   events: { short: msg('Know when notes change'), long: msg('Be told which notes are created, changed or deleted while it is open') },
 };
 /** webhooks:<ids|note>:<host>: what goes to the module's own server, and where (hook_permission in the backend). */

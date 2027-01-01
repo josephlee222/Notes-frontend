@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, uploads, packages, permissions, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -17,6 +17,9 @@ const pending = new Map();
 const themeListeners = new Set();
 const contextListeners = new Set();
 const changeListeners = new Set();
+const grantListeners = new Set();
+let allowed = []; // what the person allows now
+let optional = []; // what may be asked for; nothing in an older app
 let nextId = 1;
 let current = null;
 let shown = {};
@@ -52,6 +55,16 @@ export function request(method, params = {}, timeout = 30_000) {
   });
 }
 
+// A window of the app takes the focus out of the page, and brings it back only to the page as a whole: here what had it gets it again.
+async function inWindow(method, params) {
+  const at = document.activeElement;
+  try {
+    return await request(method, params, 1_800_000);
+  } finally {
+    if (at?.isConnected && document.activeElement === document.body) at.focus({ preventScroll: true });
+  }
+}
+
 // What is kept with `storage` on pagehide arrives when the person went to another page of the app and this one is taken away:
 // `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer. When
 // the tab is reloaded or leaves the app, it may not arrive.)
@@ -85,6 +98,10 @@ own?.addEventListener('message', (e) => {
     if (late) next = { ...next, code: shown.code };
     shown = next;
     contextListeners.forEach((fn) => fn(shown));
+  }
+  if (m.method === 'host.granted' && m.params) {
+    allowed = m.params.granted || [];
+    grantListeners.forEach((fn) => fn(allowed));
   }
   if (m.method === 'host.bar' && m.params) pressed(m.params);
   if (m.method === 'notes.changed' && m.params) changeListeners.forEach((fn) => fn(m.params.changes || []));
@@ -169,9 +186,9 @@ export function fitHeight() {
 
 /**
  * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
- * language? }, context, theme, language, granted, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
+ * language? }, context, theme, language, granted, optional, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
  * and name what your module is called in it; title stays as it is in your module.json;
- * granted lists the permissions the person agreed to, and features the app's own features they have on
+ * granted lists the permissions the person agreed to (see `permissions` for the optional ones), and features the app's own features they have on
  * ('reminders', 'tasks', ...). The app shows your page once this is called, so call it as soon
  * as your page can draw something.
  *
@@ -184,6 +201,8 @@ export async function connect() {
   if (hello.theme) applyTheme(hello.theme);
   shown = hello.context || {};
   bye = hello.bye;
+  allowed = hello.granted || [];
+  optional = hello.optional || [];
   if (hello.bar) {
     if (!bar.here) {
       document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
@@ -218,6 +237,31 @@ function begin({ key }) {
   if (key === 'Tab' || key === 'Escape' || (on && on !== document.body)) return;
   [...document.querySelectorAll('[data-focus]')].at(-1)?.focus({ preventScroll: true });
 }
+
+/**
+ * What the person allows. They are asked for all that is in "permissions" of your module.json when they open it. What only a part of it
+ * needs goes in "optionalPermissions": your module runs without, and asks for it when somebody wants that part.
+ */
+export const permissions = {
+  /** (name) -> whether it is allowed now, 'notes.read' say. Known after connect(). */
+  has: (name) => allowed.includes(name),
+  /** (name) -> whether ask() can bring it: it is optional, isn't allowed yet, and the app isn't too old to ask. Show what needs it only
+   *  when it is this or allowed already. */
+  canAsk: (name) => optional.includes(name) && !allowed.includes(name),
+  /**
+   * (...names) -> true when all of them are allowed now. The app asks in a window of its own, one for all that is missing, and says there what they
+   * mean: say on your page what it is good for, before. Only right after a click or a key press ("no_click"). When all are allowed already
+   * nobody is asked. Rejects with code "not_declared" when your module.json doesn't list it, "busy" while a window that you opened is there, or
+   * "unknown_method" where the app is older.
+   */
+  ask: async (...names) => names.every(permissions.has) || (await inWindow('permissions.ask', { names })).granted,
+  /** Run fn(names) with all that is allowed when that changed while your page is open: also when something was taken back, in Settings.
+   *  Returns a function that stops it. */
+  onChange: (fn) => {
+    grantListeners.add(fn);
+    return () => grantListeners.delete(fn);
+  },
+};
 
 export const notes = {
   /** { query?, label?, nested?, archived? (false; null for all), templates?, limit? (20, up to 200), offset? } ->
@@ -320,7 +364,7 @@ export const packages = {
    * "busy" while the window is open, "consent_needed" when the person took the permission back, or "unknown_method" where the app
    * is older: let people save the zip in another way then.
    */
-  offer: (file, { name = file?.name } = {}) => request('packages.offer', { file, name }, 1_800_000),
+  offer: (file, { name = file?.name } = {}) => inWindow('packages.offer', { file, name }),
 };
 
 export const labels = {

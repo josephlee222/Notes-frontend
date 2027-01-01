@@ -62,7 +62,7 @@ describe('module bridge', () => {
     await t.send(req(3, 'notes.create', { title: 'x' }));
     expect(t.call).toHaveBeenCalledTimes(2);
     await t.send(req(4, 'files.delete'));
-    expect(t.sent[3].msg.error.code).toBe(-32601);
+    expect(t.sent.at(-1).msg.error.code).toBe(-32601);
   });
 
   it('tells about note changes only with the events permission', async () => {
@@ -72,7 +72,7 @@ describe('module bridge', () => {
     expect(t.sent).toEqual([]);
     t.b.granted(['events']);
     t.b.changed(changes);
-    expect(t.sent[0].msg).toEqual({ jsonrpc: '2.0', method: 'notes.changed', params: { changes } });
+    expect(t.sent.at(-1).msg).toEqual({ jsonrpc: '2.0', method: 'notes.changed', params: { changes } });
   });
 
   it('knows which calls change notes', () => {
@@ -297,7 +297,7 @@ describe('module slots inside notes', () => {
     ui.update = update;
     t.b.granted(['notes.read']);
     await t.send(req(7, 'block.update', { code: 'x', was: 'To do' }));
-    expect(t.sent[6].msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
+    expect(t.sent.at(-1).msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
     expect(update).toHaveBeenCalledTimes(2);
   });
 
@@ -405,6 +405,59 @@ describe('the app bar', () => {
       { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'action/a' } },
       { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'search', value: { text: '', n: 2 } } },
     ]);
+  });
+});
+
+describe('what a module can do without', () => {
+  it('is asked for in the app’s window, all that is missing at once, and then it may use it', async () => {
+    let answer;
+    const ask = vi.fn(() => new Promise((done) => (answer = done)));
+    const t = setup({ ui: { ask }, optional: ['notes.write', 'labels.read'] });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).toMatchObject({ granted: ['notes.read'], optional: ['notes.write', 'labels.read'] });
+    await t.send(req(2, 'labels.list'));
+    expect([t.sent[1].msg.error.data, t.call.mock.calls.length]).toEqual([{ code: 'consent_needed', permission: 'labels.read' }, 0]);
+
+    await t.send(req(3, 'permissions.ask', { names: ['notes.read', 'labels.read', 'notes.write', 'labels.read'] }));
+    expect(ask.mock.calls).toEqual([[['labels.read', 'notes.write']]]);
+    await t.send(req(4, 'permissions.ask', { names: ['labels.read'] }));
+    expect(t.sent[2].msg.error.data.code).toBe('busy');
+    t.b.granted(['notes.read', 'notes.write', 'labels.read']);
+    answer(true);
+    await vi.waitFor(() => expect(t.sent).toHaveLength(5));
+    expect(t.sent.slice(3).map((m) => m.msg)).toEqual([
+      { jsonrpc: '2.0', method: 'host.granted', params: { granted: ['notes.read', 'notes.write', 'labels.read'] } },
+      { jsonrpc: '2.0', id: 3, result: { granted: true } },
+    ]);
+    await t.send(req(5, 'labels.list'));
+    expect(t.call).toHaveBeenCalledTimes(1);
+  });
+  it('is only asked for after a click, and only what module.json lists', async () => {
+    let acted = false;
+    const ask = vi.fn(async () => false);
+    const t = setup({ ui: { ask }, optional: ['labels.read'], acted: () => acted });
+    const said = async (names) => (await t.send(req(1, 'permissions.ask', { names })), t.sent.at(-1).msg);
+    expect((await said(['labels.read'])).error.data.code).toBe('no_click');
+    acted = true;
+    expect((await said(['labels.read', 'storage'])).error.data).toEqual({ code: 'not_declared', permission: 'storage' });
+    expect((await said(['notes.read'])).result).toEqual({ granted: true }); // (has it)
+    for (const wrong of [undefined, [], 'labels.read', [1]]) expect((await said(wrong)).error.code).toBe(-32600);
+    expect(ask).not.toHaveBeenCalled();
+    expect((await said(['labels.read'])).result).toEqual({ granted: false });
+  });
+  it('can’t be asked for where there is no window for it', async () => {
+    const t = setup({ optional: ['labels.read'] });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).not.toHaveProperty('optional');
+    await t.send(req(2, 'permissions.ask', { names: ['labels.read'] }));
+    expect(t.sent[1].msg.error.data.code).toBe('not_declared');
+  });
+  it('is said again only when it changed', () => {
+    const t = setup();
+    t.b.granted(['notes.read']);
+    expect(t.sent).toEqual([]);
+    t.b.granted([]);
+    expect(t.sent.map((m) => m.msg.params)).toEqual([{ granted: [] }]);
   });
 });
 
@@ -551,7 +604,7 @@ describe('pictures', () => {
     expect(other.sent[0].msg.error.data.code).toBe('gone');
     other.b.granted([]);
     await other.send(req(2, 'uploads.again', { id: 'p1' }));
-    expect(other.sent[1].msg.error.data.code).toBe('consent_needed');
+    expect(other.sent.at(-1).msg.error.data.code).toBe('consent_needed');
     // Nor has whoever signs in on this device next.
     signOut.moduleUploads();
     await two.send(req(3, 'uploads.again', { id: 'p1' }));

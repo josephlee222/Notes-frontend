@@ -6,7 +6,9 @@
 export const LIMITS = { zipMB: 10, unpackedMB: 25, files: 500, path: 200, manifestKB: 100, languages: 30 };
 const FILE_TYPES = ['.html', '.js', '.mjs', '.css', '.json', '.map', '.txt', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.woff2', '.wasm'];
 const HOST_APIS = [1, 2];
-const PERMISSIONS = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'webhooks', 'packages'];
+const PERMISSIONS = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'webhooks', 'packages', 'gallery'];
+// (Not where changes are sent to: people agree to that with the address of it.)
+const OPTIONAL = PERMISSIONS.filter((p) => p !== 'webhooks');
 const SLOTS = ['page', 'settings', 'panel', 'codeblock', 'note_action', 'command'];
 const EVENTS = ['note.created', 'note.updated', 'note.deleted'];
 // Ids of the app's own modules, and ones it keeps for itself.
@@ -75,6 +77,10 @@ export function manifestProblems(m, files) {
 
   const permissions = Array.isArray(m.permissions) ? m.permissions : [];
   if ((m.permissions !== undefined && !Array.isArray(m.permissions)) || permissions.some((p) => !PERMISSIONS.includes(p) && p !== 'ui')) say(`"permissions" may hold ${list(PERMISSIONS)}`);
+  // What it can do without, and asks for when somebody wants it.
+  const optional = m.optionalPermissions === undefined ? [] : m.optionalPermissions;
+  if (!Array.isArray(optional) || optional.length > OPTIONAL.length || optional.some((p) => !OPTIONAL.includes(p))) say(`"optionalPermissions" may hold ${list(OPTIONAL)}`);
+  else for (const p of new Set(optional)) if (permissions.includes(p)) say(`"${p}" is in "permissions" and in "optionalPermissions"`);
 
   const slots = m.slots;
   if (!Array.isArray(slots) || !slots.length || slots.length > 20) say('"slots" must list 1 to 20 places where the module shows, like [{ "type": "page" }]');

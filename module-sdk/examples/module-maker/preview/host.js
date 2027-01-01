@@ -46,7 +46,8 @@ const justActed = (slot, frame) => slot.type === 'note_action' || ((navigator.us
  * Listen to one frame: makeHost({ frame, module, slot, … }).
  *   frame     the iframe; what anything else says is ignored
  *   module    { id, name, version }; slot: { type, title, language? }; context: what it shows, { code, … } or { note }
- *   theme     as the SDK has it; language; granted: the permissions; features: the app's own that are on
+ *   theme     as the SDK has it; language; granted: the permissions (all of them: what people make here has no optional ones);
+ *             features: the app's own that are on
  *   answer    async (method, params) => what the server says, or an error with `code` and `data`
  *   upload    async (file) => { id, url, … }
  *   ui        { toast, openNote, navigate, saveFile, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }, as in the app
@@ -131,6 +132,12 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
     'packages.offer'() {
       need('packages');
       throw rpcError(APP_ERROR, "The preview can't take a package. Installed, the app shows its window here.", { code: 'not_here' });
+    },
+    'permissions.ask'({ names } = {}) {
+      if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');
+      const other = names.find((name) => !granted.includes(name));
+      if (other !== undefined) throw rpcError(APP_ERROR, `"optionalPermissions" in module.json doesn't list ${other.slice(0, 40)}`, { code: 'not_declared', permission: other });
+      return { granted: true };
     },
     'ui.close': () => ui.close?.(),
     'bar.set'(given) {

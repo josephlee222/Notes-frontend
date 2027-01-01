@@ -1593,6 +1593,18 @@ export default {
   'Saves the picture “{name}”': '画像「{name}」を保存します',
   'It had nothing to show, so it closed.': '表示するものがなかったため、閉じました。',
 
+  // The preview: the box under it
+  'While it runs': '実行中',
+  'This module has no data yet.': 'このモジュールにはまだデータがありません。',
+  "It isn't running now.": '今は実行されていません。',
+  'was {value}': '前は{value}',
+  "The note can only be read, so this can't be changed here.": 'ノートは閲覧のみのため、ここでは変更できません。',
+  'Start afresh': '最初の値に戻す',
+  'The list is empty.': 'リストは空です。',
+  Change: '変更',
+  'Use these': 'この内容にする',
+  'The first {n} of {all}. The others stay as they are.': '全{all}件のうち最初の{n}件です。残りはそのままです。',
+
   // The preview: made-up notes
   Groceries: '買い物',
   Rice: 'お米',

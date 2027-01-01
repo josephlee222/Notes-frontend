@@ -1567,6 +1567,18 @@ export default {
   'Goes to {path} in the app': '前往应用中的 {path}',
   'Saves the picture “{name}”': '保存图片“{name}”',
   'It had nothing to show, so it closed.': '没有可显示的内容，所以已关闭。',
+  // The preview: the box under it
+  'While it runs': '运行时',
+  'This module has no data yet.': '此模块还没有数据。',
+  "It isn't running now.": '现在没有运行。',
+  'was {value}': '之前：{value}',
+  "The note can only be read, so this can't be changed here.": '笔记仅可查看，因此无法在这里更改。',
+  'Start afresh': '恢复为初始值',
+  'The list is empty.': '列表是空的。',
+  Change: '更改',
+  'Use these': '使用这些',
+  'The first {n} of {all}. The others stay as they are.': '这是 {all} 项中的前 {n} 项。其余的保持不变。',
+
   // The preview: made-up notes
   Groceries: '买菜清单',
   Rice: '大米',
