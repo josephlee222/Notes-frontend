@@ -2,7 +2,7 @@ import { describe as suite, expect, it } from 'vitest';
 import { b, project as water, run, savedAs, under, words } from '../blocks/testing.js';
 import { describe } from '../blocks/edit.js';
 import { putOwn, takePart, turnsToCode } from './own.js';
-import { codePieces, joinCode, renameOwn, withImports } from './ownCode.js';
+import { codePieces, joinCode, renameOwn, takesAllData, withImports } from './ownCode.js';
 import * as code from './ownCode.js';
 import { codeOf } from './logic.js';
 import { newProject, setFields, setFile, setLogic } from './project.js';
@@ -71,6 +71,12 @@ when.pressed('add', async () => {
 `);
     expect(pieces.cut(pieces.used(of('title'))).text).toBe("import { when } from './kit.js';\nimport * as all from './shared.js';\n\nwhen.edited('title', (value) => all.greet(value));\n");
     expect(pieces.cut(new Set()).text).toBe('');
+  });
+  it('knows what is done with all data at once', () => {
+    const all = (text, from = 'data') => takesAllData(`import { ${from} } from './kit.js';\n${text}`);
+    for (const text of ['Object.assign(data, read());', 'data[name] = 1;', 'const now = { ...data };', 'const { a, ...rest } = data;', 'show(data);']) expect(all(text), text).toBe(true);
+    for (const text of ['data.a = data?.b;', "data['a'] += 1;", 'const { a, b: c } = data;', 'const one = { data: 1 };', 'const read = (data) => show(data);']) expect(all(text), text).toBe(false);
+    expect([all('show(mine);', 'data as mine'), all('show(data);', 'when'), takesAllData('const a = ;')]).toEqual([true, false, false]);
   });
   it('says what each handler is, as blocks do', () => {
     expect(pieces.tops.filter(({ block }) => block).map(({ block }) => describe(block, water()))).toEqual(['when Add a glass is pressed', 'when A new book is changed', 'when glasses changes', 'when this screen opens', expect.stringContaining('when'), 'every 5 minutes']);

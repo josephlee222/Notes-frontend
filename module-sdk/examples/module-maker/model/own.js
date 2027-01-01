@@ -73,8 +73,8 @@ const withoutWays = (screens) => {
   return Object.fromEntries(Object.entries(screens).map(([name, s]) => [name, { ...s, parts: s.parts.map(go), bar: s.bar.map((b) => only(b, (key, value) => key !== 'opens' || isHere(value))) }]));
 };
 
-/** The project with only this part, and what it needs. ids: the pieces of its screen that say what it does; read(file): its pieces. */
-function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, read }) {
+/** The project with only this part, and what it needs. ids: the pieces of its screen that say what it does; read(file): its pieces; isAll(code): whether that needs all data there is. */
+function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, read, isAll }) {
   const own = read(screen);
   const files = new Set();
   const logic = { [screen]: own.cut(own.used(ids)) };
@@ -107,7 +107,8 @@ function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, r
   if (called().size) logic[SHARED] = shared.cut(called());
 
   let small = { ...project, places: { page: { screens: Object.keys(screens) } }, screens: withoutWays(screens), logic: only(logic, (_, l) => does(l)), files: only(project.files, (name) => files.has(name)), summary: '', author: '', icon: null, asks: [] };
-  small.data = only(project.data, (name) => usesOf(small, name).length);
+  const takesAll = [...Object.values(small.logic).filter(isCode).map(({ text }) => text), ...Object.keys(small.files).filter((name) => name.endsWith('.js')).map((name) => small.files[name])].some(isAll);
+  small.data = takesAll ? project.data : only(project.data, (name) => usesOf(small, name).length);
   if (!start) small.data = Object.fromEntries(Object.entries(small.data).map(([name, field]) => [name, startOf(field).words.length ? { ...field, start: structuredClone(KINDS.find((k) => k.kind === field.kind).start) } : field]));
   const pictures = picturesIn(small);
   small.pictures = only(project.pictures, (name) => pictures.some(({ fits }) => fits(name)));
@@ -156,7 +157,8 @@ export function takePart(project, name, { screens = true, start = true, also, co
     return found.get(file);
   };
   const names = new Set(allParts([part]).map((one) => one.name));
-  const all = { screens, start, read };
+  const isAll = (text) => !!code?.takesAllData(text);
+  const all = { screens, start, read, isAll };
   const from = { part, screen: at.screen };
   const own = read(at.screen);
   const mine = own.tops.filter((top) => names.has(top.part)).map(({ id }) => id);
@@ -167,7 +169,7 @@ export function takePart(project, name, { screens = true, start = true, also, co
   const about = own.tops.filter((top) => top.block && !top.part && !top.makes.length).flatMap(({ id, block }) => {
     const text = codeOf({ ...project, logic: { ...project.logic, [at.screen]: own.cut(own.used([id])) } }, at.screen).code;
     const parts = named(text, PARTS);
-    const data = Object.keys(project.data).filter((one) => linesWith(text, one).length);
+    const data = Object.keys(project.data).filter((one) => isAll(text) || linesWith(text, one).length);
     if (!parts.some((one) => names.has(one)) && !data.some((one) => small.data[one])) return [];
     return [{ id, block, on: parts.every((one) => there.has(one)) && data.every((one) => small.data[one]) }];
   });

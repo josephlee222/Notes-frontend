@@ -5,7 +5,7 @@ import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRou
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
-import { Icon, isEnter, snack, t, trouble } from 'notes-kit/react';
+import { commas, Icon, isEnter, snack, t, trouble } from 'notes-kit/react';
 import { describe } from '../blocks/edit.js';
 import { takePart, takesCode } from '../model/own.js';
 import { findPart } from '../model/project.js';
@@ -135,7 +135,7 @@ function SavePart({ open, close, part: wanted, code }) {
 
       {taken.stays.length > 0 && (
         <Note>
-          {t('What it does also uses {parts}, which stays here.', { parts: taken.stays.map((one) => `“${titleFor(findPart(project, one)?.part || { type: 'button', props: {} })}”`).join(', ') })}
+          {t('What it does also uses {parts}, which stays here.', { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
           {taken.around && <Button size="small" color="inherit" onClick={instead} sx={{ display: 'flex', mt: 0.5, ml: -0.75 }}>{t('Save “{part}” instead', { part: titleFor(findPart(project, taken.around).part) })}</Button>}
         </Note>
       )}
