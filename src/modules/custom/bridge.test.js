@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS, wentInside } from './bridge';
-import { itemToShare } from './gallery';
+import { itemToShare, pageContext } from './gallery';
 import { fileName, isPackage, packageName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
@@ -752,5 +752,9 @@ describe('the gallery of a module', () => {
     const wrongs = [{ id: '../x' }, { kind: 'My deck' }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { card: [] }, { content: undefined }, { content: loop }];
     for (const wrong of wrongs) expect(() => itemToShare({ ...words, ...wrong }), JSON.stringify(Object.keys(wrong))).toThrow(/^"/);
     expect(() => itemToShare()).toThrow();
+  });
+
+  it('leads to one of them by the address of the page', () => {
+    expect(['?gallery=a-1&x=2', '?gallery=', '?gallery=../x', `?gallery=${'a'.repeat(65)}`, ''].map(pageContext)).toEqual([{ gallery: 'a-1' }, {}, {}, {}, {}]);
   });
 });

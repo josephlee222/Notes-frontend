@@ -3,6 +3,7 @@ import { Alert, Box, Button, Chip, IconButton, Skeleton, Stack, Tooltip, Typogra
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import ImageOutlined from '@mui/icons-material/ImageOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
@@ -27,7 +28,7 @@ const rowsIn = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
-const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, uploads: ImageOutlined, packages: ExtensionOutlined, webhook: SendOutlined };
+const ICONS = { labels: LabelOutlined, storage: Inventory2Outlined, uploads: ImageOutlined, packages: ExtensionOutlined, gallery: GroupsOutlined, webhook: SendOutlined };
 
 function Row({ row }) {
   const bad = isProblem(row.outcome, row.method);

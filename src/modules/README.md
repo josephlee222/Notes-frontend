@@ -153,6 +153,9 @@ storage or sign-in.
 - `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called, who
   will see it and how large it is. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
   server (`../gallery.js`); what a module may call itself (`gallery.list`, `get`, `take`, and `remove` after a press) goes through the bridge. `gallery.js` there checks what the module wants to share.
+  A page opened at `/m/<id>?gallery=<item>` gets `{ gallery: '<item>' }` as its context, to show that one. Admins come there from Admin › Marketplace › From modules (`pages/admin/GalleryAdmin.jsx`, with the calls in
+  `../galleryAdmin.js`), where they hide, show again and delete what people shared in all modules, as they do with templates (`pages/admin/Moderation.jsx` is the list of both).
+  It asks for anything only when a module has a gallery. Removing a module deletes its gallery, and the question before says so.
 - `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
   `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
   answer after `host.granted`, so what it asked for works at once. `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
