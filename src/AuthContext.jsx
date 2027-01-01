@@ -8,7 +8,8 @@ import { claimDevice, endSession, leaveSession, setAccount, signedInAccount, uns
 import { sync } from './sync';
 import { useLatest } from './useLatest';
 
-const AuthContext = createContext(null);
+// eslint-disable-next-line react-refresh/only-export-components
+export const AuthContext = createContext(null);
 const USER_KEY = 'notes.user';
 const STALE_GAP = 3000; // see refresh()
 

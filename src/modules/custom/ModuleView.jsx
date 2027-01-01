@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
-import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
@@ -13,6 +12,7 @@ import { useLatest } from '../../useLatest';
 import { iconFor, missingConsent } from './info';
 import { permissionIcon } from './permissionIcons';
 import { permissionLong, permissionShort } from './words';
+import { ServerContext } from './server';
 import { useModuleFrame } from './useModuleFrame';
 
 // The parts every place a custom module shows is made of: a message in the middle, the question what it may
@@ -67,6 +67,7 @@ export function StateView({ Icon, title, children, actions }) {
 export function Consent({ id, info, onCancel, onDone }) {
   const { updateUser } = useAuth();
   const { toast } = useShell();
+  const { consent } = useContext(ServerContext);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false); // updated while the question was on screen
   const missing = missingConsent(info);
@@ -75,7 +76,7 @@ export function Consent({ id, info, onCancel, onDone }) {
   const allow = async () => {
     setBusy(true);
     try {
-      const list = await Api.moduleConsent(id, true, { permissions: missing });
+      const list = await consent(id, true, { permissions: missing });
       updateUser((u) => ({ ...u, modules: list }));
       onDone?.();
     } catch (e) {

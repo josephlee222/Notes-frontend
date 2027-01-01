@@ -8,7 +8,7 @@ try {
 } catch {
   // (Nothing that could be read: it starts afresh.)
 }
-const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, keep: (data) => localStorage.setItem(KEY, JSON.stringify(data)) });
+export const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, keep: (data) => localStorage.setItem(KEY, JSON.stringify(data)) });
 /** Everything as it was at first. */
 export const startAfresh = () => server.startAfresh();
 

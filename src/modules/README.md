@@ -180,6 +180,19 @@ without, Take back, and how much it saved for this person with a way to delete i
 the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
 are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
 a webhook receiver) is in `/module-sdk`.
+- `server.js` (`ServerContext`): what answers a module's calls. It is the app's server, and the notes on this device. What shows a module
+  that isn't installed gives its frames another one: see "Trying a module first".
+
+### Trying a module first
+
+An admin can try a module before it is installed: from "Asked for" in Admin › Features, and from the window for a package that a page made.
+`src/trying/` has all of it, and the app gets that only when somebody opens it.
+
+- `TryModule.jsx`: the window. The server unpacks the zip (`POST /api/admin/module-tries`) at an address that nobody else knows, for some
+  hours, and tells the browser to keep the module off the internet. The module has all it asks for, as if the person had agreed, and is asked
+  for the rest as always. It is there on its page and in a note, as far as it has those.
+- `tryServer.js`: the `ServerContext` of that window, with made-up notes (`module-sdk/preview/made-up.js`). Nothing gets to the real notes.
+- `TryNote.jsx`, `parts.js`: the made-up note, which is also the one of the preview in `/module-sdk`.
 
 ### Asking an admin
 
