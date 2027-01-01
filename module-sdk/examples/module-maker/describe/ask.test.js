@@ -5,6 +5,7 @@ import { ENTRIES, entryOf } from '../guide/data/index.js';
 import { CATALOGUE, eventsOf, KINDS, placeOf, PLACES } from '../model/catalogue.js';
 import { COLORS, TAKEN } from '../model/names.js';
 import { newProject } from '../model/project.js';
+import { TEMPLATES } from '../templates/index.js';
 import { NAMES } from '../words/exchange.js';
 import { askChange, askNew, partLine } from './ask.js';
 import { AT, BRIEFS, MORE } from './briefs.js';
@@ -137,8 +138,13 @@ describe('the request for a change', () => {
     expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: the texts that are new or changed, translated: { "en": { "Add a glass": "…" } }. What is in {…} stays as it is.');
     expect(lineOf(ask(), '- words.json')).toBe('- words.json: only when translations are wanted. Every text that people read, in ja, zh-Hans, zh-Hant: { "ja": { "Add a glass": "…" } }. What is in {…} stays as it is.');
   });
-  it('can be made of any project', () => {
-    const files = filesOf(newProject());
-    expect(ask({ files })).toContain(written(files));
+  it('can be made of any project', async () => {
+    for (const project of [newProject(), ...(await Promise.all(TEMPLATES.map(({ load }) => load())))]) {
+      const files = filesOf(project);
+      const text = ask({ files, places: Object.keys(project.places), languages: [project.language, ...project.languages.filter((one) => one !== project.language)] });
+      expect(text).toContain(written(files));
+      expect(filesIn(text), project.name).toMatchObject({ files: {}, asked: true });
+      expect(text, project.name).not.toMatch(/undefined|\[object/);
+    }
   });
 });
