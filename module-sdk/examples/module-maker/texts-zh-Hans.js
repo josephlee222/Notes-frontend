@@ -1602,6 +1602,7 @@ export default {
   'Did you write this?': '这是你写的吗？',
   "“{name}” is from a file. Someone else's code could leak your notes.": '“{name}”来自文件。别人的代码可能泄露你的笔记。',
   'Use made-up notes': '用示例笔记',
+  'Mistakes show here.': '错误会显示在这里。',
   'Shows console.log(), mistakes and requests to the app.': '显示 console.log()、错误和对应用的请求。',
 
   // The preview: the box under it
@@ -2396,7 +2397,8 @@ export default {
   'Show more': '显示更多',
   '{n} found': '找到 {n} 项',
   'Nothing for “{words}”': '没有找到“{words}”',
-  'Share yours from its menu.': '可从菜单分享自己的。',
+  'Share yours: ⋮ on its card': '分享自己的：卡片上的 ⋮',
+  'Share yours: Layout › Yours › ⋮': '分享自己的：布局 › 我的 › ⋮',
   'Nothing shared yet': '还没有分享',
   'Sharing needs a newer app': '分享需要更新版本的应用',
   'by you': '作者：你',

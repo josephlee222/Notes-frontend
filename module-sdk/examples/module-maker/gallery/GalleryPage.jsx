@@ -87,11 +87,11 @@ export default function GalleryPage({ kind: first = 'module' }) {
                         <BusyButton variant="outlined" busy={from.isComing} onClick={more}>{t('Show more')}</BusyButton>
                       </Box>
                     ) : (
-                      <ShareYours />
+                      <ShareYours kind={kind} />
                     )}
                   </>
                 ) : (
-                  <Nothing {...{ query, mine, all }} />
+                  <Nothing {...{ kind, query, mine, all }} />
                 )}
               </Load>
             )}
@@ -130,14 +130,14 @@ function Search({ value, onChange }) {
   );
 }
 
-const HOW = () => t('Share yours from its menu.');
-const ShareYours = () => <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>{HOW()}</Note>;
+const howText = (kind) => (kind === 'part' ? t('Share yours: Layout › Yours › ⋮') : t('Share yours: ⋮ on its card'));
+const ShareYours = ({ kind }) => <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>{howText(kind)}</Note>;
 
-function Nothing({ query, mine, all }) {
+function Nothing({ kind, query, mine, all }) {
   if (query) return <Empty icon={SearchOffOutlined} title={t('Nothing for “{words}”', { words: query })} action={<Button onClick={all}>{t('Show all')}</Button>} />;
   return (
     <Empty icon={GroupsOutlined} title={t('Nothing shared yet')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
-      {HOW()}
+      {howText(kind)}
     </Empty>
   );
 }

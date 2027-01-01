@@ -94,6 +94,20 @@ it('so does the one for more, also when none came, and the one to try it again',
   await soon();
   expect(document.activeElement).toBe(more);
 });
+it('says where one shares one’s own, which is another place for parts', async () => {
+  const places = { Modules: 'Share yours: ⋮ on its card', Parts: 'Share yours: Layout › Yours › ⋮' };
+  for (const all of [[], [...many(1), ...many(1, { kind: 'part' })]]) {
+    fill(all);
+    await open(GalleryPage, {});
+    for (const [kind, place] of Object.entries(places)) {
+      await press([...document.querySelectorAll('[role=radio], button')].find((one) => one.textContent === kind));
+      await soon();
+      expect(document.body.textContent).toContain(place);
+    }
+    await act(async () => root.unmount());
+  }
+  await open(GalleryPage, {});
+});
 it('who took one out goes on with the next one', async () => {
   fill(many(3, { mine: true }));
   const list = await open(GalleryPage, {});

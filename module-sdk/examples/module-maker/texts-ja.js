@@ -1631,6 +1631,7 @@ export default {
   'Did you write this?': '自分で書いたものですか?',
   "“{name}” is from a file. Someone else's code could leak your notes.": '「{name}」はファイルから開いたものです。ほかの人のコードだと、ノートが外に送られるおそれがあります。',
   'Use made-up notes': 'サンプルのノートを使う',
+  'Mistakes show here.': '間違いはここに出ます。',
   'Shows console.log(), mistakes and requests to the app.': 'console.log()、間違い、アプリへの要求を表示します。',
 
   // The preview: the box under it
@@ -2427,7 +2428,8 @@ export default {
   'Show more': 'もっと見る',
   '{n} found': '{n}件見つかりました',
   'Nothing for “{words}”': '「{words}」は見つかりませんでした',
-  'Share yours from its menu.': '自分のものはメニューから共有できます。',
+  'Share yours: ⋮ on its card': '自分のものを共有：カードの ⋮',
+  'Share yours: Layout › Yours › ⋮': '自分のものを共有：レイアウト › 自分のパーツ › ⋮',
   'Nothing shared yet': 'まだ共有がありません',
   'Sharing needs a newer app': '共有には新しいアプリが必要です',
   'by you': '自分が作成',
