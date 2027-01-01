@@ -64,7 +64,8 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
     setProblem('');
     try {
       const shared = await Gallery.share(from, { ...item, id: before, title, description });
-      toast(t('Shared', { ctx: 'gallery' }));
+      // (The server knows what was shared under the same key before, and the module may not.)
+      toast(shared.hidden ? t("An admin hid this. Others can't see it.") : t('Shared', { ctx: 'gallery' }));
       onClose(shared);
     } catch (e) {
       if (e.code === 'gone') setBefore(undefined); // (From here on it is shared as something new.)

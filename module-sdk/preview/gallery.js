@@ -73,7 +73,7 @@ export function galleryMethods(data, keep) {
       if (was) data.gallery.splice(data.gallery.indexOf(was), 1, now);
       else data.gallery.push(now);
       keep();
-      return { id: now.id, revision: now.revision };
+      return { id: now.id, revision: now.revision, ...(now.hidden && { hidden: true }) };
     },
     report: ({ id }) => ({ reported: !!find(id) }),
   };

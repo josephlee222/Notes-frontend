@@ -6,7 +6,7 @@ const of = (module) => `/api/ext/${encodeURIComponent(module)}/gallery`;
 const resultOf = (r) => r.result;
 
 export const Gallery = {
-  // (see itemToShare() in custom/gallery.js) -> { id, revision }
+  // (see itemToShare() in custom/gallery.js) -> { id, revision, hidden: when an admin hid it }
   share: (module, item) => api(of(module), { method: 'POST', body: item, retry: false }).then((r) => resultOf(r).shared),
   // The reason as in templateReports.js.
   report: (module, id, reason) => api(`${of(module)}/${encodeURIComponent(id)}/report`, { method: 'POST', body: { reason } }).then(resultOf),
