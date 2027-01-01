@@ -1,7 +1,7 @@
 # Module maker
 
 A module that makes modules. People lay out screens, say what happens with blocks or with code, translate, try it beside their work, and pack a zip that the
-app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()` and the [gallery](../../README.md#sharing-with-others).
+app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()`, `packages.asked()` and the [gallery](../../README.md#sharing-with-others).
 
 ```sh
 node module-sdk/preview.mjs module-sdk/examples/module-maker            # try it while you change it

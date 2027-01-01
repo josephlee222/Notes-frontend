@@ -17,10 +17,12 @@ import { needsOf } from '../model/uses.js';
 import { ProblemsDialog } from '../problems/ProblemsDialog.jsx';
 import { ruleProblems } from '../problems/rules.js';
 import { problemsNow, useProblems } from '../problems/useProblems.js';
+import { askedText, useAsked } from '../state/asked.js';
 import { packAs } from '../state/store.js';
 import { useProject } from '../state/useProject.jsx';
 import { BusyButton } from '../ui/BusyButton.jsx';
 import { GroupName, Sheet, SwitchRow, Tile, useWide } from '../ui/controls.jsx';
+import { Note } from '../ui/Note.jsx';
 import { Checked } from './Checked.jsx';
 import { usePackage } from './usePackage.js';
 
@@ -31,6 +33,7 @@ export function PackDialog({ open, close }) {
   const last = usePacked();
   const [held, setHeld] = useState(null); // { packed }: what it was before, while the window of the app is open
   const packed = held ? held.packed : last;
+  const asked = useAsked()(project.id, packed);
   const [typed, setTyped] = useState(null);
   const [source, setSource] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -132,6 +135,12 @@ export function PackDialog({ open, close }) {
         {refused.length > 0 && <Refused lines={refused} />}
         <Trouble said={said} failed={failed} onRetry={() => get().catch(() => {})} />
 
+        {asked && (
+          <Note sx={{ mt: 0 }}>
+            {askedText(asked)} · {asked.version}
+            {asked.answer && <Box sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{asked.answer}</Box>}
+          </Note>
+        )}
         <VersionField value={version} onChange={setTyped} base={packed} error={wrong} note={note} />
 
         <Box>

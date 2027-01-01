@@ -34,6 +34,8 @@ export default {
   Duplicate: '複製',
   'No description yet': 'まだ説明がありません',
   'Not packed yet': 'まだパッケージ化していません',
+  'Waiting for an admin': '管理者の返事待ち',
+  Declined: '見送り',
   'More about {name}': '{name}のその他の操作',
   "Couldn't create it. Try again.": '作成できませんでした。もう一度お試しください。',
   'New module': '新しいモジュール',

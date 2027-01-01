@@ -1,5 +1,5 @@
 // The projects of this person, kept with the module's own storage (1 MB in all), so they are on all their devices. Each has a key of its own:
-//   projects            { [key]: { name, names, summary, summaries, color, icon, version, places, at, size, packed, shared } }   what the first page shows (names: language -> name; shared: see noteShared())
+//   projects            { [key]: { id, name, names, summary, summaries, color, icon, version, places, at, size, packed, shared } }   what the first page shows (id: that of the module; names: language -> name; shared: see noteShared())
 //   p:<key>             a project, packed tightly: { z } (base64 of deflated JSON), or { json } where a browser can't pack
 //   v:<key>:<version>   how it was when it was packed: the same, with { at, version }
 // (Parts of one's own are in parts.js.)
@@ -48,7 +48,7 @@ export const newKey = () => Math.random().toString(36).slice(2, 10);
 /** A text of a project in its other languages: { ja: '…' }. */
 const inOthers = (project, text) => Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, text && all[text]]).filter(([, own]) => own));
 /** What the first page shows of a project. */
-const cardOf = (project, size) => ({ name: project.name, names: inOthers(project, project.name), summary: project.summary, summaries: inOthers(project, project.summary), color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
+const cardOf = (project, size) => ({ id: project.id, name: project.name, names: inOthers(project, project.name), summary: project.summary, summaries: inOthers(project, project.summary), color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
 function note(key, card) {
   if (!index.ready) index.load().catch(() => {}); // (the first page wasn't there yet: it is kept only once it was read)
   index.set((all) => ({ ...all, [key]: { ...all[key], ...card } }));
@@ -150,7 +150,7 @@ export async function keepVersion(key, project, { packed = true, name = project.
 export function packAs(key, project) {
   const name = `v:${key}:${project.version}`;
   const before = index.value[key]?.packed;
-  note(key, { packed: project.version });
+  note(key, { id: project.id, packed: project.version }); // (a card that was made by an older maker has no id)
   index.flush().catch(() => {});
   const keeping = storage.get(name).catch(() => null).then((old) => keepVersion(key, project).then(() => old));
   const takeBack = async () => {

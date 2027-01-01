@@ -8,6 +8,7 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import { Empty, Load, openPage, Page, show, t, TopBar } from 'notes-kit/react';
 import { useHasGallery } from '../gallery/here.js';
+import { useAsked } from '../state/asked.js';
 import { useProjects } from '../state/store.js';
 import { goToOpened, remove } from './actions.js';
 import { aheadWhenIdle } from './ahead.js';
@@ -32,6 +33,7 @@ async function openFile(file) {
 
 export function Home() {
   const from = useProjects();
+  const askOf = useAsked();
   const [query, setQuery] = useState('');
   const [going, setGoing] = useState([]); // keys of what is being deleted: it is off the page at once
   const heading = useRef(null);
@@ -77,7 +79,7 @@ export function Home() {
           {shown.length ? (
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
               {shown.map((project) => (
-                <ModuleCard key={project.key} project={project} onDelete={() => take(project)} />
+                <ModuleCard key={project.key} project={project} asked={askOf(project.id, project.packed)} onDelete={() => take(project)} />
               ))}
             </Box>
           ) : words.length ? (

@@ -34,6 +34,8 @@ export default {
   Duplicate: '建立副本',
   'No description yet': '尚無說明',
   'Not packed yet': '尚未打包',
+  'Waiting for an admin': '等待管理員',
+  Declined: '已婉拒',
   'More about {name}': '「{name}」的更多動作',
   "Couldn't create it. Try again.": '無法建立，請再試一次。',
   'New module': '新模組',

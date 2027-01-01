@@ -33,6 +33,8 @@ export default {
   Duplicate: '创建副本',
   'No description yet': '还没有简介',
   'Not packed yet': '尚未打包',
+  'Waiting for an admin': '等待管理员',
+  Declined: '已拒绝',
   'More about {name}': '“{name}”的更多操作',
   "Couldn't create it. Try again.": '无法创建，请重试。',
   'New module': '新模块',
