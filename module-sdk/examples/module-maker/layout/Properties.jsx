@@ -10,6 +10,7 @@ import { SwitchRow, Tag } from '../ui/controls.jsx';
 import { SumInput } from '../ui/SumInput.jsx';
 import { Control, isHalf } from './Control.jsx';
 import { iconOfPart } from './icons.js';
+import { PanesInput } from './PanesInput.jsx';
 import { kindName, usePlanner } from './Planner.jsx';
 import { BarButtonFields, ScreenFields } from './ScreenFields.jsx';
 import { inWords } from './sums.js';
@@ -106,6 +107,7 @@ function PartFields({ at: { part, path }, end }) {
       <Head icon={iconOfPart(part)} title={kindName(part)} name={part.name} end={end} />
       <Box data-fields sx={{ display: 'contents' }}>
         {!props.length && <Typography variant="body2" color="textSecondary">{t(kindOf(part.type).about)}</Typography>}
+        {kindOf(part.type).only && <PanesInput part={part} />}
         <Fields props={first} part={part} />
         <WhenPressed part={part} />
         <Fields props={then} part={part} />

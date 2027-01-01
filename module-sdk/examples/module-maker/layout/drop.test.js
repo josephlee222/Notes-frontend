@@ -55,6 +55,42 @@ describe('on the canvas', () => {
   });
 });
 
+describe('over tabs', () => {
+  // A text, and below it tabs: three labels beside each other, the third half out of sight, and the page of the second with two texts. A fourth is out of sight.
+  const label = (name, x, w) => ({ name, rect: { x, y: 60, w, h: 44 } });
+  const page = { ...box('second', 16, 120, 300, 100, { inner: inner(16, 120, 300, 100), flow: 'down', kids: [box('a', 16, 120, 300, 24), box('b', 16, 160, 300, 60)] }), type: 'tab' };
+  const tabs = { ...box('tabs', 16, 60, 300, 160, { inner: inner(16, 104, 300, 116), flow: 'down', kids: [page] }), type: 'tabs', labels: [label('first', 16, 120), label('second', 136, 120), label('third', 256, 60), label('last', 316, 0)] };
+  const all = box(null, 0, 0, 332, 600, { inner: inner(16, 16, 300, 568), flow: 'down', kids: [box('words', 16, 16, 300, 28), tabs] });
+  const over = (x, y, moving, type = 'text') => {
+    const { inside, at: place, same, pane } = dropAt(all, { x, y }, moving, type);
+    return [inside, place, same, pane];
+  };
+  test('into the page that shows, wherever it is below the labels', () => {
+    expect(over(100, 125)).toEqual(['second', 0, false, undefined]);
+    expect(over(100, 110)).toEqual(['second', 0, false, undefined]);
+    expect(over(100, 205)).toEqual(['second', 2, false, undefined]);
+    expect(over(100, 150, 'b')).toEqual(['second', 1, true, undefined]);
+  });
+  test('beside all of them near their upper and lower end', () => {
+    expect(over(100, 64)).toEqual([null, 1, false, undefined]);
+    expect(over(100, 216)).toEqual([null, 2, false, undefined]);
+  });
+  test('on a label to the end of that page', () => {
+    expect(over(40, 80)).toEqual(['first', undefined, false, 'first']);
+    expect(dropAt(all, { x: 300, y: 80 }, null, 'text')).toMatchObject({ inside: 'third', line: null, into: { x: 256, w: 60 } });
+    expect(over(150, 80, 'a')).toEqual(['second', undefined, false, 'second']);
+    expect(over(150, 80, 'b')).toEqual(['second', undefined, true, 'second']);
+  });
+  test('a tab goes between the labels, and nowhere into a page', () => {
+    expect(over(40, 80, 'third', 'tab')).toEqual(['tabs', 0, false, undefined]);
+    expect(over(200, 180, 'third', 'tab')).toEqual(['tabs', 2, true, undefined]);
+    expect(over(315, 80, 'first', 'tab')).toEqual(['tabs', 3, false, undefined]);
+    expect([over(40, 62, 'third', 'tab'), over(40, 40, 'third', 'tab')]).toEqual([['tabs', 0, false, undefined], ['tabs', 0, false, undefined]]);
+    expect(over(100, 300, 'third', 'tab')).toEqual([null, 2, false, undefined]);
+    expect(dropAt(all, { x: 125, y: 80 }, 'third', 'tab').line).toEqual({ x: 136, y: 60, w: 0, h: 44 });
+  });
+});
+
 describe('in the outline', () => {
   const r = (name, depth, i, inside, index, more) => ({ name, depth, y: i * 40, h: 40, holds: false, open: false, count: 0, last: false, inside, index, ...more });
   const rows = [

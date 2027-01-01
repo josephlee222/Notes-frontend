@@ -96,7 +96,7 @@ function PartTile({ tile, tall, best, isStop, onStop, onAdded }) {
         name={t(name)}
         tabIndex={isStop ? 0 : -1}
         onFocus={() => onStop(name)}
-        onPointerDown={(e) => planner.drag.grab(e, { tile, label: t(name), icon })}
+        onPointerDown={(e) => planner.drag.grab(e, { tile, type: tile.type, label: t(name), icon })}
         onClick={() => {
           planner.do.add(tile);
           onAdded?.();

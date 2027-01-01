@@ -63,6 +63,12 @@ const MORE = {
     ['when.moved', 'lists-of-things', 'sortable'],
     'kanban cards columns drag drop sort move pipeline',
   ],
+  tabs: [
+    "when.edited('tabs', (tab) => {\n  // The name of the tab that is open now, such as 'month'\n  if (tab === 'month') data.day = today();\n});\nwhen.pressed('plan', () => part('month').open());",
+    ['part.open', 'when.edited', 'part.hide'],
+    'pages switch segmented navigation panels views',
+  ],
+  tab: ["// One that nobody needs yet has no label\nwhen.opens(() => {\n  if (!data.costs.length) part('money').hide();\n});", ['parts.tabs', 'part.open', 'part.hide'], 'page panel'],
   notes: ["when.pressed('recent', (note) => {\n  // Without this, a press opens the note.\n  data.chosen = titleOf(note);\n});", ['notes.list', 'ui.openNote', 'permission:notes.read'], 'note list search label'],
   area: ["when.opens(() => {\n  part('drawing').node.replaceChildren(el('canvas', { width: 300, height: 150 }));\n  const pen = part('drawing').node.firstChild.getContext('2d');\n  pen.fillStyle = theme().colors.accent;\n  pen.fillRect(20, 20, 120, 60);\n});", ['part.node', 'el', 'svg', 'by-hand'], 'custom canvas draw html free div'],
 };

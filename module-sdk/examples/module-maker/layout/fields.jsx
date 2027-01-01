@@ -86,8 +86,11 @@ export function NumberInput({ label, help, value, onChange, min = -Infinity, max
   );
 }
 
-/** A list of texts: write, add, put in another order, take away. onChange(list, { was, now }?) with the text that changed. */
-export function OptionsInput({ label, help, value, onChange, onFocus }) {
+/**
+ * A list of texts: write, add, put in another order, take away. onChange(list, what, how): { was, now, at } with 'write 0', { at } with 'add' and 'remove', { from, to } with 'move'.
+ * add: what the button for another one says; least: how many have to stay; onFocus(at): one begins to write there.
+ */
+export function OptionsInput({ label, help, value, onChange, onFocus, add: addWords = t('Add'), least = 0 }) {
   const list = Array.isArray(value) ? value : [];
   const root = useRef(null);
   const focusAt = useRef(null);
@@ -102,15 +105,15 @@ export function OptionsInput({ label, help, value, onChange, onFocus }) {
     if (to < 0 || to >= list.length || to === from) return;
     const next = [...list];
     next.splice(to, 0, ...next.splice(from, 1));
-    onChange(next, null, 'move');
+    onChange(next, { from, to }, 'move');
   };
   const add = (at = list.length) => {
     focusAt.current = at;
-    onChange(list.toSpliced(at, 0, ''), null, 'add');
+    onChange(list.toSpliced(at, 0, ''), { at }, 'add');
   };
   const take = (i, focus = true) => {
     if (focus) focusAt.current = Math.max(i - 1, 0);
-    onChange(list.toSpliced(i, 1), null, 'remove');
+    onChange(list.toSpliced(i, 1), { at: i }, 'remove');
   };
   const grab = (e, i) => {
     if (e.button > 0) return;
@@ -149,8 +152,8 @@ export function OptionsInput({ label, help, value, onChange, onFocus }) {
               <InputBase
                 value={text}
                 placeholder={t('Empty')}
-                onFocus={onFocus}
-                onChange={(e) => onChange(list.with(i, e.target.value), { was: text, now: e.target.value }, `write ${i}`)}
+                onFocus={() => onFocus?.(i)}
+                onChange={(e) => onChange(list.with(i, e.target.value), { was: text, now: e.target.value, at: i }, `write ${i}`)}
                 onKeyDown={(e) => {
                   if (isEnter(e)) add(i + 1);
                   else if (e.key === 'Backspace' && !text && list.length > 1) take(i);
@@ -164,14 +167,16 @@ export function OptionsInput({ label, help, value, onChange, onFocus }) {
                 inputProps={{ 'aria-label': `${label} ${i + 1}` }}
                 sx={{ flex: 1, minWidth: 0 }}
               />
-              <IconButton size="small" aria-label={t('Delete “{title}”', { title: text || i + 1 })} onClick={() => take(i, false)} sx={{ minWidth: 40, color: 'text.secondary' }}>
-                <CloseRounded sx={{ fontSize: 18 }} />
-              </IconButton>
+              {list.length > least && (
+                <IconButton size="small" aria-label={t('Delete “{title}”', { title: text || i + 1 })} onClick={() => take(i, false)} sx={{ minWidth: 40, color: 'text.secondary' }}>
+                  <CloseRounded sx={{ fontSize: 18 }} />
+                </IconButton>
+              )}
             </Box>
           ))}
         </Box>
         <Button size="small" startIcon={<AddRounded />} onClick={() => add()} sx={{ mt: 0.5, ml: -0.5, minHeight: 36, px: 1.5 }}>
-          {t('Add')}
+          {addWords}
         </Button>
       </Labelled>
     </Box>

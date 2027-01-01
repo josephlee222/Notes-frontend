@@ -82,6 +82,11 @@ describe('the parts', () => {
     expect(ids({ ...p, pictures: { 'cat.webp': 'data:image/webp;base64,AA' } })).toEqual([]);
     expect(fixes(setProps(p, 'picture', { from: 'https://Example.com/cat.png' }), 'site picture').network).toEqual(['https://example.com']);
   });
+  it('that are tabs: one with nothing on its label', () => {
+    const p = putPart(good(), newPart(good(), 'tabs', {}), { screen: 'main' });
+    const [first, second] = findPart(p, 'tabs').part.parts.map(({ name }) => name);
+    expect([ids(p), ids(setProps(p, first, { text: '' })), ids(setProps(p, second, { text: '', icon: { name: 'Add', d: 'M1 1' } }))]).toEqual([[], [`text ${first}`], []]);
+  });
   it('that are boards: where a card keeps its column, and columns that are called the same', () => {
     const p = putPart(good(), newPart(good(), 'board', {}), { screen: 'main' });
     expect(ids(p)).toEqual(['list board']);
