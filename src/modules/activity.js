@@ -21,6 +21,12 @@ const METHOD_WORDS = {
   'packages.offer': msg('Offered a module package'),
   'packages.ask': msg('Asked an admin to install a module'),
   'packages.asked': msg('Looked at what was asked for'),
+  'gallery.list': msg('Looked through the gallery'),
+  'gallery.get': msg('Opened something in the gallery'),
+  'gallery.take': msg('Took something from the gallery'),
+  'gallery.share': msg('Shared in the gallery'),
+  'gallery.remove': msg('Removed something from the gallery'),
+  'gallery.report': msg('Reported something in the gallery'),
   webhook: msg('Sent a change to its server'),
 };
 export const methodWord = (m) => t(METHOD_WORDS[m] || m);

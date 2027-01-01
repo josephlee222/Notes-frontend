@@ -7,8 +7,9 @@ import MarketplaceAdmin from './admin/MarketplaceAdmin';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useOnline } from '../hooks';
-import { num, t, tn } from '../i18n';
+import { num, t } from '../i18n';
 import Page from '../components/Page';
+import { AdminGallery, hasGallery } from '../modules/galleryAdmin';
 import ModulesAdmin from '../modules/ModulesAdmin';
 import { useLoad } from '../useReset';
 
@@ -34,8 +35,9 @@ export default function AdminHub() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const online = useOnline();
-  const reports = useLoad(!!user?.is_admin && online, () => Api.adminTemplates({ reported: true, perPage: 1 }).then((r) => r.total), []);
-  const reported = reports.data || 0;
+  const galleries = !!user?.modules?.some((m) => hasGallery(m.custom));
+  const reports = useLoad(!!user?.is_admin && online, () => Promise.all([Api.adminTemplates({ reported: true, perPage: 1 }), galleries && AdminGallery.list({ which: 'reported', perPage: 1 })]), [galleries]);
+  const reported = (reports.data || []).reduce((sum, list) => sum + (list ? list.total : 0), 0);
   const asks = user?.asks_waiting || 0;
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'dashboard';
   if (!user?.is_admin) return <Navigate to="/" replace />;
@@ -49,13 +51,13 @@ export default function AdminHub() {
               <Tab value="dashboard" label={t('Dashboard')} />
               <Tab value="users" label={t('Users')} />
               <Tab value="features" label={<Label name={t('Features')} count={asks} words={t('{name}, {n} waiting', { name: t('Features'), n: num(asks) })} color="accent" />} />
-              <Tab value="marketplace" label={<Label name={t('Marketplace', { ctx: 'place' })} count={reported} words={tn(reported, 'Marketplace, {n} reported template', 'Marketplace, {n} reported templates')} color="error" />} />
+              <Tab value="marketplace" label={<Label name={t('Marketplace', { ctx: 'place' })} count={reported} words={t('{name}, {n} reported', { name: t('Marketplace', { ctx: 'place' }), n: num(reported) })} color="error" />} />
             </Tabs>
           </AppBar>
         </Box>
       }
     >
-      {tab === 'users' ? <Admin embedded /> : tab === 'features' ? <ModulesAdmin /> : tab === 'marketplace' ? <MarketplaceAdmin onChange={reports.reload} /> : <Dashboard embedded />}
+      {tab === 'users' ? <Admin embedded /> : tab === 'features' ? <ModulesAdmin /> : tab === 'marketplace' ? <MarketplaceAdmin galleries={galleries} onChange={reports.reload} /> : <Dashboard embedded />}
     </Page>
   );
 }

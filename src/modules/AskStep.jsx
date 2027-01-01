@@ -1,7 +1,7 @@
 // What the window of a package (PackageOffer.jsx) has for somebody who can't install it: what they asked for before, and the field for what they
 // write to the admin.
-import { useId } from 'react';
-import { Box, Button, FormHelperText, OutlinedInput, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
+import LabelledField from '../components/LabelledField';
 import { t } from '../i18n';
 import { isEnter } from '../keys';
 import { WORDS_MAX } from './packageAsks';
@@ -24,31 +24,22 @@ export function Standing({ id, stands, busy, onTakeBack }) {
   );
 }
 
-export function WhatFor({ value, onChange, readOnly, onSend }) {
-  const id = useId();
-  return (
-    <Box sx={{ mt: 2.5 }}>
-      <Typography variant="body2" component="label" htmlFor={id} sx={{ display: 'block', mb: 1, fontWeight: 600, color: 'text.secondary' }}>
-        {t('What is it for?')}
-      </Typography>
-      <OutlinedInput
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (!isEnter(e) || !(e.ctrlKey || e.metaKey)) return;
-          e.preventDefault();
-          onSend();
-        }}
-        readOnly={readOnly}
-        multiline
-        minRows={2}
-        maxRows={6}
-        fullWidth
-        inputProps={{ maxLength: WORDS_MAX, 'aria-describedby': `${id}-hint` }}
-        sx={{ borderRadius: '12px' }}
-      />
-      <FormHelperText id={`${id}-hint`}>{t('The admin reads this. You can leave it empty.')}</FormHelperText>
-    </Box>
-  );
-}
+export const WhatFor = ({ value, onChange, readOnly, onSend }) => (
+  <LabelledField
+    label={t('What is it for?')}
+    hint={t('The admin reads this. You can leave it empty.')}
+    value={value}
+    onChange={onChange}
+    onKeyDown={(e) => {
+      if (!isEnter(e) || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      onSend();
+    }}
+    readOnly={readOnly}
+    multiline
+    minRows={2}
+    maxRows={6}
+    maxLength={WORDS_MAX}
+    sx={{ mt: 2.5 }}
+  />
+);

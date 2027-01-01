@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS, wentInside } from './bridge';
+import { itemToShare, pageContext } from './gallery';
 import { fileName, isPackage, packageName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
@@ -693,5 +694,67 @@ describe('a package that a module offers', () => {
     expect(packageName('..\\../evil.exe\u202e')).toBe('evil.exe.zip');
     for (const none of ['', '.zip', '...', '/', undefined, 7]) expect(packageName(none)).toBe('module.zip');
     expect(packageName('板'.repeat(200))).toBe(`${'板'.repeat(76)}.zip`);
+  });
+});
+
+describe('the gallery of a module', () => {
+  const words = { kind: 'deck', title: '  Words ', content: { cards: [1] } };
+  const page = (over = {}) => {
+    const closes = [];
+    const opens = () => vi.fn(() => new Promise((resolve) => closes.push(resolve)));
+    const ui = { toast: vi.fn(), share: opens(), report: opens() };
+    const t = setup({ granted: ['gallery'], ui, ...over });
+    return { ...t, ui, close: async (answer) => (closes.shift()(answer), await new Promise((r) => setTimeout(r, 0))) };
+  };
+  const code = (t) => t.sent.at(-1).msg.error?.data?.code;
+
+  it('takes nothing in that the person did not see in the app’s window', async () => {
+    const t = page();
+    await t.send(req(1, 'gallery.share', words));
+    expect(t.ui.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Words', content: { cards: [1] } }));
+    expect([t.sent, t.call.mock.calls]).toEqual([[], []]);
+    await t.send(req(2, 'gallery.report', { id: 'a' }));
+    expect(code(t)).toBe('busy');
+    await t.close({ id: 'a', revision: 1, more: 'not for the module' });
+    expect(t.sent[1].msg).toMatchObject({ id: 1, result: { id: 'a', revision: 1 } });
+    await t.send(req(3, 'gallery.share', { ...words, id: 'a' }));
+    await t.close(null);
+    expect(t.sent[2].msg).toMatchObject({ id: 3, result: null });
+    for (const sent of [true, undefined]) {
+      await t.send(req(4, 'gallery.report', { id: 'a', title: 'Words', more: 1 }));
+      await t.close(sent);
+      expect(t.sent.at(-1).msg.result).toBe(!!sent);
+    }
+    expect(t.ui.report).toHaveBeenCalledWith({ id: 'a', title: 'Words' });
+  });
+
+  it('needs the permission, a page, and a press for what others see', async () => {
+    for (const [over, wanted] of [[{ granted: [] }, 'consent_needed'], [{ ui: { toast: vi.fn() } }, 'not_here'], [{ acted: () => false }, 'no_click']]) {
+      const t = page(over);
+      for (const method of ['gallery.share', 'gallery.report']) {
+        await t.send(req(1, method, { ...words, id: 'a' }));
+        expect([method, code(t)]).toEqual([method, wanted]);
+      }
+    }
+    const unasked = page({ acted: () => false });
+    await unasked.send(req(1, 'gallery.take', { id: 'a' }));
+    await unasked.send(req(2, 'gallery.remove', { id: 'a' }));
+    expect(unasked.call.mock.calls).toEqual([['gallery.take', { id: 'a' }]]);
+    expect(code(unasked)).toBe('no_click');
+    expect(['gallery.share', 'gallery.report'].some((name) => name in SERVER_METHODS)).toBe(false);
+  });
+
+  it('gets what can be kept, and the module hears what can not', () => {
+    const all = { ...words, title: '猫'.repeat(81), description: null, title_localized: { ja: ' ことば ' }, languages: ['en', 'ja', 'en'], other: 1 };
+    expect(itemToShare(all)).toEqual({ kind: 'deck', title: '猫'.repeat(80), title_localized: { ja: 'ことば' }, description: '', description_localized: {}, languages: ['en', 'ja'], card: {}, content: { cards: [1] } });
+    const loop = {};
+    loop.loop = loop;
+    const wrongs = [{ id: '../x' }, { kind: 'My deck' }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { card: [] }, { content: undefined }, { content: loop }];
+    for (const wrong of wrongs) expect(() => itemToShare({ ...words, ...wrong }), JSON.stringify(Object.keys(wrong))).toThrow(/^"/);
+    expect(() => itemToShare()).toThrow();
+  });
+
+  it('leads to one of them by the address of the page', () => {
+    expect(['?gallery=a-1&x=2', '?gallery=', '?gallery=../x', `?gallery=${'a'.repeat(65)}`, ''].map(pageContext)).toEqual([{ gallery: 'a-1' }, {}, {}, {}, {}]);
   });
 });

@@ -26,6 +26,7 @@ import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE, Morph, reducedMotion, TIMING } from '../motion';
 import InstallQuestion from './InstallQuestion';
 import { isQuestion } from './installQuestions';
+import { hasGallery } from './galleryAdmin';
 import PolicyPicker from './PolicyPicker';
 import { translated } from './custom/info';
 import { permissionShort, slotText } from './custom/words';
@@ -273,6 +274,11 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                 )
               : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
+          {hasGallery(gone?.custom) && (
+            <Typography color="textSecondary" sx={{ mt: 1.5 }}>
+              {t('What people shared in its gallery is deleted too.')}
+            </Typography>
+          )}
           {gone?.custom.saved?.people > 0 && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
               {t('To hide it and keep what it saved, set it to Off instead.')}

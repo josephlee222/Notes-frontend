@@ -1,0 +1,100 @@
+```
+=== module.json ===
+{
+  "name": "Flash Cards",
+  "summary": "Ten random cards from your notes, and how many you knew",
+  "icon": "Style",
+  "color": "#7b4fc9",
+  "language": "en",
+  "places": { "page": ["main"] },
+  "data": {
+    "round": { "kind": "records", "fields": { "front": "text", "back": "text" } },
+    "at": { "kind": "number", "start": 0 },
+    "knew": { "kind": "number", "start": 0 },
+    "front": { "kind": "text" },
+    "back": { "kind": "text" },
+    "shown": { "kind": "yesno", "start": false },
+    "available": { "kind": "number", "start": -1, "keep": "open" }
+  }
+}
+=== main.json ===
+{
+  "title": "Flash Cards",
+  "parts": [
+    { "type": "column", "name": "playing", "showWhen": "at < count(round)", "parts": [
+      { "type": "text", "name": "place", "text": "Card {at + 1} of {count(round)} · {knew} known", "look": "quiet", "align": "center" },
+      { "type": "progress", "name": "done", "value": "at", "most": "count(round)" },
+      { "type": "card", "name": "flashCard", "parts": [
+        { "type": "text", "name": "question", "text": "{front}", "look": "huge", "align": "center" },
+        { "type": "divider", "name": "line", "showWhen": "shown" },
+        { "type": "text", "name": "answer", "text": "{back}", "look": "strong", "align": "center", "showWhen": "shown" }
+      ] },
+      { "type": "button", "name": "reveal", "text": "Show answer", "icon": "Visibility", "wide": true, "showWhen": "not shown" },
+      { "type": "button", "name": "yes", "text": "I knew it", "icon": "Check", "wide": true, "showWhen": "shown" },
+      { "type": "button", "name": "no", "text": "Not yet", "icon": "Close", "look": "tonal", "wide": true, "showWhen": "shown" }
+    ] },
+    { "type": "card", "name": "result", "showWhen": "count(round) > 0 and at >= count(round)", "parts": [
+      { "type": "heading", "name": "score", "text": "You knew {knew} of {count(round)}", "size": "big", "align": "center" },
+      { "type": "progress", "name": "scoreRing", "value": "knew", "most": "count(round)", "look": "ring" }
+    ] },
+    { "type": "text", "name": "ready", "text": "{available} {plural(available, 'card', 'cards')} in your notes", "look": "quiet", "align": "center", "showWhen": "at >= count(round) and available > 0" },
+    { "type": "text", "name": "none", "text": "No cards yet. Give a note the label Cards and write lines like this: front :: back", "align": "center", "showWhen": "at >= count(round) and available = 0" },
+    { "type": "button", "name": "start", "text": "Start a round", "icon": "PlayArrow", "wide": true, "showWhen": "at >= count(round) and available > 0" }
+  ]
+}
+=== main.js ===
+when.opens(() => countCards());
+when.notesChange(() => countCards());
+
+when.pressed('start', async () => {
+  const cards = await readCards();
+  data.available = cards.length;
+  data.round = shuffle(cards).slice(0, 10);
+  data.at = 0;
+  data.knew = 0;
+  showCard();
+});
+
+when.pressed('reveal', () => (data.shown = true));
+
+when.pressed('yes', () => {
+  data.knew += 1;
+  nextCard();
+});
+
+when.pressed('no', () => nextCard());
+
+function nextCard() {
+  data.at += 1;
+  showCard();
+}
+
+function showCard() {
+  data.shown = false;
+  const card = data.round[data.at];
+  if (!card) return;
+  data.front = card.front;
+  data.back = card.back;
+}
+
+async function countCards() {
+  data.available = (await readCards()).length;
+}
+
+async function readCards() {
+  const cards = [];
+  const found = (await notes.list({ label: 'Cards' })).notes;
+  for (const one of found) {
+    const content = (await notes.get(one.id)).content;
+    for (const line of content.split('\n')) {
+      const middle = line.indexOf('::');
+      if (middle < 0) continue;
+      const front = line.slice(0, middle).replace(/^\s*([-*+]|\d+\.)\s+(\[[ xX]\]\s*)?/, '').trim();
+      const back = line.slice(middle + 2).trim();
+      if (front && back) cards.push({ front, back });
+    }
+  }
+  return cards;
+}
+=== end ===
+```

@@ -1,6 +1,10 @@
-// A made-up server: notes, labels and what a module keeps, answered as the real one does (app/modules/custom/rpc.py and storage.py in the backend). It has no page
+// A made-up server: notes, labels, what a module keeps and what is shared in it, answered as the real one does (app/modules/custom/rpc.py, storage.py and gallery.py in the backend). It has no page
 // and no memory of its own, so whoever makes one says where it is kept: server.js does for the repository's preview, and the module maker has one for each module that is tried there.
+import { galleryMethods } from './gallery.js';
+import { count, flag, RefusedError, text, wrong } from './refuse.js';
 import { SAMPLES } from './samples.js';
+
+export { RefusedError };
 
 const LIMIT = 2 ** 20;
 const sizeOf = (key, value) => new TextEncoder().encode(key + JSON.stringify(value)).length;
@@ -18,21 +22,6 @@ export const freshNotes = (samples = SAMPLES) =>
     return { id: `sample-${i + 1}`, title: '', content: '', tags: [], color: null, pinned: false, archived: false, reminder_at: null, permission: 'owner', locked: false, template: false, created_at: at, updated_at: at, edited_at: at, ...n };
   });
 
-/** What the server says no with: `code` as in the SDK. */
-export class RefusedError extends Error {
-  constructor(message, code, more = {}) {
-    super(message);
-    this.code = code;
-    this.data = more;
-  }
-}
-// What it refuses, in its own words.
-const wrong = (message) => {
-  throw new RefusedError(message, 'http_400');
-};
-const text = (v, key, most = Infinity) => (v == null || (typeof v === 'string' && v.length <= most) ? v : wrong(`"${key}" must be text${most < Infinity ? ` of up to ${most} characters` : ''}`));
-const flag = (v, key) => (typeof v === 'boolean' ? v : wrong(`"${key}" must be true or false`));
-const whole = (v, key, least, most) => (Number.isInteger(v) && v >= least && v <= most ? v : wrong(`"${key}" must be a whole number from ${least} to ${most}`));
 const labels = (v, key) => (Array.isArray(v) && v.every((tag) => typeof tag === 'string') ? v : wrong(`"${key}" must be a list of labels`));
 const keyIn = (v, key = 'key') => (typeof v === 'string' && v && v.length <= 128 && !/\p{C}/u.test(v) ? v : wrong(`"${key}" must be text of 1 to 128 characters`));
 const time = (v, key) => (text(v, key) ? (Number.isNaN(Date.parse(v)) ? wrong(`Invalid ${key}`) : new Date(v).toISOString().replace('.000Z', 'Z')) : null);
@@ -61,8 +50,8 @@ export function view(n, full) {
 
 /** What notes.list is to find, out of its params: for fits(). */
 export function wanted({ query, label, nested = false, archived = false, templates = false, limit = 20, offset = 0 }) {
-  whole(limit, 'limit', 1, 200);
-  whole(offset, 'offset', 0, 100_000);
+  count(limit, 'limit', 1, 200);
+  count(offset, 'offset', 0, 100_000);
   if (archived !== null) flag(archived, 'archived');
   flag(nested, 'nested');
   flag(templates, 'templates');
@@ -90,16 +79,17 @@ function put(note, { tags, ...fields }) {
 }
 
 /**
- * madeUpServer({ notes, storage, keep }) gives
+ * madeUpServer({ notes, storage, gallery, keep }) gives
  *   answer(method, params, kept)   what the server says to one call, or an error with a code. kept: what the module that asks keeps, where the storage is for several
- *   data                     { notes, storage } as they are now. storage: key -> { value, updated_at }
+ *   data                     { notes, storage, gallery } as they are now. storage: key -> { value, updated_at }; gallery: see galleryItems() in gallery.js
+ *   share(item), report({ id })   what the app's windows for the gallery send
  *   change(id, fields)       a note is changed as if it happened on another device
  *   startAfresh(notes)       everything as it was at first, or with other notes
  *   watch(fn)                fn([{ id, type, updated_at }]) a moment after notes changed. Gives a function that stops it
  * keep(data, notes): runs after every change, to put it somewhere. notes: those that were changed, when it was notes.
  */
-export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => {} } = {}) {
-  const data = { storage, notes };
+export function madeUpServer({ notes = freshNotes(), storage = {}, gallery = [], keep = () => {} } = {}) {
+  const data = { storage, notes, gallery };
   const watchers = new Set();
   let heard = [];
   /** (A moment later, as it goes with a server.) */
@@ -119,8 +109,10 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     return note;
   };
 
+  const { share, report, ...galleryCalls } = galleryMethods(data, () => keep(data));
   // (kept: what this module keeps.)
   const METHODS = {
+    ...galleryCalls,
     'notes.list'(params) {
       const what = wanted(params);
       const found = data.notes.filter((n) => fits(n, what)).sort(inOrder);
@@ -203,10 +195,13 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     data,
     // (As JSON, which is how it goes there and back: of a Date comes a text, and what is undefined is gone.)
     answer: (method, params = {}, kept = data.storage) => JSON.parse(JSON.stringify(METHODS[method](JSON.parse(JSON.stringify(params)), kept))),
+    share,
+    report,
     change: (id, fields) => METHODS['notes.update']({ id, ...fields }),
     startAfresh(fresh = freshNotes()) {
       data.notes = fresh;
       data.storage = {};
+      data.gallery = [];
       keep(data);
     },
     watch(fn) {

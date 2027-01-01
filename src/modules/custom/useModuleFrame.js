@@ -32,7 +32,7 @@ export const GIVE_UP = 15000;
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), leave(), update(code, was), draft(text, whole), bar(what), offer(zip, name) }
+ *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), leave(), update(code, was), draft(text, whole), bar(what), offer(zip, name), share(item), report(item) }
  *              leave runs before the module takes the person somewhere else, for a slot that lies over the page
  *              bar gets what the module has in the app bar (bar.js) with press(id, value) and focus(), which goes to
  *              the frame; or null when there is no module to show it for
@@ -86,7 +86,8 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       if (here) focus();
       return answer;
     };
-    const offer = givesBack((zip, name) => latest.current.ui.offer(zip, name));
+    /** A window of the slot's: offer, share or report. */
+    const opens = (name) => now.ui?.[name] && { [name]: givesBack((...what) => latest.current.ui[name](...what)) };
     const ask = givesBack((names) => new Promise((done) => setQuestion((last) => ({ n: (last?.n || 0) + 1, open: true, names, done }))));
     const showBar = (what) => {
       bar = what;
@@ -147,7 +148,9 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
-        ...(now.ui?.offer ? { offer } : {}),
+        ...opens('offer'),
+        ...opens('share'),
+        ...opens('report'),
         ...(now.ui?.bar ? { bar: showBar, barSearch: () => bar && (finds++, showBar(bar)) } : {}),
         // (Whether the block can be changed may change while the frame runs.)
         get update() {

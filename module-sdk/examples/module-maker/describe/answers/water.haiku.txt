@@ -1,0 +1,52 @@
+```
+=== module.json ===
+{
+  "name": "Water",
+  "summary": "Count your glasses of water each day",
+  "icon": "WaterDrop",
+  "color": "#00838f",
+  "language": "en",
+  "places": { "page": ["main"] },
+  "data": {
+    "glasses": { "kind": "number", "start": 0, "daily": true },
+    "goal": { "kind": "number", "start": 8 },
+    "history": { "kind": "records", "fields": { "day": "date", "glasses": "number" } }
+  }
+}
+=== main.json ===
+{
+  "title": "Water",
+  "parts": [
+    { "type": "progress", "name": "progress", "value": "glasses", "most": "goal", "look": "ring", "label": "{glasses} of {goal} glasses" },
+    { "type": "text", "name": "left", "text": "{max(goal - glasses, 0)} left today", "look": "quiet", "align": "center", "showWhen": "glasses < goal" },
+    { "type": "text", "name": "reached", "text": "Goal reached", "look": "strong", "align": "center", "showWhen": "glasses >= goal" },
+    { "type": "row", "name": "actions", "align": "center", "gap": "medium", "parts": [
+      { "type": "button", "name": "drink", "text": "Add a glass", "icon": "WaterDrop", "look": "filled", "grow": true },
+      { "type": "button", "name": "undo", "text": "Remove one", "icon": "Remove", "look": "text", "showWhen": "glasses > 0" }
+    ] },
+    { "type": "card", "name": "weekCard", "look": "outlined", "gap": "medium", "parts": [
+      { "type": "heading", "name": "weekTitle", "text": "This week", "size": "small" },
+      { "type": "chart", "name": "week", "values": "lastOf(history, 6)", "field": "glasses", "labels": "weekdays", "now": "glasses", "mark": "none", "top": "goal", "height": "medium" }
+    ] },
+    { "type": "card", "name": "goalCard", "look": "outlined", "gap": "medium", "parts": [
+      { "type": "numberField", "name": "goalField", "label": "Daily goal", "data": "goal", "min": 1, "max": 20, "step": 1, "unit": "glasses" }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('drink', () => {
+  data.glasses += 1;
+});
+
+when.pressed('undo', () => {
+  data.glasses = max(0, data.glasses - 1);
+});
+
+when.newDay((day, before) => {
+  if (before) {
+    data.history.push({ day: before, glasses: data.glasses });
+    data.history = lastOf(data.history, 60);
+  }
+});
+=== end ===
+```

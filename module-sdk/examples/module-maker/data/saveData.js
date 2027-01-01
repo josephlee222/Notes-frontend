@@ -41,7 +41,7 @@ export function saveData(project, { was, name, kind, start, keep = 'person', dai
   now = { ...now, data: Object.fromEntries(Object.entries(now.data).map(([key, old]) => [key, key === was ? field : old])) };
   return renameData(now, was, name);
 }
-function withIds(things) {
+export function withIds(things) {
   const taken = new Set(things.map((thing) => String(thing.id ?? '')));
   let n = 0;
   const next = () => {

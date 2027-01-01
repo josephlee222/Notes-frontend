@@ -223,7 +223,7 @@ export default function Marketplace({ embedded = false }) {
           <Markdown>{open?.content || ''}</Markdown>
         </Box>
       </FullScreenDialog>
-      {open && <ReportTemplate key={open.id} template={open} open={reporting} onClose={() => setReporting(false)} />}
+      {open && <ReportTemplate key={open.id} title={t('What is wrong with this template?')} send={(reason) => Api.report(open.id, reason)} open={reporting} onClose={() => setReporting(false)} />}
     </>
   );
 }

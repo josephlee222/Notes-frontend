@@ -41,7 +41,7 @@ it('keeps what a module stores, and knows when it changed meanwhile', () => {
   expect(code(() => server.answer('storage.set', { key: 'more', value: '今'.repeat(400_000) }))).toBe('storage_full');
   expect(server.answer('storage.list', {}).items.map((one) => one.key)).toEqual(['data']);
   server.startAfresh([]);
-  expect(server.data).toEqual({ notes: [], storage: {} });
+  expect(server.data).toEqual({ notes: [], storage: {}, gallery: [] });
 });
 it('has nothing in common with another one', () => {
   const [one, other] = [madeUpServer(), madeUpServer()];

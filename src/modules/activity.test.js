@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SERVER_METHODS } from './custom/bridge';
 import { FILTERS, groupCalls, methodWord, outcomeWord, weekSummary, when, hookStatus } from './activity';
 
 const now = new Date(2026, 11, 26, 12, 0);
@@ -60,6 +61,11 @@ describe('module activity', () => {
     expect(outcomeWord('error', 'webhook')).toMatch(/given up/);
     expect(outcomeWord('ok')).toBe('');
     expect(outcomeWord('denied')).toMatch(/permission/);
+  });
+
+  it('has words for all that a module can ask for', () => {
+    const all = [...Object.keys(SERVER_METHODS), 'uploads.add', 'packages.offer', 'packages.ask', 'gallery.share', 'gallery.report', 'webhook'];
+    expect(all.filter((method) => methodWord(method) === method)).toEqual([]);
   });
 
   it('has no problem with a save that another device was faster with', () => {
