@@ -4,6 +4,7 @@ import { renameIn, renameInText } from '../made/expr.js';
 import { nearest } from '../code/names.js';
 import { nameOf } from '../data/saveData.js';
 import { kindNamed } from '../data/values.js';
+import { columnField, giveColumns } from '../layout/actions.js';
 import { namesAt, wrongIn } from '../layout/sums.js';
 import { kindOf, propsOf, tileOf } from '../model/catalogue.js';
 import { addData, fieldsOf, freeName, placeOfScreen, setBar, setFields, setProps, setScreen } from '../model/project.js';
@@ -87,6 +88,9 @@ export function partProblems(project, screen, facts) {
           if (value && own && !own[value]) {
             const near = nearest(value, Object.keys(own));
             say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('The things in this list have no field “{name}”', { name: value }) }), near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
+          } else if (!value && own && part.type === 'board') {
+            const there = columnField(own);
+            say(part, 'column', 'warning', t("It doesn't say where a card keeps its column"), { label: there ? t('Take {name}', { name: there }) : t('Make a field for it'), run: (p) => giveColumns(p, part.name) });
           } else if (!value && own && !prop.more && !mayBeEmpty) {
             const fitting = Object.keys(own).filter((n) => !prop.of || prop.of.includes(own[n].kind));
             say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), fitting.length && { label: t('Take {name}', { name: fitting[0] }), run: (p) => setProps(p, part.name, { [prop.key]: fitting[0] }) });
@@ -98,6 +102,7 @@ export function partProblems(project, screen, facts) {
       if (part.type === 'progress' && !props.value && !facts.said(part.name)) say(part, 'value', 'warning', t("It doesn't say how far it is"));
       if (part.type === 'picture' && !props.from && !facts.said(part.name)) say(part, 'from', 'warning', t('No picture is chosen yet'));
       if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t("Say what is in the picture, for people who can't see it"));
+      if (part.type === 'board') board(part);
       if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Code can draw in this area. It is empty until then.'));
       if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
       if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
@@ -139,6 +144,13 @@ export function partProblems(project, screen, facts) {
     const fix = { label: t('Take it away'), run: without };
     if (!project.screens[to]) say(part, 'opens', 'warning', t('It opens the screen “{name}”, which is not there', { name: to }), fix);
     else if (placeOfScreen(project, to) !== placeOfScreen(project, screen)) say(part, 'opens', 'warning', t('It opens “{name}”, which belongs to another place', { name: screenName(project, to) }), fix);
+  }
+  function board(part) {
+    const { items, columns = [], from } = part.props;
+    const list = project.data[String(items ?? '').trim()];
+    if (list && list.kind !== 'records') say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name: items, kind: t(kindNamed(list.kind).name), wanted: t(kindNamed('records').name) }));
+    const twice = !from && columns.find((one, i) => columns.indexOf(one) !== i);
+    if (twice) say(part, 'columns', 'warning', t('Two columns are called “{name}”', { name: twice }));
   }
   function picture(part, from) {
     if (from.startsWith('pictures/')) {

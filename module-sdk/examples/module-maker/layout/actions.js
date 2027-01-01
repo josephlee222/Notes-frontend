@@ -1,6 +1,6 @@
 // What is done to parts in the planner, as plain functions: each gives the project after it, and the name of what is selected then.
 import { kindOf } from '../model/catalogue.js';
-import { allParts, canRemove, copyPart, fieldsOf, findPart, fitPlace, freeName, movePart, newPart, partNames, placeOut, putPart, removePart, setProps, stepPart } from '../model/project.js';
+import { allParts, canRemove, copyPart, fieldsOf, findPart, fitPlace, freeName, movePart, newPart, partNames, placeOut, putPart, removePart, setData, setProps, stepPart, thingsIn } from '../model/project.js';
 
 /**
  * Where something new of this kind goes when it is only pressed: into the selected part when that holds others, else after it, else at the end. A card goes beside a card, not into
@@ -58,12 +58,28 @@ export function addNew(project, { type, props }, to, words = (text) => text) {
   const part = inWords(newPart(project, type, props), words);
   return { project: putPart(project, part, to), name: part.name };
 }
-/** A list gets what it shows. While no parts are in it, it begins with the words of each thing: one would see nothing of it otherwise. */
+/** The field that says in which column of a board a thing stands: a text of this name, if there is one. */
+export const columnField = (fields = {}) => Object.keys(fields).find((name) => fields[name].kind === 'text' && /^(?:state|status|column)$/i.test(name));
+/** A board knows where its cards keep their column: in a field of that name, or in a new one. */
+export function giveColumns(project, name) {
+  const { part } = findPart(project, name);
+  const list = thingsIn(project, part.props.items);
+  if (!list) return project;
+  const { fields = {} } = project.data[list];
+  const field = columnField(fields) || freeName('state', Object.keys(fields));
+  return setProps(fields[field] ? project : setData(project, list, { fields: { ...fields, [field]: { kind: 'text' } } }), name, { field });
+}
+/** A list, or a board, gets what it shows. While no parts are in it, it begins with the words of each thing: one would see nothing of it otherwise. */
 export function giveList(project, name, items) {
-  const next = setProps(project, name, { items: items || undefined });
+  const { type } = findPart(project, name).part;
+  let next = setProps(project, name, { items: items || undefined });
   const field = Object.hasOwn(project.data, items.trim()) && project.data[items.trim()];
-  if (!field || !['list', 'records'].includes(field.kind) || findPart(next, name).part.parts.length) return next;
-  const fields = Object.entries(fieldsOf(next, items) || {});
+  if (!field || !['list', 'records'].includes(field.kind)) return next;
+  const { parts, props } = findPart(next, name).part;
+  if (type === 'board' && !fieldsOf(next, items)?.[props.field]) next = giveColumns(next, name);
+  if (parts.length) return next;
+  const column = type === 'board' && findPart(next, name).part.props.field;
+  const fields = Object.entries(fieldsOf(next, items) || {}).filter(([key]) => key !== column);
   const [shown] = fields.find(([, { kind }]) => kind === 'text') || fields[0] || ['item'];
   return putPart(next, newPart(next, 'text', { text: `{${shown}}` }), { screen: findPart(next, name).screen, inside: name });
 }

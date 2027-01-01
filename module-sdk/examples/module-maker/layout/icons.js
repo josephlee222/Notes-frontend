@@ -25,6 +25,7 @@ import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined';
 import VerticalSplitOutlined from '@mui/icons-material/VerticalSplitOutlined';
 import ViewAgendaOutlined from '@mui/icons-material/ViewAgendaOutlined';
 import ViewDayOutlined from '@mui/icons-material/ViewDayOutlined';
+import ViewKanbanOutlined from '@mui/icons-material/ViewKanbanOutlined';
 import ViewWeekOutlined from '@mui/icons-material/ViewWeekOutlined';
 import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
 import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
@@ -32,7 +33,7 @@ import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 const ICONS = {
   ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CheckBoxOutlined, Crop169Outlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
   ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, SmartButtonOutlined, StickyNote2Outlined, TableRowsOutlined },
-  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewWeekOutlined, WebAssetOutlined },
+  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewKanbanOutlined, ViewWeekOutlined, WebAssetOutlined },
 };
 /** The icon with this name in the catalogue. */
 export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;

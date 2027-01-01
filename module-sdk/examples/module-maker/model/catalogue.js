@@ -205,6 +205,20 @@ export const CATALOGUE = [
     ],
   },
   {
+    type: 'board', group: 'arrange', name: 'Board', icon: 'ViewKanbanOutlined', about: 'Cards in columns, to be dragged from one to the other.', holds: true, pressed: 'When a card is pressed', moved: true, repeats: true, wide: true, large: true,
+    props: [
+      { key: 'items', kind: 'list', name: 'The cards', help: 'A list of things. Each is a card.' },
+      { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'A card that is dragged gets the name of its new column there.' },
+      { key: 'columns', kind: 'options', name: 'Columns', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
+      OPENS,
+      { key: 'look', kind: 'choice', name: 'Columns stand', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
+      { key: 'empty', kind: 'text', name: 'In an empty column', start: 'Nothing here' },
+      { key: 'from', kind: 'list', name: 'Columns from data', help: "A list of the module's own instead of the texts above.", more: true },
+      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
+      { key: 'menu', kind: 'yesno', name: 'Button to move a card', start: true, help: "For people who can't drag.", more: true },
+    ],
+  },
+  {
     type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true, wide: true,
     props: [
       { key: 'label', kind: 'label', name: 'With the label' },

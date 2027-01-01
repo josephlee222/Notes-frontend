@@ -4,7 +4,7 @@ import { begin, data } from '../made/data.js';
 import { now } from '../made/now.js';
 import '../made/parts/more.js';
 import { makeScreen } from '../made/screen.js';
-import { WORDS } from '../made/words.js';
+import { wordsIn } from '../made/words.js';
 import { animate, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
 import { styles } from './looks.js';
@@ -47,7 +47,7 @@ export function useScreen(project, name, { mode, layoutKey }) {
       data,
       canChange: () => true,
       file: (path) => (path.startsWith('pictures/') ? it.current.project.pictures[path.slice(9)] : '') || path,
-      wordFor: (text) => WORDS[it.current.project.language]?.[text],
+      wordFor: (text) => wordsIn(it.current.project.language)[text],
       samples: (items) => samplesOf(it.current.project, items),
       notes: ({ limit }) => ({ notes: sampleNotes(limit), ready: true, error: '' }),
       press() {},
