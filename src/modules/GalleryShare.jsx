@@ -1,11 +1,13 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import HistoryRounded from '@mui/icons-material/HistoryRounded';
 import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import TranslateRounded from '@mui/icons-material/TranslateRounded';
+import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { aboveKeyboard } from '../components/edges';
 import LabelledField from '../components/LabelledField';
@@ -17,6 +19,8 @@ import { Gallery } from './gallery';
 import { Line } from './PackageParts';
 import { DESCRIPTION_MAX, TITLE_MAX } from './custom/gallery';
 import { useHeldPresses } from './custom/heldPresses';
+
+const MINE = 60; // it gives no more at once, and nobody can have that many
 
 /** What a language is called in itself. */
 function nameOf(tag) {
@@ -43,9 +47,13 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
   const [before, setBefore] = useState(item.id); // what it takes the place of
+  const [isHidden, setHidden] = useState(false); // an admin hid that
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   useHeldPresses(open);
+  useEffect(() => {
+    if (item.id) Api.moduleCall(from, 'gallery.list', { mine: true, limit: MINE }).then(({ result }) => setHidden(result.items.some(({ id, hidden }) => id === item.id && hidden)), () => {});
+  }, [from, item.id]);
   // (As the module has them: they can only be read here. But nothing goes out that isn't shown.)
   const others = [...new Set([item.title_localized, item.description_localized].flatMap(Object.keys))];
   const changed = title !== item.title || description !== item.description;
@@ -82,7 +90,7 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
           <LabelledField label={t('Title')} value={title} onChange={setTitle} maxLength={TITLE_MAX} readOnly={busy} onKeyDown={onEnter(() => true)} />
           <LabelledField label={t('Description')} value={description} onChange={setDescription} maxLength={DESCRIPTION_MAX} readOnly={busy} onKeyDown={onEnter((e) => e.ctrlKey || e.metaKey)} multiline minRows={2} maxRows={6} sx={{ mt: 2 }} />
           <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, display: 'grid', gap: 1.5 }}>
-            <Say Icon={GroupsOutlined}>{t('Everyone with {module} can see and copy it.', { module })}</Say>
+            {before && isHidden ? <Say Icon={VisibilityOffOutlined}>{t("An admin hid this. Others can't see it.")}</Say> : <Say Icon={GroupsOutlined}>{t('Everyone with {module} can see and copy it.', { module })}</Say>}
             <Say Icon={PersonOutlined}>{t('Your name is shown: {name}.', { name: user?.display_name || user?.username })}</Say>
             <Say Icon={VisibilityOutlined}>{t('Everything in it is shared, pictures too.')}</Say>
             {before && <Say Icon={HistoryRounded}>{t('Existing copies stay as they are.')}</Say>}

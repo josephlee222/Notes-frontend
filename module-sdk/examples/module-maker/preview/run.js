@@ -19,7 +19,7 @@ export function labelOf(project, place, language, words = project.words[language
 const spoken = (project, long) => (long ? { ...project, languages: [project.language], words: { [project.language]: long } } : project);
 
 /** The same with the address of each picture in it. */
-const withPictures = (css, pictures) => css.replace(/url\(\s*(['"]?)(?:\.\/)?([^'")]+)\1\s*\)/g, (all, _, path) => (pictures[path] ? `url("${pictures[path]}")` : all));
+const withPictures = (css, pictures) => css.replace(/url\(\s*(['"]?)(?:\.\/)?([^'"()\s]+)\1\s*\)/g, (all, _, path) => (pictures[path] ? `url("${pictures[path]}")` : all));
 
 /** The scripts that this one needs, and itself, in their order. */
 function reached(order, entry) {

@@ -35,6 +35,12 @@ export const useProjects = () => {
   const { cards: projects, ...rest } = useCards(index);
   return { projects, ...rest };
 };
+/** Once such an index is kept as it is now. Rejects when that fails. */
+export async function indexKept(of) {
+  do await of.flush();
+  while (of.saving && !of.error); // (another device wrote meanwhile)
+  if (of.error) throw of.error;
+}
 const grow = async (value) => tidy(await unpack(value));
 
 const gone = new Set(); // (one that is still open on the page may want to save itself)
@@ -47,6 +53,7 @@ function note(key, card) {
   if (!index.ready) index.load().catch(() => {}); // (the first page wasn't there yet: it is kept only once it was read)
   index.set((all) => ({ ...all, [key]: { ...all[key], ...card } }));
 }
+const dropCard = (key) => index.set((all) => Object.fromEntries(Object.entries(all).filter(([one]) => one !== key)));
 
 /** A new one is kept: gives its key. packed: the version it was packed in before, when it comes from there. */
 export async function addProject(project, { packed } = {}) {
@@ -54,6 +61,14 @@ export async function addProject(project, { packed } = {}) {
   const value = await shrink(project);
   await storage.set(`p:${key}`, value);
   note(key, { ...cardOf(project, JSON.stringify(value).length), ...(packed && { packed }) });
+  try {
+    await indexKept(index);
+  } catch (e) {
+    if (e.code !== 'storage_full') return key; // (it is tried again by itself)
+    dropCard(key); // (nobody would find it without its card)
+    await storage.delete(`p:${key}`).catch(() => {});
+    throw e;
+  }
   return key;
 }
 /** A project that is here was packed in this version, though not here. */
@@ -104,7 +119,7 @@ export async function removeProject(key) {
     gone.delete(key); // (it is still there, and can be worked on)
     throw e;
   }
-  index.set((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
+  dropCard(key);
   // (Its versions only take room from here on.)
   await Promise.all(old.map(([k]) => storage.delete(k).catch(() => {})));
   return async () => {

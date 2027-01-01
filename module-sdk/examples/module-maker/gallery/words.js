@@ -9,9 +9,9 @@ export function wordsOf(item, key) {
 export const titleOf = (item) => wordsOf(item, 'title').text;
 /** "by Mei" */
 export const byText = ({ mine, author }) => (mine ? t('by you') : t('by {name}', { name: author }));
-/** "used 12 times", or nothing. */
-export const usedText = ({ takes }) => (takes ? tn(takes, 'used once', 'used {n} times') : '');
-export const aboutText = (item) => [byText(item), usedText(item)].filter(Boolean).join(' · ');
+/** "12 copies", or nothing. */
+export const copiesText = ({ takes }) => (takes ? tn(takes, '{n} copy', '{n} copies') : '');
+export const aboutText = (item) => [byText(item), copiesText(item)].filter(Boolean).join(' · ');
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
 /** What its card is drawn from. (It comes from somebody else: what isn't right is left out.) */

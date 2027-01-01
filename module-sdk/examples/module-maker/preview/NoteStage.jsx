@@ -53,12 +53,12 @@ function BlockNote({ of: { player, project, settings, set }, children }) {
   return (
     <>
       <NoteBar>
-        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('The note can only be read. Press to edit it') : t('The note can be edited. Press to only read it')} onClick={() => set({ reading: !reading })} />
+        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('Read only. Press to edit') : t('Can be edited. Press for read only')} onClick={() => set({ reading: !reading })} />
       </NoteBar>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 3 }}>
         <Box sx={{ maxWidth: 760, mx: 'auto' }}>
           <Typography variant="h5" component="p" sx={{ fontWeight: 600, mb: 1 }}>{t('A note')}</Typography>
-          <Box sx={text}>{t('What you make is a part of the text, like a picture.')}</Box>
+          <Box sx={text}>{t('It stands in the text, like a picture.')}</Box>
           <Box sx={{ my: '0.9em', border: 1, borderColor: 'divider', borderRadius: '12px', overflow: 'hidden' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 36, pl: 1.5, pr: 0.5, color: 'text.secondary' }}>
               <Icon of={icon(project)} sx={{ fontSize: 18 }} />

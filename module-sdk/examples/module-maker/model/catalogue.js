@@ -24,7 +24,7 @@
 const word = (value, name) => ({ value, name });
 const GAP = { key: 'gap', kind: 'choice', name: 'Space between', options: [word('none', 'None'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true };
 const ALIGN = { key: 'align', kind: 'choice', name: 'Side', options: [word('start', 'Left'), word('center', 'Middle'), word('end', 'Right')], start: 'start' };
-const OPENS = { key: 'opens', kind: 'screen', name: 'Opens screen', help: 'Goes there when it is pressed. Without any blocks or code.' };
+const OPENS = { key: 'opens', kind: 'screen', name: 'Opens screen' };
 const LABEL = { key: 'label', kind: 'text', name: 'Label' };
 const UNIT = { key: 'unit', kind: 'text', name: 'Unit', help: 'Stands after the number, such as km.', more: true };
 const STEP = { key: 'step', kind: 'number', name: 'Each step', start: 1, more: true };
@@ -44,8 +44,8 @@ export const GROUPS = [
 
 /** What every part has. */
 export const COMMON = [
-  { key: 'showWhen', kind: 'yesSum', name: 'Show only when', help: 'A sum that is yes or no, such as glasses < goal. Without one it always shows.' },
-  { key: 'grow', kind: 'yesno', name: 'Takes the room that is left', help: 'In a row: as wide as there is room.', inRow: true },
+  { key: 'showWhen', kind: 'yesSum', name: 'Show only when', help: 'Such as glasses < goal. If empty, always.' },
+  { key: 'grow', kind: 'yesno', name: 'Fills the row', inRow: true },
 ];
 
 export const CATALOGUE = [
@@ -59,7 +59,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'text', group: 'show', name: 'Text', icon: 'NotesOutlined', about: 'Words, with data in them: {glasses} of {goal} glasses.',
+    type: 'text', group: 'show', name: 'Text', icon: 'NotesOutlined', about: 'Words and data: {glasses} of {goal} glasses.',
     props: [
       { key: 'text', kind: 'text', long: true, name: 'Text', start: 'Some words' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('normal', 'Normal'), word('strong', 'Strong'), word('quiet', 'Quiet'), word('small', 'Small'), word('huge', 'Huge')], start: 'normal' },
@@ -70,7 +70,7 @@ export const CATALOGUE = [
     type: 'picture', group: 'show', name: 'Picture', icon: 'ImageOutlined', about: 'A picture of your own, or one from the data.', pressed: true,
     props: [
       { key: 'from', kind: 'picture', name: 'Picture' },
-      { key: 'words', kind: 'text', name: 'What is in it', help: "For people who can't see it, and when it can't be shown." },
+      { key: 'words', kind: 'text', name: 'What is in it', help: "For people who can't see it." },
       { key: 'height', kind: 'choice', name: 'Height', options: [word('icon', 'Icon'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large'), word('whole', 'As it is')], start: 'medium' },
       FIT,
     ],
@@ -78,8 +78,8 @@ export const CATALOGUE = [
   {
     type: 'progress', group: 'show', name: 'Progress', icon: 'LinearScaleOutlined', about: 'How far something is: a bar or a ring.',
     props: [
-      { key: 'value', kind: 'sum', name: 'How far', start: '', help: 'A number or a sum, such as glasses.' },
-      { key: 'most', kind: 'sum', name: 'Out of', start: '1', help: 'What is all of it, such as goal.' },
+      { key: 'value', kind: 'sum', name: 'How far', start: '', help: 'Such as glasses.' },
+      { key: 'most', kind: 'sum', name: 'Out of', start: '1', help: 'Such as goal.' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('bar', 'Bar'), word('ring', 'Ring')], start: 'bar' },
       LABEL,
     ],
@@ -93,14 +93,14 @@ export const CATALOGUE = [
     ],
     props: [
       { key: 'look', kind: 'choice', name: 'Look', options: [word('bars', 'Bars'), word('line', 'Line'), word('pie', 'Pie')], start: 'bars' },
-      { key: 'values', kind: 'list', name: 'Numbers', help: 'A list of numbers, or of things with a number in them.' },
+      { key: 'values', kind: 'list', name: 'Numbers', help: 'Numbers, or things with a number.' },
       { key: 'field', kind: 'field', in: 'values', of: ['number'], name: 'Field with the number', optional: isPie },
       { key: 'most', kind: 'number', name: 'How many at most', start: 7, min: 1, max: 366, when: notPie },
       { key: 'labels', kind: 'choice', name: 'Written below', help: 'The last weekday is today.', options: [word('none', 'Nothing'), word('weekdays', 'Weekdays'), word('numbers', 'Numbers'), word('names', 'A field')], start: 'none', when: notPie },
       { key: 'now', kind: 'sum', name: 'The number of today', help: 'If the list ends yesterday, such as glasses.', when: (props) => notPie(props) && props.labels === 'weekdays' },
       { key: 'nameField', kind: 'field', in: 'values', name: 'Field with the name', when: (props) => isPie(props) || props.labels === 'names' },
       { key: 'mark', kind: 'choice', name: 'Stands out', options: [word('last', 'The last'), word('highest', 'The highest'), word('none', 'None')], start: 'last', more: true, when: notPie },
-      { key: 'top', kind: 'sum', name: 'Full height is', help: 'Without one it is the highest number.', more: true, when: (props) => notPie(props) && props.look !== 'line' },
+      { key: 'top', kind: 'sum', name: 'Full height is', help: 'If empty, the highest number.', more: true, when: (props) => notPie(props) && props.look !== 'line' },
       { key: 'low', kind: 'sum', name: 'Begins at', help: 'If empty, it fits the numbers.', more: true, when: (props) => props.look === 'line' },
       { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium', more: true },
     ],
@@ -120,10 +120,10 @@ export const CATALOGUE = [
     props: [
       LABEL,
       { key: 'way', kind: 'choice', name: 'Counts', options: [word('down', 'Down'), word('up', 'Up')], start: 'down' },
-      { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'A number or a sum, such as rest / 60.', when: isDown },
+      { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'Such as rest / 60.', when: isDown },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('ring', 'Ring'), word('plain', 'Only the time')], start: 'ring' },
       { key: 'sound', kind: 'yesno', name: 'Sound when the time is up', start: true, when: isDown },
-      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Goes on while the module is closed.' },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its state in', optional: true, help: 'Goes on while the module is closed.' },
       { key: 'buttons', kind: 'yesno', name: 'Show its buttons', start: true, more: true },
     ],
   },
@@ -138,14 +138,14 @@ export const CATALOGUE = [
       { key: 'look', kind: 'choice', name: 'Look', options: [word('filled', 'Filled'), word('tonal', 'Soft'), word('outlined', 'Outlined'), word('text', 'Only text')], start: 'filled' },
       OPENS,
       { key: 'wide', kind: 'yesno', name: 'Full width' },
-      { key: 'danger', kind: 'yesno', name: 'For deleting', help: "Red, for what can't be taken back.", more: true },
+      { key: 'danger', kind: 'yesno', name: 'For deleting', help: 'Shown in red.', more: true },
     ],
   },
   {
     type: 'iconButton', group: 'press', name: 'Icon button', icon: 'AddCircleOutlineOutlined', about: 'A round button with only an icon.', pressed: true,
     props: [
       { key: 'icon', kind: 'icon', name: 'Icon', start: { name: 'Add', d: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z' } },
-      { key: 'label', kind: 'text', name: 'What it does', start: 'Add', help: "For people who can't see the icon, and shown on a long press." },
+      { key: 'label', kind: 'text', name: 'What it does', start: 'Add', help: 'Read out, and shown on a long press.' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('plain', 'Plain'), word('filled', 'Filled'), word('tonal', 'Soft'), word('outlined', 'Outlined')], start: 'plain' },
       OPENS,
     ],
@@ -224,7 +224,7 @@ export const CATALOGUE = [
       { key: 'options', kind: 'options', name: 'To choose from', start: ['One', 'Two', 'Three'], when: (props) => !props.from },
       { key: 'data', kind: 'data', of: ['text', 'number'], name: 'Keeps the choice in' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('menu', 'Menu'), word('buttons', 'Beside each other'), word('list', 'Under each other')], start: 'menu' },
-      { key: 'from', kind: 'list', name: 'Choices from data', help: "A list of the module's own instead of the texts above.", more: true },
+      { key: 'from', kind: 'list', name: 'Choices from data', help: 'A list instead of the texts above.', more: true },
     ],
   },
   {
@@ -242,7 +242,7 @@ export const CATALOGUE = [
     ],
   },
   {
-    type: 'column', group: 'arrange', name: 'Column', icon: 'ViewAgendaOutlined', about: 'Parts under each other, inside a row for example.', holds: true,
+    type: 'column', group: 'arrange', name: 'Column', icon: 'ViewAgendaOutlined', about: 'Parts under each other.', holds: true,
     props: [{ ...ALIGN, options: [word('fill', 'Full width'), ...ALIGN.options], start: 'fill' }, { ...GAP, start: 'small' }],
   },
   {
@@ -258,13 +258,13 @@ export const CATALOGUE = [
     props: [{ key: 'cells', kind: 'choice', name: 'Width of each', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium' }, GAP],
   },
   {
-    type: 'list', group: 'arrange', name: 'List', icon: 'FormatListBulletedOutlined', about: 'The parts in it are drawn for each thing in a list. {item} is the thing, {title} one of its fields.', holds: true, pressed: 'When one of them is pressed', repeats: true, wide: true,
+    type: 'list', group: 'arrange', name: 'List', icon: 'FormatListBulletedOutlined', about: 'Shows its parts for each thing in a list.', holds: true, pressed: 'When one of them is pressed', repeats: true, wide: true,
     props: [
       { key: 'items', kind: 'list', name: 'The list' },
       { key: 'look', kind: 'choice', name: 'Look', options: [word('lines', 'Lines'), word('cards', 'Cards'), word('plain', 'Plain')], start: 'lines' },
       { key: 'empty', kind: 'text', name: 'When there is nothing', start: 'Nothing here yet' },
       OPENS,
-      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
+      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'Such as not done or contains(title, search).', more: true },
       { key: 'sortBy', kind: 'field', in: 'items', name: 'In order of', more: true },
       { key: 'down', kind: 'yesno', name: 'The other way round', help: 'The last or the highest first.', more: true },
       { key: 'most', kind: 'number', name: 'At most', min: 0, max: 1000, more: true },
@@ -277,10 +277,10 @@ export const CATALOGUE = [
       { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'Gets the name of the new column.' },
       { key: 'columns', kind: 'options', name: 'Columns', add: 'Add a column', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
       OPENS,
-      { key: 'look', kind: 'choice', name: 'Columns stand', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
+      { key: 'look', kind: 'choice', name: 'Column layout', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
       { key: 'empty', kind: 'text', name: 'In an empty column', start: 'Nothing here' },
-      { key: 'from', kind: 'list', name: 'Columns from data', help: "A list of the module's own instead of the texts above.", more: true },
-      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
+      { key: 'from', kind: 'list', name: 'Columns from data', help: 'A list instead of the texts above.', more: true },
+      { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'Such as not done or contains(title, search).', more: true },
       { key: 'menu', kind: 'yesno', name: 'Button to move a card', start: true, help: "For people who can't drag.", more: true },
     ],
   },
@@ -348,7 +348,7 @@ export const KINDS = [
 /** Where data is kept. */
 export const KEEPS = [
   { keep: 'person', name: 'For each person', about: 'The same on all their devices.' },
-  { keep: 'block', name: 'In the note', about: 'In the text of the block, so everyone who reads the note sees it.' },
+  { keep: 'block', name: 'In the note', about: 'Everyone who reads the note sees it.' },
   { keep: 'open', name: 'Only while it is open', about: 'Such as what is typed in a search.' },
 ];
 /** Where a module can show. id: what its files and the code call it; type: the same in module.json. */
@@ -356,7 +356,7 @@ export const PLACES = [
   { id: 'page', type: 'page', name: 'Page', icon: 'WebAssetOutlined', about: 'A page of its own, in the menu of the app.', width: 390 },
   { id: 'block', type: 'codeblock', name: 'Block in a note', icon: 'ViewDayOutlined', about: 'In the text of a note, from the Insert menu.', width: 360 },
   { id: 'panel', type: 'panel', name: 'Panel beside a note', icon: 'VerticalSplitOutlined', about: 'Opens beside the note, from its menu.', width: 360 },
-  { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note, or asks first in a window.', width: 360 },
+  { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note.', width: 360 },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id);
 

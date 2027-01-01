@@ -105,13 +105,13 @@ export function partProblems(project, screen, facts) {
       }
       if (part.type === 'progress' && !props.value && !facts.said(part.name)) say(part, 'value', 'warning', t("It doesn't say how far it is"));
       if (part.type === 'picture' && !props.from && !facts.said(part.name)) say(part, 'from', 'warning', t('No picture is chosen yet'));
-      if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t("Say what is in the picture, for people who can't see it"));
+      if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t('Say what is in the picture'));
       if (part.type === 'board') board(part);
-      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Code can draw in this area. It is empty until then.'));
+      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Empty until code draws in it.'));
       if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
       if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('This tab is empty'));
       if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
-      if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t("Say what this button does, for people who can't see its icon"));
+      if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t('Say what this button does'));
       if (['button', 'iconButton'].includes(part.type)) presses(part, props.opens);
       if (part.parts) {
         if (kind.repeats) look(part.parts, props.items, fieldsOf(project, props.items), true, inTab);
@@ -122,7 +122,7 @@ export function partProblems(project, screen, facts) {
 
   for (const button of bar) {
     if (!button.icon) say(button, 'text', 'warning', t('This button has no icon'));
-    if (!button.label) say(button, 'label', 'warning', t("Say what this button does, for people who can't see its icon"));
+    if (!button.label) say(button, 'label', 'warning', t('Say what this button does'));
     else sum(button, 'label', t('Label'), button.label, 'text', namesFor(undefined), (now) => (p) => setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: now } : b))));
     presses(button, button.opens);
     if (button.opens) opens(button, button.opens, (p) => setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, opens: undefined } : b))));
@@ -147,7 +147,7 @@ export function partProblems(project, screen, facts) {
   }
   function opens(part, to, without) {
     const fix = { label: t('Take it away'), run: without };
-    if (!project.screens[to]) say(part, 'opens', 'warning', t('It opens the screen “{name}”, which is not there', { name: to }), fix);
+    if (!project.screens[to]) say(part, 'opens', 'warning', t('It opens “{name}”, which is not there', { name: to }), fix);
     else if (placeOfScreen(project, to) !== placeOfScreen(project, screen)) say(part, 'opens', 'warning', t('It opens “{name}”, which belongs to another place', { name: screenName(project, to) }), fix);
   }
   function wrongKind(part, prop, name, to) {
@@ -166,7 +166,7 @@ export function partProblems(project, screen, facts) {
     const [, origin] = /^(https:\/\/[^/{}?#]+)/i.exec(from) || [];
     if (origin) {
       const site = origin.toLowerCase();
-      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Pictures from {site} only show when the module may use that website', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow it'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
+      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Pictures from {site} need that website to be allowed', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow it'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
     } else if (/^http:/i.test(from)) say(part, 'site', 'warning', t('Only pictures from addresses with https:// show'));
     else if (!from.includes('{') && !/^(?:data|blob):/.test(from)) say(part, 'picture', 'warning', t("This isn't the address of a picture"));
   }

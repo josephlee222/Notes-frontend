@@ -109,7 +109,7 @@ describe('putting in a part of one’s own', () => {
     await nothing({ ...own, screens: { main: { ...own.screens.main, parts: [{ type: 'hologram', name: 'h', props: {} }] } } }, '“Mine” is too new. Reload the app.');
     await nothing(() => Promise.reject(Object.assign(new Error('?'), { code: 'gone' })), '“Mine” was deleted on another device.');
     expect(read).toBe(1);
-    await nothing(() => Promise.reject(new Error('?')), "That couldn't be fetched. Try again.");
+    await nothing(() => Promise.reject(new Error('?')), "Couldn't load this. Try again.");
     const [card] = own.screens.main.parts;
     await put(tasks, { ...own, screens: { main: { ...own.screens.main, parts: [{ ...card, parts: [...card.parts, { type: 'hologram', name: 'h', props: {} }] }] } } });
     expect(said.pop()[0]).toBe("Added “Mine” without what can't be read");

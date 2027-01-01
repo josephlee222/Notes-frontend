@@ -45,9 +45,9 @@ export function useOpening(key) {
 /** What there is to tell about saving (saver.js). */
 function say(what, error) {
   if (what === 'failed') snack(trouble(error, t("This isn't saved yet. It is tried again by itself.")));
-  else if (what === 'other') snack(t('This module was changed on another device, too. That one is under “Earlier versions”.'));
-  else if (what === 'back') snack(t('This module was deleted on another device. It is there again, as you have it here.'));
-  else snack(t('This module was changed on another device. This is how it is now.'));
+  else if (what === 'other') snack(t('Also changed on another device. See “Earlier versions”.'));
+  else if (what === 'back') snack(t('Deleted on another device, and restored here.'));
+  else snack(t('Updated from another device.'));
 }
 
 const firstView = (project) => ({ tab: 'layout', screen: Object.values(project.places)[0].screens[0], part: null });

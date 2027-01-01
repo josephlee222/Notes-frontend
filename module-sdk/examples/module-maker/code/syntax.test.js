@@ -14,10 +14,10 @@ describe('what is wrong with code', () => {
   });
   it('finds the bracket that is missing', () => {
     expect(said("when.pressed('a', () => {\n  data.a += 1;\n")).toBe('1:25 This { is never closed. A } is missing. [{]');
-    expect(said("when.pressed('a', () => {\n  toast('Hi';\n});")).toBe('2:13 A ) is missing before this. The ( of line 2 is still open. [;]');
-    expect(said("when.pressed('a', () => {\n  if (x) {\n    y();\n});")).toBe('4:2 A } is missing before this. The { of line 1 is still open. [)]');
+    expect(said("when.pressed('a', () => {\n  toast('Hi';\n});")).toBe('2:13 A ) is missing: the ( of line 2 is still open. [;]');
+    expect(said("when.pressed('a', () => {\n  if (x) {\n    y();\n});")).toBe('4:2 A } is missing: the { of line 1 is still open. [)]');
     expect(said('f();\n}')).toBe('2:1 This } is one too many [}]');
-    expect(said('const list = [1, 2;')).toContain('A ] is missing before this');
+    expect(said('const list = [1, 2;')).toContain('A ] is missing: the [');
   });
   it('knows texts without an end', () => {
     expect(said("toast('Hello);\nnext();")).toBe("1:7 This text has no end. A ' is missing. ['Hello);]");
@@ -25,12 +25,12 @@ describe('what is wrong with code', () => {
     expect(said('/* so')).toContain('This comment has no end');
   });
   it('knows the usual slips', () => {
-    expect(said('let a = 1;\nlet a = 2;')).toBe('2:5 “a” is there already. Give this one another name. [a]');
-    expect(said('const class = 1;')).toContain('“class” is a word of the language');
-    expect(said('const a;')).toContain('“const” needs a value at once');
-    expect(said('f(a b)')).toBe('1:5 Something is missing before “b”: a comma, a sign such as +, or a bracket [b]');
+    expect(said('let a = 1;\nlet a = 2;')).toBe('2:5 “a” is there already. [a]');
+    expect(said('const class = 1;')).toContain('“class” is a word of JavaScript');
+    expect(said('const a;')).toContain('“const” needs a value:');
+    expect(said('f(a b)')).toBe('1:5 A comma, a sign or a bracket is missing before “b” [b]');
     expect(said('if (a) { b(); } } else { c(); }')).toContain('one too many');
-    expect(said('b(); else { c(); }')).toContain('There is no “if”');
+    expect(said('b(); else { c(); }')).toContain('This “else” has no “if”');
     expect(said('const a = 1 + ;')).toBe("1:15 “;” isn't expected here [;]");
     expect(said('f(async () => {\n  await notes.\n});')).toBe('2:14 Something is missing after this dot [.]');
     expect(said('return 1;')).toContain('“return” only works in a function');

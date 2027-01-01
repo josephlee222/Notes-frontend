@@ -71,7 +71,7 @@ function ListStart({ label, value, onChange }) {
       minRows={3}
       maxRows={9}
       placeholder={t('One on each line')}
-      note={!list.length ? t('One number or text on each line. Or leave it empty.') : isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts')}
+      note={!list.length ? t('One number or text on each line.') : isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts')}
     />
   );
 }

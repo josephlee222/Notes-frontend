@@ -100,10 +100,10 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
     try {
       const isShared = !!parts.value[own]?.shared;
       const bringBack = await removePart(own);
-      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again.")))) });
+      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again.")))) });
       onGone();
     } catch (e) {
-      snack(trouble(e, t("That couldn't be deleted. Try again.")));
+      snack(trouble(e, t("Couldn't delete it. Try again.")));
     }
   }
   const menu = (at) =>

@@ -15,7 +15,7 @@ export function fileName(text) {
 /** What is wrong with a name for a code file, or ''. */
 export function fileTrouble(project, name, was) {
   if (!FILE.test(name)) return t('A file is called something like week.js or looks.css');
-  if (isTakenFile(project, name)) return t('The module makes a file with this name itself. Choose another one.');
+  if (isTakenFile(project, name)) return t('The module makes a file with this name itself.');
   return name !== was && Object.keys(project.files).some((other) => other !== was && other.toLowerCase() === name.toLowerCase()) ? t('There is one with this name already') : '';
 }
 

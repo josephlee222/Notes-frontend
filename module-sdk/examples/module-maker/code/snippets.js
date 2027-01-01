@@ -90,7 +90,7 @@ export function exampleFor(project, name) {
   if (name.endsWith('.css')) return `/* ${t('How things look. The colours of the app have names:')} */\n\n.total {\n  color: var(--notes-primary);\n}`;
   if (name.includes('.') || name === 'shared') {
     const file = name.includes('.') ? name : 'shared.js';
-    return `// ${t('Functions for other files. What they may use begins with export:')}\n\nexport function total(list) {\n  return sum(list, 'price');\n}\n\n// ${t('In another file:')} import { total } from './${file}';`;
+    return `// ${t('Functions for other files begin with export:')}\n\nexport function total(list) {\n  return sum(list, 'price');\n}\n\n// ${t('In another file:')} import { total } from './${file}';`;
   }
   const { pressed, number } = first(project, name);
   return `// ${t('What this screen does. For example:')}\n\nwhen.pressed('${pressed[0]?.name || 'add'}', () => {\n  ${number ? `data.${number} += 1;\n  ` : ''}toast('${t('Done')}');\n});`;

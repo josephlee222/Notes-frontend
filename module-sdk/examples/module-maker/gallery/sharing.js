@@ -8,7 +8,7 @@ import { hasGallery } from './here.js';
 export const shareItem = (onPick) => hasGallery() && { label: t('Share…'), icon: GroupsOutlined, onPick };
 
 /**
- * what: { kind: 'module' or 'part', name, icon (of a part), at: when it was changed last, shared: how it was shared, see noteShared() in state/store.js, or nothing, note(shared): keeps that }.
+ * what: { kind: 'module' or 'part', key (here), name, icon (of a part), at: when it was changed last, shared: how it was shared, see noteShared() in state/store.js, or nothing, note(shared): keeps that }.
  * reading: a promise of the project. Gives whether it is shared now, or anew.
  */
 export async function startSharing(what, reading) {
@@ -23,5 +23,5 @@ export async function startSharing(what, reading) {
 export function shareModule(key, open) {
   const { name, shared, at } = index.value[key] || {};
   const reading = open ? open.flush().then(() => open.editor.project) : readProject(key).then(({ project }) => project);
-  return startSharing({ kind: 'module', name: open?.project.name ?? name, at, shared, note: (now) => noteShared(key, now) }, reading);
+  return startSharing({ kind: 'module', key, name: open?.project.name ?? name, at, shared, note: (now) => noteShared(key, now) }, reading);
 }

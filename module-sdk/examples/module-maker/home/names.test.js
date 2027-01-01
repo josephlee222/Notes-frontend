@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newPart, newProject, putPart } from '../model/project.js';
-import { freeTitle, idFor, numberedWords } from './names.js';
+import { freeTitle, idFor, numberedWords, ownId } from './names.js';
 import { copyOf, renameProject } from './rename.js';
 
 const water = () => ({ ...newProject({ name: 'Water tracker', version: '1.4.0' }), words: { ja: { 'Water tracker': '水分' } } });
@@ -37,5 +37,7 @@ describe('the names of modules', () => {
     expect(other.id).not.toBe('my-module-ab12');
     expect(other.id).toMatch(ID);
     expect(copyOf({ ...water(), id: 'a'.repeat(32) }, '水').id).toMatch(ID);
+    for (const id of ['water', 'a'.repeat(32), `${'a'.repeat(26)}-water`]) expect(ownId(id)).toMatch(ID);
+    expect(ownId('water')).toMatch(/^water-[a-z0-9]{4}$/);
   });
 });

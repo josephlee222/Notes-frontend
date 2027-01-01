@@ -3,7 +3,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typogra
 import { Api } from '../../api';
 import Markdown from '../../components/Markdown';
 import { dateOnly } from '../../format';
-import { t, tn } from '../../i18n';
+import { sentences, t, tn } from '../../i18n';
 import GalleryAdmin from './GalleryAdmin';
 import Moderation from './Moderation';
 
@@ -38,10 +38,8 @@ export default function MarketplaceAdmin({ galleries, onChange }) {
           hidden: t('Hidden from the marketplace'),
           back: t('Back in the marketplace'),
           removed: t('Removed from the marketplace'),
-          forGood: t('It is gone from the marketplace for good. People who added it to their templates keep their copy.'),
-          reported: t('When someone reports a template in the marketplace, it shows up here.'),
+          forGood: sentences(t("This can't be undone."), t('Existing copies stay as they are.')),
           noneHidden: t('Nothing is hidden'),
-          kept: t('Templates you hide from the marketplace are kept here.'),
         }}
         onChange={onChange}
       />

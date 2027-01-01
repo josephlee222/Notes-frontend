@@ -4,8 +4,8 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const server = vi.hoisted(() => ({ api: vi.fn(), consent: vi.fn() }));
-vi.mock('../api', () => ({ api: server.api }));
+const server = vi.hoisted(() => ({ api: vi.fn(), call: vi.fn(), consent: vi.fn() }));
+vi.mock('../api', () => ({ api: server.api, Api: { moduleCall: server.call } }));
 vi.mock('../AuthContext', () => ({ useAuth: () => ({ user: { username: 'mina' }, updateUser: () => {} }) }));
 vi.mock('./custom/server', async () => ({ ServerContext: (await import('react')).createContext({ consent: server.consent }) }));
 const { default: GalleryShare } = await import('./GalleryShare');
@@ -54,6 +54,16 @@ it('shows all texts that are shared, and shares what was written', async () => {
   await press(button('Share'));
   expect(server.api.mock.calls[0][1].body).toMatchObject({ title: 'Words', title_localized: { ja: 'ことば' }, description_localized: { 'zh-Hant': '給米娜' } });
   expect(onClose).toHaveBeenCalledWith({ id: 'a', revision: 1 });
+});
+
+it('says when others won’t see it, as an admin hid what it takes the place of', async () => {
+  const item = itemToShare({ id: 'a', kind: 'deck', title: 'Words', content: 1 });
+  for (const hidden of [true, undefined]) {
+    server.call.mockResolvedValue({ result: { items: [{ id: 'b', hidden: true }, { id: 'a', hidden }], total: 2 } });
+    await show(GalleryShare, { key: String(hidden), from: 'cards', module: 'Cards', item });
+    expect([text().includes("Others can't see it."), text().includes('Everyone with Cards can see and copy it.')]).toEqual([!!hidden, !hidden]);
+  }
+  expect(server.call.mock.calls[0]).toEqual(['cards', 'gallery.list', { mine: true, limit: 60 }]);
 });
 
 it('can’t be taken back while it is on its way', async () => {

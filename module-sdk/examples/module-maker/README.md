@@ -57,9 +57,10 @@ home, layout, blocks, code, words, details
   `canReadNotes()` says whether a project may ever see somebody's real notes. Blocks can't do that, and `blocks/fields.test.js` holds it: no field of any block becomes code.
 - **From others here** is the gallery of the app, with the kinds `module` and `part`: the content is a project, packed as it is saved (`state/packed.js`), and the card has its icon, colour and places. A part is one
   of one's own parts. `gallery/opened.js` makes a project of what came, or says why it can't (a newer maker, broken): nothing of it is trusted. `gallery/LookPage.jsx` runs it in the preview with made-up notes
-  only, in a store of its own. `gallery/take.js` makes the copy, with `from`.
-- **Sharing**: `gallery/share.js` makes what goes out. `gallery/inside.js` finds what may be private in a project (keys, e-mail addresses, websites, pictures, what the data starts with) and leaves out the names
-  of files that were opened. Only when there is something, or when it is shared already, `gallery/ShareSheet.jsx` comes before the app's own window. What is known of it, `shared: { id, at, said }`, is in the
+  only, in a store of its own, and not by itself when it held up the page the last time (`gallery/looking.js`), so that it can be reported. `gallery/take.js` makes the copy, with `from` and an id of its own.
+- **Sharing**: `gallery/share.js` makes what goes out. `gallery/inside.js` finds what may be private in a project (keys, e-mail addresses, websites, pictures, what the data starts with) and leaves out what
+  nobody else has a use for or would think of: comments, the names of files that were opened, its id, and what it is called and does, which the person may still write anew in the app's window (`opened.js` takes both from
+  the item). Pictures lose where they were taken (`model/bare.js`), in a package too. Only when there is something, or when it is shared already, `gallery/ShareSheet.jsx` comes before the app's own window. What is known of it, `shared: { id, at, said }`, is in the
   card of the list, not in the project: a copy isn't shared.
 - **Saving**: `state/store.js` has a key for each project in the module's own storage (1 MB for each person, so they are packed tightly) and one for the first page.
   `state/saver.js` saves a moment after the last change. Of two devices that changed the same project, the one before goes under "Earlier versions".
@@ -111,4 +112,6 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
 - **Something in the gallery of the preview**: a line in `gallery.samples.js`, with a small project of `gallery/small.samples.js` if no template does. `gallery.samples.test.js` looks whether it works.
+- **A text**: short and simple, in every language: as few words as possible, no hint that nobody would miss. The English one is the key in `texts-<language>.js`. What an AI app is told about a part stays as it is
+  tested: when that text of the catalogue gets shorter, the longer one goes into `LONGER` of `describe/briefs.js`.
 - **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js` and how texts are in it in `words/exchange.js`. The tests find what has no translation.

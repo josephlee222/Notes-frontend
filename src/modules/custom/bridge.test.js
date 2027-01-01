@@ -781,9 +781,10 @@ describe('the gallery of a module', () => {
   it('gets what can be kept, and the module hears what can not', () => {
     const all = { ...words, title: '猫'.repeat(81), description: null, title_localized: { ja: ' ことば ' }, languages: ['en', 'ja', 'en'], other: 1 };
     expect(itemToShare(all)).toEqual({ kind: 'deck', title: '猫'.repeat(80), title_localized: { ja: 'ことば' }, description: '', description_localized: {}, languages: ['en', 'ja'], card: {}, content: { cards: [1] } });
+    expect(itemToShare({ ...words, id: 'a', key: 'deck-1' })).toMatchObject({ id: 'a', key: 'deck-1' });
     const loop = {};
     loop.loop = loop;
-    const wrongs = [{ id: '../x' }, { kind: 'My deck' }, { kind: undefined }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { languages: [['en']] }, { languages: Array(31).fill('en') }, { card: [] }, { content: undefined }, { content: loop }];
+    const wrongs = [{ id: '../x' }, { key: 'my deck' }, { key: 5 }, { kind: 'My deck' }, { kind: undefined }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { languages: [['en']] }, { languages: Array(31).fill('en') }, { card: [] }, { content: undefined }, { content: loop }];
     for (const wrong of wrongs) expect(() => itemToShare({ ...words, ...wrong }), JSON.stringify(Object.keys(wrong))).toThrow(/^"/);
     expect(() => itemToShare()).toThrow();
   });

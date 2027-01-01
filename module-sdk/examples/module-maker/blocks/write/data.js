@@ -60,7 +60,7 @@ export const DATA = {
   name(w, block) {
     const name = String(w.field(block, 'USE'));
     const is = w.look(name);
-    if (!is) w.problem(block, name === 'item' ? t('There is no “item” here: only what is pressed or changed in a list has one, or a block that goes through a list.') : t('There is no “{name}” here.', { name: name || '?' }));
+    if (!is) w.problem(block, name === 'item' ? t('There is no “item” here, only in lists.') : t('There is no “{name}” here.', { name: name || '?' }));
     return is ? value(is.code, is.type, ATOM, { maybe: is.maybe, steady: is.steady }) : value('null', ANY);
   },
   remember(w, block) {
@@ -144,7 +144,7 @@ export const DATA = {
   },
   total(w, block) {
     const list = listIn(w, block);
-    if (list.type?.of?.kind === 'thing') w.problem(block, t('These are things, not numbers. Take the block that says which field counts.'), 'warning');
+    if (list.type?.of?.kind === 'thing') w.problem(block, t('These are things, not numbers. Use the block with a field.'), 'warning');
     return w.call(TOTALS[w.choice(block, 'WHAT')], [list.code], NUMBER);
   },
   list(w, block) {

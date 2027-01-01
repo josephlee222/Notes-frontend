@@ -2,6 +2,7 @@
 import { t } from '../../../kit/texts.js';
 import { writeBlock } from '../made/blockText.js';
 import { codeOf } from './logic.js';
+import { bare } from './bare.js';
 import { placeOf, PLACES } from './catalogue.js';
 import { freeName, lower, RESERVED } from './names.js';
 import { print, quote } from './print.js';
@@ -79,7 +80,7 @@ const page = (project, id) => `<!doctype html>
 function starter(project, id) {
   const has = (name) => codeOf(project, name).code.trim();
   const files = [...(has('shared') ? ['shared'] : []), ...project.places[id].screens.filter(has)];
-  return `// ${t('{place}: this file starts it. What the screens do is in the files that it imports.', { place: t(placeOf(id).name) })}
+  return `// ${t('{place} starts here. The screens are in the files below.', { place: t(placeOf(id).name) })}
 import { start } from './kit.js';
 import project from './project.js';
 ${files.map((name) => `import './${name}.js';\n`).join('')}
@@ -98,7 +99,7 @@ export const packedProject = (project) => ({
 function projectFile(project) {
   const { title, language, data, places, screens } = packedProject(project);
   const words = project.languages.length > 0;
-  return `// ${t('The screens and the data of {name}. The parts are described in the guide of the module maker.', { name: project.name.replace(/[\r\n\u2028\u2029]+/g, ' ') })}
+  return `// ${t('The screens and data of {name}. See the guide of the module maker.', { name: project.name.replace(/[\r\n\u2028\u2029]+/g, ' ') })}
 ${words ? "import words from './words.js';\n" : ''}
 export default {
   title: ${quote(title)},
@@ -109,7 +110,7 @@ export default {
 };
 `;
 }
-const wordsFile = (project) => `// ${t('The words in other languages. The text as it is in the layout and in the code is the key.')}
+const wordsFile = (project) => `// ${t('The words in other languages, by the original text.')}
 export default ${print(packedWords(project))};
 `;
 
@@ -166,7 +167,7 @@ export function packageFiles(project, { kit, styles, source = true }) {
   const files = new Map([...withPlainNames(textFiles(project))].map(([path, body]) => [path, text.encode(body)]));
   files.set('kit.js', text.encode(kit));
   files.set('kit.css', text.encode(styles));
-  for (const [name, url] of Object.entries(project.pictures)) files.set(`pictures/${name}`, bytesOf(url));
+  for (const [name, url] of Object.entries(project.pictures)) files.set(`pictures/${name}`, bare(bytesOf(url)));
   if (source) files.set('maker.json', text.encode(sourceFile(project)));
   return files;
 }

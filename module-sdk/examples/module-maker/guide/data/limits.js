@@ -3,10 +3,10 @@ const topic = (id, title, text, body, more) => ({ id, kind: 'topic', title, code
 const table = (head, ...rows) => ({ table: { head, rows } });
 
 export default [
-  topic('limits-calls', 'How often you can ask', 'What a module may ask of the server in a minute and a day. Over that, calls fail with `rate_limited`.', [
+  topic('limits-calls', 'How often you can ask', 'How often a module may call the server. Over that, calls fail with `rate_limited`.', [
     table(['What', 'For each person'],
       ['All calls to notes, labels, storage and files together', '240 in a minute'],
-      ['Notes made or changed', '30 in a minute, 1,000 in a day. One `notes.updateMany()` counts once, however many notes it changes.'],
+      ['Notes made or changed', '30 in a minute, 1,000 in a day. One `notes.updateMany()` counts once.'],
       ['Pictures and packages sent', '30 in a minute, 1,000 in a day']),
     'That is plenty when you don\'t ask again and again:',
     { list: [
@@ -32,7 +32,7 @@ export default [
       ['All of it together', '1 MB, which is about 500 pages of text'],
       ['Keys', '1,000'],
       ['The name of a key', '128 letters']),
-    'The data of your module is one of those keys, so together it can\'t be more than that either. When a list grows for years, such as one line for each glass, keep a line for each day, or only the last year:',
+    'The data of your module is one of those keys, so the limit counts for it, too. When a list grows for years, keep a line for each day, or only the last year:',
     { code: 'when.newDay(() => {\n  data.log = lastOf(data.log, 365);\n});' },
   ], { find: 'maximum space size megabyte keys full', see: ['storage', 'error:storage_full', 'lastOf'] }),
   topic('limits-files', 'How big pictures can be', 'How big they may be.', [
@@ -41,18 +41,18 @@ export default [
       ['A zip for `packages.offer()`', '10 MB'],
       ['Waiting for an upload', '10 minutes']),
   ], { find: 'maximum size upload megabyte', see: ['uploads.add', 'limits-package'] }),
-  topic('limits-gallery', 'How much can be shared', 'How big one thing may be, and how many.', [
+  topic('limits-gallery', 'How much can be shared', 'How big things may be, and how many.', [
     table(['What', 'At most'],
       ['What is shared, as `content`', '300 KB'],
-      ['What it is drawn from in a list, as `card`', '6 KB'],
+      ['What a list shows of it, as `card`', '6 KB'],
       ['A title', '80 letters'],
       ['A description', '500 letters'],
       ['Things from one `gallery.list()`', '60, and 24 when you don\'t say. Get more with `offset`.'],
-      ['Things that one person shares in your module', '50'],
+      ['Things shared by one person in your module', '50'],
       ['How often one person can share', '20 times a day']),
-    '`content` and `card` that are too large fail with `too_big`. Leave out what nobody else needs, such as what was ticked off or a history.',
+    'A larger `content` or `card` fails with `too_big`. Leave out what nobody else needs, such as what was ticked off.',
   ], { find: 'maximum size gallery', see: ['gallery.share', 'gallery.list'] }),
-  topic('limits-package', 'How big a package can be', 'What the zip of a module may be. The maker looks after this, and says when something is too much.', [
+  topic('limits-package', 'How big a package can be', 'How big the zip of a module may be. The maker looks after this.', [
     table(['What', 'At most'],
       ['The zip', '10 MB, and 25 MB unpacked'],
       ['Files', '500, each with a path of up to 200 letters'],
@@ -62,7 +62,7 @@ export default [
       ['Languages of a text in `module.json`', '30']),
     'Only these kinds of files may be in it: .html .js .mjs .css .json .map .txt .svg .png .jpg .jpeg .webp .gif .ico .woff2 .wasm',
   ], { find: 'maximum zip size files types', see: ['manifest', 'try-and-pack'] }),
-  topic('sandbox', 'What doesn\'t work in here', 'A module runs in a closed box in the page. Some things that work on a website do nothing there, often without a word.', [
+  topic('sandbox', 'What doesn\'t work in here', 'A module runs in a closed box. Some things that work on a website do nothing there, often without a word.', [
     table(['This does nothing', 'Do this'],
       ['`alert()`, `confirm()`, `prompt()` of the browser', '`tell()`, `confirm()` and `ask()`. They have the same names, but need `await`.'],
       ['`localStorage`, cookies, IndexedDB', '`data`, or `storage`'],
@@ -78,7 +78,7 @@ export default [
       ['`new Worker(\'./worker.js\')`', 'Start it from a blob, as below.'],
       ['Files with sounds or films', 'A package can\'t hold them. Short sounds can be made, as below.']),
     { heading: 'A worker' },
-    'For long calculations that would stop the page. Its code is a text, and sees nothing of the code around it:',
+    'For long calculations that would stop the page. Its code is a text and sees nothing around it:',
     { code: "const work = `\n  onmessage = ({ data: most }) => {\n    let sum = 0;\n    for (let n = 1; n <= most; n++) sum += n;\n    postMessage(sum);\n  };\n`;\nconst worker = new Worker(URL.createObjectURL(new Blob([work], { type: 'text/javascript' })));\nworker.onmessage = ({ data: answer }) => (data.total = answer);\nwhen.pressed('calculate', () => worker.postMessage(1000));" },
     'WebAssembly works, too. In a module that you [write as files](outside-files): `WebAssembly.instantiateStreaming(fetch(\'./engine.wasm\'))`.',
     { heading: 'A sound' },

@@ -98,20 +98,20 @@ export function checkCode(code, { project, name, guide } = {}) {
     // (Some of the kit's names are also names of the browser: screen.width is that one, screen() is ours.)
     if (index?.tops.has(word) && (!isGlobal(word, true) || (called && entry?.kind !== 'value'))) {
       told.add(word);
-      say('error', node, t('“{name}” has to be imported from kit.js', { name: word }), bring(word));
+      say('error', node, t('Import “{name}” from kit.js', { name: word }), bring(word));
     } else if (own.has(word)) {
       told.add(word);
-      say('error', node, t('“{name}” has to be imported from {file}', { name: word, file: own.get(word).slice(2) }), bring(word, own.get(word)));
+      say('error', node, t('Import “{name}” from {file}', { name: word, file: own.get(word).slice(2) }), bring(word, own.get(word)));
     } else if (!isGlobal(word) && index) {
       told.add(word);
       if (Object.hasOwn(project.data, word)) {
         // (In { glasses } it is the name of the field, too.)
         const short = parent?.type === 'Property' && parent.shorthand;
         const changes = [...bring('data').changes, { from: node.start, to: node.start, insert: short ? `${word}: data.` : 'data.' }];
-        say('error', node, t('“{name}” is in the data. In code that is data.{name}', { name: word }), { label: t('Write {name}', { name: `data.${word}` }), changes });
+        say('error', node, t('“{name}” is data. Write data.{name}', { name: word }), { label: t('Write {name}', { name: `data.${word}` }), changes });
       } else if (parts.has(word) && parent?.type === 'MemberExpression') {
         const insert = `part('${word}')`;
-        say('error', node, t("“{name}” is a part. In code that is part('{name}')", { name: word }), { label: t('Write {name}', { name: insert }), changes: [...bring('part').changes, { from: node.start, to: node.end, insert }] });
+        say('error', node, t("“{name}” is a part. Write part('{name}')", { name: word }), { label: t('Write {name}', { name: insert }), changes: [...bring('part').changes, { from: node.start, to: node.end, insert }] });
       } else {
         const near = nearest(word, [...made.keys(), ...index.tops.keys(), ...own.keys()]);
         say('error', node, t('There is no “{name}” here', { name: word }), near && replace(node, near));
@@ -188,7 +188,7 @@ export function checkCode(code, { project, name, guide } = {}) {
     const puts = (parent?.type === 'AssignmentExpression' && parent.left === node) || parent?.type === 'UpdateExpression';
     const [one, ...others] = made.get(word) || [];
     if (!puts || others.length || !['const', 'import'].includes(one?.kind)) continue;
-    if (one.kind === 'import') say('error', node, t("“{name}” comes from another file and can't be changed here", { name: word }));
+    if (one.kind === 'import') say('error', node, t("“{name}” is from another file and can't change here", { name: word }));
     else say('error', node, t("“{name}” is made with const, so it can't change", { name: word }), { label: t('Make it with let'), changes: [{ from: one.statement.start, to: one.statement.start + 5, insert: 'let' }] });
   }
   wrongHere(tree, { project, made, say, code, bring, hasKit: !!index });

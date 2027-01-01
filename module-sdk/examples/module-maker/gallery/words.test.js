@@ -7,7 +7,7 @@ afterAll(() => speak('en'));
 const item = { title: 'Water', title_localized: { ja: '水' }, description: 'Counts', description_localized: {}, languages: ['en', 'ja'], author: 'Mei', takes: 2 };
 
 it('says it in the language of the person, or in the one that it has', async () => {
-  expect([titleOf(item), aboutText(item), aboutText({ ...item, takes: 0 }), aboutText({ ...item, mine: true, takes: 1 })]).toEqual(['Water', 'by Mei · used 2 times', 'by Mei', 'by you · used once']);
+  expect([titleOf(item), aboutText(item), aboutText({ ...item, takes: 0 }), aboutText({ ...item, mine: true, takes: 1 })]).toEqual(['Water', 'by Mei · 2 copies', 'by Mei', 'by you · 1 copy']);
   await speak('ja', { ja: {} });
   expect([wordsOf(item, 'title'), wordsOf(item, 'description')]).toEqual([{ text: '水', lang: 'ja' }, { text: 'Counts', lang: 'en' }]);
 });

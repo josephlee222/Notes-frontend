@@ -42,7 +42,7 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
     if (turnsToCode(project, own, to(project)).length) own = inBlocks(project, own, to(project), (await import('../blocks/read/index.js')).withBlocks);
   } catch (e) {
     if (e?.code === 'gone') readParts(); // (the list still had it)
-    return void snack(trouble(e, t("That couldn't be fetched. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));
+    return void snack(trouble(e, t("Couldn't load this. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));
   }
   onFetched?.();
 

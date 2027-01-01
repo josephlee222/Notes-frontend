@@ -16,7 +16,7 @@ import { Row, Rows } from '../ui/Row.jsx';
 import { sharedOn } from './About.jsx';
 import { insideOf, isPrivate } from './inside.js';
 import { give, itemOf, stop } from './share.js';
-import { usedText } from './words.js';
+import { copiesText } from './words.js';
 
 const MINE = 60; // more than one person can share
 
@@ -98,7 +98,7 @@ function State({ there, now, isSame }) {
   if (!now) return <Typography variant="body2">{t('No longer shared')}</Typography>;
   return (
     <>
-      <Typography variant="body2">{[t('Shared on {day}', { day: sharedOn(now) }), usedText(now), isSame && t('nothing changed since')].filter(Boolean).join(' · ')}</Typography>
+      <Typography variant="body2">{[t('Shared on {day}', { day: sharedOn(now) }), copiesText(now), isSame && t('nothing changed since')].filter(Boolean).join(' · ')}</Typography>
       {now.hidden && <Note>{t("An admin hid this. Others can't see it.")}</Note>}
     </>
   );

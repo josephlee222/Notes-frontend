@@ -46,7 +46,7 @@ export function DataList({ compact = false, onPick, of, sx }) {
       <Box ref={list} sx={[{ border: '1px dashed', borderColor: 'divider', borderRadius: '16px', p: compact ? 2 : 2.5 }, sx].flat()}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{t('Nothing yet')}</Typography>
         <Typography variant="body2" color="textSecondary" sx={{ mt: 0.25 }}>
-          {t('Data is what the module remembers: a number that is counted, a list of books, whether something is done.')}
+          {t('What the module remembers, such as a count or a list.')}
         </Typography>
         <Button data-add size="small" variant="outlined" startIcon={<AddRounded />} onClick={add} sx={{ mt: 1.5 }}>
           {t('Add data')}

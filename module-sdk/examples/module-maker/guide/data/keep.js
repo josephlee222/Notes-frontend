@@ -7,14 +7,14 @@ const WRONG = no('http_400', 'The name or the value can\'t be kept. The message 
 export default [
   {
     id: 'storage', kind: 'value', code: 'storage', find: 'save database localstorage persist keep settings',
-    text: 'A store on the server, for small values of this module. Each person has one of their own, the same on all their devices.',
+    text: 'A store on the server, for small values of this module. Each person has their own, on all their devices.',
     body: [
-      'You rarely need it: data that is kept [for each person](data-places) is saved here by itself, under the name `$data`. So leave that name alone.',
-      'Use it for what should not be read each time the module opens, such as old years, or for many things that are changed one at a time.',
+      'You rarely need it: data kept [for each person](data-places) is saved here by itself, under the name `$data`. Leave that name alone.',
+      'Good for what isn\'t needed each time the module opens, such as old years, and for many things that change one at a time.',
       { list: [
         'There is room for 1 MB and 1,000 names in all for each person.',
         'Only your module sees it, and only for the person who uses it.',
-        'It stays while the module is switched off. It goes when the person deletes it in Settings, or when the module is removed.',
+        'It stays while the module is switched off. It goes when the person deletes it in Settings, or with the module.',
       ] },
     ],
     example: "when.pressed('store', async () => {\n  await storage.set('year 2026', data.days);\n  data.days = [];\n});\nwhen.pressed('look', async () => {\n  data.days = await storage.get('year 2026', []);\n});", see: ['data', 'kept', 'limits-calls', 'permission:storage'],
@@ -33,10 +33,10 @@ export default [
     params: [
       KEY,
       need('value', 'any value', 'Texts, numbers, yes or no, lists and objects of these. Also data as it is, such as `data.days`.'),
-      ...inside('options', p('updatedAt', 'time', 'The `updated_at` of what you read, or `null` when nothing was there. When another device kept something else since, nothing is saved, and you hear `conflict`. Without it, the last one to save wins.')),
+      ...inside('options', p('updatedAt', 'time', 'The `updated_at` of what you read, or `null` when nothing was there. If another device saved since, nothing is kept: `conflict`. Without it, the last one to save wins.')),
     ],
     gives: gives('object', '', [p('updated_at', 'time', 'When it was kept: now.'), p('used', 'number', 'How many bytes the module keeps for this person.'), p('limit', 'number', 'How many there may be.')]),
-    errors: [no('conflict', 'Something else was kept there since. `error.data.value` and `error.data.updated_at` are what is there now.'), no('storage_full', 'It doesn\'t fit. `error.data.used` and `error.data.limit` are in bytes.'), WRONG],
+    errors: [no('conflict', 'Something else was kept since: `error.data.value` and `error.data.updated_at`.'), no('storage_full', 'It doesn\'t fit. `error.data.used` and `error.data.limit` are in bytes.'), WRONG],
     example: "when.pressed('save', async () => {\n  await storage.set('year 2026', data.days);\n  toast('Saved');\n});", see: ['storage.get', 'storage.entry', 'kept'],
   },
   {
@@ -66,7 +66,7 @@ export default [
     params: [
       KEY,
       need('fallback', 'any value', 'What it is as long as nothing is kept.'),
-      ...inside('options', p('delay', 'number', 'How long after the last change it is saved, in ms.', '600'), p('merge', 'function', 'Puts two values together when another device changed it, too: `(mine, theirs, before)`. Without it an object goes together field by field, and of anything else this device wins.', 'mergeFields'), p('store', 'object', 'Another store than `storage`, with `entry()` and `set()`. For tests.', 'storage'), p('page', 'object', 'The window that it listens to, to save when it closes. For tests.', 'window')),
+      ...inside('options', p('delay', 'number', 'How long after the last change it is saved, in ms.', '600'), p('merge', 'function', 'Puts two values together when another device changed it, too: `(mine, theirs, before)`. Without it, objects are joined field by field, and else this device wins.', 'mergeFields'), p('store', 'object', 'Another store than `storage`, with `entry()` and `set()`. For tests.', 'storage'), p('page', 'object', 'The window that it listens to, to save when it closes. For tests.', 'window')),
     ],
     gives: gives('object', '', [
       p('value', 'any value', 'What it is now.'), p('set(next)', 'command', 'Change it: a value, or a function from the old one to the new one. Of an object, give all fields.'),
@@ -76,7 +76,7 @@ export default [
       p('state', 'object', '`{ value, ready, error, saving }`, a new one after each change.'),
     ]),
     example: "const old = kept('archive', { years: {} });\nwhen.opens(() => old.load());\nwhen.pressed('store', () => {\n  old.set((now) => ({ ...now, years: { ...now.years, 2026: plain(data.days) } }));\n});",
-    body: ['Each block of a note is a page of its own, and so is a panel. What another one kept is here only after `load()`.'],
+    body: ['Each block and each panel is a page of its own. What another one kept is here only after `load()`.'],
     see: ['data', 'storage', 'mergeFields', 'trouble'],
   },
   {

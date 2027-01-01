@@ -17,6 +17,9 @@ export function numberedWords({ name, words }, called) {
 }
 
 export const few = () => Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+const LONGEST_ID = 32;
+/** An id with something of its own behind it, for a copy: it isn't to take the place of what it was copied from where that is installed. */
+export const ownId = (id) => `${id.slice(0, LONGEST_ID - 5).replace(/-+$/, '')}-${few()}`;
 /** Some are the app's own: a module can't be 'calendar'. */
 const isTaken = (id) => manifestProblems({ id }, []).some((problem) => problem.includes('is taken'));
 /**

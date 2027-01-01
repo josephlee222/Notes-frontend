@@ -70,7 +70,7 @@ export function OpenDialog({ open, close, file: dropped }) {
         }
       >
         <Typography variant="body2" color="textSecondary">
-          {t('Version {version} from the file can replace it. What is here now goes under its earlier versions then, so nothing is lost. Or keep both: the one from the file gets another name.', { version })}
+          {t('Replace it with version {version}? The one here moves to “Earlier versions”.', { version })}
         </Typography>
         <Box aria-live="polite">{wrong && <Alert severity="error" sx={{ mt: 2, borderRadius: '12px' }}>{wrong}</Alert>}</Box>
       </Sheet>
@@ -99,7 +99,7 @@ export function OpenDialog({ open, close, file: dropped }) {
           {busy ? <CircularProgress size={28} color="inherit" /> : <FileOpenOutlined sx={{ fontSize: 32 }} />}
         </Box>
         <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 360 }}>
-          {t('Choose the zip of a module that was made here, by you or by somebody else. Its project is in it, so you can go on with it.')}
+          {t('Choose a zip from the module maker.')}
         </Typography>
         <Button variant="contained" disabled={busy} onClick={() => input.current.click()} sx={{ minHeight: 40 }}>
           {busy ? t('Opening…') : t('Choose a file')}

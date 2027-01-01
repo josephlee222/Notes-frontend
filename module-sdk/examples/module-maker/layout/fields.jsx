@@ -209,7 +209,7 @@ export function PictureInput({ label, help, value, onChange, around }) {
   if (address)
     return (
       <Box>
-        <SumInput label={label} help={help} mode="text" project={project} around={around} value={value} onChange={(text) => onChange(text || undefined, 'write')} placeholder="https://" note={t('An address, or data that has one: {example}', { example: '{picture}' })} />
+        <SumInput label={label} help={help} mode="text" project={project} around={around} value={value} onChange={(text) => onChange(text || undefined, 'write')} placeholder="https://" note={t('An address, or data with one: {example}', { example: '{picture}' })} />
         <Button size="small" startIcon={<ImageOutlined />} onClick={pick} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Choose a picture')}</Button>
       </Box>
     );

@@ -30,8 +30,8 @@ export const itemIn = (lists) => (block, input, known) => {
 const WORD = '[\\p{L}\\p{N}_$]';
 /** Before a name that stands for itself: not my.data, but ...data. */
 export const ALONE = `(?<!${WORD}|(?<!\\.\\.)\\.)`;
-/** Texts and comments in code. */
-export const QUOTED = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+/** Texts and comments in code. (None begins with \", nor is there a /* in a comment: looked for the end of each, thousands of those would take forever.) */
+export const QUOTED = /(?<!\\)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*(?:(?!\/\*)[\s\S])*?\*\/|\/\/[^\n]*/g;
 // What goes along with a text: t('{a} of {b}', { b: 2 }), tn(n, '{n} book', '{n} books of {a}', { a })
 const GIVEN = /^\s*(?:,\s*(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*)?,\s*\{([^{}]*)/;
 const escape = (name) => name.replace(/[$]/g, '\\$&');
