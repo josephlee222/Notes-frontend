@@ -14,16 +14,16 @@ import { FIELD_KINDS, kindNamed } from './values.js';
 const box = { borderRadius: '12px', bgcolor: 'background.paper', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' } };
 let made = 0;
 export const newField = (kind = 'text', text = '') => ({ key: `f${++made}`, text, kind });
-/** What a field is called, with what is wrong about it: nothing written is wrong only when `strict`. */
-export function fieldName(field, all, strict = false) {
+/** What a field is called, with what is wrong about it: nothing written is wrong only when `strict`. hidden: see hiddenNames(). */
+export function fieldName(field, all, strict = false, hidden = []) {
   const others = all.filter((f) => f !== field).map((f) => nameOf(f.text).name);
   const { name, wrong } = nameOf(field.text, others);
   if (name === 'id') return { name, wrong: t('“id” is taken: each thing has one by itself.') };
-  return { name, wrong: wrong || (strict && !name ? t('Give it a name') : '') };
+  return { name, wrong: wrong || (strict && !name ? t('Give it a name') : hidden.includes(name) ? t('This list uses data with this name') : '') };
 }
 
-/** fields: [{ key, text, kind, was? }] */
-export function ThingFields({ fields, onChange, strict }) {
+/** fields: [{ key, text, kind, was? }]; hidden: see hiddenNames(). */
+export function ThingFields({ fields, onChange, strict, hidden }) {
   const set = (field, now) => onChange(fields.map((f) => (f === field ? { ...f, ...now } : f)));
   const move = (from, to) => {
     const next = [...fields];
@@ -40,7 +40,7 @@ export function ThingFields({ fields, onChange, strict }) {
     <Labelled label={t('Each thing has')} help={t('In a list of books each book could have a title, a number of pages and whether it is read.')}>
       <Box data-fields sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         {fields.map((field, i) => {
-          const { name, wrong } = fieldName(field, fields, strict);
+          const { name, wrong } = fieldName(field, fields, strict, hidden);
           return (
             <Box key={field.key}>
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>

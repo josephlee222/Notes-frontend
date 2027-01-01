@@ -2,6 +2,7 @@
 import { t } from 'notes-kit';
 import { isName, nameFrom, removeData, renameData } from '../model/project.js';
 import { fieldsObject, renameField } from './fields.js';
+import { usesOf } from './uses.js';
 import { shaped } from './values.js';
 
 /** What people write as a name, as it is used in sums and code: { name, wrong }. 'Glasses drunk' -> glassesDrunk. taken: the other names that are there. */
@@ -40,6 +41,19 @@ export function saveData(project, { was, name, kind, start, keep = 'person', dai
   if (!was) return { ...now, data: { ...now.data, [name]: field } };
   now = { ...now, data: Object.fromEntries(Object.entries(now.data).map(([key, old]) => [key, key === was ? field : old])) };
   return renameData(now, was, name);
+}
+const howOften = (project, name) => usesOf(project, name).reduce((n, { count = 1 }) => n + count, 0);
+/**
+ * The names with which something would show a field where it shows data now: in a list, the fields of its things come first. They are that of the data itself, which is called so in a
+ * list with such a field, or those of fields, in a list that shows data called so. given: as for saveData().
+ */
+export function hiddenNames(project, given) {
+  const { was, name, kind, fields = [] } = given;
+  const isField = Object.values(project.data).some((field) => Object.hasOwn(field.fields || {}, name));
+  const own = kind === 'records' ? fields.map((field) => field.name).filter((one) => !Object.hasOwn(project.data[was].fields || {}, one) && Object.hasOwn(project.data, one)) : [];
+  const asked = [...(name !== was && isField ? [[was, name]] : []), ...own.map((one) => [one, one])];
+  const then = asked.length && saveData(project, given);
+  return asked.filter(([before, now]) => howOften(then, now) < howOften(project, before)).map(([, now]) => now);
 }
 export function withIds(things) {
   const taken = new Set(things.map((thing) => String(thing.id ?? '')));

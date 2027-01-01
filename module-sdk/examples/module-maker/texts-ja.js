@@ -460,6 +460,8 @@ export default {
   '{n} numbers': '数値{n}個',
   '{n} texts': 'テキスト{n}個',
   '“id” is taken: each thing has one by itself.': '「id」は使えません。どの項目にも自動で付きます。',
+  'A list that uses it has a field with this name': 'このデータを使うリストに、同じ名前のフィールドがあります',
+  'This list uses data with this name': 'このリストは同じ名前のデータを使っています',
   'Each thing has': '項目のフィールド',
   'In a list of books each book could have a title, a number of pages and whether it is read.': '本のリストなら、本ごとにタイトル、ページ数、読み終わったかどうかを持たせられます。',
   'Name of field {n}': 'フィールド{n}の名前',

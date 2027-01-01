@@ -455,6 +455,8 @@ export default {
   '{n} numbers': '{n} 个数字',
   '{n} texts': '{n} 个文本',
   '“id” is taken: each thing has one by itself.': '“id”已被占用：每个条目自带一个。',
+  'A list that uses it has a field with this name': '使用它的列表里有同名字段',
+  'This list uses data with this name': '这个列表用到了同名数据',
   'Each thing has': '每个条目都有',
   'In a list of books each book could have a title, a number of pages and whether it is read.': '例如在书籍列表中，每本书可以有标题、页数和是否读过。',
   'Name of field {n}': '第 {n} 个字段的名称',

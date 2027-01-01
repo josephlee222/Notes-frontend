@@ -461,6 +461,8 @@ export default {
   '{n} numbers': '{n} 個數字',
   '{n} texts': '{n} 段文字',
   '“id” is taken: each thing has one by itself.': '不能使用「id」：每個項目都會自動有一個。',
+  'A list that uses it has a field with this name': '使用它的清單裡有同名欄位',
+  'This list uses data with this name': '這份清單用到了同名資料',
   'Each thing has': '每個項目都有',
   'In a list of books each book could have a title, a number of pages and whether it is read.': '例如在書籍清單中，每本書可以有標題、頁數，以及是否已讀。',
   'Name of field {n}': '第 {n} 個欄位的名稱',

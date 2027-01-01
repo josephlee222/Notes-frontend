@@ -9,7 +9,7 @@ import { Labelled, Sheet, SwitchRow, TextInput } from '../ui/controls.jsx';
 import { deleteData } from './deleteData.js';
 import { codeWith } from './fields.js';
 import { iconOfData } from '../layout/icons.js';
-import { nameOf, saveData } from './saveData.js';
+import { hiddenNames, nameOf, saveData } from './saveData.js';
 import { StartField } from './StartField.jsx';
 import { fieldName, newField, ThingFields } from './ThingFields.jsx';
 import { newRow, ThingRows } from './ThingRows.jsx';
@@ -45,10 +45,22 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   const { text, kind, start, keep, daily, fields, rows } = draft;
 
   const others = useMemo(() => Object.keys(project.data).filter((name) => name !== was), [project.data, was]);
-  const { name, wrong } = nameOf(text, others);
+  const { name, wrong: wrongName } = nameOf(text, others);
   const named = fields.map((f) => ({ ...f, ...fieldName(f, fields, strict) }));
+  const given = {
+    was: before ? was : undefined,
+    name,
+    kind,
+    start,
+    keep,
+    daily,
+    fields: named.map((f) => ({ name: f.name, kind: f.kind, was: f.was })),
+    things: rows.map((r) => ({ ...(r.id != null && { id: r.id }), ...Object.fromEntries(named.map((f) => [f.name, r.cells[f.key] ?? emptyOf(f.kind)])) })),
+  };
   const fieldsFine = kind !== 'records' || named.every((f) => f.name && !f.wrong);
-  const fine = !!name && !wrong && start !== undefined && fieldsFine;
+  const hidden = before && name && !wrongName && fieldsFine ? hiddenNames(project, given) : [];
+  const wrong = wrongName || (name !== was && hidden.includes(name) && t('A list that uses it has a field with this name'));
+  const fine = !!name && !wrongName && start !== undefined && fieldsFine && !hidden.length;
   const uses = useMemo(() => (was ? usesOf(project, was) : []), [project, was]);
   const hasBlock = !!project.places.block || before?.keep === 'block';
   // (A name in code that nobody can follow: said before it is changed.)
@@ -68,16 +80,6 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   const save = () => {
     setStrict(true);
     if (!fine) return;
-    const given = {
-      was: before ? was : undefined,
-      name,
-      kind,
-      start,
-      keep,
-      daily,
-      fields: named.map((f) => ({ name: f.name, kind: f.kind, was: f.was })),
-      things: rows.map((r) => ({ ...(r.id != null && { id: r.id }), ...Object.fromEntries(named.map((f) => [f.name, r.cells[f.key] ?? emptyOf(f.kind)])) })),
-    };
     change((p) => saveData(p, given));
     close(name);
   };
@@ -145,7 +147,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
 
         {kind === 'records' ? (
           <>
-            <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} />
+            <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} hidden={hidden} />
             <Collapse in={!!inCode.length} unmountOnExit sx={{ mt: -1 }}>
               <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('The layout follows the new name. In the code of {places} you have to change it yourself.', { places: commas(inCode) })}</Alert>
             </Collapse>
