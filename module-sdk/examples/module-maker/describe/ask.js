@@ -5,7 +5,7 @@ import { briefOf, unlinked } from '../guide/entry.js';
 import { CATALOGUE, COMMON, EVENTS, KINDS, PLACES } from '../model/catalogue.js';
 import { COLORS, LANGUAGES, RESERVED, TAKEN } from '../model/names.js';
 import { NAMES, STYLE } from '../words/exchange.js';
-import { AT, BRIEFS, LONGER, MORE } from './briefs.js';
+import { AT, BRIEFS, LONGER, MORE, STAND } from './briefs.js';
 import { EXAMPLE, EXAMPLE_WISH } from './example.js';
 import { END, HEAD, LAST, mark, SHARED, WORDS, written } from './format.js';
 import { isAboutWords } from './translating.js';
@@ -27,18 +27,18 @@ const TOLD = ['sum', 'yesSum', 'list', 'field'];
 /** What helps with several properties, once: help -> the property that says it. */
 const HELPS = new Map(CATALOGUE.flatMap(({ props }) => props).map((prop) => [prop.help, prop]).toReversed());
 /** 'most: number=7'. What comes first, or stands after =, is meant when it is left out. */
-function propLine(prop) {
+function propLine(prop, type) {
   const { key, kind, name, help, start, options, of } = prop;
   if (kind === 'choice') return `${key}: ${[start, ...options.map(({ value }) => value).filter((value) => value !== start)].join('|')}`;
   if (kind === 'yesno') return `${key}: ${start ? 'true|false' : 'true'}`;
-  const stands = kind === 'data' ? of.join('|') : STANDS[kind] || kind;
+  const stands = kind === 'data' ? of.join('|') : STAND[`${type}.${key}`] || STANDS[kind] || kind;
   const isFor = TOLD.includes(kind) || (kind === 'data' && help) ? ` (${told(name)}${help && (HELPS.get(help) || prop) === prop ? `: ${first(told(help))}` : ''})` : '';
   return `${key}${key === kind && ALONE.includes(kind) ? '' : `: ${stands}`}${['sum', 'number'].includes(kind) && start ? `=${start}` : ''}${isFor}`;
 }
 /** '- button [pressed]: Does something when it is pressed. { text, icon, … }' */
 export function partLine({ type, about, props, holds, only, inside, does = [], ...part }) {
   const marks = [inside && `only in ${inside}`, holds && (only ? `parts: only ${only.join(', ')}` : 'parts'), ...Object.keys(EVENTS).filter((event) => part[event]), ...does.map((what) => `.${what}()`)].filter(Boolean);
-  return `- ${type}${marks.length ? ` [${marks.join(', ')}]` : ''}: ${first(told(about))}.${props.length ? ` { ${props.map(propLine).join(', ')} }` : ''}`;
+  return `- ${type}${marks.length ? ` [${marks.join(', ')}]` : ''}: ${first(told(about))}.${props.length ? ` { ${props.map((prop) => propLine(prop, type)).join(', ')} }` : ''}`;
 }
 
 // ---- Commands and functions ----
@@ -90,7 +90,7 @@ function translations([own, ...others], isNew, wish) {
 const rules = ({ places, languages, isNew, wish }) => [
   `Answer with exactly one code block and nothing in it but ${isNew ? 'the files' : 'the files that change, each of them whole'}, each after a line with its name, like ${isNew ? 'in the example below' : 'above'}:`,
   `- ${HEAD}${isNew ? ' first' : ''}: name, summary, icon, color, language, places, data.`,
-  `- NAME.json for each screen, and NAME.js when something happens on it. ${SHARED} runs everywhere: for functions that several screens use, and for when.newDay when there are several places.`,
+  `- NAME.json for each screen, and its code in NAME.js: book.json, book.js. ${SHARED} runs everywhere: for functions that several screens use, and for when.newDay in several places.`,
   ...translations(languages, isNew, wish),
   ...(isNew ? [] : [`- To delete a screen: ${mark('delete NAME.json')}`]),
   `- The last line is ${END}`,
@@ -98,10 +98,10 @@ const rules = ({ places, languages, isNew, wish }) => [
   HEAD,
   '- icon: the name of a Material icon, such as WaterDrop or MenuBook. The same for icons of parts.',
   `- color: one of ${COLORS.join(' ')}`,
-  '- places: where it shows, and its screens there, the one that opens first at the front: { "page": ["main", "book"] }. A screen can only be in one place.',
+  '- places: where it shows, with its screens, the first one opens first: { "page": ["main", "book"] }. Each screen is in one place.',
   ...PLACES.filter(({ id }) => places.includes(id)).map(placeLine),
   '- data: all that the module remembers, by name: { "glasses": { "kind": "number", "start": 0 } }. It is saved by itself.',
-  `  - kind: ${KINDS.map(({ kind }) => kind).join(', ')}. A date is "2026-12-30" or "". A list has numbers or texts in it. Records are things with fields, and get an id by themselves: { "kind": "records", "fields": { "title": "text", "pages": "number", "done": "yesno" } }.`,
+  `  - kind: ${KINDS.map(({ kind }) => kind).join(', ')}. A date is "2026-12-30" or "". A list has numbers or texts in it. Records are things with fields, and each gets an id: { "kind": "records", "fields": { "title": "text", "pages": "number", "done": "yesno" } }.`,
   '  - "daily": true starts it again each day.',
   '  - keep: "person" (for each person, on all their devices; when left out), "block" (in the note, for all who read it), "open" (only while it is open, such as what is typed for a new thing).',
   '',
@@ -120,10 +120,10 @@ const rules = ({ places, languages, isNew, wish }) => [
   ...moreLines(places),
   '',
   'Make it good:',
-  '- Small and finished: all that was asked for, all of it works, nothing is there for nothing.',
+  '- Small and finished: all that was asked for works, nothing is there for nothing.',
   '- Prefer parts, data, sums and "opens" to code. Code is short and plain, one thing after the other, with the functions above: where(), find(), count(), lastOf(). What two handlers share is a function.',
   '- Cards hold what belongs together. One filled button on a screen, the others tonal or text. "empty" of a list says what to do first. Deleting has Undo.',
-  `- Texts are short. ${languages.map((language) => STYLE[language]).join(' ')}`,
+  `- Texts are short, and right for one thing, too: {plural(count(books), 'book', 'books')}. ${languages.map((language) => STYLE[language]).join(' ')}`,
   '- No HTML, CSS, alert, fetch, localStorage or setInterval. No part, function or field that isn\'t listed here.',
 ];
 const where = ({ places, languages: [own, ...others] }) => `Where it shows: ${places.join(', ')}. Language: ${NAMES[own]} (${own})${others.length ? `, with translations into ${others.map((language) => `${NAMES[language]} (${language})`).join(', ')}` : ''}.`;

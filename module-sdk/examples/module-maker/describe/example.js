@@ -22,7 +22,7 @@ export const EXAMPLE = {
       { "type": "textField", "name": "draftField", "data": "draft", "hint": "What do you need?", "grow": true },
       { "type": "iconButton", "name": "add", "icon": "Add", "label": "Add", "look": "filled" }
     ] },
-    { "type": "text", "name": "left", "text": "{count(things, 'done', false)} to go", "look": "quiet", "showWhen": "count(things) > 0" },
+    { "type": "text", "name": "left", "text": "{count(things)} {plural(count(things), 'thing', 'things')}", "look": "quiet", "showWhen": "count(things) > 0" },
     { "type": "list", "name": "list", "items": "things", "empty": "Write down the first thing above", "parts": [
       { "type": "checkbox", "name": "tick", "label": "{title}", "data": "item.done", "strike": true }
     ] }

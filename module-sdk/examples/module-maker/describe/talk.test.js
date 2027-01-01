@@ -68,7 +68,8 @@ it('opens without the storage, and keeps nothing that is very long', async () =>
   expect(talk.state.had.files['main.js']).toHaveLength(200_000);
 });
 it('keeps what came before when another answer is pasted in its place', async () => {
-  const talk = await (await opened()).begin();
+  const { begin, waiting } = await opened();
+  const talk = await begin();
   const [first, next] = ['=== module.json ===\n{}\n=== main.js ===\na();', '=== main.js ===\nb();'];
   talk.asked();
   talk.set({ text: first });
@@ -92,6 +93,7 @@ it('keeps what came before when another answer is pasted in its place', async ()
   talk.asked();
   talk.set({ text: first });
   expect(talk.state.had).toBe(null);
+  await vi.waitFor(() => expect(waiting.saving).toBe(false));
 });
 it('leaves the one that another window waits for', async () => {
   const [one, other] = [await opened(), await opened()];
@@ -104,9 +106,11 @@ it('leaves the one that another window waits for', async () => {
   theirs.asked();
   await vi.waitFor(() => expect(kept()).toMatchObject({ wish: 'Water' }));
   mine.end();
+  one.waiting.flush();
   await vi.waitFor(() => expect(one.waiting.saving).toBe(false));
   expect(kept()).toMatchObject({ wish: 'Water' });
   theirs.end();
+  other.waiting.flush();
   await vi.waitFor(() => expect(other.waiting.saving).toBe(false));
   expect(kept()).toBe(null);
 });

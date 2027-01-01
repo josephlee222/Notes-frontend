@@ -5,6 +5,8 @@ export const BRIEFS = {
   when: null,
   'when.pressed': "when.pressed('name', (item, index) => …): a part or a button of the bar was pressed, or Enter in a text field. item and index only in a list.",
   'when.edited': "when.edited('name', (value, item, index) => …): a field was changed. Its data has the new value already.",
+  'when.done': "when.done('name', (item, index) => …): the time of a timer is up.",
+  'when.moved': "when.moved('name', (item, column, before) => …): a card was moved to another column, or within its own.",
   'when.changes': "when.changes('glasses', (now, before) => …): data changed.",
   'when.opens': "when.opens(() => …): the module opened. In book.js when.opens('book', (book) => …): that screen opened, with what came along.",
   'when.newDay': 'when.newDay((day, before) => …): a new day began; before is the day of the last time. Daily data is still that of the day before here.',
@@ -60,6 +62,9 @@ export const AT = {
   action: "a command in the menu of a note, which is note() in code and note in sums. Its code runs in when.opens(async () => { await notes.change(note(), (one) => ({ content: [one.content, dateText(today())].filter(Boolean).join('\\n') })); toast('Date added'); }). Without parts nothing shows; with parts a window does, until ui.close().",
 };
 
+/** What stands in a property, where its name alone would be taken for something else. */
+export const STAND = { 'board.empty': 'words in every empty column' };
+
 /** What a part or a property is for, where the maker says it in fewer words: what it shows -> what a model is told. (These words are tested with models, so they stay when the maker's change.) */
 export const LONGER = {
   'Cards to drag between columns.': 'Cards in columns, to be dragged from one to the other.',
@@ -69,6 +74,7 @@ export const LONGER = {
   'If empty, the first tab opens.': 'It gets the name of the tab.',
   'If the list ends yesterday, such as glasses.': 'The last one, when the list only has the days before, such as glasses.',
   'If empty, it fits the numbers.': 'The lowest number that shows.',
+  "A list of the module's own instead of the texts above.": 'A list, instead of options.',
   'A month to mark and pick days.': 'A month with marks on its days.',
   'Days, or things with a day.': 'A list of days, or of things with a day in them.',
   'Counts down or up, even with the screen off.': 'Counts down or up, also while the screen is off.',
