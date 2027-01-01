@@ -1,0 +1,208 @@
+// Joins the scripts and styles of a module's pages into a few small files, for modules that use JSX or a library (the kit,
+// React, MUI): browsers can't read JSX, and "@mui/material" isn't an address. pack.mjs packs what comes out of it, and
+// preview.mjs shows the same module while it is being written. It needs this repository's own libraries (`npm ci`).
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, posix, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TextEncoder } from 'node:util';
+
+const sdk = dirname(fileURLToPath(import.meta.url));
+
+/** What a module may import by name, besides what is installed in this repository. */
+const ALIASES = {
+  'notes-sdk': join(sdk, 'notes-sdk.js'),
+  'notes-kit': join(sdk, 'kit/index.js'),
+  'notes-kit/react': join(sdk, 'kit/react/index.js'),
+  'notes-kit/kit.css': join(sdk, 'kit/kit.css'),
+  'notes-kit/testing': join(sdk, 'kit/testing.js'),
+};
+
+// The licences of the libraries that went in have to come along with them.
+const LICENSES = 'licenses.txt';
+// Fonts from npm name a .woff after the .woff2, for browsers from before 2018. It can't be in a package, and nobody would fetch it.
+const OLD_FONT = /,\s*url\([^)]*\.woff["']?\)\s*format\(["']?woff["']?\)/g;
+
+// (Not "./a.js", "/a.js", "C:/a.js" or "https://…".)
+const bare = (source) => /^[@\w][^:]*$/.test(source);
+const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[\w*{}\s,$]+\sfrom\s*)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g;
+
+/** Whether these files have to be built: there is JSX in them, or something is imported by name. `files`: Map of path -> bytes. */
+export function needsBuild(files) {
+  for (const [path, body] of files) {
+    if (/\.jsx$/.test(path)) return true;
+    if (!/\.m?js$/.test(path)) continue;
+    for (const [, a, b] of new TextDecoder().decode(body).matchAll(IMPORT)) if (bare(a || b)) return true;
+  }
+  return false;
+}
+
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** The pages that module.json names: [{ path, title }]. */
+export function pagesOf(manifest) {
+  const pages = new Map();
+  const add = (path, title) => typeof path === 'string' && !pages.has(path) && pages.set(path, title);
+  const entry = manifest.entry ?? 'index.html';
+  for (const slot of Array.isArray(manifest.slots) ? manifest.slots : []) add(slot?.entry ?? entry, slot?.title || manifest.name);
+  add(entry, manifest.name);
+  return [...pages].map(([path, title]) => ({ path, title }));
+}
+
+/**
+ * The HTML of a page, or null when there is none. A page needs no file of its own where there is a script of the same name:
+ * panel.html stands for panel.jsx (or .js) in an empty page with <div id="root">.
+ */
+export function pageOf(root, { path, title }) {
+  const file = join(root, path);
+  if (existsSync(file)) return readFileSync(file, 'utf8');
+  const script = ['.jsx', '.js'].map((end) => path.replace(/\.html$/, end)).find((p) => existsSync(join(root, p)));
+  if (!script) return null;
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escape(title)}</title>
+    <script type="module" src="./${posix.basename(script)}"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+`;
+}
+
+const ICONS = join(sdk, '../node_modules/@mui/icons-material');
+const ICON = /^notes-kit\/icons\/(\w+)$/;
+/** One of Material's icons as an outline, for pages without React: import Add from 'notes-kit/icons/Add' gives the `d` of its path. */
+function outlineOf(name) {
+  const file = join(ICONS, `${name}.js`);
+  if (!existsSync(file)) throw new Error(`There is no icon ${name}${nearIcons(`notes-kit/icons/${name}`)}`);
+  const source = readFileSync(file, 'utf8');
+  return [...source.matchAll(/\("path", \{\s*d: "([^"]+)"|\("circle", \{\s*cx: "([\d.]+)",\s*cy: "([\d.]+)",\s*r: "([\d.]+)"/g)]
+    .map(([, path, ...circle]) => {
+      const [x, y, r] = circle.map(Number);
+      return path || `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+    })
+    .join('');
+}
+
+/** What the kit is called in modules. vitest.config.js has this too, for their tests. */
+export const kitPlugin = () => ({
+  name: 'notes-kit',
+  enforce: 'pre',
+  resolveId: (source) => ALIASES[source] || (ICON.test(source) ? `\0${source}` : null),
+  load: (id) => (id[0] === '\0' && ICON.test(id.slice(1)) ? `export default ${JSON.stringify(outlineOf(ICON.exec(id.slice(1))[1]))};` : null),
+});
+
+/** What Vite needs to know about modules: where the kit and the libraries are, and pages without a file. */
+function modulePlugin(root, pages) {
+  const html = new Map(pages.map((p) => [join(root, p.path), p]));
+  return {
+    name: 'notes-module',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      if (html.has(source)) return source;
+      // The packed module has the SDK beside its pages, so that is how plain modules import it. (Also when there is a copy in the folder: a second one would
+      // not be connected.)
+      if (/^\.{1,2}\/(?:.*\/)?notes-sdk\.js$/.test(source)) return ALIASES['notes-sdk'];
+      if (!bare(source) || !importer) return null;
+      // (From the module's own folder first, which may be anywhere and have libraries of its own.)
+      const found = (await this.resolve(source, importer, { skipSelf: true })) || (await this.resolve(source, join(sdk, 'build.mjs'), { skipSelf: true }));
+      return found || this.error(`${relative(root, importer.split('?')[0])} imports "${source}", which isn't there${nearIcons(source)}`);
+    },
+    load(id) {
+      const page = html.get(id);
+      return page ? pageOf(root, page) : null;
+    },
+    // (The page names its parts to have them fetched early. Joined, there are other parts, and Vite names those.)
+    transformIndexHtml: { order: 'pre', handler: (text) => text.replace(/[ \t]*<link\b[^>]*\brel=["']?modulepreload\b[^>]*>\n?/gi, '') },
+  };
+}
+
+/** For a misspelled icon: those that begin like it. */
+function nearIcons(source) {
+  const [, name] = /^(?:@mui\/icons-material|notes-kit\/icons)\/(\w+)$/.exec(source) || [];
+  const all = name ? readdirSync(ICONS).flatMap((file) => /^(\w+)\.js$/.exec(file)?.[1] || []) : [];
+  let near = [];
+  for (let n = name?.length; n > 2 && !near.length; n--) near = all.filter((icon) => icon.toLowerCase().startsWith(name.slice(0, n).toLowerCase()) && !/Rounded$|Sharp$|TwoTone$/.test(icon));
+  return near.length ? `. Like it are ${near.slice(0, 8).join(', ')}` : name ? '. Their names are at mui.com/material-ui/material-icons' : '. Libraries of your own are installed with npm in the folder of the module';
+}
+
+/** The part of the settings that building and the preview share. */
+export async function viteConfig(root, manifest) {
+  const pages = pagesOf(manifest).filter((p) => pageOf(root, p) != null);
+  const { default: react } = await import('@vitejs/plugin-react');
+  return {
+    pages,
+    config: {
+      configFile: false,
+      root,
+      base: './',
+      publicDir: false,
+      logLevel: 'warn',
+      plugins: [kitPlugin(), modulePlugin(root, pages), react()],
+      resolve: { dedupe: ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled'] },
+    },
+  };
+}
+
+/** Everything in a folder as [path, absolute path], with "/" in the paths. */
+function* walk(folder, root = folder) {
+  for (const name of readdirSync(folder).sort()) {
+    const file = join(folder, name);
+    if (statSync(file).isDirectory()) yield* walk(file, root);
+    else yield [relative(root, file).split(sep).join('/'), file];
+  }
+}
+
+/**
+ * The module as browsers can run it: Map of path -> bytes. What the pages use is found by itself; module.json, the icon and the
+ * files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt").
+ */
+export async function build(root, manifest) {
+  let vite;
+  try {
+    vite = await import('vite');
+  } catch {
+    throw new Error('This module uses JSX or a library, so the libraries have to be installed once: run `npm ci` in the folder of this repository');
+  }
+  const { pages, config } = await viteConfig(root, manifest);
+  if (!pages.length) throw new Error(`There is no page: ${pagesOf(manifest)[0].path} or a script with the same name`);
+  const made = vite.build({
+    ...config,
+    mode: 'production',
+    build: {
+      write: false,
+      modulePreload: { polyfill: false },
+      assetsInlineLimit: 2048,
+      chunkSizeWarningLimit: 2000,
+      reportCompressedSize: false,
+      license: { fileName: LICENSES },
+      rolldownOptions: {
+        input: pages.map((p) => join(root, p.path)),
+        // (No part of a hash in the names: each package has an address of its own anyway.)
+        output: { entryFileNames: 'js/[name].js', chunkFileNames: 'js/[name].js', assetFileNames: 'assets/[name][extname]' },
+        onLog: (level, log, go) => log.code !== 'MODULE_LEVEL_DIRECTIVE' && go(level, log),
+      },
+    },
+  });
+  const { output } = await made.catch((e) => {
+    // (What is wrong in the module, without where in the tools that was found.)
+    throw new Error(e.message.replace(/^\s+at .*$\n?/gm, '').trim(), { cause: e });
+  });
+  const files = new Map();
+  const text = new TextEncoder();
+  const styles = [];
+  for (const file of output) {
+    let body = file.code ?? file.source;
+    if (file.fileName === LICENSES && !/^## /m.test(body)) continue;
+    if (file.fileName.endsWith('.css')) styles.push((body = String(body).replace(OLD_FONT, '')));
+    files.set(file.fileName, typeof body === 'string' ? text.encode(body) : body);
+  }
+  for (const path of files.keys()) if (path.endsWith('.woff') && !styles.join('').replaceAll('.woff2', '').includes(posix.basename(path))) files.delete(path);
+  if (existsSync(join(root, 'public'))) for (const [path, file] of walk(join(root, 'public'))) files.set(path, readFileSync(file));
+  if (typeof manifest.icon === 'string' && existsSync(join(root, manifest.icon))) files.set(manifest.icon, readFileSync(join(root, manifest.icon)));
+  files.set('module.json', readFileSync(join(root, 'module.json')));
+  return files;
+}

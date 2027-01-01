@@ -1,0 +1,11 @@
+{
+  "id": "reading-list",
+  "name": "Reading list",
+  "version": "1.0.0",
+  "hostApi": 2,
+  "summary": "Books to read, and what you thought of them",
+  "author": "Notes",
+  "icon": "icon.svg",
+  "permissions": ["notes.read", "storage", "events"],
+  "slots": [{ "type": "page" }, { "type": "panel", "title": "Reading list", "entry": "panel.html" }]
+}

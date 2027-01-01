@@ -1,0 +1,302 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addDays, atMost, backIn, commas, compareText, dateOf, dayOf, dayText, daysBetween, eachAtOnce, kept, mergeFields, named, num, percent, relativeText, retrying, speak, t, tn, titleOf, today, trouble, undoKey } from 'notes-kit';
+import { checkWords } from 'notes-kit/testing';
+import { LANGUAGES } from '../../src/i18n/languages.js';
+import { OWN } from './words.js';
+
+beforeEach(() => {
+  vi.stubGlobal('document', { documentElement: {} });
+  vi.stubGlobal('navigator', { languages: ['en-GB', 'en'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('words', () => {
+  it('of the kit itself have a translation each, and none is left over', () => {
+    for (const own of Object.values(OWN)) expect(Object.keys(own)).toEqual(Object.keys(OWN.ja));
+    expect(Object.keys(OWN)).toEqual(LANGUAGES.map((l) => l.id).filter((id) => id !== 'en'));
+    // (Some are only there for modules. So no more than that none is missing.)
+    expect(checkWords(import.meta.dirname, Object.fromEntries(Object.keys(OWN).map((id) => [id, {}])))).toEqual([]);
+    for (const code of ['rate_limited', 'storage_full', 'quota_full', 'too_big', 'not_a_picture', 'consent_needed', 'locked', 'read_only', 'unknown_method']) expect(Object.keys(OWN.ja), code).toContain(trouble({ code }));
+  });
+  it('are the module’s own first, then the kit’s, then English', async () => {
+    await speak('ja', { ja: { Save: '保管する', 'Add a card': 'カードを追加' } });
+    expect([t('Save'), t('Add a card'), t('Cancel'), t('Something else'), document.documentElement.lang]).toEqual(['保管する', 'カードを追加', 'キャンセル', 'Something else', 'ja']);
+  });
+  it('are English, all of them, for a language that the module has no words in', async () => {
+    await speak('ja', { 'zh-Hans': {} });
+    expect([t('Cancel'), document.documentElement.lang]).toEqual(['Cancel', 'en']);
+    await speak('constructor', {});
+    expect(t('Cancel')).toBe('Cancel');
+  });
+  it('can be fetched, and a failure leaves English', async () => {
+    await speak('ja', { ja: async () => ({ default: { Hello: 'こんにちは' } }) });
+    expect(t('Hello')).toBe('こんにちは');
+    await speak('ja', { ja: () => Promise.reject(new Error('offline')) });
+    expect([t('Hello'), t('Cancel')]).toEqual(['Hello', 'Cancel']);
+  });
+  it('take values, and what is missing stays in sight', async () => {
+    await speak('en');
+    expect([t('{a} and {b}', { a: 'x {b}', b: 0 }), t('{a} and {b}', { a: '' })]).toEqual(['x {b} and 0', ' and {b}']);
+    expect([0, 1, 2, 1234].map((n) => tn(n, '{n} card', '{n} cards'))).toEqual(['0 cards', '1 card', '2 cards', '1,234 cards']);
+    await speak('ja', { ja: { '{n} cards': '{n}枚' } });
+    expect(tn(1, '{n} card', '{n} cards')).toBe('1枚');
+  });
+  it('write numbers, lists and names as the language does', async () => {
+    await speak('en');
+    expect([num(1234.5), percent(0.934), commas('a', '', null, ['b', 'c'])]).toEqual(['1,234.5', '93%', 'a, b, c']);
+    expect(['b10', 'B2', 'a'].sort(compareText)).toEqual(['a', 'B2', 'b10']);
+    await speak('ja', { ja: {} });
+    expect([commas('a', 'b'), named({ en: 'Cat', ja: '猫' }), named({ en: 'Cat' })]).toEqual(['a、b', '猫', 'Cat']);
+  });
+  it('say what an error means', async () => {
+    await speak('en');
+    expect(trouble({ code: 'rate_limited' })).toBe('That was a lot at once. Wait a minute.');
+    expect(trouble({ code: 'rate_limited' }, '', { rate_limited: 'mine' })).toBe('mine');
+    expect([trouble(new Error('x'), 'not saved'), trouble(null, 'not saved'), trouble({ code: 'constructor' }, 'no')]).toEqual(['not saved', 'not saved', 'no']);
+    expect([{ title: ' A ' }, { title: '  ' }, { title: null, locked: true }].map(titleOf)).toEqual(['A', 'Untitled', 'Locked note']);
+  });
+});
+
+describe('dates', () => {
+  it('are days, whatever the clocks do', () => {
+    expect([addDays('2026-12-31', 1), addDays('2026-03-01', -1), addDays('2024-02-28', 1), daysBetween('2026-03-28', '2026-03-30'), daysBetween('2026-10-20', '2026-10-30')]).toEqual(['2027-01-01', '2026-02-28', '2024-02-29', 2, 10]);
+    expect([dateOf('2026-02-30'), dateOf('soon'), dateOf(null), dayOf(dateOf('2026-02-28'))]).toEqual([null, null, null, '2026-02-28']);
+    for (let i = 0, day = '2026-01-01'; i < 800; i++, day = addDays(day, 1)) expect(daysBetween('2026-01-01', day)).toBe(i);
+  });
+  it('end when one says', () => {
+    const now = new Date(2026, 11, 31, 3, 59);
+    expect([today({ now }), today({ now, endsAt: 4 }), today({ now: new Date(2026, 11, 31, 4), endsAt: 4 })]).toEqual(['2026-12-31', '2026-12-30', '2026-12-31']);
+  });
+  it('in few words', async () => {
+    await speak('en');
+    const now = new Date(2026, 11, 30, 10);
+    expect(['2026-12-30', '2026-12-31', '2026-12-29', '2027-01-02', '2027-01-20', '2026-12-01', 'soon'].map((d) => dayText(d, now))).toEqual(['Today', 'Tomorrow', 'Yesterday', 'Sat', '20 Jan 2027', '1 Dec', 'soon']);
+    const from = (hours) => relativeText(new Date(+now + hours * 3600_000), now);
+    expect([0.5, -5, 20, -50, 24 * 90, -24 * 700].map(from)).toEqual(['in 30 minutes', '5 hours ago', 'tomorrow', '2 days ago', 'in 3 months', '2 years ago']);
+  });
+});
+
+describe('keys', () => {
+  it('for undo and redo, on every keyboard', () => {
+    const key = (k, more) => undoKey({ key: k, code: '', ctrlKey: true, ...more });
+    expect([key('z'), key('Z', { shiftKey: true }), key('y'), key('я', { code: 'KeyZ' }), key('z', { altKey: true }), key('z', { ctrlKey: false }), key('z', { ctrlKey: false, metaKey: true }), key('a')]).toEqual(['undo', 'redo', 'redo', 'undo', null, null, 'undo', null]);
+  });
+});
+
+describe('what changed in a text', () => {
+  it('goes back in, around what others changed', () => {
+    expect(backIn('a\nb\nc', 'a\nb\nc', 'a\nc')).toBe('a\nc');
+    expect(backIn('new\na\nB\nc', 'a\nB\nc', 'a\nb\nc')).toBe('new\na\nb\nc');
+    expect(backIn('a\nother\nc', 'a\nB\nc', 'a\nb\nc')).toBe(null);
+  });
+});
+
+/** A server's storage for one key, that several devices use, and that can be slow and fail. */
+function serverOf(value = null) {
+  const s = { value, at: value == null ? null : 'T0', n: 0, fail: null, slow: () => Promise.resolve(), sets: 0 };
+  const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  const conflict = () => Object.assign(new Error('conflict'), { code: 'conflict', data: { value: clone(s.value), updated_at: s.at } });
+  s.device = () => ({
+    async entry() {
+      await s.slow();
+      if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail });
+      const now = { value: clone(s.value), updated_at: s.at };
+      await s.slow();
+      return now;
+    },
+    async set(key, next, { updatedAt } = {}) {
+      const sent = clone(next);
+      await s.slow();
+      if (s.fail) throw Object.assign(new Error(s.fail), { code: s.fail });
+      if (updatedAt !== undefined && updatedAt !== s.at) throw conflict();
+      s.sets++;
+      s.value = sent;
+      s.at = `T${++s.n}`;
+      const at = s.at;
+      await s.slow();
+      return { updated_at: at };
+    },
+  });
+  return s;
+}
+const keep = (s, fallback = {}, options) => kept('k', fallback, { store: s.device(), page: null, delay: 20, ...options });
+
+describe('what is kept', () => {
+  it('shows at once, and is saved a moment after the last change', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const it = keep(s, { sound: true });
+    const states = [];
+    it.onChange(() => states.push(it.state));
+    await it.load();
+    expect([it.value, it.ready, it.saving]).toEqual([{ sound: true }, true, false]);
+    it.set({ sound: false });
+    it.set((now) => ({ ...now, size: 3 }));
+    expect([it.value, it.saving, s.sets]).toEqual([{ sound: false, size: 3 }, true, 0]);
+    await vi.advanceTimersByTimeAsync(50);
+    expect([s.value, s.sets, it.saving]).toEqual([{ sound: false, size: 3 }, 1, false]);
+    expect(new Set(states).size).toBe(states.length); // (a new object each time, as React wants it)
+  });
+  it('takes in what another device changed, field by field', async () => {
+    vi.useFakeTimers();
+    const s = serverOf({ a: 1, b: 1, c: 1 });
+    const [one, two] = [keep(s), keep(s)];
+    await Promise.all([one.load(), two.load()]);
+    one.set((v) => ({ ...v, a: 2 }));
+    two.set(({ c: _gone, ...v }) => ({ ...v, b: 2 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.value).toEqual({ a: 2, b: 2 });
+  });
+  it('keeps what was changed before it was read', async () => {
+    vi.useFakeTimers();
+    const s = serverOf({ a: 1 });
+    const it = keep(s);
+    it.set((v) => ({ ...v, b: 2 }));
+    await it.load();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.value).toEqual({ a: 1, b: 2 });
+  });
+  it('tries again when saving failed, but not what can’t get better', async () => {
+    vi.useFakeTimers();
+    const s = serverOf();
+    const it = keep(s);
+    await it.load();
+    s.fail = 'timeout';
+    it.set({ a: 1 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([it.error.code, it.saving, s.sets]).toEqual(['timeout', true, 0]);
+    s.fail = null;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect([it.error, it.saving, s.value]).toEqual([null, false, { a: 1 }]);
+    s.fail = 'storage_full';
+    it.set({ a: 2 });
+    await vi.advanceTimersByTimeAsync(1000);
+    s.fail = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.value).toEqual({ a: 1 });
+    it.set({ a: 3 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([s.value, it.error]).toEqual([{ a: 3 }, null]);
+  });
+  it('isn’t undone by an answer from before it was saved', async () => {
+    const s = serverOf({ a: 1 });
+    const it = keep(s, {}, { delay: 0 });
+    await it.load();
+    let go;
+    let times = 0;
+    s.slow = () => (++times === 2 ? new Promise((r) => (go = r)) : Promise.resolve()); // the reading has looked, and its answer is on its way
+    const reading = it.load();
+    await vi.waitFor(() => expect(go).toBeTypeOf('function'));
+    it.set({ a: 2 });
+    await it.flush();
+    go();
+    await reading;
+    expect([it.value, s.value]).toEqual([{ a: 2 }, { a: 2 }]);
+  });
+  it('comes to the same on every device, whatever happens in between', async () => {
+    vi.useFakeTimers();
+    const RUNS = Number(process.env.RUNS) || 60;
+    for (let run = 1; run <= RUNS; run++) {
+      let seed = run * 7919;
+      const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      const s = serverOf(random() < 0.5 ? null : { start: 1 });
+      s.slow = () => new Promise((r) => setTimeout(r, random() * 400));
+      const all = [0, 1, 2].map(() => keep(s, {}));
+      const last = {}; // each device has a field of its own, and all of them share one
+      for (let i = 0; i < 40; i++) {
+        const d = Math.floor(random() * 3);
+        if (random() < 0.2) s.fail = s.fail ? null : 'timeout';
+        if (random() < 0.3) all[d].load().catch(() => {});
+        else {
+          all[d].set((v) => ({ ...v, [`d${d}`]: i, both: i }));
+          last[`d${d}`] = i;
+        }
+        await vi.advanceTimersByTimeAsync(random() * 500);
+      }
+      s.fail = null;
+      const loading = Promise.all(all.map((it) => it.load()));
+      await vi.advanceTimersByTimeAsync(5000);
+      await loading;
+      await vi.advanceTimersByTimeAsync(120_000);
+      const again = Promise.all(all.map((it) => it.load()));
+      await vi.advanceTimersByTimeAsync(5000);
+      await again;
+      for (const it of all) expect([it.value, it.saving, it.error], `run ${run}`).toEqual([s.value, false, null]);
+      expect(s.value, `run ${run}`).toMatchObject(last);
+    }
+  });
+  it('merges field by field, and takes mine of anything else', () => {
+    expect(mergeFields({ a: 2, b: 1 }, { a: 1, b: 3, c: 1 }, { a: 1, b: 1 })).toEqual({ a: 2, b: 3, c: 1 });
+    expect(mergeFields({ a: 1 }, { a: 1, b: 1 }, { a: 1, b: 1 })).toEqual({ a: 1 });
+    expect(mergeFields([1], [2], [3])).toEqual([1]);
+    expect(mergeFields({ a: 1 }, { b: 1 }, null)).toEqual({ a: 1, b: 1 });
+  });
+});
+
+describe('keeping up', () => {
+  it('tries again with longer and longer waits, and once more when asked meanwhile', async () => {
+    vi.useFakeTimers();
+    const at = [];
+    let fail = 'timeout';
+    const load = retrying(
+      async () => {
+        at.push(Date.now());
+        await new Promise((r) => setTimeout(r, 100));
+        if (fail) throw Object.assign(new Error(fail), { code: fail });
+      },
+      { first: 1000, most: 3000 },
+    );
+    const start = Date.now();
+    load();
+    load();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(at.map((x) => x - start)).toEqual([0, 1100, 3200, 6300]);
+    expect(load.error.code).toBe('timeout');
+    fail = null;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([at.length, load.error]).toEqual([5, null]);
+    load();
+    load();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(at.length).toBe(7);
+    fail = 'locked';
+    load();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(at.length).toBe(8);
+  });
+  it('asks at most so often, and doesn’t forget the last', async () => {
+    vi.useFakeTimers();
+    const fn = vi.fn();
+    let paused = false;
+    const ask = atMost(fn, 3000, { paused: () => paused });
+    for (let i = 0; i < 50; i++) {
+      ask();
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(fn).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fn).toHaveBeenCalledTimes(3);
+    paused = true;
+    ask();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+  it('does many things a few at a time, and all of them when one fails', async () => {
+    let now = 0;
+    let most = 0;
+    const done = [];
+    const work = async (n) => {
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r));
+      now--;
+      if (n === 3) throw new Error('three');
+      done.push(n);
+    };
+    await expect(eachAtOnce([1, 2, 3, 4, 5, 6, 7], work, 3)).rejects.toThrow('three');
+    expect([most, done.sort()]).toEqual([3, [1, 2, 4, 5, 6, 7]]);
+    await eachAtOnce([], work);
+  });
+});

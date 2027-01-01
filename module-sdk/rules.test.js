@@ -108,14 +108,10 @@ describe('pages', () => {
   });
 });
 
-describe('the examples', () => {
-  const folder = (dir) => new Map(readdirSync(here(dir)).filter((n) => !/\.test\.js$/.test(n)).map((n) => [n, read(`${dir}/${n}`)]));
-  it.each(['hello', 'kanban', 'flashcards', 'tables'])('%s has nothing to put right', (name) => {
-    const files = folder(`examples/${name}`).set('notes-sdk.js', read('notes-sdk.js'));
-    expect(check(files)).toEqual({ errors: [], warnings: [] });
-  });
-  it('are in the guide as they are', () => {
+// (That the examples have nothing to put right is in build.test.js.)
+describe('the guide', () => {
+  it('has the first example as it is', () => {
     const guide = read('README.md').toString();
-    for (const [name, body] of folder('examples/hello')) expect(guide.includes(`\n${body}\`\`\``), `${name} in README.md`).toBe(true);
+    for (const [name, body] of readdirSync(here('examples/hello')).map((n) => [n, read(`examples/hello/${n}`)])) expect(guide.includes(`\n${body}\`\`\``), `${name} in README.md`).toBe(true);
   });
 });

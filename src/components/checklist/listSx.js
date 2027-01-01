@@ -10,7 +10,7 @@ const MOUSE = '@media (hover: hover) and (pointer: fine)';
 const ROW = 'calc(20px + 1.5em)';
 const { '@keyframes line-flash': flashFrames, ...flash } = flashSx;
 
-// The ring around what the keyboard is on (see focusVisible in theme.js), in the round shape that a press shows too.
+// The ring around what the keyboard is on (see focusVisible in look.js), in the round shape that a press shows too.
 const ring = { opacity: 1, backgroundColor: 'transparent', outline: '2px solid var(--focus)', outlineOffset: '-2px' };
 
 /**

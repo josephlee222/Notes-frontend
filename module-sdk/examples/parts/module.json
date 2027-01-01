@@ -1,0 +1,13 @@
+{
+  "id": "parts",
+  "name": "Parts",
+  "version": "1.0.0",
+  "hostApi": 2,
+  "summary": "Every part of the kit that works without React, to look at and to copy from",
+  "author": "Notes",
+  "permissions": ["notes.write", "storage"],
+  "slots": [
+    { "type": "page" },
+    { "type": "codeblock", "language": "parts", "title": "Parts", "entry": "block.html", "template": "one\ntwo" }
+  ]
+}

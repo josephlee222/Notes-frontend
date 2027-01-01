@@ -10,7 +10,9 @@
 // each), and only pictures from there or uploaded to Notes. Everything that touches the person's notes goes through
 // the app, which checks the permissions they agreed to. None of this stops a module that means harm from passing on
 // what it can read, so people are told to use only modules they trust.
-const host = window.parent;
+// (A test of something that imports this has no window.)
+const own = globalThis.window;
+const host = own?.parent;
 const pending = new Map();
 const themeListeners = new Set();
 const contextListeners = new Set();
@@ -53,10 +55,10 @@ export function request(method, params = {}, timeout = 30_000) {
 // What is kept with `storage` on pagehide arrives when the person went to another page of the app and this one is taken away:
 // `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer. When
 // the tab is reloaded or leaves the app, it may not arrive.)
-window.addEventListener('pagehide', () => (leaving = true));
-window.addEventListener('pageshow', () => (leaving = false));
+own?.addEventListener('pagehide', () => (leaving = true));
+own?.addEventListener('pageshow', () => (leaving = false));
 
-window.addEventListener('message', (e) => {
+own?.addEventListener('message', (e) => {
   if (e.source !== host) return; // only the app may talk to the module
   const m = e.data;
   if (!m || m.jsonrpc !== '2.0') return;
