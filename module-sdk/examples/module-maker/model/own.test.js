@@ -132,7 +132,9 @@ suite('putting it into another module', () => {
     const reads = (text) => read.get(text) ?? read.set(text, !parse(text).error).get(text);
     for (const [id, from] of Object.entries(templates)) {
       for (const part of partsOf(from)) {
-        const { own, stays } = takePart(from, part.name, { code });
+        const { own, stays, needs } = takePart(from, part.name, { code });
+        // (What shows something of what was opened misses its fields where a thing of another list is open, and the maker says which.)
+        const isSaid = (text) => stays.some((one) => text.includes(`“${one}”`)) || (needs === 'given' && /is not one of its fields/.test(text));
         expect(JSON.stringify(tidy(own))).toBe(JSON.stringify(own)); // (is one that tidy leaves as it is)
         for (const project of into) {
           const where = `${part.name} of ${id} in ${project.name}`;
@@ -144,7 +146,7 @@ suite('putting it into another module', () => {
           for (const screen of [...Object.keys(now.screens), 'shared']) expect(reads(codeIn(now, screen)), `${screen}: ${where}`).toBe(true);
           if (project.language !== 'en') continue;
           expect(JSON.stringify(tidy(now)), where).toBe(JSON.stringify(now));
-          const more = [...errorsOf(now)].filter((text) => !errors.get(project).has(text) && !errors.get(from).has(text) && !stays.some((one) => text.includes(`“${one}”`)));
+          const more = [...errorsOf(now)].filter((text) => !errors.get(project).has(text) && !errors.get(from).has(text) && !isSaid(text));
           expect(more, where).toEqual([]);
         }
       }

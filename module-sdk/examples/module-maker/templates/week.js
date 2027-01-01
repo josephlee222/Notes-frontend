@@ -1,7 +1,7 @@
 // A planner: tasks as cards on a board, and the days they are for in a month. What it shows: tabs, a board whose cards are dragged, a calendar that picks a day, and blocks that ask
 // which tab is open.
 import { newProject } from '../model/project.js';
-import { add, data, does, is, named, not, number, on, oneOf, part, text, today, when, words } from './make.js';
+import { add, data, does, is, named, not, on, oneOf, part, text, today, when, words } from './make.js';
 import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
@@ -91,7 +91,7 @@ const mainDoes = does(
   [
     on('when_pressed', { PART: 'clear' }),
     oneOf(
-      [is(count(DONE), '=', number(0)), [on('say', { TEXT: words('Nothing is done yet.') })]],
+      [isEmpty(DONE), [on('say', { TEXT: words('Nothing is done yet.') })]],
       [on('ask_yes', { TITLE: words('Take away everything that is done?'), OK: words('Take away'), LOOK: 'danger' }), [on('remove_where', { DATA: 'tasks', FIELD: 'state', VALUE: text('Done') })]],
     ),
   ],
