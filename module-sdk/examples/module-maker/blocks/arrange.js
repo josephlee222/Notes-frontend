@@ -1,20 +1,12 @@
 // Blocks that weren't put together by hand, those of the templates and those made from code, the way the editor keeps them: one stack under the other, each block with an id of
 // its own, and under what was put into a gap still what stands there without it.
 import { mapBlocks } from '../model/project.js';
-import { blockOf } from './catalogue.js';
+import { heightOf } from './edit.js';
 import { newBlock } from './toolbox.js';
 
-// About how tall they are on the page, and how far apart they stand.
-const LINE = 50;
-const ROOM = 28;
-const APART = 44;
+// Where the first stands, and how far apart they are.
 const LEFT = 32;
-export function heightOf(block) {
-  const inside = Object.entries(block.inputs || {}).reduce((sum, [key, { block: one }]) => sum + (/^(?:DO|ELSE)/.test(key) ? heightOf(one) + ROOM : key.startsWith('FIELD_') ? 41 : 0), 0);
-  const further = (blockOf(block.type)?.more || []).filter(([text]) => /\p{L}/u.test(text)).length; // (those with words: 'and with the answer %1')
-  const lines = 1 + further + (block.extraState?.elseif || 0);
-  return LINE * lines + inside + (block.next ? heightOf(block.next.block) : 0);
-}
+const APART = 44;
 /** A block: what is in `all` is a field of it, or what is in one of its gaps: a block, or a list of blocks. more: { extraState }, for those that grow. */
 export function made(type, all = {}, more = {}) {
   const fields = Object.fromEntries(Object.entries(all).filter(([, v]) => typeof v !== 'object'));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setLogic } from '../model/project.js';
-import { addHandler, allBlocks, countIn, describe as inWords, findBlock, renameCalls, topBlocks } from './edit.js';
+import { TEMPLATES } from '../templates/index.js';
+import { addHandler, allBlocks, countIn, describe as inWords, findBlock, heightOf, renameCalls, topBlocks } from './edit.js';
 import { b, n, project, savedAs, under, words } from './testing.js';
 
 const P = project();
@@ -16,6 +17,15 @@ describe('from elsewhere', () => {
     expect(tops[1].y).toBeGreaterThan(tops[0].y + 40);
     expect(topBlocks(addHandler(P, { kind: 'done', part: 'rest', screen: 'main' }).project.logic.main.blocks)[0]).toMatchObject({ type: 'when_done', fields: { PART: 'rest' } });
     expect(topBlocks(addHandler(P, { kind: 'opens', screen: 'book' }).project.logic.book.blocks)[0].type).toBe('when_opens');
+  });
+  it('how tall they are is known without drawing them', async () => {
+    // (Measured on the page.)
+    const drawn = { habit: [104, 104, 328, 198, 528, 180, 468], week: [180, 104, 104, 478, 198, 284] };
+    for (const [id, heights] of Object.entries(drawn)) {
+      const project = await TEMPLATES.find((one) => one.id === id).load();
+      const said = topBlocks(project.logic.main.blocks).map(heightOf);
+      for (const [i, height] of heights.entries()) expect([said[i] >= height, said[i] - height < 30], `${i}: ${said[i]}`).toEqual([true, true]);
+    }
   });
   it('there is none where a screen is written in code', () => {
     const p = setLogic(P, 'main', { use: 'code', text: 'x' });

@@ -1,6 +1,5 @@
 // What the screens do in an answer, as blocks. Where there were blocks before, those that do the same as now stay as they are, with their place on the page and what somebody wrote on them.
-import { heightOf } from '../blocks/arrange.js';
-import { allBlocks, freePlace, newId, savedWith, topBlocks } from '../blocks/edit.js';
+import { allBlocks, freePlace, heightOf, newId, savedWith, topBlocks } from '../blocks/edit.js';
 import { codeFrom } from '../blocks/generate.js';
 import { sameCode, withBlocks } from '../blocks/read/index.js';
 import { isOff } from '../blocks/write/names.js';
@@ -34,20 +33,18 @@ function withOld(now, was, { name, project, before }) {
     const one = same || open[0];
     if (one) Object.assign(one, { old: top, same: !!same });
     // (What does nothing was in no code, so nobody took it away.)
-    return same || (!code && !one);
+    return one || !code;
   });
-  for (const { top, old } of fresh.filter(({ same }) => !same)) {
-    if (!old) {
-      all.push(placed(top, freePlace(savedWith(was, all))));
-      continue;
-    }
-    // (Where the old one stood. When it is taller now, what is under it makes room.)
+  // (Where the old one stood. When it is taller now, what is under it makes room.)
+  for (const { top, old } of fresh.filter((one) => one.old && !one.same)) {
     const more = Math.max(0, heightOf(top) - heightOf(old));
+    const { x, y } = all.find(({ id }) => id === old.id);
     all.forEach((other, i) => {
-      if (other.y > old.y && Math.abs(other.x - old.x) < WIDE) all[i] = { ...other, y: other.y + more };
+      if (other.id === old.id) all[i] = placed(top, other);
+      else if (other.y > y && Math.abs(other.x - x) < WIDE) all[i] = { ...other, y: other.y + more };
     });
-    all.push(placed(top, old));
   }
+  for (const { top } of fresh.filter(({ old }) => !old)) all.push(placed(top, freePlace(savedWith(was, all))));
   return savedWith(was, all);
 }
 

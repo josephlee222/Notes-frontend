@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A project as files and back: what nobody changed is the same afterwards, and what an AI app changes is put in its place.
 import { describe, expect, it } from 'vitest';
-import { topBlocks } from '../blocks/edit.js';
+import { heightOf, topBlocks } from '../blocks/edit.js';
 import { CATALOGUE, COMMON } from '../model/catalogue.js';
 import { codeOf } from '../model/logic.js';
 import { codeProblems, problemsOf } from '../model/problems.js';
@@ -155,6 +155,15 @@ describe('an answer that changes a project', () => {
     expect(new Set(places).size).toBe(places.length);
     // Written in another way it is still the same, so the blocks are, too.
     expect(asBlocks(files({ 'main.js': `// Again\n${code.replace(/;$/gm, ' ;')}` }, habit).project, habit).project).toBe(habit);
+  });
+  it('makes room for blocks that grow, and puts new ones where nothing is', () => {
+    const more = Array.from({ length: 6 }, (_, i) => `  toast('${i}');\n`).join('');
+    const grown = all['main.js'].replace(/^((?:when\.|function ).*\{)$/gm, `$1\n${more.trimEnd()}`);
+    const { project } = asBlocks(files({ 'main.js': `${grown}\n\nwhen.opens(() => {\n${more}});\n\nfunction other() {\n${more}}` }, habit).project, habit);
+    const [before, after] = [habit, project].map((p) => topBlocks(p.logic.main.blocks).toSorted((a, b) => a.y - b.y));
+    expect(after.length).toBe(before.length + 2);
+    expect(after.filter((top, i) => before[i] && heightOf(top) > heightOf(before[i]) + 200).length).toBeGreaterThan(3);
+    for (const [i, top] of after.slice(1).entries()) expect(top.y, top.type).toBeGreaterThan(after[i].y + heightOf(after[i]));
   });
   it('leaves code as code', () => {
     const p = setLogic(habit, 'main', { use: 'code', text: codeOf(habit, 'main').code });
