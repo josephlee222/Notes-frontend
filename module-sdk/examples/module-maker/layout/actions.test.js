@@ -109,6 +109,10 @@ describe('parts that are only in some', () => {
     expect(copied('b', 'card')).toBe('title boxes[a[text] b[copy[]]]');
     expect(copied('a', 'card', { boxes: 'b' })).toBe('title boxes[a[text] b[copy[]]]');
   });
+  test('the arrow to what is inside goes to the one that shows', () => {
+    const go = (name, panes) => neighbour(boxes, 'main', name, 'in', panes);
+    expect([go('boxes', { boxes: 'b' }), go('boxes', {}), go('boxes'), go('a', { boxes: 'b' })]).toEqual(['b', 'a', 'a', 'text']);
+  });
   test('the last one stays, and the steps of each', () => {
     const one = remove(boxes, 'a');
     expect([one.name, remove(one.project, 'b')]).toEqual(['b', null]);

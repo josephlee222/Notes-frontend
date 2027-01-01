@@ -122,7 +122,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
           pointer.current = e.pointerType;
           if (!isKnown) return;
           planner.do.fetch(tile);
-          planner.drag.grab(e, { own: tile, label: name, icon });
+          planner.drag.grab(e, { own: tile, type: tile.type, label: name, icon });
         }}
         onClick={add}
         onContextMenu={(e) => {

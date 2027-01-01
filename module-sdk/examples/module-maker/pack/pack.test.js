@@ -100,7 +100,7 @@ describe('what a module runs on', () => {
     // (2 KB of it are sortable(): what the kit has is there for the code of every module.)
     expect(size('made.js')).toBeLessThan(39);
     expect(size('made.css')).toBeLessThan(7);
-    expect(size('made-all.js')).toBeLessThan(46);
+    expect(size('made-all.js')).toBeLessThan(48);
     expect(size('made-all.css')).toBeLessThan(9);
   }, 30_000);
 });

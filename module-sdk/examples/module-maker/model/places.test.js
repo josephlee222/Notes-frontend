@@ -1,6 +1,6 @@
 // Where parts can be: in those that only hold some, such as tabs, and those that are only in such. Tried with made-up ones.
 import { describe, expect, it } from 'vitest';
-import { canRemove, copyPart, findPart, fitPlace, movePart, newPart, newProject, partNames, placeOut, putPart, removePart, stepPart, tidy } from './project.js';
+import { canRemove, copyPart, findPart, fitPlace, movePart, newPart, newProject, panesOf, partNames, placeOut, putPart, removePart, stepPart, tidy } from './project.js';
 import { withMadeUp } from './testing.js';
 
 const part = (type, name, parts, props = {}) => ({ type, name, props, ...(parts && { parts }) });
@@ -28,6 +28,11 @@ describe('parts that only hold some', () => {
     for (const to of [at(), at('card', 0), at('a')]) expect([fitPlace(made(), to, 'box'), fitPlace(made(), to, 'text')]).toEqual([null, to]);
     expect(tree(putPart(made(), part('text', 'new'), at('boxes', 0)))).toBe('title boxes[a[text new] b[]] card[end]');
     expect(tree(movePart(made(), 'title', at('boxes', 2)))).toBe('boxes[a[text title] b[]] card[end]');
+  });
+  it('show the one that was opened last, or else the first', () => {
+    const open = (...names) => panesOf(made().screens.main.parts, names);
+    expect([open(), open('b'), open('gone', 'a', 'b'), open('b', 'a')]).toEqual([{ boxes: 'a' }, { boxes: 'b' }, { boxes: 'a' }, { boxes: 'b' }]);
+    expect(panesOf(made().screens.main.parts[2].parts, ['b'])).toEqual({});
   });
   it('let one of theirs be a column elsewhere, with what it has in common with one', () => {
     const p = movePart(made(), 'b', at('card', 0));

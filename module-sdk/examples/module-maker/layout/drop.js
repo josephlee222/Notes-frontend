@@ -2,25 +2,37 @@
 //
 // A box: { name, rect, inner?, flow?, kids? }   rect: { x, y, w, h } on the page; inner: the room for its parts, when it holds some; flow: 'down' (under each other) or
 //                                              'across' (beside each other, and on further lines below); kids: the boxes of its parts, in their order
-// What is found: { inside, at, line, into, same }
-//   inside  the name of the part it goes into (null: the screen), at: its place there, as putPart() and movePart() of model/project.js take them
+//                                              labels: of tabs those of all of them, [{ name, rect }]; the one that shows is the only kid then
+// What is found: { inside, at, line, into, same, pane }
+//   inside  the name of the part it goes into (null: the screen), at: its place there, as putPart() and movePart() of model/project.js take them (none: the end)
 //   line    the thin room where it goes, { x, y, w, h } with w or h 0; into: a box that has no parts yet takes it: { x, y, w, h }
 //   same    it is there already
+//   pane    the name of a tab, over whose label it is
+import { canHold } from '../model/catalogue.js';
+
 const EDGE = 10; // px at the end of a part that holds others, where one is beside it and not in it
 const OUT = 6; // px that the line is away from the first and the last one
+const NEAR = 24; // px beside tabs, where a tab still goes between theirs
 
 const right = (r) => r.x + r.w;
 const bottom = (r) => r.y + r.h;
 const has = (r, { x, y }, slack = 0) => x >= r.x - slack && x <= right(r) + slack && y >= r.y - slack && y <= bottom(r) + slack;
 const between = (v, low, high) => Math.min(Math.max(v, low), Math.max(low, high));
 
-/** root: the box of the screen, { name: null, rect, inner, kids }. moving: the name of the part that is dragged, if it is one that is there: it can't go into itself. */
-export function dropAt(root, point, moving = null) {
+/** root: the box of the screen, { name: null, rect, inner, kids }. moving: the name of the part that is dragged, if it is one that is there: it can't go into itself; type: its kind. */
+export function dropAt(root, point, moving = null, type = null) {
   let box = root;
   for (;;) {
+    const own = (box.kids || []).find((k) => k.labels && canHold(k.type, type) && has(k.rect, point, NEAR));
+    if (own) return placeIn({ name: own.name, inner: own.rect, flow: 'across', kids: own.labels }, point, moving);
     const kid = (box.kids || []).find((k) => has(k.rect, point));
     if (!kid?.inner || kid.name === moving || onEdge(kid.rect, box.flow, point)) return placeIn(box, point, moving);
     box = kid;
+    if (!kid.labels) continue;
+    // (In tabs there is only the one that shows, and the labels.)
+    const over = kid.labels.find(({ rect }) => rect.w && has(rect, point));
+    [box] = kid.kids;
+    if (over) return { inside: over.name, at: undefined, line: null, into: over.rect, same: moving != null && box.name === over.name && box.kids.at(-1)?.name === moving, pane: over.name };
   }
 }
 function onEdge(r, flow, { x, y }) {

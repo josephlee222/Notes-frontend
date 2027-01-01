@@ -9,7 +9,7 @@ import { around, ATOM, CHOICE, inside, isName, isOf, joined, memberOf, object, U
 /** A name, or the field of one: what can stand on both sides of = and is worked out at once. */
 const isSimple = (v) => isName(v) && !v.maybe;
 /** The number before this one: blocks count from 1, lists from 0. */
-export const before = (v) => (typeof v.literal === 'number' ? value(String(v.literal - 1), NUMBER, v.literal < 1 ? UNARY : ATOM) : joined(v, '-', value('1', NUMBER), NUMBER));
+export const before = (v) => (v.sign === '+' && v.sides[1].literal === 1 ? v.sides[0] : typeof v.literal === 'number' ? value(String(v.literal - 1), NUMBER, v.literal < 1 ? UNARY : ATOM) : joined(v, '-', value('1', NUMBER), NUMBER));
 export const opposite = (v) => (typeof v.literal === 'number' ? value(String(-v.literal), NUMBER, v.literal > 0 ? UNARY : ATOM, { literal: -v.literal }) : value(`-${inside(v, ATOM)}`, NUMBER, UNARY));
 /** x += 2, or x -= 2 where it is less. */
 const changedBy = (code, by) => (by.literal < 0 ? `${code} -= ${-by.literal};` : by.code[0] === '-' && by.order === UNARY ? `${code} -= ${by.code.slice(1)};` : `${code} += ${inside(by, CHOICE)};`);
