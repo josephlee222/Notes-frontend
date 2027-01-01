@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { Suspense, useId, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -19,16 +19,20 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
+import { DialogBoundary } from '../components/ErrorBoundary';
 import { useShell } from '../components/shell';
 import { SwitchRow } from '../components/SwitchRow';
 import { formatBytes } from '../format';
 import { commas, sentences, t, tn } from '../i18n';
+import { lazyPart } from '../lazyPart';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
 import { useModuleChange, useModuleSwitch } from './useModuleSwitch';
 import { CustomIcon, missingConsent, translated } from './custom/info';
 import { permissionLong, permissionShort } from './custom/words';
+
+const YouAskedFor = lazyPart(() => import('./YouAskedFor')); // (most people never ask for anything)
 
 /**
  * Settings › Features: switch feature modules on or off for this account. Off hides the feature in
@@ -49,6 +53,7 @@ export default function FeatureSettings({ online }) {
   // Built-in modules by category; custom ones (installed by an admin) under their own heading.
   const list = all.filter((m) => !m.custom);
   const custom = all.filter((m) => m.custom);
+  const asked = user?.asked?.length || 0; // (an admin, see YouAskedFor.jsx)
   const label = (id) => all.find((m) => m.id === id)?.custom?.name || nameOf(id);
 
   // Several in a row: what is said about the ones that worked mustn't take the place of what is said about one that didn't.
@@ -129,6 +134,13 @@ export default function FeatureSettings({ online }) {
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600 }}>
           {t('Connect to the internet to change these.')}
         </Typography>
+      )}
+      {online && asked > 0 && (
+        <DialogBoundary inline>
+          <Suspense fallback={<Box sx={{ height: 48 + 60 * asked }} />}>
+            <YouAskedFor modules={all} onTurnOn={flip} />
+          </Suspense>
+        </DialogBoundary>
       )}
       <List component="div" sx={{ mx: -3 }}>
         {featureGroups(list).flatMap((g) => [

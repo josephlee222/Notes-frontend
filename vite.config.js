@@ -33,7 +33,7 @@ const moduleOfId = (id) =>
 // lazy-chunks, but nobody waits for them when the app is installed.)
 // Language files are cached for the people who use them (public/push-sw.js), listed in locales.json.
 const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
-const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage))\\.jsx|${LOCALE.source}`);
+const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage)|modules[\\\\/](askedNews|YouAskedFor))\\.jsx?|${LOCALE.source}`);
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
 // Parts of MUI that the notes list doesn't use, in two files of their own: what the sign-in page needs (a first visit waits

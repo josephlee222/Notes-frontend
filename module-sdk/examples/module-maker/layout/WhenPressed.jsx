@@ -6,11 +6,11 @@ import CodeRounded from '@mui/icons-material/CodeRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Icon, t, tn } from 'notes-kit/react';
 import { eventsOf } from '../model/catalogue.js';
-import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { Labelled } from '../ui/controls.jsx';
 import { screenTitle } from '../ui/ScreenPicker.jsx';
-import { lineOf, withHandler } from './handlers.js';
+import { goToHandler } from './goToHandler.js';
+import { lineOf } from './handlers.js';
 import { Small } from './fields.jsx';
 
 // (The blocks know how to do this. They come when a part is selected for the first time; without them, only code counts.)
@@ -32,7 +32,8 @@ export function WhenPressed({ part }) {
 }
 
 function Row({ part, kind, label }) {
-  const { project, change, view, setView } = useProject();
+  const open = useProject();
+  const { project, view } = open;
   const edit = useBlocks();
   const { screen } = view;
   const logic = project.logic[screen];
@@ -44,21 +45,11 @@ function Row({ part, kind, label }) {
   const opening = opens && project.screens[opens] && screenTitle(project, opens);
   const nothing = opening ? t('Opens “{screen}”', { screen: opening }) : part.type === 'notes' ? t('Opens the note') : t('Nothing yet');
   const words = line ? t('In code, line {line}', { line }) : n ? tn(n, '{n} block', '{n} blocks') : there ? t('No blocks yet') : nothing;
-  const go = () => {
-    if (isCode) {
-      const next = withHandler(logic.text, kind, part.name);
-      if (next.code !== logic.text) change((p) => setLogic(p, screen, { text: next.code }));
-      return setView({ tab: 'logic', logic: null, asCode: false, reveal: { line: next.line } });
-    }
-    const made = edit.addHandler(project, { kind, part: part.name, screen });
-    if (made.project !== project) change(made.project);
-    return setView({ tab: 'logic', logic: null, asCode: false, reveal: { block: made.block } });
-  };
   return (
     <Labelled label={label}>
       <ButtonBase
         disabled={!isCode && !edit}
-        onClick={go}
+        onClick={() => goToHandler(open, edit, { kind, part: part.name })}
         aria-label={`${label}: ${words}`}
         sx={{
           ...{ width: '100%', minHeight: 48, borderRadius: '12px', px: 1.5, gap: 1.25, justifyContent: 'flex-start', textAlign: 'start', transition: 'filter 150ms, background-color 150ms' },

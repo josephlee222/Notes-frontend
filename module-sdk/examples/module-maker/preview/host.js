@@ -19,6 +19,7 @@ export const SERVER_METHODS = {
   'storage.list': 'storage',
   'storage.set': 'storage',
   'storage.delete': 'storage',
+  'packages.asked': 'packages',
 };
 const INVALID = -32600;
 const NOT_FOUND = -32601;

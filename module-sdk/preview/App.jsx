@@ -20,6 +20,7 @@ import { allNotes, changeNote, onNotesChanged } from './server.js';
 //   preview.changeNote('sample-1', { title: 'Other' })   as if it happened on another device
 //   preview.keep('view', { sort: 'title' })              so does what the module keeps; preview.kept() shows all of it
 //   preview.takeBack('notes.read')                       the person takes this back in Settings (without a name: all of it)
+//   preview.decide('water', 'declined', 'Not now')        an admin answers what was asked for in the window of packages.offer
 //   preview.fail = 'rate_limited'                        every call of the module fails with that code; '' ends it
 //   preview.slow = 2000                                  how long a call takes, in ms
 

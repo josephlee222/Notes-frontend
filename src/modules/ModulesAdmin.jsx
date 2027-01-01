@@ -11,6 +11,7 @@ import { DUR, EASE, transition } from '../motion';
 import { moduleIcon, nameOf } from './features';
 import { changeQueue } from './changeQueue';
 import { translated } from './custom/info';
+import AskedFor from './AskedFor';
 import CustomModulesAdmin from './CustomModulesAdmin';
 import PolicyPicker from './PolicyPicker';
 import { moduleManifest } from './state';
@@ -55,6 +56,7 @@ export default function ModulesAdmin() {
 
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto', p: { xs: 2, sm: 3 } }}>
+      <AskedFor modules={all} online={online} change={change} />
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {sentences(
           t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.'),
