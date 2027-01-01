@@ -64,6 +64,8 @@ export const AT = {
 
 /** What stands in a property, where its name alone would be taken for something else. */
 export const STAND = { 'board.empty': 'words in every empty column' };
+/** What else one has to know of it. */
+export const NOTED = { 'chart.most': 'only so many show, the last ones' };
 
 /** What a part or a property is for, where the maker says it in fewer words: what it shows -> what a model is told. (These words are tested with models, so they stay when the maker's change.) */
 export const LONGER = {
@@ -87,7 +89,7 @@ export const LONGER = {
   'Such as rest / 60.': 'A number or a sum, such as rest / 60.',
   'Such as goal.': 'What is all of it, such as goal.',
   'Numbers, or things with a number.': 'A list of numbers, or of things with a number in them.',
-  'A list instead of the texts above.': 'A list, instead of options.',
+  'A list instead of the texts above.': 'A list, instead of options; of things it keeps the id.',
   'If empty, the highest number.': 'Without one it is the highest number.',
   'Fills the row': 'Takes the room that is left',
   'Words and data: {glasses} of {goal} glasses.': 'Words, with data in them: {glasses} of {goal} glasses.',

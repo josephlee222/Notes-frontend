@@ -68,6 +68,12 @@ describe('the request for a new module', () => {
     expect(lineOf(page, '- board [')).toContain('empty: words in every empty column');
     expect(page).toContain("{plural(count(books), 'book', 'books')}");
   });
+  it('says that a chart cuts, how one thing is changed, and how little room there is', () => {
+    expect(lineOf(page, '- chart: ')).toContain('most: number=7 (only so many show, the last ones)');
+    expect(page).toContain("find(data.books, 'id', id).done = true, for (const one of data.books) one.done = false");
+    expect(page).toContain('It is used on phones, 360 px wide');
+    expect(page).toContain('a choice with from');
+  });
   it('says what is new by itself', () => {
     const about = 'A [map](parts.map) with `pins`. It moves.';
     const part = { type: 'map', about, holds: true, only: ['pin'], inside: 'world', does: ['fly'], moved: 'When it was moved', props: [{ key: 'zoom', kind: 'number', name: 'How near', start: 3 }, { key: 'at', kind: 'list', name: 'Pins', help: 'A list of places. Each is a pin.' }, { key: 'keeps', kind: 'data', of: ['text', 'list'], name: 'Keeps' }, { key: 'flat', kind: 'yesno', name: 'Flat' }] };
@@ -109,6 +115,7 @@ describe('what the request shows', () => {
       "when.pressed('remove', (item, index) => {\n  const before = data.books;\n  data.books = data.books.filter((one) => one.id !== item.id);\n  toast('{title} was deleted', { title: item.title, undo: () => (data.books = before) });\n});",
       "when.edited('tick', (value, item) => {\n  if (value) toast('Well done!');\n});",
       "when.done('rest', () => {\n  data.glasses += 1;\n  part('rest').start();\n});",
+      "when.pressed('remove', (book) => {\n  book.pages += 5;\n  find(data.books, 'id', book.id).done = true;\n  for (const one of data.books) one.done = false;\n});",
       "when.moved('plan', (item, column, before) => {\n  if (column !== before) toast(column);\n});",
       "when.changes('glasses', (now, before) => {\n  if (now >= data.goal && before < data.goal) toast('Done');\n});",
       "when.newDay((day, before) => {\n  data.names.push(data.glasses);\n});",
@@ -135,6 +142,7 @@ describe('the request for a change', () => {
     expect(text).toContain('=== delete NAME.json ===');
     expect(text.match(/=== main\.js ===/g)).toHaveLength(1);
     expect(text.trimEnd().endsWith(LAST)).toBe(true);
+    expect(text).toContain('Data and fields keep their names, or what is in them no longer shows.');
     expect(text).not.toMatch(/undefined|These things are wrong/);
     expect(text.split(END)).toHaveLength(4);
   });
@@ -142,9 +150,9 @@ describe('the request for a change', () => {
     expect(ask({ problems: ['- main.js, line 4: No data is called “goal”'] })).toContain('\n\nThese things are wrong in it now. Put them right, too:\n- main.js, line 4: No data is called “goal”\n\nIt is like this now:');
   });
   it('wants the new texts in every language, and takes more languages', () => {
-    expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: translations of new texts only, as all others have theirs: { "en": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+    expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: translations of new texts only, as all others have theirs: { "en": { "Add a glass": "…" } }. Data in {…} keeps its name; {plural(n, \'glass\', \'glasses\')} can be added or left out.');
     for (const wish of ['Translate it better', 'Friendlier Japanese', '日本語をもっと自然に', '英文再自然一点', '翻譯不太對']) expect(lineOf(ask({ wish, languages: ['ja', 'en'] }), '- words.json')).toContain('- words.json: every text that people read, translated: { "en"');
-    expect(lineOf(ask(), '- words.json')).toBe('- words.json: only when translations are wanted. Every text that people read, in ja, zh-Hans, zh-Hant: { "ja": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+    expect(lineOf(ask(), '- words.json')).toBe('- words.json: only when translations are wanted. Every text that people read, in ja, zh-Hans, zh-Hant: { "ja": { "Add a glass": "…" } }. Data in {…} keeps its name; {plural(n, \'glass\', \'glasses\')} can be added or left out.');
   });
   it('can be made of any project', async () => {
     for (const project of [newProject(), ...(await Promise.all(TEMPLATES.map(({ load }) => load())))]) {

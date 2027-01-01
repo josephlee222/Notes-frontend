@@ -5,7 +5,7 @@ import { briefOf, unlinked } from '../guide/entry.js';
 import { CATALOGUE, COMMON, EVENTS, KINDS, PLACES } from '../model/catalogue.js';
 import { COLORS, LANGUAGES, RESERVED, TAKEN } from '../model/names.js';
 import { NAMES, STYLE } from '../words/exchange.js';
-import { AT, BRIEFS, LONGER, MORE, STAND } from './briefs.js';
+import { AT, BRIEFS, LONGER, MORE, NOTED, STAND } from './briefs.js';
 import { EXAMPLE, EXAMPLE_WISH } from './example.js';
 import { END, HEAD, LAST, mark, SHARED, WORDS, written } from './format.js';
 import { isAboutWords } from './translating.js';
@@ -32,8 +32,9 @@ function propLine(prop, type) {
   if (kind === 'choice') return `${key}: ${[start, ...options.map(({ value }) => value).filter((value) => value !== start)].join('|')}`;
   if (kind === 'yesno') return `${key}: ${start ? 'true|false' : 'true'}`;
   const stands = kind === 'data' ? of.join('|') : STAND[`${type}.${key}`] || STANDS[kind] || kind;
-  const isFor = TOLD.includes(kind) || (kind === 'data' && help) ? ` (${told(name)}${help && (HELPS.get(help) || prop) === prop ? `: ${first(told(help))}` : ''})` : '';
-  return `${key}${key === kind && ALONE.includes(kind) ? '' : `: ${stands}`}${['sum', 'number'].includes(kind) && start ? `=${start}` : ''}${isFor}`;
+  const noted = NOTED[`${type}.${key}`];
+  const isFor = noted || (TOLD.includes(kind) || (kind === 'data' && help) ? `${told(name)}${help && (HELPS.get(help) || prop) === prop ? `: ${first(told(help))}` : ''}` : '');
+  return `${key}${key === kind && ALONE.includes(kind) ? '' : `: ${stands}`}${['sum', 'number'].includes(kind) && start ? `=${start}` : ''}${isFor && ` (${isFor})`}`;
 }
 /** '- button [pressed]: Does something when it is pressed. { text, icon, … }' */
 export function partLine({ type, about, props, holds, only, inside, does = [], ...part }) {
@@ -81,7 +82,7 @@ const placeLine = ({ id, about }) => `  - ${id}: ${AT[id] || about}`;
 /** The file with the translations. Somebody may want to have some, where there are none yet. */
 function translations([own, ...others], isNew, wish) {
   const wanted = others.length ? others : LANGUAGES.filter((language) => language !== own);
-  const line = (what, languages) => [`- ${WORDS}: ${what}: { ${languages.map((language) => `"${language}": { "Add a glass": "…" }`).join(', ')} }. What is in {…} stays as it is.`];
+  const line = (what, languages) => [`- ${WORDS}: ${what}: { ${languages.map((language) => `"${language}": { "Add a glass": "…" }`).join(', ')} }. Data in {…} keeps its name; {plural(n, 'glass', 'glasses')} can be added or left out.`];
   if (others.length) return line(isNew || isAboutWords(wish) ? 'every text that people read, translated' : 'translations of new texts only, as all others have theirs', wanted);
   return isNew ? [] : line(`only when translations are wanted. Every text that people read, in ${wanted.join(', ')}`, wanted.slice(0, 1));
 }
@@ -115,6 +116,7 @@ const rules = ({ places, languages, isNew, wish }) => [
   ...functionLines(),
   '',
   'Code is JavaScript, in a sandbox without network. No import: everything here is there by itself. At the top of a file stand only when.… and functions. Data is read and written like a variable: data.glasses += 1, data.books.push({ title, done: false }), data.books = data.books.filter((one) => one.id !== book.id). The screen follows, and it is saved.',
+  'A thing in a list is changed where it is: book.pages += 5, find(data.books, \'id\', id).done = true, for (const one of data.books) one.done = false. For Undo keep its old value: a list that was kept changes along.',
   ...codeLines(places),
   'The notes of the person, only when the module needs them:',
   ...moreLines(places),
@@ -123,6 +125,8 @@ const rules = ({ places, languages, isNew, wish }) => [
   '- Small and finished: all that was asked for works, nothing is there for nothing.',
   '- Prefer parts, data, sums and "opens" to code. Code is short and plain, one thing after the other, with the functions above: where(), find(), count(), lastOf(). What two handlers share is a function.',
   '- Cards hold what belongs together. One filled button on a screen, the others tonal or text. "empty" of a list says what to do first. Deleting has Undo.',
+  '- It is used on phones, 360 px wide: a row in a list has room for a text and two icon buttons. For more there is choose(), or a screen of its own.',
+  '- What is there already is picked and not typed again, such as a group: a choice with from.',
   `- Texts are short, and right for one thing, too: {plural(count(books), 'book', 'books')}. ${languages.map((language) => STYLE[language]).join(' ')}`,
   '- No HTML, CSS, alert, fetch, localStorage or setInterval. No part, function or field that isn\'t listed here.',
 ];
@@ -148,6 +152,7 @@ export const askChange = ({ wish, files, places = ['page'], languages = ['en'], 
     'It is like this now:', '', fenced(written(files)), '',
     where({ places, languages }), '',
     ...rules({ places, languages, isNew: false, wish }),
-    '- Leave everything else as it is: names, texts, looks, comments.', '',
+    '- Leave everything else as it is: names, texts, looks, comments.',
+    '- People have data in it already. Data and fields keep their names, or what is in them no longer shows.', '',
     `Now make the change that is described at the top. Ask nothing first. ${LAST}`, '',
   ].join('\n');
