@@ -38,7 +38,7 @@ export const card = {
 export const list = {
   make(p) {
     const node = el('div', { role: 'list' });
-    const nothing = el('p', { class: 'nothing' });
+    const nothing = el('p', { class: 'nothing', role: 'listitem' });
     const rows = keepRows(p, () => {
       const inner = el('div', { class: 'column gap-small' });
       return { el: el('div', { class: 'item', role: 'listitem' }, inner), inner };
@@ -79,7 +79,7 @@ export const notes = {
                   el('button', { type: 'button', class: 'found', tabindex: p.design ? -1 : null, onclick: (e) => p.press(e, { item: note }) }, icon(NOTE), el('span', { class: 'label' }, el('b', null, titleOf(note)), excerpt && note.excerpt && el('small', null, note.excerpt))),
                 ),
               )
-            : [words && el('p', { class: 'nothing' }, words)],
+            : [words && el('p', { class: 'nothing', role: 'listitem' }, words)],
         );
       },
     };

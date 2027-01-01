@@ -99,6 +99,11 @@ describe('a screen', () => {
     update();
     expect(rowsOf(el).map((row) => row.textContent).join('')).toBe('[a][][0][][constructor]');
   });
+  it('says that nothing is there as the one thing in the list, as a list without any is a mistake to screen readers', () => {
+    begin({ ...FIELDS, none: { kind: 'list', start: [] } });
+    const { el } = screen(part('list', 'list', { items: 'none', empty: 'Nothing yet' }, [part('text', 'one', { text: '{item}' })]));
+    expect([...el.querySelectorAll('[role=list] > [role=listitem]')].map((one) => one.textContent)).toEqual(['Nothing yet']);
+  });
   it('takes what the code sets, as odd as it is', () => {
     const { world, update, text, views } = screen(part('text', 'one', { text: 'x' }), part('progress', 'two', { value: 'glasses', of: '8' }), part('choice', 'three', { options: ['a'] }), part('list', 'four', { items: 'books' }));
     world.set.set('one', { props: { text: 7 } }).set('two', { props: { value: null, of: 'nothing at all (' } }).set('three', { props: { options: null } }).set('four', { props: { items: null, sortBy: {} } });
