@@ -29,6 +29,7 @@ const quiet = () => {};
 const FIRST_NOTE = 'sample-2'; // the one it begins with: some text, and things to do with a date (module-sdk/preview/samples.js)
 const FEATURES = ['reminders', 'tasks'].map((id) => ({ id, enabled: true }));
 const IN_A_NOTE = ['codeblock', 'panel', 'note_action'];
+const LOW = '(max-height: 480px) and (orientation: landscape)'; // a phone that is held sideways
 
 /** Unpacks it on the server, which gives what the app knows of an installed one. Nobody else can find the address where its files are then. */
 function unpack({ ask, file }) {
@@ -46,7 +47,9 @@ function unpack({ ask, file }) {
  *   children      buttons at its foot
  */
 export default function TryModule({ open, onClose, ask, file, name, version, onFail, children }) {
-  const phone = usePhone();
+  const narrow = usePhone();
+  const low = useMediaQuery(LOW);
+  const phone = narrow || low; // it has the whole screen
   const app = useTheme().palette.mode;
   const [mode, setMode] = useState(null); // 'dark' or 'light'; null: as the app
   const dark = (mode || app) === 'dark';
@@ -57,26 +60,30 @@ export default function TryModule({ open, onClose, ask, file, name, version, onF
       open={open}
       onClose={onClose}
       title={t('Trying {name} {version}', { name, version })}
-      subtitle={phone ? undefined : quietLine}
+      subtitle={narrow && !low ? undefined : quietLine}
       tools={
-        <Tooltip title={other}>
-          <IconButton color="inherit" aria-label={other} onClick={() => setMode(dark ? 'light' : 'dark')}>
-            {dark ? <LightModeOutlined /> : <DarkModeOutlined />}
-          </IconButton>
-        </Tooltip>
+        <>
+          <Tooltip title={other}>
+            <IconButton color="inherit" aria-label={other} onClick={() => setMode(dark ? 'light' : 'dark')}>
+              {dark ? <LightModeOutlined /> : <DarkModeOutlined />}
+            </IconButton>
+          </Tooltip>
+          {low && children}
+        </>
       }
+      page={low}
       bare
       maxWidth="lg"
       paperSx={phone ? undefined : { height: '86%' }}
       data-testid="try-module"
     >
-      {phone && (
+      {narrow && !low && (
         <Typography variant="caption" color="textSecondary" sx={{ px: 2, pb: 1 }}>
           {quietLine}
         </Typography>
       )}
-      <Trial what={{ ask, file }} name={name} dark={dark} phone={phone} foot={!!children} onFail={onFail} onClose={onClose} />
-      {children && <DialogActions sx={phone ? { p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', '& > *': { flex: 1, minHeight: 48 } } : { px: 2.5, py: 1.5 }}>{children}</DialogActions>}
+      <Trial what={{ ask, file }} name={name} dark={dark} phone={phone} foot={!!children && !low} onFail={onFail} onClose={onClose} />
+      {children && !low && <DialogActions sx={phone ? { p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', '& > *': { flex: 1, minHeight: 48 } } : { px: 2.5, py: 1.5 }}>{children}</DialogActions>}
     </FullScreenDialog>
   );
 }
@@ -112,13 +119,16 @@ function Trial({ what, name, dark, phone, foot, onFail, onClose }) {
 
 // Both places go on running: the one that isn't looked at lies under the other.
 const layer = (shown) => ({ position: 'absolute', inset: 0, bgcolor: 'background.default', zIndex: shown ? 1 : 0, opacity: shown ? 1 : 0, transition: transition('opacity', DUR.short4, EASE.standard) });
-const Words = ({ children }) => <Markdown>{children}</Markdown>;
+const Words = ({ children }) => <Markdown pictures={false}>{children}</Markdown>; // (A picture from anywhere would tell its server that somebody tries this.)
 
 function Running({ info, dark, phone, foot, sx }) {
   const { id } = info;
   const outer = useTheme();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const theme = useMemo(() => (dark === (outer.palette.mode === 'dark') ? outer : buildTheme(dark ? 'dark' : 'light', reduced)), [outer, dark, reduced]);
+  const theme = useMemo(() => {
+    const its = dark === (outer.palette.mode === 'dark') ? outer : buildTheme(dark ? 'dark' : 'light', reduced);
+    return { ...its, zIndex: { ...its.zIndex, drawer: its.zIndex.modal } }; // (A panel over the note lies over this window, too.)
+  }, [outer, dark, reduced]);
 
   const page = pageSlot(info);
   const inNote = info.slots.some((s) => IN_A_NOTE.includes(s.type));
@@ -148,8 +158,8 @@ function Running({ info, dark, phone, foot, sx }) {
   const [box, setBox] = useState(null); // (The bar looks at this to see whether the page scrolled, and not at the page under the window.)
 
   return (
-    <Box sx={{ ...sx, display: 'flex', flexDirection: 'column', gap: { xs: 0, sm: 1.5 }, p: { sm: 2 } }}>
-      {page && inNote && <Places value={place} onChange={go} />}
+    <Box sx={{ ...sx, display: 'flex', flexDirection: 'column', gap: phone ? 0 : 1.5, p: phone ? 0 : 2 }}>
+      {page && inNote && <Places value={place} onChange={go} phone={phone} />}
       <ThemeProvider theme={theme}>
         <AuthContext value={auth}>
           <ShellContext value={shell}>
@@ -163,8 +173,7 @@ function Running({ info, dark, phone, foot, sx }) {
                     position: 'relative',
                     overflow: 'hidden',
                     color: 'text.primary',
-                    borderRadius: { sm: '20px' },
-                    boxShadow: { sm: 1 },
+                    ...(!phone && { borderRadius: '20px', boxShadow: 1 }),
                     '--edge-t': '0px',
                     ...(phone && !foot && { mb: 'env(safe-area-inset-bottom)' }),
                     '& .MuiAppBar-root': { viewTransitionName: 'none' },
@@ -219,10 +228,10 @@ function Page({ user, slot, shown, toast }) {
 }
 
 /** Where to look at it: on its page, or in a note. */
-function Places({ value, onChange }) {
+function Places({ value, onChange, phone }) {
   const name = useId();
   return (
-    <Box role="radiogroup" aria-label={t('Where it shows')} sx={{ alignSelf: 'center', display: 'flex', my: { xs: 1, sm: 0 }, border: 1, borderColor: 'divider', borderRadius: '99px', bgcolor: 'background.paper' }}>
+    <Box role="radiogroup" aria-label={t('Where it shows')} sx={{ alignSelf: 'center', display: 'flex', my: phone ? 1 : 0, border: 1, borderColor: 'divider', borderRadius: '99px', bgcolor: 'background.paper' }}>
       {[
         ['page', t('Page')],
         ['note', t('In a note')],
@@ -234,7 +243,7 @@ function Places({ value, onChange }) {
             position: 'relative',
             display: 'grid',
             placeItems: 'center',
-            minHeight: { xs: 44, sm: 36 },
+            minHeight: phone ? 44 : 36,
             minWidth: 112,
             px: 2,
             borderRadius: '99px',

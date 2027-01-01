@@ -399,8 +399,8 @@ export const gallery = {
    * person changed their mind. The app asks them in a window of its own, where they can change the title and the description, and says who will
    * see it: nothing is shared without that. With the id of one of their own it takes the place of that one, and its revision goes up. Who took
    * a copy before keeps it: keep { id, revision } with the copy, and you can say that there is a newer one. Only a page can share
-   * ("not_here"), and only right after a click or a key press ("no_click"). "busy" while a window that you opened is there. What is wrong with
-   * it otherwise is said in the window.
+   * ("not_here"), and only right after a click or a key press ("no_click"). "busy" while a window that you opened is there, "too_big" when content or card are
+   * over their limits. What is wrong with it otherwise is said in the window.
    */
   share: (what) => inWindow('gallery.share', what),
   /** { id, title } -> whether the person told the admins what is wrong with it, in a window of the app. As for share(). */

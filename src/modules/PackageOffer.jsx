@@ -26,6 +26,7 @@ import { questionWords } from './installQuestions';
 import { Asks, standing, withAsk } from './packageAsks';
 import { About, Line, Tile } from './PackageParts';
 import { useModuleSwitch } from './useModuleSwitch';
+import { useHeldPresses } from './custom/heldPresses';
 import { modulePath, pageSlot, translated } from './custom/info';
 
 const TryModule = lazyDialog(() => import('../trying/TryModule'));
@@ -69,6 +70,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
     const timer = setTimeout(() => setSlow(true), PATIENCE);
     return () => clearTimeout(timer);
   }, []);
+  useHeldPresses(open && info);
   const done = step === 'installed' || step === 'asked';
   useEffect(() => {
     if (done) main.current?.focus();

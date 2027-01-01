@@ -14,7 +14,7 @@ const still = async () => {};
 
 const Plain = ({ children }) => (
   <Typography component="div" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-    {children}
+    {children.replace(/!\[.*?\]\(.*?\)/g, '').trim()}
   </Typography>
 );
 
@@ -62,7 +62,7 @@ export default function TryNote({ user, notes, id, reading = false, top, Words =
               ))}
             </Box>
           )}
-          {parts.map((part, i) => (part.renderer ? <Block key={`${id} ${i}`} {...part} editable={editable} onCode={(code, was) => write(i, code, was)} /> : <Words key={`${id} ${i}`}>{part.text.replace(/!\[.*?\]\(.*?\)/g, '').trim()}</Words>))}
+          {parts.map((part, i) => (part.renderer ? <Block key={`${id} ${i}`} {...part} editable={editable} onCode={(code, was) => write(i, code, was)} /> : <Words key={`${id} ${i}`}>{part.text}</Words>))}
           {Object.values(renderers)
             .filter((renderer) => !parts.some((part) => part.renderer === renderer))
             .map((renderer) => (

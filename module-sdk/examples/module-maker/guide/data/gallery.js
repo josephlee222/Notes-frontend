@@ -97,7 +97,7 @@ export default [
       'Say before what goes along that people may not think of, such as names or pictures.',
       { tip: 'Keep what comes back with the thing that was shared. With its `id`, sharing it again brings it up to date, and it keeps its place and its `takes`.' },
     ],
-    errors: [CLICK, PAGE, BUSY, no('-32600', 'It has no title or no kind, or it can\'t be JSON.'), OLD],
+    errors: [CLICK, PAGE, BUSY, no('too_big', 'It is over 300 KB, or its card over 6 KB.'), no('-32600', 'It has no title or no kind, or it can\'t be JSON.'), OLD],
     example: "when.pressed('share', async () => {\n  const shared = await gallery.share({\n    id: data.shared?.id,\n    kind: 'recipe',\n    title: data.title,\n    languages: ['en'],\n    card: { steps: data.steps.length },\n    content: { title: data.title, steps: data.steps },\n  });\n  if (shared) data.shared = shared;\n});",
     see: ['gallery.remove', 'limits-gallery', 'permission:gallery'],
   },

@@ -143,8 +143,9 @@ function DrawnBlock({ renderer, code, children }) {
   );
 }
 
-// moduleBlocks: let custom modules draw their code blocks (small previews never do).
-export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, linkImages = true, imageSizes = null, moduleBlocks = imageWidth >= 900 }) {
+// moduleBlocks: let custom modules draw their code blocks (small previews never do). pictures: false shows only what is said about them,
+// where nothing may be fetched for a text.
+export default function Markdown({ children, onToggleTask, onWikiLink, wikiExists, imageWidth = 960, pictures = true, linkImages = true, imageSizes = null, moduleBlocks = imageWidth >= 900 }) {
   const on = useContentModules();
   const drawn = useCodeRenderers();
   const ex = useExtras(children, on.math);
@@ -159,6 +160,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
   const components = useMemo(() => {
   const media = {
     img({ src, alt, node: _node, ...props }) {
+      if (!pictures) return alt;
       if (AUDIO_RE.test(src || '')) {
         const label = (alt || t('Voice note')).replace(/^🎤\s*/, '🎤 ');
         if (!on.media) return <PlainLink href={src}>{label}</PlainLink>;
@@ -239,7 +241,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         },
       }
     : media;
-  }, [imageWidth, linkImages, toggles, links, cb, on, drawn, moduleBlocks]);
+  }, [imageWidth, pictures, linkImages, toggles, links, cb, on, drawn, moduleBlocks]);
   return (
     <Box
       ref={rootRef}

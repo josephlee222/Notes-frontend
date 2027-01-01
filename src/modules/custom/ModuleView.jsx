@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
@@ -9,6 +9,7 @@ import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, transition, useEnterClass } from '../../motion';
 import { useLatest } from '../../useLatest';
+import { useHeldPresses } from './heldPresses';
 import { iconFor, missingConsent } from './info';
 import { permissionIcon } from './permissionIcons';
 import { permissionLong, permissionShort } from './words';
@@ -70,6 +71,8 @@ export function Consent({ id, info, onCancel, onDone }) {
   const { consent } = useContext(ServerContext);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false); // updated while the question was on screen
+  const box = useRef(null);
+  useHeldPresses(true, box);
   const missing = missingConsent(info);
   const again = (info.granted || []).length > 0;
   const Icon = iconFor(info, ExtensionOutlined);
@@ -89,7 +92,7 @@ export function Consent({ id, info, onCancel, onDone }) {
     }
   };
   return (
-    <Box sx={{ height: '100%', overflowY: 'auto' }}>
+    <Box ref={box} sx={{ height: '100%', overflowY: 'auto' }}>
       <StateView
         Icon={Icon}
         title={again || changed ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}

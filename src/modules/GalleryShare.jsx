@@ -16,6 +16,7 @@ import { Morph } from '../motion';
 import { Gallery } from './gallery';
 import { Line } from './PackageParts';
 import { DESCRIPTION_MAX, TITLE_MAX } from './custom/gallery';
+import { useHeldPresses } from './custom/heldPresses';
 
 /** What a language is called in itself. */
 function nameOf(tag) {
@@ -44,6 +45,9 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
   const [before, setBefore] = useState(item.id); // what it takes the place of
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  useHeldPresses(open);
+  // (As the module has them: they can only be read here. But nothing goes out that isn't shown.)
+  const others = [...new Set([item.title_localized, item.description_localized].flatMap(Object.keys))];
   const changed = title !== item.title || description !== item.description;
 
   const share = async () => {
@@ -82,7 +86,20 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
             <Say Icon={PersonOutlined}>{t('Your name is shown: {name}.', { name: user?.display_name || user?.username })}</Say>
             <Say Icon={VisibilityOutlined}>{t('Everything in it is shared, pictures too.')}</Say>
             {before && <Say Icon={HistoryRounded}>{t('Existing copies stay as they are.')}</Say>}
-            {Object.keys({ ...item.title_localized, ...item.description_localized }).length > 0 && <Say Icon={TranslateRounded}>{t('Other languages keep their titles.')}</Say>}
+            {others.length > 0 && (
+              <Say Icon={TranslateRounded}>
+                {t('Other languages')}
+                {others.map((tag) => (
+                  <Box key={tag} lang={tag} sx={{ mt: 1 }}>
+                    <Typography variant="caption" color="textSecondary" component="div">
+                      {nameOf(tag)}
+                    </Typography>
+                    {item.title_localized[tag]}
+                    <Box sx={{ color: 'text.secondary', whiteSpace: 'pre-wrap' }}>{item.description_localized[tag]}</Box>
+                  </Box>
+                ))}
+              </Say>
+            )}
           </Box>
           {item.languages.length > 0 && (
             <Box role="list" aria-label={t('Languages')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 2 }}>
@@ -116,7 +133,7 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
 const Say = ({ Icon, children }) => (
   <Box component="li" sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
     <Icon sx={{ color: 'text.secondary' }} />
-    <Typography variant="body2" sx={{ pt: 0.25, minWidth: 0, overflowWrap: 'anywhere' }}>
+    <Typography variant="body2" component="div" sx={{ pt: 0.25, minWidth: 0, overflowWrap: 'anywhere' }}>
       {children}
     </Typography>
   </Box>

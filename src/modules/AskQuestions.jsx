@@ -9,7 +9,7 @@ import { SwitchRow } from '../components/SwitchRow';
 import { localized, t } from '../i18n';
 import { isEnter } from '../keys';
 import { Morph } from '../motion';
-import { isQuestion, questionWords } from './installQuestions';
+import { isQuestion, questionWords, renamed } from './installQuestions';
 import { WORDS_MAX } from './packageAsks';
 import { About, Line } from './PackageParts';
 
@@ -69,23 +69,24 @@ function Question({ open, title, yes, onYes, onClose, children }) {
  */
 export function InstallAsked({ open, asked, off, onYes, onClose }) {
   const [on, setOn] = useState(true);
-  const [changed, setChanged] = useState(null); // another version was installed meanwhile: { code, installed }
-  const name = localized(asked, 'name');
-  const was = asked.installed?.version;
-  const question = changed || (asked.code && { code: asked.code, installed: was });
-  const [title, text, yes] = question ? questionWords({ ...question, name, version: asked.version }) : [t('Install {name} {version}?', { name, version: asked.version }), was && t('Replaces {name} {version} for everyone.', { name, version: was }), t('Install')];
+  const [changed, setChanged] = useState(null); // another version was installed meanwhile: { code, runs }
+  const now = { ...asked, name: localized(asked, 'name'), ...(changed && { code: changed.code, installed: changed.runs }) };
+  const { name, version, code, installed: was } = now;
+  const [title, text, yes] = code
+    ? questionWords({ code, name, version, installed: was.version })
+    : [t('Install {name} {version}?', { name, version }), was && !renamed(now) && t('Replaces {name} {version} for everyone.', { name, version: was.version }), t('Install')];
   const install = async () => {
     try {
-      await onYes({ on: off && on, sure: !!question });
+      await onYes({ on: off && on, sure: !!code });
     } catch (e) {
-      if (!isQuestion(e) || question) throw e;
+      if (!isQuestion(e) || code) throw e;
       setChanged(e.data);
     }
   };
   return (
     <Question open={open} title={title} yes={yes} onYes={install} onClose={onClose}>
       {text && <Typography color="textSecondary">{text}</Typography>}
-      <About info={{ ...asked, name }} />
+      <About info={now} />
       {off && (
         <Box sx={{ mt: 2.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
           <SwitchRow title={t('Turn on for {name}', { name: asked.by.name })} hint={on ? t('Others can turn it on in Settings') : t('Off for everyone until you change that in Admin › Features')} checked={on} onChange={setOn} />
