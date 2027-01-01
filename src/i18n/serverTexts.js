@@ -104,7 +104,7 @@ export const SERVER_TEXTS = [
   msg('Add a title', 'server'),
   msg('Too large: the limit is {n} KB', 'server'),
   msg('You can only share {n} times a day', 'server'),
-  msg("You've shared too many. Remove one first.", 'server'),
+  msg("You've shared too many. Stop sharing one first.", 'server'),
   msg('The gallery is full. Tell an admin.', 'server'),
   msg('This module has no webhook', 'server'),
   msg("{host} wasn't found", 'server'),

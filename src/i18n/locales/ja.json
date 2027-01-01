@@ -848,7 +848,7 @@
   "Add a title||server": "タイトルを入力してください",
   "Too large: the limit is {n} KB||server": "大きすぎます（上限{n} KB）",
   "You can only share {n} times a day||server": "共有は1日{n}回までです",
-  "You've shared too many. Remove one first.||server": "共有が多すぎます。先に1件削除してください。",
+  "You've shared too many. Stop sharing one first.||server": "共有が多すぎます。先に1件の共有を停止してください。",
   "The gallery is full. Tell an admin.||server": "ギャラリーがいっぱいです。管理者に伝えてください。",
   "This module has no webhook||server": "このモジュールにはWebhookがありません",
   "{host} wasn't found||server": "{host}が見つかりませんでした",

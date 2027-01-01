@@ -66,7 +66,7 @@ export function galleryMethods(data, keep) {
       if (sizeOf(item.content) > CONTENT_MOST) refuse('Too large: the limit is 300 KB', 'too_big', { size, limit: CONTENT_MOST });
       if (!item.title.trim()) wrong('Add a title');
       const was = id == null ? null : own(id);
-      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse("You've shared too many. Remove one first.", 'gallery_full');
+      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse("You've shared too many. Stop sharing one first.", 'gallery_full');
       const at = time(Date.now());
       const now = { takes: 0, created_at: at, id: `mine-${Date.now().toString(36)}-${data.gallery.length}`, author: MY_NAME, mine: true, ...was, ...item, revision: (was?.revision || 0) + 1, size, made_with: version, updated_at: at };
       if (was) data.gallery.splice(data.gallery.indexOf(was), 1, now);
