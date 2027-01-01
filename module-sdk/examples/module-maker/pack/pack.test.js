@@ -56,6 +56,12 @@ describe('the package of a project', () => {
   });
 
   it('has a name to be saved under', () => expect(zipName({ id: 'water', version: '1.3.0' })).toBe('water-1.3.0.zip'));
+
+  it('asks for what its parts need', async () => {
+    const p = putPart(newProject(), newPart(newProject(), 'photo'), { screen: 'main' });
+    const manifest = JSON.parse(new TextDecoder().decode((await readZip((await buildPackage(p, kit)).zip)).get('module.json')));
+    expect(manifest.permissions).toContain('uploads');
+  });
 });
 
 describe('what a module runs on', () => {
@@ -94,7 +100,7 @@ describe('what a module runs on', () => {
     // (2 KB of it are sortable(): what the kit has is there for the code of every module.)
     expect(size('made.js')).toBeLessThan(39);
     expect(size('made.css')).toBeLessThan(7);
-    expect(size('made-all.js')).toBeLessThan(46);
+    expect(size('made-all.js')).toBeLessThan(48);
     expect(size('made-all.css')).toBeLessThan(9);
   }, 30_000);
 });

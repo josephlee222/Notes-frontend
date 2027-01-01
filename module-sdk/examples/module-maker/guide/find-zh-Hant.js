@@ -6,7 +6,7 @@ export const FIND = {
   // What one wants to do
   action: '動作 操作', actions: '動作 操作', add: '加入 新增 加上 添加', append: '附加 加在後面 加到最後 接在後面', arrange: '排列', ask: '詢問 提問 請問使用者', begin: '開始 入門', cancel: '取消', catch: '攔截 捕捉', change: '變更 修改 更改 改變 編輯 改',
   changed: '變更 有變更 改變', changes: '變更 改變', check: '檢查 驗證', choose: '選擇 挑選 選', clear: '清除 清空', click: '點擊 點按 點一下 按下 點選', close: '關閉 關掉', combine: '合併 結合', compare: '比較', convert: '轉換 轉成', copy: '複製 拷貝',
-  count: '計數 計算數量 幾個 數量 個數', create: '建立 新增 新建 製作', created: '建立 新增', cut: '分割 切開', debug: '除錯 偵錯', delete: '刪除 刪掉', deleted: '刪除 已刪除', dismiss: '關閉 關掉', display: '顯示', download: '下載', drag: '拖曳 拖拉 拖放', draw: '繪製 畫圖 繪圖 畫',
+  count: '計數 計算數量 幾個 數量 個數', create: '建立 新增 新建 製作', created: '建立 新增', cut: '分割 切開', debug: '除錯 偵錯', debugger: '偵錯工具 排查', trace: '追蹤', inspect: '檢查 查看', highlight: '亮起 醒目提示', delete: '刪除 刪掉', deleted: '刪除 已刪除', dismiss: '關閉 關掉', display: '顯示', download: '下載', drag: '拖曳 拖拉 拖放', draw: '繪製 畫圖 繪圖 畫',
   drawing: '繪圖 畫圖', drop: '放下 拖放', edit: '編輯 修改 變更', edited: '編輯 修改', embed: '嵌入 內嵌', erase: '清除 刪除', explain: '說明 解釋', export: '匯出 輸出', fetch: '抓取 取得資料 擷取 抓 連接', fill: '填入 填寫', filter: '篩選 過濾', find: '尋找 找到 找 查詢', follow: '跟著更新', format: '格式 格式化',
   get: '取得 獲取', go: '前往 跳到 切換到', happen: '發生', hide: '隱藏 藏起來', ignore: '忽略 略過', import: '匯入 引入', includes: '包含 含有', install: '安裝', invisible: '隱藏 看不見', join: '合併 連接 串接', jump: '跳到 捲動到', keep: '保存 保留 留住', learn: '學習 教學', leave: '離開', listen: '監聽 偵測', load: '載入 讀取', loading: '載入中',
   look: '查看 外觀', make: '製作 建立 做出', merge: '合併', move: '移動', navigate: '前往 切換頁面 導覽 另一個畫面', notify: '通知 告知', notification: '通知 提示', observe: '監看 監聽', open: '開啟 打開', opened: '開啟 打開', pack: '打包', paste: '貼上', persist: '保存 永久保存', pick: '選擇 挑選', play: '播放', press: '按下 按', preview: '預覽 試用',
@@ -19,6 +19,7 @@ export const FIND = {
   clean: '清理', trim: '去掉空格 去除空白', strip: '去除', separate: '分開', concat: '串接 相加',
 
   // Parts and what is on a screen
+  appointments: '行程 預約', plan: '計畫 安排', alarm: '鬧鐘', pomodoro: '番茄鐘', dates: '日期',
   trend: '趨勢 走勢', donut: '環圈圖 圓環圖', pull: '拖曳 滑動', volume: '音量', rating: '評分', score: '分數 評分 得分', review: '評價 評論', favourite: '最愛 收藏 喜歡',
   area: '區域', backdrop: '背景遮罩', bars: '長條', box: '方塊', choice: '選擇 選項', choices: '選項 選擇', codeblock: '程式碼區塊 區塊', columns: '欄', custom: '自訂 自己做', description: '說明 描述', diagram: '圖表', div: '容器', form: '表單', free: '自由', gallery: '圖庫 相簿', graph: '圖表 統計圖', grey: '灰色', group: '群組 分組', hr: '分隔線', img: '圖片', inline: '行內',
   horizontal: '水平 左右', vertical: '垂直 上下', label: '標籤 顯示文字', navigation: '導覽 切換畫面', node: '元素', paragraph: '段落', picker: '選擇器', places: '顯示位置 位置', place: '位置', popover: '彈出卡片', ring: '圓環', rows: '列', separator: '分隔線 分隔符號', setting: '設定', snack: '提示訊息', stack: '堆疊', statistics: '統計', stepper: '加減按鈕', template: '範本 樣板', tiles: '磚', ui: '介面',

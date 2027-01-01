@@ -15,6 +15,7 @@
 // What a part may say besides its props:
 //   pressed, edited, done, moved   what can happen to it, see EVENTS: true, or how the planner says it here
 //   valued   what part('name').value is: 'number', 'text', 'yesno' or 'date'      does: ['start', …]   what else code and blocks can do with it: part('name').start()
+//   needs    ['uploads']: the permissions that a module with such a part asks for
 //   holds    other parts can be in it      repeats: they are drawn for each thing of props.items, and a press is about one of them
 //   only     ['tab']: what it can hold, when not anything      inside: 'tabs': the only kind it can be in, which has it in its `only`. Elsewhere it becomes a column
 //   starts   [{ type, props }]: the parts that a new one has in it
@@ -27,8 +28,10 @@ const OPENS = { key: 'opens', kind: 'screen', name: 'Opens screen', help: 'Goes 
 const LABEL = { key: 'label', kind: 'text', name: 'Label' };
 const UNIT = { key: 'unit', kind: 'text', name: 'Unit', help: 'Stands after the number, such as km.', more: true };
 const STEP = { key: 'step', kind: 'number', name: 'Each step', start: 1, more: true };
+const FIT = { key: 'fit', kind: 'choice', name: 'Fills', options: [word('cover', 'All of the room'), word('contain', 'Show all of it')], start: 'cover', more: true };
 const isPie = ({ look }) => look === 'pie';
 const notPie = (props) => !isPie(props);
+const isDown = ({ way }) => way !== 'up';
 
 /** What can happen to a part, when.pressed('add', …), and how the planner says it. In this order: what a field is there for comes first. */
 export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card was moved' };
@@ -69,7 +72,7 @@ export const CATALOGUE = [
       { key: 'from', kind: 'picture', name: 'Picture' },
       { key: 'words', kind: 'text', name: 'What is in it', help: "For people who can't see it, and when it can't be shown." },
       { key: 'height', kind: 'choice', name: 'Height', options: [word('icon', 'Icon'), word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large'), word('whole', 'As it is')], start: 'medium' },
-      { key: 'fit', kind: 'choice', name: 'Fills', options: [word('cover', 'All of the room'), word('contain', 'Show all of it')], start: 'cover', more: true },
+      FIT,
     ],
   },
   {
@@ -110,6 +113,18 @@ export const CATALOGUE = [
       { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the picked day in', optional: true },
       { key: 'look', kind: 'choice', name: 'Marks', options: [word('dots', 'Dots'), word('filled', 'Filled')], start: 'dots' },
       { key: 'days', kind: 'choice', name: 'Can be picked', options: [word('all', 'All days'), word('past', 'Until today'), word('future', 'From today')], start: 'all', more: true },
+    ],
+  },
+  {
+    type: 'timer', group: 'show', name: 'Timer', icon: 'TimerOutlined', about: 'Counts down or up, also while the screen is off.', done: true, valued: 'number', does: ['start', 'pause', 'reset'], wide: true, large: true,
+    props: [
+      LABEL,
+      { key: 'way', kind: 'choice', name: 'Counts', options: [word('down', 'Down'), word('up', 'Up')], start: 'down' },
+      { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'A number or a sum, such as rest / 60.', when: isDown },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('ring', 'Ring'), word('plain', 'Only the time')], start: 'ring' },
+      { key: 'sound', kind: 'yesno', name: 'Sound when the time is up', start: true, when: isDown },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Then it goes on when the module is closed and opened again.' },
+      { key: 'buttons', kind: 'yesno', name: 'Show its buttons', start: true, more: true },
     ],
   },
   { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', wide: true, props: [] },
@@ -174,6 +189,15 @@ export const CATALOGUE = [
       { key: 'data', kind: 'data', of: ['number'], name: 'Keeps its number in' },
       { key: 'most', kind: 'number', name: 'How many stars', start: 5, min: 2, max: 10 },
       { key: 'icon', kind: 'icon', name: 'Another icon', more: true },
+    ],
+  },
+  {
+    type: 'photo', group: 'press', name: 'Photo', icon: 'AddAPhotoOutlined', about: 'A picture that the person adds, from their device or the camera.', edited: true, valued: 'text', needs: ['uploads'], large: true,
+    props: [
+      LABEL,
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps its address in' },
+      { key: 'height', kind: 'choice', name: 'Height', options: [word('small', 'Small'), word('medium', 'Medium'), word('large', 'Large')], start: 'medium' },
+      FIT,
     ],
   },
   {
@@ -273,7 +297,7 @@ export const CATALOGUE = [
     props: [{ key: 'text', kind: 'text', name: 'Text', start: 'Tab' }, { key: 'icon', kind: 'icon', name: 'Icon' }, GAP],
   },
   {
-    type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true, wide: true,
+    type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true, needs: ['notes.read', 'events'], wide: true,
     props: [
       { key: 'label', kind: 'label', name: 'With the label' },
       { key: 'nested', kind: 'yesno', name: 'And the labels under it', when: (props) => !!props.label },

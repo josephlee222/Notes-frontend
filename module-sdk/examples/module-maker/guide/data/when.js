@@ -48,7 +48,7 @@ export default [
     body: ['When the time was up while the module was closed, this runs once as soon as the module is open again.'],
     gives: STOP,
     example: "when.done('rest', () => {\n  data.rounds += 1;\n  toast('Time for a break');\n});",
-    see: ['part.start', 'when.every'],
+    see: ['parts.timer', 'part.start', 'when.every'],
   },
   {
     id: 'when.moved', kind: 'command', code: 'when.moved(part, fn)', find: 'board card drag drop column order kanban',

@@ -11,7 +11,7 @@ export default [
     { code: "when.pressed('add', async () => {\n  const text = data.draft;\n  data.draft = '';\n  try {\n    await notes.create({ title: text });\n  } catch (error) {\n    data.draft = text; // what was typed isn't lost\n    toast(trouble(error));\n  }\n});" },
     { heading: 'Look for mistakes' },
     'Write `console.log(data.books)` where you want to look: it shows under the preview. A mistake there says the file and the line, and a press leads to it.',
-  ], { find: 'debug mistake exception catch console log bug', see: ['error-codes', 'trouble', 'try-and-pack'] }),
+  ], { find: 'debug mistake exception catch console log bug', see: ['error-codes', 'trouble', 'watch-it-run', 'try-and-pack'] }),
   tip('tip-languages', 'More than one language', 'Write all texts in one language. Their translations go on the page Words.', [
     { list: [
       'Texts of parts, and of `toast()`, `confirm()`, `ask()`, `choose()` and `tell()`, are translated by themselves. Everything else that people see goes through `t()`.',

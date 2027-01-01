@@ -62,7 +62,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
         find({ x, y }, what) {
           if (!now.current) return null;
           const { left, top } = layer.current.getBoundingClientRect();
-          return dropAt(now.current.root, { x: x - left, y: y - top }, what.name, what.type ?? what.tile.type);
+          return dropAt(now.current.root, { x: x - left, y: y - top }, what.name, what.type);
         },
       }),
     [drag, now, layer],

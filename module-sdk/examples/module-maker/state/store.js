@@ -2,7 +2,8 @@
 //   projects            { [key]: { name, names, summary, summaries, color, icon, version, places, at, size, packed } }   what the first page shows (names: language -> name)
 //   p:<key>             a project, packed tightly: { z } (base64 of deflated JSON), or { json } where a browser can't pack
 //   v:<key>:<version>   how it was when it was packed: the same, with { at, version }
-import { useEffect, useSyncExternalStore } from 'react';
+// (Parts of one's own are in parts.js.)
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { storage } from 'notes-sdk';
 import { kept, mergeFields } from 'notes-kit';
 import { deflate } from '../../../zip.mjs';
@@ -10,22 +11,28 @@ import { tidy } from '../model/project.js';
 
 const VERSIONS = 5; // how many are kept of a project that were packed
 const OTHERS = 3; // and how many that were put aside
+const MOST = 8 * 1024 * 1024; // letters that may come out of a packed one: nothing but spaces packs into a thousandth, and may come from anyone
 export const PICTURES_MOST = 200 * 1024; // of a project, as they are kept
 
 /** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. */
-function mergeCards(mine, theirs, before) {
+export function mergeCards(mine, theirs, before) {
   const all = mergeFields(mine, theirs, before);
   for (const key of Object.keys(all)) if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
   return all;
 }
 export const index = kept('projects', {}, { merge: mergeCards, store: storage });
-/** What the first page shows: { projects: [{ key, name, … }], loading, error, reload }, the one that was changed last first. */
-export function useProjects() {
-  const { value, ready, error } = useSyncExternalStore(index.onChange, () => index.state);
-  useEffect(() => void index.load().catch(() => {}), []);
-  const projects = Object.entries(value).map(([key, card]) => ({ key, ...card })).sort((a, b) => b.at - a.at);
-  return { projects, loading: !ready, error, reload: () => index.load().catch(() => {}) };
+/** The cards of such an index: { cards: [{ key, name, … }], loading, error, reload }, the one that was changed last first. again: read it again when it is there already. */
+export function useCards(of, { again = true } = {}) {
+  const { value, ready, error } = useSyncExternalStore(of.onChange, () => of.state);
+  useEffect(() => void ((again || !of.ready) && of.load().catch(() => {})), [of, again]);
+  const cards = useMemo(() => Object.entries(value).map(([key, card]) => ({ key, ...card })).sort((a, b) => b.at - a.at), [value]);
+  return { cards, loading: !ready, error, reload: () => of.load().catch(() => {}) };
 }
+/** What the first page shows. */
+export const useProjects = () => {
+  const { cards: projects, ...rest } = useCards(index);
+  return { projects, ...rest };
+};
 const text = new TextEncoder();
 /** (In pieces: a long list of arguments is too much for some browsers.) */
 function base64(bytes) {
@@ -34,19 +41,30 @@ function base64(bytes) {
   return btoa(all);
 }
 const bytesOf = (code) => Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
-async function shrink(project) {
+/** A project as it is kept: { z } or { json }. */
+export async function shrink(project) {
   const json = JSON.stringify(project);
   const packed = await deflate(text.encode(json));
   return packed ? { z: base64(packed) } : { json };
 }
-async function grow({ z, json }) {
-  if (json) return tidy(JSON.parse(json));
-  const stream = new Blob([bytesOf(z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return tidy(JSON.parse(await new Response(stream).text()));
+/** What is in there, as it was put in: nothing is put right yet. Rejects when it is broken, or much too large. */
+export async function unpack({ z, json }) {
+  if (json) return JSON.parse(json);
+  const reader = new Blob([bytesOf(z)]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const decoder = new TextDecoder();
+  let all = '';
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    all += decoder.decode(part.value, { stream: true });
+    if (all.length <= MOST) continue;
+    reader.cancel().catch(() => {});
+    throw Object.assign(new Error('This is too large'), { code: 'too_big' });
+  }
+  return JSON.parse(all + decoder.decode());
 }
+const grow = async (value) => tidy(await unpack(value));
 
 const gone = new Set(); // (one that is still open on the page may want to save itself)
-const newKey = () => Math.random().toString(36).slice(2, 10);
+export const newKey = () => Math.random().toString(36).slice(2, 10);
 /** A text of a project in its other languages: { ja: '…' }. */
 const inOthers = (project, text) => Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, text && all[text]]).filter(([, own]) => own));
 /** What the first page shows of a project. */

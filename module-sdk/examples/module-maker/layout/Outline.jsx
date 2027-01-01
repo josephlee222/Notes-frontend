@@ -88,7 +88,7 @@ export function Outline({ onPicked }) {
           });
           const found = dropInRows(measured, { x, y }, { left: tree.current.getBoundingClientRect().left + LEFT + 20, step: STEP, moving: what.name });
           // (Right in tabs there are only tabs: it goes into the open one.)
-          const into = fitPlace(project, { screen, inside: found.inside ?? undefined }, what.type ?? what.tile.type, panes)?.inside;
+          const into = fitPlace(project, { screen, inside: found.inside ?? undefined }, what.type, panes)?.inside;
           return into && into !== found.inside ? { inside: into, row: into, where: 'in', same: false } : found;
         },
       }),

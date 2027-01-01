@@ -17,7 +17,9 @@ function mayChange(w, v, lines) {
   const text = lines.join('\n');
   const own = [...w.known.functions.keys()].map(escaped);
   const is = escaped(v.code.replace(/\.length$/, ''));
-  return typeof v.literal !== 'number' && new RegExp(`(?<![\\p{L}\\p{N}_$.])(?:${is}(?:\\s*[-+]?=(?!=)|\\.(?:push|splice)\\()|await |reset\\(${own.length ? `|(?:${own.join('|')})\\(` : ''})`, 'u').test(text);
+  // (A number under a name of this function is nothing that others could change.)
+  const others = is.includes('.') ? `|await |reset\\(${own.length ? `|(?:${own.join('|')})\\(` : ''}` : '';
+  return typeof v.literal !== 'number' && new RegExp(`(?<![\\p{L}\\p{N}_$.])(?:${is}(?:\\s*[-+]?=(?!=)|\\.(?:push|splice)\\()${others})`, 'u').test(text);
 }
 /** What is worked out once, before the loop: 3, data.goal, or kept under a name. lines: what is in the loop. */
 const once = (w, name, v, lines = []) => (isPlain(v) && !mayChange(w, v, lines) ? v : w.first(name, v));

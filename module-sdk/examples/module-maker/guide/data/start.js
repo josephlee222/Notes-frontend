@@ -127,11 +127,30 @@ export default [
     'The maker writes the rest: `page.html` and `page.js` start a place, `project.js` has the layout, `words.js` the translations, and `kit.js` is all that this guide is about.',
   ], { find: 'import export module file run start order lifecycle shared function css style library', see: ['when.opens', 'blocks-and-code', 'start', 'outside-files'] }),
 
+  topic('own-parts', 'Your own parts', 'A part that you made once can be kept with all it does, and put into any of your modules.', [
+    { heading: 'Save one' },
+    { steps: [
+      'Select it on the screen: a button, or a card with all that is in it.',
+      'Press "Save as your own part" in the bar under the screen. On a phone it is at the end of what can be set.',
+      'Look at what goes along, and give it a name.',
+    ] },
+    'It takes along what happens when it is pressed or changed, and the data, the shared functions, the screens and the pictures that it uses. It is a copy: what you change in the module later doesn\'t change it. Save it again under the same name, and it is replaced.',
+    { heading: 'Put one in' },
+    'Your parts come first in the list of parts, under "Yours". Press one, or drag it onto the screen. One step back takes out all that came with it.',
+    { heading: 'When a name is there already' },
+    { list: [
+      'Parts, functions and screens get a new one, in the blocks and in the code, too: `add` becomes `add2`.',
+      'About data you are asked. With "Use what is here" both work with the same `count`, with "Keep it apart" the new one gets `count2`.',
+    ] },
+    'A part that was made with code can go onto a screen with blocks. You are asked before those blocks have to become code.',
+    { tip: 'Your parts are kept like your modules: for you alone, on all your devices.' },
+  ], { find: 'reuse library save copy template snippet favorite', see: ['screens-parts-data', 'the-parts', 'blocks-and-code'] }),
+
   topic('try-and-pack', 'Try it and pack it', 'The preview runs the real module with made-up notes. Packing makes a file that Notes can install.', [
     { heading: 'Try it' },
     { list: [
       'The preview starts again a moment after each change.',
-      'Under it are the messages: what `console.log()` says, what went wrong and where, and what the module asked of the app. Press one to get to its line.',
+      'Under it you can [watch it run](watch-it-run): its messages, its data, and which blocks run.',
       'Try it in each language, in dark, and with no notes at all.',
       'Websites can\'t be reached from the preview, and nothing calls a webhook there. Both work once the module is installed.',
     ] },
@@ -142,7 +161,28 @@ export default [
       'The project goes into the file. Whoever gets it can open it here and change it. You can switch that off.',
       'Who runs the server decides who may install modules.',
     ] },
-  ], { find: 'preview debug console test run install zip export publish share version update backup', see: ['tip-errors', 'limits-package', 'field.version'] }),
+  ], { find: 'preview debug console test run install zip export publish share version update backup', see: ['watch-it-run', 'tip-errors', 'limits-package', 'field.version'] }),
+
+  topic('watch-it-run', 'Watch it run', 'Under the preview you see what the module says, what its data is at the moment, and which blocks run.', [
+    { heading: 'Messages' },
+    'What `console.log()` says, what went wrong and where, and what the module asked of the app. Press one to get to its block or its line.',
+    { heading: 'Data' },
+    'Each piece of data as it is now. What changes lights up for a moment.',
+    { list: [
+      'Press one to change it, and the module follows as if it had done that itself. So you can look at the tenth glass without pressing ten times.',
+      '"Start afresh" gives it back what it starts with.',
+      'This only changes what is in the preview. What the data starts with is set in Details.',
+    ] },
+    { heading: 'See it run' },
+    'Switch this on, and press something in the preview.',
+    { list: [
+      'The blocks light up one after the other as they run, and so do lines of code.',
+      'Beside them stands what came of it: "Yes" or "No" at an "if", `= 4` where data was changed, `12×` where something was repeated.',
+      'The list under the preview says the same in words. Press a step to get to its block or its line.',
+      'When something runs on another screen, a word at the bottom says where, and "Show" leads there.',
+    ] },
+    { tip: 'Does nothing happen when you press a button? Then it says so here, and "Add blocks" leads to where they go.' },
+  ], { find: 'debugger trace step inspect variable value live highlight log console', see: ['try-and-pack', 'tip-errors', 'data'] }),
 
   topic('with-keys', 'With the keyboard', 'Everything here can be done without a mouse. These keys are for the module maker itself.', [
     { table: { head: ['Everywhere', 'What it does'], rows: [

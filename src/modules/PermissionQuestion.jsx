@@ -1,14 +1,14 @@
-import { useId, useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, Typography } from '@mui/material';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
-import { Api } from '../api';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
 import { sentences, t, tn } from '../i18n';
 import { Morph } from '../motion';
 import { Line, Permissions } from './PackageParts';
 import { CustomIcon } from './custom/info';
+import { ServerContext } from './custom/server';
 
 /**
  * A module asks for something that it can do without (permissions.ask, see custom/bridge.js), after somebody pressed what
@@ -19,6 +19,7 @@ import { CustomIcon } from './custom/info';
 export default function PermissionQuestion({ open, id, info, names, onClose }) {
   const { updateUser } = useAuth();
   const { toast } = useShell();
+  const { consent } = useContext(ServerContext);
   const title = useId();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -27,7 +28,7 @@ export default function PermissionQuestion({ open, id, info, names, onClose }) {
     setBusy(true);
     setProblem('');
     try {
-      const modules = await Api.moduleConsent(id, true, { optional: names });
+      const modules = await consent(id, true, { optional: names });
       updateUser((u) => ({ ...u, modules }));
       onClose(true);
     } catch (e) {

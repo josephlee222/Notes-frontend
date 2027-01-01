@@ -46,13 +46,16 @@ export function makeLights(ws) {
         const block = ws.getBlockById(id);
         if (!block || block.outputConnection) continue;
         const root = block.getSvgRoot();
-        const pill = old.get(id)?.root === root ? old.get(id) : make(root);
-        old.delete(id);
+        const same = old.get(id)?.root === root;
+        const pill = same ? old.get(id) : make(root);
+        if (same) old.delete(id);
         pills.set(id, pill);
-        pill.text.textContent = says.length > LETTERS ? `${says.slice(0, LETTERS)}…` : says;
+        const words = says.length > LETTERS ? `${says.slice(0, LETTERS)}…` : says;
+        if (pill.text.textContent === words) continue;
+        pill.text.textContent = words;
+        place(id);
       }
       for (const { node } of old.values()) node.remove();
-      if (pills.size) placeAll();
     },
     /** Whether one of them can be seen. (Of those that are gone there is nothing to see.) */
     inSight(ids) {

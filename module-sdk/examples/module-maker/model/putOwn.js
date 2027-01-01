@@ -3,6 +3,7 @@ import { blockOf } from '../blocks/catalogue.js';
 import { picturesIn, renameCode, repath } from '../details/files.js';
 import { turnTo } from '../templates/turn.js';
 import { kindOf } from './catalogue.js';
+import { withFrom } from './from.js';
 import { codeOf, does, functionsIn, isCode } from './logic.js';
 import { lower } from './names.js';
 import { fieldsOf, findPart, freeName, partNames, placeOfScreen, putPart, renameData, renamePart, renameScreen, RESERVED, setLogic, setPlace } from './project.js';
@@ -175,5 +176,5 @@ export function putOwn(project, given, to, { join = false, code, blocks, room = 
     words: { ...now.words, ...Object.fromEntries(now.languages.filter((l) => words[l]).map((l) => [l, { ...words[l], ...now.words[l] }])) },
   };
   now = setPlace(now, place, { screens: [...now.places[place].screens, ...Object.keys(own.screens).filter(isNew)] });
-  return { project: putPart(now, part, to), name: part.name, left };
+  return { project: putPart(withFrom(now, own.from || []), part, to), name: part.name, left };
 }
