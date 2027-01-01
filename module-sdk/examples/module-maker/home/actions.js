@@ -2,13 +2,14 @@
 import { openPage, snack, t, trouble } from 'notes-kit/react';
 import { compareVersions } from '../details/version.js';
 import { hasOwnCode, withFrom } from '../model/from.js';
+import { idFrom } from '../model/project.js';
 import { addProject, index, keepVersion, readProject, removeProject, wasPacked, writeProject } from '../state/store.js';
-import { freeTitle, idFor, numberedWords } from './names.js';
+import { freeTitle, idFor, numberedWords, ownId } from './names.js';
 
 /** The names that are in use. */
 export const namesNow = () => Object.values(index.value).map((card) => card.name);
-/** Keep a new one under this name: gives its key. */
-export const createFrom = (project, name) => addProject({ ...project, name, words: numberedWords(project, name), id: idFor(name) });
+/** Keep a new one under this name: gives its key. isCopy: of a module that there is, and that may be installed. */
+export const createFrom = (project, name, { isCopy = false } = {}) => addProject({ ...project, name, words: numberedWords(project, name), id: isCopy ? ownId(idFrom(name)) : idFor(name) });
 /** An error as a message: `otherwise` when it isn't one that people can do something about. */
 const sayTrouble = (e, otherwise) => snack(trouble(e, otherwise));
 
