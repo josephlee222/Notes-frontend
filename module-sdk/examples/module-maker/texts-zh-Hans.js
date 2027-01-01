@@ -1397,7 +1397,7 @@ export default {
   'Still without a translation: “{text}”': '仍缺少翻译：“{text}”',
   '{…} differs from the original. The table marks it.': '{…} 与原文不同，会在表格中标出。',
   '{n} translations were taken over': '已采用 {n} 条翻译',
-  'Paste answer': '粘贴译文',
+  'Paste answer': '粘贴回复',
   'Take {n} translations': '采用 {n} 条翻译',
   Take: '采用',
   'Paste the whole answer.': '请粘贴完整的回复。',
