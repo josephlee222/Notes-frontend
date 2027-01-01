@@ -5,6 +5,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import { ask, goBack, openPage, snack, t } from 'notes-kit/react';
+import { shareItem, shareModule } from '../gallery/sharing.js';
 import { index } from '../state/store.js';
 import { duplicate, namesNow, remove } from './actions.js';
 import { renameProject } from './rename.js';
@@ -40,6 +41,7 @@ export function projectMenu(open) {
     { label: t('Icon, colour and details'), icon: PaletteOutlined, onPick: () => open.setView({ tab: 'details' }) },
     { label: t('Duplicate'), icon: ContentCopyOutlined, onPick: copy },
     { label: t('Earlier versions…'), icon: HistoryOutlined, onPick: versions },
+    shareItem(() => shareModule(key, open)),
     { divider: true },
     { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: take },
   ];

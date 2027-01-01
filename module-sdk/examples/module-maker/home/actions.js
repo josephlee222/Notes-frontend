@@ -3,10 +3,12 @@ import { openPage, snack, t, trouble } from 'notes-kit/react';
 import { compareVersions } from '../details/version.js';
 import { hasOwnCode, withFrom } from '../model/from.js';
 import { addProject, index, keepVersion, readProject, removeProject, wasPacked, writeProject } from '../state/store.js';
-import { freeTitle } from './names.js';
+import { freeTitle, idFor, numberedWords } from './names.js';
 
 /** The names that are in use. */
 export const namesNow = () => Object.values(index.value).map((card) => card.name);
+/** Keep a new one under this name: gives its key. */
+export const createFrom = (project, name) => addProject({ ...project, name, words: numberedWords(project, name), id: idFor(name) });
 /** An error as a message: `otherwise` when it isn't one that people can do something about. */
 const sayTrouble = (e, otherwise) => snack(trouble(e, otherwise));
 
@@ -24,11 +26,14 @@ export async function duplicate(key, project, then) {
   }
 }
 
+/** What is said of something that went. */
+export const wasDeleted = (name, isShared) => (isShared ? t('“{name}” was deleted. Others can still take it.', { name }) : t('“{name}” was deleted', { name }));
 /** Take one away, with the way back for a moment. Gives whether it is gone. */
 export async function remove(key, name) {
   try {
+    const isShared = !!index.value[key]?.shared;
     const bringBack = await removeProject(key);
-    snack(t('“{name}” was deleted', { name }), { undo: () => bringBack().catch((e) => sayTrouble(e, t("That couldn't be brought back. Try again."))) });
+    snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => sayTrouble(e, t("That couldn't be brought back. Try again."))) });
     return true;
   } catch (e) {
     sayTrouble(e, t("That couldn't be deleted. Try again."));

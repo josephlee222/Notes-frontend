@@ -11,7 +11,7 @@ function Says({ open, close, title, text, children }) {
       <DialogContent>
         <DialogContentText id={id} sx={{ overflowWrap: 'anywhere' }}>{text}</DialogContentText>
       </DialogContent>
-      <DialogActions>{children}</DialogActions>
+      <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, '& > *': { whiteSpace: 'nowrap' } }}>{children}</DialogActions>
     </Dialog>
   );
 }
@@ -27,6 +27,6 @@ export const NotWithThis = ({ open, close, name }) => (
 export const IsItYours = ({ open, close, name }) => (
   <Says {...{ open, close }} title={t('Did you write it yourself?')} text={t('“{name}” came in a file. Code from somebody else could pass on your notes.', { name })}>
     <Button autoFocus color="inherit" onClick={() => close()}>{t('Use made-up notes')}</Button>
-    <Button variant="contained" onClick={() => close(true)}>{t('Yes, it is mine')}</Button>
+    <Button variant="contained" onClick={() => close(true)}>{t('Yes, I did')}</Button>
   </Says>
 );

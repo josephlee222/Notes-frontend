@@ -3,12 +3,11 @@ import { useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Typography } from '@mui/material';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import { isEnter, snack, t, trouble } from 'notes-kit/react';
-import { addProject } from '../state/store.js';
 import { ColorDots } from '../ui/ColorDots.jsx';
 import { Labelled, Sheet, TextInput, Tile, useWide } from '../ui/controls.jsx';
 import { pickIcon } from '../ui/pickIcon.js';
-import { namesNow } from './actions.js';
-import { freeTitle, idFor, numberedWords } from './names.js';
+import { createFrom, namesNow } from './actions.js';
+import { freeTitle } from './names.js';
 
 /** project: what it begins as; from: what that is called. */
 export function NewModule({ open, close, from, project }) {
@@ -25,8 +24,7 @@ export function NewModule({ open, close, from, project }) {
     if (!fine) return;
     setBusy(true);
     try {
-      const called = name.trim();
-      close(await addProject({ ...project, name: called, words: numberedWords(project, called), id: idFor(called), color, icon }));
+      close(await createFrom({ ...project, color, icon }, name.trim()));
     } catch (e) {
       setBusy(false);
       snack(trouble(e, t("That couldn't be made. Try again.")));

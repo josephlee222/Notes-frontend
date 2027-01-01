@@ -360,6 +360,7 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array. An object without fields isn't a list: show your `<Empty>` yourself then, as `examples/reading-list` does |
 | `<Empty icon title action>` | A page with nothing on it, and what to do about that |
 | `<Icon of={…}>` | An icon from MUI's component, an outline or an element |
+| `outlineOf(icon)` | The outline of an MUI icon (the `d` of its path), to keep or to share |
 | `useNotes(query)` | `{ notes, total }` of `notes.list`, kept up to date (at once with the `events` permission) |
 | `useNote(id?)` | `{ note, change }`: the note beside a panel or a menu action, or the one with this id. `change((note) => fields)` saves, and tells the person when it couldn't |
 | `useLabels()` | `{ labels }` |

@@ -1,5 +1,5 @@
 // The projects of this person, kept with the module's own storage (1 MB in all), so they are on all their devices. Each has a key of its own:
-//   projects            { [key]: { name, names, summary, summaries, color, icon, version, places, at, size, packed } }   what the first page shows (names: language -> name)
+//   projects            { [key]: { name, names, summary, summaries, color, icon, version, places, at, size, packed, shared } }   what the first page shows (names: language -> name; shared: see noteShared())
 //   p:<key>             a project, packed tightly: { z } (base64 of deflated JSON), or { json } where a browser can't pack
 //   v:<key>:<version>   how it was when it was packed: the same, with { at, version }
 // (Parts of one's own are in parts.js.)
@@ -55,6 +55,8 @@ export async function addProject(project, { packed } = {}) {
 }
 /** A project that is here was packed in this version, though not here. */
 export const wasPacked = (key, packed) => note(key, { packed });
+/** It is in the gallery: { id: its id there, at, said: [title, description] as they were given to the app }, or null when it isn't any more. */
+export const noteShared = (key, shared) => note(key, { shared });
 /** { project, stamp }: stamp says which one this is, for saving over it. Rejects with code 'gone' when it isn't there. */
 export async function readProject(key) {
   const { value, updated_at: stamp } = await storage.entry(`p:${key}`);

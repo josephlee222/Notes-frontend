@@ -65,7 +65,7 @@ function listNeeded(project, at, code) {
 }
 
 /** Everything in it that is a text. */
-const textsIn = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []);
+export const textsIn = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []);
 /** What only leads to what isn't here is left out. */
 const withoutWays = (screens) => {
   const isHere = (to) => Object.hasOwn(screens, to);
@@ -109,7 +109,7 @@ function cutOut(project, { part, screen }, ids, { screens: takeScreens, start, r
   let small = { ...project, places: { page: { screens: Object.keys(screens) } }, screens: withoutWays(screens), logic: only(logic, (_, l) => does(l)), files: only(project.files, (name) => files.has(name)), summary: '', author: '', icon: null, asks: [] };
   const takesAll = [...Object.values(small.logic).filter(isCode).map(({ text }) => text), ...Object.keys(small.files).filter((name) => name.endsWith('.js')).map((name) => small.files[name])].some(isAll);
   small.data = takesAll ? project.data : only(project.data, (name) => usesOf(small, name).length);
-  if (!start) small.data = Object.fromEntries(Object.entries(small.data).map(([name, field]) => [name, startOf(field).words.length ? { ...field, start: structuredClone(KINDS.find((k) => k.kind === field.kind).start) } : field]));
+  if (!start) small.data = withoutStarts(small.data);
   const pictures = picturesIn(small);
   small.pictures = only(project.pictures, (name) => pictures.some(({ fits }) => fits(name)));
   const sites = new Set([...factsOf(small).hosts, ...[small.screens, small.data].flatMap(textsIn).flatMap((text) => text.toLowerCase().match(/https:\/\/[^/{}?#\s'"]+/g) || [])]);
@@ -130,6 +130,9 @@ export function startOf({ kind, start }) {
   const words = all.map((one) => String(one).replace(/\s+/g, ' ').trim()).filter(Boolean);
   return { words: words.slice(0, 3), more: Math.max(words.length - 3, 0) };
 }
+/** Data that starts with nothing where somebody wrote something. says(name, field): whether it does. */
+export const withoutStarts = (data, says = (_, field) => startOf(field).words.length) =>
+  Object.fromEntries(Object.entries(data).map(([name, field]) => [name, says(name, field) ? { ...field, start: structuredClone(KINDS.find((k) => k.kind === field.kind).start) } : field]));
 
 /**
  * A part as one of the person's own. screens: also the screens that it opens; start: also what the data starts with; also: the ids of other things that its screen does and that go along

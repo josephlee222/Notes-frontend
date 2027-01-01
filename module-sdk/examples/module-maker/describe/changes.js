@@ -6,6 +6,7 @@ import { ownWord, textsOf } from '../model/words.js';
 import { languageName, partTitle, screenName } from '../problems/titles.js';
 import { filesOf } from './files.js';
 import { HEAD, isCode, nameOf, WORDS } from './format.js';
+import { printOf } from './prints.js';
 
 const SHOWN = 400; // lines of one file
 const AROUND = 2; // lines that are the same, beside those that aren't
@@ -66,7 +67,7 @@ function wordLines(before, after) {
 }
 
 /** What a file is called for people: "Settings · Layout". */
-function titleOf(project, file) {
+export function titleOf(project, file) {
   if (file === HEAD) return [t('Details'), t('Data')].join(' · ');
   const name = nameOf(file);
   if (name === 'shared') return screenName(project, name);
@@ -74,21 +75,22 @@ function titleOf(project, file) {
 }
 
 /**
- * [{ file, title, what, parts?, plus, minus, lines, more }], in the order of the files; none for what is the same.
+ * [{ file, title, what, parts?, plus, minus, lines, more, byHand? }], in the order of the files; none for what is the same.
  *   title    "Settings · Layout", in the language of the app
  *   what     'new', 'changed' or 'gone'
  *   parts    of a screen: { new: ['Button “Add”', …], changed, gone }
  *   plus, minus   how many lines came and went
  *   lines    [{ sign: '+' | '-' | ' ' | '…', text }]: what is different with a few lines around it; '…' stands for those left out. more: how many aren't in it, of very many
+ *   byHand   it isn't as it was when it was sent (sent: printsOf() of then), so what came in between goes
  */
-export function changesOf(before, after) {
+export function changesOf(before, after, sent = null) {
   const [was, now] = [filesOf(before), filesOf(after)];
   const names = [...Object.keys(now), ...Object.keys(was).filter((file) => !Object.hasOwn(now, file))].filter((file) => was[file] !== now[file]);
   const files = names.map((file) => {
     const project = Object.hasOwn(now, file) ? after : before;
     const [old, own] = [before, after].map(({ screens }) => screens[nameOf(file)]);
     const isScreen = file.endsWith('.json') && file !== HEAD;
-    return { file, title: titleOf(project, file), what: !Object.hasOwn(was, file) ? 'new' : !Object.hasOwn(now, file) ? 'gone' : 'changed', ...(isScreen && { parts: partsOf(old, own) }), ...shown(linesOf(was[file], now[file])) };
+    return { file, title: titleOf(project, file), what: !Object.hasOwn(was, file) ? 'new' : !Object.hasOwn(now, file) ? 'gone' : 'changed', ...(isScreen && { parts: partsOf(old, own) }), ...shown(linesOf(was[file], now[file])), ...(sent && Object.hasOwn(was, file) && sent[file] !== printOf(was[file]) && { byHand: true }) };
   });
   const words = wordLines(before, after);
   return [...files, ...(words.length ? [{ file: WORDS, title: t('Words'), what: 'changed', ...shown(words) }] : [])];
