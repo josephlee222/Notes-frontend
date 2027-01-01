@@ -4,6 +4,7 @@ import { t } from '../../../kit/texts.js';
 import { usesOf } from '../data/uses.js';
 import { LANGUAGES } from '../model/names.js';
 import { allParts, newProject, removePlace, removeScreen, setFile, setLogic, tidy } from '../model/project.js';
+import { sameHoles, setWord, wordOf } from '../model/words.js';
 import { languageName } from '../problems/titles.js';
 import { takeBack } from '../words/exchange.js';
 import { jsonOf } from '../words/loosely.js';
@@ -19,6 +20,7 @@ import { placesFrom, placesNamed, withCopies } from './places.js';
 import { screenFrom } from './screen.js';
 import { shared } from './share.js';
 import { withoutStrays } from './strays.js';
+import { isAboutWords, isOnlyWords } from './translating.js';
 
 export { filesIn } from './filesIn.js';
 
@@ -28,12 +30,17 @@ const SCREEN = ['title', 'parts', 'bar', 'search', 'searchHint', 'wide'];
 const isOurs = (file) => /^(?:kit|project|index|page|panel|block|action|maker)\.(?:js|css)$/i.test(file);
 const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([one]) => one !== key));
 
-/** The translations of an answer. What they are of is looked up in the texts that are there, so a comma more or less does no harm. */
-function withWords(project, answer, say) {
+/** The translations of an answer. What they are of is looked up in the texts that are there, so a comma more or less does no harm. base: the project that it changes; stay(language): whether
+ *  those stay that are there and right. */
+function withWords(project, answer, { base, stay, say }) {
   const came = readAnswer(answer).map(({ language }) => language).filter((one) => LANGUAGES.includes(one) && one !== project.language);
-  const { project: now, problems } = takeBack({ ...project, languages: [...new Set([...project.languages, ...came])] }, answer);
-  for (const { language, text, why } of problems) if (why === 'holes') say(text, t('{…} differs in a translation ({language})', { language: languageName(language) }));
-  return now;
+  const { project: now, changes, problems } = takeBack({ ...project, languages: [...new Set([...project.languages, ...came])] }, answer);
+  const stays = ({ language, text }) => {
+    const word = base && stay(language) && wordOf(base, language, text);
+    return !!word && sameHoles(text, word);
+  };
+  for (const one of problems) if (one.why === 'holes' && !stays(one)) say(one.text, t('{…} differs in a translation ({language})', { language: languageName(one.language) }));
+  return changes.filter(stays).reduce((all, { language, text, before }) => setWord(all, language, text, before), now);
 }
 /** Without a file that is to go. The last screen of a place takes the place with it, and the last one of all stays. */
 function withoutFile(project, file) {
@@ -59,9 +66,10 @@ function withUsed(project, before) {
  *   icons       makeIcons() of ui/icons/find.js
  *   languages   those that were asked for, the one that it is written in first
  *   places      where it was to show, for an answer that doesn't say
+ *   wish        what was asked for
  * What the screens do is code then, where it isn't the same as before. (blocks.js makes blocks of it.)
  */
-export function projectFrom(given, { base = null, gone = [], icons = [], languages = null, places: asked = ['page'] } = {}) {
+export function projectFrom(given, { base = null, gone = [], icons = [], languages = null, places: asked = ['page'], wish = '' } = {}) {
   const notes = [];
   const say = (file, where, text, level = 'warning') => notes.push({ file, where, text, level });
   const sayIn = (file) => (...what) => say(file, ...what);
@@ -102,7 +110,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
       now = setFile(now, file, isCode(file) ? codeFrom(text) : `${text.trim()}\n`);
     }
   }
-  if (files[WORDS]) now = withWords(now, files[WORDS], sayIn(WORDS));
+  if (files[WORDS]) now = withWords(now, files[WORDS], { base, stay: (language) => !isAboutWords(wish, language) && !isOnlyWords(Object.keys(given)), say: sayIn(WORDS) });
 
   const { project: named, names, parts } = withGoodNames(now, { fresh, say });
   now = withImports(named, Object.keys(all).filter(isCode).map((file) => (named.files[file] == null ? (names.get(nameOf(file)) ?? nameOf(file)) : file)));

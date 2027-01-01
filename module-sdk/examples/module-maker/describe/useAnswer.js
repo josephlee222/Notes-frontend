@@ -22,7 +22,7 @@ const fetchReader = () => import('./answer.js');
  * base: the project that it changes; known: what isn't right in that.
  */
 export function useAnswer(talk, { base = null, known = null } = {}) {
-  const { text, had, more, sent, places, languages, step } = useTalk(talk);
+  const { text, had, more, sent, wish, places, languages, step } = useTalk(talk);
   const now = useDeferredValue(text);
   const isThere = !!now.trim() || !!had;
   const { value: reader, failed, again } = useFetched(fetchReader, step === 'answer'); // (by the time that an answer comes it is there)
@@ -31,7 +31,7 @@ export function useAnswer(talk, { base = null, known = null } = {}) {
     if (!reader || !isThere) return undefined;
     let here = true;
     reader
-      .answerOf({ text: now, had, more, sent }, { base, known, places, languages })
+      .answerOf({ text: now, had, more, sent, wish }, { base, known, places, languages })
       .catch((error) => (console.error(error), { why: 'nothing' })) // (whatever somebody pastes)
       .then((answer) => {
         if (!here) return;
@@ -39,7 +39,7 @@ export function useAnswer(talk, { base = null, known = null } = {}) {
         if (answer.all && now.trim()) talk.came(answer.all, now);
       });
     return () => (here = false);
-  }, [reader, isThere, now, had, more, sent, base, known, places, languages, talk]);
+  }, [reader, isThere, now, had, more, sent, wish, base, known, places, languages, talk]);
   const isRead = !!read && read.now === text && read.had === had && read.base === base;
   return { answer: isThere ? (read?.answer ?? null) : null, busy: isThere && !isRead, failed: failed && isThere, again };
 }

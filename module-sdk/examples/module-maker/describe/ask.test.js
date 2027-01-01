@@ -136,7 +136,8 @@ describe('the request for a change', () => {
     expect(ask({ problems: ['- main.js, line 4: No data is called “goal”'] })).toContain('\n\nThese things are wrong in it now. Put them right, too:\n- main.js, line 4: No data is called “goal”\n\nIt is like this now:');
   });
   it('wants the new texts in every language, and takes more languages', () => {
-    expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: the texts that are new or changed, translated: { "en": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+    expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: translations of new texts only, as all others have theirs: { "en": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+    for (const wish of ['Translate it better', 'Friendlier Japanese', '日本語をもっと自然に', '英文再自然一点', '翻譯不太對']) expect(lineOf(ask({ wish, languages: ['ja', 'en'] }), '- words.json')).toContain('- words.json: every text that people read, translated: { "en"');
     expect(lineOf(ask(), '- words.json')).toBe('- words.json: only when translations are wanted. Every text that people read, in ja, zh-Hans, zh-Hant: { "ja": { "Add a glass": "…" } }. What is in {…} stays as it is.');
   });
   it('can be made of any project', async () => {

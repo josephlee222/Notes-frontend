@@ -8,6 +8,7 @@ import { NAMES, STYLE } from '../words/exchange.js';
 import { AT, BRIEFS, LONGER, MORE } from './briefs.js';
 import { EXAMPLE, EXAMPLE_WISH } from './example.js';
 import { END, HEAD, LAST, mark, SHARED, WORDS, written } from './format.js';
+import { isAboutWords } from './translating.js';
 
 /** The first sentence of a text of the guide or the catalogue, without signs and a full stop. */
 const first = (text = '') => unlinked(briefOf(text)).replaceAll('`', '').replace(/\.$/, '');
@@ -78,19 +79,19 @@ function functionLines() {
 const placeLine = ({ id, about }) => `  - ${id}: ${AT[id] || about}`;
 
 /** The file with the translations. Somebody may want to have some, where there are none yet. */
-function translations([own, ...others], isNew) {
+function translations([own, ...others], isNew, wish) {
   const wanted = others.length ? others : LANGUAGES.filter((language) => language !== own);
   const line = (what, languages) => [`- ${WORDS}: ${what}: { ${languages.map((language) => `"${language}": { "Add a glass": "…" }`).join(', ')} }. What is in {…} stays as it is.`];
-  if (others.length) return line(`${isNew ? 'every text that people read' : 'the texts that are new or changed'}, translated`, wanted);
+  if (others.length) return line(isNew || isAboutWords(wish) ? 'every text that people read, translated' : 'translations of new texts only, as all others have theirs', wanted);
   return isNew ? [] : line(`only when translations are wanted. Every text that people read, in ${wanted.join(', ')}`, wanted.slice(0, 1));
 }
 
-/** How the files are written, and all that can stand in them. isNew: a whole module, and not a change of one. */
-const rules = ({ places, languages, isNew }) => [
+/** How the files are written, and all that can stand in them. isNew: a whole module, and not a change of one; wish: what is to change. */
+const rules = ({ places, languages, isNew, wish }) => [
   `Answer with exactly one code block and nothing in it but ${isNew ? 'the files' : 'the files that change, each of them whole'}, each after a line with its name, like ${isNew ? 'in the example below' : 'above'}:`,
   `- ${HEAD}${isNew ? ' first' : ''}: name, summary, icon, color, language, places, data.`,
   `- NAME.json for each screen, and NAME.js when something happens on it. ${SHARED} runs everywhere: for functions that several screens use, and for when.newDay when there are several places.`,
-  ...translations(languages, isNew),
+  ...translations(languages, isNew, wish),
   ...(isNew ? [] : [`- To delete a screen: ${mark('delete NAME.json')}`]),
   `- The last line is ${END}`,
   '',
@@ -146,7 +147,7 @@ export const askChange = ({ wish, files, places = ['page'], languages = ['en'], 
     ...(problems.length ? ['These things are wrong in it now. Put them right, too:', ...problems, ''] : []),
     'It is like this now:', '', fenced(written(files)), '',
     where({ places, languages }), '',
-    ...rules({ places, languages, isNew: false }),
+    ...rules({ places, languages, isNew: false, wish }),
     '- Leave everything else as it is: names, texts, looks, comments.', '',
     `Now make the change that is described at the top. Ask nothing first. ${LAST}`, '',
   ].join('\n');

@@ -118,6 +118,17 @@ describe('an answer that changes a project', () => {
     const { project, notes } = files({ 'words.json': JSON.stringify({ ja: { 'Habit tracker': '習慣', 'Deleted ': '削除', 'Not there': 'x' }, 'zh-TW': { 'Habit tracker': '習慣' } }) }, p);
     expect([project.languages, project.words, notes]).toEqual([['ja', 'zh-Hant'], { ja: { x: 'y', 'Habit tracker': '習慣', Deleted: '削除' }, 'zh-Hant': { 'Habit tracker': '習慣' } }, []]);
   });
+  it('keeps the translations that are there, unless others are wanted', () => {
+    const words = { ja: { 'Habit tracker': '習慣の記録', '{count(habits)} habits': '習慣' } };
+    const screen = { ...habit.screens.main, parts: [...habit.screens.main.parts, { type: 'text', name: 'many', props: { text: '{count(habits)} habits' } }] };
+    const p = { ...habit, languages: ['ja'], words, screens: { ...habit.screens, main: screen } };
+    const ja = { 'Habit tracker': '習慣', Delete: '消す', '{count(habits)} habits': '習慣は{count(habits)}個', Hello: 'こんにちは' };
+    const came = { 'main.js': "when.opens(() => toast('Hello'));", 'words.json': JSON.stringify({ ja }) };
+    // (Delete has one of its own, that of the maker. And one without what is in {…} was never right.)
+    expect(files(came, p).project.words.ja).toEqual({ ...words.ja, '{count(habits)} habits': ja['{count(habits)} habits'], Hello: 'こんにちは' });
+    for (const [given, wish] of [[came, 'Make the Japanese nicer'], [came, 'Better translations'], [{ 'words.json': came['words.json'] }, '']]) expect(files(given, p, { wish }).project.words.ja).toMatchObject({ 'Habit tracker': '習慣' });
+    expect(files(came, p, { wish: 'Calmer, and add Chinese' }).project.words.ja).toMatchObject({ 'Habit tracker': '習慣の記録' });
+  });
   it('gives blocks where blocks were, and keeps those that do the same', async () => {
     const stacks = (p) => topBlocks(p.logic.main.blocks);
     const code = all['main.js'];

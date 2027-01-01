@@ -20,13 +20,13 @@ function toldOf({ notes, problems, project }) {
  *   told      [{ level, text, where }], see above
  *   changes   of a project that is there, see changes.js
  *   rest      what to ask for when it was cut off, or ''
- * talk: { text, had, more, sent } of talk.js; options: { languages, places, base, known }, as for resultOf()
+ * talk: { text, had, more, sent, wish } of talk.js; options: { languages, places, base, known }, as for resultOf()
  */
 export async function answerOf(talk, options) {
   const found = talk.text.trim() ? filesIn(talk.text) : null;
   if (found && !Object.keys(found.files).length && !found.gone.length) return { why: found.asked ? 'asked' : 'nothing' };
   const all = laidOver(talk, found);
   icons ||= makeIcons();
-  const result = await resultOf(all.files, { ...options, gone: all.gone, icons });
+  const result = await resultOf(all.files, { ...options, gone: all.gone, wish: talk.wish, icons });
   return { all, ...result, told: toldOf(result), changes: options.base ? changesOf(options.base, result.project, talk.sent) : [], rest: all.cut ? restFor(all.cut) : '' };
 }
