@@ -12,7 +12,7 @@ export function Checked({ problems, looked, onShow }) {
   const text = {
     wait: t('Looking it over'),
     error: tn(errors, 'One mistake has to go first', '{n} mistakes have to go first'),
-    warning: tn(warnings, 'One thing to look at. It can be packed anyway.', '{n} things to look at. It can be packed anyway.'),
+    warning: tn(warnings, 'One thing to look at. You can still pack it.', '{n} things to look at. You can still pack it.'),
     good: hints ? tn(hints, 'All is well. There is one idea.', 'All is well. There are {n} ideas.') : t('All is well. It can be packed.'),
   }[kind];
   const more = looked && problems.length > 0;

@@ -54,8 +54,8 @@ export async function askName({ project, change, setView }, name) {
     value: name,
     taken: partNames(project),
     clean: (text) => (isName(text.trim()) ? text.trim() : text.trim() ? nameFrom(text, '') : ''),
-    check: (text) => (isName(text) ? '' : t("This can't be a name. Take letters and numbers.")),
-    helperText: t('What it is called in blocks and in code. It changes everywhere.'),
+    check: (text) => (isName(text) ? '' : t('Use letters and numbers.')),
+    helperText: t('For blocks and code. Changes everywhere.'),
   });
   if (!next || next === name) return name;
   change((p) => renamePart(p, name, next));

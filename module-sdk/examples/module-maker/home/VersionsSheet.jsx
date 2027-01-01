@@ -33,10 +33,10 @@ export function VersionsSheet({ open, close }) {
         replace(then);
       }
       close();
-      snack(same ? t('Nothing is different in this version') : t('Version {version} is open again. What you had is among the earlier versions.', { version: version.version }), same ? {} : { undo: () => replace(now) });
+      snack(same ? t('Nothing is different in this version') : t('Version {version} is open', { version: version.version }), same ? {} : { undo: () => replace(now) });
     } catch (e) {
       setOpening(null);
-      snack(trouble(e, t("That version couldn't be opened. Try again.")));
+      snack(trouble(e, t("Couldn't open it. Try again.")));
     }
   }
 
@@ -44,10 +44,10 @@ export function VersionsSheet({ open, close }) {
     <Sheet open={open} onClose={() => close()} title={t('Earlier versions')} width={520}>
       <Load
         from={versions}
-        empty={<Empty icon={HistoryOutlined} title={t('None yet')}>{t('Each time you pack this module, how it is then is kept here. So you can always go back.')}</Empty>}
+        empty={<Empty icon={HistoryOutlined} title={t('None yet')}>{t('Each packed version is kept here.')}</Empty>}
       >
         <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-          {t('The last five that were packed are kept. When you open one, what you have now is put aside here, so nothing is lost.')}
+          {t('The last five are kept. Opening one loses nothing.')}
         </Typography>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
           <Row icon={project.icon?.d} version={project.version} note={t('What is open')}>

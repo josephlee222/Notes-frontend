@@ -70,7 +70,7 @@ const wrong = (w, block, error) => w.problem(block, t("This code can't be read: 
 function waiting(w, block, { waits }) {
   if (!waits || !w.handler) return true;
   if (w.handler.sync) {
-    w.problem(block, t("This has to wait for something, and that can't be done in here. Keep it under a name first, above."));
+    w.problem(block, t("This can't wait in here. Keep it under a name above."));
     return false;
   }
   return (w.handler.waits = true);
@@ -80,7 +80,7 @@ function waiting(w, block, { waits }) {
 function called(w, block) {
   const name = w.own(w.field(block, 'NAME'), 'myBlock');
   const is = w.known.functions.get(name);
-  if (!is) return void w.problem(block, w.field(block, 'NAME') ? t('There is no block “{name}” any more.', { name: w.field(block, 'NAME') }) : t('Choose one of your own blocks. “to do” makes one.'));
+  if (!is) return void w.problem(block, w.field(block, 'NAME') ? t('There is no block “{name}” any more.', { name: w.field(block, 'NAME') }) : t('Choose your own block. “to do” makes one.'));
   const given = is.inputs.map((_, i) => w.value(block, `ARG${i}`).code);
   const code = `${w.calls(name)}(${given.join(', ')})`;
   return is.async ? w.wait(block, code) : value(code);
@@ -106,7 +106,7 @@ export const CODE = {
     if (!code) return null;
     try {
       const tree = parse(code, AS);
-      if (tree.body.some((node) => /^(?:Import|Export)/.test(node.type))) return void w.problem(block, t('There can be no import or export in here. All of the guide is there by itself.'));
+      if (tree.body.some((node) => /^(?:Import|Export)/.test(node.type))) return void w.problem(block, t('No import or export needed here.'));
       const found = look(tree);
       if (!waiting(w, block, found)) return null;
       for (const name of found.makes) {

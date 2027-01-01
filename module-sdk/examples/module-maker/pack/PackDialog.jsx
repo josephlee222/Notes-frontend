@@ -87,9 +87,9 @@ export function PackDialog({ open, close }) {
 
   const note = packed
     ? compareVersions(version, packed) < 0
-      ? t('That is older than {version}, which was packed last.', { version: packed })
+      ? t('Older than {version}, the last one packed.', { version: packed })
       : compareVersions(version, packed) === 0
-        ? t('That one was packed already. With the same number nobody sees that this one is newer.')
+        ? t('Packed before. A new number shows that it is newer.')
         : t('Packed last: {version}', { version: packed })
     : t('This is the first time.');
   const places = PLACES.filter(({ id }) => project.places[id]).map(({ name }) => t(name));
@@ -142,8 +142,8 @@ export function PackDialog({ open, close }) {
 
         <Divider />
         <SwitchRow
-          label={t('Put the project into the zip, so that it can be opened and changed again')}
-          note={source ? t('Whoever has the zip can open it in the module maker.') : t('Only this copy can be changed from now on.')}
+          label={t('With the project, so it can be changed again')}
+          note={source ? t('Anyone with the zip can open it here.') : t('Only this copy can be changed then.')}
           checked={source}
           onChange={setSource}
         />
@@ -154,11 +154,11 @@ export function PackDialog({ open, close }) {
 
 /** What the app said when it didn't take the zip, and what can be done about it. */
 const whyNot = (e) =>
-  trouble(e, t("The app didn't take the module. Try it again."), {
-    unknown_method: t("This app is too old to take modules from here. Reload it. If that doesn't help, it has to be updated first. Your module stays as it is."),
-    consent_needed: t('The module maker may not hand over modules any more. Allow it in the settings of the app, under Modules.'),
-    not_here: t('Modules can only be packed where the maker has a page of its own. Open it from the menu of the app.'),
-    busy: t('The window with a module is open already. Close it first.'),
+  trouble(e, t("The app didn't take it. Try again."), {
+    unknown_method: t('This app is too old to take modules. Reload it, or ask an admin to update it.'),
+    consent_needed: t('The module maker may not hand over modules. Allow it in Settings › Features.'),
+    not_here: t("To pack, open the module maker from the app's menu."),
+    busy: t('Close the other window with a module first.'),
     no_click: t('That took too long. Press “Pack” once more.'),
   });
 
@@ -176,7 +176,7 @@ function Trouble({ said, failed, onRetry }) {
       ) : (
         failed && (
           <Alert severity="error" sx={{ borderRadius: '12px' }} action={<Button color="inherit" size="small" onClick={onRetry} sx={{ whiteSpace: 'nowrap' }}>{t('Try again')}</Button>}>
-            {t("Something that is needed for packing couldn't be loaded. Look whether you are online.")}
+            {t("Couldn't load what packing needs. Are you online?")}
           </Alert>
         )
       )}
@@ -197,7 +197,7 @@ function Asks({ project }) {
     ...Object.keys(needsOf(project)).map((id) => ({ id, ...permissionOf(id) })),
     ...project.network.map((site) => ({ id: site, icon: PublicOutlined, name: site.replace(/^https:\/\//, ''), about: t('Get data or pictures from this website') })),
   ], [project]);
-  if (!all.length) return <Ask icon={VerifiedUserOutlined} name={t('Nothing')} about={t('It starts right away, without a question.')} />;
+  if (!all.length) return <Ask icon={VerifiedUserOutlined} name={t('Nothing')} about={t('It starts without a question.')} />;
   return (
     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {all.map(({ id, ...ask }) => <Ask key={id} component="li" {...ask} />)}

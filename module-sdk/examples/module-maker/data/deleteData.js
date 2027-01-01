@@ -11,7 +11,7 @@ export async function deleteData(open, name) {
   const uses = usesOf(editor.project, name);
   const named = uses.slice(0, SHOWN).map((use) => titleOfUse(project, use));
   const places = uses.length > SHOWN ? t('{places} and {n} more', { places: commas(named), n: uses.length - SHOWN }) : commas(named);
-  const text = uses.length ? t('It is used by {places}. That stays as it is, and shows nothing there until you change it.', { places }) : t("It isn't used anywhere.");
+  const text = uses.length ? t('Used by {places}. Nothing shows there until you change it.', { places }) : t("It isn't used anywhere.");
   if (!(await confirm({ title: t('Delete “{name}”?', { name }), text, ok: t('Delete'), danger: true }))) return false;
   change((p) => withoutData(p, name));
   const after = editor.project;

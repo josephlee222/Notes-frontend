@@ -51,7 +51,7 @@ function CodeFiles({ open }) {
   const list = useRef(null);
   const goTo = (name) => setView(atLogic(project, name));
   const add = async () => {
-    const name = await ask({ title: t('New code file'), label: t('Name'), ok: t('Create'), placeholder: 'week.js', clean: fileName, check: (made) => fileTrouble(editor.project, made), helperText: t('For functions that several screens use, or for styles (looks.css).') });
+    const name = await ask({ title: t('New code file'), label: t('Name'), ok: t('Create'), placeholder: 'week.js', clean: fileName, check: (made) => fileTrouble(editor.project, made), helperText: t('For shared functions, or styles (looks.css).') });
     if (!name) return;
     change((p) => setFile(p, name, ''));
     goTo(name);
@@ -64,7 +64,7 @@ function CodeFiles({ open }) {
   const remove = async (name) => {
     const by = importedBy(project, name);
     const filled = !!project.files[name].trim();
-    if ((filled || by.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: by.length ? t('It is used by {places}. That will not run without it.', { places: wordsFor(project, by) }) : t('Nothing imports it.'), ok: t('Delete'), danger: true }))) return;
+    if ((filled || by.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: by.length ? t("Used by {places}, which won't run without it.", { places: wordsFor(project, by) }) : t('Nothing imports it.'), ok: t('Delete'), danger: true }))) return;
     focusBack(list, files.findIndex(([one]) => one === name));
     change((p) => withoutCode(p, name));
     undoable(open, t('“{name}” was deleted', { name }));
@@ -74,7 +74,7 @@ function CodeFiles({ open }) {
       {t('Add a file')}
     </Button>
   );
-  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('Each screen has a file of its own already. More files are for functions that several of them use, and for styles.')}</Nothing></Box>;
+  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For functions that several screens use, and for styles.')}</Nothing></Box>;
   return (
     <Box ref={list}>
       <Lines aria-label={t('Code files')}>
@@ -140,7 +140,7 @@ function Pictures({ open }) {
       {t('Add a picture')}
     </Button>
   );
-  if (!all.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('Pictures of your own, for the layout. They are made small by themselves and packed with the module.')}</Nothing></Box>;
+  if (!all.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For the layout. They are made smaller.')}</Nothing></Box>;
   return (
     <Box ref={list}>
       <Box component="ul" aria-label={t('Pictures')} sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(150px, 1fr))' }, gap: 1.5 }}>

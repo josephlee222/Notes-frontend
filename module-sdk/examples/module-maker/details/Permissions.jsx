@@ -36,7 +36,7 @@ export function Permissions({ wrong }) {
   return (
     <>
       <Lines aria-label={t('What it asks for')}>
-        {!found.length && <Line icon={VerifiedUserOutlined} name={t('It asks for nothing')} note={t('It starts right away, without a question.')} />}
+        {!found.length && <Line icon={VerifiedUserOutlined} name={t('It asks for nothing')} note={t('It starts without a question.')} />}
         {found.map(([id, why]) => {
           const { icon, name, about } = permissionOf(id);
           return (
@@ -73,7 +73,7 @@ function Sites({ wrong }) {
   const add = () => {
     const site = siteFrom(text);
     if (!text.trim()) return;
-    if (!site) return void setSaid(t('That is not the address of a website. It looks like https://api.example.com'));
+    if (!site) return void setSaid(t('That is no website, such as https://api.example.com'));
     if (network.includes(site)) return void setSaid(t('That one is in the list already'));
     change((p) => setFields(p, { network: [...p.network, site] }));
     setText('');
@@ -83,7 +83,7 @@ function Sites({ wrong }) {
   return (
     <>
       <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-        {t('Where the module may get data or pictures from. People are asked about each one, as the module could also send there what it reads.')}
+        {t('It can load data from these, and send some there. People are asked about each.')}
       </Typography>
       {network.length > 0 && (
         <Lines aria-label={t('Websites')} sx={{ mb: 1.5 }}>

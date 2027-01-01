@@ -52,7 +52,7 @@ function SavePart({ open, close, part: wanted, code }) {
     setBusy(true);
     try {
       const back = await savePart(taken.own, { name: name.trim(), icon, from: key, part: taken.name }, over?.id);
-      const undo = () => back().catch((e) => snack(trouble(e, t("That couldn't be brought back. Try again."))));
+      const undo = () => back().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again."))));
       snack(t('“{name}” is in “Yours”', { name: name.trim() }), over ? { undo } : {});
       close(true);
     } catch (e) {

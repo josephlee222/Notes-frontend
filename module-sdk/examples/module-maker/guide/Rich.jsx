@@ -68,7 +68,7 @@ export function CodeBox({ code, kind, label, sx }) {
 export function CopyButton({ text, ...rest }) {
   const [done, setDone] = useState(0);
   const copy = () => {
-    if (!copyText(text)) return void snack(t("That couldn't be copied. Mark the text and copy it by hand."));
+    if (!copyText(text)) return void snack(t("Couldn't copy it. Select the text and copy it."));
     say(t('Copied'));
     clearTimeout(done);
     setDone(setTimeout(() => setDone(0), 2000));

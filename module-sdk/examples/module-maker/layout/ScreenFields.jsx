@@ -58,13 +58,15 @@ export function ScreenFields({ end }) {
               {bar.length < MOST ? <Button size="small" startIcon={<AddRounded />} onClick={addButton} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Add a button')}</Button> : <Small sx={{ mt: 1 }}>{t('There is room for 6.')}</Small>}
             </Box>
             <Search typing={typing} />
-            <SwitchRow label={t('Wide page')} note={t('On a computer: more than a column of text')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
+            <SwitchRow label={t('Wide page')} note={t('On a computer: wider than text')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
           </>
         )}
-        <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-          {!isPage && first && <Box component="span" sx={{ display: 'block', mb: 0.5 }}>{t(placeOf(place).about)}</Box>}
-          {parts.length ? t('Press a part on the screen to change it.') : t('Parts that you put on the screen can be changed here.')}
-        </Typography>
+        {((!isPage && first) || parts.length > 0) && (
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
+            {!isPage && first && <Box component="span" sx={{ display: 'block', mb: 0.5 }}>{t(placeOf(place).about)}</Box>}
+            {parts.length > 0 && t('Press a part to change it.')}
+          </Typography>
+        )}
       </Box>
     </>
   );
@@ -81,7 +83,6 @@ function Title({ place, first, typing }) {
     <Box data-words>
       <TextInput
         label={!ofPlace ? t('Title') : place === 'block' ? t('Title in the Insert menu') : t("Title in the note's menu")}
-        help={ofPlace ? undefined : first ? t('What stands at the top. Without one it is the name of the module.') : t('What stands at the top.')}
         value={title}
         placeholder={first ? project.name : undefined}
         onFocus={typing.start}
@@ -110,7 +111,7 @@ function Search({ typing }) {
       <SwitchRow label={t('Search field')} note={search ? undefined : t('At the top, for a list or for notes')} checked={!!search} onChange={turn} />
       {search && (
         <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>
-          <PickInput label={t('Keeps its text in')} help={t('Use it in “Only those that” of a list: {example}', { example: 'contains(title, search)' })} value={search} onChange={(name) => change((p) => setScreen(p, screen, { search: name }))} options={[...texts, ...(texts.includes(search) ? [] : [search])].map((name) => ({ value: name, label: name, icon: iconOfData('text') }))} />
+          <PickInput label={t('Keeps its text in')} help={t('For “Only those that” of a list: {example}', { example: 'contains(title, search)' })} value={search} onChange={(name) => change((p) => setScreen(p, screen, { search: name }))} options={[...texts, ...(texts.includes(search) ? [] : [search])].map((name) => ({ value: name, label: name, icon: iconOfData('text') }))} />
           <TextInput label={t('Hint')} value={searchHint} placeholder={t('Search')} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setScreen(p, screen, { searchHint: text || undefined }), searchHint ?? '', text), { merge: `hint ${screen}` })} />
         </Box>
       )}
@@ -134,7 +135,7 @@ export function BarButtonFields({ button, end }) {
       <Head icon={button.icon?.d || HighlightAltOutlined} title={t('Button at the top')} name={button.name} end={end} />
       <Box data-fields sx={{ display: 'contents' }}>
         <Box data-words>
-          <TextInput label={t('What it does')} help={t('Shown when it is pointed at, and read out.')} value={button.label} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: text } : b))), button.label ?? '', text), { merge: `label ${button.name}` })} />
+          <TextInput label={t('What it does')} help={t('Shown on hover, and read out.')} value={button.label} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: text } : b))), button.label ?? '', text), { merge: `label ${button.name}` })} />
         </Box>
         <IconInput label={t('Icon')} value={button.icon} needed onChange={(icon) => set({ icon, ...labelWith(icon, { project, label: button.label, was: button.icon, first: 'Button' }) })} />
         <WhenPressed part={button} />

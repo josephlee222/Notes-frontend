@@ -107,7 +107,7 @@ export function ThingRows({ fields, rows, onChange, now = false }) {
         )}
         {!rows.length && (
           <Typography variant="body2" color="textSecondary" sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: '12px', px: 2, py: 1.5 }}>
-            {now ? t('The list is empty.') : t('The list is empty at first. What is added to it later is kept.')}
+            {now ? t('The list is empty.') : t('Empty at first.')}
           </Typography>
         )}
         <Button size="small" startIcon={<AddRounded />} onClick={add} disabled={!shown.length || rows.length >= MOST} sx={{ mt: 1, ml: -2 }}>

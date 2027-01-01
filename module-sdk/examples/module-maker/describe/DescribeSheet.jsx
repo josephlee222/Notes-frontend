@@ -27,7 +27,7 @@ export function DescribeSheet({ open, close, talk }) {
       talk.end();
       close(key);
     } catch (e) {
-      snack(trouble(e, t("That couldn't be made. Try again.")));
+      snack(trouble(e, t("Couldn't create it. Try again.")));
     }
   }
   return (

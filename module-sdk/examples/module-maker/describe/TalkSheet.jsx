@@ -49,7 +49,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
   const name = { ask: title, answer: t('The answer'), try: t('Try it') }[view];
 
   function copy(text, said, then) {
-    if (!copyText(text)) return void snack(t("This couldn't be copied. Try again."));
+    if (!copyText(text)) return void snack(t("Couldn't copy it. Try again."));
     then();
     return void snack(said);
   }

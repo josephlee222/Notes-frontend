@@ -107,7 +107,7 @@ export function partProblems(project, screen, facts) {
       if (part.type === 'picture' && !props.from && !facts.said(part.name)) say(part, 'from', 'warning', t('No picture is chosen yet'));
       if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t("Say what is in the picture, for people who can't see it"));
       if (part.type === 'board') board(part);
-      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Code can draw in this area. It is empty until then.'));
+      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Empty until code draws in it.'));
       if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
       if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('This tab is empty'));
       if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
@@ -166,7 +166,7 @@ export function partProblems(project, screen, facts) {
     const [, origin] = /^(https:\/\/[^/{}?#]+)/i.exec(from) || [];
     if (origin) {
       const site = origin.toLowerCase();
-      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Pictures from {site} only show when the module may use that website', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow it'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
+      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Pictures from {site} need that website to be allowed', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow it'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
     } else if (/^http:/i.test(from)) say(part, 'site', 'warning', t('Only pictures from addresses with https:// show'));
     else if (!from.includes('{') && !/^(?:data|blob):/.test(from)) say(part, 'picture', 'warning', t("This isn't the address of a picture"));
   }

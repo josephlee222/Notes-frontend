@@ -53,7 +53,7 @@ function BlockNote({ of: { player, project, settings, set }, children }) {
   return (
     <>
       <NoteBar>
-        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('The note can only be read. Press to edit it') : t('The note can be edited. Press to only read it')} onClick={() => set({ reading: !reading })} />
+        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('Read only. Press to edit') : t('Can be edited. Press for read only')} onClick={() => set({ reading: !reading })} />
       </NoteBar>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 3 }}>
         <Box sx={{ maxWidth: 760, mx: 'auto' }}>

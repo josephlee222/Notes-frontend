@@ -102,7 +102,7 @@ export function defineUnknown(saved, like) {
         this.setPreviousStatement(true);
         this.setNextStatement(true);
       }
-      this.setTooltip(() => t('This version of the maker does not know this block.'));
+      this.setTooltip(() => t('Unknown block, maybe from a newer version.'));
     },
     saveExtraState() {
       return this.kept ?? null;

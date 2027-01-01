@@ -14,11 +14,11 @@ export function Start() {
     try {
       const project = await template.load();
       setComing(null);
-      const key = await show(NewModule, { from: t(template.name), project });
+      const key = await show(NewModule, { project });
       if (key) openPage('project', { id: key });
     } catch (e) {
       setComing(null);
-      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+      snack(trouble(e, t("Couldn't load this. Try again.")));
     }
   }
   return (

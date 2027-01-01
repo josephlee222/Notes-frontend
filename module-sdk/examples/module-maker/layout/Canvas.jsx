@@ -127,7 +127,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
       <Box sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: place === 'block' ? 72 : 120 }}>
         {/* (Under a page some room is left, so that its last part isn't under the bar with the buttons.) */}
         <Box ref={host} style={vars} sx={{ mb: place === 'page' && !bare ? 8 : 0 }} />
-        {!parts.length && <EmptyWords>{bare ? t('Nothing here yet. “Add a part” puts something on the screen.') : t('Nothing here yet. Press a part on the left, or drag it here.')}</EmptyWords>}
+        {!parts.length && <EmptyWords>{bare ? t('Nothing here yet. Press “Add a part”.') : t('Nothing here yet. Add a part from the left.')}</EmptyWords>}
         <Box
           ref={layer}
           data-testid="layer"
@@ -147,7 +147,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
       ref={scroller}
       role="application"
       tabIndex={0}
-      aria-label={t('The screen. Arrow keys select parts, Enter goes to what can be set, Alt with the arrows moves.')}
+      aria-label={t('The screen. Arrow keys select, Enter edits, Alt+arrow keys move.')}
       data-canvas
       onKeyDown={(e) => onCanvasKey(e, planner)}
       onClick={() => select(null)}

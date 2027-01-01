@@ -37,7 +37,7 @@ export function ProblemsDialog({ open, close }) {
     const at = [...list.current.querySelectorAll('[data-fix]')].indexOf(e.currentTarget);
     change((p) => problem.fix.run(p));
     const left = await problemsNow(it);
-    say(left.length ? tn(left.length, 'Done. {n} more.', 'Done. {n} more.') : t('Done. There is nothing left to look at.'));
+    say(left.length ? tn(left.length, 'Done. {n} more.', 'Done. {n} more.') : t('Done. Nothing left.'));
     // (The button is gone with its line: the next one takes the cursor.)
     requestAnimationFrame(() => {
       const buttons = list.current?.querySelectorAll('[data-fix]') || [];
@@ -93,6 +93,6 @@ const Nothing = () => (
       <CheckRounded sx={{ fontSize: 36 }} />
     </Box>
     <Typography variant="body1" sx={{ fontWeight: 600 }}>{t('Nothing to look at')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('Mistakes and ideas for this module show up here while you work.')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('Mistakes and ideas show here.')}</Typography>
   </Box>
 );

@@ -131,7 +131,7 @@ export function fillDrawers(workspace) {
   for (const { id, name } of CATEGORIES) workspace.registerToolboxCategoryCallback(id, () => [{ kind: 'label', text: t(name), 'web-class': 'title' }, ...contentsOf(id, at()).map(asItem)]);
   workspace.registerToolboxCategoryCallback(SEARCH, () => {
     const found = searched(worldOf(workspace).search || '', at());
-    return [{ kind: 'label', text: found.length ? t('Found') : t('No block goes by this. Try another word.'), 'web-class': 'title' }, ...found.map(asItem)];
+    return [{ kind: 'label', text: found.length ? t('Found') : t('No block found.'), 'web-class': 'title' }, ...found.map(asItem)];
   });
   workspace.registerButtonCallback('newData', () => opens(() => worldOf(workspace).newData()));
 }

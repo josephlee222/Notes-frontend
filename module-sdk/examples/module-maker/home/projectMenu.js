@@ -36,7 +36,7 @@ export function projectMenu(open) {
       const { openChange } = await import('../describe/ChangeSheet.jsx');
       await openChange(open);
     } catch (e) {
-      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+      snack(trouble(e, t("Couldn't load this. Try again.")));
     }
   };
   async function take() {

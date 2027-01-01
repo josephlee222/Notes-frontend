@@ -53,7 +53,7 @@ export function Start({ onGo, compact, title }) {
       {!compact && (
         <>
           <Title ref={title}>{t('Everything a module can do')}</Title>
-          <Typography variant="body1" color="textSecondary" sx={{ mt: 0.75 }}>{t('Begin with the first chapter, or look for what you need: by its name, or in your own words.')}</Typography>
+          <Typography variant="body1" color="textSecondary" sx={{ mt: 0.75 }}>{t('Begin with the first chapter, or search.')}</Typography>
         </>
       )}
       <Small sx={compact ? { mt: 1.5 } : null}>{tg(FIRST.title)}</Small>
