@@ -3,21 +3,19 @@ import { kindOf } from '../model/catalogue.js';
 
 const FLOW = { row: 'across', grid: 'across' };
 
-/** The elements of the parts by their names. Of a list only its first row counts: the others are copies. */
-export function elementsIn(root) {
-  const all = new Map();
-  for (const node of root.querySelectorAll('[data-part]')) if (!node.closest('[data-copy]')) all.set(node.dataset.part, node);
-  return all;
-}
-/** The element that the parts of this one stand in. */
-const roomOf = (type, node) => (type === 'list' ? node.querySelector(':scope > .item > .column') || node : node);
-
+/** Elements by what this says of them: dataset.part is the name of a part, dataset.room of the one whose parts stand in it. Of a list only its first row counts: the others are copies. */
+const byName = (root, what) => new Map([...root.querySelectorAll(`[data-${what}]`)].filter((node) => !node.closest('[data-copy]')).map((node) => [node.dataset[what], node]));
+/** The elements of the parts by their names. */
+export const elementsIn = (root) => byName(root, 'part');
 /**
  * The boxes of a screen (see drop.js), { root, all: Map of name -> box, height }, in px from the corner of `layer`. Each box also has its type and, in `inside`, the name of what it is in.
+ * Of tabs only the open one has a box, and `labels` says where the label of each is, [{ name, rect }]: with a width of 0 where it is out of sight.
  */
 export function measure(screen, parts, layer) {
   const { left, top, height } = layer.getBoundingClientRect();
   const nodes = elementsIn(screen);
+  const rooms = byName(screen, 'room');
+  const labels = byName(screen, 'tab');
   const all = new Map();
   const rectOf = (node) => {
     const r = node.getBoundingClientRect();
@@ -30,15 +28,24 @@ export function measure(screen, parts, layer) {
     const [a, b, c, d] = [paddingTop, paddingRight, paddingBottom, paddingLeft].map((v) => (parseFloat(v) || 0) * by);
     return { x: r.x + d, y: r.y + a, w: Math.max(r.w - b - d, 0), h: Math.max(r.h - a - c, 0) };
   };
+  const labelsOf = ({ parts: own }) =>
+    own.flatMap(({ name }) => {
+      const label = labels.get(name);
+      if (!label) return [];
+      const [it, bar] = [rectOf(label), rectOf(label.parentElement)];
+      const x = Math.min(Math.max(it.x, bar.x), bar.x + bar.w);
+      return [{ name, rect: { ...it, x, w: Math.max(Math.min(it.x + it.w, bar.x + bar.w) - x, 0) } }];
+    });
   const go = (list, inside) =>
     list.flatMap((part) => {
       const node = nodes.get(part.name);
       if (!node) return [];
       const box = { name: part.name, type: part.type, inside, rect: rectOf(node) };
       if (kindOf(part.type)?.holds) {
-        box.inner = innerOf(roomOf(part.type, node));
+        box.inner = innerOf(rooms.get(part.name) || node);
         box.flow = FLOW[part.type] || 'down';
         box.kids = go(part.parts || [], part.name);
+        if (kindOf(part.type).only) box.labels = labelsOf(part);
       }
       all.set(part.name, box);
       return [box];
@@ -56,10 +63,23 @@ export function partsAt({ root }, { x, y }) {
     return x >= l - a && x <= l + w + a && y >= t - b && y <= t + h + b;
   };
   for (let box = root; box; ) {
+    const label = box.labels?.find(({ rect }) => rect.w && has(rect));
+    if (label) {
+      path.unshift(label.name);
+      break;
+    }
     box = (box.kids || []).findLast((k) => has(k.rect));
     if (box) path.unshift(box.name);
   }
   return path;
+}
+/** Where the label of a tab is. */
+export const labelOf = ({ all }, name) => [...all.values()].flatMap(({ labels = [] }) => labels).find((label) => label.name === name)?.rect;
+/** What has to be in view of a part: of a tab the labels, too. */
+export function viewOf({ all }, name) {
+  const box = all.get(name);
+  const outer = all.get(box?.inside);
+  return outer?.labels ? { ...box.rect, y: outer.rect.y, h: box.rect.y + box.rect.h - outer.rect.y } : box?.rect;
 }
 /**
  * How far each part came from where it was: [{ name, x, y }], without what only moved along with the part it is in. before, after: what measure() gave; a part that is new has no

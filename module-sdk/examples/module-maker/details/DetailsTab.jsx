@@ -54,22 +54,22 @@ export default function DetailsTab() {
           <Section id="about" title={title('about')}>
             <About wrong={wrong} advanced={reveal?.field === 'id'} />
           </Section>
-          <Section id="places" title={title('places')} about={t('A module can be in several places at once. They share its data.')}>
+          <Section id="places" title={title('places')} about={t('It can show in several places, with the same data.')}>
             <Places wrong={wrong} />
           </Section>
-          <Section id="data" title={title('data')} about={t('What the module remembers. The layout, the blocks and the code use it by its name.')}>
+          <Section id="data" title={title('data')} about={t('What the module remembers.')}>
             <DataList />
           </Section>
-          <Section id="languages" title={title('languages')} about={t('People see the module in the language of their app. What is not translated shows as you wrote it.')}>
+          <Section id="languages" title={title('languages')} about={t("What isn't translated shows as you wrote it.")}>
             <Languages />
           </Section>
           <Section id="files" title={title('files')}>
             <Files />
           </Section>
-          <Section id="permissions" title={title('permissions')} about={t('Found by what is in your module. People are asked once, before they use it for the first time.')}>
+          <Section id="permissions" title={title('permissions')} about={t('Found for you. People are asked before the first use.')}>
             <Permissions wrong={wrong} />
           </Section>
-          <Section id="versions" title={title('versions')} about={t('How the module was each time that you packed it. You can open any of them again.')}>
+          <Section id="versions" title={title('versions')} about={t('Each packed version, to open again.')}>
             <Button variant="outlined" startIcon={<HistoryOutlined />} onClick={versions}>
               {t('Show earlier versions')}
             </Button>

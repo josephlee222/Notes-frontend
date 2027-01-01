@@ -32,6 +32,7 @@ const { goBack, openPage, TopBar, useBlock, useLoad, useNote, useNotes, useStore
 const { say } = await import('../elements.js');
 const { drawBar } = await import('./bar.js');
 const { show, shown } = await import('./feedback.js');
+const { openPages } = await import('./stack.js');
 const { Hosts } = await import('./hosts.jsx');
 
 const soon = (ms = 5) => act(() => new Promise((done) => setTimeout(done, ms)));
@@ -227,6 +228,15 @@ it('have the app bar of the page that is open, whichever is drawn again', async 
   goBack();
   drawBar();
   expect(app.bar.depth).toBe(0);
+});
+it('opens a page alone over the first one', () => {
+  const names = () => openPages().map(({ name }) => name);
+  openPage('list');
+  openPage('one', { id: 1 });
+  openPage('work', { id: 2 }, { alone: true });
+  expect(names()).toEqual([null, 'work']);
+  goBack();
+  expect(names()).toEqual([null]);
 });
 
 it('say once that something isn’t saved, however often it is tried', async () => {

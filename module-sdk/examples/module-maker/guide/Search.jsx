@@ -114,7 +114,7 @@ export function Results({ search, small }) {
   return (
     <Box ref={list} sx={{ opacity: search.ready ? 1 : 0.6, transition: 'opacity 150ms' }}>
       <Typography role="status" variant="body2" color="textSecondary" sx={{ px: small ? 1.75 : 0.5, '&:not(:empty)': { pb: 1 } }}>
-        {!groups.length && search.ready ? t('Nothing for “{words}”. Try another word, such as save, picture or timer.', { words: search.query.trim() }) : meant ? t('This is for “{words}”.', { words: meant }) : ''}
+        {!groups.length && search.ready ? t('Nothing for “{words}”', { words: search.query.trim() }) : meant ? t('This is for “{words}”.', { words: meant }) : ''}
       </Typography>
       <Box id={id} role="listbox" aria-label={t('Found')} sx={{ display: 'grid', gap: small ? 1 : 2.5 }}>
         {groups.map(({ chapter, entries }) => (

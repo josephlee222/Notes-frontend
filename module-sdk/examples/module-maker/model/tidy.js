@@ -1,7 +1,8 @@
 // Puts a project right that comes from a file, from storage or from an older version: what isn't understood goes, and what has to be there is. Everything else in the
 // maker counts on it, so whatever is in the file, what comes out of here can be shown, changed, run and packed.
 import { isPlain } from '../made/blockText.js';
-import { KEEPS, KINDS, kindOf, PLACES, propsOf } from './catalogue.js';
+import { KEEPS, KINDS, kindOf, PLACES, propsOf, startProps } from './catalogue.js';
+import { fromList } from './from.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, LANGUAGES, lower, RESERVED } from './names.js';
 
 const DEEP = 40; // no screen has parts in parts in parts this far down
@@ -33,14 +34,29 @@ function propOf(value, prop) {
       return typeof value === 'string' ? value : isNumber(value) ? String(value) : undefined;
   }
 }
-function partsFrom(all, names, deep = 0) {
-  return (deep < DEEP ? list(all) : []).flatMap((p) => {
+/** What can only be in parts of one kind (a tab) is a column anywhere else: with what is in it, and what a column has, too. */
+export const asColumn = (part) => ({ ...part, type: 'column', props: each(part.props, (v, key) => (propsOf('column').some((prop) => prop.key === key) ? v : undefined)) });
+/** In a part that only holds some (tabs), others go to the end of the first of those. There is one at least. */
+function onlyThose({ only }, parts, names) {
+  if (!only) return parts;
+  const [own, others] = [true, false].map((is) => parts.filter((p) => only.includes(p.type) === is));
+  if (!own.length) {
+    const [type] = only;
+    own.push({ type, name: freeName(type, names), props: startProps(type), parts: [] });
+    names.add(own[0].name);
+  }
+  return others.length ? [{ ...own[0], parts: [...own[0].parts, ...others] }, ...own.slice(1)] : own;
+}
+function partsFrom(all, names, deep = 0, outer = null) {
+  return (deep < DEEP ? list(all) : []).flatMap((raw) => {
+    const { inside } = (isPlain(raw) && kindOf(raw.type)) || {};
+    const p = inside && inside !== outer ? asColumn(raw) : raw;
     const kind = isPlain(p) && kindOf(p.type);
     if (!kind) return [];
     const name = freeName(isName(text(p.name)) ? p.name : p.type, names);
     names.add(name);
     const known = propsOf(p.type);
-    return [{ type: p.type, name, props: each(p.props, (v, key) => propOf(v, known.find((one) => one.key === key))), ...(kind.holds && { parts: partsFrom(p.parts, names, deep + 1) }) }];
+    return [{ type: p.type, name, props: each(p.props, (v, key) => propOf(v, known.find((one) => one.key === key))), ...(kind.holds && { parts: onlyThose(kind, partsFrom(p.parts, names, deep + 1, p.type), names) }) }];
   });
 }
 function screenFrom(s, names) {
@@ -174,6 +190,7 @@ export function tidy(raw) {
   const language = LANGUAGES.includes(raw.language) ? raw.language : 'en';
   const id = text(raw.id);
   const all = each(screens, (s, name) => (placed.has(name) ? s : undefined));
+  const from = fromList(raw.from);
   return {
     format: FORMAT,
     id: /^[a-z][a-z0-9-]{2,31}$/.test(id) ? id : id || text(raw.name) ? idFrom(id || raw.name) : 'my-module',
@@ -194,5 +211,6 @@ export function tidy(raw) {
     pictures: each(raw.pictures, (url, name) => (PICTURE.test(name) && isPicture(url) ? url : undefined)),
     network: [...new Set(list(raw.network).filter((n) => typeof n === 'string'))],
     asks: [...new Set(list(raw.asks).filter((n) => typeof n === 'string'))],
+    ...(from.length && { from }),
   };
 }

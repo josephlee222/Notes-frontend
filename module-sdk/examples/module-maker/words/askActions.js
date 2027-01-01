@@ -12,8 +12,8 @@ export const chooseLanguages = ({ show }) => show(LanguagesSheet);
 export function copyAsk(open, languages, all = false) {
   const wanted = Object.values(asked(open.project, languages, { all })).flat().length;
   if (!wanted) return void snack(t('Nothing is missing.'));
-  if (!copyText(askFor(open.project, languages, { all }))) return void snack(t("This couldn't be copied. Try again."));
-  return void snack(tn(wanted, '{n} text is copied. Give it to an AI app or to someone who translates.', '{n} texts are copied. Give them to an AI app or to someone who translates.'), { action: { label: t('Paste answer'), run: () => pasteAnswer(open) } });
+  if (!copyText(askFor(open.project, languages, { all }))) return void snack(t("Couldn't copy it. Try again."));
+  return void snack(tn(wanted, '{n} text copied. Give it to an AI app or a translator.', '{n} texts copied. Give them to an AI app or a translator.'), { action: { label: t('Paste answer'), run: () => pasteAnswer(open) } });
 }
 
 /** What can be copied: what is missing, or everything, in all languages or in one. */

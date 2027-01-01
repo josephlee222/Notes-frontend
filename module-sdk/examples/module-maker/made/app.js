@@ -2,13 +2,13 @@
 import BACK from 'notes-kit/icons/ArrowBack';
 import { bar as appBar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
 import { atMost, button, el, enter, makeNotice, oncePerFrame, retrying, start as begin, t as own, trouble } from 'notes-kit';
-import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, readAgain, takeBlock } from './data.js';
+import { begin as beginData, canChange, data, isThere, load, onData, onDay, plain, problems, readAgain, takeBlock } from './data.js';
 import { now } from './now.js';
 import { outline } from './parts/tools.js';
 import { makeScreen } from './screen.js';
 import { t } from './texts.js';
 import { fail, handlers, isSeen, names, onWhen, run, when } from './when.js';
-import { WORDS } from './words.js';
+import { wordsIn } from './words.js';
 
 let project = { data: {}, screens: {}, places: {} };
 let place = '';
@@ -26,6 +26,9 @@ const made = new Map(); // part -> its instances on the page (several in a list)
 // ---- Parts, from the code ----
 
 const allParts = (parts = []) => parts.flatMap((part) => [part, ...allParts(part.parts)]);
+const everyPart = () => Object.values(project.screens).flatMap(({ parts }) => allParts(parts));
+/** What made a part that is on the page (of several in a list the first). */
+const viewOf = (name) => [...(made.get(name) || [])][0]?.view;
 const known = () => Object.values(project.screens).flatMap((screen) => [...allParts(screen.parts), ...(screen.bar || [])].map((part) => part.name));
 const say = (name, what) => {
   set.set(name, { ...set.get(name), ...what });
@@ -37,10 +40,11 @@ const say = (name, what) => {
  *   set({ text: 'Hello' })    any of its properties, as they are called in the guide
  *   value     what is filled in, also to change it; focus() puts the cursor there
  *   node      its element on the page, to draw in yourself (null until it is there)
+ *   start(), pause(), reset()   what a timer does; open() shows a tab. A part that can't do it says so
  */
 export function part(name) {
   if (root && !known().includes(name)) throw new Error(`There is no part called "${name}"`);
-  const view = () => [...(made.get(name) || [])][0]?.view;
+  const view = () => viewOf(name);
   return {
     name,
     show: () => say(name, { hidden: false }),
@@ -66,7 +70,25 @@ export function part(name) {
       view()?.focus?.();
       if (slot === 'note_action') beginAt(view()?.el);
     },
+    start: () => act(name, 'start'),
+    pause: () => act(name, 'pause'),
+    reset: () => act(name, 'reset'),
+    open: () => act(name, 'open'),
   };
+}
+const NO_SUCH = { start: "isn't a timer", pause: "isn't a timer", reset: "isn't a timer", open: "isn't a tab" };
+/** What some parts can do besides: it is in `does` of what makes the part, or of the one around it, which is told its name then (tabs open one of theirs). */
+function act(name, what) {
+  if (!opened) return void waiting.push(() => act(name, what));
+  update(); // (what was changed just now may be what makes it show)
+  const own = viewOf(name);
+  const outer = viewOf(everyPart().find(({ parts = [] }) => parts.some((one) => one.name === name))?.name);
+  if (own?.does?.[what]) own.does[what]();
+  else if (outer?.does?.[what]) outer.does[what](name);
+  else if (own) throw new Error(`"${name}" ${NO_SUCH[what]}, so ${what}() does nothing`);
+  else console.warn(`"${name}" isn't on the screen that shows, so ${what}() does nothing`);
+  draw();
+  return undefined;
 }
 /** The window of a menu action isn't open yet when its code begins, and then nothing can have the focus: the SDK gives it to what is marked once it is. */
 function beginAt(node) {
@@ -75,9 +97,18 @@ function beginAt(node) {
   field?.setAttribute('data-focus', '');
 }
 
+/** Runs the code for a part, with the thing it is about. given() is there what the screen of the part was opened with (until the code waits for something): a picture may come,
+ *  or a time be up, when another one shows. */
+function runFor(scope, list, ...told) {
+  const [top, was] = [stack.at(-1), now.given];
+  now.given = scope?.given;
+  void run(list, ...told, scope?.item, scope?.index);
+  now.given = top === stack.at(-1) ? was : stack.at(-1).given; // (the code may have opened another one)
+}
 const world = {
   data,
   canChange,
+  isThere,
   file: (path) => project.files?.[path] || path,
   changed: (name) => set.get(name),
   listens: (name) => handlers('pressed', name).length > 0,
@@ -87,7 +118,12 @@ const world = {
     if (one.type === 'notes' && !own.length && !one.props?.opens) return run([() => ui.openNote(scope.item.id)]);
     return run(own, scope?.item, scope?.index, event);
   },
-  edited: (one, value, scope) => void run(handlers('edited', one.name), value, scope?.item, scope?.index),
+  edited: (one, value, scope) => runFor(scope, handlers('edited', one.name), value),
+  // (Found while the first screen is drawn, such as a time that was up before the module was opened again: the code for when it opens comes first.)
+  happened(one, kind, given, scope) {
+    if (!opened) return void waiting.push(() => world.happened(one, kind, given, scope));
+    return runFor(scope, handlers(kind, one.name), ...given);
+  },
   open: (screen, given) => go(screen, given),
   notes: (query) => findNotes(query),
   made: (name, instance) => (made.get(name) || made.set(name, new Set()).get(name)).add(instance),
@@ -124,7 +160,7 @@ function show(way) {
   const top = stack.at(-1);
   now.given = top.given;
   now.screen = top.name;
-  top.screen ||= makeScreen(project.screens[top.name].parts, world);
+  top.screen ||= makeScreen(project.screens[top.name].parts, world, { given: top.given });
   root.replaceChildren(top.screen.el);
   update();
   if (way) {
@@ -276,7 +312,7 @@ export async function start(what, where) {
   place = where;
   beginData(project.data);
   // (A language that the module has words for also gets the ones of the parts themselves.)
-  const texts = Object.fromEntries(Object.entries({ ...project.words, [project.language || 'en']: project.words[project.language || 'en'] || {} }).map(([id, words]) => [id, { ...WORDS[id], ...words }]));
+  const texts = Object.fromEntries(Object.entries({ ...project.words, [project.language || 'en']: project.words[project.language || 'en'] || {} }).map(([id, words]) => [id, { ...wordsIn(id), ...words }]));
   root = el('main');
   line = el('div', { class: 'line', hidden: true });
   notice = makeNotice();

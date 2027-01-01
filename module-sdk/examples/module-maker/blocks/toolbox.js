@@ -1,6 +1,7 @@
 // What there is to take in each category, as Blockly makes it into blocks: each with something sensible in its gaps, out of the project itself. Pure data, so that it can
 // be tested: what is offered here always makes code that works.
 import { language, t } from '../../../kit/texts.js';
+import { kindOf } from '../model/catalogue.js';
 import { allParts, placeOfScreen } from '../model/project.js';
 import { argsOf, blockOf, BLOCKS, CATEGORIES, writtenIn } from './catalogue.js';
 import { dataChoices, fieldChoices, firstOf, lookChoices, partChoices, propChoices, screenChoices } from './choices.js';
@@ -14,7 +15,7 @@ const LIST = (items = 2) => ({ type: 'list', extraState: { items } });
 export const startFor = (kind) => ({ number: num(0), yesno: yes(), date: { type: 'today' }, day: { type: 'today' }, list: LIST(0), records: LIST(0), thing: ITEM, choice: txt(), label: txt(), picture: txt(), options: LIST() })[kind] || txt();
 
 /** The thing that it is about here: the one that was pressed in a list, or the one that this screen was opened for. */
-const theThing = ({ project, name }) => (project.screens[name] && !allParts(project.screens[name].parts).some(({ type }) => type === 'list' || type === 'notes') && givenOf(project, name) !== ANY ? { type: 'given' } : ITEM);
+const theThing = ({ project, name }) => (project.screens[name] && !allParts(project.screens[name].parts).some(({ type }) => kindOf(type).repeats || type === 'notes') && givenOf(project, name) !== ANY ? { type: 'given' } : ITEM);
 
 /** What '#list' and the others stand for here. fields: what the block that it is in has chosen. */
 function found(what, { project, name }, fields) {
@@ -177,6 +178,9 @@ function fitsIn(type, { project, name }, { args = [] }) {
   if (type === 'close') return !place || ['panel', 'action'].includes(place);
   if (['block_text', 'set_block_text'].includes(type)) return !place || place === 'block';
   if (type === 'when_opens') return !!place;
+  // (Few modules have a timer, tabs or a board: what is about those comes with them.)
+  const rare = args.find((a) => a.pick === 'part' && ['done', 'moved', 'timer', 'tab'].includes(a.of));
+  if (rare) return partChoices(project, name, rare.of).length > 0;
   // (Blocks about lists are of no use as long as there is none.)
   const need = args.find((a) => a.pick === 'data' && a.of && !a.of.some((kind) => ['number', 'yesno'].includes(kind)));
   return !need || dataChoices(project, need.of).length > 0 || ['add_value', 'add_thing'].includes(type);

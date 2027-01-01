@@ -13,8 +13,8 @@ import { problemIcon } from './icons.js';
 import { problemsNow, useProblems } from './useProblems.js';
 
 const LEVELS = [
-  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t("The module can't be packed while these are there."), color: 'error.main' },
-  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t("Something may not work the way it's meant to."), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
+  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t('Fix these to pack the module.'), color: 'error.main' },
+  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t('Something may not work right.'), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
   { level: 'hint', icon: LightbulbOutlined, name: () => t('Ideas'), about: () => t('The module works without these, too.'), color: 'text.secondary' },
 ];
 
@@ -37,7 +37,7 @@ export function ProblemsDialog({ open, close }) {
     const at = [...list.current.querySelectorAll('[data-fix]')].indexOf(e.currentTarget);
     change((p) => problem.fix.run(p));
     const left = await problemsNow(it);
-    say(left.length ? tn(left.length, 'Done. {n} more.', 'Done. {n} more.') : t('Done. There is nothing left to look at.'));
+    say(left.length ? tn(left.length, 'Done. {n} more.', 'Done. {n} more.') : t('Done. Nothing left.'));
     // (The button is gone with its line: the next one takes the cursor.)
     requestAnimationFrame(() => {
       const buttons = list.current?.querySelectorAll('[data-fix]') || [];
@@ -93,6 +93,6 @@ const Nothing = () => (
       <CheckRounded sx={{ fontSize: 36 }} />
     </Box>
     <Typography variant="body1" sx={{ fontWeight: 600 }}>{t('Nothing to look at')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('Mistakes and ideas for this module show up here while you work.')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('Mistakes and ideas show here.')}</Typography>
   </Box>
 );

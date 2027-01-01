@@ -9,7 +9,7 @@ import { around, ATOM, CHOICE, inside, isName, isOf, joined, memberOf, object, U
 /** A name, or the field of one: what can stand on both sides of = and is worked out at once. */
 const isSimple = (v) => isName(v) && !v.maybe;
 /** The number before this one: blocks count from 1, lists from 0. */
-export const before = (v) => (typeof v.literal === 'number' ? value(String(v.literal - 1), NUMBER, v.literal < 1 ? UNARY : ATOM) : joined(v, '-', value('1', NUMBER), NUMBER));
+export const before = (v) => (v.sign === '+' && v.sides[1].literal === 1 ? v.sides[0] : typeof v.literal === 'number' ? value(String(v.literal - 1), NUMBER, v.literal < 1 ? UNARY : ATOM) : joined(v, '-', value('1', NUMBER), NUMBER));
 export const opposite = (v) => (typeof v.literal === 'number' ? value(String(-v.literal), NUMBER, v.literal > 0 ? UNARY : ATOM, { literal: -v.literal }) : value(`-${inside(v, ATOM)}`, NUMBER, UNARY));
 /** x += 2, or x -= 2 where it is less. */
 const changedBy = (code, by) => (by.literal < 0 ? `${code} -= ${-by.literal};` : by.code[0] === '-' && by.order === UNARY ? `${code} -= ${by.code.slice(1)};` : `${code} += ${inside(by, CHOICE)};`);
@@ -60,7 +60,7 @@ export const DATA = {
   name(w, block) {
     const name = String(w.field(block, 'USE'));
     const is = w.look(name);
-    if (!is) w.problem(block, name === 'item' ? t('There is no “item” here: only what is pressed or changed in a list has one, or a block that goes through a list.') : t('There is no “{name}” here.', { name: name || '?' }));
+    if (!is) w.problem(block, name === 'item' ? t('There is no “item” here, only in lists.') : t('There is no “{name}” here.', { name: name || '?' }));
     return is ? value(is.code, is.type, ATOM, { maybe: is.maybe, steady: is.steady }) : value('null', ANY);
   },
   remember(w, block) {
@@ -144,7 +144,7 @@ export const DATA = {
   },
   total(w, block) {
     const list = listIn(w, block);
-    if (list.type?.of?.kind === 'thing') w.problem(block, t('These are things, not numbers. Take the block that says which field counts.'), 'warning');
+    if (list.type?.of?.kind === 'thing') w.problem(block, t('These are things, not numbers. Use the block with a field.'), 'warning');
     return w.call(TOTALS[w.choice(block, 'WHAT')], [list.code], NUMBER);
   },
   list(w, block) {

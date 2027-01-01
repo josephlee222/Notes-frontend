@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS, wentInside } from './bridge';
+import { itemToShare, pageContext } from './gallery';
 import { fileName, isPackage, packageName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
@@ -62,7 +63,7 @@ describe('module bridge', () => {
     await t.send(req(3, 'notes.create', { title: 'x' }));
     expect(t.call).toHaveBeenCalledTimes(2);
     await t.send(req(4, 'files.delete'));
-    expect(t.sent[3].msg.error.code).toBe(-32601);
+    expect(t.sent.at(-1).msg.error.code).toBe(-32601);
   });
 
   it('tells about note changes only with the events permission', async () => {
@@ -72,7 +73,7 @@ describe('module bridge', () => {
     expect(t.sent).toEqual([]);
     t.b.granted(['events']);
     t.b.changed(changes);
-    expect(t.sent[0].msg).toEqual({ jsonrpc: '2.0', method: 'notes.changed', params: { changes } });
+    expect(t.sent.at(-1).msg).toEqual({ jsonrpc: '2.0', method: 'notes.changed', params: { changes } });
   });
 
   it('knows which calls change notes', () => {
@@ -297,7 +298,7 @@ describe('module slots inside notes', () => {
     ui.update = update;
     t.b.granted(['notes.read']);
     await t.send(req(7, 'block.update', { code: 'x', was: 'To do' }));
-    expect(t.sent[6].msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
+    expect(t.sent.at(-1).msg.error.data).toEqual({ code: 'consent_needed', permission: 'notes.write' });
     expect(update).toHaveBeenCalledTimes(2);
   });
 
@@ -366,6 +367,11 @@ describe('module slots inside notes', () => {
     }
   });
 
+  it('the word for a block is told, but not one that the module maker made up', () => {
+    const says = (language) => slotText({ type: 'codeblock', language });
+    expect(['kanban', 'my-modules', 'my-module-5r0k', 'my-module-5r0k-a1b2'].map(says)).toEqual(['“kanban” code blocks', '“my-modules” code blocks', 'A block in a note', 'A block in a note']);
+  });
+
   it('lists panels and actions for the note menu, naming the module when titles clash', () => {
     const items = noteMenuItems(user(['a', [slot, panel, action]], ['b', [panel]], ['c', [action], { enabled: false }]));
     expect(items.map((i) => [i.type, i.label])).toEqual([['panel', 'Board (a)'], ['note_action', 'Add to board'], ['panel', 'Board (b)']]);
@@ -405,6 +411,90 @@ describe('the app bar', () => {
       { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'action/a' } },
       { jsonrpc: '2.0', method: 'host.bar', params: { rev: 3, id: 'search', value: { text: '', n: 2 } } },
     ]);
+  });
+});
+
+describe('what a module can do without', () => {
+  it('is asked for in the app’s window, all that is missing at once, and then it may use it', async () => {
+    let answer;
+    const ask = vi.fn(() => new Promise((done) => (answer = done)));
+    const t = setup({ ui: { ask }, optional: ['notes.write', 'labels.read'] });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).toMatchObject({ granted: ['notes.read'], optional: ['notes.write', 'labels.read'] });
+    await t.send(req(2, 'labels.list'));
+    expect([t.sent[1].msg.error.data, t.call.mock.calls.length]).toEqual([{ code: 'consent_needed', permission: 'labels.read' }, 0]);
+
+    await t.send(req(3, 'permissions.ask', { names: ['notes.read', 'labels.read', 'notes.write', 'labels.read'] }));
+    expect(ask.mock.calls).toEqual([[['labels.read', 'notes.write']]]);
+    await t.send(req(4, 'permissions.ask', { names: ['labels.read'] }));
+    expect(t.sent[2].msg.error.data.code).toBe('busy');
+    t.b.granted(['notes.read', 'notes.write', 'labels.read']);
+    answer(true);
+    await vi.waitFor(() => expect(t.sent).toHaveLength(5));
+    expect(t.sent.slice(3).map((m) => m.msg)).toEqual([
+      { jsonrpc: '2.0', method: 'host.granted', params: { granted: ['notes.read', 'notes.write', 'labels.read'] } },
+      { jsonrpc: '2.0', id: 3, result: { granted: true } },
+    ]);
+    await t.send(req(5, 'labels.list'));
+    expect(t.call).toHaveBeenCalledTimes(1);
+  });
+  it('is only asked for after a click, and only what module.json lists', async () => {
+    let acted = false;
+    const ask = vi.fn(async () => false);
+    const t = setup({ ui: { ask }, optional: ['labels.read'], acted: () => acted });
+    const said = async (names) => (await t.send(req(1, 'permissions.ask', { names })), t.sent.at(-1).msg);
+    expect((await said(['labels.read'])).error.data.code).toBe('no_click');
+    acted = true;
+    expect((await said(['labels.read', 'storage'])).error.data).toEqual({ code: 'not_declared', permission: 'storage' });
+    expect((await said(['notes.read'])).result).toEqual({ granted: true }); // (has it)
+    for (const wrong of [undefined, [], 'labels.read', [1]]) expect((await said(wrong)).error.code).toBe(-32600);
+    expect(ask).not.toHaveBeenCalled();
+    expect((await said(['labels.read'])).result).toEqual({ granted: false });
+  });
+  it('is not asked for until they give in: after a no they have to press something else', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let active = true; // whether the browser counts a press; the one on "Not now" too
+      let answer = false;
+      const ui = { ask: vi.fn(async () => answer), share: vi.fn(async () => null), openNote: vi.fn(), bar: vi.fn() };
+      // As in a menu action: what opened it counts for as long as it runs, but not again.
+      const t = setup({ ui, granted: ['gallery'], optional: ['labels.read'], acted: (again) => active || !again });
+      const code = async (after = 0, method = 'permissions.ask', params = { names: ['labels.read'] }) => {
+        vi.advanceTimersByTime(after);
+        await t.send(req(1, method, params));
+        return t.sent.at(-1).msg.error?.data.code || 'ok';
+      };
+      const share = (after) => code(after, 'gallery.share', { kind: 'deck', title: 'Words', content: 1 });
+      expect([await code(), await code(), await share(900)]).toEqual(['ok', 'no_click', 'no_click']);
+      expect(await code(0, 'ui.openNote', { id: 'a' })).toBe('ok'); // (it goes on without)
+      // They may have pressed the same button once more. After the second no that has to be certain.
+      expect([await code(200), await code(1100), await share(3800)]).toEqual(['ok', 'no_click', 'no_click']);
+      active = false;
+      expect(await code(200)).toBe('no_click');
+      active = true;
+      expect([await share(), await code()]).toEqual(['ok', 'no_click']);
+      // A button of the app bar was pressed: that is another press, however soon it came.
+      t.b.press(1, 'ask');
+      answer = true;
+      expect([await code(), await share()]).toEqual(['ok', 'ok']);
+      expect([ui.ask.mock.calls.length, ui.share.mock.calls.length]).toEqual([3, 2]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('can’t be asked for where there is no window for it', async () => {
+    const t = setup({ optional: ['labels.read'] });
+    await t.send(req(1, 'host.hello'));
+    expect(t.sent[0].msg.result).not.toHaveProperty('optional');
+    await t.send(req(2, 'permissions.ask', { names: ['labels.read'] }));
+    expect(t.sent[1].msg.error.data.code).toBe('not_declared');
+  });
+  it('is said again only when it changed', () => {
+    const t = setup();
+    t.b.granted(['notes.read']);
+    expect(t.sent).toEqual([]);
+    t.b.granted([]);
+    expect(t.sent.map((m) => m.msg.params)).toEqual([{ granted: [] }]);
   });
 });
 
@@ -551,7 +641,7 @@ describe('pictures', () => {
     expect(other.sent[0].msg.error.data.code).toBe('gone');
     other.b.granted([]);
     await other.send(req(2, 'uploads.again', { id: 'p1' }));
-    expect(other.sent[1].msg.error.data.code).toBe('consent_needed');
+    expect(other.sent.at(-1).msg.error.data.code).toBe('consent_needed');
     // Nor has whoever signs in on this device next.
     signOut.moduleUploads();
     await two.send(req(3, 'uploads.again', { id: 'p1' }));
@@ -591,11 +681,17 @@ describe('a package that a module offers', () => {
     expect([blob.type, blob.size, name]).toEqual(['application/zip', zip.size, 'water-1.3.0.zip']);
     expect(t.sent).toEqual([]);
     await t.close({ saved: true, installed: '1.3.0', more: 'not for the module' });
-    expect(t.sent[0].msg.result).toEqual({ saved: true, installed: '1.3.0' });
+    expect(t.sent[0].msg.result).toEqual({ saved: true, installed: '1.3.0', asked: null });
     await ask(t, 2);
     await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(2));
     await t.close(undefined); // (the window couldn't be fetched)
-    expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null } });
+    expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null, asked: null } });
+    t.b.press(1, 'offer');
+    t.sent.pop();
+    await ask(t, 3);
+    await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(3));
+    await t.close({ saved: false, installed: null, asked: '1.3.0' });
+    expect(t.sent[2].msg.result).toEqual({ saved: false, installed: null, asked: '1.3.0' });
   });
 
   it('is shown one at a time', async () => {
@@ -636,5 +732,89 @@ describe('a package that a module offers', () => {
     expect(packageName('..\\../evil.exe\u202e')).toBe('evil.exe.zip');
     for (const none of ['', '.zip', '...', '/', undefined, 7]) expect(packageName(none)).toBe('module.zip');
     expect(packageName('板'.repeat(200))).toBe(`${'板'.repeat(76)}.zip`);
+  });
+});
+
+describe('the gallery of a module', () => {
+  const words = { kind: 'deck', title: '  Words ', content: { cards: [1] } };
+  const page = (over = {}) => {
+    const closes = [];
+    const opens = () => vi.fn(() => new Promise((resolve) => closes.push(resolve)));
+    const ui = { toast: vi.fn(), share: opens(), report: opens() };
+    const t = setup({ granted: ['gallery'], ui, ...over });
+    return { ...t, ui, close: async (answer) => (closes.shift()(answer), await new Promise((r) => setTimeout(r, 0))) };
+  };
+  const code = (t) => t.sent.at(-1).msg.error?.data?.code;
+
+  it('takes nothing in that the person did not see in the app’s window', async () => {
+    const t = page();
+    await t.send(req(1, 'gallery.share', words));
+    expect(t.ui.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Words', content: { cards: [1] } }));
+    expect([t.sent, t.call.mock.calls]).toEqual([[], []]);
+    await t.send(req(2, 'gallery.report', { id: 'a' }));
+    expect(code(t)).toBe('busy');
+    await t.close({ id: 'a', revision: 1, more: 'not for the module' });
+    expect(t.sent[1].msg).toMatchObject({ id: 1, result: { id: 'a', revision: 1 } });
+    await t.send(req(3, 'gallery.share', { ...words, id: 'a' }));
+    await t.close(null);
+    expect(t.sent[2].msg).toMatchObject({ id: 3, result: null });
+    t.b.press(1, 'report');
+    for (const sent of [true, undefined]) {
+      await t.send(req(4, 'gallery.report', { id: 'a', title: 'Words', more: 1 }));
+      await t.close(sent);
+      expect(t.sent.at(-1).msg.result).toBe(!!sent);
+    }
+    expect(t.ui.report).toHaveBeenCalledWith({ id: 'a', title: 'Words' });
+  });
+
+  it('needs the permission, a page, and a press for what others see', async () => {
+    for (const [over, wanted] of [[{ granted: [] }, 'consent_needed'], [{ ui: { toast: vi.fn() } }, 'not_here'], [{ acted: () => false }, 'no_click']]) {
+      const t = page(over);
+      for (const method of ['gallery.share', 'gallery.report']) {
+        await t.send(req(1, method, { ...words, id: 'a' }));
+        expect([method, code(t)]).toEqual([method, wanted]);
+      }
+    }
+    const unasked = page({ acted: () => false });
+    await unasked.send(req(1, 'gallery.take', { id: 'a' }));
+    await unasked.send(req(2, 'gallery.remove', { id: 'a' }));
+    expect(unasked.call.mock.calls).toEqual([['gallery.take', { id: 'a' }]]);
+    expect(code(unasked)).toBe('no_click');
+    expect(['gallery.share', 'gallery.report'].some((name) => name in SERVER_METHODS)).toBe(false);
+  });
+
+  it('gets what can be kept, and the module hears what can not', () => {
+    const all = { ...words, title: '猫'.repeat(81), description: null, title_localized: { ja: ' ことば ' }, languages: ['en', 'ja', 'en'], other: 1 };
+    expect(itemToShare(all)).toEqual({ kind: 'deck', title: '猫'.repeat(80), title_localized: { ja: 'ことば' }, description: '', description_localized: {}, languages: ['en', 'ja'], card: {}, content: { cards: [1] } });
+    expect(itemToShare({ ...words, id: 'a', key: 'deck-1' })).toMatchObject({ id: 'a', key: 'deck-1' });
+    const loop = {};
+    loop.loop = loop;
+    const wrongs = [{ id: '../x' }, { key: 'my deck' }, { key: 5 }, { kind: 'My deck' }, { kind: undefined }, { title: ' ' }, { title: 5 }, { description: {} }, { title_localized: { ja: 1 } }, { title_localized: ['x'] }, { languages: 'en' }, { languages: ['<b>'] }, { languages: [['en']] }, { languages: Array(31).fill('en') }, { card: [] }, { content: undefined }, { content: loop }];
+    for (const wrong of wrongs) expect(() => itemToShare({ ...words, ...wrong }), JSON.stringify(Object.keys(wrong))).toThrow(/^"/);
+    expect(() => itemToShare()).toThrow();
+  });
+
+  it('is called what the person wrote, for all who have it in that language', () => {
+    const all = { ...words, title_localized: { en: 'Words of Mina', ja: 'ことば' }, description_localized: { en: 'For Mina' } };
+    const { title_localized, description_localized } = itemToShare({ ...all, languages: ['en', 'ja'] });
+    expect([title_localized, description_localized]).toEqual([{ ja: 'ことば' }, {}]);
+    expect(itemToShare(all).title_localized).toEqual(all.title_localized); // (nobody said which one that is)
+  });
+
+  it('asks nobody about what the server wouldn’t take', async () => {
+    const t = page();
+    // (With the two quotes around it.)
+    for (const fits of ['x'.repeat(300 * 1024 - 2), '猫'.repeat(100 * 1024 - 1)]) expect(itemToShare({ ...words, content: fits }).content).toBe(fits);
+    for (const more of [{ content: 'x'.repeat(300 * 1024) }, { content: '猫'.repeat(100 * 1024) }, { card: { text: 'x'.repeat(6 * 1024) } }]) {
+      await t.send(req(1, 'gallery.share', { ...words, ...more }));
+      expect(code(t)).toBe('too_big');
+    }
+    await t.send(req(2, 'gallery.report', { id: '..' }));
+    expect(t.sent.at(-1).msg.error.code).toBe(-32600);
+    expect([t.ui.share.mock.calls, t.ui.report.mock.calls]).toEqual([[], []]);
+  });
+
+  it('leads to one of them by the address of the page', () => {
+    expect(['?gallery=a-1&x=2', '?gallery=', '?gallery=../x', `?gallery=${'a'.repeat(65)}`, ''].map(pageContext)).toEqual([{ gallery: 'a-1' }, {}, {}, {}, {}]);
   });
 });

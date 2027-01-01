@@ -45,7 +45,7 @@ export function WideWords({ open, texts, progress, suggestions, filled, act, kno
           <Filters {...{ filter, query, long }} known={known.length} onFilter={choose} onQuery={search} all={texts.length} missing={sum('missing')} wrong={sum('wrong')} onLong={tryLong} onFill={() => fillIn(known)} />
         </Box>
         {shown.length ? <Table key={languages.join()} {...{ project, suggestions, filled, act }} rows={shown} open={act.open} /> : <Nothing filter={filter} query={query} onAll={() => (setQuery(''), choose('all'))} />}
-        {shown.length > 0 && <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1.5, mx: 1 }}>{t('Enter goes to the next row, Tab to the next field, Alt+Enter makes a new line.')}</Typography>}
+        {shown.length > 0 && <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1.5, mx: 1 }}>{t('Enter: next row. Tab: next field. Alt+Enter: new line.')}</Typography>}
       </Box>
     </>
   );

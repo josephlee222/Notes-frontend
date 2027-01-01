@@ -1,5 +1,6 @@
 // For the tests: blocks written in few words, and their code run with everything around it but the app.
 import { parse } from 'acorn';
+import { EVENTS } from '../model/catalogue.js';
 import { addData, addScreen, newPart, newProject, putPart, setBar } from '../model/project.js';
 import * as kit from '../made/kit.js';
 import { begin, data } from '../made/data.js';
@@ -83,9 +84,9 @@ export async function run(code, { answers = {}, shared = {}, note, given, screen
   };
   const later = (name, give) => tell(name, async (...args) => (typeof give === 'function' ? give(...args) : give));
   const parts = {};
-  const part = (name) => (parts[name] ||= { value: undefined, ...Object.fromEntries(['show', 'hide', 'enable', 'disable', 'set', 'focus'].map((what) => [what, tell(`${name}.${what}`)])) });
+  const part = (name) => (parts[name] ||= { value: undefined, ...Object.fromEntries(['show', 'hide', 'enable', 'disable', 'set', 'focus', 'start', 'pause', 'reset', 'open'].map((what) => [what, tell(`${name}.${what}`)])) });
   const around = {
-    when: Object.fromEntries(['pressed', 'edited', 'changes', 'opens', 'newDay', 'every', 'notesChange', 'noteChange'].map((kind) => [kind, (...args) => on.push({ kind, name: args.length > 1 ? args[0] : '', fn: args.at(-1) })])),
+    when: Object.fromEntries([...Object.keys(EVENTS), 'changes', 'opens', 'newDay', 'every', 'notesChange', 'noteChange'].map((kind) => [kind, (...args) => on.push({ kind, name: args.length > 1 ? args[0] : '', fn: args.at(-1) })])),
     ...Object.fromEntries(['confirm', 'ask', 'choose', 'tell'].map((name) => [name, later(name, answers[name])])),
     ...Object.fromEntries(['toast', 'go', 'back', 'copyText'].map((name) => [name, tell(name)])),
     part, screen: () => screen, note: () => note, given: () => given,

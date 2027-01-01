@@ -113,7 +113,7 @@ export function makeWriter({ project, name: file, write, known }) {
     /** await …. Inside something that can't wait, such as the condition of a filter, it is a problem. */
     wait(block, code, type = ANY, is = 'any') {
       if (handler?.sync) {
-        w.problem(block, t("This has to wait for something, and that can't be done in here. Keep it under a name first, above."));
+        w.problem(block, t("This can't wait in here. Keep it under a name above."));
         return emptyOf(is);
       }
       if (handler) handler.waits = true;
@@ -253,7 +253,7 @@ export function makeWriter({ project, name: file, write, known }) {
     },
     part(block, field = 'PART') {
       const name = w.field(block, field);
-      if (!known.parts.has(name)) w.problem(block, name ? t('There is no part called “{name}” any more.', { name }) : t('Choose a part. First put one on the screen, in Layout.'));
+      if (!known.parts.has(name)) w.problem(block, name ? t('There is no part called “{name}” any more.', { name }) : t('Choose a part. Layout has the parts.'));
       return quote(name);
     },
     partCall: (block, rest, type) => value(`${w.kit('part')}(${w.part(block)})${rest}`, type),
@@ -267,7 +267,7 @@ export function makeWriter({ project, name: file, write, known }) {
       const name = String(w.field(block, field));
       const type = fieldOfType(of.type, name);
       if (!name) w.problem(block, t('Choose a field.'));
-      else if (!type) w.problem(block, of.type.fields ? t('“{name}” is not one of its fields.', { name }) : t('This has no fields: only the things in a list of things have.'));
+      else if (!type) w.problem(block, of.type.fields ? t('“{name}” is not one of its fields.', { name }) : t('This has no fields. Only things in a list have.'));
       return value(memberOf(of, name || 'title'), type || ANY, ATOM, { maybe: of.maybe });
     },
     /** Words that are translated, with what stands in {…}: a value with words: { text, values: [names that code has to hand over] }. */
@@ -332,7 +332,7 @@ export function ownName(name, otherwise = 'thing') {
   const good = text === 'item' || text === 'index' || isName(text) ? text : NAME.test(text) && text !== '_' ? `${text}_` : nameFrom(text, otherwise);
   return TAKEN.has(good) ? `${good}_` : good;
 }
-export const unknown = () => t('This block is not known here. It may come from a newer version.');
+export const unknown = () => t('Unknown block, maybe from a newer version.');
 const ENDS = new Set(['stop', 'give_back', 'leave_loop']);
 /** A comment as lines of code: nothing in it can get out of it. */
 export const commentLines = (text) => String(text).split(/[\n\r\u2028\u2029]+/).filter((line) => line.trim()).map((line) => `// ${line.trim()}`.replaceAll('\0', ''));

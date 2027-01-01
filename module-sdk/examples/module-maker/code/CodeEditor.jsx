@@ -9,10 +9,11 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { openSearchPanel } from '@codemirror/search';
 import { t } from 'notes-kit/react';
+import { RunsAway } from '../logic/RunsAway.jsx';
 import { setLogic } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { useVeryWide, useWide } from '../ui/controls.jsx';
-import { codeIn, isMade } from './files.js';
+import { codeIn, fileOf, isMade } from './files.js';
 import { FilesColumn, FilesTabs, useFiles } from './Files.jsx';
 import { GuideSide } from './GuideSide.jsx';
 import { memoryOf, remember } from './memory.js';
@@ -21,6 +22,7 @@ import { showLine } from './setup.js';
 import { exampleFor } from './snippets.js';
 import { ProblemRow, SignRow, StatusLine, usePieces } from './StatusLine.jsx';
 import { useEditor } from './useEditor.js';
+import { useRuns } from './useRuns.js';
 
 /** name: a screen, 'shared' or a file ('week.js'); readOnly: the code that blocks made. */
 export default function CodeEditor({ name, readOnly: fromBlocks = false }) {
@@ -45,6 +47,7 @@ export default function CodeEditor({ name, readOnly: fromBlocks = false }) {
   );
   const { host, view, world, status, panel } = useEditor({ open, name, readOnly, touch, wrap: !wide, hint: () => hintOf(readOnly ? '' : exampleFor(project, name)), onGuide: showGuide });
   const pieces = usePieces({ view, world, name });
+  const there = useRuns({ view, name, projectKey: key });
 
   // Somewhere led here: to a line.
   const { reveal } = shown;
@@ -94,12 +97,13 @@ export default function CodeEditor({ name, readOnly: fromBlocks = false }) {
         {made && !gone && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2.5, py: 1, borderBottom: 1, borderColor: 'divider', bgcolor: 'action.hover', color: 'text.secondary' }}>
             <LockOutlined sx={{ fontSize: 18 }} />
-            <Typography variant="body2">{t('The maker writes this file, so it is only to read.')}</Typography>
+            <Typography variant="body2">{t('Written by the maker, read only.')}</Typography>
           </Box>
         )}
         <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
           <Box ref={host} sx={{ position: 'absolute', inset: 0, ...(nothingYet && { visibility: 'hidden' }) }} />
           {nothingYet && <NothingYet onStart={start} onBlocks={() => setView({ asCode: false })} onGuide={() => showGuide('when')} />}
+          {view && roomy && <RunsAway file={fileOf(name)} there={there} />}
         </Box>
         {view && wide && <StatusLine {...{ view, world, status, name, readOnly, isCode }} guide={beside} onGuide={() => showGuide(beside ? null : '')} />}
         {view && !wide && !readOnly && isCode && <ProblemRow view={view} status={status} />}
@@ -122,7 +126,7 @@ function hintOf(text) {
 const NothingYet = ({ onStart, onBlocks, onGuide }) => (
   <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', display: 'grid', placeContent: 'safe center', justifyItems: 'center', textAlign: 'center', gap: 1, px: 3, py: 4 }}>
     <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>{t('Nothing happens here yet')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 380 }}>{t('Write code for it, or put blocks together and read here what they say as code.')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 380 }}>{t('Write code, or see your blocks as code.')}</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 1.5 }}>
       <Button variant="contained" disableElevation startIcon={<EditOutlined />} onClick={onStart}>{t('Write code')}</Button>
       <Button color="inherit" onClick={onBlocks}>{t('Use blocks')}</Button>

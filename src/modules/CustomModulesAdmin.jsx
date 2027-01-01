@@ -21,11 +21,12 @@ import SendOutlined from '@mui/icons-material/SendOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { Api } from '../api';
 import { formatBytes, formatDate } from '../format';
-import { localized, num, serverText, t, tn } from '../i18n';
+import { commas, localized, num, serverText, t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 import { DUR, EASE, Morph, reducedMotion, TIMING } from '../motion';
 import InstallQuestion from './InstallQuestion';
 import { isQuestion } from './installQuestions';
+import { hasGallery } from './galleryAdmin';
 import PolicyPicker from './PolicyPicker';
 import { translated } from './custom/info';
 import { permissionShort, slotText } from './custom/words';
@@ -214,6 +215,11 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
               </Box>
+              {info.optional?.length > 0 && (
+                <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
+                  {t('May ask later: {list}', { list: commas(info.optional.map(permissionShort)) })}
+                </Typography>
+              )}
               <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
                 {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>
@@ -268,6 +274,11 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                 )
               : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
           </Typography>
+          {hasGallery(gone?.custom) && (
+            <Typography color="textSecondary" sx={{ mt: 1.5 }}>
+              {t('Its gallery is deleted too.')}
+            </Typography>
+          )}
           {gone?.custom.saved?.people > 0 && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
               {t('To hide it and keep what it saved, set it to Off instead.')}

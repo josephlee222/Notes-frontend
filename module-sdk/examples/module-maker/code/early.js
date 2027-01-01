@@ -36,6 +36,6 @@ export function tooEarly(tree, { all, ofKit, say, code, bring, data }) {
     const first = parents[1]; // (parents[0] is the file)
     const run = DOES.test(first.type) ? runFrom(tree.body, first) : null;
     told = run ? run.at(-1).end : first.end;
-    say('error', name === 'data' ? parent : node, name === 'go' ? t('No screen is open yet when this runs. Put it in something that runs later, such as when.opens()') : t("The data isn't there yet when this runs. Put it in something that runs later, such as when.opens()"), run && wrap(code, run, bring()));
+    say('error', name === 'data' ? parent : node, name === 'go' ? t('No screen is open yet. Put it in when.opens()') : t("The data isn't there yet. Put it in when.opens()"), run && wrap(code, run, bring()));
   }
 }

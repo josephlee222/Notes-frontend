@@ -1,0 +1,51 @@
+```
+=== module.json ===
+{
+  "name": "Water",
+  "summary": "Count your glasses of water and see your week",
+  "icon": "WaterDrop",
+  "color": "#1a73e8",
+  "language": "en",
+  "places": { "page": ["main"] },
+  "data": {
+    "glasses": { "kind": "number", "start": 0, "daily": true },
+    "goal": { "kind": "number", "start": 8 },
+    "history": { "kind": "list", "start": [0, 0, 0, 0, 0, 0] }
+  }
+}
+=== main.json ===
+{
+  "title": "Water",
+  "parts": [
+    { "type": "card", "name": "todayCard", "parts": [
+      { "type": "progress", "name": "ring", "value": "glasses", "most": "goal", "look": "ring", "label": "{glasses} of {goal}" },
+      { "type": "text", "name": "left", "text": "{max(goal - glasses, 0)} {plural(max(goal - glasses, 0), 'glass', 'glasses')} left today", "look": "strong", "align": "center", "showWhen": "glasses < goal" },
+      { "type": "text", "name": "reached", "text": "Goal reached, well done!", "look": "strong", "align": "center", "showWhen": "glasses >= goal" },
+      { "type": "button", "name": "add", "text": "Add a glass", "icon": "Add", "look": "filled", "wide": true },
+      { "type": "button", "name": "remove", "text": "Remove one", "icon": "Remove", "look": "text", "wide": true, "showWhen": "glasses > 0" }
+    ] },
+    { "type": "card", "name": "weekCard", "parts": [
+      { "type": "heading", "name": "weekTitle", "text": "Last 7 days", "size": "small" },
+      { "type": "chart", "name": "week", "values": "history", "now": "glasses", "labels": "weekdays", "mark": "last" }
+    ] },
+    { "type": "card", "name": "goalCard", "parts": [
+      { "type": "numberField", "name": "goalField", "label": "Daily goal", "data": "goal", "min": "1", "max": "30", "step": 1, "unit": "glasses" }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('add', () => {
+  data.glasses += 1;
+});
+
+when.pressed('remove', () => {
+  data.glasses = max(data.glasses - 1, 0);
+});
+
+when.newDay((day, before) => {
+  const missed = clamp(daysBetween(before, day) - 1, 0, 6);
+  const empties = upTo(missed).map(() => 0);
+  data.history = lastOf([...data.history, data.glasses, ...empties], 6);
+});
+=== end ===
+```

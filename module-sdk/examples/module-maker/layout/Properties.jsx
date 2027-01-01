@@ -10,6 +10,7 @@ import { SwitchRow, Tag } from '../ui/controls.jsx';
 import { SumInput } from '../ui/SumInput.jsx';
 import { Control, isHalf } from './Control.jsx';
 import { iconOfPart } from './icons.js';
+import { PanesInput } from './PanesInput.jsx';
 import { kindName, usePlanner } from './Planner.jsx';
 import { BarButtonFields, ScreenFields } from './ScreenFields.jsx';
 import { inWords } from './sums.js';
@@ -17,14 +18,15 @@ import { WhenPressed } from './WhenPressed.jsx';
 
 const isSet = (part, { key, start }) => part.props[key] !== undefined && part.props[key] !== start && part.props[key] !== '';
 
-/** end: buttons beside the name of the part (on a phone). */
-export function Properties({ end, sx }) {
+/** end: buttons beside the name of the part (on a phone); foot: what stands under all that can be set about a part. */
+export function Properties({ end, foot, sx }) {
   const { project, screen, selected, bar } = usePlanner();
   const button = bar.find((b) => b.name === selected);
   const at = selected && !button ? findPart(project, selected) : null;
   return (
     <Box data-properties role="region" aria-label={t('What can be set')} sx={[{ display: 'flex', flexDirection: 'column', gap: 2, px: 2.5, pt: 1, pb: 4 }, sx].flat()}>
       {at ? <PartFields key={selected} at={at} end={end} /> : button ? <BarButtonFields key={selected} button={button} end={end} /> : <ScreenFields key={screen} end={end} />}
+      {at && foot}
     </Box>
   );
 }
@@ -52,8 +54,8 @@ export async function askName({ project, change, setView }, name) {
     value: name,
     taken: partNames(project),
     clean: (text) => (isName(text.trim()) ? text.trim() : text.trim() ? nameFrom(text, '') : ''),
-    check: (text) => (isName(text) ? '' : t("This can't be a name. Take letters and numbers.")),
-    helperText: t('What it is called in blocks and in code. It changes everywhere.'),
+    check: (text) => (isName(text) ? '' : t('Use letters and numbers.')),
+    helperText: t('For blocks and code. Renaming is safe.'),
   });
   if (!next || next === name) return name;
   change((p) => renamePart(p, name, next));
@@ -102,9 +104,10 @@ function PartFields({ at: { part, path }, end }) {
   const more = props.filter((p) => p.more);
   return (
     <>
-      <Head icon={iconOfPart(part.type)} title={kindName(part.type)} name={part.name} end={end} />
+      <Head icon={iconOfPart(part)} title={kindName(part)} name={part.name} end={end} />
       <Box data-fields sx={{ display: 'contents' }}>
         {!props.length && <Typography variant="body2" color="textSecondary">{t(kindOf(part.type).about)}</Typography>}
+        {kindOf(part.type).only && <PanesInput part={part} />}
         <Fields props={first} part={part} />
         <WhenPressed part={part} />
         <Fields props={then} part={part} />

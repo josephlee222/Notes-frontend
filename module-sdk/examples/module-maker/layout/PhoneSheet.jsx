@@ -1,13 +1,14 @@
 // The properties on a phone: a sheet over the lower half, with the part that they are about still in view above it. It is pulled higher, or down and away.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, IconButton, useMediaQuery } from '@mui/material';
+import { Box, Button, IconButton, useMediaQuery } from '@mui/material';
+import BookmarkAddOutlined from '@mui/icons-material/BookmarkAddOutlined';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import DragIndicatorRounded from '@mui/icons-material/DragIndicatorRounded';
 import { isComposing, openMenu, t } from 'notes-kit/react';
-import { findPart } from '../model/project.js';
+import { canRemove, findPart } from '../model/project.js';
 import { canStep } from './actions.js';
 import { kindName, useDragging, usePlanner } from './Planner.jsx';
 import { Properties } from './Properties.jsx';
@@ -29,7 +30,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
   const side = useSideways();
   const start = useRef(0);
   const sheet = useRef(null);
-  const { selected } = usePlanner();
+  const { selected, do: act } = usePlanner();
   if (!open && tall) setTall(false); // (next time it is low again)
   useLayoutEffect(() => {
     const tell = () => onHeight(open && !side ? halfOf(innerHeight) : 0);
@@ -78,7 +79,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
         </Box>
       )}
       <Box data-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <Properties end={<Buttons onClose={onClose} />} sx={{ pt: side ? 1 : 0, px: 2 }} />
+        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save part')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
       </Box>
     </Box>,
     document.body,
@@ -87,7 +88,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
 
 /** What can be done to the part, beside its name. The handle takes it along, or opens a menu with the steps. */
 function Buttons({ onClose }) {
-  const { project, selected, select, drag, whatIs, do: act } = usePlanner();
+  const { project, selected, select, grab, do: act } = usePlanner();
   const at = selected && findPart(project, selected);
   const close = <IconButton size="small" aria-label={t('Close')} onClick={onClose} sx={{ mr: -1 }}><CloseRounded /></IconButton>;
   if (!at) return close;
@@ -99,15 +100,15 @@ function Buttons({ onClose }) {
         { label: t('Move up'), disabled: !canStep(project, selected, -1), onPick: () => act.step(selected, -1) },
         { label: t('Move down'), disabled: !canStep(project, selected, 1), onPick: () => act.step(selected, 1) },
         around && { divider: true },
-        around && { label: t('Select what it is in: {part}', { part: kindName(around.type) }), onPick: () => select(around.name) },
+        around && { label: t('Select what it is in: {part}', { part: kindName(around) }), onPick: () => select(around.name) },
       ].filter(Boolean),
       { label: t('Move') },
     );
   return (
     <Box sx={{ display: 'flex', ml: 'auto', flex: 'none', mr: -1 }}>
-      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => drag.grab(e, whatIs(at.part), { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
+      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => grab(e, at.part, { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
       <IconButton size="small" aria-label={t('Copy')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
-      <IconButton size="small" aria-label={t('Delete')} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
+      <IconButton size="small" aria-label={t('Delete')} disabled={!canRemove(project, selected)} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
       {close}
     </Box>
   );

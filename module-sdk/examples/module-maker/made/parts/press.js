@@ -7,7 +7,7 @@ import PLUS from 'notes-kit/icons/Add';
 import { el, grow, icon, isEnter, refill } from 'notes-kit';
 import { t } from '../texts.js';
 import { round } from '../functions.js';
-import { outline, put, say } from './tools.js';
+import { keeper, numberOf, outline, put, say } from './tools.js';
 
 const LOOKS = { filled: 'primary', tonal: 'tonal', outlined: 'outlined', text: 'text' };
 
@@ -48,17 +48,6 @@ export const iconButton = {
 };
 
 let made = 0;
-/** What all fields have: a name above, a value from the data or of its own, and a line for who can't see where they are. */
-function keeper(p, empty) {
-  let own;
-  return {
-    get: () => (p.props.data ? (p.read() ?? empty) : (own ?? p.props.value ?? empty)),
-    set(value) {
-      if (!p.props.data) own = value;
-      p.write(value);
-    },
-  };
-}
 
 export const textField = {
   make(p) {
@@ -118,8 +107,7 @@ export const numberField = {
     const [less, more] = [[MINUS, 'Decrease', -1], [PLUS, 'Increase', 1]].map(([path, label, way]) => el('button', { type: 'button', class: 'button round', 'aria-label': t(label), title: t(label), onclick: () => step(way) }, icon(path)));
     const node = el('div', { class: 'field number' }, name, el('div', { class: 'stepper' }, less, el('span', { class: 'value' }, input, unit), more));
     // (A limit that is no number is none.)
-    const limit = (key, none) => ((v) => (v === '' || v == null || Number.isNaN(+v) ? none : +v))(p.value(key));
-    const limits = () => [limit('min', -Infinity), limit('max', Infinity)];
+    const limits = () => [numberOf(p.value('min'), -Infinity), numberOf(p.value('max'), Infinity)];
     function set(value) {
       const [low, high] = limits();
       keep.set(Math.min(Math.max(value, low), high));

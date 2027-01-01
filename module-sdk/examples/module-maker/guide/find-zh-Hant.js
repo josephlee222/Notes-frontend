@@ -6,10 +6,10 @@ export const FIND = {
   // What one wants to do
   action: '動作 操作', actions: '動作 操作', add: '加入 新增 加上 添加', append: '附加 加在後面 加到最後 接在後面', arrange: '排列', ask: '詢問 提問 請問使用者', begin: '開始 入門', cancel: '取消', catch: '攔截 捕捉', change: '變更 修改 更改 改變 編輯 改',
   changed: '變更 有變更 改變', changes: '變更 改變', check: '檢查 驗證', choose: '選擇 挑選 選', clear: '清除 清空', click: '點擊 點按 點一下 按下 點選', close: '關閉 關掉', combine: '合併 結合', compare: '比較', convert: '轉換 轉成', copy: '複製 拷貝',
-  count: '計數 計算數量 幾個 數量 個數', create: '建立 新增 新建 製作', created: '建立 新增', cut: '分割 切開', debug: '除錯 偵錯', delete: '刪除 刪掉', deleted: '刪除 已刪除', dismiss: '關閉 關掉', display: '顯示', download: '下載', drag: '拖曳 拖拉 拖放', draw: '繪製 畫圖 繪圖 畫',
+  count: '計數 計算數量 幾個 數量 個數', create: '建立 新增 新建 製作', created: '建立 新增', cut: '分割 切開', debug: '除錯 偵錯', debugger: '偵錯工具 排查', trace: '追蹤', inspect: '檢查 查看', highlight: '亮起 醒目提示', delete: '刪除 刪掉', deleted: '刪除 已刪除', dismiss: '關閉 關掉', display: '顯示', download: '下載', drag: '拖曳 拖拉 拖放', draw: '繪製 畫圖 繪圖 畫',
   drawing: '繪圖 畫圖', drop: '放下 拖放', edit: '編輯 修改 變更', edited: '編輯 修改', embed: '嵌入 內嵌', erase: '清除 刪除', explain: '說明 解釋', export: '匯出 輸出', fetch: '抓取 取得資料 擷取 抓 連接', fill: '填入 填寫', filter: '篩選 過濾', find: '尋找 找到 找 查詢', follow: '跟著更新', format: '格式 格式化',
   get: '取得 獲取', go: '前往 跳到 切換到', happen: '發生', hide: '隱藏 藏起來', ignore: '忽略 略過', import: '匯入 引入', includes: '包含 含有', install: '安裝', invisible: '隱藏 看不見', join: '合併 連接 串接', jump: '跳到 捲動到', keep: '保存 保留 留住', learn: '學習 教學', leave: '離開', listen: '監聽 偵測', load: '載入 讀取', loading: '載入中',
-  look: '查看 外觀', make: '製作 建立 做出', merge: '合併', move: '移動', navigate: '前往 切換頁面 導覽', notify: '通知 告知', notification: '通知 提示', observe: '監看 監聽', open: '開啟 打開', opened: '開啟 打開', pack: '打包', paste: '貼上', persist: '保存 永久保存', pick: '選擇 挑選', play: '播放', press: '按下 按', preview: '預覽 試用',
+  look: '查看 外觀', make: '製作 建立 做出', merge: '合併', move: '移動', navigate: '前往 切換頁面 導覽 另一個畫面', notify: '通知 告知', notification: '通知 提示', observe: '監看 監聽', open: '開啟 打開', opened: '開啟 打開', pack: '打包', paste: '貼上', persist: '保存 永久保存', pick: '選擇 挑選', play: '播放', press: '按下 按', preview: '預覽 試用',
   print: '列印', publish: '發布 上架', queue: '排隊 佇列', quit: '離開 結束', read: '讀取 閱讀', redo: '重做', remember: '記住 記得', remove: '移除 拿掉 刪除', rename: '重新命名 改名', render: '顯示 繪製', repeat: '重複 反覆', reset: '重設 重置 歸零 恢復', resize: '調整大小', restore: '還原 恢復', resume: '繼續 續傳', retry: '重試 再試一次',
   return: '返回 傳回', run: '執行', save: '儲存 保存 存檔 存起來 存', say: '告訴 說出', scroll: '捲動 滾動', search: '搜尋 搜索 查詢', select: '選擇 選取', send: '傳送 送出 發送', share: '分享 共用', show: '顯示', sort: '排序', start: '開始 啟動', submit: '送出 提交', switch: '切換 開關', sync: '同步', tap: '輕觸 點按 點一下', tell: '告訴 告知',
   test: '測試 試用', translate: '翻譯', type: '類型 輸入 打字', typed: '輸入', typing: '輸入中 正在輸入', undo: '復原 撤銷 還原 上一步', unpack: '解壓縮', update: '更新', upload: '上傳', validate: '驗證 檢查', watch: '監看 監聽', write: '寫入 寫',
@@ -19,6 +19,8 @@ export const FIND = {
   clean: '清理', trim: '去掉空格 去除空白', strip: '去除', separate: '分開', concat: '串接 相加',
 
   // Parts and what is on a screen
+  appointments: '行程 預約', plan: '計畫 安排', alarm: '鬧鐘', pomodoro: '番茄鐘', dates: '日期',
+  trend: '趨勢 走勢', donut: '環圈圖 圓環圖', pull: '拖曳 滑動', volume: '音量', rating: '評分', score: '分數 評分 得分', review: '評價 評論', favourite: '最愛 收藏 喜歡',
   area: '區域', backdrop: '背景遮罩', bars: '長條', box: '方塊', choice: '選擇 選項', choices: '選項 選擇', codeblock: '程式碼區塊 區塊', columns: '欄', custom: '自訂 自己做', description: '說明 描述', diagram: '圖表', div: '容器', form: '表單', free: '自由', gallery: '圖庫 相簿', graph: '圖表 統計圖', grey: '灰色', group: '群組 分組', hr: '分隔線', img: '圖片', inline: '行內',
   horizontal: '水平 左右', vertical: '垂直 上下', label: '標籤 顯示文字', navigation: '導覽 切換畫面', node: '元素', paragraph: '段落', picker: '選擇器', places: '顯示位置 位置', place: '位置', popover: '彈出卡片', ring: '圓環', rows: '列', separator: '分隔線 分隔符號', setting: '設定', snack: '提示訊息', stack: '堆疊', statistics: '統計', stepper: '加減按鈕', template: '範本 樣板', tiles: '磚', ui: '介面',
   background: '背景', badge: '徽章 角標', banner: '橫幅', bar: '應用程式列 工具列 標題列', beside: '旁邊', bubble: '泡泡', button: '按鈕', buttons: '按鈕', calendar: '日曆 行事曆', canvas: '畫布', card: '卡片', chart: '圖表', checkbox: '核取方塊 勾選 打勾', checklist: '待辦清單 檢查清單', children: '子元素', circle: '圓形',

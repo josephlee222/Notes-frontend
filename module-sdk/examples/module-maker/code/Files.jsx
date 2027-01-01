@@ -114,7 +114,7 @@ export function FilesColumn({ name, files, onGuide }) {
         <ExpandMoreRounded sx={{ fontSize: 20, transition: 'transform 200ms', transform: all ? 'rotate(180deg)' : 'none' }} />
       </ButtonBase>
       <Collapse in={all} unmountOnExit>
-        {row({ name: 'kit.js', file: 'kit.js' }, { icon: LockOutlined, title: t('Everything that modules can do: it is in the guide'), onPress: onGuide })}
+        {row({ name: 'kit.js', file: 'kit.js' }, { icon: LockOutlined, title: t('Everything that modules can do'), onPress: onGuide })}
         {made.map((f) => row(f, { icon: LockOutlined, title: t('The maker writes this file') }))}
       </Collapse>
     </Box>

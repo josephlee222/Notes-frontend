@@ -32,8 +32,8 @@ describe('scripts for the preview', () => {
     expect(errors.map(({ path, line, text }) => `${path}:${line} ${text}`)).toEqual([
       'main.js:2 There is no file “week.js” in this module',
       "other.js:1 “;” isn't expected here",
-      'web.js:1 Code from another website can\'t be used in a module: “https://x.example/a.js”',
-      "web.js:2 “react” can't be imported. Only files of this module can, such as ./kit.js",
+      'web.js:1 No code from other websites: “https://x.example/a.js”',
+      "web.js:2 “react” can't be imported, only files such as ./kit.js",
     ]);
   });
   it('find circles', () => {
@@ -56,6 +56,17 @@ describe('scripts for the preview', () => {
       'for (;;) {__loop("a.js:7");for (const k in { a: 1 }) {__loop("a.js:7");if (k) { n = 9; break; } else n;}}',
       '',
     ]);
+  });
+  it('have more in them only where they are asked for', () => {
+    const all = { 'a.js': "import './b.js';\nfor (const x of []) x;", 'b.js': 'export const b = 1;', 'kit.js': 'x' };
+    const add = (tree, code, path, sites) => (sites.push({ path }), [{ at: code.length, text: `/* ${sites.length - 1} */` }]);
+    const plain = prepare(files(all));
+    expect(plain).not.toHaveProperty('sites');
+    const out = prepare(files(all), { marks: { add, of: (path) => path === 'b.js' } });
+    expect(out.sites).toEqual([{ path: 'b.js' }]);
+    const other = (order) => order.filter((one) => one.path !== 'b.js');
+    expect(other(out.order)).toEqual(other(plain.order));
+    expect(text(out.order.find((one) => one.path === 'b.js').parts)).toBe('export const b = 1;/* 0 */');
   });
   it('leave the kit as it is, and take the files of a project', () => {
     let p = newProject({ name: 'Water' });

@@ -1,4 +1,5 @@
 // The made-up server of the preview (made-up.js), kept in this browser's localStorage. It also stands in for the parts of the app that know its own notes (see preview.mjs).
+import { galleryItems } from './gallery.js';
 import { freshNotes, madeUpServer, RefusedError } from './made-up.js';
 
 const KEY = 'module-preview';
@@ -8,9 +9,20 @@ try {
 } catch {
   // (Nothing that could be read: it starts afresh.)
 }
-const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, keep: (data) => localStorage.setItem(KEY, JSON.stringify(data)) });
+// (What is in the gallery from the start comes anew each time, as it is in its file by then.)
+const isNew = ({ id }) => id.startsWith('mine-');
+export const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.storage || {}, gallery: had?.gallery || [], keep: (data) => localStorage.setItem(KEY, JSON.stringify({ ...data, gallery: data.gallery.filter(isNew) })) });
+let samples = [];
+/** What is shared in the module from the start: gallery.samples.js in its folder. */
+export function fillGallery(all) {
+  samples = all;
+  server.data.gallery.push(...galleryItems(all));
+}
 /** Everything as it was at first. */
-export const startAfresh = () => server.startAfresh();
+export function startAfresh() {
+  server.startAfresh();
+  fillGallery(samples);
+}
 
 /** A moment passes, as on the way to a server. `preview.fail` in the console ('rate_limited', say) makes the next calls fail. */
 async function onTheWay() {
@@ -18,11 +30,13 @@ async function onTheWay() {
   const { fail } = window.preview || {};
   if (fail) throw new RefusedError(`The preview was told to fail: ${fail}`, fail);
 }
-/** One call of the module's. (Each keeps its own.) */
-export async function call(id, method, params) {
+/** What `answer` gives, as if it came from the server. */
+export async function reply(answer) {
   await onTheWay();
-  return { result: server.answer(method, params, (server.data.storage[id] ||= {})) };
+  return { result: answer() };
 }
+/** One call of the module's. (Each keeps its own.) */
+export const call = (id, method, params) => reply(() => server.answer(method, params, (server.data.storage[id] ||= {})));
 /** A picture of the module's, kept by preview.mjs as long as that runs. */
 export async function upload(id, file) {
   await onTheWay();

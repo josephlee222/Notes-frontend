@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildAlone } from '../../../build.mjs';
 import { readZip } from '../../../zip.mjs';
 import { check } from '../../../rules.mjs';
 import { openFile } from '../home/openFile.js';
 import { addData, addPlace, newPart, newProject, putPart, setFields, setFile, setLogic, setPicture } from '../model/project.js';
+import { withMadeUp } from '../model/testing.js';
 import { buildPackage, zipName } from './build.js';
+import { kitFiles, needsAll } from './kitFiles.js';
 
 const kit = { kit: 'export const start = () => {};\n', styles: 'body { margin: 0 }\n' };
 const DOT = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
@@ -50,4 +56,51 @@ describe('the package of a project', () => {
   });
 
   it('has a name to be saved under', () => expect(zipName({ id: 'water', version: '1.3.0' })).toBe('water-1.3.0.zip'));
+
+  it('asks for what its parts need', async () => {
+    const p = putPart(newProject(), newPart(newProject(), 'photo'), { screen: 'main' });
+    const manifest = JSON.parse(new TextDecoder().decode((await readZip((await buildPackage(p, kit)).zip)).get('module.json')));
+    expect(manifest.permissions).toContain('uploads');
+  });
+});
+
+describe('what a module runs on', () => {
+  withMadeUp();
+  const withPart = (type, inside) => {
+    const p = putPart(newProject(), newPart(newProject(), 'card'), { screen: 'main' });
+    return putPart(p, newPart(p, type), { screen: 'main', inside });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the smaller build, unless there is a part that only the bigger one has', () => {
+    expect([newProject(), full(), withPart('button', 'card'), withPart('clock'), withPart('clock', 'card')].map(needsAll)).toEqual([false, false, false, true, true]);
+  });
+  it('is fetched once, each of the two when it is needed, and again when it could not be had', async () => {
+    let fails = true;
+    const fetch = vi.fn(async (url) => ({ ok: !fails, status: 503, text: async () => `text of ${url.pathname}` }));
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal('document', { baseURI: 'https://example.com/maker/index.html' });
+    await expect(kitFiles(newProject())).rejects.toThrow(/made\.(?:js|css): 503/);
+    fails = false;
+    const small = { kit: 'text of /maker/standalone/made.js', styles: 'text of /maker/standalone/made.css' };
+    expect(await Promise.all([kitFiles(newProject()), kitFiles(full())])).toEqual([small, small]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(await kitFiles(withPart('clock'))).toEqual({ kit: 'text of /maker/standalone/made-all.js', styles: 'text of /maker/standalone/made-all.css' });
+    await kitFiles(withPart('clock', 'card'));
+    expect(fetch).toHaveBeenCalledTimes(6);
+  });
+  it('gives the same names in both, and stays small, as every module has it in its package', async () => {
+    const root = join(import.meta.dirname, '..');
+    const files = await buildAlone(root, JSON.parse(readFileSync(join(root, 'module.json'), 'utf8')));
+    // (Whoever runs on one of them can run on the other.)
+    const given = (name) => /export\s*\{([^{}]*)\};?\s*$/.exec(new TextDecoder().decode(files.get(`standalone/${name}`)))[1].split(',').map((one) => one.split(' as ').at(-1).trim()).sort();
+    expect(given('made.js')).toEqual(expect.arrayContaining(['start', 'when', '$onData']));
+    expect(given('made-all.js')).toEqual(given('made.js'));
+    const size = (name) => gzipSync(files.get(`standalone/${name}`)).length / 1024;
+    // (2 KB of it are sortable(): what the kit has is there for the code of every module.)
+    expect(size('made.js')).toBeLessThan(39);
+    expect(size('made.css')).toBeLessThan(7);
+    expect(size('made-all.js')).toBeLessThan(48);
+    expect(size('made-all.css')).toBeLessThan(9);
+  }, 30_000);
 });

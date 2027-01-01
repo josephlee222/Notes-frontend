@@ -8,10 +8,10 @@ import AlignHorizontalRightRounded from '@mui/icons-material/AlignHorizontalRigh
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
-import { ask, commas, language, t } from 'notes-kit/react';
+import { ask, commas, language, snack, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
-import { KINDS } from '../model/catalogue.js';
-import { addScreen, fieldsOf, keepWords, placeOfScreen, setProps } from '../model/project.js';
+import { kindOf, KINDS } from '../model/catalogue.js';
+import { addScreen, fieldsOf, isLeft, keepWords, placeOfScreen, renamePick, setProps } from '../model/project.js';
 import { textsOf } from '../model/words.js';
 import { useProject } from '../state/useProject.jsx';
 import { fingerRoom, Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
@@ -87,8 +87,9 @@ export function Control({ prop, part }) {
         />
       </Box>
     );
-  const isList = part.type === 'list' && key === 'items';
-  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={part.type === 'list' ? 'records' : 'list'} items={part.type === 'list' && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => (isList ? change((p) => giveList(p, name, text), { merge: `sum ${key} ${name}` }) : set(text, 'sum'))} placeholder={kind === 'list' ? t('A list') : undefined} />;
+  const { repeats } = kindOf(part.type);
+  const isList = repeats && key === 'items';
+  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={isList ? 'records' : 'list'} items={repeats && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => (isList ? change((p) => giveList(p, name, text), { merge: `sum ${key} ${name}` }) : set(text, 'sum'))} placeholder={kind === 'list' ? t('A list') : undefined} />;
   if (kind === 'label') return <SumInput {...{ label, help, project, value }} mode="text" around={name} onChange={(text) => set(text, 'label')} placeholder={t('All notes')} />;
   if (kind === 'choice') {
     const now = value ?? prop.start;
@@ -110,19 +111,32 @@ export function Control({ prop, part }) {
   }
   if (kind === 'picture') return <PictureInput {...{ label, help, value }} around={name} onChange={(to, how) => set(to, how === 'write' && 'picture')} />;
   if (kind === 'options') {
+    const follow = (was, now) => {
+      const { editor, undo } = open;
+      const before = editor.project;
+      change((p) => {
+        const next = renamePick(p, name, was, now);
+        return next === p ? p : keepWords(next, was, now, new Set(textsOf(next).map((one) => one.text)));
+      });
+      const after = editor.project;
+      if (after !== before) snack(isLeft(after, was) ? t('Renamed. Check the code.') : t('Renamed everywhere'), { undo: () => editor.project === after && undo() });
+    };
     return (
       <OptionsInput
         {...{ label, help, value }}
+        add={prop.add && t(prop.add)}
         onFocus={typing.start}
-        onChange={(list, text, how) => change((p) => (text ? typing.keep(p, setProps(p, name, { [key]: list }), text.was, text.now) : setProps(p, name, { [key]: list })), { merge: `options ${how} ${key} ${name}` })}
+        onWritten={follow}
+        onChange={(list, { was, now }, how) => change((p) => (now != null ? typing.keep(p, setProps(p, name, { [key]: list }), was, now) : setProps(p, name, { [key]: list })), { merge: `options ${how} ${key} ${name}` })}
       />
     );
   }
   if (kind === 'screen') return <ScreenInput {...{ label, help, value }} onChange={(to, next) => change((p) => setProps(next || p, name, { [key]: to || undefined }))} />;
   if (kind === 'field') {
-    const fields = Object.entries(fieldsOf(project, part.props[prop.in]) || {});
-    if (!fields.length) return null;
-    return <PickInput {...{ label, help }} value={value ?? NONE} onChange={(to) => set(to)} options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded }, ...fields.map(([field, { kind: k }]) => ({ value: field, label: field, icon: iconOfData(k) }))], value)} />;
+    const all = Object.entries(fieldsOf(project, part.props[prop.in]) || {});
+    if (!all.length) return null;
+    const fields = all.filter(([field, { kind: k }]) => !prop.of || prop.of.includes(k) || field === value);
+    return <PickInput {...{ label, help }} value={value ?? NONE} onChange={(to) => set(to)} options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded, note: fields.length ? undefined : t('It has no fields that fit') }, ...fields.map(([field, { kind: k }]) => ({ value: field, label: field, icon: iconOfData(k) }))], value)} />;
   }
   if (kind === 'data') return <DataInput {...{ label, help, value, of: prop.of }} around={name} onChange={(to) => set(to)} />;
   return null;

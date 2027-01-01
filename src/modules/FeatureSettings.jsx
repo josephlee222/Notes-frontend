@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react';
+import { Suspense, useId, useRef, useState } from 'react';
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -18,16 +19,20 @@ import LockOutlined from '@mui/icons-material/LockOutlined';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { Api } from '../api';
 import { useAuth } from '../AuthContext';
+import { DialogBoundary } from '../components/ErrorBoundary';
 import { useShell } from '../components/shell';
 import { SwitchRow } from '../components/SwitchRow';
 import { formatBytes } from '../format';
 import { commas, sentences, t, tn } from '../i18n';
+import { lazyPart } from '../lazyPart';
 import { DUR, EASE, transition } from '../motion';
 import { dependents, missingDeps, moduleManifest, reasonText } from './state';
 import { featureGroups, moduleIcon, nameOf, names } from './features';
 import { useModuleChange, useModuleSwitch } from './useModuleSwitch';
-import { CustomIcon, translated } from './custom/info';
-import { permissionShort } from './custom/words';
+import { CustomIcon, missingConsent, translated } from './custom/info';
+import { permissionLong, permissionShort } from './custom/words';
+
+const YouAskedFor = lazyPart(() => import('./YouAskedFor')); // (most people never ask for anything)
 
 /**
  * Settings › Features: switch feature modules on or off for this account. Off hides the feature in
@@ -48,6 +53,7 @@ export default function FeatureSettings({ online }) {
   // Built-in modules by category; custom ones (installed by an admin) under their own heading.
   const list = all.filter((m) => !m.custom);
   const custom = all.filter((m) => m.custom);
+  const asked = user?.asked?.length || 0; // (an admin, see YouAskedFor.jsx)
   const label = (id) => all.find((m) => m.id === id)?.custom?.name || nameOf(id);
 
   // Several in a row: what is said about the ones that worked mustn't take the place of what is said about one that didn't.
@@ -90,6 +96,16 @@ export default function FeatureSettings({ online }) {
     }
   };
 
+  // What a custom module can do without, one permission at a time. (The module hears of it at once, also while it is open.)
+  const letIt = async (m, permission, on) => {
+    const granted = (m.custom.granted || []).filter((p) => p !== permission);
+    try {
+      await change({ id: m.id, granted: on ? [...granted, permission] : granted }, () => Api.moduleConsent(m.id, on, { optional: [permission] }));
+    } catch (e) {
+      toast(e.code === 'consent_changed' ? t('{name} has been updated', { name: m.custom.name }) : e.message || t("Couldn't change that. Try again."));
+    }
+  };
+
   const clearData = async (m) => {
     closeClearing();
     try {
@@ -118,6 +134,13 @@ export default function FeatureSettings({ online }) {
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600 }}>
           {t('Connect to the internet to change these.')}
         </Typography>
+      )}
+      {online && asked > 0 && (
+        <DialogBoundary inline>
+          <Suspense fallback={<Box sx={{ height: 48 + 60 * asked }} />}>
+            <YouAskedFor modules={all} onTurnOn={flip} />
+          </Suspense>
+        </DialogBoundary>
       )}
       <List component="div" sx={{ mx: -3 }}>
         {featureGroups(list).flatMap((g) => [
@@ -175,7 +198,7 @@ export default function FeatureSettings({ online }) {
           </ListSubheader>
         )}
         {custom.map((m) => (
-          <CustomRow key={m.id} m={m} online={online} onFlip={() => flip(m)} onTakeBack={() => takeBack(m)} onClear={() => setClearing({ m, open: true })} />
+          <CustomRow key={m.id} m={m} online={online} onFlip={() => flip(m)} onTakeBack={() => takeBack(m)} onLet={(permission, on) => letIt(m, permission, on)} onClear={() => setClearing({ m, open: true })} />
         ))}
       </List>
       <Dialog open={!!confirm?.open} onClose={closeConfirm} maxWidth="xs">
@@ -256,13 +279,15 @@ const LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGa
 
 /** A custom module: its switch, what the person allowed it to do (with a way to take that back), and what it
  *  keeps for them (with a way to delete it). It holds buttons, so here the switch itself is the control: a tap
- *  elsewhere on the row works too, but the keyboard and screen readers only meet the switch. */
-function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
+ *  elsewhere on the row works too, but the keyboard and screen readers only meet the switch.
+ *  Under it a switch for each thing that it can do without, once it was allowed the rest. */
+function CustomRow({ m, online, onFlip, onTakeBack, onLet, onClear }) {
   const id = useId();
   const info = m.custom;
   const why = reasonText(m);
-  const granted = info.granted || [];
-  return (
+  const optional = (m.enabled && !missingConsent(info).length && info.optional) || [];
+  const granted = (info.granted || []).filter((p) => !optional.includes(p));
+  const row = (
     <ListItemButton
       role="group"
       tabIndex={-1}
@@ -315,5 +340,27 @@ function CustomRow({ m, online, onFlip, onTakeBack, onClear }) {
         slotProps={{ root: { onClick: (e) => e.stopPropagation() }, input: { 'aria-label': info.name, 'aria-describedby': `${id}-summary` } }}
       />
     </ListItemButton>
+  );
+  if (!optional.length) return row;
+  return (
+    <>
+      {row}
+      <Box role="group" aria-labelledby={`${id}-name ${id}-optional`} sx={{ pb: 1 }}>
+        <Typography id={`${id}-optional`} variant="caption" component="div" sx={{ pl: 7.5, pr: 3, fontWeight: 600, color: 'text.secondary' }}>
+          {t('Optional')}
+        </Typography>
+        {optional.map((p) => (
+          <SwitchRow
+            key={p}
+            title={permissionShort(p)}
+            hint={permissionLong(p)}
+            checked={(info.granted || []).includes(p)}
+            onChange={(on) => onLet(p, on)}
+            disabled={!online}
+            sx={{ minHeight: 48, py: 0.5, pl: 7.5, pr: 3, gap: 2 }}
+          />
+        ))}
+      </Box>
+    </>
   );
 }

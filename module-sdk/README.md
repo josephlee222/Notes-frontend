@@ -102,13 +102,18 @@ with the `template` of its slot in it, which begins anew each time that the page
 shared to read, and with `?ask=1` the module isn't allowed yet. That stays so for the tab until you say `?view=` or `?ask=`.
 
 The notes are made up (`preview/samples.js`), with all that a module may meet: no title, a very long one, locked, shared to read,
-archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. In the browser's console you can
+archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. What the module [asks for later](#asking-later)
+is asked as in the app, and forgotten when the page loads anew. A [gallery](#sharing-with-others) is empty at first, unless there is a file `gallery.samples.js` in your
+module's folder: it exports what others share there, `export default async () => [{ kind, title, content }, …]`, and isn't packed. In the browser's console you can
 make things happen: choose the app's frame there, then
 
 | | |
 | --- | --- |
 | `preview.changeNote('sample-1', { title: 'Other' })` | A note changes, as if on another device |
 | `preview.keep('view', { sort: 'title' })` | So does what your module [keeps](#notes-sdkjs): also to fill it. `preview.kept()` gives all of it |
+| `preview.decide('water', 'installed')` | An admin answers what was [asked for](#modules-that-make-modules) with the module `water`. Or `'declined', 'a few words'` |
+| `preview.gallery()[0].hidden = true` | An admin hides the first thing in the [gallery](#sharing-with-others) |
+| `preview.takeBack('notes.read')` | The person takes this back in Settings; without a name everything |
 | `preview.fail = 'rate_limited'` | Every call of the module fails with this [code](#error-codes); `''` ends it |
 | `preview.slow = 2000` | How long a call takes, in milliseconds |
 
@@ -190,8 +195,10 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   `nested` and reminders; an app that doesn't have it yet refuses the package. Modules made for 1 keep working.
 - `icon`: an .svg (drawn in the app's text colour, like the built-in icons: use one colour on a transparent
   background) or a .png (shown as it is).
-- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `packages`, `events`, `webhooks`. Ask only
+- `permissions`: `notes.read`, `notes.write`, `labels.read`, `storage`, `uploads`, `packages`, `gallery`, `events`, `webhooks`. Ask only
   for what you use: people see each one in plain words. A new version that asks for more is asked about again.
+- `optionalPermissions`: what only a part of your module needs, all but `webhooks` and none that is in `permissions` too. It runs without
+  them, and asks when somebody wants that part: see [Asking later](#asking-later). An app that is too old to ask takes the package and never allows them.
 - `network`: up to 10 https origins (`https://api.example.com`, no path) your pages may connect to and load pictures
   from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
@@ -239,7 +246,7 @@ What is in your own pages is up to you: `connect()` says which `language` the ap
 
 | `type` | Where | Needs | Its page gets (`context()`) |
 | --- | --- | --- | --- |
-| `page` | The menu and rail, at `/m/<id>`, under the app bar | `title` optional | `{}` |
+| `page` | The menu and rail, at `/m/<id>`, under the app bar | `title` optional | `{}`, or `{ gallery: id }` from a link to [something shared](#sharing-with-others) |
 | `codeblock` | Fenced code blocks in one language | `language`; `title` and `template` optional | `{ code, language, editable }` |
 | `panel` | The note's menu; opens beside the note, or as a sheet on phones | `title` | `{ note: { id, permission, updated_at } }` |
 | `note_action` | The note's menu; runs on the open note | `title` | `{ note: { id, permission, updated_at } }` |
@@ -304,6 +311,7 @@ gives stands above it in its file there.
 | `notes-kit` | The same without React, for pages that should be light |
 | `notes-kit/icons/Add` | One of MUI's icons as an outline (the `d` of its path), for `icon()`, `bar.set()` and menus without React |
 | `notes-sdk` | [The SDK](#notes-sdkjs). `./notes-sdk.js` is the same |
+| `notes-kit/slide` | `measure()` before and `slide()` after a drawing: things glide from where they were to where they are |
 | `notes-kit/testing` | `checkWords()`, for your tests |
 
 **Which half?** React and MUI are about 150 KB to fetch, and on a slow phone a page of theirs opens about a tenth of a second
@@ -348,10 +356,11 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | --- | --- |
 | `<TopBar title actions menu search …>` | The [app bar](#the-app-bar), for as long as this is on the page. Takes what `bar.set()` takes, and MUI's icons |
 | `<Page width fab>` | Room around what is in it, no wider than one can read (720 px). `fab`: a button that floats over it |
-| `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled |
+| `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled. With `{ alone: true }` after the props only the first page stays under it |
 | `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array. An object without fields isn't a list: show your `<Empty>` yourself then, as `examples/reading-list` does |
 | `<Empty icon title action>` | A page with nothing on it, and what to do about that |
 | `<Icon of={…}>` | An icon from MUI's component, an outline or an element |
+| `outlineOf(icon)` | The outline of an MUI icon (the `d` of its path), to keep or to share |
 | `useNotes(query)` | `{ notes, total }` of `notes.list`, kept up to date (at once with the `events` permission) |
 | `useNote(id?)` | `{ note, change }`: the note beside a panel or a menu action, or the one with this id. `change((note) => fields)` saves, and tells the person when it couldn't |
 | `useLabels()` | `{ labels }` |
@@ -429,6 +438,7 @@ start({
 | `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu has no room |
 | `field({ label, value, check, onInput })`, `select`, `choices`, `button(label, { icon, class, onclick })`, `grow(textarea)` | Fields and buttons: put the `el` of a field in the page, `read()` gives what is in it. A text area as tall as its text |
 | `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved. In a code block `snack()` lies over your last line: take `ui.toast()` there, and a button of your own for Undo |
+| `sortable({ root, item, list, zone, onDrop })`, `dragging()` | Dragging things within a list, from one to another (cards between columns) or along a row, with a mouse or a finger. The others make room, and what scrolls goes on by itself near its edges. `onDrop(node, { list, at })` says where it was let go; keys and a menu for who can't drag are yours to add, as `examples/kanban` does |
 | `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back. A change is a function from the text as it is to the text as it should be, or to null when what it is about is gone; `block.js` in `examples/parts` has all of it. `history.can('undo')`: whether there is something to take back |
 | `retrying(job)`, `atMost(fn, ms)`, `pageLife({ leave, back })`, `eachAtOnce(items, fn)` | Trying again, not asking too often, and what to do when the page goes and comes back |
 
@@ -491,7 +501,7 @@ Scripts can't be written in the page itself (see [above](#what-doesnt-work-in-th
 ## notes-sdk.js
 
 ```js
-import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
+import { connect, notes, labels, storage, uploads, packages, gallery, permissions, block, bar, ui, onContext, onTheme, fitHeight } from './notes-sdk.js';
 
 const { slot, context, language, granted } = await connect(); // the app shows the page from here on; language: 'en', 'ja', 'zh-Hans', ...
 const { notes: list, total } = await notes.list({ label: 'Board/To do', limit: 50 });
@@ -518,7 +528,11 @@ await storage.delete('view');
 const { items } = await storage.list('order/'); // [{ key, size, updated_at }] of the keys that start with this, or of all
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
-await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save or install
+await packages.offer(zip, { name: 'water-1.3.0.zip' }); // a module your page made, for the person to save, install or ask for
+const asked = await packages.asked(); // what they asked an admin for, and how that stands
+const { items: decks } = await gallery.list({ kind: 'deck', query: 'kanji' }); // what others share in your module
+const shared = await gallery.share({ kind: 'deck', title, description, languages: ['en'], content }); // once the person said yes in the app's window
+if (permissions.canAsk('events')) live.onclick = async () => (await permissions.ask('events')) && watch(); // what only a part of it needs
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
 ```
 
@@ -629,8 +643,10 @@ counts as one of the 30 changes a minute.
 | `storage` | 1 MB and 1,000 keys for each person; keys up to 128 characters |
 | `uploads.add`, `packages.offer` | 30 a minute and 1,000 a day for each person, together; a picture up to 25 MB, as in a note, and a package up to 10 MB |
 | A code block | 100,000 characters |
+| `gallery.list` | 24 things unless you ask for more, 60 at most; go on with `offset` |
+| `gallery.share` | 300 KB of `content` and 6 KB of `card`; a title of 80 characters and a description of 500; 20 times a day, and 50 things for each person |
 | `ui.toast` | 200 characters |
-| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes, `packages.offer` after 30 |
+| Waiting | A call that has no answer after 30 seconds fails with `timeout`; `uploads.add` and `ui.saveFile` after 10 minutes, `packages.offer`, `gallery.share`, `gallery.report` and `permissions.ask` after 30 |
 
 ### Error codes
 
@@ -639,8 +655,8 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `code` | Why |
 | --- | --- |
 | `consent_needed` | The person hasn't agreed to this permission (`err.data.permission`), or took it back |
-| `not_declared` | Your `module.json` doesn't ask for the permission |
-| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile` or `packages.offer` without a click or a key press just before. Each press saves one picture |
+| `not_declared` | Your `module.json` doesn't ask for the permission, or `permissions.ask` got one that isn't in `optionalPermissions` |
+| `no_click` | `ui.openNote`, `ui.navigate`, `ui.reveal`, `ui.saveFile`, `packages.offer`, `gallery.share`, `gallery.report`, `gallery.remove` or `permissions.ask` without a click or a key press just before. Each press saves one picture, and the one that closed a window of the app doesn't open the next |
 | `conflict` | The note changed since `updatedAt` (`err.data.note` is how it is now), or the code block did, or what is kept in `storage` (`err.data.value` and `err.data.updated_at`) |
 | `locked` | The note is locked |
 | `read_only` | The note is shared to view only and you sent `title` or `content`, or the block can't be changed here |
@@ -648,15 +664,16 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 | `rate_limited` | Too many calls or changes: wait a minute, or until tomorrow for the daily limit |
 | `storage_full` | The value doesn't fit (`err.data.used` and `err.data.limit`, in bytes) |
 | `not_a_picture` | `uploads.add` got something else than a PNG, JPEG, WebP or GIF picture |
-| `too_big` | The picture is over 25 MB |
+| `too_big` | The picture is over 25 MB, or what you give to `gallery.share` is over its limits |
 | `quota_full` | There is no room left for the person's files |
-| `gone` | `uploads.again` for an upload that this app doesn't know |
-| `not_here` | `packages.offer` in anything but a page |
-| `busy` | The window of an earlier `packages.offer` is still open |
+| `gone` | `uploads.again` for an upload that this app doesn't know, or something in the gallery that isn't shared any more |
+| `not_yours` | `gallery.remove` for what somebody else shared |
+| `not_here` | `packages.offer`, `gallery.share` or `gallery.report` in anything but a page |
+| `busy` | A window of the app that you opened before is still there (`packages.offer`, `gallery.share`, `gallery.report`, `permissions.ask`) |
 | `module_disabled`, `no_module` | The module was turned off or removed meanwhile |
 | `unknown_method` | This version of Notes doesn't know the call |
 | `no_bar` | Only a page has the app bar |
-| `-32600` | The call to `ui`, `block`, `bar` or `packages` got something it can't use (`bar.set` says what in the console) |
+| `-32600` | The call to `ui`, `block`, `bar`, `packages`, `gallery` or `permissions` got something it can't use (`bar.set` says what in the console) |
 | `network` | The server can't be reached |
 | `timeout` | No answer came in time. The change may still have been made |
 | `http_<status>` | Anything else: `http_404` for a note that is gone or no longer shared, `http_400` for a value that isn't right (the message says which) |
@@ -727,21 +744,56 @@ with their downloads; an iPhone or iPad asks where it should go, as only that ca
 `{ saved, shared }`: `saved` is false when they changed their mind, and `shared` is true when they chose where it goes. That may
 have been a chat, so don't say then that it was saved. It needs no permission, but a click or a key press just before.
 
+## Asking later
+
+What is in `permissions` is asked for before your module opens: without all of it nobody gets in. When only a part of it needs something,
+list that in `optionalPermissions`. People get in without, and your module asks when they want that part:
+
+```js
+await connect();
+button.hidden = !permissions.has('notes.read') && !permissions.canAsk('notes.read');
+button.onclick = async () => {
+  if (await permissions.ask('notes.read')) fillFromNotes();
+};
+permissions.onChange((granted) => show(granted)); // also when they take it back, in Settings
+```
+
+- `permissions.ask` opens a window of the app, with the app's words for what you ask for. Say on your page, before, what it is good for:
+  the window can't. Several (`permissions.ask('notes.read', 'labels.read')`) come in one window, which answers for all of them together.
+- It gives `true` when all of them are allowed, also when nobody had to be asked, and `false` when they said "Not now". Then go on without, and don't ask again by
+  yourself: leave the button where it is.
+- It works just after a click or a key press (`no_click`), for what is in `optionalPermissions` (`not_declared`), and one window at a time (`busy`).
+- People see what your module may ask for before they install it, and can switch each one on and off in **Settings › Features**. So look with
+  `permissions.has` each time, or listen with `permissions.onChange`. A call without it fails with `consent_needed`.
+- In an app that is too old for this, `has` and `canAsk` are false and `ask` fails with `unknown_method`.
+- When a later version moves one from `optionalPermissions` to `permissions`, it counts for those who allowed it; the others are asked before it opens.
+
 ## Modules that make modules
 
 With the `packages` permission, a page may offer a module package that it made: a zip of up to 10 MB, as a `Blob`. It can't save or
 install anything itself. The app opens a window that says what the server found in the zip: its name and version, what it asks
-for and where it shows, or what is wrong with it. There the person saves the zip, or installs it if they are an admin.
+for and where it shows, or what is wrong with it. There the person saves the zip, installs it if they are an admin, or asks an admin for it if they aren't.
 
 ```js
 button.onclick = async () => {
-  const { saved, installed } = await packages.offer(zip, { name: 'water-1.3.0.zip' });
-  // once the window is closed. saved: they saved the zip; installed: the version that an admin installed, or null
+  const { saved, installed, asked } = await packages.offer(zip, { name: 'water-1.3.0.zip' });
+  // once the window is closed. saved: they saved the zip; installed: the version that an admin installed, or null;
+  // asked: the version that somebody who is no admin asked for, or null (an older app leaves it out)
 };
 ```
 
 It works only in a page (`not_here`), just after a click or a key press (`no_click`), and one window at a time (`busy`). So have
 the zip ready, or make it within a few seconds of the press.
+
+What was asked for waits in **Admin › Features** until an admin installs or declines it. The app tells the person, and your module can say it too:
+
+```js
+const list = await packages.asked().catch(() => []); // (`unknown_method` in an older app)
+// [{ id, name, version, state: 'waiting' | 'installed' | 'declined', answer, asked_at, decided_at }], the newest first
+```
+
+It is only what came from your module, and `answer` is what the admin wrote. Look when your page opens or is looked at again, not on a timer. In the
+[preview](#the-preview) you can ask too, and answer in the console: `preview.decide('water', 'declined', 'Not before March')`.
 
 Such a module may also run scripts from `blob:` addresses, to try what it makes in a frame of its own inside its page:
 `<iframe sandbox="allow-scripts" srcdoc="…">`. That frame has no origin either, and may load and reach no more than your page.
@@ -749,6 +801,42 @@ Other modules can't run scripts that aren't in their package.
 
 `examples/module-maker` is such a module: people lay out screens in it, join blocks or write code, translate, try it and pack it.
 The guide inside it says what each method of the SDK and the kit does, with an example for each.
+
+## Sharing with others
+
+With the `gallery` permission, people can pass on what they made in your module to others on the same server: a deck of cards, a board, a design. Each module has a gallery of its
+own, for everybody who has the module on and allowed this. What is shared is a copy: nobody gets at what the person has, and who took something keeps it, whatever happens to the original.
+
+```js
+const { items, total } = await gallery.list({ kind: 'deck', query: 'kanji', sort: 'popular', limit: 24 }); // cards for a list, without what is in them
+const item = await gallery.get(items[0].id); // with its `content`
+open(check(item.content));
+await gallery.take(item.id); // once the person has their copy, so that others see how many took it
+
+button.onclick = async () => {
+  const shared = await gallery.share({ id: deck.shared?.id, key: `deck-${deck.id}`, kind: 'deck', title: deck.name, description: '', languages: ['en'], card: { color: deck.color }, content: deck });
+  if (shared) keep({ ...deck, shared }); // { id, revision }, or null when they changed their mind
+};
+```
+
+- `kind` is a word of yours (`deck`, `plan`), `card` what you draw it from in a list, and `content` the thing itself. Both are JSON that only your module looks into.
+- **Nothing is shared without the person.** `gallery.share` opens a window of the app, where they see who will find it, can change the title and the description, and press **Share**. So fill in
+  both as well as you can, and say before what goes along that they may not think of: names, comments, pictures. `languages` are those that it is written in, the one of the title first;
+  `title_localized` and `description_localized` have the others, as in [`module.json`](#other-languages).
+- **What comes out of it was made by somebody else**, perhaps with an older or a newer version of your module (`made_with`). Check it like anything from outside, never put a text of it in
+  your page as HTML, and say what it does before it does it. `author` is the name of the person.
+- To share a newer one, send the `id` that you got. It takes the place of the one before, with the same link and the same `takes`, and its `revision` goes up by one. Keep `{ id, revision }` of what was taken with the copy:
+  when the list has a higher one, you can offer it. Nothing changes by itself.
+- **`key` is your own name for it**: up to 64 letters, numbers, `-` and `_`. What the person shared under the same one before is replaced too, without an `id`. So it isn't there twice when the connection
+  broke just as they shared it, or when your page was open in two tabs.
+- **A link to one of them** is `/m/<your id>?gallery=<id>` in the app. Your page then gets `{ gallery: id }` as its `context()`, and shows that one. Admins come this way from a report, to something that
+  is hidden too, so a module with a gallery has to do it. Use `onContext`, which runs at once and again when another link is followed.
+- `gallery.list({ mine: true })` has what the person shares themselves. `hidden` there means that an admin hid it from the others. `gallery.remove(id)` takes one of these out, right after a press: ask before.
+- `gallery.report({ id, title })` opens a window where they tell the admins what is wrong with something. Give each thing that isn't theirs a button for it. Admins look at it in **Admin › Marketplace**, under **From modules**, where they can hide and delete things.
+- It is gone when the person's account or your module is, and with `gone` when it isn't shared any more by then. `share` and `report` work only in a page (`not_here`). In an older app all of it fails with `unknown_method`, and
+  a server that is older doesn't take a module with this permission.
+
+In the [preview](#the-preview) all of this works too, with what you put into `gallery.samples.js`, and a link is `/app/m/<your id>?gallery=shared-1` there.
 
 ## Hearing about changes
 
@@ -824,7 +912,7 @@ Any other module goes in as it is, with the current `notes-sdk.js` added.
 
 Either way the package is checked: with something in it that the server would refuse there is no zip, and mistakes that would
 install and then do nothing (a script in a page, a file that isn't there) are listed. So are texts of `module.json` that lack a
-language which others there have. Hidden files and .md files are left out, and so are tests (`*.test.js`), `node_modules` and
+language which others there have. Hidden files and .md files are left out, and so are tests (`*.test.js`), what only the preview shows (`*.samples.js`), `node_modules` and
 earlier zips.
 
 Packages may hold .html, .js, .mjs, .css, .json, .svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to
@@ -865,13 +953,12 @@ Where to look, for a module of your own:
 | `store.js` | Reading and saving: a change to the boards is a function, made again on the newer ones when another device was faster (`updatedAt`) |
 | `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere, and how the page looks with `kept()` |
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
-| `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill` |
+| `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill`. Cards slide to their places once they were dragged (`sortable`) or moved with the arrow keys: `notes-kit/slide` |
 | `menus.js` | Menus and dialogs of the kit: one menu inside another, a row of colours of its own, and looking a card up again once the answer is there |
 | `block.js` | A code block that several people change at once, with `changesTo` and `historyOf`; what was typed is never dropped |
-| `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
 | `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
 | `texts.js`, `texts-*.js` | Texts in the app's language, each fetched only where it is spoken, with English as the key |
-| `colours.css`, `drag.css` | The colours of columns and notes, and what is dragged, for the pages that need them; the rest of the look is the kit's |
+| `colours.css`, `drag.css` | The colours of columns and notes, and how what is dragged looks, for the pages that need them; the rest of the look is the kit's |
 
 What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
 `view` (the open board, folded columns).

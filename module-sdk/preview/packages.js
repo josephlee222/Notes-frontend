@@ -6,6 +6,7 @@ const host = (url) => String(url).replace(/^https?:\/\//, '').replace(/\/.*/, ''
 export const infoOf = (manifest) => ({
   ...manifest,
   permissions: [...(manifest.permissions || []).filter((p) => p !== 'ui').map((p) => (p === 'webhooks' && manifest.webhook ? `webhooks:${manifest.webhook.include || 'ids'}:${host(manifest.webhook.url)}` : p)), ...(manifest.network || []).map((url) => `network:${host(url)}`)],
+  optional: manifest.optionalPermissions || [],
   slots: (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' })),
 });
 
@@ -34,13 +35,30 @@ const dataUrl = (blob, type) =>
     reader.readAsDataURL(new Blob([blob], { type }));
   });
 
+// What was asked for, by the id of the module: for as long as the page is open.
+const asks = new Map();
+/** Asks.ask and Asks.takeBack (src/modules/packageAsks.js), and packages.asked of the SDK. */
+export async function askFor(via, zip) {
+  const { id, name, name_localized, version } = (await lookAt(via, zip)).result;
+  const ask = { ask: crypto.randomUUID(), id, name, name_localized, version, state: 'waiting', answer: '', asked_at: new Date().toISOString(), decided_at: null, seen: false };
+  asks.set(id, ask);
+  return ask;
+}
+export async function takeBack(which) {
+  for (const [id, { ask }] of asks) if (ask === which) asks.delete(id);
+  return [...asks.values()];
+}
+export const askedFor = () => [...asks.values()].map(({ ask: _ask, ...rest }) => rest).reverse();
+/** As an admin does it: 'installed' or 'declined', and a few words. */
+export const decide = (id, state, answer = '') => asks.set(id, { ...asks.get(id), state, answer, decided_at: new Date().toISOString() }).get(id);
+
 /** What Api.offeredPackage gives for a package. */
 export async function lookAt(id, zip) {
   try {
     const files = await filesOf(zip);
     const manifest = JSON.parse(await (await files.get('module.json')()).text());
     const icon = files.has(manifest.icon) ? await dataUrl(await files.get(manifest.icon)(), manifest.icon.endsWith('.svg') ? 'image/svg+xml' : 'image/png') : null;
-    return { result: { ...infoOf(manifest), icon, files: files.size - 1, size: zip.size, code: null, installed: null } };
+    return { result: { ...infoOf(manifest), icon, files: files.size - 1, size: zip.size, code: null, installed: null, asked: asks.get(manifest.id) || null } };
   } catch (e) {
     throw Object.assign(new Error(`The preview can't read this package: ${e.message}`), { code: 'bad_package' });
   }

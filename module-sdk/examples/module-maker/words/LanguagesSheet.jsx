@@ -28,7 +28,7 @@ export function LanguagesSheet({ open, close }) {
     <Sheet open={open} onClose={() => close()} title={t('Languages')} width={440} actions={<Button variant="contained" onClick={() => close()}>{t('Done')}</Button>}>
       <PickInput
         label={t('Written in')}
-        help={t('The language of the texts in your layout, blocks and code. This only says which one it is, it changes no text.')}
+        help={t('The language you write in. No text changes.')}
         value={project.language}
         onChange={(language) => change((p) => writtenIn(p, language))}
         options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))}
@@ -40,7 +40,7 @@ export function LanguagesSheet({ open, close }) {
         ))}
       </Box>
       <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5 }}>
-        {t('People see the module in the language of their app. Where a translation is missing they see {language}.', { language: languageName(project.language) })}
+        {t('What is missing shows in {language}.', { language: languageName(project.language) })}
       </Typography>
     </Sheet>
   );

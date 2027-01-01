@@ -69,7 +69,7 @@ export const plural = (count, one, several) => (n(count) === 1 ? one : several);
 export const empty = (value) => length(value) === 0;
 
 // ---- Lists
-export const count = (list, field, value) => (field == null ? all(list).length : where(list, field, value).length);
+export const count = (list, field, ...value) => (field == null ? all(list).length : where(list, field, ...value).length);
 export const sum = (list, field) => all(list).reduce((total, item) => total + n(at(item, field)), 0);
 export const average = (list, field) => (all(list).length ? sum(list, field) / all(list).length : 0);
 export const first = (list) => all(list)[0];
@@ -93,10 +93,14 @@ export function sorted(list, field, down = false) {
     return way * (typeof x === 'number' && typeof y === 'number' ? x - y : typeof x === 'boolean' ? x - y : compareText(text(x), text(y)));
   });
 }
-/** The things whose field is this: where(books, 'done', true). Without a value those that have something in it. */
-export const where = (list, field, value) => all(list).filter((item) => (value === undefined ? !empty(at(item, field)) && !!at(item, field) : text(at(item, field)) === text(value)));
+/** The things whose field is this: where(books, 'done', true). Without a value those that have something in it. A value that is missing, as in where(books, 'id', given()?.id), is that of none. */
+export function where(list, field, ...wanted) {
+  const [value] = wanted;
+  const fits = !wanted.length ? (v) => !empty(v) && !!v : (v) => value !== undefined && text(v) === text(value);
+  return all(list).filter((item) => fits(at(item, field)));
+}
 /** The first thing whose field is this. */
-export const find = (list, field, value) => where(list, field, value)[0];
+export const find = (list, field, ...value) => where(list, field, ...value)[0];
 /** The last so many things: lastOf(week, 7) */
 export const lastOf = (list, many) => (n(many) > 0 ? all(list).slice(-n(many)) : []);
 /** The numbers from 1 to this one, as a list. */

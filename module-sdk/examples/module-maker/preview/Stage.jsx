@@ -49,7 +49,7 @@ function Frame({ of: { player, project, place }, onGo }) {
       <Box ref={setBox} sx={{ position: 'absolute', inset: 0 }} />
       {phase === 'shown' && place === 'page' && run?.empty && (
         <Typography variant="body2" color="textSecondary" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', p: 4, pointerEvents: 'none' }}>
-          {t('This screen is still empty. What you put on it in Layout shows here.')}
+          {t('This screen is empty. Add parts in Layout.')}
         </Typography>
       )}
       {(phase === 'starting' || phase === 'idle') && !waiting && <Spinner />}
@@ -62,7 +62,7 @@ function Frame({ of: { player, project, place }, onGo }) {
         </Says>
       )}
       {phase === 'stuck' && (
-        <Says over icon={HourglassEmptyRounded} title={t("It doesn't answer any more")} text={t('Something in it takes very long, or goes round and round.')} small={place === 'block'}>
+        <Says over icon={HourglassEmptyRounded} title={t("It doesn't answer any more")} text={t('Something takes very long, or never ends.')} small={place === 'block'}>
           <Button size="small" color="inherit" onClick={stop}>{t('Stop')}</Button>
           <Button size="small" variant="contained" onClick={() => again()}>{t('Run it again')}</Button>
         </Says>
@@ -84,7 +84,7 @@ const Spinner = () => (
 );
 
 /** What is the matter, over the place of the module. over: it is still there under this. */
-function Says({ icon, title, text, where, onGo, over, small, children }) {
+export function Says({ icon, title, text, where, onGo, over, small, children }) {
   return (
     <Box role="status" sx={{ position: 'absolute', inset: 0, zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: small ? 0.5 : 1, p: small ? 1 : 3, textAlign: 'center', overflowY: 'auto', bgcolor: over ? 'background.default' : undefined, opacity: over ? 0.96 : 1 }}>
       {!small && (

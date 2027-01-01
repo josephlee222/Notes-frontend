@@ -68,13 +68,25 @@ const TALKS = {
     ['uploads.add', { file: PNG }],
     ['uploads.again', { name: 'x' }],
     ['packages.offer', { file: PNG }],
+    ['gallery.list', { kind: 'deck' }],
+    ['gallery.share', { title: 'Words' }],
+    ['gallery.report', { id: 'a' }],
+    ['permissions.ask', { names: ['storage', 'notes.read'] }],
+    ['permissions.ask', { names: ['storage', 'labels.read'] }],
+    ['permissions.ask', { names: [] }],
+    ['permissions.ask', { names: 'storage' }],
+    ['permissions.ask'],
     ['bar.set', { title: 'Hi', depth: 1, actions: [{ id: 'a', label: 'A', icon: 'add' }] }],
     ['bar.set', { title: 5, actions: 'no' }],
     ['bar.set'],
     ['bar.search'],
     ['block.update', { code: 'a', was: 'b' }],
   ]],
-  'a page that may do everything': [{ granted: ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads'] }, [
+  'a page that may do everything': [{ granted: ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'gallery'] }, [
+    ['gallery.list', { kind: 'deck' }],
+    ['gallery.get', { id: 'gone' }],
+    ['gallery.take', { id: 'a' }],
+    ['gallery.remove', { id: 'a' }],
     ['notes.create', { title: 'x' }],
     ['notes.update', { id: 'gone', title: 'y' }],
     ['labels.list'],
@@ -84,7 +96,9 @@ const TALKS = {
     ['uploads.again', { name: 'x' }],
     ['bar.set', { title: 'Hi' }],
   ]],
-  'a page that nobody pressed in': [{ acted: false, granted: ['notes.write'] }, [
+  'a page that nobody pressed in': [{ acted: false, granted: ['notes.write', 'gallery'] }, [
+    ['gallery.take', { id: 'a' }],
+    ['gallery.remove', { id: 'a' }],
     ['ui.openNote', { id: 'abc' }],
     ['ui.navigate', { to: '/settings' }],
     ['ui.navigate', { to: '/new' }],
@@ -171,9 +185,9 @@ describe('the host of the preview', () => {
     expect(calls).toMatchObject([{ method: 'notes.list', params: { limit: 1 }, result: {} }, { method: 'notes.create', error: { data: { code: 'consent_needed', permission: 'notes.write' } } }]);
   });
 
-  it('says that a package can not be taken here', async () => {
-    const t = fake(ours, { granted: ['packages'] });
-    await t.say({ jsonrpc: '2.0', id: 1, method: 'packages.offer', params: {} });
+  it.each([['packages.offer', 'packages'], ['gallery.share', 'gallery'], ['gallery.report', 'gallery']])('says that %s opens no window here', async (method, permission) => {
+    const t = fake(ours, { granted: [permission] });
+    await t.say({ jsonrpc: '2.0', id: 1, method, params: {} });
     expect(t.sent[0].error.data.code).toBe('not_here');
   });
 });

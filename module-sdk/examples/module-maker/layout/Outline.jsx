@@ -7,7 +7,7 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined';
 import { commas, Icon, t } from 'notes-kit/react';
 import { kindOf } from '../model/catalogue.js';
-import { findPart, placeOfScreen } from '../model/project.js';
+import { findPart, fitPlace, placeOfScreen } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { dropInRows } from './drop.js';
 import { iconOfPart } from './icons.js';
@@ -38,7 +38,7 @@ export function rowsOf(parts, closed) {
 export function Outline({ onPicked }) {
   const open = useProject();
   const planner = usePlanner();
-  const { project, screen, parts, bar, selected, select, drag, whatIs } = planner;
+  const { project, screen, parts, bar, selected, select, drag, grab, panes } = planner;
   const [closed, setClosed] = useState(() => new Set());
   const [cursor, setCursor] = useState(null); // the row the keyboard is on, when that isn't the selected one
   const tree = useRef(null);
@@ -86,10 +86,13 @@ export function Outline({ onPicked }) {
             const { top, height } = node.getBoundingClientRect();
             return { ...rows[i], y: top, h: height };
           });
-          return dropInRows(measured, { x, y }, { left: tree.current.getBoundingClientRect().left + LEFT + 20, step: STEP, moving: what.name });
+          const found = dropInRows(measured, { x, y }, { left: tree.current.getBoundingClientRect().left + LEFT + 20, step: STEP, moving: what.name });
+          // (Right in tabs there are only tabs: it goes into the open one.)
+          const into = fitPlace(project, { screen, inside: found.inside ?? undefined }, what.type, panes)?.inside;
+          return into && into !== found.inside ? { inside: into, row: into, where: 'in', same: false } : found;
         },
       }),
-    [drag, rows],
+    [drag, rows, project, screen, panes],
   );
   const drop = dragging?.target?.id === 'outline' ? dragging.drop : null;
 
@@ -127,10 +130,10 @@ export function Outline({ onPicked }) {
           <Row
             key={row.key}
             {...{ row, on, words }}
-            kind={row.part ? kindName(row.part.type) : row.button ? '' : t('At the top')}
+            kind={row.part ? kindName(row.part) : row.button ? '' : t('At the top')}
             focusable={row.key === at}
             mark={drop && !drop.same && drop.row === row.name && row.part ? drop : null}
-            lit={drop?.where === 'in' && drop.inside === row.name && !!row.part}
+            lit={drop?.where === 'in' && drop.row === row.name && !!row.part}
             away={dragging?.what.name === row.name && !!row.part}
             onFold={() => fold(row.key, row.open)}
             onPick={() => {
@@ -138,7 +141,7 @@ export function Outline({ onPicked }) {
               select(row.name);
               onPicked?.(row.name);
             }}
-            onGrab={row.part ? (e) => drag.grab(e, whatIs(row.part)) : undefined}
+            onGrab={row.part ? (e) => grab(e, row.part) : undefined}
             onRename={row.name ? () => rename(row.name) : undefined}
           />
         );
@@ -151,7 +154,7 @@ export function Outline({ onPicked }) {
 /** mark: the drop that shows at this row; lit: something would go into it; away: it is the one that is dragged. */
 function Row({ row, on, words, kind, focusable, mark, lit, away, onFold, onPick, onGrab, onRename }) {
   const { depth, holds, open, part, button, size, index } = row;
-  const icon = part ? iconOfPart(part.type) : button ? button.icon?.d || HighlightAltOutlined : WebAssetOutlined;
+  const icon = part ? iconOfPart(part) : button ? button.icon?.d || HighlightAltOutlined : WebAssetOutlined;
   return (
     <Box
       role="treeitem"

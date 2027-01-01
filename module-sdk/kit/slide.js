@@ -1,5 +1,9 @@
-// Sliding things from where they were to where they are after a drawing.
-import { animate, DUR, el, enter, leave } from 'notes-kit';
+// Things slide from where they were to where they are after a drawing: cards that were dragged to another list, rows in a new order. Its own import, notes-kit/slide:
+//   const before = measure(cards, lists);
+//   draw();
+//   slide(cards, before);
+import { el } from './elements.js';
+import { animate, DUR, enter, leave } from './motion.js';
 
 const MOST = 60; // things that slide at once; past that a jump is quieter
 const inView = (r) => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
@@ -51,7 +55,8 @@ function above(node, rect, frames, duration) {
   const copy = node.cloneNode(true);
   copy.classList.remove('placeholder');
   copy.style.opacity = '';
-  const holder = el('div', { class: 'flying', style: { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } }, copy);
+  copy.style.height = '100%';
+  const holder = el('div', { class: 'flying', style: { position: 'fixed', 'z-index': 9, 'pointer-events': 'none', left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } }, copy);
   document.body.append(holder);
   return leave(holder, { frames, duration });
 }

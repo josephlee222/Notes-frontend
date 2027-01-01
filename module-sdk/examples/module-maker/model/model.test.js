@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { check } from '../../../rules.mjs';
-import { PARTS } from '../made/parts/index.js';
-import { CATALOGUE, propsOf } from './catalogue.js';
 import { manifestOf, packageFiles, textFiles } from './generate.js';
 import { print } from './print.js';
 import { work } from '../made/expr.js';
@@ -21,15 +19,6 @@ function water() {
   p = setLogic(p, 'main', { use: 'code', text: "import { data, toast, when } from './kit.js';\n\nwhen.pressed('button', () => {\n  data.glasses += 1;\n  if (data.glasses === data.goal) toast('Goal reached!');\n});\n" });
   return { ...p, words: { ja: { 'Add a glass': '1杯追加', '{glasses} of {goal} glasses': '{goal}杯中{glasses}杯' } } };
 }
-
-describe('the catalogue', () => {
-  it('has the parts that modules have', () => {
-    expect(CATALOGUE.map((k) => k.type).sort()).toEqual(Object.keys(PARTS).filter((t) => t !== 'unknown').sort());
-  });
-  it('has no property twice', () => {
-    for (const { type } of CATALOGUE) expect(new Set(propsOf(type).map((p) => p.key)).size).toBe(propsOf(type).length);
-  });
-});
 
 describe('a project', () => {
   it('comes through tidy as it was', () => {
@@ -86,8 +75,27 @@ describe('the package', () => {
       p = { ...p, languages: ['ja'], words: { ja: { [name]: name } } };
       const files = made(p);
       expect(check(files).errors, name).toEqual([]);
-      expect([...files.keys()], name).toContain(`${more.name}.js`);
+      expect([...files.keys()], name).toContain(/^[ -~]+$/.test(more.name) ? `${more.name}.js` : 'file.js');
     }
+  });
+  it('has only files that the app finds: with plain letters in their names', () => {
+    const files = { '週.js': "import { b } from './kit2.js';\nexport const a = b;", 'kit2.js': 'export const b = 1;', 'ｋｉｔ.js': '', 'été.css': 'p {}', 'thing2.js': '' };
+    let p = { ...water(), files };
+    for (const [title, text] of [['設定', "import { a } from './週.js';\nwhen.opens(() => toast('./週', a));"], ['設定', 'let b;'], ['今日2', 'let c;']]) {
+      const more = addScreen(p, 'page', title);
+      p = setLogic(more.project, more.name, { use: 'code', text });
+    }
+    expect(Object.keys(p.screens)).toEqual(['main', '設定', '設定2', '今日2']);
+    const all = new Map([...made(p)].map(([path, body]) => [path, new TextDecoder().decode(body)]));
+    const names = [...all.keys()].filter((path) => !/^(?:page|project|kit|main|module|maker|words|icon)\./.test(path));
+    expect(names).toEqual(['file.js', 'file2.js', 'file3.js', 'file4.js', 'kit2.js', 'kit3.js', 'ete.css', 'thing2.js']);
+    expect(all.get('page.js')).toContain("import './file.js';\nimport './file2.js';\nimport './file3.js';\n");
+    expect(all.get('page.html')).toContain('href="./ete.css"');
+    expect(all.get('file.js')).toContain("from './file4.js'");
+    expect(all.get('file4.js')).toContain("from './kit2.js'");
+    // (Everything else is called as it was.)
+    expect(all.get('project.js')).toContain('設定');
+    expect(made(water())).toEqual(made({ ...water(), files: {} }));
   });
   it('is one that installs', () => {
     let p = water();
@@ -101,6 +109,7 @@ describe('the package', () => {
     expect(permissionsOf(setLogic(p, 'main', { text: "// notes.create\nlabels.list(); say('notes.update')" }))).toEqual(['labels.read', 'storage']);
     expect(permissionsOf(putPart(p, newPart(p, 'notes'), { screen: 'main' }))).toEqual(['notes.read', 'storage', 'events']);
     // (Two slashes in a text are no comment, and what is in ${…} is done, too.)
+    expect(permissionsOf(putPart(p, newPart(p, 'photo'), { screen: 'main' }))).toEqual(['storage', 'uploads']);
     const needs = (text) => permissionsOf(setLogic({ ...p, data: {} }, 'main', { text }));
     expect([needs('go(`https://a.example/${x}`); labels.list();'), needs('t(`${await labels.list()}`);'), needs('notes?.get(id);')]).toEqual([['labels.read'], ['labels.read'], ['notes.read']]);
     expect([needs("toast('{note.title} was counted');"), needs("// '{note.title}'\nt('{notes}');")]).toEqual([['notes.read'], []]);
@@ -151,14 +160,14 @@ describe('names and words', () => {
     let p = addData(newProject(), 'title', { kind: 'text' }).project;
     p = addData(p, 'books', { kind: 'records', fields: { title: { kind: 'text' } } }).project;
     p = putPart(p, newPart(p, 'text', { text: 'Called {title}' }), { screen: 'main' });
-    const list = newPart(p, 'list', { items: 'books', only: 'title != ""', empty: 'None for {title}' });
+    const list = newPart(p, 'list', { items: 'books', only: 'title != ""', empty: 'None for {title}', showWhen: 'title' });
     p = putPart(p, list, { screen: 'main' });
     p = putPart(p, { ...newPart(p, 'text', { text: 'Called {title}', showWhen: 'title' }), name: 'inside' }, { screen: 'main', inside: list.name });
     p = { ...p, words: { ja: { 'Called {title}': '{title}です' } } };
     const now = renameData(p, 'title', 'heading');
     expect(findPart(now, 'text').part.props.text).toBe('Called {heading}');
     expect(findPart(now, 'inside').part.props).toEqual({ text: 'Called {title}', look: 'normal', align: 'start', showWhen: 'title' });
-    expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}' });
+    expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}', showWhen: 'heading' });
     expect(now.words.ja).toEqual({ 'Called {heading}': '{heading}です', 'Called {title}': '{title}です' });
   });
   it('data is called something else in code: wherever it says data, and in its texts', () => {

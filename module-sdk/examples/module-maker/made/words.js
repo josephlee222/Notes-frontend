@@ -1,4 +1,4 @@
-// The words that the parts of made modules have themselves, besides those of the kit.
+// The words that the parts of made modules have themselves, besides those of the kit. (Those of the large parts are in parts/moreWords.js.)
 export const WORDS = {
   en: {},
   ja: {
@@ -10,6 +10,9 @@ export const WORDS = {
     Choose: '選択してください',
     Loading: '読み込み中',
     Progress: '進み具合',
+    Number: '数値',
+    Other: 'その他',
+    'Nothing here yet': 'まだ何もありません',
     "Something in this module didn't work.": 'このモジュールの処理でエラーが発生しました。',
   },
   'zh-Hans': {
@@ -21,6 +24,9 @@ export const WORDS = {
     Choose: '请选择',
     Loading: '正在加载',
     Progress: '进度',
+    Number: '数字',
+    Other: '其他',
+    'Nothing here yet': '这里还什么都没有',
     "Something in this module didn't work.": '此模块的操作未能完成。',
   },
   'zh-Hant': {
@@ -32,6 +38,15 @@ export const WORDS = {
     Choose: '請選擇',
     Loading: '載入中',
     Progress: '進度',
+    Number: '數字',
+    Other: '其他',
+    'Nothing here yet': '這裡還沒有內容',
     "Something in this module didn't work.": '這個模組執行時發生問題。',
   },
 };
+
+const more = {};
+/** Adds words in the same shape: parts/more.js does it with those of the large parts. */
+export const addWords = (words) => Object.assign(more, words);
+/** All words in a language that are there. */
+export const wordsIn = (language) => ({ ...WORDS[language], ...more[language] });

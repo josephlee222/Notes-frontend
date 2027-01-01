@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, uploads, packages, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, uploads, packages, gallery, permissions, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -17,6 +17,9 @@ const pending = new Map();
 const themeListeners = new Set();
 const contextListeners = new Set();
 const changeListeners = new Set();
+const grantListeners = new Set();
+let allowed = []; // what the person allows now
+let optional = []; // what may be asked for; nothing in an older app
 let nextId = 1;
 let current = null;
 let shown = {};
@@ -52,6 +55,16 @@ export function request(method, params = {}, timeout = 30_000) {
   });
 }
 
+// A window of the app takes the focus out of the page, and brings it back only to the page as a whole: here what had it gets it again.
+async function inWindow(method, params) {
+  const at = document.activeElement;
+  try {
+    return await request(method, params, 1_800_000);
+  } finally {
+    if (at?.isConnected && document.activeElement === document.body) at.focus({ preventScroll: true });
+  }
+}
+
 // What is kept with `storage` on pagehide arrives when the person went to another page of the app and this one is taken away:
 // `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer. When
 // the tab is reloaded or leaves the app, it may not arrive.)
@@ -85,6 +98,10 @@ own?.addEventListener('message', (e) => {
     if (late) next = { ...next, code: shown.code };
     shown = next;
     contextListeners.forEach((fn) => fn(shown));
+  }
+  if (m.method === 'host.granted' && m.params) {
+    allowed = m.params.granted || [];
+    grantListeners.forEach((fn) => fn(allowed));
   }
   if (m.method === 'host.bar' && m.params) pressed(m.params);
   if (m.method === 'notes.changed' && m.params) changeListeners.forEach((fn) => fn(m.params.changes || []));
@@ -123,7 +140,8 @@ export const theme = () => current;
 
 /**
  * What this frame shows. A code block: { code, language, editable }. A side panel or a note menu action:
- * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}.
+ * { note: { id, permission, updated_at } }; read its text with notes.get(note.id). A page: {}, or
+ * { gallery: id } when it was opened with a link to something in your gallery (/m/<your id>?gallery=<id>): show that one.
  */
 export const context = () => shown;
 
@@ -169,9 +187,9 @@ export function fitHeight() {
 
 /**
  * Say hello to the app. Resolves with { hostApi, module: { id, name, version }, slot: { type, title,
- * language? }, context, theme, language, granted, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
+ * language? }, context, theme, language, granted, optional, features }: language is the app's ('en', 'ja', 'zh-Hans', ...),
  * and name what your module is called in it; title stays as it is in your module.json;
- * granted lists the permissions the person agreed to, and features the app's own features they have on
+ * granted lists the permissions the person agreed to (see `permissions` for the optional ones), and features the app's own features they have on
  * ('reminders', 'tasks', ...). The app shows your page once this is called, so call it as soon
  * as your page can draw something.
  *
@@ -184,6 +202,8 @@ export async function connect() {
   if (hello.theme) applyTheme(hello.theme);
   shown = hello.context || {};
   bye = hello.bye;
+  allowed = hello.granted || [];
+  optional = hello.optional || [];
   if (hello.bar) {
     if (!bar.here) {
       document.addEventListener('scroll', () => barLook && isScrolled() !== barLook.scrolled && sendBar(), { capture: true, passive: true });
@@ -218,6 +238,31 @@ function begin({ key }) {
   if (key === 'Tab' || key === 'Escape' || (on && on !== document.body)) return;
   [...document.querySelectorAll('[data-focus]')].at(-1)?.focus({ preventScroll: true });
 }
+
+/**
+ * What the person allows. They are asked for all that is in "permissions" of your module.json when they open it. What only a part of it
+ * needs goes in "optionalPermissions": your module runs without, and asks for it when somebody wants that part.
+ */
+export const permissions = {
+  /** (name) -> whether it is allowed now, 'notes.read' say. Known after connect(). */
+  has: (name) => allowed.includes(name),
+  /** (name) -> whether ask() can bring it: it is optional, isn't allowed yet, and the app isn't too old to ask. Show what needs it only
+   *  when it is this or allowed already. */
+  canAsk: (name) => optional.includes(name) && !allowed.includes(name),
+  /**
+   * (...names) -> true when all of them are allowed now. The app asks in a window of its own, one for all that is missing, and says there what they
+   * mean: say on your page what it is good for, before. Only right after a click or a key press ("no_click"). When all are allowed already
+   * nobody is asked. Rejects with code "not_declared" when your module.json doesn't list it, "busy" while a window that you opened is there, or
+   * "unknown_method" where the app is older.
+   */
+  ask: async (...names) => names.every(permissions.has) || (await inWindow('permissions.ask', { names })).granted,
+  /** Run fn(names) with all that is allowed when that changed while your page is open: also when something was taken back, in Settings.
+   *  Returns a function that stops it. */
+  onChange: (fn) => {
+    grantListeners.add(fn);
+    return () => grantListeners.delete(fn);
+  },
+};
 
 export const notes = {
   /** { query?, label?, nested?, archived? (false; null for all), templates?, limit? (20, up to 200), offset? } ->
@@ -312,15 +357,55 @@ export const uploads = {
 /** Modules that your module made. Needs the "packages" permission, and a page ("page" slot). */
 export const packages = {
   /**
-   * (zip, { name? }) -> { saved, installed }. Offer a module package, as a Blob of up to 10 MB; name is what its file is called when
+   * (zip, { name? }) -> { saved, installed, asked }. Offer a module package, as a Blob of up to 10 MB; name is what its file is called when
    * it is saved ("water-1.3.0.zip"). You can't save or install it: the app opens a window that says what the server found in the
-   * zip, and there the person saves it, or installs it if they are an admin. The answer comes once they close that window: saved is
-   * true when they saved the zip, and installed the version that they installed, or null. What is wrong with a package is said in
-   * the window too. Only right after a click or a key press ("no_click"). Rejects with code "not_here" in anything but a page,
+   * zip, and there the person saves it, installs it if they are an admin, or asks an admin for it if they aren't. The answer comes once they
+   * close that window: saved is true when they saved the zip, installed the version that they installed, or null, and asked the version that
+   * they asked for, or null (an older app leaves it out). What is wrong with a package is said in the window too. Only right after a click or a key press ("no_click"). Rejects with code "not_here" in anything but a page,
    * "busy" while the window is open, "consent_needed" when the person took the permission back, or "unknown_method" where the app
    * is older: let people save the zip in another way then.
    */
-  offer: (file, { name = file?.name } = {}) => request('packages.offer', { file, name }, 1_800_000),
+  offer: (file, { name = file?.name } = {}) => inWindow('packages.offer', { file, name }),
+  /**
+   * -> [{ id, name, version, state, answer, asked_at, decided_at }]: what the person asked an admin to install through your module, the newest
+   * first. state is 'waiting', 'installed' or 'declined', and answer what the admin wrote, which may be ''. Look when your page opens or is
+   * looked at again, not on a timer. Rejects with "unknown_method" where the app is older: show nothing of it then.
+   */
+  asked: () => request('packages.asked').then((r) => r.asked),
+};
+
+/**
+ * What people on this server share in your module, for others who use it to take a copy of: a board, a deck, a design. Needs the "gallery"
+ * permission. Only your module sees it. An item is { id, kind, title, description, languages, card, author, mine, takes, revision, size,
+ * made_with, created_at, updated_at }, and its content once you get() it: kind is a word of yours, card and content are JSON of yours that
+ * nobody else looks into (up to 6 KB and 300 KB), languages starts with that of the title, title_localized and description_localized have
+ * them in others, author is a name, mine says that the person shared it, takes how many took a copy, and made_with the version of your
+ * module that it was shared with. hidden: an admin hid it, and only who shared it still sees it in `mine`.
+ * All of it rejects with "gone" when it isn't shared any more, and with "unknown_method" where the app is older.
+ */
+export const gallery = {
+  /** { kind?, query?, mine? (false), sort? ('popular', or 'new'), limit? (24, up to 60), offset? } -> { items, total }, without their
+   *  content. query: words in titles and descriptions, in any language. */
+  list: (query = {}) => request('gallery.list', query),
+  /** id -> the item with its content. It was made by somebody else, perhaps with another version of your module: check it before you use it. */
+  get: (id) => request('gallery.get', { id }).then((r) => r.item),
+  /** id -> how many took it. Call it once the person has their copy; what is theirs isn't counted. */
+  take: (id) => request('gallery.take', { id }).then((r) => r.takes),
+  /** id -> true. Takes one of the person's own out of the gallery. Ask them first. What others made from it stays with them. Only right
+   *  after a click or a key press ("no_click"). */
+  remove: (id) => request('gallery.remove', { id }).then((r) => r.removed),
+  /**
+   * { id?, key?, kind, title, title_localized?, description, description_localized?, languages, card?, content } -> { id, revision }, or null when the
+   * person changed their mind. The app asks them in a window of its own, where they can change the title and the description, and says who will
+   * see it: nothing is shared without that. With the id of one of their own it takes the place of that one, and its revision goes up. Who took
+   * a copy before keeps it: keep { id, revision } with the copy, and you can say that there is a newer one. key: your own name for it, as 'deck-12'.
+   * What the person shared under the same one is never there twice, also when they went away before you had the id. Only a page can share
+   * ("not_here"), and only right after a click or a key press ("no_click"). "busy" while a window that you opened is there, "too_big" when content or card are
+   * over their limits. What is wrong with it otherwise is said in the window.
+   */
+  share: (what) => inWindow('gallery.share', what),
+  /** { id, title } -> whether the person told the admins what is wrong with it, in a window of the app. As for share(). */
+  report: ({ id, title }) => inWindow('gallery.report', { id, title }),
 };
 
 export const labels = {

@@ -12,8 +12,8 @@ const MOST = 100; // (of these a start value has enough; more would be data for 
 let made = 0;
 export const newRow = (cells = {}, id) => ({ key: `r${++made}`, id, cells });
 
-/** fields: [{ key, name, kind }]; rows: [{ key, id?, cells: { [field.key]: value } }] */
-export function ThingRows({ fields, rows, onChange }) {
+/** fields: [{ key, name, kind }]; rows: [{ key, id?, cells: { [field.key]: value } }]; now: they are those of the running module, and not those at first. */
+export function ThingRows({ fields, rows, onChange, now = false }) {
   const wide = useWide();
   const set = (row, field, value) => onChange(rows.map((r) => (r === row ? { ...r, cells: { ...r.cells, [field.key]: value } } : r)));
   const focusRow = (host, at) => requestAnimationFrame(() => host?.querySelectorAll('[data-row]')[at]?.querySelector('input')?.focus());
@@ -67,7 +67,7 @@ export function ThingRows({ fields, rows, onChange }) {
   const columns = `${fields.map((f) => WIDTH[f.kind] || WIDTH.text).join(' ')} 44px`;
   const shown = fields.filter((f) => f.name);
   return (
-    <Labelled label={t('At first')} end={rows.length > 1 && <Typography variant="caption" color="textSecondary">{tn(rows.length, '{n} thing', '{n} things')}</Typography>}>
+    <Labelled label={now ? t('Now') : t('At first')} end={rows.length > 1 && <Typography variant="caption" color="textSecondary">{tn(rows.length, '{n} thing', '{n} things')}</Typography>}>
       <Box data-rows onKeyDown={onKeyDown}>
         {wide && !!rows.length && (
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper', overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
@@ -107,7 +107,7 @@ export function ThingRows({ fields, rows, onChange }) {
         )}
         {!rows.length && (
           <Typography variant="body2" color="textSecondary" sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: '12px', px: 2, py: 1.5 }}>
-            {t('The list is empty at first. What is added to it later is kept.')}
+            {now ? t('The list is empty.') : t('Empty at first.')}
           </Typography>
         )}
         <Button size="small" startIcon={<AddRounded />} onClick={add} disabled={!shown.length || rows.length >= MOST} sx={{ mt: 1, ml: -2 }}>

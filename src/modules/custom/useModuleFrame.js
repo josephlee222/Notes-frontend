@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
-import { Api, ApiError, MODULES_STALE } from '../../api';
+import { ApiError, MODULES_STALE } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { MAX_UPLOAD_MB } from '../../config';
 import { t } from '../../i18n';
+import { lazyDialog } from '../../lazyDialog';
 import { useMotionNav } from '../../motion';
-import { watchNotes } from '../../noteEvents';
 import { savePicture } from '../../saveFile';
-import { scheduleSync } from '../../sync';
 import { shrinkPhoto } from '../../uploads/shrink';
 import { useLatest } from '../../useLatest';
 import { connectModule, isWrite, themeTokens } from './bridge';
 import { sendInTurn } from './pictures';
+import { ServerContext } from './server';
+
+const PermissionQuestion = lazyDialog(() => import('../PermissionQuestion'));
 
 // Show a spinner only if the module is slow to start, so a quick one just fades in.
 export const SPINNER_DELAY = 400;
@@ -26,11 +28,12 @@ export const GIVE_UP = 15000;
 /**
  * One module frame and its connection to the app, for any slot (page, code block, side panel, menu action):
  * loading and giving up, theme and context changes, and calls to the server. The component decides how the
- * frame looks; it renders the iframe and reads `phase`.
+ * frame looks; it renders the iframe and reads `phase`, and draws `question` beside it: the window in which the module asks for more.
  *
  *   module     { id, info, slot }
  *   context    what the slot shows (see bridge.js); keep it the same object until it changes
- *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), openNote(id), navigate(path), update(code, was), draft(text, whole), bar(what), offer(zip, name) }
+ *   ui         the slot's own answers: { resize(height), reveal(top, bottom), close(), leave(), update(code, was), draft(text, whole), bar(what), offer(zip, name), share(item), report(item) }
+ *              leave runs before the module takes the person somewhere else, for a slot that lies over the page
  *              bar gets what the module has in the app bar (bar.js) with press(id, value) and focus(), which goes to
  *              the frame; or null when there is no module to show it for
  *   before     async (method, params), run before a server call (save the open note, say)
@@ -45,6 +48,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const motionNav = useMotionNav();
   const { toast } = useShell();
   const { user } = useAuth();
+  const server = useContext(ServerContext);
   const frame = useRef(null);
   const bridge = useRef(null);
   const onLoad = useRef(null);
@@ -53,8 +57,9 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [question, setQuestion] = useState(null); // what it asked for last (permissions.ask): { n, open, names, done, answer }
   const tokens = useMemo(() => themeTokens(theme, reduced), [theme, reduced]);
-  const latest = useLatest({ user, slot, tokens, granted: info.granted, context, ui, before, after, toast, nav, motionNav });
+  const latest = useLatest({ user, server, slot, tokens, granted: info.granted, optional: info.optional, context, ui, before, after, toast, nav, motionNav });
 
   useEffect(() => {
     const now = latest.current;
@@ -64,6 +69,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       throw e;
     };
     const el = frame.current;
+    const { server: its } = now;
     let bar = null;
     let page = 0; // goes up when another page says hello in the same frame: a module may reload itself, or have several
     let pageBefore = 0; // the same, when the frame loaded last
@@ -74,12 +80,15 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       if (document.activeElement !== el) setTimeout(() => el.focus({ preventScroll: true }));
     };
     // (A window can't tell that the focus came from a frame, so it doesn't give it back.)
-    const offer = async (zip, name) => {
+    const givesBack = (open) => async (...what) => {
       const here = document.activeElement === el;
-      const answer = await latest.current.ui.offer(zip, name);
+      const answer = await open(...what);
       if (here) focus();
       return answer;
     };
+    /** A window of the slot's: offer, share or report. */
+    const opens = (name) => now.ui?.[name] && { [name]: givesBack((...what) => latest.current.ui[name](...what)) };
+    const ask = givesBack((names) => new Promise((done) => setQuestion((last) => ({ n: (last?.n || 0) + 1, open: true, names, done }))));
     const showBar = (what) => {
       bar = what;
       latest.current.ui.bar({ ...what, page, find: finds, press: (n, value) => b.press(what.rev, n, value), focus });
@@ -101,14 +110,15 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       context: now.context,
       theme: now.tokens,
       granted: now.granted,
+      optional: now.optional,
       features: (now.user?.modules || []).filter((m) => m.enabled && !m.custom).map((m) => m.id),
       call: async (method, params) => {
         await latest.current.before?.(method, params);
-        const answer = await Api.moduleCall(id, method, params).catch(removed);
+        const answer = await its.call(id, method, params).catch(removed);
         if (isWrite(method)) {
           // The change is on the server: bring it to this device's notes too.
           if (latest.current.after) latest.current.after(method, params, answer?.result);
-          else scheduleSync(200);
+          else its.scheduleSync(200);
         }
         return answer;
       },
@@ -117,17 +127,30 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
         sendInTurn(async () => {
           const small = await shrinkPhoto(file);
           if (small.size > MAX_UPLOAD_MB * 1024 * 1024) throw new ApiError(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413, { code: 'too_big' });
-          return Api.moduleUpload(id, small).catch(removed);
+          return its.upload(id, small).catch(removed);
         }),
       ui: {
         toast: (m) => latest.current.toast(m),
-        openNote: (noteId) => (latest.current.ui?.openNote || ((n) => latest.current.motionNav.openNote(n, { search: window.location.search })))(noteId),
-        navigate: (to) => (latest.current.ui?.navigate || latest.current.nav)(to),
+        openNote: (noteId) => {
+          latest.current.ui?.leave?.();
+          if (its.openNote) its.openNote(noteId);
+          else latest.current.motionNav.openNote(noteId, { search: window.location.search });
+        },
+        navigate: (to) => {
+          const { leave } = latest.current.ui || {};
+          leave?.();
+          if (its.navigate) its.navigate(to);
+          else if (leave) latest.current.motionNav.go(to, 'forward');
+          else latest.current.nav(to);
+        },
         saveFile: (blob, name) => savePicture(blob, name, pressAgain),
+        ask,
         ...(now.ui?.resize ? { resize: (h) => latest.current.ui.resize(h) } : {}),
         ...(now.ui?.reveal ? { reveal: (top, bottom) => latest.current.ui.reveal(top, bottom) } : {}),
         ...(now.ui?.close ? { close: () => latest.current.ui.close() } : {}),
-        ...(now.ui?.offer ? { offer } : {}),
+        ...opens('offer'),
+        ...opens('share'),
+        ...opens('report'),
         ...(now.ui?.bar ? { bar: showBar, barSearch: () => bar && (finds++, showBar(bar)) } : {}),
         // (Whether the block can be changed may change while the frame runs.)
         get update() {
@@ -151,6 +174,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     return () => {
       b.dispose();
       bridge.current = null;
+      setQuestion((q) => q && { ...q, open: false });
       if (bar) now.ui.bar(null);
     };
     // (base: another package may have the same version.)
@@ -164,10 +188,14 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     seen.current = { tokens, context };
   }, [tokens, context]);
   useEffect(() => bridge.current?.granted(info.granted), [info.granted]);
+  // (After that, so the module may use what it hears of.)
+  useEffect(() => {
+    if (question && !question.open) question.done(!!question.answer);
+  }, [question]);
 
   // A module with the events permission hears about note changes while it is open.
   const hears = phase === 'ready' && !!info.granted?.includes('events');
-  useEffect(() => (hears ? watchNotes((changes) => bridge.current?.changed(changes)) : undefined), [hears]);
+  useEffect(() => (hears ? server.watch((changes) => bridge.current?.changed(changes)) : undefined), [hears, server]);
 
   useEffect(() => {
     if (phase !== 'loading') return undefined;
@@ -192,6 +220,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     phase,
     slow,
     retry,
+    question: question && createElement(PermissionQuestion, { key: question.n, open: question.open, id, info, names: question.names, onClose: (answer) => setQuestion({ ...question, open: false, answer }) }),
     // Give these to the iframe on their own: <iframe key={frameKey} ref={frameRef} {...frameProps} />.
     frameKey: attempt,
     frameRef: frame,

@@ -576,6 +576,19 @@
     outline: none;
   }
 
+  /* ---- What is dragged (sortable) ---- */
+  .dragging {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dragging .placeholder {
+    visibility: hidden;
+  }
+  /* (Not .ghost: a module may have one of its own.) */
+  .sort-ghost {
+    box-shadow: var(--shadow);
+  }
+
   /* ---- Small things ---- */
   /* A word about something: a label, a count. */
   .chip {

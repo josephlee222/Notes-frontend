@@ -14,11 +14,11 @@ export function Start() {
     try {
       const project = await template.load();
       setComing(null);
-      const key = await show(NewModule, { template, project });
+      const key = await show(NewModule, { project });
       if (key) openPage('project', { id: key });
     } catch (e) {
       setComing(null);
-      snack(trouble(e, t("That couldn't be fetched. Try again.")));
+      snack(trouble(e, t("Couldn't load this. Try again.")));
     }
   }
   return (
@@ -34,11 +34,11 @@ export function Start() {
     >
       {TEMPLATES.map((template) => (
         <Box component="li" key={template.id} sx={{ display: 'flex', scrollSnapAlign: 'start', minWidth: 0 }}>
-          <ButtonBase onClick={() => start(template)} sx={card(!template.color)}>
-            <Tile color={template.color || 'accent.main'} icon={template.icon} size={36} sx={{ borderRadius: '11px', ...(!template.color && { color: 'accent.contrastText' }) }} />
+          <ButtonBase onClick={() => start(template)} sx={CARD}>
+            <Tile color={template.color || 'action.hover'} icon={template.icon} size={36} sx={{ borderRadius: '11px', ...(!template.color && { color: 'text.primary' }) }} />
             <Box sx={{ minWidth: 0, width: '100%' }}>
               <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>{t(template.name)}</Typography>
-              <Typography variant="caption" component="div" sx={{ color: template.color ? 'text.secondary' : 'inherit', lineHeight: 1.4, mt: '1px' }}>{t(template.about)}</Typography>
+              <Typography variant="caption" component="div" color="textSecondary" sx={{ lineHeight: 1.4, mt: '1px' }}>{t(template.about)}</Typography>
             </Box>
             {coming === template.id && <CircularProgress size={18} color="inherit" aria-label={t('Loading')} sx={{ position: 'absolute', top: 14, right: 14, animation: 'wait 200ms linear 300ms backwards', '@keyframes wait': { from: { opacity: 0 } } }} />}
           </ButtonBase>
@@ -48,9 +48,7 @@ export function Start() {
   );
 }
 
-/** first: the empty one stands out. */
-const card = (first) => ({
+const CARD = {
   flex: 1, minWidth: 0, minHeight: 124, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', gap: 1.25, p: 1.75, textAlign: 'left', borderRadius: '16px', border: 1,
-  borderColor: first ? 'transparent' : 'divider', bgcolor: first ? 'primaryContainer.main' : 'background.paper', color: first ? 'primaryContainer.contrastText' : 'text.primary', overflowWrap: 'anywhere',
-  transition: 'border-color 200ms, box-shadow 200ms', '@media (hover: hover)': { '&:hover': { ...(!first && { borderColor: 'text.disabled' }), boxShadow: '0 2px 10px rgba(0, 0, 0, 0.1)' } },
-});
+  borderColor: 'divider', bgcolor: 'background.paper', overflowWrap: 'anywhere', transition: 'border-color 200ms, box-shadow 200ms', '@media (hover: hover)': { '&:hover': { borderColor: 'text.disabled', boxShadow: '0 2px 10px rgba(0, 0, 0, 0.1)' } },
+};

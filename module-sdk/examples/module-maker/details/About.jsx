@@ -1,10 +1,11 @@
 // What the module is called and how it looks in the menus, who made it, and its version.
 import { useState } from 'react';
-import { Alert, Box, Button, ButtonBase, Collapse } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, Collapse, Typography } from '@mui/material';
 import EditRounded from '@mui/icons-material/EditRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import { t } from 'notes-kit/react';
 import { renameProject } from '../home/rename.js';
+import { startedFrom } from '../model/from.js';
 import { setFields } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { ColorDots } from '../ui/ColorDots.jsx';
@@ -24,6 +25,7 @@ const named = (packed) => (project, name, before) => {
 export function About({ wrong, advanced }) {
   const { project, change } = useProject();
   const packed = usePacked();
+  const began = startedFrom(project);
   // (Open as soon as something is to be seen in it, and for who closes it after that it stays closed.)
   const asked = !!(wrong.id || advanced);
   const [before, setBefore] = useState(asked);
@@ -58,14 +60,15 @@ export function About({ wrong, advanced }) {
           <ColorDots value={project.color} onChange={(color) => put({ color }, 'color')} sx={(theme) => ({ '--ground': theme.palette.background.default })} />
         </Labelled>
       </Box>
-      <WordField label={t('What it does')} help={t('People read this before they switch the module on.')} field="summary" value={project.summary} set={(p, summary) => setFields(p, { summary })} most={200} multiline maxRows={4} placeholder={t('such as: Count glasses and see the week')} error={wrong.summary} />
+      <WordField label={t('What it does')} help={t('People read this before they turn it on.')} field="summary" value={project.summary} set={(p, summary) => setFields(p, { summary })} most={200} multiline maxRows={4} placeholder={t('such as: Count glasses and see the week')} error={wrong.summary} />
       <TextInput label={t('Made by')} value={project.author} onChange={(author) => put({ author }, 'author')} placeholder={t('Your name, if you like')} inputProps={{ 'data-field': 'author', maxLength: 60 }} sx={{ maxWidth: 360 }} />
+      {began && <Typography variant="body2" color="textSecondary">{began.by ? t('Started from “{name}” by {by}', began) : t('Started from “{name}”', began)}</Typography>}
       <VersionField
         value={project.version}
         onChange={(version) => put({ version }, 'version')}
         base={packed}
         error={wrong.version}
-        help={t('The app tells by it whether a module is newer. Packing raises it by itself when that is needed.')}
+        help={t('Packing raises it when needed.')}
         note={packed ? t('Packed last: {version}', { version: packed }) : t('Not packed yet.')}
       />
       <Box>
@@ -76,7 +79,7 @@ export function About({ wrong, advanced }) {
           <Box sx={{ pt: 1.5 }}>
             <TextInput
               label={t('Id')}
-              help={t('The app knows the module by this, and keeps what people have in it under it. People do not see it.')}
+              help={t("The app knows the module by it. People don't see it.")}
               mono
               value={project.id}
               onChange={(id) => put({ id: id.trim().toLowerCase() }, 'id')}
@@ -87,7 +90,7 @@ export function About({ wrong, advanced }) {
             />
             {packed && (
               <Alert severity="info" sx={{ mt: 1.5, borderRadius: '12px', maxWidth: 560 }}>
-                {t('With another id it is another module: whoever has it installed keeps the old one, and gets this one beside it, empty.')}
+                {t('A new id makes a new, empty module. Installed ones stay.')}
               </Alert>
             )}
           </Box>

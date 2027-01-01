@@ -6,13 +6,15 @@ const ZERO = value('0', NUMBER);
 /** A value as a condition. A list is yes when there is something in it. */
 export const testOf = (v) => (isOf(v, 'list') ? joined(value(memberOf(v, 'length'), NUMBER), '>', ZERO, YESNO) : v);
 
+/** Whether one of the two is the more when it isn't the less: not so for what is missing, or can't be compared. */
+const isInOrder = (v) => v.sides.every((side) => !side.maybe && !isOf(side, 'any', 'nothing'));
 const OPPOSITE = { '===': '!==', '!==': '===', '<': '>=', '>=': '<', '>': '<=', '<=': '>' };
 /** The opposite, as a person would write it: a !== b, not !(a === b). */
 export function not(v) {
   if (v.not) return isOf(v.not, 'yesno') ? v.not : value(`!${v.code}`, YESNO, UNARY);
   if (v.code === 'true' || v.code === 'false') return value(v.code === 'true' ? 'false' : 'true', YESNO);
   if (isOf(v, 'list')) return joined(value(memberOf(v, 'length'), NUMBER), '===', ZERO, YESNO);
-  if (OPPOSITE[v.sign]) return joined(v.sides[0], OPPOSITE[v.sign], v.sides[1], YESNO);
+  if (OPPOSITE[v.sign] && (v.sign.endsWith('==') || isInOrder(v))) return joined(v.sides[0], OPPOSITE[v.sign], v.sides[1], YESNO);
   return value(`!${inside(v, UNARY)}`, YESNO, UNARY, { not: v });
 }
 

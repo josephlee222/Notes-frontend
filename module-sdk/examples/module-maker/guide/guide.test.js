@@ -14,6 +14,7 @@ import { BLOCKS } from '../blocks/catalogue.js';
 import { scopeOf } from '../code/scope.js';
 import { isGlobal } from '../code/names.js';
 import { manifestProblems } from '../../../rules.mjs';
+import { permissionLong, permissionShort } from '../../../../src/modules/custom/words.js';
 import { CATALOGUE, PLACES } from '../model/catalogue.js';
 import { isName } from '../model/names.js';
 import { NEEDS, ORDER } from '../model/uses.js';
@@ -39,7 +40,7 @@ describe('everything there is', () => {
   });
   it('has an entry for everything on their objects', () => {
     const missing = [];
-    for (const name of ['notes', 'labels', 'storage', 'uploads', 'packages', 'block', 'bar', 'ui', 'when']) for (const member of Object.keys(kit[name])) if (!entryOf(`${name}.${member}`)) missing.push(`${name}.${member}`);
+    for (const name of ['notes', 'labels', 'storage', 'uploads', 'packages', 'permissions', 'block', 'bar', 'ui', 'when']) for (const member of Object.keys(kit[name])) if (!entryOf(`${name}.${member}`)) missing.push(`${name}.${member}`);
     for (const member of Object.getOwnPropertyNames(kit.part('x'))) if (!entryOf(`part.${member}`)) missing.push(`part.${member}`);
     expect(missing).toEqual([]);
   });
@@ -71,6 +72,16 @@ describe('everything there is', () => {
     }
     expect(wrong).toEqual([]);
     expect([...ORDER, 'webhooks', 'network'].filter((name) => !entryOf(`permission:${name}`))).toEqual([]);
+  });
+  it('quotes the window of the app in its own words, in every language', async () => {
+    const quoted = ENTRIES.filter(({ says }) => says);
+    const asked = (id) => ({ network: 'network:{host}', webhooks: 'webhooks:ids:{host}' })[id.slice('permission:'.length)] || id.slice('permission:'.length);
+    expect(quoted.map(({ says }) => says)).toEqual(quoted.map(({ id }) => [permissionShort(asked(id)), permissionLong(asked(id))]));
+    for (const id of ['ja', 'zh-Hans', 'zh-Hant']) {
+      const own = (await import(`./texts-${id}.js`)).default;
+      const app = JSON.parse(readFileSync(join(ROOT, `src/i18n/locales/${id}.json`), 'utf8'));
+      expect(quoted.flatMap(({ says }) => says.map((text) => own[text]))).toEqual(quoted.flatMap(({ says }) => says.map((text) => app[text])));
+    }
   });
   it('has every error code of the SDK, of the app and of the server', () => {
     const codes = new Set();
@@ -155,7 +166,7 @@ describe('the examples', () => {
   it('use methods that there are', () => {
     const wrong = [];
     for (const { id, code } of CODE) {
-      for (const [, top, member] of code.matchAll(/(?<![\w$.])(notes|labels|storage|uploads|packages|block|bar|ui|when|part\([^)]*\))\.(\w+)/g)) {
+      for (const [, top, member] of code.matchAll(/(?<![\w$.'])(notes|labels|storage|uploads|packages|permissions|block|bar|ui|when|part\([^)]*\))\.(\w+)/g)) {
         if (!entryOf(`${top.replace(/\(.*/, '')}.${member}`) && !scopeOf(read(code)).made.has(top)) wrong.push(`${id}: ${top}.${member}`);
       }
     }

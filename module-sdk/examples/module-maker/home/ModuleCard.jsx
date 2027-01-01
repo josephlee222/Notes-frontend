@@ -6,7 +6,9 @@ import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded';
 import { language, momentText, openMenu, openPage, t } from 'notes-kit/react';
+import { shareItem, shareModule } from '../gallery/sharing.js';
 import { placeOf } from '../model/catalogue.js';
+import { askedText } from '../state/asked.js';
 import { Tag, Tile } from '../ui/controls.jsx';
 import { duplicate } from './actions.js';
 
@@ -16,7 +18,8 @@ export const summaryOf = (project) => project.summaries?.[language()] || project
 
 const oneLine = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-export function ModuleCard({ project, onDelete }) {
+/** asked: how it stands when an admin was asked for it, see useAsked(). */
+export function ModuleCard({ project, asked, onDelete }) {
   const id = useId();
   const name = nameOf(project);
   const open = () => openPage('project', { id: project.key });
@@ -26,6 +29,7 @@ export function ModuleCard({ project, onDelete }) {
       [
         { label: t('Open'), icon: EditOutlined, onPick: open },
         { label: t('Duplicate'), icon: ContentCopyOutlined, onPick: () => duplicate(project.key) },
+        shareItem(() => shareModule(project.key)),
         { divider: true },
         { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: onDelete },
       ],
@@ -57,6 +61,8 @@ export function ModuleCard({ project, onDelete }) {
           </Box>
         </Box>
         <Box id={`${id}-more`} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, rowGap: 1 }}>
+          {asked && <Tag sx={{ bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>{askedText(asked)}</Tag>}
+          {project.shared && <Tag>{t('Shared')}</Tag>}
           {project.places?.map((id) => placeOf(id) && <Tag key={id}>{t(placeOf(id).name)}</Tag>)}
           <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', pl: 1 }}>
             {project.packed ? project.version : t('Not packed yet')} · {momentText(project.at)}

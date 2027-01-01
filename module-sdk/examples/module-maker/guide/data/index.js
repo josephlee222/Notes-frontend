@@ -21,6 +21,7 @@ import build from './build.js';
 import errors from './errors.js';
 import files from './files.js';
 import functions from './functions.js';
+import gallery from './gallery.js';
 import keep from './keep.js';
 import keys from './keys.js';
 import language from './language.js';
@@ -51,6 +52,7 @@ const BOOK = [
   [{ id: 'the-notes', title: 'Notes and labels', icon: 'StickyNote2Outlined', about: 'Find, read, make and change notes.' }, notes],
   [{ id: 'keeping', title: 'Storage', icon: 'SaveOutlined', about: 'Keep more than the data of the module.' }, keep],
   [{ id: 'pictures-files', title: 'Pictures and files', icon: 'ImageOutlined', about: 'Add pictures, save them, hand over modules.' }, files],
+  [{ id: 'sharing', title: 'Sharing with others', icon: 'GroupsOutlined', about: 'What people share in your module.' }, gallery],
   [{ id: 'the-app', title: 'The app around it', icon: 'WebAssetOutlined', about: 'The app bar, other pages, colours, where it runs.' }, app],
   [{ id: 'code-block', title: 'A block in a note', icon: 'ViewDayOutlined', about: 'Read and change the text of a block by hand.' }, block],
   [{ id: 'by-hand', title: 'Drawing by hand', icon: 'BrushOutlined', about: 'Make elements for a free area.' }, build],
@@ -58,7 +60,7 @@ const BOOK = [
   [{ id: 'language-days', title: 'Language and days', icon: 'TranslateOutlined', about: 'Write things the way the language does.' }, language],
   [{ id: 'keys-motion', title: 'Keys, movement, timing', icon: 'KeyboardOutlined', about: 'Shortcuts, animation, trying again.' }, keys],
   [{ id: 'places', title: 'Places', icon: 'DashboardOutlined', about: 'Page, block, panel and menu: what each can do.' }, places],
-  [{ id: 'permissions', title: 'Permissions', icon: 'VerifiedUserOutlined', about: 'What a module asks for, and what people read.' }, permissions],
+  [{ id: 'what-it-may', title: 'Permissions', icon: 'VerifiedUserOutlined', about: 'What a module asks for, and what people read.' }, permissions],
   [{ id: 'errors', title: 'Errors', icon: 'ErrorOutlineOutlined', about: 'All codes, and what to do.' }, errors],
   [{ id: 'limits', title: 'Limits', icon: 'SpeedOutlined', about: 'How much, how often, and what doesn\'t work at all.' }, limits],
   [{ id: 'tips', title: 'Tips', icon: 'TipsAndUpdatesOutlined', about: 'Quick, friendly, private, in every language.' }, tips],

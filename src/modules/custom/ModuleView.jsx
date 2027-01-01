@@ -1,18 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import CloudOffOutlined from '@mui/icons-material/CloudOffOutlined';
-import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { useOnline } from '../../hooks';
 import { t } from '../../i18n';
 import { DUR, EASE, transition, useEnterClass } from '../../motion';
 import { useLatest } from '../../useLatest';
+import { useHeldPresses } from './heldPresses';
 import { iconFor, missingConsent } from './info';
 import { permissionIcon } from './permissionIcons';
 import { permissionLong, permissionShort } from './words';
+import { ServerContext } from './server';
 import { useModuleFrame } from './useModuleFrame';
 
 // The parts every place a custom module shows is made of: a message in the middle, the question what it may
@@ -67,15 +68,18 @@ export function StateView({ Icon, title, children, actions }) {
 export function Consent({ id, info, onCancel, onDone }) {
   const { updateUser } = useAuth();
   const { toast } = useShell();
+  const { consent } = useContext(ServerContext);
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false); // updated while the question was on screen
+  const box = useRef(null);
+  useHeldPresses(true, box);
   const missing = missingConsent(info);
   const again = (info.granted || []).length > 0;
   const Icon = iconFor(info, ExtensionOutlined);
   const allow = async () => {
     setBusy(true);
     try {
-      const list = await Api.moduleConsent(id, true, missing);
+      const list = await consent(id, true, { permissions: missing });
       updateUser((u) => ({ ...u, modules: list }));
       onDone?.();
     } catch (e) {
@@ -88,7 +92,7 @@ export function Consent({ id, info, onCancel, onDone }) {
     }
   };
   return (
-    <Box sx={{ height: '100%', overflowY: 'auto' }}>
+    <Box ref={box} sx={{ height: '100%', overflowY: 'auto' }}>
       <StateView
         Icon={Icon}
         title={again || changed ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
@@ -165,7 +169,7 @@ export function Consent({ id, info, onCancel, onDone }) {
 /** The module's page in a sandboxed frame that fills its container, fading in once the module is ready. */
 function ModuleFrame({ module, onReady, ...host }) {
   const { info } = module;
-  const { phase, slow, retry, frameKey, frameRef, frameProps } = useModuleFrame({ module, ...host });
+  const { phase, slow, retry, question, frameKey, frameRef, frameProps } = useModuleFrame({ module, ...host });
   const ready = phase === 'ready';
   const told = useLatest(onReady);
   useEffect(() => {
@@ -222,6 +226,7 @@ function ModuleFrame({ module, onReady, ...host }) {
           </StateView>
         </Box>
       )}
+      {question}
     </>
   );
 }

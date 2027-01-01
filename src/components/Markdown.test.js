@@ -21,6 +21,12 @@ it('opens mail and phone addresses, never code', () => {
   expect(html('[x](javascript:alert) [y](data:text/html,x)')).not.toMatch(/javascript|data:text/);
 });
 
+it('fetches no picture where it may not, however it is written', () => {
+  const drawn = html('![lake](https://example.com/lake.jpg) ![a\nb][r] ![talk](https://example.com/talk.mp3)\n\n[r]: https://example.com/b.png', { pictures: false });
+  expect(drawn).not.toMatch(/example\.com|<img|<audio/);
+  expect(drawn).toMatch(/lake.*a\s*b.*talk/s);
+});
+
 it('makes a link of a picture only when it has an address', () => {
   expect(html('![lake](https://example.com/lake.jpg)', { linkImages: true })).toContain('class="image-full"');
   expect(html('![x](data:image/png;base64,AAAA) ![y]()', { linkImages: true })).not.toContain('class="image-full"');

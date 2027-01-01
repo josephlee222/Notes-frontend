@@ -9,7 +9,7 @@ export default [
     text: 'Opens a window with anything in it. For a question or a message, `confirm()`, `ask()`, `choose()` and `tell()` are shorter.',
     params: inside(
       'options', need('title', 'text', 'The heading.'), p('body', 'element or list', 'What is in it. The one with `data-focus` gets the focus.', '[]'),
-      need('actions', 'list of things', 'The buttons, the main one last: `{ label, value, primary, danger, start }`. `value` may be a function: when it gives `undefined`, the window stays. With `start` it stands at the other end.'),
+      need('actions', 'list of things', 'The buttons, the main one last: `{ label, value, primary, danger, start }`. `value` may be a function: if it gives `undefined`, the window stays. `start` puts it at the other end.'),
       p('onOpen', 'function', 'Gets `{ enable(on), finish(value) }`, to switch the main button on and off, and to end the window.'), p('name', 'text', 'A class. `wide` makes it wide.'),
     ),
     gives: gives('the value', 'That of the button that was pressed. `null` when the window was closed in another way.'),
@@ -31,7 +31,7 @@ export default [
     text: 'Opens a menu beside what was pressed. On a phone it comes from the bottom, and in a block `popover()` has more room.',
     params: [
       need('anchor', 'element', 'What it belongs to.'), need('items', 'list of things', 'What is in it, or a function that gives the list.'),
-      ...inside('options', p('label', 'text', 'Its title on a phone, and its name for screen readers.'), p('point', 'object', '`{ x, y }` to open there instead, as for a right click.'), p('still', 'function', 'Asked when something is picked: with `false` the menu only closes. For when what it is about may be gone by then.')),
+      ...inside('options', p('label', 'text', 'Its title on a phone, and its name for screen readers.'), p('point', 'object', '`{ x, y }` to open there instead, as for a right click.'), p('still', 'function', 'Asked when something is picked: with `false` the menu only closes. For when what it is about may be gone.')),
     ],
     body: [
       { heading: 'What can be in it' },

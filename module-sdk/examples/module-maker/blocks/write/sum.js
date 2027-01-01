@@ -15,6 +15,9 @@ const GIVES = {
 };
 const SAME = new Set(['sorted', 'where', 'lastOf']); // (the same list, shorter or in another order)
 const ONE = new Set(['first', 'last', 'find']);
+const LISTS = { split: TEXT, lastDays: DAY, upTo: NUMBER };
+/** What a function of the kit gives, by its name and what the first thing is that it is given. One of a list may be missing. */
+export const typeOfCall = (name, given = ANY) => (ONE.has(name) ? { ...(given.of || ANY), maybe: true } : GIVES[name] || (SAME.has(name) ? given : LISTS[name] ? { kind: 'list', of: LISTS[name] } : ANY));
 
 /** What a name in a sum is: one of this place, a field of `item`, data, or the note, what was given, the screen. */
 function nameOf(w, block, name) {
@@ -100,8 +103,8 @@ export function writeSum(w, block, source) {
         given.push(choice());
       }
       if (is === 'if') return either(given[0] || WORDS.false, given[1] || WORDS.nothing, given[2] || WORDS.nothing);
-      const type = GIVES[is] || (SAME.has(is) ? given[0]?.type : ONE.has(is) ? given[0]?.type.of : null) || (is === 'split' || is === 'lastDays' || is === 'upTo' ? { kind: 'list', of: is === 'upTo' ? NUMBER : is === 'split' ? TEXT : DAY } : ANY);
-      return value(w.call(is, given.map((g) => g.code)).code, type, ATOM, ONE.has(is) && { maybe: true });
+      const { maybe, ...type } = typeOfCall(is, given[0]?.type);
+      return value(w.call(is, given.map((g) => g.code)).code, type, ATOM, maybe && { maybe });
     }
     return Object.hasOwn(WORDS, is) ? WORDS[is] : nameOf(w, block, is);
   }

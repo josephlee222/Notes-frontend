@@ -84,6 +84,11 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | quota | ストレージの上限 | 配额 | 配額 |
 | activity (log) | アクティビティ | 活动记录 | 活動記錄 |
 | install (a module) | インストール | 安装 | 安裝 |
+| ask an admin for a module / Asked for (the admin's list) / a request | 管理者に依頼 / インストールの依頼 / 依頼 | 请管理员安装 / 安装申请 / 申请 | 請管理員安裝 / 安裝申請 / 申請 |
+| decline (what was asked for) | 見送る | 拒绝 | 婉拒 |
+| gallery (modules that people share with each other) | ギャラリー | 作品库 | 作品庫 |
+| copy (what people do with something in the gallery) / share in it | コピー / 共有 | 复制 / 分享 | 複製 / 分享 |
+| optional (a permission) / optional (a field) | 任意 / （任意） | 可选 / （可选） | 選用 / （選填） |
 | revoke (a token) | 無効化 | 撤销 | 撤銷 |
 | connect (an app) / connect (to the internet) | 接続 / 接続 | 连接 / 联网 | 連結 / 連線 |
 | needs (a feature needs another) | …が必要 | 依赖 | 需要 |

@@ -19,6 +19,11 @@ export const SERVER_METHODS = {
   'storage.list': 'storage',
   'storage.set': 'storage',
   'storage.delete': 'storage',
+  'packages.asked': 'packages',
+  'gallery.list': 'gallery',
+  'gallery.get': 'gallery',
+  'gallery.take': 'gallery',
+  'gallery.remove': 'gallery',
 };
 const INVALID = -32600;
 const NOT_FOUND = -32601;
@@ -46,7 +51,8 @@ const justActed = (slot, frame) => slot.type === 'note_action' || ((navigator.us
  * Listen to one frame: makeHost({ frame, module, slot, … }).
  *   frame     the iframe; what anything else says is ignored
  *   module    { id, name, version }; slot: { type, title, language? }; context: what it shows, { code, … } or { note }
- *   theme     as the SDK has it; language; granted: the permissions; features: the app's own that are on
+ *   theme     as the SDK has it; language; granted: the permissions (all of them: what people make here has no optional ones);
+ *             features: the app's own that are on
  *   answer    async (method, params) => what the server says, or an error with `code` and `data`
  *   upload    async (file) => { id, url, … }
  *   ui        { toast, openNote, navigate, saveFile, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }, as in the app
@@ -132,6 +138,21 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
       need('packages');
       throw rpcError(APP_ERROR, "The preview can't take a package. Installed, the app shows its window here.", { code: 'not_here' });
     },
+    // (Nor is there anybody to share it with.)
+    'gallery.share'() {
+      need('gallery');
+      throw rpcError(APP_ERROR, "The preview can't share anything. Installed, the app asks in a window here.", { code: 'not_here' });
+    },
+    'gallery.report'() {
+      need('gallery');
+      throw rpcError(APP_ERROR, "The preview can't report anything. Installed, the app asks in a window here.", { code: 'not_here' });
+    },
+    'permissions.ask'({ names } = {}) {
+      if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');
+      const other = names.find((name) => !granted.includes(name));
+      if (other !== undefined) throw rpcError(APP_ERROR, `"optionalPermissions" in module.json doesn't list ${other.slice(0, 40)}`, { code: 'not_declared', permission: other });
+      return { granted: true };
+    },
     'ui.close': () => ui.close?.(),
     'bar.set'(given) {
       if (!ui.bar) throw rpcError(APP_ERROR, 'There is no app bar here', { code: 'no_bar' });
@@ -163,6 +184,7 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
       if (handlers[method]) result = await handlers[method](params);
       else if (SERVER_METHODS[method]) {
         need(SERVER_METHODS[method]);
+        if (method === 'gallery.remove') afterAct();
         result = await fromServer(() => answer(method, params || {}));
       } else throw rpcError(NOT_FOUND, `Unknown method ${String(method).slice(0, 40)}`);
       onCall?.({ method, params, result });

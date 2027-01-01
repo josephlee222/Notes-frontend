@@ -1,5 +1,7 @@
 // What the screens do, seen from outside: where names stand in their blocks and in their code, and how they become others.
-import { renameIn, renameInText } from '../made/expr.js';
+import { inHoles, renameIn, renameInText } from '../made/expr.js';
+import { EVENTS } from './catalogue.js';
+import { quote } from './print.js';
 
 /**
  * Go through all blocks of a workspace as Blockly saves it: fn(block, known) gives the same one or a changed one. about(block, input, known) says what is known in what is put into
@@ -28,11 +30,11 @@ export const itemIn = (lists) => (block, input, known) => {
 const WORD = '[\\p{L}\\p{N}_$]';
 /** Before a name that stands for itself: not my.data, but ...data. */
 export const ALONE = `(?<!${WORD}|(?<!\\.\\.)\\.)`;
-/** Texts and comments in code. */
-export const QUOTED = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+/** Texts and comments in code. (None begins with \", nor is there a /* in a comment: looked for the end of each, thousands of those would take forever.) */
+export const QUOTED = /(?<!\\)(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*(?:(?!\/\*)[\s\S])*?\*\/|\/\/[^\n]*/g;
 // What goes along with a text: t('{a} of {b}', { b: 2 }), tn(n, '{n} book', '{n} books of {a}', { a })
 const GIVEN = /^\s*(?:,\s*(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*)?,\s*\{([^{}]*)/;
-const escape = (name) => name.replace(/[$]/g, '\\$&');
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Whether a value of this name goes along with a text. after: the code that follows it. */
 export const gives = (after, name) => new RegExp(`${ALONE}${escape(name)}\\s*(?:[,:]|$)`, 'u').test(GIVEN.exec(after)?.[1] ?? '');
 const NONE = { lists: new Map(), isField: () => false, kept: new Set() };
@@ -61,7 +63,7 @@ export function renameInLogic(logic, field, from, to, more = NONE) {
 export function renameInCode(code, field, from, to, more = NONE) {
   const name = escape(from);
   const quoted = (before) => new RegExp(`(${before}\\s*\\(\\s*)(['"])${name}\\2`, 'gu');
-  if (field === 'PART') return code.replace(quoted('\\b(?:part|when\\.(?:pressed|edited))'), `$1$2${to}$2`);
+  if (field === 'PART') return code.replace(quoted(`\\b(?:part|when\\.(?:${Object.keys(EVENTS).join('|')}))`), `$1$2${to}$2`);
   if (field === 'SCREEN') return code.replace(quoted('\\b(?:go|when\\.opens)'), `$1$2${to}$2`);
   return inTexts(code, (text, after) => {
     if (!gives(after, from) && !(gives(after, 'item') && more.isField())) return renameInText(text, from, to);
@@ -78,3 +80,32 @@ const taken = (one, name, from, to) => one.replace(new RegExp(`^(\\s*)${name}(?=
 /** Code with fn(text, the code after it) in place of each text in quotes that has {…} in it. */
 const inTexts = (code, fn) =>
   code.replace(QUOTED, (all, at) => (/^['"].*\{/.test(all) ? all[0] + fn(all.slice(1, -1), code.slice(at + all.length, at + all.length + 500)) + all[0] : all));
+
+// What stands before and behind a text that is a value: state = 'Done', where(tasks, 'state', 'Done'), { state: 'Done' }, ['To do', 'Done'], case 'Done', => 'Done', all.includes('Done'). Not what is only shown, nor the
+// name of a part or a field.
+const BEFORE_VALUE = /(?:[=?]|=>|\|\||&&|(?<![\p{L}\p{N}_$.])(?:case|return)|\.(?:push|unshift|includes|indexOf)\s*\(|(?<!\b(?:ok|text|label|hint)\s*):|(?<![\p{L}\p{N}_$)\].]\s*)\[|['"]\s*,)\s*$/u;
+const BEHIND_VALUE = /^\s*!?=/;
+/** Code, or a sum, with other values in it: change(text) gives what one becomes, or the same. */
+export function valuesInCode(code, change) {
+  return String(code ?? '').replace(QUOTED, (all, at) => {
+    if (all[0] === '/') return all;
+    if (all[0] === '`') return all.replace(/\$\{((?:[^{}]|\{[^{}]*\})*)\}/g, (_, inner) => `\${${valuesInCode(inner, change)}}`);
+    if (!BEFORE_VALUE.test(code.slice(Math.max(at - 60, 0), at)) && !BEHIND_VALUE.test(code.slice(at + all.length, at + all.length + 20))) return all;
+    const text = all.slice(1, -1).replace(/\\(.)/g, '$1');
+    const now = change(text);
+    return now === text ? all : quote(now);
+  });
+}
+/** The same for what a screen does. In blocks it is the text that is the same in every language. */
+export function valuesInLogic(logic, change) {
+  const inSum = (sum) => valuesInCode(sum, change);
+  const inFields = ({ type, fields }) =>
+    Object.fromEntries(Object.entries(fields).map(([key, value]) => {
+      if (typeof value !== 'string') return [key, value];
+      if (key === 'SUM' || key === 'CODE') return [key, inSum(value)];
+      return [key, key === 'TEXT' || key === 'ONE' ? inHoles(type === 'text' ? change(value) : value, inSum) : value];
+    }));
+  return { ...logic, blocks: mapBlocks(logic.blocks, (block) => (block.fields ? { ...block, fields: inFields(block) } : block)), text: inSum(logic.text) };
+}
+/** Whether code still has this text: as a name in { Done: 1 }, say, or only to be shown. */
+export const isInCode = (code, text) => new RegExp(`(?<!${WORD})${escape(text)}(?!${WORD})`, 'u').test(code);

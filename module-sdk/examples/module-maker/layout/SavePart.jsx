@@ -1,0 +1,149 @@
+// The sheet 'Save part': what it is called, how it looks, and what goes along with it. Saving the same part once more takes the place of the one before.
+import { useMemo, useRef, useState } from 'react';
+import { Box, Button, ButtonBase, Checkbox, Typography } from '@mui/material';
+import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
+import { commas, isEnter, snack, t, trouble } from 'notes-kit/react';
+import { describe } from '../blocks/edit.js';
+import { takePart, takesCode } from '../model/own.js';
+import { findPart } from '../model/project.js';
+import { freeTitle } from '../home/names.js';
+import { parts, readParts, savePart } from '../state/parts.js';
+import { useProject } from '../state/useProject.jsx';
+import { GroupName, Sheet, TextInput, Tile, useWide } from '../ui/controls.jsx';
+import { Note } from '../ui/Note.jsx';
+import { Row, Rows } from '../ui/Row.jsx';
+import { pickIcon } from '../ui/pickIcon.js';
+import { goesAlong, titleFor } from './goesAlong.js';
+import { iconOfPart } from './icons.js';
+import { Still } from './Still.jsx';
+
+/** open: what useProject() gives. */
+export async function openSave({ editor, show }, name) {
+  const [code] = await Promise.all([takesCode(editor.project) ? import('../model/ownCode.js') : undefined, parts.ready || readParts()]);
+  return show(SavePart, { part: name, code });
+}
+
+function SavePart({ open, close, part: wanted, code }) {
+  const { key, project: now } = useProject();
+  const [project] = useState(now); // (as it is when the sheet opens)
+  const wide = useWide();
+  const [from, setFrom] = useState(wanted); // the part that is saved, or the one around it
+  const [options, setOptions] = useState({ screens: true, start: true, also: undefined });
+  const all = useMemo(() => takePart(project, from, { code }), [project, from, code]);
+  const taken = useMemo(() => takePart(project, from, { ...options, code }), [project, from, options, code]);
+  const { part, screen } = findPart(project, taken.name);
+  const [cards] = useState(() => Object.entries(parts.value).map(([id, card]) => ({ id, ...card })));
+  const last = cards.find((card) => card.from === key && card.part === taken.name);
+  const [typed, setTyped] = useState(null);
+  const [picked, setPicked] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+  const untouched = useRef(true);
+
+  const name = typed ?? last?.name ?? freeTitle(titleFor(part), cards.map((card) => card.name));
+  const icon = picked === undefined ? last?.icon || '' : picked?.d || '';
+  const over = cards.find((card) => card.name.toLowerCase() === name.trim().toLowerCase());
+  const fine = !!name.trim() && !busy;
+  const isTaken = (id, on) => (options.also ? options.also.includes(id) : on);
+
+  async function save() {
+    if (!fine) return;
+    setBusy(true);
+    try {
+      const back = await savePart(taken.own, { name: name.trim(), icon, from: key, part: taken.name }, over?.id);
+      const undo = () => back().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again."))));
+      snack(t('“{name}” is in “Yours”', { name: name.trim() }), over ? { undo } : {});
+      close(true);
+    } catch (e) {
+      setBusy(false);
+      snack(trouble(e, t("Couldn't save that. Try again.")));
+    }
+  }
+  const choose = async () => {
+    const next = await pickIcon({ value: icon ? { d: icon } : null });
+    if (next !== undefined) setPicked(next);
+  };
+  const instead = () => {
+    setFrom(taken.around);
+    setOptions({ screens: true, start: true, also: undefined });
+  };
+  const notes = [
+    taken.unread.length && t("This screen's code has a mistake. Only the look is saved."),
+    taken.wider && t('It needs “{list}”, so the whole list is saved.', { list: taken.wider }),
+    taken.needs === 'given' && t('Only for a screen that a list opens.'),
+    taken.needs === 'note' && t("Only for a note's panel or menu."),
+    taken.brings.styles && t("Styles aren't saved."),
+  ].filter(Boolean);
+
+  return (
+    <Sheet
+      open={open}
+      onClose={() => close()}
+      title={t('Save part')}
+      width={520}
+      actions={
+        <>
+          <Button color="inherit" onClick={() => close()}>{t('Cancel')}</Button>
+          <Button variant="contained" disabled={!fine} loading={busy} onClick={save}>{over ? t('Replace it') : t('Save')}</Button>
+        </>
+      }
+    >
+      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+        <ButtonBase aria-label={t('Choose an icon')} title={t('Choose an icon')} onClick={choose} sx={{ borderRadius: '14px', flex: 'none', mt: '24px', position: 'relative' }}>
+          <Tile color={project.color} icon={icon || iconOfPart(part)} size={48} />
+          <Box aria-hidden sx={{ position: 'absolute', right: -6, bottom: -6, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'background.paper', color: 'text.secondary', border: 1, borderColor: 'divider' }}>
+            <EditOutlined sx={{ fontSize: 13 }} />
+          </Box>
+        </ButtonBase>
+        <TextInput
+          label={t('Name')}
+          value={name}
+          onChange={setTyped}
+          note={over && !busy && t('Replaces the one with this name.')}
+          autoFocus={wide} // (On a phone the keyboard would be over half of the sheet before anyone has seen it.)
+          onFocus={(e) => {
+            if (untouched.current) e.target.select();
+            untouched.current = false;
+          }}
+          onKeyDown={(e) => {
+            if (!isEnter(e)) return;
+            e.preventDefault();
+            save();
+          }}
+          inputProps={{ maxLength: 40, enterKeyHint: 'done' }}
+          sx={{ flex: 1 }}
+        />
+      </Box>
+      <Box sx={{ mt: 2 }}><Still key={taken.name} {...{ project, screen, part }} /></Box>
+
+      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('Saved with it')}</GroupName>
+      <Rows>
+        {goesAlong(project, part, { all, now: taken, options }).map((row) => <Goes key={row.id} {...row} onChange={(on) => setOptions({ ...options, [row.id]: on })} />)}
+      </Rows>
+
+      {taken.also.length > 0 && (
+        <Box role="group" aria-label={t('Also on this screen')}>
+          <GroupName sx={{ mt: 2, mb: 0.5 }}>{t('Also on this screen')}</GroupName>
+          {taken.also.map(({ id, block, on }) => (
+            <Box key={id} component="label" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 44, ml: -1.25, cursor: 'pointer' }}>
+              <Checkbox checked={isTaken(id, on)} onChange={(e) => setOptions({ ...options, also: taken.also.filter((one) => (one.id === id ? e.target.checked : isTaken(one.id, one.on))).map((one) => one.id) })} />
+              <Typography variant="body2" component="span">{describe(block, project)}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+
+      {taken.stays.length > 0 && (
+        <Note>
+          {t("It also uses {parts}, which isn't saved.", { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
+          {taken.around && <Button size="small" color="inherit" onClick={instead} sx={{ display: 'flex', mt: 0.5, ml: -0.75 }}>{t('Save “{part}” instead', { part: titleFor(findPart(project, taken.around).part) })}</Button>}
+        </Note>
+      )}
+      {notes.map((text) => <Note key={text}>{text}</Note>)}
+    </Sheet>
+  );
+}
+
+/** One thing that goes along. isOn: whether it does, where one can choose. */
+const Goes = ({ isOn, ...row }) => <Row {...row} isOn={isOn} icon={isOn === false ? RadioButtonUncheckedRounded : CheckCircleOutlineRounded} color={({ palette }) => (isOn === false ? palette.text.disabled : palette.mode === 'dark' ? '#8fd4a5' : '#14602f')} />;

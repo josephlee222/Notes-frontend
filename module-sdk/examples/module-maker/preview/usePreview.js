@@ -1,9 +1,10 @@
 // All that the small preview and the full one need: what is set, the module as it runs, and what there is to choose from.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { language as appLanguage, t } from 'notes-kit/react';
+import { language as appLanguage, snack, t, titleOf } from 'notes-kit/react';
 import { PLACES } from '../model/catalogue.js';
 import { useProject } from '../state/useProject.jsx';
 import { useLook } from './look.js';
+import { tryOwn } from './ownNotes.js';
 import { languageFor } from './run.js';
 import { previewOf, usePreviewState } from './store.js';
 import { usePlayer } from './usePlayer.js';
@@ -12,20 +13,23 @@ const onVisible = (fn) => {
   document.addEventListener('visibilitychange', fn);
   return () => document.removeEventListener('visibilitychange', fn);
 };
+const NOWHERE = {}; // (the view of what isn't being worked on)
 const between = (least, n, most) => Math.min(Math.max(n, least), most);
 
 /**
- * language: another one than what is set here (the words tab chooses its own). paused: it can't be seen now. away: it is open in the full preview: two of them would do
- * everything twice. Gives
+ * of: { project, store } when it isn't the project that is open (store: makePreview() of store.js). language: another one than what is set here (the words tab chooses its own). paused: it
+ * can't be seen now. away: it is open in the full preview: two of them would do everything twice. alone: there is nothing under it. Gives
  *   project, store, settings (see store.js), set(fields), places: [{ id, name, icon }], place, pick(place)
  *   look, tokens (look.js), player (usePlayer.js), lang
  *   toast: { text, n } or null, say(text)
  *   open, setOpen(yes): whether the panel or the menu action is open
+ *   see(yes): see it run, or not any more; pickNotes(kind): 'many', 'none' or 'mine' (see store.js), which has to be asked for
  *   stage: a ref for the element that it all is in
  */
-export function usePreview({ language, paused = false, away = false }) {
-  const { key, project, view } = useProject();
-  const store = previewOf(key);
+export function usePreview({ of, language, paused = false, away = false, alone = false }) {
+  const opened = useProject();
+  const { project, view = NOWHERE, editor, change } = of || opened;
+  const store = of ? of.store : previewOf(opened.key);
   const settings = usePreviewState(store);
   const set = store.set;
   const places = PLACES.filter(({ id }) => project.places[id]);
@@ -50,8 +54,7 @@ export function usePreview({ language, paused = false, away = false }) {
   const ui = {
     toast: say,
     openNote(id) {
-      const note = store.server.data.notes.find((n) => n.id === id);
-      say(note ? t('Opens the note “{title}”', { title: note.title || t('Untitled') }) : t('Opens a note that isn\'t there'));
+      store.look(id).then((note) => say(note ? t('Opens the note “{title}”', { title: titleOf(note) }) : t('Opens a note that isn\'t there')));
       if (place === 'action') setOpen(false);
     },
     navigate(to) {
@@ -68,6 +71,13 @@ export function usePreview({ language, paused = false, away = false }) {
     ...(place === 'block' && { fit: (height) => between(24, height, 2400) }),
     ...(place === 'action' && { fit: (height) => between(48, height, Math.max((stage.current?.clientHeight || 600) - 180, 160)) }),
   };
-  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, ui });
-  return { project, store, settings, set, places, place, pick: (id) => set({ place: id }), look, tokens, player, lang, toast: toast?.place === place ? toast : null, say, open, setOpen, stage };
+  const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, watching: !alone && settings.shown && settings.tab === 'data', tracing: !alone && settings.steps, ui });
+  const see = (yes) => store.see(yes).catch(() => snack(t("Couldn't load this. Try again.")));
+  const pickNotes = async (kind) => {
+    if (kind === settings.notes) return;
+    if (kind !== 'mine') set({ notes: kind, note: null });
+    else if (!(await tryOwn({ editor, change, store }))) return;
+    player.again();
+  };
+  return { project, store, settings, set, places, place, pick: (id) => set({ place: id }), look, tokens, player, lang, toast: toast?.place === place ? toast : null, say, open, setOpen, see, pickNotes, stage };
 }

@@ -21,6 +21,9 @@ import { num, t, tn } from '../i18n';
 
 const MENU_WIDTH = 300;
 
+// A number that waits for the person, and not one that only says how many there are.
+const WAITING_SX = { bgcolor: 'accent.main', color: 'accent.contrastText', borderRadius: 999, minWidth: 20, px: 0.75, textAlign: 'center', fontWeight: 600 };
+
 // With a rail, the menu grows out of it (Material 3 expanded navigation rail): the panel is
 // revealed from the rail's 80 px outwards, icons stay put in the rail's column and the labels
 // fade in beside them. Without a rail (phones) it is a modal drawer sliding in from the edge.
@@ -41,7 +44,7 @@ export default function NavMenu({ open, onClose, rail }) {
   const nav = useNavigate();
   const loc = useLocation();
   const trashCount = useNotes({ trash: true })?.length || 0;
-  const counts = { trash: trashCount || null };
+  const counts = { trash: trashCount || null, asks: user?.asks_waiting || null };
   const sync = useSyncSummary();
   const newNote = useNewNote();
   const [editLabels, setEditLabels] = useState(false);
@@ -83,8 +86,8 @@ export default function NavMenu({ open, onClose, rail }) {
             className="expand-text"
             variant="caption"
             color="inherit"
-            aria-label={tn(count, '{n} note', '{n} notes')}
-            sx={{ opacity: 0.7, ml: 1.5, flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+            aria-label={i.count === 'asks' ? t('{n} waiting', { n: num(count) }) : tn(count, '{n} note', '{n} notes')}
+            sx={{ ml: 1.5, flexShrink: 0, fontVariantNumeric: 'tabular-nums', ...(i.count === 'asks' ? WAITING_SX : { opacity: 0.7, minWidth: 16, textAlign: 'right' }) }}
           >
             {num(count)}
           </Typography>

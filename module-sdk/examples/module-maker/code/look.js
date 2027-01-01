@@ -3,6 +3,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { tags as is } from '@lezer/highlight';
 import { alpha } from '@mui/material/styles';
+import { runsSoft, runsText } from '../ui/runs.js';
 
 const COLORS = {
   dark: { word: '#c99bf0', text: '#b9dc93', call: '#8ab4f8', number: '#f6996f', comment: '#929292', name: '#ececec', sign: '#b8b8b8', wrong: '#ff7961', careful: '#ffb74d', line: '#8c8c8c' },
@@ -71,6 +72,10 @@ export function lookFor(theme, { touch = false } = {}) {
       '.cm-placeholder': { color: c.comment, verticalAlign: 'top', whiteSpace: 'pre-wrap', pointerEvents: 'none' },
       '.cm-snippetField': { backgroundColor: alpha(palette.accent.main, 0.14), borderRadius: '3px' },
       '.cm-flash': { animation: 'cm-flash 1600ms ease-out' },
+      // (One of each name, so that it goes before the line with the cursor.)
+      '&.cm-editor .cm-line.cm-runs': { backgroundColor: runsSoft(palette) },
+      '@media (forced-colors: active)': { '.cm-runs': { outline: '1px solid Highlight' } },
+      '.cm-ran': { marginLeft: '1.5ch', padding: '0 1ch', borderRadius: '1em', color: runsText(palette), backgroundColor: runsSoft(palette), fontWeight: 600, whiteSpace: 'pre', userSelect: 'none' },
       '@keyframes cm-flash': { from: { backgroundColor: alpha(palette.accent.main, 0.5) }, to: { backgroundColor: 'transparent' } },
       '.cm-panels': { backgroundColor: 'transparent', color: 'inherit', border: 'none', zIndex: 3 },
       '.cm-panels-top': { borderBottom: `1px solid ${palette.divider}` },

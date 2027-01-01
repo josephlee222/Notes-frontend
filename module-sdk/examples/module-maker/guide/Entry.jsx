@@ -52,8 +52,9 @@ function Example({ entry }) {
   const put = () => {
     const { project, line } = putExample(open.project, target, entry.example);
     open.change(project);
+    const after = open.editor.project;
     open.setView({ tab: 'logic', logic: target.name === open.view.screen ? null : target.name, guide: null, reveal: { line } });
-    snack(t('The example is at the end of your code'), { undo: open.undo });
+    snack(t('The example is at the end of your code'), { undo: () => open.editor.project === after && open.undo() });
   };
   return (
     <Box component="section">

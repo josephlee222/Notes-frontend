@@ -19,6 +19,14 @@ const METHOD_WORDS = {
   'storage.delete': msg('Deleted some of its data'),
   'uploads.add': msg('Added a picture'),
   'packages.offer': msg('Offered a module package'),
+  'packages.ask': msg('Asked for a module'),
+  'packages.asked': msg('Checked a request'),
+  'gallery.list': msg('Looked in the gallery'),
+  'gallery.get': msg('Opened a gallery item'),
+  'gallery.take': msg('Copied a gallery item'),
+  'gallery.share': msg('Shared in the gallery'),
+  'gallery.remove': msg('Removed a gallery item'),
+  'gallery.report': msg('Reported a gallery item'),
   webhook: msg('Sent a change to its server'),
 };
 export const methodWord = (m) => t(METHOD_WORDS[m] || m);

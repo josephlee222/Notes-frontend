@@ -123,7 +123,9 @@ describe('the search in Japanese', () => {
     has('ボタンを押したとき', 'when.pressed');
     has('画像を追加したい', 'uploads.add');
     has('ダークモード', 'theme');
-    has('タイマーを使いたい', 'when.every', 1);
+    has('タイマーを使いたい', 'part.start', 1);
+    has('タイマー', 'parts.timer', 1);
+    has('カレンダー', 'parts.calendar', 1);
     has('リストを並べ替える', 'sorted', 1);
     has('画面を切り替える', 'go', 1);
     has('翻訳するには', 'tip-languages');
@@ -133,6 +135,7 @@ describe('the search in Japanese', () => {
     has('四捨五入', 'round', 1);
     has('もし', 'if', 1);
     has('うまく動かない', 'tip-errors', 1);
+    has('データの中身を見たい', 'watch-it-run');
     has('localStorageは使える?', 'sandbox', 1);
     has('リマインダーを設定', 'notes.update');
   });
@@ -142,7 +145,8 @@ describe('the search in Japanese', () => {
     expect(ids('サイドパネル', 1)).toEqual(['places.panel']);
   });
   it('leaves out what is nowhere, and allows a slip of the pen', () => {
-    expect(ids('ラーメンのタイマー', 1)).toEqual(['when.every']);
+    expect(ids('ラーメンのタイマー')).toEqual(ids('タイマー'));
+    expect(ids('タイマー')).toEqual(expect.arrayContaining(['when.done', 'part.start']));
     expect(ids('スクロウルする方法', 2)).toContain('reveal');
     expect(index.find('スクロウルする方法').terms).toEqual(['スクロール']);
     expect(ids('ぽぽぽ')).toEqual([]);
@@ -186,7 +190,9 @@ describe('the search in Traditional Chinese', () => {
     has('怎麼在筆記後面加上文字', 'notes.change', 1);
     has('搜尋筆記', 'notes.list', 1);
     has('深色模式', 'theme');
-    has('計時器', 'when.every', 1);
+    has('計時器', 'parts.timer', 1);
+    has('計時器', 'when.done');
+    has('定期執行', 'when.every', 1);
     has('每天重設', 'when.newDay');
     has('開啟另一個畫面', 'go');
     has('刪除前要先確認', 'confirm', 1);
@@ -250,7 +256,8 @@ describe('the search in Simplified Chinese', () => {
     has('按钮点击事件', 'when.pressed', 1);
     has('上传图片', 'uploads');
     has('夜间模式', 'theme');
-    has('定时器', 'when.every', 1);
+    has('定时器', 'when.done', 1);
+    has('每隔几秒运行', 'when.every', 1);
     has('每天重置', 'when.newDay', 1);
     has('跳转到另一个界面', 'go', 1);
     has('确认删除', 'confirm', 1);

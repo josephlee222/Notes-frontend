@@ -5,6 +5,7 @@ import './kit.css';
 export * from './changes.js';
 export * from './dates.js';
 export * from './dialog.js';
+export * from './drag.js';
 export * from './elements.js';
 export * from './fields.js';
 export * from './follow.js';

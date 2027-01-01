@@ -16,6 +16,7 @@ const ALIASES = {
   'notes-kit': join(sdk, 'kit/index.js'),
   'notes-kit/react': join(sdk, 'kit/react/index.js'),
   'notes-kit/kit.css': join(sdk, 'kit/kit.css'),
+  'notes-kit/slide': join(sdk, 'kit/slide.js'),
   'notes-kit/testing': join(sdk, 'kit/testing.js'),
 };
 

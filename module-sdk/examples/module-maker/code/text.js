@@ -25,7 +25,8 @@ function between(a, b, offset = 0) {
   return { from: offset + start, to: offset + a.length - end, insert: b.slice(start, b.length - end) };
 }
 
-const MOST = 1_000_000; // lines × lines that are compared; over that it is one change
+/** Lines × lines that are compared; over that it is one change. */
+export const MOST = 1_000_000;
 /** The changes that make b of a, small ones: so the cursor and what is folded stay where they are when a name changes in several places. */
 export function changesBetween(a, b) {
   const whole = between(a, b);
@@ -62,7 +63,7 @@ export function changesBetween(a, b) {
 }
 
 /** The longest run of lines that both have, as pairs of their places. */
-function sameLines(x, y) {
+export function sameLines(x, y) {
   const width = y.length + 1;
   const best = new Uint32Array((x.length + 1) * width);
   for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) best[i * width + j] = x[i] === y[j] ? best[(i + 1) * width + j + 1] + 1 : Math.max(best[(i + 1) * width + j], best[i * width + j + 1]);

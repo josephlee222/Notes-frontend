@@ -3,11 +3,10 @@
 import { t } from '../../../kit/texts.js';
 import { allParts, mapBlocks, screenOfPart, setLogic } from '../model/project.js';
 import { screenTitle } from '../ui/screenTitle.js';
-import { blockOf } from './catalogue.js';
+import { argsOf, blockOf } from './catalogue.js';
 
 /** Where the first block goes, and how far the next one is from it. */
 const FIRST = 32;
-const ROW = 48;
 const APART = 56;
 
 export const newId = () => Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 7)).join('');
@@ -20,8 +19,22 @@ export const allBlocks = (block) => [block, ...innerOf(block).flatMap(allBlocks)
 export const findBlock = (saved, id) => topBlocks(saved).flatMap(allBlocks).find((block) => block.id === id);
 
 const isDoing = (block) => blockOf(block.type)?.is === 'do';
-/** About how tall a stack is: nothing is drawn here. */
-const heightOf = (block) => allBlocks(block).filter((b) => b === block || isDoing(b)).reduce((sum, b) => sum + ROW * (1 + (blockOf(b.type)?.more?.length ? 1 : 0)), 0);
+const LINE = 50; // of a block, and of each further line in it
+const ROOM = 44; // around what stands in a block
+const DEEP = 6; // for a value in a value in a value
+const isRoom = (key) => /^(?:DO|ELSE)/.test(key);
+const inGaps = (block, rooms) => Object.entries(block.inputs || {}).filter(([key]) => isRoom(key) === rooms).map(([, input]) => input.block || input.shadow).filter(Boolean);
+const deepOf = (block) => Math.max(0, ...inGaps(block, false).map((value) => 1 + deepOf(value)));
+/** How tall a stack is on the page, or a little less than this: nothing is drawn here. */
+export function heightOf(block) {
+  const known = blockOf(block.type) || {};
+  const { elseif = 0, else: last } = block.extraState || {};
+  const rooms = inGaps(block, true);
+  const many = Math.max(rooms.length, argsOf(known).some(({ body }) => body) ? 1 + elseif + !!last : 0);
+  const further = (known.more || []).filter(([text]) => /\p{L}/u.test(text)).length + Object.keys(block.inputs || {}).filter((key) => key.startsWith('FIELD_')).length; // (those with words: 'and with the answer %1')
+  const inside = rooms.reduce((sum, one) => sum + heightOf(one), (many - rooms.length) * LINE + (many && many * ROOM - ROOM / 2));
+  return LINE * (1 + further) + DEEP * Math.max(0, deepOf(block) - 2) + inside + (block.next ? heightOf(block.next.block) : DEEP);
+}
 /** A place where nothing is: under all the others, at the left. */
 export function freePlace(saved) {
   const tops = topBlocks(saved);
@@ -29,16 +42,15 @@ export function freePlace(saved) {
   return { x: Math.round(Math.min(...tops.map((b) => b.x || 0))), y: Math.round(Math.max(...tops.map((b) => (b.y || 0) + heightOf(b))) + APART) };
 }
 
-const TYPES = { pressed: 'when_pressed', edited: 'when_edited', opens: 'when_opens' };
 const isFor = (block, type, part) => block.type === type && (type === 'when_opens' || block.fields?.PART === part);
 /**
- * The blocks for when a part is pressed or changed, or a screen opens: the ones that are there, or new ones at a free place. Gives { project, block: its id }; block is
+ * The blocks for when something happens to a part (kind: one of EVENTS in model/catalogue.js), or a screen opens ('opens'): the ones that are there, or new ones at a free place. Gives { project, block: its id }; block is
  * null where the screen is written in code.
  */
 export function addHandler(project, { kind, part, screen = screenOfPart(project, part) }) {
   const logic = project.logic[screen];
   if (!screen || logic?.use === 'code') return { project, block: null };
-  const type = TYPES[kind];
+  const type = `when_${kind}`;
   const tops = topBlocks(logic?.blocks);
   const there = tops.find((block) => isFor(block, type, part));
   if (there) return { project, block: there.id };
@@ -46,11 +58,11 @@ export function addHandler(project, { kind, part, screen = screenOfPart(project,
   return { project: setLogic(project, screen, { use: 'blocks', blocks: savedWith(logic?.blocks, [...tops, block]) }), block: block.id };
 }
 
-/** How many blocks run when this part is pressed or changed (without it: in the whole screen). */
+/** How many blocks run when something happens to this part (without it: in the whole screen). */
 export function countIn(project, screen, part) {
   const logic = project.logic[screen];
   if (!logic || logic.use === 'code') return 0;
-  const tops = topBlocks(logic.blocks).filter((block) => (part ? isFor(block, 'when_pressed', part) || isFor(block, 'when_edited', part) : blockOf(block.type)?.is === 'when'));
+  const tops = topBlocks(logic.blocks).filter((block) => blockOf(block.type)?.is === 'when' && (!part || block.fields?.PART === part));
   return tops.flatMap(allBlocks).filter(isDoing).length;
 }
 

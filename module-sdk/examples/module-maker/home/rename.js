@@ -1,15 +1,13 @@
 // Another name for a module that is there, and a copy of one. Its translations go along, for which all of its words have to be known: so this isn't a part of the first page.
 import { idFrom, keepWords } from '../model/project.js';
 import { textsOf } from '../model/words.js';
-import { few, idFor } from './names.js';
+import { idFor, ownId } from './names.js';
 
 const LONGEST = 60; // letters in a name, as in module.json
-const LONGEST_ID = 32;
 
 /** A project once more, as another module. copied: its new name. */
 export function copyOf(project, copied) {
-  const base = `${project.id.slice(0, LONGEST_ID - 5).replace(/-+$/, '')}-${few()}`;
-  return { ...rename(project, copied), id: idFrom(copied) === project.id || !/[a-z]/i.test(copied) ? base : idFor(copied), version: '1.0.0' };
+  return { ...rename(project, copied), id: idFrom(copied) === project.id || !/[a-z]/i.test(copied) ? ownId(project.id) : idFor(copied), version: '1.0.0' };
 }
 
 const rename = (project, name) => {

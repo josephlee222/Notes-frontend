@@ -3,17 +3,22 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import FileOpenOutlined from '@mui/icons-material/FileOpenOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SearchOffOutlined from '@mui/icons-material/SearchOffOutlined';
 import { Empty, Load, openPage, Page, show, t, TopBar } from 'notes-kit/react';
+import { useHasGallery } from '../gallery/here.js';
+import { useAsked } from '../state/asked.js';
 import { useProjects } from '../state/store.js';
 import { goToOpened, remove } from './actions.js';
 import { aheadWhenIdle } from './ahead.js';
+import { DescribeCard } from './DescribeCard.jsx';
 import { useFileDrop } from './drop.js';
 import { ModuleCard, nameOf, summaryOf } from './ModuleCard.jsx';
 import { OpenDialog } from './OpenDialog.jsx';
 import { Room } from './Room.jsx';
 import { Start } from './Start.jsx';
+import { WideCard, WideCards } from './WideCard.jsx';
 
 const SEARCH_FROM = 7; // with fewer, one sees them all
 const fits = (project, words) => {
@@ -28,9 +33,11 @@ async function openFile(file) {
 
 export function Home() {
   const from = useProjects();
+  const askOf = useAsked();
   const [query, setQuery] = useState('');
   const [going, setGoing] = useState([]); // keys of what is being deleted: it is off the page at once
   const heading = useRef(null);
+  const canShare = useHasGallery();
   const over = useFileDrop(openFile);
   useEffect(aheadWhenIdle, []);
 
@@ -59,6 +66,10 @@ export function Home() {
       {!words.length && (
         <Box component="section" aria-labelledby="start" sx={{ mb: { xs: 3.5, sm: 4.5 } }}>
           <SectionName id="start">{t('Start something new')}</SectionName>
+          <WideCards>
+            <DescribeCard />
+            {canShare && <WideCard icon={GroupsOutlined} title={t('From others here')} text={t('Modules and parts to start from')} onClick={() => openPage('gallery')} />}
+          </WideCards>
           <Start />
         </Box>
       )}
@@ -68,7 +79,7 @@ export function Home() {
           {shown.length ? (
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
               {shown.map((project) => (
-                <ModuleCard key={project.key} project={project} onDelete={() => take(project)} />
+                <ModuleCard key={project.key} project={project} asked={askOf(project.id, project.packed)} onDelete={() => take(project)} />
               ))}
             </Box>
           ) : words.length ? (
@@ -92,7 +103,7 @@ const Nothing = () => (
       <ExtensionOutlined sx={{ fontSize: 36 }} />
     </Box>
     <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 2 }}>{t('Nothing here yet')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Choose something above to start with. You lay out its screens, say what happens, and try it right here.')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Choose something above to start.')}</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 2.5 }}>
       <Button variant="outlined" startIcon={<MenuBookOutlined />} onClick={() => openPage('guide')}>{t('Read the guide')}</Button>
       <Button startIcon={<FileOpenOutlined />} onClick={() => openFile()}>{t('Open a module zip')}</Button>

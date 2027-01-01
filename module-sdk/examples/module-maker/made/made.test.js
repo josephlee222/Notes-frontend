@@ -4,6 +4,7 @@ import * as functions from './functions.js';
 import { readBlock, writeBlock } from './blockText.js';
 import { mergeData } from './data.js';
 import * as kit from './kit.js';
+import { mergeLists } from './lists.js';
 
 const values = { glasses: 5, goal: 8, done: false, name: 'Ken', none: null, week: [3, 4, 5], books: [{ title: 'B', pages: 10, done: true }, { title: 'A', pages: 5, done: false }], item: { title: 'Kitchen', tags: ['a', 'b'] }, 杯: 2 };
 const get = (name) => values[name];
@@ -79,6 +80,19 @@ describe('data of two devices', () => {
     const mine = { n: 1, week: [1, 2, 3], books: [{ id: 'a', t: 'A!' }, { id: 'b', t: 'B' }, { id: 'c', t: 'C' }] };
     const theirs = { n: 2, week: [1, 2], books: [{ id: 'a', t: 'A', done: true }, { id: 'd', t: 'D' }] };
     expect(mergeData(mine, theirs, before)).toEqual({ n: 2, week: [1, 2, 3], books: [{ id: 'a', t: 'A!', done: true }, { id: 'c', t: 'C' }, { id: 'd', t: 'D' }] });
+  });
+  it('keeps the order of whoever moved something', () => {
+    const list = (text) => text.split(' ').map((one) => ({ id: one[0], is: one.slice(1) }));
+    const merged = (mine, theirs, before = 'a1 b1 c1 d1') => mergeLists(list(mine), list(theirs), list(before)).map(({ id, is }) => id + is).join(' ');
+    expect(merged('a2 b1 c1 d1', 'd1 a1 b1 c1'), 'they moved, I edited').toBe('d1 a2 b1 c1');
+    expect(merged('d1 a1 b1 c1', 'a2 b1 c1 d1'), 'I moved, they edited').toBe('d1 a2 b1 c1');
+    expect(merged('d1 a1 b1 c1', 'b1 a1 c1 d2'), 'both moved').toBe('d2 a1 b1 c1');
+    expect(merged('a1 b1 n1 c1 d1', 'd1 a1 b1 c1'), 'they moved, I added').toBe('d1 a1 b1 n1 c1');
+    expect(merged('a2 b1 c1 d1 m1', 'x1 a1 b1 c1 y1 z1 d1 n1'), 'they added, I edited and added').toBe('x1 a2 b1 c1 y1 z1 d1 m1 n1');
+    expect(merged('a2 b1 c1 d1', 'd1 a1 c1'), 'they moved and took away, I edited').toBe('d1 a2 c1');
+    expect(merged('a1 d1', 'd1 c2 b1 a1'), 'they moved and edited, I took away').toBe('d1 a1');
+    // Lists of texts: the same one twice is two.
+    expect(mergeLists(['a', 'b', 'b', 'c'], ['c', 'a', 'b'], ['a', 'b', 'c'])).toEqual(['c', 'a', 'b', 'b']);
   });
 });
 

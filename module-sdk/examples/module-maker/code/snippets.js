@@ -1,6 +1,6 @@
 // Pieces of code to put in, made for this module: with its own parts, screens and data in them where there are any. ${…} is a gap to fill in, and Tab goes to the next.
 import { language, t } from '../../../kit/texts.js';
-import { kindOf } from '../model/catalogue.js';
+import { canHappen } from '../model/catalogue.js';
 import { allParts } from '../model/project.js';
 import { partWords } from './complete.js';
 
@@ -13,8 +13,8 @@ function first(project, screen) {
   return {
     parts,
     // (Buttons first: those are what one presses.)
-    pressed: parts.filter((p) => !p.type || kindOf(p.type)?.pressed).sort((a, b) => /utton$/.test(b.type || '') - /utton$/.test(a.type || '')),
-    edited: parts.filter((p) => p.type && kindOf(p.type)?.edited),
+    pressed: parts.filter((p) => canHappen(p.type, 'pressed')).sort((a, b) => /utton$/.test(b.type || '') - /utton$/.test(a.type || '')),
+    edited: parts.filter((p) => canHappen(p.type, 'edited')),
     number: kind('number'),
     list: kind('list', 'records'),
     records: kind('records'),
@@ -90,7 +90,7 @@ export function exampleFor(project, name) {
   if (name.endsWith('.css')) return `/* ${t('How things look. The colours of the app have names:')} */\n\n.total {\n  color: var(--notes-primary);\n}`;
   if (name.includes('.') || name === 'shared') {
     const file = name.includes('.') ? name : 'shared.js';
-    return `// ${t('Functions for other files. What they may use begins with export:')}\n\nexport function total(list) {\n  return sum(list, 'price');\n}\n\n// ${t('In another file:')} import { total } from './${file}';`;
+    return `// ${t('Functions for other files begin with export:')}\n\nexport function total(list) {\n  return sum(list, 'price');\n}\n\n// ${t('In another file:')} import { total } from './${file}';`;
   }
   const { pressed, number } = first(project, name);
   return `// ${t('What this screen does. For example:')}\n\nwhen.pressed('${pressed[0]?.name || 'add'}', () => {\n  ${number ? `data.${number} += 1;\n  ` : ''}toast('${t('Done')}');\n});`;

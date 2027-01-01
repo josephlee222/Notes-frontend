@@ -15,9 +15,11 @@ import { Icon, isTyping, Load, say, t, TopBar, undoKey } from 'notes-kit/react';
 import { GuidePage } from './guide/GuidePage.jsx';
 import { projectMenu } from './home/projectMenu.js';
 import { useProblems } from './problems/useProblems.js';
+import { readParts } from './state/parts.js';
 import { ProjectProvider, useOpening, useProject } from './state/useProject.jsx';
 import { arrive } from './ui/arrive.js';
 import { BackPlace, Segments, ToolsPlace, useVeryWide, useWide } from './ui/controls.jsx';
+import { useWriting } from './ui/useWriting.js';
 
 const LayoutTab = lazy(() => import('./layout/LayoutTab.jsx'));
 const LogicTab = lazy(() => import('./logic/LogicTab.jsx'));
@@ -34,6 +36,7 @@ const TABS = [
 
 export function ProjectPage({ id }) {
   const opening = useOpening(id);
+  useEffect(() => void readParts(), []);
   return (
     <>
       {!opening.value && <TopBar title={t('Module maker')} />}
@@ -170,27 +173,4 @@ function BottomTabs({ value, onChange, under }) {
       })}
     </Box>
   );
-}
-/** Whether the cursor is in something to write in. (It ends a moment later, so that nothing moves away under the finger that presses elsewhere.) */
-function useWriting() {
-  const [writing, setWriting] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    const look = () => {
-      clearTimeout(timer);
-      const at = document.activeElement;
-      const on = isTyping({ target: at }) && at.matches('input, textarea, [contenteditable]');
-      if (on) setWriting(true);
-      else timer = setTimeout(() => setWriting(false), 300);
-    };
-    const later = () => setTimeout(look);
-    addEventListener('focusin', look);
-    addEventListener('focusout', later);
-    return () => {
-      clearTimeout(timer);
-      removeEventListener('focusin', look);
-      removeEventListener('focusout', later);
-    };
-  }, []);
-  return writing;
 }

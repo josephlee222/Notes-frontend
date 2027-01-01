@@ -123,7 +123,7 @@ production `https://notes-ext.cat2.link`), so a module never runs inside the app
 storage or sign-in.
 
 `user.modules` lists installed custom modules with a `custom` object (name, version, `base` URL, `entry`, `icon`,
-`permissions`, `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
+`permissions`, `optional` (what it may ask for later), `slots`, `network`, and `granted`: what this person agreed to). `custom/` holds the app's side:
 
 - `info.js` (start-up code, no MUI): `translated()` gives a module its texts in the app's language, with `written` as the
   title that the slot has in `module.json`, for keys and for the module itself. `customNav()` adds a menu and rail
@@ -146,10 +146,20 @@ storage or sign-in.
   pressing the arrow or the back button again goes without it. `TopBar` has `face`, `over`, `inert`, `under` and
   `tinted` for all this. While a window of the app is open,
   frames under it get no taps (`src/viewport.css`): Chrome on Android gave them some of those on the window.
-- `PackageOffer.jsx` (lazy): the window for a module package that a page made and offers (`packages.offer` in the SDK, with the
-  `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
+- `../PackageOffer.jsx` (lazy, and outside the folder, so that it doesn't count as the module's download): the window for a module
+  package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
-  themselves in one go.
+  themselves in one go. Everybody else can ask an admin for it, see "Asking an admin" below.
+- `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called and who
+  will see it. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
+  server (`../gallery.js`); what a module may call itself (`gallery.list`, `get`, `take`, and `remove` after a press) goes through the bridge. `gallery.js` there checks what the module wants to share.
+  A page opened at `/m/<id>?gallery=<item>` gets `{ gallery: '<item>' }` as its context, to show that one. Admins come there from Admin › Marketplace › From modules (`pages/admin/GalleryAdmin.jsx`, with the calls in
+  `../galleryAdmin.js`), where they hide, show again and delete what people shared in all modules, as they do with templates (`pages/admin/Moderation.jsx` is the list of both).
+  It asks for anything only when a module has a gallery. Removing a module deletes its gallery, and the question before says so.
+- `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
+  `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
+  answer after `host.granted`, so what it asked for works at once. Presses don't count in it, in the two windows above and in the question before a module opens until somebody can have read them (`heldPresses.js`): a module
+  may have a button of its own just there. And who closes such a window isn't asked again without another press (`inWindow()` in `bridge.js`). `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
 - `useModuleBlocks.js` and `ModuleBlock.jsx` (lazy): the `codeblock` slot, in `Markdown.jsx` and in the editor
   (`editor/views/code.jsx`). The app's own code block stays in place and shows until the module has drawn the
   block, and whenever it can't. In the editor the code opens, with the drawing under it, while the caret is in
@@ -167,13 +177,42 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close` and `packages.offer` are answered here; `notes.*`, `labels.*` and `storage.*` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer`, `gallery.share`, `gallery.report` and `permissions.ask` are answered here (the last four open one window at a time); `notes.*`, `labels.*`, `storage.*`, `packages.asked` and the rest of `gallery.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
-  sent as `host.theme`, changes of the block's code or the open note as `host.context`. `ui.openNote` and `ui.navigate`
+  sent as `host.theme`, changes of the block's code or the open note as `host.context`, what the person allowed or took back as `host.granted`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
 
-Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, Take back,
-and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
+Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, a switch for each thing it can do
+without, Take back, and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
 the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
 are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
 a webhook receiver) is in `/module-sdk`.
+- `server.js` (`ServerContext`): what answers a module's calls. It is the app's server, and the notes on this device. What shows a module
+  that isn't installed gives its frames another one: see "Trying a module first".
+
+### Trying a module first
+
+An admin can try a module before it is installed: from "Asked for" in Admin › Features, and from the window for a package that a page made.
+`src/trying/` has all of it, and the app gets that only when somebody opens it.
+
+- `TryModule.jsx`: the window. The server unpacks the zip (`POST /api/admin/module-tries`) at an address that nobody else knows, for some
+  hours, and tells the browser to keep the module off the internet. The module has all it asks for, as if the person had agreed, and is asked
+  for the rest as always. It is there on its page and in a note, as far as it has those.
+- `tryServer.js`: the `ServerContext` of that window, with made-up notes (`module-sdk/preview/made-up.js`). Nothing gets to the real notes.
+- `TryNote.jsx`, `parts.js`: the made-up note, which is also the one of the preview in `/module-sdk`.
+
+### Asking an admin
+
+Somebody who is no admin can ask for a module that a page made. The zip and a few words go to the server
+(`app/modules/custom/asked.py` in the backend), and an admin installs it or declines it. `packageAsks.js` has the calls, the
+shapes, and what is said about a package that was asked for before.
+
+- `PackageOffer.jsx` has the field for the words and "Ask the admin" (`AskStep.jsx`), and the module hears `asked: true`.
+- `user.asked`, from sign-in and `/api/auth/me`, holds what this person asked for and what came of it. `YouAskedFor.jsx` shows it at
+  the top of Settings › Features, with a way to take it back. `askedNews.js` says it once in a toast when an admin answered; the server
+  keeps what was seen, so it is said on one device only.
+- `user.asks_waiting`, for admins: how many wait. It is the badge on Admin in the menu and on the Features tab.
+- `AskedFor.jsx` is the list at the top of Admin › Features, and `AskQuestions.jsx` has its two questions: to install, with everything the
+  module may do and a switch to turn it on for who asked, and to decline, with a word to them.
+
+`YouAskedFor.jsx` and `askedNews.js` are fetched when there is something to show (`NOT_OFFLINE` in `vite.config.js`), as all of this needs a connection.

@@ -1,6 +1,6 @@
 // Which permissions a project needs, found by what is in it: people are asked for no more than that.
 import { codeOf } from './logic.js';
-import { PLACES } from './catalogue.js';
+import { kindOf, PLACES } from './catalogue.js';
 import { QUOTED } from './inLogic.js';
 import { partsOf } from './project.js';
 import { namesIn, holes } from '../made/expr.js';
@@ -16,9 +16,10 @@ export const NEEDS = [
   [/\buploads\s*\.\s*(?:add|again)\b/, 'uploads'],
   [/\bnotes\s*\.\s*onChange\b|\bwhen\s*\.\s*notesChange\b/, 'events'],
   [/\bwhen\s*\.\s*noteChange\b|\bnote\s*\(\s*\)/, 'notes.read'],
-  [/\bpackages\s*\.\s*offer\b/, 'packages'],
+  [/\bpackages\s*\.\s*(?:offer|asked)\b/, 'packages'],
+  [/\bgallery\s*\.\s*(?:list|get|take|share|remove|report)\b/, 'gallery'],
 ];
-export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages'];
+export const ORDER = ['notes.read', 'notes.write', 'labels.read', 'storage', 'uploads', 'events', 'packages', 'gallery'];
 
 /** Code without its comments and the words in it, so that only what is done counts: notes?.list() too, and what is done inside `${…}`. */
 export const bareCode = (code) => String(code || '').replace(QUOTED, (all) => (all[0] === '/' ? ' ' : all[0] === '`' ? all : "''")).replace(/\?\.(?!\d)/g, '.');
@@ -43,10 +44,8 @@ export function needsOf(project) {
     if (keep === 'block' && project.places.block) add('notes.write', name);
   }
   for (const part of partsOf(project)) {
-    if (part.type === 'notes') {
-      add('notes.read', part.name);
-      add('events', part.name);
-    } else if (sumsOf(part).some((sum) => namesIn(sum).includes('note')) && !project.data.note) add('notes.read', part.name);
+    for (const permission of kindOf(part.type)?.needs || []) add(permission, part.name);
+    if (sumsOf(part).some((sum) => namesIn(sum).includes('note')) && !project.data.note) add('notes.read', part.name);
   }
   for (const { name, code } of allCode(project)) {
     const plain = bareCode(code);

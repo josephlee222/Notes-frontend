@@ -2,12 +2,13 @@
   "id": "module-maker",
   "name": "Module maker",
   "name_localized": { "ja": "モジュールメーカー", "zh-Hans": "模块工坊", "zh-Hant": "模組工坊" },
-  "version": "1.0.0",
+  "version": "2.0.0",
   "hostApi": 2,
   "summary": "Plan, build, translate and pack modules of your own",
   "summary_localized": { "ja": "自分だけのモジュールを設計・作成・翻訳してパッケージ化", "zh-Hans": "设计、制作、翻译并打包你自己的模块", "zh-Hant": "設計、製作、翻譯並打包你自己的模組" },
   "author": "Notes",
   "icon": "icon.svg",
-  "permissions": ["storage", "packages"],
+  "permissions": ["storage", "packages", "gallery"],
+  "optionalPermissions": ["notes.read", "labels.read"],
   "slots": [{ "type": "page" }]
 }

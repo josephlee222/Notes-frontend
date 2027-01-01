@@ -1,0 +1,108 @@
+```
+=== module.json ===
+{
+  "name": "Packing",
+  "summary": "Packing lists for your trips, ticked off as you go",
+  "icon": "Luggage",
+  "color": "#1a73e8",
+  "language": "en",
+  "places": { "page": ["main", "trip"] },
+  "data": {
+    "trips": { "kind": "records", "fields": { "title": "text" } },
+    "things": { "kind": "records", "fields": { "trip": "text", "title": "text", "done": "yesno" } },
+    "tripDraft": { "kind": "text", "keep": "open" },
+    "itemDraft": { "kind": "text", "keep": "open" }
+  }
+}
+=== main.json ===
+{
+  "title": "Packing",
+  "parts": [
+    { "type": "row", "name": "addingTrip", "parts": [
+      { "type": "textField", "name": "tripField", "data": "tripDraft", "hint": "Where are you going?", "grow": true },
+      { "type": "iconButton", "name": "addTrip", "icon": "Add", "label": "Add trip", "look": "filled" }
+    ] },
+    { "type": "list", "name": "tripList", "items": "trips", "look": "cards", "opens": "trip", "empty": "Add your first trip above", "sortBy": "title", "parts": [
+      { "type": "row", "name": "tripRow", "align": "between", "parts": [
+        { "type": "column", "name": "tripInfo", "grow": true, "parts": [
+          { "type": "heading", "name": "tripName", "text": "{title}", "size": "small" },
+          { "type": "text", "name": "tripCount", "text": "{count(where(things, 'trip', item.id), 'done', true)} of {count(where(things, 'trip', item.id))} packed", "look": "quiet" }
+        ] },
+        { "type": "iconButton", "name": "removeTrip", "icon": "Delete", "label": "Delete trip" }
+      ] }
+    ] }
+  ]
+}
+=== trip.json ===
+{
+  "title": "Packing list",
+  "bar": [{ "name": "clearDone", "icon": "DeleteSweep", "label": "Remove what is done" }],
+  "parts": [
+    { "type": "heading", "name": "tripTitle", "text": "{given.title}", "size": "big" },
+    { "type": "text", "name": "packedCount", "text": "{count(where(things, 'trip', given.id), 'done', true)} of {count(where(things, 'trip', given.id))} packed", "look": "strong" },
+    { "type": "progress", "name": "packedBar", "value": "count(where(things, 'trip', given.id), 'done', true)", "most": "count(where(things, 'trip', given.id))", "look": "bar", "label": "Packed", "showWhen": "count(where(things, 'trip', given.id)) > 0" },
+    { "type": "row", "name": "addingItem", "parts": [
+      { "type": "textField", "name": "itemField", "data": "itemDraft", "hint": "What do you need?", "grow": true },
+      { "type": "iconButton", "name": "addItem", "icon": "Add", "label": "Add thing", "look": "filled" }
+    ] },
+    { "type": "list", "name": "itemList", "items": "where(things, 'trip', given.id)", "look": "plain", "empty": "Write down the first thing above", "parts": [
+      { "type": "row", "name": "itemRow", "parts": [
+        { "type": "checkbox", "name": "tick", "label": "{title}", "data": "item.done", "strike": true, "grow": true },
+        { "type": "iconButton", "name": "removeItem", "icon": "Delete", "label": "Remove" }
+      ] }
+    ] }
+  ]
+}
+=== main.js ===
+when.pressed('addTrip', () => saveTrip());
+when.pressed('tripField', () => saveTrip());
+
+function saveTrip() {
+  if (empty(trim(data.tripDraft))) {
+    part('tripField').focus();
+    return;
+  }
+  data.trips.push({ title: trim(data.tripDraft) });
+  reset('tripDraft');
+}
+
+when.pressed('removeTrip', (trip) => {
+  const trips = data.trips;
+  const things = data.things;
+  data.trips = trips.filter((one) => one.id !== trip.id);
+  data.things = things.filter((one) => one.trip !== trip.id);
+  toast('{title} was deleted', {
+    title: trip.title,
+    undo: () => {
+      data.trips = trips;
+      data.things = things;
+    }
+  });
+});
+=== trip.js ===
+when.pressed('addItem', () => saveItem(given()));
+when.pressed('itemField', () => saveItem(given()));
+
+function saveItem(trip) {
+  if (empty(trim(data.itemDraft))) {
+    part('itemField').focus();
+    return;
+  }
+  data.things.push({ trip: trip.id, title: trim(data.itemDraft), done: false });
+  reset('itemDraft');
+}
+
+when.pressed('removeItem', (item) => {
+  const before = data.things;
+  data.things = before.filter((one) => one.id !== item.id);
+  toast('{title} was removed', { title: item.title, undo: () => (data.things = before) });
+});
+
+when.pressed('clearDone', () => {
+  const before = data.things;
+  const trip = given();
+  data.things = before.filter((one) => one.trip !== trip.id || !one.done);
+  toast('Removed what was done', { undo: () => (data.things = before) });
+});
+=== end ===
+```

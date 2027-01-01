@@ -9,11 +9,11 @@ export default [
     text: 'Makes an element for the page.',
     params: [
       need('tag', 'text', 'What it is: `div`, `p`, `button`, `canvas`…'),
-      p('props', 'object', 'Its attributes. `onclick` and others that begin with `on` listen, `style` takes an object, and what is `null` or `false` is left out. `null` when it needs none.'),
+      p('props', 'object', 'Its attributes, or `null`. `onclick` and others that begin with `on` listen, `style` takes an object, and what is `null` or `false` is left out.'),
       p('...children', 'texts and elements', 'What goes in it. Lists are fine, and what is `null` or `false` is left out.'),
     ],
     gives: gives('element', 'It isn\'t on the page yet: put it in one that is.'),
-    body: [{ tip: 'A text that goes in this way is never read as HTML. So a note of someone else can\'t do harm.' }],
+    body: [{ tip: 'Text put in this way is never read as HTML, so a note of someone else can\'t do harm.' }],
     example: "when.opens(() => {\n  const count = el('b', null, String(data.glasses));\n  part('area').node.replaceChildren(\n    el('p', { class: 'total', style: { color: 'var(--notes-primary)' } }, 'So far: ', count),\n  );\n});",
     see: ['svg', 'place', 'parts.area', 'part.node'],
   },
@@ -33,7 +33,7 @@ export default [
   },
   {
     id: 'button', group: 'Make', code: 'button(label, options)', find: 'press click make',
-    text: 'Makes a button that looks like the app\'s own. In the layout there is [a part](parts.button) for it.',
+    text: 'Makes a button like the app\'s own. In the layout there is [a part](parts.button) for it.',
     params: [
       need('label', 'text', 'What is on it. Put it through `t()` for other languages.'),
       ...inside('options', p('onclick', 'function', 'What it does.'), p('icon', 'text', 'The outline of an icon.'), p('round', 'yes or no', 'Only the icon is seen. The label is for who can\'t see it.'), p('class', 'text', '`primary`, `tonal`, `text` or `danger`.')),
@@ -45,7 +45,7 @@ export default [
     id: 'place', group: 'Draw again', code: 'place(parent, nodes)', find: 'children update diff render list keep focus',
     text: 'Puts these elements in another one, and leaves alone those that are in it already.',
     params: [need('parent', 'element', 'Where they go.'), need('nodes', 'list of elements', 'All that should be in it, in order.')],
-    body: ['So nothing loses the focus and no movement is cut short. Keep the elements between two times you draw.'],
+    body: ['Nothing loses the focus and no movement is cut short. Keep the elements between two times you draw.'],
     example: "const rows = new Map();\nconst rowOf = (book) => {\n  if (!rows.has(book.id)) rows.set(book.id, el('p', null, book.title));\n  return rows.get(book.id);\n};\nconst draw = () => place(part('area').node, data.books.map(rowOf));\nwhen.opens(draw);\nwhen.changes('books', draw);", see: ['refill', 'keepFocus', 'el'],
   },
   {
@@ -76,6 +76,23 @@ export default [
     example: "const draw = oncePerFrame(() => {\n  part('area').node.textContent = `${data.x}, ${data.y}`;\n});\naddEventListener('pointermove', (e) => {\n  data.x = e.clientX;\n  data.y = e.clientY;\n  draw();\n});", see: ['atMost', 'refill'],
   },
   {
+    id: 'sortable', group: 'Drag', code: 'sortable(options)', find: 'drag drop reorder sort move order cards kanban touch',
+    text: 'Lets people drag things within a list, or into another one. A finger has to hold first, so the page still scrolls.',
+    params: inside('options',
+      need('root', 'element', 'What the lists are in. Call this once: it keeps listening.'), need('item', 'text', 'CSS for what can be dragged, such as `li`.'), need('list', 'text', 'CSS for their lists.'),
+      need('onDrop', 'function', 'Runs when it is let go: `(node, { list, at })`, with the list it is in now and its place there. Outside of them, `list` is `null`. Then draw it all again.'),
+      p('zone', 'text', 'CSS for what is around a list and counts for it, too.', 'list'), p('ignore', 'text', 'CSS for what doesn\'t start dragging.', "'button, input, textarea, a, label'"), p('gap', 'number', 'The gap between things, in px.', '8'),
+      p('axis', 'text', '`x` when they stand in one row.', "'y'"), p('scroller', 'element', 'What scrolls sideways near its edges.'), p('canDrag', 'function', 'Gives whether this one can be dragged: `(node)`.'), p('onTap', 'function', 'It was only pressed: `(node, event)`.'), p('onHold', 'function', 'It was held and not moved: `(node, { x, y })`.')),
+    body: ['While it is dragged, its old place has the class `placeholder`, it has `ghost`, and what it is over has `drop`.', { tip: 'Not everybody can drag: add another way, such as a button that moves it up. [A board](parts.board) has one.' }],
+    example: "const list = el('ul');\nconst draw = () => place(list, data.books.map((book) => el('li', { 'data-id': book.id }, book.title)));\nwhen.opens(() => {\n  const root = part('area').node;\n  root.append(list);\n  draw();\n  sortable({\n    root,\n    item: 'li',\n    list: 'ul',\n    onDrop(node, { list: to, at }) {\n      const from = data.books.findIndex((book) => book.id === node.dataset.id);\n      if (to) data.books.splice(at, 0, ...data.books.splice(from, 1));\n      draw();\n    },\n  });\n});",
+    see: ['parts.board', 'dragging', 'animate'],
+  },
+  {
+    id: 'dragging', group: 'Drag', code: 'dragging()', find: 'drag busy wait',
+    text: 'Whether something is being dragged now.', gives: gives('yes or no', ''), body: ['Don\'t draw its list again meanwhile, or it is gone from under the finger.'],
+    example: "when.changes('books', () => {\n  if (!dragging()) part('area').node.textContent = data.books.map((book) => book.title).join(', ');\n});", see: ['sortable'],
+  },
+  {
     id: 'grow', group: 'Little helpers', code: 'grow(textarea)', find: 'textarea auto height size lines',
     text: 'Makes a `textarea` as tall as the text in it.', params: [need('textarea', 'element', 'The `textarea`.')], gives: gives('element', 'The same one.'),
     example: "when.opens(() => {\n  part('area').node.append(grow(el('textarea', { 'aria-label': 'Ideas' })));\n});", see: ['el', 'parts.textField'],
@@ -83,7 +100,7 @@ export default [
   {
     id: 'topmost', group: 'Little helpers', code: 'topmost()', find: 'dialog open layer floating tooltip overlay z-index top',
     text: 'Where something that floats over the page goes: the dialog that is open, or else the page.', gives: gives('element', 'The dialog, or `document.body`.'),
-    body: ['What is beside an open dialog can\'t be seen well, pressed or read out. `toast()`, `popover()` and `openMenu()` see to it by themselves.'],
+    body: ['Beside an open dialog nothing can be seen well, pressed or read out. `toast()`, `popover()` and `openMenu()` see to it by themselves.'],
     example: "when.pressed('hint', () => {\n  const hint = el('p', { class: 'hint' }, 'Here it is');\n  topmost().append(hint);\n  setTimeout(() => hint.remove(), 2000);\n});", see: ['dialog', 'popover', 'toast'],
   },
   {
@@ -96,7 +113,7 @@ export default [
   {
     id: 'copyText', group: 'Little helpers', code: 'copyText(text)', find: 'clipboard copy paste share',
     text: 'Puts a text on the clipboard.', params: [need('text', 'text', 'What to copy.')], gives: gives('yes or no', 'Whether it worked.'),
-    body: ['Only right after a press, before the first `await`. Reading the clipboard isn\'t possible. What is pasted into a field is.'],
+    body: ['Only right after a press, before the first `await`. The clipboard can\'t be read, only what is pasted into a field.'],
     example: "when.pressed('copy', () => {\n  if (copyText(data.books.map((book) => book.title).join('\\n'))) toast('Copied');\n});", see: ['ui.saveFile', 'sandbox'],
   },
 ];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addData, newPart, newProject, putPart, renameData, setLogic } from '../model/project.js';
 import { codeWith, renameField } from './fields.js';
-import { nameOf, saveData, withoutData } from './saveData.js';
+import { hiddenNames, nameOf, saveData, withoutData } from './saveData.js';
 import { blocksWith, linesWith, usesOf } from './uses.js';
 import { convert, linesOf, listFrom, numberFrom, shaped, startText } from './values.js';
 
@@ -118,6 +118,18 @@ describe('saving data', () => {
     expect(text.props.text).toBe('{sum(shelf, "title")} of {goal} pages');
     expect(list.props.sortBy).toBe('title');
     expect(list.parts[0].props).toMatchObject({ label: '{pages}', note: '{title} pages' });
+  });
+  it('knows which name would be that of a field where it is used', () => {
+    const p = putPart(library(), newPart(library(), 'text', { text: '{title}: {pages} of {goal}' }), { screen: 'main', inside: 'list' });
+    const goal = { was: 'goal', kind: 'number', start: 8 };
+    expect(['pages', 'goal', 'most', 'books'].map((name) => hiddenNames(p, { ...goal, name }))).toEqual([['pages'], [], [], []]);
+    // (Where no list shows it, it can be called so.)
+    expect(hiddenNames(p, { was: 'title', name: 'done', kind: 'text', start: '' })).toEqual([]);
+    const books = (...fields) => hiddenNames(p, { was: 'books', name: 'books', kind: 'records', fields: fields.map(([name, was]) => ({ name, was, kind: 'text' })) });
+    expect([books(['title', 'title'], ['goal', 'pages']), books(['title', 'title'], ['pages', 'pages'], ['goal']), books(['title', 'title'], ['most', 'pages'], ['books'])]).toEqual([['goal'], ['goal'], []]);
+    // In blocks, too.
+    const pressed = setLogic(library(), 'main', { use: 'blocks', blocks: { blocks: { blocks: [{ type: 'when_pressed', id: 'a', fields: { PART: 'list' }, next: { block: { type: 'say', id: 'b', inputs: { TEXT: { block: { type: 'words', id: 'c', fields: { TEXT: '{goal}' } } } } } } }] } } });
+    expect(hiddenNames(pressed, { ...goal, name: 'done' })).toEqual(['done']);
   });
   it('takes one away with the search that wrote into it', () => {
     expect(withoutData(library(), 'title').screens.book.search).toBeUndefined();

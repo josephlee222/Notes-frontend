@@ -22,7 +22,7 @@ export const listed = () => Object.values(LISTED).flat();
 
 /** How these stand in the code, t(prop.help) as 'prop.help', each with its list above. (Where it is cut off: that is enough to know it by.) */
 export const WAYS = [
-  ...['kind.name', 'kindOf(type', 'kindOf(part.type', 'kindOf(part.type).about', 'group', 'group.name', 'name', 'about', 'o.name', 'prop.name', 'prop.help', 'prop.start', 'one.title', 'entry.title', 'entry.text', 'text'], // parts, and what can be set
+  ...['kind.name', 'tile.name', 'tileOf(part', 'kindOf(type', 'kindOf(part.type', 'kindOf(part.type).about', 'group', 'group.name', 'name', 'about', 'o.name', 'prop.name', 'prop.help', 'prop.start', 'prop.add', 'one.title', 'entry.title', 'entry.text', 'text'], // parts, and what can be set
   ...['k.name', 'k.about', 'keep.name', 'kindNamed(kind', 'kindNamed(k', 'kindNamed(field.kind', 'kindNamed(to.kind', 'KINDS.find((k'], // data
   ...['place.name', 'place.about', 'p.name', 'now.name', 'placeOf(id', 'placeOf(place', 'placeOf(TYPES[type]', 'PLACES.find((p'], // places
   ...['known.text', 'known.about', 'b.text', 'b.about', 'heading', 'label', 'hint', 'more', 'CATEGORIES.find((c', 'arg.options.find(([v]', '(arg.options.find(([v]', 'fields[field]'], // blocks

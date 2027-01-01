@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, ButtonBase, Dialog, Drawer, IconButton, MenuItem, OutlinedInput, Select, Switch, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import HelpOutlineRounded from '@mui/icons-material/HelpOutlineRounded';
 import { Icon, reduced, t } from 'notes-kit/react';
@@ -193,7 +194,7 @@ export const ToggleChip = ({ on, icon, children, sx, ...rest }) => (
     aria-pressed={!!on}
     {...rest}
     sx={[
-      { minHeight: 36, px: 1.75, gap: 1, borderRadius: R, fontSize: '0.875rem', fontWeight: 600, border: 1, borderColor: on ? 'transparent' : 'divider', whiteSpace: 'nowrap', flex: 'none', transition: 'background-color 200ms' },
+      { minHeight: 36, px: 1.75, gap: 1, borderRadius: R, fontSize: '0.875rem', fontWeight: 600, border: 1, borderColor: on ? 'transparent' : 'divider', whiteSpace: 'nowrap', flex: 'none', transition: 'background-color 200ms', position: 'relative', '&::after': { content: '""', position: 'absolute', inset: '-5px 0' } }, // (44px for a finger)
       on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' },
       sx,
     ].flat()}
@@ -244,18 +245,23 @@ export function Grip({ onClose }) {
   );
 }
 
+const SIDE = 380;
+const SIDE_WIDTH = `clamp(300px, 38vw, ${SIDE}px)`;
+const MOST = '100vw - 64px'; // (MUI leaves 32px around a dialog)
+const slowly = (what) => (reduced() ? 'none' : `${what} 250ms cubic-bezier(0.2, 0, 0, 1)`);
 /**
- * Something that opens over the page: from below on a phone, as a dialog where there is room. title: its heading; actions: buttons at its end; head: beside the title. Its content
- * scrolls. show(Sheet, …) works, too: it takes open and onClose.
+ * Something that opens over the page: from below on a phone, as a dialog where there is room. title: its heading; actions: buttons at its end; head: beside the title; back: an arrow before it. Its content
+ * scrolls. show(Sheet, …) works, too: it takes open and onClose. tall: it is always equally high, whatever is in it; then there can be something at its side, too, where there is room.
  */
-export function Sheet({ open, onClose, title, head, actions, width = 560, children, flush = false }) {
+export function Sheet({ open, onClose, title, head, back, actions, width = 560, tall = false, side, children, flush = false }) {
   const wide = useWide();
   const id = useId();
   const inner = (
     <>
       {!wide && <Grip onClose={onClose} />}
       {title && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none', [LOW]: { pb: 0 } }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: back ? 1.5 : 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none', [LOW]: { pb: 0 } }}>
+          {back && <IconButton aria-label={t('Back')} onClick={back}><ArrowBackRounded /></IconButton>}
           <Typography id={id} variant="h6" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{title}</Typography>
           {head}
           <IconButton aria-label={t('Close')} onClick={onClose}><CloseRounded /></IconButton>
@@ -265,12 +271,19 @@ export function Sheet({ open, onClose, title, head, actions, width = 560, childr
       {actions && <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, [LOW]: { py: 1 }, flex: 'none', borderTop: 1, borderColor: 'divider' }}>{actions}</Box>}
     </>
   );
+  // (What is beside it comes in as it gets wider. Neither of the two is squeezed meanwhile, and what there was stays as wide as it is, unless the window is too narrow for both.)
+  const beside = tall && (
+    <>
+      <Box sx={{ flex: 'none', width, maxWidth: side ? `calc(${MOST} - ${SIDE_WIDTH})` : `calc(${MOST})`, transition: slowly('max-width'), display: 'flex', flexDirection: 'column' }}>{inner}</Box>
+      {side && <Box sx={{ flex: 'none', width: SIDE_WIDTH, minHeight: 0, bgcolor: 'action.hover' }}>{side}</Box>}
+    </>
+  );
   return wide ? (
-    <Dialog open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { sx: { width, maxWidth: 'calc(100vw - 48px)', maxHeight: 'min(780px, calc(100vh - 48px))', borderRadius: '24px', display: 'flex' } } }}>
-      {inner}
+    <Dialog open={open} onClose={onClose} aria-labelledby={title ? id : undefined} slotProps={{ paper: { sx: { width: tall && side ? width + SIDE : width, maxWidth: `calc(${MOST})`, maxHeight: 'min(780px, calc(100vh - 48px))', borderRadius: '24px', display: 'flex', ...(tall && { flexDirection: 'row', height: 680, overflow: 'hidden', transition: slowly('width') }) } } }}>
+      {beside || inner}
     </Dialog>
   ) : (
-    <Drawer anchor="bottom" open={open} onClose={onClose} slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-labelledby': title ? id : undefined, sx: { maxHeight: '88dvh', [LOW]: { maxHeight: 'calc(100dvh - 8px)' }, borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column' } } }}>
+    <Drawer anchor="bottom" open={open} onClose={onClose} slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-labelledby': title ? id : undefined, sx: { maxHeight: '88dvh', ...(tall && { height: 'calc(100dvh - 12px)', maxHeight: 'none' }), [LOW]: { maxHeight: 'calc(100dvh - 8px)', ...(tall && { height: 1000 }) }, borderRadius: '24px 24px 0 0', display: 'flex', flexDirection: 'column' } } }}>
       {inner}
     </Drawer>
   );

@@ -1,6 +1,7 @@
 // What is known about the values in blocks: that `books` is a list of things with a title, and so the `item` in it has one. The generator writes better code with it, and
 // the editor offers the right names.
 //   { kind: 'number' | 'text' | 'yesno' | 'day' | 'list' | 'thing' | 'note' | 'nothing' | 'any', of?: what is in a list, fields?: { title: type } of a thing }
+import { kindOf } from '../model/catalogue.js';
 import { findPart, listAround } from '../model/project.js';
 import { topBlocks, allBlocks } from './edit.js';
 
@@ -38,14 +39,16 @@ function itemOfSum(project, sum) {
 export function itemOf(project, part) {
   const at = findPart(project, part)?.part;
   if (at?.type === 'notes') return NOTE;
-  const list = at?.type === 'list' ? at : listAround(project, part);
+  const list = kindOf(at?.type)?.repeats ? at : listAround(project, part);
   return list ? itemOfSum(project, list.props.items) : null;
 }
 /** What is filled in or chosen in a part. */
 export function valueOf(project, part) {
   const at = findPart(project, part)?.part;
-  if (at?.type === 'choice') return at.props.from ? itemOfSum(project, at.props.from) : TEXT;
-  return { textField: TEXT, numberField: NUMBER, checkbox: YESNO, switch: YESNO, date: DAY }[at?.type] || ANY;
+  const { valued, props } = kindOf(at?.type) || {};
+  if (!valued) return ANY;
+  // (A choice out of a list of the data is one of that.)
+  return at.props.from && props.some((prop) => prop.key === 'from' && prop.kind === 'list') ? itemOfSum(project, at.props.from) : KINDS[valued];
 }
 
 /** What a screen is given when it opens: the thing of a list that opens it, or what a block brings along. */

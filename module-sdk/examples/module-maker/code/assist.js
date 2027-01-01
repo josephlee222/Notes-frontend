@@ -8,6 +8,7 @@ import { closeHoverTooltips, EditorView, hoverTooltip, keymap, showTooltip } fro
 import { brief, cardOf, nameAt } from './about.js';
 import { completionsAt } from './complete.js';
 import { addImport } from './imports.js';
+import { EVENTS } from '../model/catalogue.js';
 
 /** What a place is in: 'text', 'comment' or ''. */
 export function whereIs(state, pos) {
@@ -20,7 +21,7 @@ export function whereIs(state, pos) {
 }
 
 // Inside quotes the name goes in by itself, and the next list opens at once.
-const AGAIN = /^(?:part|go|reset|pressed|edited|changes)\('/;
+const AGAIN = new RegExp(`^(?:part|go|reset|changes|${Object.keys(EVENTS).join('|')})\\('`);
 
 /** Puts in what was picked, and what has to be imported for it. All of it is one step. */
 function put(option, world) {

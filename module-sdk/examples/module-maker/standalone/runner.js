@@ -1,10 +1,14 @@
 // Runs a made module in the frame of the preview. The frame is empty and has no address of its own, so the package comes as texts (preview/player.js sends them), and each
 // script becomes a blob: module here. What it says to the maker besides what every module says to the app is { maker: … }:
 //   here -> maker   ready; drawn (its first screen can be seen); failed { text, at }; log { rows, left }; pong; at { at } (another screen); kept { at, scroll, open }
-//   maker -> here   run { scripts, styles, pictures, entry, back, words }; ping; leave { open }
+//   maker -> here   run { scripts, styles, pictures, entry, back, words, count }; ping; leave { open }
+// and what watch.js says and hears, which is only fetched for that. count: how many marks are in the scripts (code/marks.js), null when nobody wants to see it run.
 import { makeLoopGuard } from '../code/loops.js';
+import { closeWays } from '../preview/noWayOut.js';
 import { errorText, printed } from '../preview/values.js';
 import { named, whereIn, wrongImportIn } from '../preview/where.js';
+
+closeWays(globalThis);
 
 const MOST = 200; // rows sent at once: one that logs in a loop would keep the maker busy
 const OWN = ['kit.js', 'page.js', 'panel.js', 'block.js', 'action.js', 'project.js', 'words.js'];
@@ -13,6 +17,12 @@ const say = (maker, more) => host.postMessage({ maker, ...more }, '*');
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const files = {}; // the address of a blob -> its file
+let marked = false;
+/** (With marks in the line it isn't where it was in it.) */
+function placeIn(stack) {
+  const at = whereIn(stack, files, OWN);
+  return at && marked ? { file: at.file, line: at.line } : at;
+}
 let words = {};
 let kit = null;
 
@@ -35,7 +45,7 @@ function log(row) {
 const errorIn = (values) => values.find((v) => v instanceof Error);
 const told = (error) => (error?.code === 'endless' && words.endless ? words.endless : named(error instanceof Error ? errorText(error) : printed([error]).text, files));
 function logError(error, more) {
-  log({ level: 'error', text: told(error), at: whereIn(error?.stack, files, OWN), ...more });
+  log({ level: 'error', text: told(error), at: placeIn(error?.stack), ...more });
 }
 
 for (const level of ['log', 'info', 'debug', 'warn', 'error']) {
@@ -45,7 +55,7 @@ for (const level of ['log', 'info', 'debug', 'warn', 'error']) {
     const error = errorIn(values);
     if (error && values.length === 1) return logError(error, { level: level === 'warn' ? 'warn' : 'error' });
     const { text, more } = printed(values);
-    log({ level: level === 'warn' || level === 'error' ? level : 'log', text: named(text, files), more, at: whereIn(error?.stack || new Error().stack, files, OWN) });
+    log({ level: level === 'warn' || level === 'error' ? level : 'log', text: named(text, files), more, at: placeIn(error?.stack || new Error().stack) });
     return undefined;
   };
 }
@@ -54,7 +64,7 @@ addEventListener('error', (e) => {
   // (And a ResizeObserver that has more to do tells it as an error, in all browsers: nothing is wrong, it goes on with the next picture.)
   if (!e.message || e.message.startsWith('ResizeObserver loop')) return;
   const at = files[e.filename] || (OWN.includes(e.filename) ? '' : e.filename);
-  logError(e.error || e.message, e.error?.stack ? {} : { at: at ? whereIn(`${at}:${e.lineno}:${e.colno}`, files, OWN) : null });
+  logError(e.error || e.message, e.error?.stack ? {} : { at: at ? placeIn(`${at}:${e.lineno}:${e.colno}`) : null });
 });
 addEventListener('unhandledrejection', (e) => logError(e.reason));
 const blocked = new Set();
@@ -82,15 +92,30 @@ function showPictures(pictures) {
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 }
 
+// ---- Seeing it run ----
+
+/** (It lies beside this file. Said like this, as Vite would take a new URL() for a file to put in here. Without it the module runs all the same.) */
+const fetchWatch = () => import(/* @vite-ignore */ import.meta.url.replace('runner.js', 'watch.js')).catch(() => null);
+/** The marks in the scripts call these. */
+async function trace(count) {
+  marked = true;
+  const made = (await fetchWatch())?.makeTrace({ count, say });
+  globalThis.__at = made?.at ?? (() => {});
+  globalThis.__saw = made?.saw ?? ((site, value) => value);
+  globalThis.__on = made?.on ?? ((site, fn) => fn);
+  if (made) for (const what of ['click', 'keydown']) addEventListener(what, made.press, true);
+}
+
 // ---- Running ----
 
-async function run({ scripts, styles, pictures, entry, back, lang, title }) {
+async function run({ scripts, styles, pictures, entry, back, lang, title, count }) {
   document.documentElement.lang = lang;
   document.title = title;
   for (const css of styles) document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
   globalThis.__loop = makeLoopGuard();
   globalThis.__files = pictures;
   showPictures(pictures);
+  if (count != null) await trace(count);
   const urls = {};
   for (const { path, parts } of scripts) {
     const code = parts.map((part) => (typeof part === 'string' ? part : urls[part.importOf])).join('');
@@ -102,7 +127,7 @@ async function run({ scripts, styles, pictures, entry, back, lang, title }) {
     await import(/* @vite-ignore */ urls[entry]);
   } catch (error) {
     const wrong = wrongImportIn(told(error), scripts, OWN);
-    const what = { text: wrong && words.missing ? words.missing.replace('{name}', wrong.name).replace('{file}', wrong.from) : told(error), at: wrong?.at || whereIn(error?.stack, files, OWN) };
+    const what = { text: wrong && words.missing ? words.missing.replace('{name}', wrong.name).replace('{file}', wrong.from) : told(error), at: wrong?.at || placeIn(error?.stack) };
     log({ level: 'error', ...what });
     send();
     return say('failed', what);
@@ -177,6 +202,15 @@ function leaving({ open = [] }) {
   say('kept', kept);
 }
 
+// ---- Its data ----
+
+const ASKS = ['data', 'get', 'set', 'reset'];
+let seen = null;
+async function onAsk(maker, more) {
+  seen ||= fetchWatch().then((watch) => watch?.watchData({ kit, say }));
+  (await seen)?.[maker](more);
+}
+
 addEventListener('message', (e) => {
   if (e.source !== host || !e.data?.maker) return;
   const { maker, ...more } = e.data;
@@ -185,5 +219,6 @@ addEventListener('message', (e) => {
     run(more);
   } else if (maker === 'ping') say('pong');
   else if (maker === 'leave') leaving(more);
+  else if (ASKS.includes(maker)) onAsk(maker, more);
 });
 say('ready');

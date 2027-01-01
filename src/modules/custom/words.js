@@ -9,7 +9,8 @@ const PERMISSION_WORDS = {
   'labels.read': { short: msg('See labels'), long: msg('See the names of your labels') },
   storage: { short: msg('Keep its own data'), long: msg('Keep its own settings and data on this server') },
   uploads: { short: msg('Add pictures'), long: msg('Add pictures to your files on this server. They count towards your storage') },
-  packages: { short: msg('Hand over modules'), long: msg('Offer module packages that it made. You decide each time whether to save or install one') },
+  packages: { short: msg('Hand over modules'), long: msg('Offer modules it made, and ask before saving or installing') },
+  gallery: { short: msg('Use the gallery'), long: msg('Show what others share, and ask before sharing yours') },
   events: { short: msg('Know when notes change'), long: msg('Be told which notes are created, changed or deleted while it is open') },
 };
 /** webhooks:<ids|note>:<host>: what goes to the module's own server, and where (hook_permission in the backend). */
@@ -39,12 +40,14 @@ function words(p) {
 export const permissionShort = (p) => words(p).short;
 export const permissionLong = (p) => words(p).long;
 
+// (What the module maker makes up where a name has no letters for it says nothing to anyone: idFor() in its home/names.js.)
+const isMadeUp = (language) => /^my-module(-[a-z0-9]{4})*$/.test(language);
 const SLOT_WORDS = {
   __proto__: null,
   page: (s) => (s.title ? t('A page ({title})', { title: s.title }) : t('A page')),
   settings: () => t('A Settings panel'),
   panel: (s) => t('A note side panel ({title})', { title: s.title }),
-  codeblock: (s) => t('“{language}” code blocks', { language: s.language }),
+  codeblock: (s) => (isMadeUp(s.language) ? t('A block in a note') : t('“{language}” code blocks', { language: s.language })),
   note_action: (s) => t('Note menu: {title}', { title: s.title }),
   command: (s) => t('Command: {title}', { title: s.title }),
 };

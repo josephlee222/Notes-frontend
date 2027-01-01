@@ -1,13 +1,13 @@
-// What a piece of data is at first: a field that fits its kind.
+// What a piece of data is at first, or while the module runs: a field that fits its kind.
 import { useState } from 'react';
 import { Button, OutlinedInput } from '@mui/material';
 import { isEnter, t, tn } from 'notes-kit/react';
 import { Labelled, MinusButton, Segments, TextInput } from '../ui/controls.jsx';
 import { isNumbers, linesOf, listFrom, numberFrom } from './values.js';
 
-/** value, onChange(value): undefined while what is written isn't a value. onDone: Enter was pressed. */
-export function StartField({ kind, value, onChange, onDone }) {
-  const label = t('At first');
+/** value, onChange(value): undefined while what is written isn't a value. onDone: Enter was pressed. now: what it is while the module runs, and not at first. */
+export function StartField({ kind, value, onChange, onDone, now = false }) {
+  const label = now ? t('Now') : t('At first');
   const enter = (e) => isEnter(e) && !e.shiftKey && (e.preventDefault(), onDone?.());
   if (kind === 'number') return <NumberStart {...{ label, value, onChange, enter }} />;
   if (kind === 'text')
@@ -26,7 +26,7 @@ export function StartField({ kind, value, onChange, onDone }) {
         value={value}
         onChange={onChange}
         onKeyDown={enter}
-        note={value ? undefined : t('No day is chosen at first.')}
+        note={value || now ? undefined : t('No day is chosen at first.')}
         endAdornment={value && <Button size="small" onClick={() => onChange('')} sx={{ minHeight: 32, ml: 1, flex: 'none' }}>{t('No day')}</Button>}
         sx={{ maxWidth: 320 }}
       />
@@ -71,7 +71,7 @@ function ListStart({ label, value, onChange }) {
       minRows={3}
       maxRows={9}
       placeholder={t('One on each line')}
-      note={!list.length ? t('One number or text on each line. Or leave it empty.') : isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts')}
+      note={!list.length ? t('One number or text on each line.') : isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts')}
     />
   );
 }

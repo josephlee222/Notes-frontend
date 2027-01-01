@@ -1,6 +1,7 @@
 // What a module may have to ask for, in words, and what it is needed for. The app says the same when it asks people.
 import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
 import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import LabelOutlined from '@mui/icons-material/LabelOutlined';
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined';
@@ -19,6 +20,7 @@ const WORDS = {
   uploads: { icon: AddPhotoAlternateOutlined, name: () => t('Add pictures'), about: () => t('Put pictures into the files of the person') },
   events: { icon: NotificationsActiveOutlined, name: () => t('Know when notes change'), about: () => t('Be told which notes change while it is open') },
   packages: { icon: Inventory2Outlined, name: () => t('Hand over modules'), about: () => t('Offer modules that it made') },
+  gallery: { icon: GroupsOutlined, name: () => t('Use the gallery'), about: () => t('Show what others share, and share too') },
 };
 /** { icon, name, about } of a permission, translated. */
 export function permissionOf(id) {

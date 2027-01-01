@@ -50,6 +50,18 @@ describe('the parts', () => {
     // (Unless the code takes what is in it.)
     expect(ids(setLogic(p, 'main', { text: `${p.logic.main.text}part('textField').value;` }))).not.toContain('keeps textField');
   });
+  it('that count in a tab need data to go on while another one is open', () => {
+    let p = putPart(good(), newPart(good(), 'tabs'), { screen: 'main' });
+    const tab = findPart(p, 'tabs').part.parts[0].name;
+    p = putPart(p, newPart(p, 'timer'), { screen: 'main', inside: tab });
+    expect(findPart(fixes(p, 'tab timer'), 'timer').part.props.data).toBe('timer');
+    // (In a list each thing needs its own.)
+    p = putPart(p, newPart(p, 'list', { items: 'books' }), { screen: 'main', inside: tab });
+    p = putPart(p, newPart(p, 'timer'), { screen: 'main', inside: 'list2' });
+    expect(one(p, 'tab timer2').fix).toBeUndefined();
+    // (Nobody leaves it where there are no tabs.)
+    expect(ids(putPart(good(), newPart(good(), 'timer'), { screen: 'main' }))).toEqual([]);
+  });
   it('with data that is gone or of another kind', () => {
     const p = setProps(good(), 'numberField', { data: 'gaol' });
     expect(one(p, 'data numberField').fix.label).toBe('Write goal');
@@ -82,10 +94,31 @@ describe('the parts', () => {
     expect(ids({ ...p, pictures: { 'cat.webp': 'data:image/webp;base64,AA' } })).toEqual([]);
     expect(fixes(setProps(p, 'picture', { from: 'https://Example.com/cat.png' }), 'site picture').network).toEqual(['https://example.com']);
   });
+  it('that are tabs: one with nothing on its label', () => {
+    const p = putPart(good(), newPart(good(), 'tabs', {}), { screen: 'main' });
+    const [first, second] = findPart(p, 'tabs').part.parts.map(({ name }) => name);
+    expect([ids(p), ids(setProps(p, first, { text: '' })), ids(setProps(p, second, { text: '', icon: { name: 'Add', d: 'M1 1' } }))]).toEqual([[], [`text ${first}`], []]);
+  });
+  it('that are boards: where a card keeps its column, and columns that are called the same', () => {
+    const p = putPart(good(), newPart(good(), 'board', {}), { screen: 'main' });
+    expect(ids(p)).toEqual(['list board']);
+    expect(ids(fixes(p, 'list board'))).toEqual(['column board']);
+    const books = setProps(p, 'board', { items: 'books' });
+    const made = fixes(books, 'column board');
+    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Add a field', 'state', { kind: 'text' }, []]);
+    expect(one(setProps(made, 'board', { field: undefined }), 'column board').fix.label).toBe('Take state');
+    const twice = setProps(made, 'board', { columns: ['New', 'Old', 'New'] });
+    expect([ids(twice), one(twice, 'columns board').text, ids(setProps(twice, 'board', { from: 'books' }))]).toEqual([['columns board'], 'Two columns are called “New”', []]);
+    expect(ids(setProps(made, 'board', { items: 'goal' }))).toEqual(['kind board']);
+  });
   it('that show a list nobody made', () => {
     const p = putPart(good(), newPart(good(), 'chart', {}), { screen: 'main' });
     expect(fixes(p, 'list chart').data.chart).toMatchObject({ kind: 'list' });
     expect(one(setProps(p, 'chart', { values: 'books' }), 'field field chart').fix).toBeFalsy();
+    // (A pie without a number shows how many there are. What its slices are called it has to know.)
+    const pie = setProps(p, 'chart', { look: 'pie', values: 'books' });
+    expect(ids(pie)).toEqual(['field nameField chart']);
+    expect(ids(fixes(pie, 'field nameField chart'))).toEqual([]);
   });
 });
 

@@ -9,7 +9,7 @@ import { Labelled, Sheet, SwitchRow, TextInput } from '../ui/controls.jsx';
 import { deleteData } from './deleteData.js';
 import { codeWith } from './fields.js';
 import { iconOfData } from '../layout/icons.js';
-import { nameOf, saveData } from './saveData.js';
+import { hiddenNames, nameOf, saveData } from './saveData.js';
 import { StartField } from './StartField.jsx';
 import { fieldName, newField, ThingFields } from './ThingFields.jsx';
 import { newRow, ThingRows } from './ThingRows.jsx';
@@ -45,10 +45,22 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   const { text, kind, start, keep, daily, fields, rows } = draft;
 
   const others = useMemo(() => Object.keys(project.data).filter((name) => name !== was), [project.data, was]);
-  const { name, wrong } = nameOf(text, others);
+  const { name, wrong: wrongName } = nameOf(text, others);
   const named = fields.map((f) => ({ ...f, ...fieldName(f, fields, strict) }));
+  const given = {
+    was: before ? was : undefined,
+    name,
+    kind,
+    start,
+    keep,
+    daily,
+    fields: named.map((f) => ({ name: f.name, kind: f.kind, was: f.was })),
+    things: rows.map((r) => ({ ...(r.id != null && { id: r.id }), ...Object.fromEntries(named.map((f) => [f.name, r.cells[f.key] ?? emptyOf(f.kind)])) })),
+  };
   const fieldsFine = kind !== 'records' || named.every((f) => f.name && !f.wrong);
-  const fine = !!name && !wrong && start !== undefined && fieldsFine;
+  const hidden = before && name && !wrongName && fieldsFine ? hiddenNames(project, given) : [];
+  const wrong = wrongName || (name !== was && hidden.includes(name) && t('A field in its list has this name'));
+  const fine = !!name && !wrongName && start !== undefined && fieldsFine && !hidden.length;
   const uses = useMemo(() => (was ? usesOf(project, was) : []), [project, was]);
   const hasBlock = !!project.places.block || before?.keep === 'block';
   // (A name in code that nobody can follow: said before it is changed.)
@@ -68,21 +80,11 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   const save = () => {
     setStrict(true);
     if (!fine) return;
-    const given = {
-      was: before ? was : undefined,
-      name,
-      kind,
-      start,
-      keep,
-      daily,
-      fields: named.map((f) => ({ name: f.name, kind: f.kind, was: f.was })),
-      things: rows.map((r) => ({ ...(r.id != null && { id: r.id }), ...Object.fromEntries(named.map((f) => [f.name, r.cells[f.key] ?? emptyOf(f.kind)])) })),
-    };
     change((p) => saveData(p, given));
     close(name);
   };
   const leave = async () => {
-    if (draft !== first && !(await confirm({ title: t('Close without saving?'), text: t('What you changed here is lost then.'), ok: t('Close') }))) return;
+    if (draft !== first && !(await confirm({ title: t('Close without saving?'), text: t('Your changes are lost.'), ok: t('Close') }))) return;
     close(null);
   };
   const remove = async () => (await deleteData(it, was)) && close(null);
@@ -119,13 +121,13 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
       >
         <TextInput
           label={t('Name')}
-          help={t('Sums and code use it by this name: {glasses} of {goal} glasses.')}
+          help={t('For sums and code, such as {glasses}.')}
           mono
           value={text}
           autoFocus={!was}
           placeholder={t('such as glasses')}
           error={wrong || (strict && !name && t('Give it a name'))}
-          note={name && name !== text.trim() ? t('In sums and code it is called {name}', { name }) : was && name !== was && uses.length ? tn(uses.length, 'It gets the new name in the {n} place that uses it, too.', 'It gets the new name in the {n} places that use it, too.') : undefined}
+          note={name && name !== text.trim() ? t('In sums and code: {name}', { name }) : was && name !== was && uses.length ? tn(uses.length, 'Also renamed in the {n} place that uses it.', 'Also renamed in the {n} places that use it.') : undefined}
           onChange={(now) => put({ text: now })}
           onBlur={() => name && !wrong && name !== text && put({ text: name })}
           onKeyDown={(e) => {
@@ -139,15 +141,15 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
         {kinds.length > 1 && <KindPick kinds={kinds} value={kind} onChange={turn} />}
         <Collapse in={!!before && kind !== before.kind && uses.length > 0} unmountOnExit sx={{ mt: -1 }}>
           <Alert severity="warning" sx={{ borderRadius: '12px' }}>
-            {tn(uses.length, '{n} place uses it as it is now, and may need a change.', '{n} places use it as it is now, and may need a change.')}
+            {tn(uses.length, '{n} place uses it and may need a change.', '{n} places use it and may need a change.')}
           </Alert>
         </Collapse>
 
         {kind === 'records' ? (
           <>
-            <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} />
+            <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} hidden={hidden} />
             <Collapse in={!!inCode.length} unmountOnExit sx={{ mt: -1 }}>
-              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('The layout follows the new name. In the code of {places} you have to change it yourself.', { places: commas(inCode) })}</Alert>
+              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('Change it yourself in the code of {places}.', { places: commas(inCode) })}</Alert>
             </Collapse>
             <ThingRows fields={named} rows={rows} onChange={(now) => put({ rows: now })} />
           </>
@@ -156,7 +158,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
         )}
 
         <KeepPick value={keep} onChange={(now) => put({ keep: now })} hasBlock={hasBlock} />
-        {keep === 'person' && <SwitchRow label={t('Starts again every day')} note={t('When a new day begins it is as at first again.')} checked={daily} onChange={(on) => put({ daily: on })} sx={{ mt: -1 }} />}
+        {keep === 'person' && <SwitchRow label={t('Starts again every day')} checked={daily} onChange={(on) => put({ daily: on })} sx={{ mt: -1 }} />}
 
         {uses.length > 0 && <UsedIn project={project} uses={uses} onGo={goTo} />}
       </Box>

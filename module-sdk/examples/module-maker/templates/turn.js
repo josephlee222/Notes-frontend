@@ -1,7 +1,8 @@
 // The same project, written in another of its languages: a template is made once, in English, and a person gets it with the texts in their own language. What is
-// translated changes places with its translation; names of data, parts and screens stay.
+// translated changes places with its translation; names of data, parts and screens stay. What can be picked, and the columns of a board, are kept in the data as they are written:
+// so what begins with one of them or is compared with it goes along.
 import { quote } from '../model/print.js';
-import { LANGUAGES, mapBlocks } from '../model/project.js';
+import { LANGUAGES, mapBlocks, partsOf, picksOf, withValues } from '../model/project.js';
 import { textsOf, wordOf } from '../model/words.js';
 import { argsOf, blockOf } from '../blocks/catalogue.js';
 import { PLACES, propsOf } from '../model/catalogue.js';
@@ -25,7 +26,9 @@ export function turnTo(project, language) {
   // (Translations of what isn't there any more come along.)
   for (const all of Object.values(project.words)) for (const text of Object.keys(all)) if (!turned.has(text)) give(text);
 
+  const each = (object, fn) => Object.fromEntries(Object.entries(object).map(([name, value]) => [name, fn(value, name)]));
   const word = (text) => turned.get(text) ?? text;
+  const picks = new Set(partsOf(project).flatMap(picksOf));
   const inProps = (part) =>
     Object.fromEntries(Object.entries(part.props).map(([key, value]) => {
       const { kind } = propsOf(part.type).find((p) => p.key === key) || {};
@@ -33,8 +36,7 @@ export function turnTo(project, language) {
     }));
   const inPart = (part) => ({ ...part, props: inProps(part), ...(part.parts && { parts: part.parts.map(inPart) }) });
   const inScreen = (screen) => ({ ...screen, title: word(screen.title), ...(screen.searchHint && { searchHint: word(screen.searchHint) }), parts: screen.parts.map(inPart), bar: screen.bar.map((b) => ({ ...b, label: word(b.label) })) });
-  const each = (object, fn) => Object.fromEntries(Object.entries(object).map(([name, value]) => [name, fn(value, name)]));
-  return {
+  const turnedOver = {
     ...project,
     language,
     languages: others,
@@ -46,6 +48,7 @@ export function turnTo(project, language) {
     logic: each(project.logic, (logic) => ({ ...logic, blocks: mapBlocks(logic.blocks, (block) => inBlock(block, word)), text: inCode(logic.text, word) })),
     files: each(project.files, (body, name) => (name.endsWith('.js') ? inCode(body, word) : body)),
   };
+  return withValues(turnedOver, (text) => (picks.has(text) ? word(text) : text));
 }
 
 function inBlock(block, word) {

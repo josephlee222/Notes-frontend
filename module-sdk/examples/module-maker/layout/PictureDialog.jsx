@@ -3,13 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, LinearProgress, Typography } from '@mui/material';
 import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { snack, t, trouble } from 'notes-kit/react';
+import { sizeText } from '../details/files.js';
 import { setPicture } from '../model/project.js';
 import { PICTURES_MOST } from '../state/store.js';
 import { useProject } from '../state/useProject.jsx';
 import { Sheet } from '../ui/controls.jsx';
 import { pictureName, roomForPictures, shrink, sizeOfPictures } from './pictures.js';
-
-const kb = (bytes) => Math.round(bytes / 1024);
 
 export function PictureDialog({ open, close }) {
   const { project, change, editor } = useProject();
@@ -35,7 +34,7 @@ export function PictureDialog({ open, close }) {
       close(`pictures/${name}`);
     } catch (e) {
       if (here.current) setBusy(false);
-      snack(e.code === 'too_big' ? t('There is no room left for more pictures in this module. Delete one first, in Details.') : trouble(e, t("This picture can't be read here. Try another one.")));
+      snack(e.code === 'too_big' ? t('No room for more pictures. Delete one in Details first.') : trouble(e, t("Can't read this picture. Try another one.")));
     }
   }
   const onDrop = (e) => {
@@ -71,7 +70,7 @@ export function PictureDialog({ open, close }) {
       <Box sx={{ mt: 2.5 }}>
         <LinearProgress variant="determinate" value={Math.min((used / PICTURES_MOST) * 100, 100)} aria-label={t('Room for pictures')} sx={{ height: 4, borderRadius: 1 }} />
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
-          {t('{used} KB of {most} KB used. Pictures are made small, as they travel with the module.', { used: kb(used), most: kb(PICTURES_MOST) })}
+          {t('{used} of {limit} used', { used: sizeText(used), limit: sizeText(PICTURES_MOST) })}
         </Typography>
       </Box>
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => (take(e.target.files[0]), (e.target.value = ''))} />

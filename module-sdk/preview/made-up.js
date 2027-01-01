@@ -1,12 +1,18 @@
-// A made-up server: notes, labels and what a module keeps, answered as the real one does (app/modules/custom/rpc.py and storage.py in the backend). It has no page
+// A made-up server: notes, labels, what a module keeps and what is shared in it, answered as the real one does (app/modules/custom/rpc.py, storage.py and gallery.py in the backend). It has no page
 // and no memory of its own, so whoever makes one says where it is kept: server.js does for the repository's preview, and the module maker has one for each module that is tried there.
+import { galleryMethods } from './gallery.js';
+import { count, flag, RefusedError, text, wrong } from './refuse.js';
 import { SAMPLES } from './samples.js';
+
+export { RefusedError };
 
 const LIMIT = 2 ** 20;
 const sizeOf = (key, value) => new TextEncoder().encode(key + JSON.stringify(value)).length;
 /** How many bytes all of it takes, as the real one counts them. */
 const usedIn = (kept) => Object.entries(kept).reduce((n, [key, { value }]) => n + sizeOf(key, value), 0);
-const now = () => new Date().toISOString().replace('Z', '000Z');
+// (The real one knows millionths of a second, so no two changes have the same time. Here the last three digits count.)
+let nth = 0;
+const now = () => new Date().toISOString().replace('Z', `${String((nth = (nth + 1) % 1000)).padStart(3, '0')}Z`);
 // (randomUUID isn't there on a page that came over plain http.)
 const newId = () => crypto.randomUUID?.() || `note-${Math.random().toString(36).slice(2)}`;
 /** The notes of a new one, each some hours older than the one before. */
@@ -16,21 +22,6 @@ export const freshNotes = (samples = SAMPLES) =>
     return { id: `sample-${i + 1}`, title: '', content: '', tags: [], color: null, pinned: false, archived: false, reminder_at: null, permission: 'owner', locked: false, template: false, created_at: at, updated_at: at, edited_at: at, ...n };
   });
 
-/** What the server says no with: `code` as in the SDK. */
-export class RefusedError extends Error {
-  constructor(message, code, more = {}) {
-    super(message);
-    this.code = code;
-    this.data = more;
-  }
-}
-// What it refuses, in its own words.
-const wrong = (message) => {
-  throw new RefusedError(message, 'http_400');
-};
-const text = (v, key, most = Infinity) => (v == null || (typeof v === 'string' && v.length <= most) ? v : wrong(`"${key}" must be text${most < Infinity ? ` of up to ${most} characters` : ''}`));
-const flag = (v, key) => (typeof v === 'boolean' ? v : wrong(`"${key}" must be true or false`));
-const count = (v, key, least, most) => (Number.isInteger(v) && v >= least && v <= most ? v : wrong(`"${key}" must be a whole number from ${least} to ${most}`));
 const labels = (v, key) => (Array.isArray(v) && v.every((tag) => typeof tag === 'string') ? v : wrong(`"${key}" must be a list of labels`));
 const keyIn = (v, key = 'key') => (typeof v === 'string' && v && v.length <= 128 && !/\p{C}/u.test(v) ? v : wrong(`"${key}" must be text of 1 to 128 characters`));
 const time = (v, key) => (text(v, key) ? (Number.isNaN(Date.parse(v)) ? wrong(`Invalid ${key}`) : new Date(v).toISOString().replace('.000Z', 'Z')) : null);
@@ -43,10 +34,11 @@ const each = (tags) => tags.map((tag) => tag.trim()).filter((tag, i, all) => tag
 const isBelow = (tag, label, nested) => tag.toLowerCase() === label.toLowerCase() || (nested && tag.toLowerCase().startsWith(`${label.toLowerCase()}/`));
 const plain = (content) => content.replace(/^\s*[-*] \[[ x]\].*$|```[\s\S]*?```|!\[.*?\]\(.*?\)|<[^>]+>|^\s*(?:#+|>|[-*]|\d+\.) /gm, '').replace(/\[(.*?)\]\(.*?\)/g, '$1').replace(/[*_`]|~~/g, '').replace(/\s+/g, ' ').trim();
 
-/** A note as modules see it. */
-function view(n, full) {
+/** A note as modules see it. (One that comes without its text is out of a list: it has what a list shows.) */
+export function view(n, full) {
   const { content, ...out } = { ...n, shared: n.permission !== 'owner' };
   if (n.locked) return { ...out, title: null, reminder_at: undefined };
+  if (content === undefined) return out;
   const items = [...content.matchAll(/^\s*[-*] \[([ x])\] (.*)$/gm)];
   const open = items.filter((i) => i[1] === ' ');
   const due = open.map((i) => /📅 (\d{4}-\d\d-\d\d)/.exec(i[2])?.[1]).filter(Boolean);
@@ -55,6 +47,28 @@ function view(n, full) {
   if (full) return { ...out, content };
   return { ...out, excerpt: plain(content).slice(0, 200), image: /!\[.*?\]\((\S+?)\)/.exec(content)?.[1] || null };
 }
+
+/** What notes.list is to find, out of its params: for fits(). */
+export function wanted({ query, label, nested = false, archived = false, templates = false, limit = 20, offset = 0 }) {
+  count(limit, 'limit', 1, 200);
+  count(offset, 'offset', 0, 100_000);
+  if (archived !== null) flag(archived, 'archived');
+  flag(nested, 'nested');
+  flag(templates, 'templates');
+  text(label, 'label', 255);
+  return { words: (text(query, 'query', 200) || '').toLowerCase().split(/\s+/).filter(Boolean), label, nested, archived, templates, limit, offset };
+}
+/** Whether it finds this note. */
+export const fits = (n, { words, label, nested, archived, templates }) =>
+  (archived == null || n.archived === archived) &&
+  (templates || !n.template) &&
+  (!label || n.tags.some((tag) => isBelow(tag, label, nested))) &&
+  (!words.length || (!n.locked && words.every((w) => [n.title, n.content ?? n.excerpt, ...n.tags].join('\n').toLowerCase().includes(w))));
+/** In which order it gives them, for sort(). */
+export const inOrder = (a, b) => b.pinned - a.pinned || (a.edited_at < b.edited_at ? 1 : a.edited_at > b.edited_at ? -1 : 0);
+/** And labels. */
+export const byName = (a, b) => a.name.localeCompare(b.name);
+
 function put(note, { tags, ...fields }) {
   const said = ['title', 'content'].filter((k) => k in fields);
   for (const k of said) fields[k] ??= '';
@@ -65,21 +79,22 @@ function put(note, { tags, ...fields }) {
 }
 
 /**
- * madeUpServer({ notes, storage, keep }) gives
+ * madeUpServer({ notes, storage, gallery, keep }) gives
  *   answer(method, params, kept)   what the server says to one call, or an error with a code. kept: what the module that asks keeps, where the storage is for several
- *   data                     { notes, storage } as they are now. storage: key -> { value, updated_at }
+ *   data                     { notes, storage, gallery } as they are now. storage: key -> { value, updated_at }; gallery: see galleryItems() in gallery.js
+ *   share(item), report({ id })   what the app's windows for the gallery send
  *   change(id, fields)       a note is changed as if it happened on another device
  *   startAfresh(notes)       everything as it was at first, or with other notes
  *   watch(fn)                fn([{ id, type, updated_at }]) a moment after notes changed. Gives a function that stops it
- * keep(data): runs after every change, to put it somewhere.
+ * keep(data, notes): runs after every change, to put it somewhere. notes: those that were changed, when it was notes.
  */
-export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => {} } = {}) {
-  const data = { storage, notes };
+export function madeUpServer({ notes = freshNotes(), storage = {}, gallery = [], keep = () => {} } = {}) {
+  const data = { storage, notes, gallery };
   const watchers = new Set();
   let heard = [];
   /** (A moment later, as it goes with a server.) */
   function tell(type, changed) {
-    keep(data);
+    keep(data, changed);
     heard.push(...changed.map((n) => ({ id: n.id, type, updated_at: n.updated_at })));
     setTimeout(() => {
       const changes = heard;
@@ -94,22 +109,14 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     return note;
   };
 
+  const { share, report, ...galleryCalls } = galleryMethods(data, () => keep(data));
   // (kept: what this module keeps.)
   const METHODS = {
-    'notes.list'({ query, label, nested = false, archived = false, templates = false, limit = 20, offset = 0 }) {
-      count(limit, 'limit', 1, 200);
-      count(offset, 'offset', 0, 100_000);
-      if (archived !== null) flag(archived, 'archived');
-      flag(nested, 'nested');
-      flag(templates, 'templates');
-      text(label, 'label', 255);
-      const words = (text(query, 'query', 200) || '').toLowerCase().split(/\s+/).filter(Boolean);
-      const found = data.notes
-        .filter((n) => (archived == null || n.archived === archived) && (templates || !n.template))
-        .filter((n) => !label || n.tags.some((tag) => isBelow(tag, label, nested)))
-        .filter((n) => !words.length || (!n.locked && words.every((w) => `${n.title} ${n.content}`.toLowerCase().includes(w))))
-        .sort((a, b) => b.pinned - a.pinned || (a.edited_at < b.edited_at ? 1 : -1));
-      return { notes: found.slice(offset, offset + limit).map((n) => view(n)), total: found.length };
+    ...galleryCalls,
+    'notes.list'(params) {
+      const what = wanted(params);
+      const found = data.notes.filter((n) => fits(n, what)).sort(inOrder);
+      return { notes: found.slice(what.offset, what.offset + what.limit).map((n) => view(n)), total: found.length };
     },
     'notes.get': ({ id }) => ({ note: view(noteOf(id), true) }),
     'notes.create'(params) {
@@ -145,7 +152,7 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     'labels.list'() {
       const all = new Map();
       for (const n of data.notes) for (const tag of n.tags) all.set(tag, (all.get(tag) || 0) + 1);
-      return { labels: [...all].map(([name, n]) => ({ name, count: n })).sort((a, b) => a.name.localeCompare(b.name)) };
+      return { labels: [...all].map(([name, n]) => ({ name, count: n })).sort(byName) };
     },
     'labels.rename'({ from, to }) {
       if (!text(from, 'from', 255)?.trim() || !text(to, 'to', 255)?.trim()) wrong('Send "from" and "to"');
@@ -154,6 +161,7 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
       tell('updated', changed);
       return { changed: changed.length };
     },
+    'packages.asked': () => ({ asked: [] }),
     'storage.get': ({ key }, kept) => ({ value: null, updated_at: null, ...(Object.hasOwn(kept, keyIn(key)) && kept[key]) }),
     'storage.set'({ key, value, updated_at }, kept) {
       const was = METHODS['storage.get']({ key }, kept);
@@ -187,10 +195,13 @@ export function madeUpServer({ notes = freshNotes(), storage = {}, keep = () => 
     data,
     // (As JSON, which is how it goes there and back: of a Date comes a text, and what is undefined is gone.)
     answer: (method, params = {}, kept = data.storage) => JSON.parse(JSON.stringify(METHODS[method](JSON.parse(JSON.stringify(params)), kept))),
+    share,
+    report,
     change: (id, fields) => METHODS['notes.update']({ id, ...fields }),
     startAfresh(fresh = freshNotes()) {
       data.notes = fresh;
       data.storage = {};
+      data.gallery = [];
       keep(data);
     },
     watch(fn) {

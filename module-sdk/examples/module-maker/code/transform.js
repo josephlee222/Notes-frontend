@@ -72,10 +72,12 @@ function cut(code, puts) {
  *   order    [{ path, parts: [text | { importOf: path }] }]: the scripts, each after those that it imports
  *   errors   [{ path, line, column, text }]: what isn't right; a script with one isn't in the order, nor is one that imports it
  *   cycles   [['a.js', 'b.js']]: scripts that import each other, so that none can be the first. (Each is an error, too)
- * guard: true has each loop call __loop('main.js:12'), see loops.js.
+ *   sites    with marks, what the numbers in them stand for
+ * guard: true has each loop call __loop('main.js:12'), see loops.js. marks: { add: marks() of marks.js, of: (path) => whether this script gets them }.
  */
-export function prepare(files, { guard = true, whole = WHOLE } = {}) {
+export function prepare(files, { guard = true, marks = null, whole = WHOLE } = {}) {
   const errors = [];
+  const sites = [];
   const cycles = [];
   const scripts = new Map();
   for (const [path, code] of files) {
@@ -91,6 +93,7 @@ export function prepare(files, { guard = true, whole = WHOLE } = {}) {
       continue;
     }
     const puts = guard ? guards(tree, code, path) : [];
+    if (marks?.of(path)) puts.push(...marks.add(tree, code, path, sites));
     const needs = [];
     for (const { source, from, to } of importsIn(tree)) {
       const target = pathOf(path, source);
@@ -111,7 +114,7 @@ export function prepare(files, { guard = true, whole = WHOLE } = {}) {
       const ring = way.slice(way.indexOf(path));
       cycles.push(ring);
       const last = ring.at(-1);
-      errors.push({ path: last, ...lineAt(files.get(last), scripts.get(last).needs.find((n) => n.path === path).at), text: t('These files import each other in a circle: {files}. Put what both need into a file of its own.', { files: [...ring, path].join(' → ') }) });
+      errors.push({ path: last, ...lineAt(files.get(last), scripts.get(last).needs.find((n) => n.path === path).at), text: t('These files import each other: {files}. Put what both need into another file.', { files: [...ring, path].join(' → ') }) });
       return false;
     }
     if (is) return is === 'done';
@@ -123,12 +126,12 @@ export function prepare(files, { guard = true, whole = WHOLE } = {}) {
     return fine;
   }
   for (const path of scripts.keys()) add(path, []);
-  return { order, errors, cycles };
+  return { order, errors, cycles, ...(marks && { sites }) };
 }
 
 /** Why something can't be imported, in plain words. */
 export function wrongImport(source) {
-  if (/^(?:https?:)?\/\//.test(source)) return t("Code from another website can't be used in a module: “{name}”", { name: source });
-  if (!/^\.{0,2}\//.test(source)) return t("“{name}” can't be imported. Only files of this module can, such as ./kit.js", { name: source });
+  if (/^(?:https?:)?\/\//.test(source)) return t('No code from other websites: “{name}”', { name: source });
+  if (!/^\.{0,2}\//.test(source)) return t("“{name}” can't be imported, only files such as ./kit.js", { name: source });
   return t('There is no file “{name}” in this module', { name: source.replace(/^\.?\//, '') });
 }

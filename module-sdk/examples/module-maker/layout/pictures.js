@@ -1,4 +1,5 @@
 // Pictures for a project: they are kept with it, so they have to be small.
+import { bare } from '../model/bare.js';
 import { PICTURES_MOST } from '../state/store.js';
 
 const SIDE = 1000; // px at most
@@ -59,8 +60,11 @@ const seeThrough = (canvas) => {
 export async function shrink(file, room = PICTURES_MOST) {
   const image = await load(file);
   const fits = (blob) => blob && blob.size * 1.37 + 60 <= room; // (as base64)
-  // (A small one stays as it is: nothing is lost, and what moves goes on moving.)
-  if (KEPT.includes(file.type) && file.size <= WANTED && fits(file) && Math.max(image.naturalWidth, image.naturalHeight) <= SIDE) return { url: await readAs(file), type: file.type };
+  // (A small one stays as one sees it: nothing is lost, and what moves goes on moving.)
+  if (KEPT.includes(file.type) && file.size <= WANTED && fits(file) && Math.max(image.naturalWidth, image.naturalHeight) <= SIDE) {
+    const own = bare(new Uint8Array(await file.arrayBuffer()));
+    return { url: await readAs(new Blob([own], { type: file.type })), type: file.type };
+  }
   let best = null;
   for (const side of [SIDE, 720, 480, 320, 160]) {
     const canvas = draw(image, side);

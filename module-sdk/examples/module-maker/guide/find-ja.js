@@ -6,7 +6,7 @@ export const FIND = {
   saved: '保存', drawing: '描く 描画 絵', passed: '渡す 渡される', pass: '渡す', see: '見る 閲覧', exit: '終了', finish: '終える 完了', substitute: '置き換える 置換', separate: '分ける 分割', slide: 'スライド', swipe: 'スワイプ', validate: '検証', unsaved: '未保存', lost: '失う 消える', interrupted: '中断', announce: '読み上げ',
   add: '追加 付ける 足す', append: '追記 追加 書き足す', arrange: '並べる 整列', ask: 'たずねる 質問 聞く 確認', begin: '始める 始まる 開始 はじめ 始め方', cancel: 'キャンセル 取り消す 中止', catch: '捕捉 受け取る', change: '変更 変える 編集', changed: '変わる 変更',
   changes: '変わる 変更', check: 'チェック 確認 調べる', choose: '選ぶ 選択', clear: '消す クリア 空にする', click: 'クリック 押す', close: '閉じる 終了', combine: '結合 まとめる つなげる', compare: '比べる 比較', convert: '変換 変える', copy: 'コピー 複製', count: '数える 個数 件数 数',
-  create: '作る 作成 新規 作り方', created: '作成 新規', cut: '切る 分ける 区切る', debug: 'デバッグ 調べる 動かない うまくいかない 確認', delete: '削除 消す', deleted: '削除 消える', dismiss: '閉じる 消す', display: '表示', download: 'ダウンロード 保存', drag: 'ドラッグ', draw: '描く 描画 絵', drop: 'ドロップ',
+  create: '作る 作成 新規 作り方', created: '作成 新規', cut: '切る 分ける 区切る', debug: 'デバッグ 調べる 動かない うまくいかない 確認', debugger: 'デバッガー 原因', trace: '追跡 トレース', inspect: '中身 様子', highlight: '光る 目立たせる', delete: '削除 消す', deleted: '削除 消える', dismiss: '閉じる 消す', display: '表示', download: 'ダウンロード 保存', drag: 'ドラッグ', draw: '描く 描画 絵', drop: 'ドロップ',
   edit: '編集 変更 書き換える', edited: '編集 変更', embed: '埋め込み 埋め込む', erase: '消す 削除', explain: '説明', export: 'エクスポート 書き出す', fetch: '取得 読み込む 通信', fill: '入力 記入', filter: '絞り込む 絞り込み フィルター 抽出', find: '探す 検索 見つける', follow: '追従', format: '書式 表示形式 表記',
   get: '取得 読み込む', go: '移動 行く 開く', hide: '隠す 非表示', ignore: '無視', import: 'インポート 読み込む 取り込む', includes: '含む 含まれる', install: 'インストール 導入', invisible: '非表示 隠す 見えない', join: 'つなげる 結合', jump: '移動 ジャンプ', keep: '残す 保存 取っておく', leave: '離れる 閉じる', listen: '検知 監視 受け取る',
   load: '読み込む 読み込み', loading: '読み込み ロード', look: '見る 見た目', make: '作る 作成 作り方', merge: 'まとめる 統合 マージ', move: '移動 動き', navigate: '移動 遷移 切り替える', notify: '通知 知らせる', notification: '通知 お知らせ', observe: '監視 検知', open: '開く', opened: '開く', pack: 'パッケージ化', paste: '貼り付け 貼り付ける ペースト',
@@ -16,6 +16,8 @@ export const FIND = {
   unpack: '展開 解凍', update: '更新 変更 アップデート', upload: 'アップロード 送る', watch: '監視 検知', write: '書く 書き込む 入力',
 
   // Parts and what is on a screen
+  appointments: '予定 約束', plan: '計画 予定', alarm: 'アラーム 目覚まし', pomodoro: 'ポモドーロ', dates: '日付 日にち',
+  trend: '推移 傾向', donut: 'ドーナツグラフ 円グラフ', pull: 'スライド 動かす つまみ', volume: '音量', rating: '評価', score: '点数 評価 スコア', review: 'レビュー 感想 評価', favourite: 'お気に入り',
   navigation: '画面遷移 移動', action: '操作 アクション', on: 'オン', off: 'オフ', setting: '設定', stepper: '増減', free: '自由 自作', custom: '独自 自作', box: '箱 枠', picker: '選択', grey: 'グレー 灰色', inactive: '無効 使えない', active: '有効', appear: '現れる 出す', disappear: '消える', hidden: '隠れる 非表示', motion: '動き', side: '横 サイド', right: '右', context: '右クリック', dim: '暗い', backdrop: '背景', statistics: '統計', main: 'メイン',
   background: '背景', badge: 'バッジ', banner: 'バナー 警告', bar: 'バー', bars: '棒', beside: '横 隣', bubble: '吹き出し', button: 'ボタン', buttons: 'ボタン', calendar: 'カレンダー', canvas: 'キャンバス 描画', card: 'カード', chart: 'グラフ チャート', checkbox: 'チェックボックス', checklist: 'チェックリスト', circle: '円 丸', color: '色 カラー', colors: '色 配色', colours: '色 配色',
   columns: '列 段', component: '部品 コンポーネント', cursor: 'カーソル', dark: 'ダーク 暗い', design: 'デザイン', diagram: '図', dialog: 'ダイアログ ウィンドウ 確認画面', dropdown: 'ドロップダウン プルダウン', element: '要素 部品', field: '入力欄 フィールド', fields: 'フィールド', floating: '浮かぶ', focus: 'フォーカス', font: 'フォント 文字', form: 'フォーム', frame: 'フレーム 枠',

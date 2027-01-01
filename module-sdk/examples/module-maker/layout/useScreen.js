@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { begin, data } from '../made/data.js';
 import { now } from '../made/now.js';
+import '../made/parts/more.js';
 import { makeScreen } from '../made/screen.js';
-import { WORDS } from '../made/words.js';
+import { wordsIn } from '../made/words.js';
 import { animate, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
 import { styles } from './looks.js';
@@ -27,16 +28,16 @@ function open(host) {
 const shapeOf = (parts) => parts.map((p) => (p.parts ? `${p.name}(${shapeOf(p.parts)})` : p.name)).join();
 
 /**
- * const { host, layer, boxes } = useScreen(project, name, { mode, wide }): host and layer are refs for two elements that lie over each other; boxes is what measure() gave last
+ * const { host, layer, boxes } = useScreen(project, name, { mode, layoutKey, panes }): host and layer are refs for two elements that lie over each other; boxes is what measure() gave last
  * (null before it is there), new whenever anything moved.
  */
-export function useScreen(project, name, { mode, layoutKey }) {
+export function useScreen(project, name, { mode, layoutKey, panes }) {
   const host = useRef(null);
   const layer = useRef(null);
-  const it = useRef({ screen: null, name: '', shape: '', data: null, gliding: null, project });
+  const it = useRef({ screen: null, name: '', shape: '', data: null, gliding: null, project, panes });
   const [boxes, setBoxes] = useState(null);
   const last = useRef(null);
-  useLayoutEffect(() => void (it.current.project = project)); // (before all that is done with it below)
+  useLayoutEffect(() => void Object.assign(it.current, { project, panes })); // (before all that is done with it below)
   const { parts } = project.screens[name];
   const place = placeOfScreen(project, name);
 
@@ -46,11 +47,13 @@ export function useScreen(project, name, { mode, layoutKey }) {
       data,
       canChange: () => true,
       file: (path) => (path.startsWith('pictures/') ? it.current.project.pictures[path.slice(9)] : '') || path,
-      wordFor: (text) => WORDS[it.current.project.language]?.[text],
+      wordFor: (text) => wordsIn(it.current.project.language)[text],
       samples: (items) => samplesOf(it.current.project, items),
       notes: ({ limit }) => ({ notes: sampleNotes(limit), ready: true, error: '' }),
+      paneOf: (tabs) => it.current.panes[tabs],
       press() {},
       edited() {},
+      happened() {},
       open() {},
     }),
     [],
@@ -72,6 +75,7 @@ export function useScreen(project, name, { mode, layoutKey }) {
     it.current = { ...it.current, ...own, screen: null, data: null };
     const seen = new ResizeObserver(() => it.current.screen && !it.current.gliding && read());
     seen.observe(own.main);
+    own.main.addEventListener('scroll', () => it.current.screen && !it.current.gliding && read(), true); // (tabs that don't all fit)
     return () => {
       seen.disconnect();
       it.current.screen?.remove();
@@ -108,7 +112,7 @@ export function useScreen(project, name, { mode, layoutKey }) {
       state.gliding = going;
       going.done.then(() => state.gliding === going && ((state.gliding = null), it.current.screen && read()));
     }
-  }, [project, name, parts, place, mode, world]);
+  }, [project, name, parts, place, mode, world, panes]);
 
   // (The frame around it is wider or narrower now.)
   useEffect(() => void read(), [layoutKey]);

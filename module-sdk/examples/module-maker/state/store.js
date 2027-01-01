@@ -1,60 +1,59 @@
 // The projects of this person, kept with the module's own storage (1 MB in all), so they are on all their devices. Each has a key of its own:
-//   projects            { [key]: { name, names, summary, summaries, color, icon, version, places, at, size, packed } }   what the first page shows (names: language -> name)
+//   projects            { [key]: { id, name, names, summary, summaries, color, icon, version, places, at, size, packed, shared } }   what the first page shows (id: that of the module; names: language -> name; shared: see noteShared())
 //   p:<key>             a project, packed tightly: { z } (base64 of deflated JSON), or { json } where a browser can't pack
 //   v:<key>:<version>   how it was when it was packed: the same, with { at, version }
-import { useEffect, useSyncExternalStore } from 'react';
+// (Parts of one's own are in parts.js.)
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { storage } from 'notes-sdk';
 import { kept, mergeFields } from 'notes-kit';
-import { deflate } from '../../../zip.mjs';
 import { tidy } from '../model/project.js';
+import { shrink, unpack } from './packed.js';
 
 const VERSIONS = 5; // how many are kept of a project that were packed
 const OTHERS = 3; // and how many that were put aside
 export const PICTURES_MOST = 200 * 1024; // of a project, as they are kept
 
-/** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. */
-function mergeCards(mine, theirs, before) {
+/** Two devices changed the first page: each card goes the way of whoever changed it, and of one that both changed each field. One that was deleted stays so, unless what it is the card of was saved since. */
+export function mergeCards(mine, theirs, before) {
   const all = mergeFields(mine, theirs, before);
-  for (const key of Object.keys(all)) if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
+  for (const key of Object.keys(all)) {
+    if (Object.hasOwn(mine, key) && Object.hasOwn(theirs, key)) all[key] = mergeFields(mine[key], theirs[key], before?.[key]);
+    else if (!Object.hasOwn(theirs, key) && before?.[key]?.at === mine[key].at) delete all[key];
+  }
   return all;
 }
 export const index = kept('projects', {}, { merge: mergeCards, store: storage });
-/** What the first page shows: { projects: [{ key, name, … }], loading, error, reload }, the one that was changed last first. */
-export function useProjects() {
-  const { value, ready, error } = useSyncExternalStore(index.onChange, () => index.state);
-  useEffect(() => void index.load().catch(() => {}), []);
-  const projects = Object.entries(value).map(([key, card]) => ({ key, ...card })).sort((a, b) => b.at - a.at);
-  return { projects, loading: !ready, error, reload: () => index.load().catch(() => {}) };
+/** The cards of such an index: { cards: [{ key, name, … }], loading, error, reload }, the one that was changed last first. again: read it again when it is there already. */
+export function useCards(of, { again = true } = {}) {
+  const { value, ready, error } = useSyncExternalStore(of.onChange, () => of.state);
+  useEffect(() => void ((again || !of.ready) && of.load().catch(() => {})), [of, again]);
+  const cards = useMemo(() => Object.entries(value).map(([key, card]) => ({ key, ...card })).sort((a, b) => b.at - a.at), [value]);
+  return { cards, loading: !ready, error, reload: () => of.load().catch(() => {}) };
 }
-const text = new TextEncoder();
-/** (In pieces: a long list of arguments is too much for some browsers.) */
-function base64(bytes) {
-  let all = '';
-  for (let i = 0; i < bytes.length; i += 8192) all += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(all);
+/** What the first page shows. */
+export const useProjects = () => {
+  const { cards: projects, ...rest } = useCards(index);
+  return { projects, ...rest };
+};
+/** Once such an index is kept as it is now. Rejects when that fails. */
+export async function indexKept(of) {
+  do await of.flush();
+  while (of.saving && !of.error); // (another device wrote meanwhile)
+  if (of.error) throw of.error;
 }
-const bytesOf = (code) => Uint8Array.from(atob(code), (c) => c.charCodeAt(0));
-async function shrink(project) {
-  const json = JSON.stringify(project);
-  const packed = await deflate(text.encode(json));
-  return packed ? { z: base64(packed) } : { json };
-}
-async function grow({ z, json }) {
-  if (json) return tidy(JSON.parse(json));
-  const stream = new Blob([bytesOf(z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return tidy(JSON.parse(await new Response(stream).text()));
-}
+const grow = async (value) => tidy(await unpack(value));
 
 const gone = new Set(); // (one that is still open on the page may want to save itself)
-const newKey = () => Math.random().toString(36).slice(2, 10);
+export const newKey = () => Math.random().toString(36).slice(2, 10);
 /** A text of a project in its other languages: { ja: '…' }. */
 const inOthers = (project, text) => Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, text && all[text]]).filter(([, own]) => own));
 /** What the first page shows of a project. */
-const cardOf = (project, size) => ({ name: project.name, names: inOthers(project, project.name), summary: project.summary, summaries: inOthers(project, project.summary), color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
+const cardOf = (project, size) => ({ id: project.id, name: project.name, names: inOthers(project, project.name), summary: project.summary, summaries: inOthers(project, project.summary), color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
 function note(key, card) {
   if (!index.ready) index.load().catch(() => {}); // (the first page wasn't there yet: it is kept only once it was read)
   index.set((all) => ({ ...all, [key]: { ...all[key], ...card } }));
 }
+const dropCard = (key) => index.set((all) => Object.fromEntries(Object.entries(all).filter(([one]) => one !== key)));
 
 /** A new one is kept: gives its key. packed: the version it was packed in before, when it comes from there. */
 export async function addProject(project, { packed } = {}) {
@@ -62,10 +61,20 @@ export async function addProject(project, { packed } = {}) {
   const value = await shrink(project);
   await storage.set(`p:${key}`, value);
   note(key, { ...cardOf(project, JSON.stringify(value).length), ...(packed && { packed }) });
+  try {
+    await indexKept(index);
+  } catch (e) {
+    if (e.code !== 'storage_full') return key; // (it is tried again by itself)
+    dropCard(key); // (nobody would find it without its card)
+    await storage.delete(`p:${key}`).catch(() => {});
+    throw e;
+  }
   return key;
 }
 /** A project that is here was packed in this version, though not here. */
 export const wasPacked = (key, packed) => note(key, { packed });
+/** It is in the gallery: { id: its id there, at, said: [title, description] as they were given to the app }, or null when it isn't any more. */
+export const noteShared = (key, shared) => note(key, { shared });
 /** { project, stamp }: stamp says which one this is, for saving over it. Rejects with code 'gone' when it isn't there. */
 export async function readProject(key) {
   const { value, updated_at: stamp } = await storage.entry(`p:${key}`);
@@ -110,7 +119,7 @@ export async function removeProject(key) {
     gone.delete(key); // (it is still there, and can be worked on)
     throw e;
   }
-  index.set((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
+  dropCard(key);
   // (Its versions only take room from here on.)
   await Promise.all(old.map(([k]) => storage.delete(k).catch(() => {})));
   return async () => {
@@ -141,7 +150,7 @@ export async function keepVersion(key, project, { packed = true, name = project.
 export function packAs(key, project) {
   const name = `v:${key}:${project.version}`;
   const before = index.value[key]?.packed;
-  note(key, { packed: project.version });
+  note(key, { id: project.id, packed: project.version }); // (a card that was made by an older maker has no id)
   index.flush().catch(() => {});
   const keeping = storage.get(name).catch(() => null).then((old) => keepVersion(key, project).then(() => old));
   const takeBack = async () => {
