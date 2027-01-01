@@ -1630,6 +1630,7 @@ export default {
   'All is well. There are {n} ideas.': '一切正常。另外有 {n} 項建議。',
   'All is well. It can be packed.': '一切正常，可以打包。',
   '“{name}” {version} is installed': '已安裝「{name}」{version}',
+  'You asked for “{name}” {version}': '已請管理員安裝「{name}」{version}',
   '“{name}” {version} is packed': '已打包「{name}」{version}',
   'This version could not be put under “Earlier versions”.': '無法將這個版本存到「先前版本」。',
   'That is older than {version}, which was packed last.': '這比上次打包的 {version} 更舊。',

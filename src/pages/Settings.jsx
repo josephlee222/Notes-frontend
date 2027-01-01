@@ -74,6 +74,7 @@ import { moduleOn, moduleState } from '../modules/state';
 import { featuresSummary } from '../modules/features';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { lazyDialog } from '../lazyDialog';
+import { useResetOn } from '../useReset';
 
 // The Public notebooks module's settings page is its own chunk, fetched when opened.
 const PublicNotebooks = lazyDialog(() => import('../modules/notebooks/NotebooksSettings'));
@@ -219,11 +220,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
   const { key: visit } = useLocation();
-  const [linked] = useState(() => (visit === followed ? null : new URLSearchParams(location.search).get('page')));
+  const [linked, setLinked] = useState(null);
+  const [page, setPage] = useState(null);
+  useResetOn([visit], () => {
+    const to = visit === followed ? null : new URLSearchParams(location.search).get('page');
+    setLinked(to);
+    if (to) setPage(['account', 'features', 'export', 'import'].includes(to) ? to : ['ai', 'apps', 'tokens'].includes(to) ? 'ai' : null);
+  });
   useEffect(() => {
     followed = visit;
   }, [visit]);
-  const [page, setPage] = useState(() => (['account', 'features', 'export', 'import'].includes(linked) ? linked : ['ai', 'apps', 'tokens'].includes(linked) ? 'ai' : null));
   useEffect(() => {
     if (linked !== 'apps' && linked !== 'tokens') return;
     const t = setTimeout(() => document.getElementById(linked === 'apps' ? 'ai-apps' : 'ai-tokens')?.scrollIntoView({ block: 'start' }), 600);

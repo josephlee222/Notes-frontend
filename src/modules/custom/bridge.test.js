@@ -644,11 +644,15 @@ describe('a package that a module offers', () => {
     expect([blob.type, blob.size, name]).toEqual(['application/zip', zip.size, 'water-1.3.0.zip']);
     expect(t.sent).toEqual([]);
     await t.close({ saved: true, installed: '1.3.0', more: 'not for the module' });
-    expect(t.sent[0].msg.result).toEqual({ saved: true, installed: '1.3.0' });
+    expect(t.sent[0].msg.result).toEqual({ saved: true, installed: '1.3.0', asked: null });
     await ask(t, 2);
     await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(2));
     await t.close(undefined); // (the window couldn't be fetched)
-    expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null } });
+    expect(t.sent[1].msg).toMatchObject({ id: 2, result: { saved: false, installed: null, asked: null } });
+    await ask(t, 3);
+    await vi.waitFor(() => expect(t.offer).toHaveBeenCalledTimes(3));
+    await t.close({ saved: false, installed: null, asked: '1.3.0' });
+    expect(t.sent[2].msg.result).toEqual({ saved: false, installed: null, asked: '1.3.0' });
   });
 
   it('is shown one at a time', async () => {

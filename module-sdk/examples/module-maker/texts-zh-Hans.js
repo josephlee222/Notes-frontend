@@ -1599,6 +1599,7 @@ export default {
   'All is well. There are {n} ideas.': '一切正常，另有 {n} 条建议。',
   'All is well. It can be packed.': '一切正常，可以打包。',
   '“{name}” {version} is installed': '已安装“{name}”{version}',
+  'You asked for “{name}” {version}': '已请管理员安装“{name}”{version}',
   '“{name}” {version} is packed': '已打包“{name}”{version}',
   'This version could not be put under “Earlier versions”.': '无法将此版本保存到“早期版本”中。',
   'That is older than {version}, which was packed last.': '这比上次打包的 {version} 还旧。',

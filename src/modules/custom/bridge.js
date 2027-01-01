@@ -20,7 +20,7 @@
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
 // picture for the person's files), uploads.again (one that was on its way when the page was left), packages.offer (show the
-// person a module package that the module made; a page only), and the server methods (notes.*, labels.* and storage.*, listed
+// person a module package that the module made; a page only), and the server methods (notes.*, labels.*, storage.* and packages.asked, listed
 // below). Those, uploads.add and packages.offer need the permission the person agreed to and are checked again by the server.
 //
 // ui.openNote, ui.navigate and ui.reveal take the person elsewhere, ui.saveFile puts something on their device, and
@@ -30,9 +30,9 @@
 // What module.json lists as "optionalPermissions" isn't asked for when the module is opened. The module asks for it when somebody
 // wants what needs it, and the app's own window (PermissionQuestion.jsx) says what that is, without a word of the module's.
 //
-// A module can't save or install a package: it only offers one. The app's own window (PackageOffer.jsx) says what the server
-// found in it, and the person decides there. Once that is closed the module hears { saved, installed }: whether they saved the
-// zip, and the version that an admin installed, or null.
+// A module can't save or install a package, or ask an admin for it: it only offers one. The app's own window (PackageOffer.jsx) says what the
+// server found in it, and the person decides there. Once that is closed the module hears { saved, installed, asked }: whether they saved the
+// zip, and the version that an admin installed or that somebody else asked an admin for, or null. packages.asked says what became of those.
 //
 // When the person leaves a page, its frame is taken away at once. What the page still keeps then (storage.*, sent on pagehide)
 // is kept, though nobody hears the answer. Firefox and Safari no longer say who sent it, so such a call carries `bye`, a word
@@ -62,6 +62,7 @@ export const SERVER_METHODS = {
   'storage.list': 'storage',
   'storage.set': 'storage',
   'storage.delete': 'storage',
+  'packages.asked': 'packages',
 };
 
 // JSON-RPC error codes. Application errors carry the server's own code (consent_needed, conflict...) in data.code.
@@ -213,7 +214,7 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       if (!ui.offer) throw rpcError(APP_ERROR, 'Only a page can offer a package', { code: 'not_here' });
       if (!(await isPackage(file))) throw rpcError(INVALID, 'packages.offer needs a zip of up to 10 MB as a Blob');
       const answer = await inWindow(() => ui.offer(new Blob([file], { type: 'application/zip' }), packageName(name)));
-      return { saved: !!answer?.saved, installed: answer?.installed || null };
+      return { saved: !!answer?.saved, installed: answer?.installed || null, asked: answer?.asked || null };
     },
     'permissions.ask': async ({ names } = {}) => {
       if (!Array.isArray(names) || !names.length || names.length > 20 || names.some((name) => typeof name !== 'string')) throw rpcError(INVALID, 'permissions.ask needs the names of permissions');

@@ -1626,6 +1626,7 @@ export default {
   'All is well. There are {n} ideas.': '問題ありません。提案が{n}件あります。',
   'All is well. It can be packed.': '問題ありません。パッケージ化できます。',
   '“{name}” {version} is installed': '「{name}」{version}をインストールしました',
+  'You asked for “{name}” {version}': '「{name}」{version}のインストールを管理者に依頼しました',
   '“{name}” {version} is packed': '「{name}」{version}をパッケージ化しました',
   'This version could not be put under “Earlier versions”.': 'このバージョンを「以前のバージョン」に残せませんでした。',
   'That is older than {version}, which was packed last.': '前回パッケージ化した{version}より古いバージョンです。',

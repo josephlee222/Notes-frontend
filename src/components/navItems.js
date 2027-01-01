@@ -22,6 +22,7 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 // from here. Core places are listed below; modules (src/modules/) add theirs in their manifest.
 // `order` sets the place in the list. `group` places it in the menu: 'main' at the top, then the
 // labels tree, then 'more' and 'app'. `short` is the rail caption when the full label is too long.
+// `count` names what its badge counts: notes in the trash, or what people asked an admin for.
 // `also` lists other paths that count as this place, and `prefix` makes every path under `to` count.
 // The Labels entry has no route: on the rail it opens the labels panel, in the menu it is the tree.
 // Whoever shows `label` or `short` puts it through t().
@@ -31,7 +32,7 @@ const CORE_NAV = [
   { id: 'shared', to: '/?view=shared', label: msg('Shared with me'), short: msg('Shared', 'place'), Icon: PeopleOutline, group: 'more', order: 60 },
   { id: 'archive', to: '/?view=archive', label: msg('Archive', 'place'), Icon: ArchiveOutlined, group: 'more', order: 90 },
   { id: 'trash', to: '/trash', label: msg('Trash'), Icon: DeleteOutlined, group: 'more', order: 100, count: 'trash' },
-  { id: 'admin', to: '/admin', prefix: true, label: msg('Admin', 'place'), Icon: AdminPanelSettingsOutlined, group: 'app', order: 110, admin: true },
+  { id: 'admin', to: '/admin', prefix: true, label: msg('Admin', 'place'), Icon: AdminPanelSettingsOutlined, group: 'app', order: 110, admin: true, count: 'asks' },
   { id: 'settings', to: '/settings', label: msg('Settings'), Icon: SettingsOutlined, group: 'app', order: 120 },
 ];
 
