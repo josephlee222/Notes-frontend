@@ -3,8 +3,11 @@
 //   here -> maker   ready; drawn (its first screen can be seen); failed { text, at }; log { rows, left }; pong; at { at } (another screen); kept { at, scroll, open }
 //   maker -> here   run { scripts, styles, pictures, entry, back, words }; ping; leave { open }
 import { makeLoopGuard } from '../code/loops.js';
+import { closeWays } from '../preview/noWayOut.js';
 import { errorText, printed } from '../preview/values.js';
 import { named, whereIn, wrongImportIn } from '../preview/where.js';
+
+closeWays(globalThis);
 
 const MOST = 200; // rows sent at once: one that logs in a loop would keep the maker busy
 const OWN = ['kit.js', 'page.js', 'panel.js', 'block.js', 'action.js', 'project.js', 'words.js'];
