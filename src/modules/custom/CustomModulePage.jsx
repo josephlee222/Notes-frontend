@@ -56,7 +56,7 @@ function Page({ id, info, slot }) {
       </Box>
       {asked?.kind === 'offer' && <PackageOffer {...its} key={asked.n} from={id} {...asked.what} />}
       {asked?.kind === 'share' && <GalleryShare {...its} key={asked.n} from={id} module={info.name} {...asked.what} />}
-      {asked?.kind === 'report' && <ReportTemplate {...its} key={asked.n} title={asked.what.title ? t('What is wrong with “{title}”?', { title: asked.what.title }) : t('What is wrong with this?')} send={(reason) => Gallery.report(id, asked.what.id, reason)} />}
+      {asked?.kind === 'report' && <ReportTemplate {...its} key={asked.n} title={asked.what.title ? t('Report “{title}”', { title: asked.what.title }) : t('Report')} send={(reason) => Gallery.report(id, asked.what.id, reason)} />}
     </Box>
   );
 }

@@ -1658,7 +1658,7 @@ export default {
   'Did you write it yourself?': '自分で書いたものですか？',
   '“{name}” came in a file. Code from somebody else could pass on your notes.': '「{name}」はファイルから開いたものです。ほかの人のコードは、ノートの内容を外に送るおそれがあります。',
   'Use made-up notes': '架空のノートを使う',
-  'Yes, it is mine': 'はい、自分のです',
+  'Yes, I did': 'はい',
   'console.log() and mistakes show here, and what it asks of the app.': 'console.log()の内容、間違い、アプリへの要求がここに表示されます。',
 
   // The preview: the box under it

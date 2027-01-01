@@ -23,7 +23,7 @@ export default function MarketplaceAdmin({ galleries, onChange }) {
   return (
     <Box sx={{ p: 2, pb: 6, maxWidth: 720, mx: 'auto' }}>
       <Moderation
-        title={galleries && t('Note templates')}
+        title={galleries && t('Templates')}
         which={['reported', 'hidden']}
         load={loadTemplates}
         change={Api.moderateTemplate}

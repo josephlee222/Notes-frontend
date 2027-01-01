@@ -13,7 +13,7 @@ const load = async (what) => {
 };
 const card = (item) => ({
   title: localized(item, 'title'),
-  facts: [localized(item.module, 'name'), t('by {name}', { name: item.author }), tn(item.takes, 'taken {n} time', 'taken {n} times'), dateOnly(item.updated_at), item.hidden && t('Hidden')],
+  facts: [localized(item.module, 'name'), t('by {name}', { name: item.author }), tn(item.takes, '{n} copy', '{n} copies'), dateOnly(item.updated_at), item.hidden && t('Hidden')],
   text: localized(item, 'description'),
   look: { component: Link, to: galleryPath(item.module.id, item.id) },
 });
@@ -28,20 +28,18 @@ export default function GalleryAdmin({ onChange }) {
       <Moderation
         title={t('From modules')}
         which={['reported', 'hidden', 'all']}
-        search={t('Search what people shared')}
+        search={t('Search')}
         load={load}
         change={AdminGallery.change}
         remove={AdminGallery.remove}
         card={card}
         words={{
-          offline: t('This needs an internet connection.'),
-          hidden: t('Hidden from the gallery'),
-          back: t('Back in the gallery'),
-          removed: t('Removed from the gallery'),
-          forGood: t('It is gone from the gallery for good. Who took it keeps their copy.'),
-          reported: t('When someone reports what was shared in a module, it shows up here.'),
+          offline: t("You're offline"),
+          hidden: t('Hidden', { ctx: 'gallery' }),
+          back: t('Shown again'),
+          removed: t('Deleted', { ctx: 'gallery' }),
+          forGood: t('Copies people took stay as they are.'),
           noneHidden: t('Nothing is hidden', { ctx: 'gallery' }),
-          kept: t('What you hide from a gallery is kept here. Who shared it still sees it.'),
         }}
         onChange={onChange}
       />

@@ -30,8 +30,8 @@ export const galleryItems = (samples) =>
 
 /** data.gallery: the items; keep(): runs after a change. */
 export function galleryMethods(data, keep) {
-  const find = (id) => data.gallery.find((item) => item.id === id) || refuse("This isn't shared any more", 'gone');
-  const own = (id) => (find(id).mine ? find(id) : refuse('Only the person who shared this can change it', 'not_yours'));
+  const find = (id) => data.gallery.find((item) => item.id === id) || refuse('No longer shared', 'gone');
+  const own = (id) => (find(id).mine ? find(id) : refuse('Only its author can change it', 'not_yours'));
   const view = ({ content: _content, ...item }) => item;
   return {
     'gallery.list'({ kind, query, mine = false, sort = 'popular', limit = 24, offset = 0 }) {
@@ -63,10 +63,10 @@ export function galleryMethods(data, keep) {
     // These two are for the app's windows, and no calls of a module's.
     share({ id, ...item }, { version = '1.0.0' } = {}) {
       const size = sizeOf(item.card) + sizeOf(item.content);
-      if (sizeOf(item.content) > CONTENT_MOST) refuse('This is too large to share: the limit is 300 KB', 'too_big', { size, limit: CONTENT_MOST });
-      if (!item.title.trim()) wrong('It needs a title');
+      if (sizeOf(item.content) > CONTENT_MOST) refuse('Too large: the limit is 300 KB', 'too_big', { size, limit: CONTENT_MOST });
+      if (!item.title.trim()) wrong('Add a title');
       const was = id == null ? null : own(id);
-      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse(`You share ${ITEMS_MOST} things here already. Stop sharing one of them first.`, 'gallery_full');
+      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse('Too many shared here. Remove one first.', 'gallery_full');
       const at = time(Date.now());
       const now = { takes: 0, created_at: at, id: `mine-${Date.now().toString(36)}-${data.gallery.length}`, author: MY_NAME, mine: true, ...was, ...item, revision: (was?.revision || 0) + 1, size, made_with: version, updated_at: at };
       if (was) data.gallery.splice(data.gallery.indexOf(was), 1, now);

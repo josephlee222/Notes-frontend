@@ -17,7 +17,7 @@ export function Standing({ id, stands, busy, onTakeBack }) {
       {stands.quote && <Quote sx={{ mt: 1 }}>{stands.quote}</Quote>}
       {stands.back && (
         <Button size="small" onClick={onTakeBack} disabled={busy} sx={{ ml: -1.25, px: 1.25 }}>
-          {t('Take it back')}
+          {t('Take back')}
         </Button>
       )}
     </Box>
@@ -26,8 +26,7 @@ export function Standing({ id, stands, busy, onTakeBack }) {
 
 export const WhatFor = ({ value, onChange, readOnly, onSend }) => (
   <LabelledField
-    label={t('What is it for?')}
-    hint={t('The admin reads this. You can leave it empty.')}
+    label={t('Message to the admin (optional)')}
     value={value}
     onChange={onChange}
     onKeyDown={(e) => {

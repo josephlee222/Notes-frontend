@@ -73,7 +73,7 @@ export function InstallAsked({ open, asked, off, onYes, onClose }) {
   const name = localized(asked, 'name');
   const was = asked.installed?.version;
   const question = changed || (asked.code && { code: asked.code, installed: was });
-  const [title, text, yes] = question ? questionWords({ ...question, name, version: asked.version }) : [t('Install {name} {version}?', { name, version: asked.version }), was && t('This takes the place of {name} {version} for everyone who uses it.', { name, version: was }), t('Install')];
+  const [title, text, yes] = question ? questionWords({ ...question, name, version: asked.version }) : [t('Install {name} {version}?', { name, version: asked.version }), was && t('Replaces {name} {version} for everyone.', { name, version: was }), t('Install')];
   const install = async () => {
     try {
       await onYes({ on: off && on, sure: !!question });
@@ -88,7 +88,7 @@ export function InstallAsked({ open, asked, off, onYes, onClose }) {
       <About info={{ ...asked, name }} />
       {off && (
         <Box sx={{ mt: 2.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          <SwitchRow title={t('Switch it on for {name}', { name: asked.by.name })} hint={on ? t('Others can turn it on in Settings') : t('Off for everyone until you change that in Admin › Features')} checked={on} onChange={setOn} />
+          <SwitchRow title={t('Turn on for {name}', { name: asked.by.name })} hint={on ? t('Others can turn it on in Settings') : t('Off for everyone until you change that in Admin › Features')} checked={on} onChange={setOn} />
         </Box>
       )}
     </Question>
@@ -100,7 +100,7 @@ export function DeclineAsked({ open, asked, onYes, onClose }) {
   const [answer, setAnswer] = useState('');
   return (
     <Question open={open} title={t('Decline {name}?', { name: localized(asked, 'name') })} yes={t('Decline')} onYes={() => onYes(answer.trim())} onClose={onClose}>
-      <LabelledField label={t('A word to {name}', { name: asked.by.name })} hint={t('They read this. You can leave it empty.')} value={answer} onChange={setAnswer} multiline minRows={2} maxRows={6} maxLength={WORDS_MAX} />
+      <LabelledField label={t('Message to {name} (optional)', { name: asked.by.name })} value={answer} onChange={setAnswer} multiline minRows={2} maxRows={6} maxLength={WORDS_MAX} />
     </Question>
   );
 }

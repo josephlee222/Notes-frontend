@@ -155,7 +155,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
   const about = () => {
     if (phase === 'wrong') return name;
     if (!info) return t('The server is checking it…');
-    if (asked) return t("You'll see here and in Settings › Features what the admin says.");
+    if (asked) return t('The answer shows in Settings › Features.');
     if (done && on && !mine?.enabled) return pageSlot(info) ? t("It's in the menu now.") : t("It's switched on for you.");
     if (done && !on && offForAll) return t('Choose who can use it in Admin › Features.');
     const was = info.installed?.version;
@@ -306,7 +306,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
               )}
               {admin && (
                 <Button size="small" startIcon={<PlayArrowRounded />} onClick={() => setTrying(true)} disabled={working} sx={{ mt: 0.5, mb: -1, ml: -0.5, px: 1.5, minHeight: 44 }}>
-                  {t('Try it first')}
+                  {t('Try it')}
                 </Button>
               )}
               {stands?.text && <Standing id={`${id}-stands`} stands={stands} busy={working} onTakeBack={takeBack} />}

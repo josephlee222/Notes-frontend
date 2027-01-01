@@ -1629,7 +1629,7 @@ export default {
   'Did you write it yourself?': '这是你自己写的吗？',
   '“{name}” came in a file. Code from somebody else could pass on your notes.': '“{name}”来自文件。别人的代码可能会把你的笔记传出去。',
   'Use made-up notes': '用虚构的笔记',
-  'Yes, it is mine': '是我写的',
+  'Yes, I did': '是我写的',
   'console.log() and mistakes show here, and what it asks of the app.': 'console.log() 的内容、错误，以及模块向应用提出的请求都会显示在这里。',
 
   // The preview: the box under it

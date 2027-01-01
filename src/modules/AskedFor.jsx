@@ -49,9 +49,9 @@ export default function AskedFor({ modules, online, change }) {
     stop();
   };
   /** Whether that is what was wrong: then the list as it is now says the rest. */
-  const passed = (e, { by }) => {
+  const passed = (e) => {
     if (!PASSED.includes(e.code)) return false;
-    toast(e.code === 'gone' ? t('{name} changed this request. Here is the list as it is now.', { name: by.name }) : e.message);
+    toast(e.message);
     closeAll();
     reload();
     return true;
@@ -63,7 +63,7 @@ export default function AskedFor({ modules, online, change }) {
       closeAll();
       show(left.asked);
     } catch (e) {
-      if (!passed(e, asking.asked)) throw e;
+      if (!passed(e)) throw e;
     }
   };
   const install = async (how) => {
@@ -81,7 +81,7 @@ export default function AskedFor({ modules, online, change }) {
     );
     refreshUser().catch(() => {}); // (They may have it on themselves.)
   };
-  const decline = (words) => answer(async () => ({ asked: await Asks.decline(asking.asked.ask, words) }), () => t('{name} is declined', { name: asking.asked.name }));
+  const decline = (words) => answer(async () => ({ asked: await Asks.decline(asking.asked.ask, words) }), () => t('{name} declined', { name: asking.asked.name }));
 
   // Where the focus goes when the card with the button that had it is gone.
   const next = (card) => {
@@ -132,7 +132,7 @@ export default function AskedFor({ modules, online, change }) {
       )}
       {/* (After the questions: when both close, the focus goes back to what opened this one.) */}
       {trying && (
-        <TryModule key={trying.asked.ask} open={trying.open} ask={trying.asked.ask} name={trying.asked.name} version={trying.asked.version} onFail={(e) => passed(e, trying.asked)} onClose={stop}>
+        <TryModule key={trying.asked.ask} open={trying.open} ask={trying.asked.ask} name={trying.asked.name} version={trying.asked.version} onFail={passed} onClose={stop}>
           <Button onClick={() => setAsking({ kind: 'decline', asked: trying.asked, open: true })}>{t('Decline')}</Button>
           <Button variant="contained" onClick={() => setAsking({ kind: 'install', asked: trying.asked, open: true })}>
             {t('Install')}
@@ -190,17 +190,12 @@ function AskedCard({ asked, onAsk, onTry }) {
       </Box>
       {asked.optional.length > 0 && (
         <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-          {t('May ask for later: {list}', { list: commas(asked.optional.map(permissionShort)) })}
+          {t('May ask later: {list}', { list: commas(asked.optional.map(permissionShort)) })}
         </Typography>
       )}
       <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
         {t('Shows as: {places}', { places: asked.slots.map(slotText).join(' · ') })}
       </Typography>
-      {was && (
-        <Typography variant="body2" sx={{ mt: 1.5 }}>
-          {t('This takes the place of {name} {version} for everyone who uses it.', { name: was.name, version: was.version })}
-        </Typography>
-      )}
       {!asked.file && (
         <Alert severity="warning" sx={{ mt: 1.5, borderRadius: '12px' }}>
           {t('Its file is gone. {name} can ask again.', { name: by.name })}

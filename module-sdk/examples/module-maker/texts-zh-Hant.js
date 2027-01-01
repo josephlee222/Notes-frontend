@@ -1662,7 +1662,7 @@ export default {
   'Did you write it yourself?': '這是你自己寫的嗎？',
   '“{name}” came in a file. Code from somebody else could pass on your notes.': '「{name}」來自檔案。別人的程式碼可能會把你的筆記傳出去。',
   'Use made-up notes': '使用範例筆記',
-  'Yes, it is mine': '是我寫的',
+  'Yes, I did': '是我寫的',
   'console.log() and mistakes show here, and what it asks of the app.': 'console.log() 的內容、錯誤，以及模組對應用程式的要求都會顯示在這裡。',
 
   // The preview: the box under it

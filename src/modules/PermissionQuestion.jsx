@@ -4,7 +4,7 @@ import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
-import { sentences, t, tn } from '../i18n';
+import { sentences, t } from '../i18n';
 import { Morph } from '../motion';
 import { Line, Permissions } from './PackageParts';
 import { CustomIcon } from './custom/info';
@@ -49,14 +49,14 @@ export default function PermissionQuestion({ open, id, info, names, onClose }) {
               <CustomIcon info={info} fallback={ExtensionOutlined} sx={{ fontSize: 32 }} />
             </Box>
             <Typography id={title} variant="h6" component="h2" sx={{ minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              {tn(names.length, '{name} asks for one more thing', '{name} asks for {n} more things', { name: info.name })}
+              {t('{name} asks for more', { name: info.name })}
             </Typography>
           </Box>
           <Box id={`${title}-what`}>
             <Permissions names={names} sx={{ mt: 3 }} />
           </Box>
           <Typography id={`${title}-more`} variant="body2" color="textSecondary" sx={{ mt: 2.5 }}>
-            {sentences(t('It works without this too. You can change it in Settings › Features.'), names.includes('notes.read') && t('Allow only modules you trust: one that can read notes could also pass them on.'))}
+            {sentences(t('Optional. Change it in Settings › Features.'), names.includes('notes.read') && t('Allow only modules you trust: one that can read notes could also pass them on.'))}
           </Typography>
           {problem && (
             <Box role="alert">

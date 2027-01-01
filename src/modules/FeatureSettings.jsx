@@ -347,7 +347,7 @@ function CustomRow({ m, online, onFlip, onTakeBack, onLet, onClear }) {
       {row}
       <Box role="group" aria-labelledby={`${id}-name ${id}-optional`} sx={{ pb: 1 }}>
         <Typography id={`${id}-optional`} variant="caption" component="div" sx={{ pl: 7.5, pr: 3, fontWeight: 600, color: 'text.secondary' }}>
-          {t('Only if you allow it')}
+          {t('Optional')}
         </Typography>
         {optional.map((p) => (
           <SwitchRow
