@@ -363,6 +363,7 @@ export default {
   Increase: '增加',
   Empty: '空白',
   'Delete “{title}”': '刪除「{title}」',
+  'Also changed where “{name}” was used': '用到「{name}」的地方也已變更',
   'An address, or data that has one: {example}': '網址，或含有網址的資料：{example}',
   "This picture isn't there any more": '這張圖片已不存在',
   'No picture': '沒有圖片',

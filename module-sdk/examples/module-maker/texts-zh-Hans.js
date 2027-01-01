@@ -359,6 +359,7 @@ export default {
   Increase: '增加',
   Empty: '空',
   'Delete “{title}”': '删除“{title}”',
+  'Also changed where “{name}” was used': '用到“{name}”的地方也已更改',
   'An address, or data that has one: {example}': '网址，或包含网址的数据：{example}',
   "This picture isn't there any more": '这张图片已不存在',
   'No picture': '不使用图片',

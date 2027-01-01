@@ -88,12 +88,13 @@ export function NumberInput({ label, help, value, onChange, min = -Infinity, max
 
 /**
  * A list of texts: write, add, put in another order, take away. onChange(list, what, how): { was, now, at } with 'write 0', { at } with 'add' and 'remove', { from, to } with 'move'.
- * add: what the button for another one says; least: how many have to stay; onFocus(at): one begins to write there.
+ * add: what the button for another one says; least: how many have to stay; onFocus(at): one begins to write there; onWritten(was, now): one is done with it, and it is another text.
  */
-export function OptionsInput({ label, help, value, onChange, onFocus, add: addWords = t('Add'), least = 0 }) {
+export function OptionsInput({ label, help, value, onChange, onFocus, onWritten, add: addWords = t('Add'), least = 0 }) {
   const list = Array.isArray(value) ? value : [];
   const root = useRef(null);
   const focusAt = useRef(null);
+  const began = useRef([]); // all of them as they were when one began to write
   const [held, setHeld] = useState(null); // the row that is dragged
   useEffect(() => {
     if (focusAt.current == null) return;
@@ -114,6 +115,11 @@ export function OptionsInput({ label, help, value, onChange, onFocus, add: addWo
   const take = (i, focus = true) => {
     if (focus) focusAt.current = Math.max(i - 1, 0);
     onChange(list.toSpliced(i, 1), { at: i }, 'remove');
+  };
+  const written = (i) => {
+    const [was, now] = [began.current[i], list[i]];
+    // (Not one that only changed its place.)
+    if (was && now?.trim() && !list.includes(was) && !began.current.includes(now)) onWritten?.(was, now);
   };
   const grab = (e, i) => {
     if (e.button > 0) return;
@@ -152,7 +158,11 @@ export function OptionsInput({ label, help, value, onChange, onFocus, add: addWo
               <InputBase
                 value={text}
                 placeholder={t('Empty')}
-                onFocus={() => onFocus?.(i)}
+                onFocus={() => {
+                  began.current = list;
+                  onFocus?.(i);
+                }}
+                onBlur={() => written(i)}
                 onChange={(e) => onChange(list.with(i, e.target.value), { was: text, now: e.target.value, at: i }, `write ${i}`)}
                 onKeyDown={(e) => {
                   if (isEnter(e)) add(i + 1);

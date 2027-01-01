@@ -1,8 +1,8 @@
 // The same project, written in another of its languages: a template is made once, in English, and a person gets it with the texts in their own language. What is
 // translated changes places with its translation; names of data, parts and screens stay. What can be picked, and the columns of a board, are kept in the data as they are written:
-// so a text in a block or in the data that is one of them goes along.
+// so what begins with one of them or is compared with it goes along.
 import { quote } from '../model/print.js';
-import { LANGUAGES, mapBlocks, partsOf } from '../model/project.js';
+import { LANGUAGES, mapBlocks, partsOf, picksOf, withValues } from '../model/project.js';
 import { textsOf, wordOf } from '../model/words.js';
 import { argsOf, blockOf } from '../blocks/catalogue.js';
 import { PLACES, propsOf } from '../model/catalogue.js';
@@ -28,8 +28,7 @@ export function turnTo(project, language) {
 
   const each = (object, fn) => Object.fromEntries(Object.entries(object).map(([name, value]) => [name, fn(value, name)]));
   const word = (text) => turned.get(text) ?? text;
-  const picks = new Set(partsOf(project).flatMap(({ type, props }) => propsOf(type).filter(({ kind, key }) => kind === 'options' && Array.isArray(props[key])).flatMap(({ key }) => props[key])));
-  const pick = (value) => (Array.isArray(value) ? value.map(pick) : value && typeof value === 'object' ? each(value, pick) : picks.has(value) ? word(value) : value);
+  const picks = new Set(partsOf(project).flatMap(picksOf));
   const inProps = (part) =>
     Object.fromEntries(Object.entries(part.props).map(([key, value]) => {
       const { kind } = propsOf(part.type).find((p) => p.key === key) || {};
@@ -37,7 +36,7 @@ export function turnTo(project, language) {
     }));
   const inPart = (part) => ({ ...part, props: inProps(part), ...(part.parts && { parts: part.parts.map(inPart) }) });
   const inScreen = (screen) => ({ ...screen, title: word(screen.title), ...(screen.searchHint && { searchHint: word(screen.searchHint) }), parts: screen.parts.map(inPart), bar: screen.bar.map((b) => ({ ...b, label: word(b.label) })) });
-  return {
+  const turnedOver = {
     ...project,
     language,
     languages: others,
@@ -46,18 +45,18 @@ export function turnTo(project, language) {
     summary: word(project.summary),
     places: each(project.places, (place, id) => (PLACES.some((p) => p.id === id) && place.title ? { ...place, title: word(place.title) } : place)),
     screens: each(project.screens, inScreen),
-    data: each(project.data, (field) => (field.start == null ? field : { ...field, start: pick(field.start) })),
-    logic: each(project.logic, (logic) => ({ ...logic, blocks: mapBlocks(logic.blocks, (block) => inBlock(block, word, picks)), text: inCode(logic.text, word) })),
+    logic: each(project.logic, (logic) => ({ ...logic, blocks: mapBlocks(logic.blocks, (block) => inBlock(block, word)), text: inCode(logic.text, word) })),
     files: each(project.files, (body, name) => (name.endsWith('.js') ? inCode(body, word) : body)),
   };
+  return withValues(turnedOver, (text) => (picks.has(text) ? word(text) : text));
 }
 
-function inBlock(block, word, picks) {
+function inBlock(block, word) {
   const fields = { ...block.fields };
   for (const { field, write } of argsOf(blockOf(block.type) || {})) {
     if (!(field in fields)) continue;
     // (A text that is the same in every language only counts as words when data stands in it, see blocks/write/text.js. Those without are in no translation.)
-    if (write === 'words' || (block.type === 'text' && (/\{/.test(fields[field]) || picks.has(fields[field])))) fields[field] = word(fields[field]);
+    if (write === 'words' || (block.type === 'text' && /\{/.test(fields[field]))) fields[field] = word(fields[field]);
     if (write === 'code') fields[field] = inCode(fields[field], word);
   }
   // (The one for a single thing isn't translated by itself: in the new language it is the same as for several.)

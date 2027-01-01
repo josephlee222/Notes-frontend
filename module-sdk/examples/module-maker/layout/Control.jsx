@@ -8,10 +8,10 @@ import AlignHorizontalRightRounded from '@mui/icons-material/AlignHorizontalRigh
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import WidthFullOutlined from '@mui/icons-material/WidthFullOutlined';
-import { ask, commas, language, t } from 'notes-kit/react';
+import { ask, commas, language, snack, t } from 'notes-kit/react';
 import { editData } from '../data/editData.js';
 import { kindOf, KINDS } from '../model/catalogue.js';
-import { addScreen, fieldsOf, keepWords, placeOfScreen, setProps } from '../model/project.js';
+import { addScreen, fieldsOf, keepWords, placeOfScreen, renamePick, setProps } from '../model/project.js';
 import { textsOf } from '../model/words.js';
 import { useProject } from '../state/useProject.jsx';
 import { fingerRoom, Labelled, PickInput, Segments, SwitchRow, useWide } from '../ui/controls.jsx';
@@ -111,11 +111,22 @@ export function Control({ prop, part }) {
   }
   if (kind === 'picture') return <PictureInput {...{ label, help, value }} around={name} onChange={(to, how) => set(to, how === 'write' && 'picture')} />;
   if (kind === 'options') {
+    const follow = (was, now) => {
+      const { editor, undo } = open;
+      const before = editor.project;
+      change((p) => {
+        const next = renamePick(p, name, was, now);
+        return next === p ? p : keepWords(next, was, now, new Set(textsOf(next).map((one) => one.text)));
+      });
+      const after = editor.project;
+      if (after !== before) snack(t('Also changed where “{name}” was used', { name: was }), { undo: () => editor.project === after && undo() });
+    };
     return (
       <OptionsInput
         {...{ label, help, value }}
         add={prop.add && t(prop.add)}
         onFocus={typing.start}
+        onWritten={follow}
         onChange={(list, { was, now }, how) => change((p) => (now != null ? typing.keep(p, setProps(p, name, { [key]: list }), was, now) : setProps(p, name, { [key]: list })), { merge: `options ${how} ${key} ${name}` })}
       />
     );

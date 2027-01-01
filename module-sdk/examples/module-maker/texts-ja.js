@@ -362,6 +362,7 @@ export default {
   Increase: '増やす',
   Empty: '空',
   'Delete “{title}”': '「{title}」を削除',
+  'Also changed where “{name}” was used': '「{name}」を使っていた所も変更しました',
   'An address, or data that has one: {example}': '画像のアドレス、またはアドレスが入ったデータ：{example}',
   "This picture isn't there any more": 'この画像はもうありません',
   'No picture': '画像なし',

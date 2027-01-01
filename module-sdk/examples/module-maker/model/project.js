@@ -11,8 +11,8 @@
 //
 // Names are what things are called everywhere: a part is 'addButton' in the layout, in blocks and in code. So renaming is a change in all of these.
 import { canHold, kindOf, KINDS, PLACES, propsOf, startProps } from './catalogue.js';
-import { namesIn, renameIn, renameInText } from '../made/expr.js';
-import { renameInCode, renameInLogic } from './inLogic.js';
+import { inHoles, namesIn, renameIn, renameInText } from '../made/expr.js';
+import { renameInCode, renameInLogic, valuesInCode, valuesInLogic } from './inLogic.js';
 import { COLORS, FORMAT, freeName, idFrom, isName, nameFrom, RESERVED } from './names.js';
 import { asColumn, tidy } from './tidy.js';
 
@@ -20,6 +20,7 @@ export * from './names.js';
 export { mapBlocks } from './inLogic.js';
 export { tidy };
 
+const each = (object, fn) => Object.fromEntries(Object.entries(object).map(([name, value]) => [name, fn(value, name)]));
 const without = (object, key) => Object.fromEntries(Object.entries(object || {}).filter(([k]) => k !== key));
 /** The same object with a key changed, in its place. */
 const renamed = (object, from, to) => Object.fromEntries(Object.entries(object || {}).map(([k, v]) => [k === from ? to : k, v]));
@@ -196,15 +197,17 @@ export function addScreen(project, place, title = '', screen = emptyScreen(title
 export function copyScreen(project, from) {
   const taken = partNames(project);
   const names = new Map();
+  const tabs = new Map();
   const again = (part) => {
     const name = freeName(part.name, taken);
     taken.push(name);
     names.set(part.name, name);
+    if (part.type === 'tab') tabs.set(part.name, name);
     return { ...part, name, ...(part.parts && { parts: part.parts.map(again) }) };
   };
   const { parts, bar, ...rest } = project.screens[from];
   const made = addScreen(project, placeOfScreen(project, from), rest.title || from, { ...rest, parts: parts.map(again), bar: bar.map(again) });
-  const logic = project.logic[from] && [...names].reduce((l, [a, b]) => renameInLogic(l, 'PART', a, b), project.logic[from]);
+  const logic = project.logic[from] && [...names].reduce((l, [a, b]) => renameInLogic(l, 'PART', a, b), valuesInLogic(project.logic[from], (text) => tabs.get(text) ?? text));
   return { ...made, project: logic ? setLogic(made.project, made.name, logic) : made.project };
 }
 export function removeScreen(project, name) {
@@ -268,9 +271,21 @@ const mapParts = (project, fn) => {
   return { ...project, screens: Object.fromEntries(Object.entries(project.screens).map(([name, s]) => [name, { ...s, parts: s.parts.map(go), bar: s.bar.map(go) }])) };
 };
 
+/** The properties of a part with what stands in their sums changed: inWords(text) for texts with {…} in them, inSum(sum). */
+const inProps = (props, type, inWords, inSum) =>
+  Object.fromEntries(
+    Object.entries(props || {}).map(([key, value]) => {
+      const { kind } = propsOf(type).find((p) => p.key === key) || {};
+      if (typeof value !== 'string') return [key, kind === 'options' ? value.map(inWords) : value];
+      if (kind === 'text' || kind === 'picture' || kind === 'label') return [key, inWords(value)];
+      return [key, ['sum', 'yesSum', 'list', 'data'].includes(kind) ? inSum(value) : value];
+    }),
+  );
+
 export function renamePart(project, from, to) {
   if (from === to || !isName(to) || partNames(project).includes(to)) return project;
-  return inAllLogic(mapParts(project, (part) => (part.name === from ? { ...part, name: to } : part)), 'PART', from, to);
+  const now = inAllLogic(mapParts(project, (part) => (part.name === from ? { ...part, name: to } : part)), 'PART', from, to);
+  return findPart(project, from)?.part.type === 'tab' ? renameValue(now, from, to) : now; // (tabs give the name of the one that is open)
 }
 export function renameScreen(project, from, to) {
   if (from === to || !isName(to) || RESERVED.includes(to) || project.screens[to] || filesOf(project).includes(to)) return project;
@@ -282,17 +297,9 @@ export function renameScreen(project, from, to) {
 export function renameData(project, from, to) {
   if (from === to || !isName(to) || project.data[to]) return project;
   const inWords = (text) => renameInText(text, from, to);
+  const change = (props, type) => inProps(props, type, inWords, (sum) => renameIn(sum, from, to));
   const kept = new Set(); // texts in which the name is that of a field, so they stay
   const keep = (props) => Object.values(props || {}).flat().forEach((text) => kept.add(text));
-  const change = (props, type) =>
-    Object.fromEntries(
-      Object.entries(props || {}).map(([key, value]) => {
-        const { kind } = propsOf(type).find((p) => p.key === key) || {};
-        if (typeof value !== 'string') return [key, kind === 'options' ? value.map(inWords) : value];
-        if (kind === 'text' || kind === 'picture' || kind === 'label') return [key, inWords(value)];
-        return [key, ['sum', 'yesSum', 'list', 'data'].includes(kind) ? renameIn(value, from, to) : value];
-      }),
-    );
   // In a list whose things have a field of the same name it is that one: {title} is the book's.
   const go = (part, inside) => {
     if (!part.type) return { ...part, label: inWords(part.label) };
@@ -311,6 +318,41 @@ export function renameData(project, from, to) {
     Object.entries(project.words).map(([l, all]) => [l, Object.fromEntries(Object.entries(all).flatMap(([a, b]) => (inWords(a) === a ? [[a, b]] : [[inWords(a), inWords(b)], ...(kept.has(a) ? [[a, b]] : [])])))]),
   );
   return { ...now, words };
+}
+/** All that can be picked in a part: the options of a choice, the columns of a board. */
+export const picksOf = ({ type, props }) => propsOf(type).filter(({ kind, key }) => kind === 'options' && Array.isArray(props[key])).flatMap(({ key }) => props[key]);
+/**
+ * What is picked is kept in the data as it is written. When it is written in another way, what begins with it and what is compared with it goes along: in the data, in sums, in blocks and
+ * in code. change(text) gives what it becomes, or the same. (The parts that it is picked in stay as they are.)
+ */
+export function withValues(project, change) {
+  const inSum = (sum) => valuesInCode(sum, change);
+  const inWords = (text) => inHoles(text, inSum);
+  const inStart = (value) => (typeof value === 'string' ? change(value) : Array.isArray(value) ? value.map(inStart) : value && typeof value === 'object' ? each(value, inStart) : value);
+  const now = mapParts(project, (part) => (part.type ? { ...part, props: inProps(part.props, part.type, inWords, inSum) } : { ...part, label: inWords(part.label) }));
+  return {
+    ...now,
+    data: each(project.data, (field) => (field.start == null ? field : { ...field, start: inStart(field.start) })),
+    logic: each(project.logic, (logic) => valuesInLogic(logic, change)),
+    files: each(project.files, (body, name) => (name.endsWith('.js') ? inSum(body) : body)),
+    words: each(project.words, (all) => Object.fromEntries(Object.entries(all).map(([a, b]) => [inWords(a), inWords(b)]))),
+  };
+}
+/** The same project where nothing of it had that value, or where there is another part that still gives it. */
+function renameValue(project, from, to) {
+  if (partsOf(project).some((part) => picksOf(part).includes(from))) return project;
+  let isUsed = false;
+  const now = withValues(project, (text) => (text === from ? ((isUsed = true), to) : text));
+  return isUsed ? now : project;
+}
+/** In this part something that can be picked is called `to` now. Parts that keep the same field in the data have it to pick from, too. Gives the same project where there is nothing else to change. */
+export function renamePick(project, name, from, to) {
+  const keptIn = ({ props }) => props.field || props.data?.split('.').at(-1);
+  const at = findPart(project, name);
+  const field = at && keptIn(at.part);
+  const others = partsOf(project).filter((part) => field && part.name !== name && keptIn(part) === field && picksOf(part).includes(from) && !picksOf(part).includes(to)).map((part) => part.name);
+  const now = others.reduce((p, other) => setProps(p, other, each(findPart(p, other).part.props, (value) => (Array.isArray(value) ? value.map((one) => (one === from ? to : one)) : value))), project);
+  return renameValue(now, from, to);
 }
 /** The words of a text change: its translations stay with it, unless the old one is still used somewhere (used: all texts of the project after the change). */
 export function keepWords(project, from, to, used) {
