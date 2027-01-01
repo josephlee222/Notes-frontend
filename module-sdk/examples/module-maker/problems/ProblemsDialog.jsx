@@ -13,8 +13,8 @@ import { problemIcon } from './icons.js';
 import { problemsNow, useProblems } from './useProblems.js';
 
 const LEVELS = [
-  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t("The module can't be packed while these are there."), color: 'error.main' },
-  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t("Something may not work the way it's meant to."), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
+  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t('Fix these to pack the module.'), color: 'error.main' },
+  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t('Something may not work right.'), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
   { level: 'hint', icon: LightbulbOutlined, name: () => t('Ideas'), about: () => t('The module works without these, too.'), color: 'text.secondary' },
 ];
 

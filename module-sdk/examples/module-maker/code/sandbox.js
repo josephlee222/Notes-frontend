@@ -63,7 +63,7 @@ export function wrongHere(tree, { project, made, say, code, bring, hasKit }) {
         const origin = address && /^(?:https?|wss?):\/\/[^/]+(?:\/|$)/.test(address) ? originOf(address.replace(/^ws/, 'http')) : null;
         if (!origin || sites.has(origin)) return;
         const text = t("{site} isn't allowed yet. Add it in Details, Websites.", { site: origin.replace(/^https?:\/\//, '') });
-        if (!origin.startsWith('https:')) say('warning', node.arguments[0], t('A module can only reach addresses that begin with https'));
+        if (!origin.startsWith('https:')) say('warning', node.arguments[0], t('Only addresses that begin with https work'));
         else say('warning', node.arguments[0], text, { label: t('Allow {site}', { site: origin.replace('https://', '') }), run: (p) => (p.network.includes(origin) ? p : { ...p, network: [...p.network, origin] }) });
       }
     } else if (node.type === 'MemberExpression' || node.type === 'Identifier') {

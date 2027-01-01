@@ -73,7 +73,7 @@ function PlaceFields({ id, now, wrong }) {
     page: { label: t('Title in the menu') },
     block: { label: t('Title in the Insert menu') },
     panel: { label: t("Title in the note's menu") },
-    action: { label: t("Title in the note's menu"), help: t('It says what it does: Count the words.') },
+    action: { label: t("Title in the note's menu"), help: t('Such as Count the words.') },
   }[id];
   return (
     <>

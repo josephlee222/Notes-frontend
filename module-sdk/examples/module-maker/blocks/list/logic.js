@@ -2,11 +2,11 @@ import { give, inside, num, one, txt, write } from './make.js';
 
 export const LOGIC = [
   { type: 'if', is: 'do', grows: 'if', text: 'if %1', args: [give('IF0', 'yesno')], more: [['%1', [inside('DO0')]]], guide: 'blocks-and-code', find: 'condition else otherwise when', about: 'Plus adds “else” and “else if”.' },
-  { type: 'compare', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'any', num(0)), one('OP', [['=', '=', 'is'], ['!=', '≠', "isn't"], ['<', '<', 'is less than'], ['<=', '≤', 'is at most'], ['>', '>', 'is more than'], ['>=', '≥', 'is at least']]), give('B', 'any', num(0))], guide: 'blocks-and-code', find: 'equal is less more greater than same', about: 'Compares two values. Days and texts can be compared, too.' },
+  { type: 'compare', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'any', num(0)), one('OP', [['=', '=', 'is'], ['!=', '≠', "isn't"], ['<', '<', 'is less than'], ['<=', '≤', 'is at most'], ['>', '>', 'is more than'], ['>=', '≥', 'is at least']]), give('B', 'any', num(0))], guide: 'blocks-and-code', find: 'equal is less more greater than same', about: 'Compares numbers, days or texts.' },
   { type: 'and_or', is: 'value', gives: 'yesno', text: '%1 %2 %3', args: [give('A', 'yesno'), one('OP', [['and', 'and'], ['or', 'or']]), give('B', 'yesno')], guide: 'blocks-and-code', find: 'both either', about: 'And: both. Or: at least one.' },
   { type: 'not', is: 'value', gives: 'yesno', text: 'not %1', args: [give('A', 'yesno')], guide: 'blocks-and-code', find: 'opposite', about: 'Yes when this is not so.' },
   { type: 'yes_no', is: 'value', gives: 'yesno', text: '%1', args: [one('YES', [['true', 'yes'], ['false', 'no']])], guide: 'blocks-and-code', find: 'true false on off', about: 'Yes or no.' },
-  { type: 'either', is: 'value', gives: 'any', text: 'if %1 then %2 else %3', args: [give('IF', 'yesno'), give('A', 'any', txt('')), give('B', 'any', txt(''))], guide: 'if', find: 'condition choose otherwise', about: 'The first value if this is so, and the second if not.' },
+  { type: 'either', is: 'value', gives: 'any', text: 'if %1 then %2 else %3', args: [give('IF', 'yesno'), give('A', 'any', txt('')), give('B', 'any', txt(''))], guide: 'if', find: 'condition choose otherwise', about: 'The first if this is so, else the second.' },
   { type: 'nothing', is: 'value', gives: 'any', text: 'nothing', guide: 'blocks-and-code', find: 'null none empty', about: 'Such as the answer to a closed question.' },
 
   { type: 'repeat', is: 'do', heading: 'Again and again', text: 'repeat %1 times', args: [give('N', 'number', num(3))], more: [['%1', [inside('DO')]]], guide: 'blocks-and-code', find: 'loop again', about: 'Does what is inside so many times.' },

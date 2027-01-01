@@ -55,7 +55,7 @@ export function Permissions({ wrong }) {
           <Button size="small" startIcon={<AddRounded />} aria-haspopup="menu" onClick={add}>
             {t('Ask for more')}
           </Button>
-          <Typography variant="caption" color="textSecondary" sx={{ ml: 0.5 }}>{t('Only when your code needs something that was not found.')}</Typography>
+          <Typography variant="caption" color="textSecondary" sx={{ ml: 0.5 }}>{t('For what your code needs and was not found.')}</Typography>
         </Box>
       )}
       <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('Websites')}</GroupName>

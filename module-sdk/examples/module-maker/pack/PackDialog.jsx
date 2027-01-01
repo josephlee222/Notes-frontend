@@ -159,7 +159,7 @@ const whyNot = (e) =>
     consent_needed: t('The module maker may not hand over modules. Allow it in Settings › Features.'),
     not_here: t("To pack, open the module maker from the app's menu."),
     busy: t('Close the other window with a module first.'),
-    no_click: t('That took too long. Press “Pack” once more.'),
+    no_click: t('That took too long. Try again.'),
   });
 
 /** What went wrong, near the top, and brought into view: who pressed "Pack" may have scrolled past it. */

@@ -23,8 +23,8 @@ const WORDS = [
   [/^(.+): (?:(\.\w+) files|files without an ending) can't be/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
   [/^(.+): a package can't hold a file/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
   [/^(.+) and (.+) differ only in capitals/, ([, a, b]) => [`file ${a}`, t('{a} and {b} differ only in capitals.', { a, b }), 'files']],
-  [/^(\d+) files: a package holds/, () => ['files', t('There are too many files: a module holds up to {n}', { n: 500 }), 'files']],
-  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('It is too big: {size}. A module holds up to {most} MB.', { size, most: 25 }), 'files']],
+  [/^(\d+) files: a package holds/, () => ['files', t('Too many files: up to {n}', { n: 500 }), 'files']],
+  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('Too big: {size}. Up to {most} MB.', { size, most: 25 }), 'files']],
 ];
 
 /** One of the sentences as a problem. */

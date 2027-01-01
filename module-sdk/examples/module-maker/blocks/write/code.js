@@ -97,7 +97,7 @@ export const CODE = {
     return called(w, block) || value('null');
   },
   give_back(w, block) {
-    if (!w.handler?.isFunction) w.problem(block, t('This only works in a block of your own, under “to do”.'), 'warning');
+    if (!w.handler?.isFunction) w.problem(block, t('Only in a block of your own, under “to do”.'), 'warning');
     if (w.handler) w.handler.gives = true;
     return `return ${w.value(block, 'VALUE').code};`;
   },

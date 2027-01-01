@@ -356,7 +356,7 @@ export const PLACES = [
   { id: 'page', type: 'page', name: 'Page', icon: 'WebAssetOutlined', about: 'A page of its own, in the menu of the app.', width: 390 },
   { id: 'block', type: 'codeblock', name: 'Block in a note', icon: 'ViewDayOutlined', about: 'In the text of a note, from the Insert menu.', width: 360 },
   { id: 'panel', type: 'panel', name: 'Panel beside a note', icon: 'VerticalSplitOutlined', about: 'Opens beside the note, from its menu.', width: 360 },
-  { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note, or asks first in a window.', width: 360 },
+  { id: 'action', type: 'note_action', name: "In a note's menu", icon: 'TouchAppOutlined', about: 'Does something with the note.', width: 360 },
 ];
 export const placeOf = (id) => PLACES.find((p) => p.id === id);
 

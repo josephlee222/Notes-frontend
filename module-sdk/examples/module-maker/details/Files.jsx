@@ -125,7 +125,7 @@ function Pictures({ open }) {
   const remove = async (name) => {
     const uses = picturesUse(project, name);
     const places = uses.slice(0, 3).map((use) => (use.kind === 'part' ? partTitle(use.part) : wordsFor(project, [use.name])));
-    if (uses.length && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('It shows here: {places}. There will be nothing in its place.', { places: commas(places, uses.length > 3 && '…') }), ok: t('Delete'), danger: true }))) return;
+    if (uses.length && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Used by {places}. Nothing shows there until you change it.', { places: commas(places, uses.length > 3 && '…') }), ok: t('Delete'), danger: true }))) return;
     focusBack(list, all.findIndex(([one]) => one === name));
     change((p) => withoutPicture(p, name));
     undoable(open, t('“{name}” was deleted', { name }));
