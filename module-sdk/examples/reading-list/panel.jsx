@@ -1,10 +1,11 @@
 // Beside a note: the books that are mentioned in it, and a button to add one that you are writing about.
-import { Button, List, ListItem, ListItemText, Rating } from '@mui/material';
+import { Button, List, ListItem, ListItemText } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import MenuBook from '@mui/icons-material/MenuBookOutlined';
 import { Empty, Load, Page, show, snack, start, t, useNote } from 'notes-kit/react';
 import { BookDialog } from './BookDialog.jsx';
 import { sorted, STATES, useBooks } from './books.js';
+import { Stars } from './Stars.jsx';
 import { texts } from './texts.js';
 
 function Panel() {
@@ -32,7 +33,7 @@ function Panel() {
               {books.map((book) => (
                 <ListItem key={book.id} disableGutters>
                   <ListItemText primary={book.title} secondary={[book.author, t(STATES[book.state])].filter(Boolean).join(' · ')} />
-                  {book.stars && <Rating readOnly size="small" value={book.stars} />}
+                  {book.stars && <Stars readOnly size="small" value={book.stars} />}
                 </ListItem>
               ))}
             </List>

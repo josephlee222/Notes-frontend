@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, TextField } from '@mui/material';
 import { isEnter } from '../keys.js';
 import { t } from '../texts.js';
 
 /** The dialogs of confirm() and ask(). */
 export function Confirming({ open, close, title, text, ok, danger }) {
+  const id = useId();
   return (
-    <Dialog open={open} onClose={() => close()} fullWidth maxWidth="xs">
+    <Dialog open={open} onClose={() => close()} fullWidth maxWidth="xs" aria-describedby={text ? id : undefined}>
       <DialogTitle>{title}</DialogTitle>
       {text && (
         <DialogContent>
-          <DialogContentText>{text}</DialogContentText>
+          <DialogContentText id={id}>{text}</DialogContentText>
         </DialogContent>
       )}
-      <DialogActions>
+      {/* (Whoever still holds down the key that brought this up hasn't answered it.) */}
+      <DialogActions onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}>
         {/* (Not on what can't be taken back: Enter would be too quick.) */}
         <Button autoFocus={danger} color="inherit" onClick={() => close()}>
           {t('Cancel')}
@@ -26,9 +28,10 @@ export function Confirming({ open, close, title, text, ok, danger }) {
   );
 }
 
-const tidy = (text) => text.replace(/\s+/g, ' ').trim();
+const inOneLine = (text) => text.replace(/\s+/g, ' ').trim();
+const asTyped = (text) => text.trim();
 
-export function Asking({ open, close, title, ok, value = '', taken = [], clean = tidy, check = () => '', label = t('Name'), helperText, multiline, ...field }) {
+export function Asking({ open, close, title, ok, value = '', taken = [], multiline, clean = multiline ? asTyped : inOneLine, check = () => '', label = t('Name'), helperText, ...field }) {
   const [text, setText] = useState(value);
   const made = clean(text);
   const wrong = !made ? '' : made !== value && taken.some((name) => name.toLowerCase() === made.toLowerCase()) ? t('There is one with this name already') : check(made);
@@ -53,10 +56,10 @@ export function Asking({ open, close, title, ok, value = '', taken = [], clean =
           onKeyDown={(e) => {
             if (!isEnter(e) || (multiline && !(e.ctrlKey || e.metaKey))) return;
             e.preventDefault();
-            done();
+            if (!e.repeat) done();
           }}
           {...field}
-          slotProps={{ ...field.slotProps, htmlInput: { maxLength: 60, enterKeyHint: multiline ? undefined : 'done', ...field.slotProps?.htmlInput } }}
+          slotProps={{ ...field.slotProps, htmlInput: { ...(!multiline && { maxLength: 60, enterKeyHint: 'done' }), ...field.slotProps?.htmlInput } }}
         />
       </DialogContent>
       <DialogActions>

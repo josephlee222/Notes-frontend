@@ -1,4 +1,4 @@
-// How the app looks, as a MUI theme: theme.js makes the app's own of it, and module-sdk/kit/theme.js the one of the modules
+// How the app looks, as a MUI theme: theme.js makes the app's own of it, and module-sdk/kit/react/theme.js the one of the modules
 // that use MUI, so the two always look the same. Nothing in here may need the rest of the app.
 import { alpha, createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';

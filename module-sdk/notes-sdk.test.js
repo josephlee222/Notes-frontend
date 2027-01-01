@@ -60,6 +60,13 @@ describe('a code block’s text', () => {
     shows('B');
     expect(said()).toBe('A');
   });
+  it('stays when someone else has made the same change just before', async () => {
+    const mine = sdk.block.update('B').catch((e) => e.code);
+    shows('B');
+    answer(0, 'conflict');
+    expect(await mine).toBe('conflict');
+    expect(said()).toBe('B');
+  });
 });
 
 it('asks the app to scroll, whatever it answers', async () => {

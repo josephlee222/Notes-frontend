@@ -81,6 +81,12 @@ export default [
     example: "when.opens(() => {\n  part('area').node.append(grow(el('textarea', { 'aria-label': 'Ideas' })));\n});", see: ['el', 'parts.textField'],
   },
   {
+    id: 'topmost', group: 'Little helpers', code: 'topmost()', find: 'dialog open layer floating tooltip overlay z-index top',
+    text: 'Where something that floats over the page goes: the dialog that is open, or else the page.', gives: gives('element', 'The dialog, or `document.body`.'),
+    body: ['What is beside an open dialog can\'t be seen well, pressed or read out. `toast()`, `popover()` and `openMenu()` see to it by themselves.'],
+    example: "when.pressed('hint', () => {\n  const hint = el('p', { class: 'hint' }, 'Here it is');\n  topmost().append(hint);\n  setTimeout(() => hint.remove(), 2000);\n});", see: ['dialog', 'popover', 'toast'],
+  },
+  {
     id: 'say', group: 'Little helpers', code: 'say(text, after)', find: 'accessibility aria live announce screen reader blind',
     text: 'Tells a screen reader what happened, when nothing else on the page would. Nobody sees it.',
     params: [need('text', 'text', 'What to say. Put it through `t()`.'), p('after', 'number', 'Wait so many ms first, and only say it when nothing else came.', '0')],

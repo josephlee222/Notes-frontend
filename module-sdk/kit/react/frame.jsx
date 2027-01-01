@@ -1,32 +1,26 @@
-import { Component, useEffect, useMemo, useState } from 'react';
-import { CssBaseline, ThemeProvider } from '@mui/material';
-import { onTheme, theme } from '../../notes-sdk.js';
-import { t } from '../texts.js';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { CssBaseline, GlobalStyles, ThemeProvider } from '@mui/material';
+import { fitHeight, onTheme, theme } from '../../notes-sdk.js';
 import { Hello } from './data.js';
 import { Hosts } from './hosts.jsx';
-import { Failed } from './states.jsx';
+import { Safe } from './states.jsx';
 import { themeOf } from './theme.js';
-
-/** A mistake in the module shouldn't leave an empty page. */
-class Safe extends Component {
-  state = { error: null };
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  render() {
-    return this.state.error ? <Failed error={this.state.error} title={t('Something went wrong')} onRetry={() => this.setState({ error: null })} /> : this.props.children;
-  }
-}
 
 /** What is around every page: the look, the ground, and the places for menus, questions and messages. */
 export function Frame({ hello, children }) {
-  const [told, setTold] = useState(theme);
-  useEffect(() => onTheme(setTold), []);
+  const told = useSyncExternalStore(onTheme, theme);
   const look = useMemo(() => themeOf(told), [told]);
+  const action = hello.slot?.type === 'note_action';
+  useEffect(() => {
+    // (Not before it is drawn: the app opens its dialog for whatever has a height, and a bare page has one.)
+    if (action) fitHeight();
+  }, [action]);
   return (
     <Hello value={hello}>
       <ThemeProvider theme={look}>
         <CssBaseline />
+        {/* (What lies over the page has no height of its own there, and a question alone would never be seen.) */}
+        {action && <GlobalStyles styles={{ 'body:has(> .MuiModal-root)': { minHeight: 320 } }} />}
         <Safe>{children}</Safe>
         <Hosts />
       </ThemeProvider>

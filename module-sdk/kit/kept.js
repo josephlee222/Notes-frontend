@@ -10,6 +10,7 @@ const FINAL = new Set(['storage_full', 'consent_needed', 'unknown_method', '-326
 
 const isPlain = (v) => !!v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const copy = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 // An emoji that was cut in two, as by text.slice(0, 20), leaves half a character. The server keeps nothing with one in it, so all that goes with it would never be saved.
 const HALF = /\p{Surrogate}/gu;
@@ -46,7 +47,10 @@ export function mergeFields(mine, theirs, before) {
  */
 export function kept(key, fallback, { merge = mergeFields, delay = 600, store = storage, page = globalThis.window } = {}) {
   const listeners = new Set();
-  let base = fallback; // what the server has, as far as is known
+  // (Copies, as the value may be changed in place: then it would no longer differ from what it was.)
+  const nothing = copy(fallback);
+  let base = nothing; // what the server has, as far as is known
+  let unheard; // what was sent last without an answer: it may have arrived
   let stamp; // its updated_at; null when nothing is kept, undefined before it was read
   let readAt = 0;
   let dirty = false;
@@ -62,7 +66,7 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
     error: null,
     saving: false,
     state: { value: fallback, ready: false, error: null, saving: false },
-    load: () => (reading ||= read().finally(() => (reading = null))),
+    load: () => load(),
     set(next) {
       it.value = typeof next === 'function' ? next(it.value) : next;
       dirty = true;
@@ -82,10 +86,17 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
       return () => listeners.delete(fn);
     },
   };
+  const load = (quietly) => (reading ||= read(quietly).finally(() => (reading = null)));
   function tell() {
     it.saving = dirty || !!sending;
     it.state = { value: it.value, ready: it.ready, error: it.error, saving: it.saving };
-    listeners.forEach((fn) => fn(it));
+    for (const fn of [...listeners]) {
+      try {
+        fn(it);
+      } catch (e) {
+        console.error(e); // (a page that can't be drawn must not keep this from being saved)
+      }
+    }
   }
   function later(ms) {
     clearTimeout(timer);
@@ -93,14 +104,16 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
   }
   /** Take in what the server has, with what was changed here. */
   function take(value, at) {
-    const theirs = at ? value : fallback;
-    it.value = dirty ? merge(it.value, theirs, base) : theirs;
-    if (dirty && same(it.value, theirs)) dirty = false;
-    base = theirs;
+    const theirs = at ? value : copy(nothing);
+    const was = unheard !== undefined && same(theirs, unheard) ? unheard : base;
+    base = copy(theirs);
+    unheard = undefined;
+    it.value = dirty ? merge(it.value, theirs, was) : theirs;
+    if (dirty && same(it.value, base)) dirty = false;
     stamp = at ?? null;
     readAt = Date.now();
   }
-  async function read() {
+  async function read(quietly) {
     try {
       while (sending) await sending;
       const asked = saves;
@@ -112,20 +125,22 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
       it.error = null;
       if (dirty && !timer) later(0);
     } catch (e) {
-      it.error = e;
+      if (!quietly) it.error = e;
       throw e;
     } finally {
       tell();
     }
   }
   async function send() {
-    const mine = keepable(it.value);
+    let mine;
     dirty = false;
     saves++;
     tell();
     try {
+      mine = keepable(copy(it.value));
       stamp = (await store.set(key, mine, { updatedAt: stamp })).updated_at;
       base = mine;
+      unheard = undefined;
       readAt = Date.now();
       tries = 0;
       it.error = null;
@@ -135,6 +150,7 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
         take(e.data.value, e.data.updated_at);
         if (dirty) later(0);
       } else {
+        unheard = mine;
         it.error = e;
         if (!FINAL.has(e.code)) later(RETRY[Math.min(tries++, RETRY.length - 1)]);
       }
@@ -146,14 +162,21 @@ export function kept(key, fallback, { merge = mergeFields, delay = 600, store = 
   }
 
   // The last words when the page goes. (When something is on its way already, its updated_at isn't known here yet, and it was compared with what the server
-  // has: so this one goes without.)
+  // has: so this one goes without. The timer stays, for a page that is brought back as it was.)
+  let gone = false;
   page?.addEventListener('pagehide', () => {
+    gone = true;
     if (!dirty || !it.ready) return;
-    clearTimeout(timer);
-    store.set(key, keepable(it.value), sending ? {} : { updatedAt: stamp }).catch(() => {});
+    unheard = keepable(copy(it.value));
+    store.set(key, unheard, sending ? {} : { updatedAt: stamp }).catch(() => {});
   });
   page?.document?.addEventListener('visibilitychange', () => {
-    if (page.document.visibilityState === 'visible' && it.ready && !dirty && Date.now() - readAt > STALE) it.load().catch(() => {});
+    const back = page.document.visibilityState === 'visible';
+    // (A phone may end a page that is out of sight without a word.)
+    if (!back && !gone) it.flush();
+    if (back) gone = false;
+    // (Without a word when that fails: what there is still shows, and nothing is unsaved.)
+    if (back && it.ready && !dirty && Date.now() - readAt > STALE) load(true).catch(() => {});
   });
   return it;
 }

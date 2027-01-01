@@ -1,10 +1,11 @@
 // What is in a module, as the app's server says it (app/modules/custom in the backend): for the module in the preview, and for a
 // package that it offers itself (packages.offer). Nothing is checked here: pack.mjs does that, and the server.
 
-/** module.json as the app gets it. */
+const host = (url) => String(url).replace(/^https?:\/\//, '').replace(/\/.*/, '');
+/** module.json as the app gets it. (The permissions are in the server's words, see asks() in app/modules/custom/__init__.py.) */
 export const infoOf = (manifest) => ({
   ...manifest,
-  permissions: [...(manifest.permissions || []).filter((p) => p !== 'ui'), ...(manifest.network || []).map((host) => `network:${host}`)],
+  permissions: [...(manifest.permissions || []).filter((p) => p !== 'ui').map((p) => (p === 'webhooks' && manifest.webhook ? `webhooks:${manifest.webhook.include || 'ids'}:${host(manifest.webhook.url)}` : p)), ...(manifest.network || []).map((url) => `network:${host(url)}`)],
   slots: (manifest.slots || []).map((slot) => ({ title: slot.type === 'codeblock' ? `${manifest.name} block` : manifest.name, ...slot, entry: slot.entry || manifest.entry || 'index.html' })),
 });
 

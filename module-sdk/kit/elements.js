@@ -10,9 +10,11 @@ function build(node, props, children) {
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     // (What isn't text, like checked or value: as a property, where the element has one.)
     else if (typeof v !== 'string' && k in node && node.namespaceURI !== SVG) node[k] = v;
-    else node.setAttribute(k, v === true ? '' : v);
+    else node.setAttribute(k, v === true && !k.startsWith('aria-') ? '' : v);
   }
   node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
+  // (Last, when a list has its options and a slider its limits. For a text area it is no attribute at all.)
+  if (props?.value != null && props.value !== false && 'value' in node) node.value = props.value;
   return node;
 }
 
@@ -53,9 +55,13 @@ export function grow(area) {
   }
   const fit = () => {
     if (!area.isConnected) return; // (nothing to measure)
+    // (With as much room under it meanwhile as it had: the page would be shorter for a moment, and jump.)
+    const { marginBottom } = area.style;
+    area.style.marginBottom = `${area.offsetHeight}px`;
     area.style.height = 'auto';
     // (With its border, if it has one.)
     area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
+    area.style.marginBottom = marginBottom;
   };
   growing.set(area, fit);
   area.addEventListener('input', fit);
@@ -110,7 +116,7 @@ export function keepFocus(root, draw, fallback) {
   const was = root.contains(document.activeElement) && document.activeElement;
   const key = was && was.closest('[data-key]')?.dataset.key;
   draw();
-  if (!was || (was.isConnected && document.activeElement !== document.body)) return;
+  if (!was || (document.activeElement && document.activeElement !== document.body)) return; // (it kept it, or the drawing gave it to something)
   // (What only went to another place lost it, too.)
   const now = (was.isConnected && was) || (key != null && root.querySelector(`[data-key="${CSS.escape(key)}"]`)) || fallback?.(key);
   now?.focus({ preventScroll: true });
@@ -123,6 +129,9 @@ export function giveBack(before) {
   now?.focus?.({ preventScroll: true });
 }
 
+/** Where what floats over the page goes: into the dialog that is open, if there is one. What is beside that can't be seen well, pressed or read out. */
+export const topmost = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+
 // (Hidden here and not in kit.css, which pages with React don't have.)
 const UNSEEN = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', 'clip-path': 'inset(50%)', 'white-space': 'nowrap' };
 let line = null;
@@ -131,9 +140,12 @@ let saying = 0;
 export function say(text, after = 0) {
   clearTimeout(saying);
   let wait = after;
-  if (!line?.isConnected) {
+  // (A dialog of MUI keeps what was there before it from screen readers, also for a moment after it was closed. What comes after that they hear.)
+  const where = topmost();
+  if (line?.parentNode !== where || line.getAttribute('aria-hidden')) {
+    line?.remove();
     line = el('div', { role: 'status', style: UNSEEN });
-    document.body.append(line);
+    where.append(line);
     wait = Math.max(after, 100); // (it has to be there before there is something in it)
   }
   line.textContent = ''; // (the same words twice are news too)

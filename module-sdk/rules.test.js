@@ -101,6 +101,9 @@ describe('files', () => {
     expect(errors(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`${i}.js`, ''])))[0]).toMatch(/502 files/);
     expect(errors({ 'big.wasm': 'x'.repeat(26 * 1024 * 1024) })[0]).toMatch(/26\.0 MB/);
   });
+  it('warns of names that the server looks for in other letters', () => {
+    expect(check(pack(manifest(), { 'my app.js': '', 'bilder/größe.png': 'x' })).warnings).toEqual([expect.stringMatching(/^bilder\/größe\.png: the app can't find/)]);
+  });
   it('says when module.json is missing or broken', () => {
     expect(check(new Map()).errors[0]).toMatch(/no module\.json/);
     expect(check(new Map([['module.json', Buffer.from('{ "id": }')]])).errors[0]).toMatch(/isn't valid JSON/);
@@ -118,7 +121,7 @@ describe('pages', () => {
     expect(page('<script src="https://cdn.example/x.js"></script>')[0]).toMatch(/another website/);
     expect(page('<link rel="stylesheet" href="//fonts.example/x.css">')[0]).toMatch(/another website/);
     expect(page('<script type="module" src="/assets/app.js"></script>')[0]).toMatch(/Write \.\/assets\/app\.js/);
-    expect(page('<script src="./other.js"></script>')[0]).toMatch(/isn't in the folder/);
+    expect(page('<script src="./other.js"></script>')[0]).toMatch(/isn't in the package/);
   });
   it('leaves the rest alone', () => {
     const fine = [

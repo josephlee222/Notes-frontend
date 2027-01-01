@@ -1,7 +1,7 @@
 // Joins the scripts and styles of a module's pages into a few small files, for modules that use JSX or a library (the kit,
 // React, MUI): browsers can't read JSX, and "@mui/material" isn't an address. pack.mjs packs what comes out of it, and
 // preview.mjs shows the same module while it is being written. It needs this repository's own libraries (`npm ci`).
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TextEncoder } from 'node:util';
@@ -21,19 +21,33 @@ const ALIASES = {
 
 // The licences of the libraries that went in have to come along with them.
 const LICENSES = 'licenses.txt';
-// Fonts from npm name a .woff after the .woff2, for browsers from before 2018. It can't be in a package, and nobody would fetch it.
-const OLD_FONT = /,\s*url\([^)]*\.woff["']?\)\s*format\(["']?woff["']?\)/g;
+// Fonts from npm name a .woff or .ttf after the .woff2, for browsers from before 2018. It can't be in a package, and nobody would fetch it.
+const OLD_FONT = /,\s*url\([^)]*\.(?:woff|ttf)["']?\)\s*format\(["']?(?:woff|truetype)["']?\)/g;
+// What may be written into the code that names it when it is small, as data:. The app's rules let a page show such an address, but not fetch it or start a worker from it.
+const IN_PLACE = /\.(?:png|jpe?g|gif|webp|svg|ico|woff2)$/i;
+/** There is one of each in a page, and it is this repository's: npm also puts a React, maybe another version, beside a library that works with React. */
+export const SHARED = ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled'];
 
 // (Not "./a.js", "/a.js", "C:/a.js" or "https://…".)
 const bare = (source) => /^[@\w][^:]*$/.test(source);
-const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[\w*{}\s,$]+\sfrom\s*)?["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/g;
+// Comments, texts and patterns: what is in them isn't code, also when it reads like an import.
+const NOT_CODE = /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/(?<=(?:^|[=(,:[!&|?{};>]|\breturn)\s*\/)(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//g;
+// (With a number for each text, see importsOf.)
+const IMPORT = /(?<![.\w$])(?:(?:import|export)\b\s*(?:[\w$*\s,]*(?:\{[^{}]*\})?[\w$*\s,]*\bfrom\s*)?|import\(\s*)"(\d+)"/g;
+
+/** What a script imports: ['./a.js', 'react']. */
+function importsOf(code) {
+  const texts = [];
+  const bones = code.replace(NOT_CODE, (all) => (/^["'`]/.test(all) ? `"${texts.push(all.slice(1, -1)) - 1}"` : ' '));
+  return [...bones.matchAll(IMPORT)].map(([, n]) => texts[n]);
+}
 
 /** Whether these files have to be built: there is JSX in them, or something is imported by name. `files`: Map of path -> bytes. */
 export function needsBuild(files) {
   for (const [path, body] of files) {
     if (/\.jsx$/.test(path)) return true;
     if (!/\.m?js$/.test(path)) continue;
-    for (const [, a, b] of new TextDecoder().decode(body).matchAll(IMPORT)) if (bare(a || b)) return true;
+    if (importsOf(new TextDecoder().decode(body)).some(bare)) return true;
   }
   return false;
 }
@@ -105,7 +119,9 @@ function modulePlugin(root, pages) {
       if (/^\.{1,2}\/(?:.*\/)?notes-sdk\.js$/.test(source)) return ALIASES['notes-sdk'];
       if (!bare(source) || !importer) return null;
       // (From the module's own folder first, which may be anywhere and have libraries of its own.)
-      const found = (await this.resolve(source, importer, { skipSelf: true })) || (await this.resolve(source, join(sdk, 'build.mjs'), { skipSelf: true }));
+      const from = SHARED.some((name) => `${source}/`.startsWith(`${name}/`)) ? [join(sdk, 'build.mjs')] : [importer, join(sdk, 'build.mjs')];
+      let found = null;
+      for (const at of from) found ||= await this.resolve(source, at, { skipSelf: true });
       return found || this.error(`${relative(root, importer.split('?')[0])} imports "${source}", which isn't there${nearIcons(source)}`);
     },
     load(id) {
@@ -139,7 +155,6 @@ export async function viteConfig(root, manifest) {
       publicDir: false,
       logLevel: 'warn',
       plugins: [kitPlugin(), modulePlugin(root, pages), react()],
-      resolve: { dedupe: ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled'] },
     },
   };
 }
@@ -178,15 +193,6 @@ export async function buildAlone(root, manifest) {
   return files;
 }
 
-/** Everything in a folder as [path, absolute path], with "/" in the paths. */
-function* walk(folder, root = folder) {
-  for (const name of readdirSync(folder).sort()) {
-    const file = join(folder, name);
-    if (statSync(file).isDirectory()) yield* walk(file, root);
-    else yield [relative(root, file).split(sep).join('/'), file];
-  }
-}
-
 /** The licences of these fonts, as lie beside them or in the folder of their package. */
 function fontLicences(files, root) {
   const all = new Map(); // licence -> the fonts that have it
@@ -199,6 +205,9 @@ function fontLicences(files, root) {
   }
   return [...all].map(([licence, fonts]) => `## ${fonts.join(', ')}\n\n${readFileSync(licence, 'utf8').trim()}\n`);
 }
+
+/** Where a picture or a font goes: by its folder, as of two with one name (a/p.png, b/p.png) sometimes this one and sometimes that one would be the first. */
+const placeOf = (from) => posix.join('assets', posix.dirname(from.replace(/^.*node_modules\//, '').replace(/^(?:\.\.\/|\w:\/)+/, '')), '[name][extname]');
 
 /** How much a page fetches before it can be used, as it goes over the line: { path, files, size }. (What it imports later, such as the texts of a language, isn't in it.) */
 function loadOf(page, output, root) {
@@ -215,11 +224,11 @@ function loadOf(page, output, root) {
 }
 
 /**
- * The module as browsers can run it: { files: Map of path -> bytes, pages: what each page fetches }. What the pages use is found by itself; module.json, the icon and
- * the files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt"); scripts in
+ * The module as browsers can run it: { files: Map of path -> bytes, pages: what each page fetches }. What the pages use is found by itself; of `given` (what is in the
+ * folder, path -> bytes) module.json, the icon and the files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt"). Scripts in
  * "standalone" are made by themselves (see above).
  */
-export async function build(root, manifest) {
+export async function build(root, manifest, given) {
   let vite;
   try {
     vite = await import('vite');
@@ -234,7 +243,7 @@ export async function build(root, manifest) {
     build: {
       write: false,
       modulePreload: { polyfill: false },
-      assetsInlineLimit: 2048,
+      assetsInlineLimit: (file, content) => IN_PLACE.test(file) && content.length < 2048,
       chunkSizeWarningLimit: 2000,
       reportCompressedSize: false,
       license: { fileName: LICENSES },
@@ -245,7 +254,7 @@ export async function build(root, manifest) {
         output: {
           entryFileNames: 'js/[name].js',
           chunkFileNames: ({ isDynamicEntry }) => (isDynamicEntry ? 'js/[name].js' : 'js/shared.js'),
-          assetFileNames: ({ names, originalFileNames }) => (names[0]?.endsWith('.css') && !originalFileNames.length ? 'assets/shared.css' : 'assets/[name][extname]'),
+          assetFileNames: ({ names: [name], originalFileNames: [from] }) => (name?.endsWith('.css') ? `assets/${from ? '[name]' : 'shared'}.css` : placeOf(from || '')),
         },
         onLog: (level, log, go) => log.code !== 'MODULE_LEVEL_DIRECTIVE' && go(level, log),
       },
@@ -253,7 +262,7 @@ export async function build(root, manifest) {
   });
   const { output } = await made.catch((e) => {
     // (What is wrong in the module, without where in the tools that was found.)
-    throw new Error(e.message.replace(/^\s+at .*$\n?/gm, '').trim(), { cause: e });
+    throw new Error(e.message.replace(/^\s+at .*$\n?/gm, '').replace(/JSX syntax is disabled.*/, 'A file with JSX in it needs a name that ends in .jsx').trim(), { cause: e });
   });
   const files = new Map();
   const text = new TextEncoder();
@@ -266,10 +275,12 @@ export async function build(root, manifest) {
     if (file.fileName.endsWith('.css')) styles.push((body = String(body).replace(OLD_FONT, '')));
     files.set(file.fileName, typeof body === 'string' ? text.encode(body) : body);
   }
-  for (const path of files.keys()) if (path.endsWith('.woff') && !styles.join('').replaceAll('.woff2', '').includes(posix.basename(path))) files.delete(path);
+  for (const path of files.keys()) if (/\.(?:woff|ttf)$/.test(path) && !styles.join('').replaceAll('.woff2', '').includes(posix.basename(path))) files.delete(path);
   for (const [path, body] of await buildAlone(root, manifest)) files.set(path, body);
-  if (existsSync(join(root, 'public'))) for (const [path, file] of walk(join(root, 'public'))) files.set(path, readFileSync(file));
-  if (typeof manifest.icon === 'string' && existsSync(join(root, manifest.icon))) files.set(manifest.icon, readFileSync(join(root, manifest.icon)));
-  files.set('module.json', readFileSync(join(root, 'module.json')));
+  for (const [path, body] of given) {
+    const name = path.startsWith('public/') ? path.slice('public/'.length) : path === 'module.json' || path === manifest.icon ? path : null;
+    if (name && path !== name && files.has(name)) throw new Error(`${path} would take the place of ${name} in the package: give it another name`);
+    if (name) files.set(name, body);
+  }
   return { files, pages: pages.map((page) => loadOf(page, output, root)) };
 }

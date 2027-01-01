@@ -3,8 +3,8 @@ import { DUR, EASE } from '../../src/motion/tokens.js';
 
 export { DUR, EASE, transition } from '../../src/motion/tokens.js';
 
-/** Whether the person prefers less motion. */
-export const reduced = () => getComputedStyle(document.documentElement).getPropertyValue('--notes-medium').trim() === '0ms';
+/** Whether the person prefers less motion. (A packed kit.css has 0s where it says 0ms here.) */
+export const reduced = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notes-medium')) === 0;
 
 /**
  * Animate an element (Web Animations): animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }). Gives a promise that is

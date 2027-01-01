@@ -32,7 +32,8 @@ async function drawOthers() {
   const at = column && `${board.id}/${column.id}`;
   if (!column) {
     drawn = '';
-    refill(more, 'none', () => (board.columns.length ? el('p', null, t('Pick a column to put this note on the board.')) : null));
+    const hint = board.columns.length ? t('Pick a column to put this note on the board.') : '';
+    refill(more, hint, () => (hint ? el('p', null, hint) : null));
     return;
   }
   const now = board;

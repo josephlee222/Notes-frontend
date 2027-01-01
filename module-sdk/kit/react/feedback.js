@@ -2,6 +2,8 @@
 import { bar, ui } from '../../notes-sdk.js';
 import { say } from '../elements.js';
 import { t } from '../texts.js';
+import { OpenMenu } from './menu.jsx';
+import { Message } from './message.jsx';
 import { Asking, Confirming } from './questions.jsx';
 
 const GONE = 400; // ms after which a dialog that was closed has faded away
@@ -18,6 +20,11 @@ export const subscribe = (fn) => {
   return () => listeners.delete(fn);
 };
 export const shown = () => now;
+/** One with a mistake in it goes, and the page stays. */
+const broken = (close) => () => {
+  close();
+  snack(t('Something went wrong'));
+};
 
 /**
  * Open a menu under what was pressed: onClick={(e) => openMenu(e, [{ label: t('Edit'), icon: Edit, onPick: edit }])}. Its items are those of the app bar's
@@ -26,9 +33,9 @@ export const shown = () => now;
  */
 export function openMenu(at, items, { label = '' } = {}) {
   const anchor = at.currentTarget || at;
-  set({ menu: { id: ++count, anchor, items, label, open: true } });
+  set({ menu: { id: ++count, Component: OpenMenu, props: { anchor, items, label }, open: true, close: closeMenu, broken: broken(closeMenu) } });
 }
-export const closeMenu = () => now.menu && set({ menu: { ...now.menu, open: false } });
+const closeMenu = () => now.menu && set({ menu: { ...now.menu, open: false } });
 
 /**
  * Show a dialog of your own, and wait for what comes of it: const saved = await show(EditCard, { card }). Your component gets { open, close } with the
@@ -44,7 +51,7 @@ export const show = (Component, props) =>
       setTimeout(() => set({ dialogs: now.dialogs.filter((d) => d.id !== id) }), GONE);
       resolve(value);
     };
-    set({ dialogs: [...now.dialogs, { id, Component, props, open: true, close }] });
+    set({ dialogs: [...now.dialogs, { id, Component, props, open: true, close, broken: broken(close) }] });
   });
 
 /** Whether to go on: if (await confirm({ title: t('Delete this recipe?'), text, ok: t('Delete'), danger: true })) … */
@@ -62,7 +69,7 @@ export const ask = (what) => show(Asking, what);
  */
 export function snack(text, { undo, action = undo && { label: t('Undo'), run: undo } } = {}) {
   if (!action && !bar.here) return void ui.toast(text).catch(() => {});
-  set({ snack: { id: ++count, text, action, open: true } });
+  set({ snack: { id: ++count, Component: Message, props: { text, action }, open: true, close: hideSnack, broken: hideSnack } });
   say(text);
   return undefined;
 }

@@ -71,6 +71,17 @@ describe('a garden', () => {
     expect(b.months).toEqual(['2026-12']);
   });
 
+  it('leaves out a day that its month doesn’t have', async () => {
+    const w = world();
+    w.kept.set('m:2026-11', { value: { v: 1, since: 1, d: { 30: [4, '', 5, 5], 31: [5, 'Who knows', 5, 5] } }, at: 's0' });
+    const a = w.device('a');
+    await a.refresh('2026-11');
+    expect(a.daysIn('2026-11').map((d) => d.day)).toEqual(['2026-11-30']);
+    a.set('2026-11-29', { mood: 2 });
+    await w.tick();
+    expect(Object.keys(w.kept.get('m:2026-11').value.d)).toEqual(['29', '30', '31']); // (it stays as it was)
+  });
+
   it('sends words soon after they are typed, many letters at a time', async () => {
     const w = world();
     const a = w.device('a');

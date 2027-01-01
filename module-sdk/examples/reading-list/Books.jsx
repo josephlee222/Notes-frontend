@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Fab, List, ListItemButton, ListItemText, ListSubheader, Rating } from '@mui/material';
+import { Fab, List, ListItemButton, ListItemText, ListSubheader } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import MenuBook from '@mui/icons-material/MenuBookOutlined';
 import Sort from '@mui/icons-material/Sort';
 import { Empty, Load, openPage, Page, show, t, TopBar, useStored } from 'notes-kit/react';
 import { BookDialog } from './BookDialog.jsx';
 import { sorted, SORTS, STATES, useBooks } from './books.js';
+import { Stars } from './Stars.jsx';
 
 export function Books() {
   const all = useBooks();
@@ -62,7 +63,7 @@ function Shelf({ title, books }) {
       {books.map((book) => (
         <ListItemButton key={book.id} onClick={() => openPage('book', { id: book.id })}>
           <ListItemText primary={book.title} secondary={book.author} sx={{ overflowWrap: 'anywhere' }} />
-          {book.stars && <Rating readOnly size="small" value={book.stars} />}
+          {book.stars && <Stars readOnly size="small" value={book.stars} />}
         </ListItemButton>
       ))}
     </List>

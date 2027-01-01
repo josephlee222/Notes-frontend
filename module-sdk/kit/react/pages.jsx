@@ -2,7 +2,9 @@ import { Activity, useLayoutEffect, useRef } from 'react';
 import { Box } from '@mui/material';
 import { isTyping } from '../keys.js';
 import { animate } from '../motion.js';
-import { lastWay, scrollBack, useStack } from './stack.js';
+import { drawBar } from './bar.js';
+import { comeBack, lastWay, useStack } from './stack.js';
+import { Safe } from './states.jsx';
 
 /**
  * The pages of your module, by name; the first one is where it starts: <Pages list={List} recipe={Recipe} />. openPage('recipe', { id }) opens one over
@@ -11,12 +13,15 @@ import { lastWay, scrollBack, useStack } from './stack.js';
  */
 export function Pages(pages) {
   const stack = useStack();
+  useLayoutEffect(drawBar, [stack]); // (the page that is open now may have no <TopBar>)
   return stack.map((page, i) => {
     const Shown = pages[page.name ?? Object.keys(pages)[0]];
     return (
       <Activity key={page.id} mode={i === stack.length - 1 ? 'visible' : 'hidden'}>
         <Coming page={page}>
-          <Shown {...page.props} />
+          <Safe>
+            <Shown {...page.props} />
+          </Safe>
         </Coming>
       </Activity>
     );
@@ -29,7 +34,7 @@ function Coming({ page, children }) {
   // (Runs each time that the page is shown.)
   useLayoutEffect(() => {
     if (!lastWay()) return;
-    scrollBack(page);
+    comeBack(page);
     // (Only a fade: with a transform, what is fixed to the window would hang on the page until it ends. <Page> moves what is in it.)
     animate(node.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'linear' });
     // Who goes on with the keyboard is where they were on a page that shows again, and at the beginning of a new one. (A field would bring up the keys of a phone.)
@@ -71,7 +76,8 @@ export function Page({ width = 720, fab, children, sx, ...props }) {
       <Box ref={node} component="main" {...props} sx={[{ maxWidth: width, mx: 'auto', px: { xs: 2, sm: 3 }, pt: 2, pb: fab ? 12 : 4 }, sx].flat()}>
         {children}
       </Box>
-      {fab && <Box sx={{ position: 'fixed', zIndex: 'fab', right: { xs: 16, sm: 24 }, bottom: { xs: 'max(16px, env(safe-area-inset-bottom))', sm: 24 } }}>{fab}</Box>}
+      {/* (The class: MUI keeps it in its place when the scroll bar goes, under a dialog.) */}
+      {fab && <Box className="mui-fixed" sx={{ position: 'fixed', zIndex: 'fab', right: { xs: 16, sm: 24 }, bottom: { xs: 'max(16px, env(safe-area-inset-bottom))', sm: 24 } }}>{fab}</Box>}
     </>
   );
 }

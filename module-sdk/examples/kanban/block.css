@@ -157,3 +157,14 @@ ul:not(:empty) + textarea {
 .dragging p {
   visibility: hidden;
 }
+/* (Contrast themes take shadows and grounds away.) */
+@media (forced-colors: active) {
+  .card {
+    outline: 1px solid;
+  }
+  .lane.drop,
+  .card:focus-visible,
+  textarea {
+    outline: 2px solid Highlight;
+  }
+}

@@ -30,7 +30,7 @@ export default [
       need('saved', 'function', 'Runs when a change is saved: `(change, was, now)`.'), need('lost', 'function', 'Runs when one can\'t be made: `(change, error)`. Its code is `gone` when `edit` gave `null`.'), p('patience', 'number', 'How long to wait for the newer text after a conflict, in ms.', '10000')),
     gives: gives('object', '', [
       p('make(change)', 'command', 'Make a change, `{ edit }`: `edit(code)` gives the new text from whatever it is by then. The same text when there is nothing to do, `null` when it can\'t be made any more.'),
-      p('text()', 'command', 'The text with every change in it, also those that aren\'t saved yet.'), p('heard()', 'command', 'Call it when the app told a new text, in `onContext`.'), p('waiting', 'list', 'The changes that aren\'t saved yet.'),
+      p('text()', 'command', 'The text with every change in it, also those that aren\'t saved yet.'), p('heard()', 'command', 'Call it when the app told a new text, in `onContext`.'), p('after(run)', 'command', 'Runs a function once all changes that wait now are saved or lost. At once when none does.'), p('waiting', 'list', 'The changes that aren\'t saved yet.'),
     ]),
     example: "const changes = changesTo({\n  read: () => context().code,\n  write: block.update,\n  saved: () => {},\n  lost: (change, error) => toast(trouble(error)),\n});\nonContext(() => changes.heard());\nwhen.pressed('add', () => changes.make({ edit: (code) => `${code}\\n- ${data.draft}` }));",
     see: ['block.update', 'historyOf'],

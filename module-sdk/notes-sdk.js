@@ -80,6 +80,7 @@ own?.addEventListener('message', (e) => {
     const at = given.findIndex((g) => g.code === next.code);
     // Our own change coming back, with newer ones still on their way: those are what the block says now.
     const late = at >= 0 && at < given.length - 1;
+    if (at >= 0) given[at].told = true;
     given = at >= 0 ? given.slice(at + 1) : [];
     if (late) next = { ...next, code: shown.code };
     shown = next;
@@ -465,7 +466,8 @@ export const block = {
       await request('block.update', { code, was });
     } catch (e) {
       given = given.filter((g) => g !== mine);
-      if (shown.code === code) shown = { ...shown, code: was };
+      // (Not when the app says the same by now: then someone else made this very change.)
+      if (shown.code === code && !mine.told) shown = { ...shown, code: was };
       throw e;
     }
   },

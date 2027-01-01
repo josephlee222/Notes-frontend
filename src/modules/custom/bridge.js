@@ -85,7 +85,7 @@ export function makesNote(to) {
 export const wentInside = (doc = document) => doc.hasFocus() && !!doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.tagName !== 'IFRAME';
 let inside = false;
 globalThis.addEventListener?.('blur', () => (inside = wentInside()));
-globalThis.addEventListener?.('focus', () => (inside = false));
+for (const type of ['focus', 'pointerdown', 'keydown']) globalThis.addEventListener?.(type, () => (inside = false), { capture: true });
 /**
  * Whether the person has just done something: in the app or the module (browsers count a click in a frame for the page
  * around it too). Inside a note only what they did in the module itself: they came to read or write, and typing isn't

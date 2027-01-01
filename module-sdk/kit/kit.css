@@ -99,6 +99,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+    max-width: 100%;
     min-height: 2.5rem;
     padding: 8px 20px;
     border: 0;
@@ -111,6 +112,15 @@
     user-select: none;
     -webkit-user-select: none;
     transition: background-color var(--notes-short) linear, opacity var(--notes-short) linear;
+  }
+  /* (A name that someone gave may be one long word.) */
+  .button > span {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .compact .button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .button.primary {
     background: var(--notes-accent);
@@ -326,6 +336,7 @@
     position: fixed;
     inset: 0;
     z-index: 20;
+    touch-action: none;
   }
   .scrim.dim {
     background: rgba(0, 0, 0, 0.4);
@@ -454,7 +465,6 @@
     color: var(--notes-text);
     box-shadow: var(--shadow);
     overscroll-behavior: contain;
-    scroll-padding-bottom: 72px;
   }
   .dialog.wide {
     width: min(560px, calc(100vw - 32px));
@@ -498,7 +508,7 @@
     background: var(--notes-paper);
   }
   .dialog-actions .start {
-    margin: 0 auto 0 -12px;
+    margin: 0 auto 0 -4px;
   }
 
   /* ---- The message at the bottom ---- */
@@ -633,6 +643,14 @@
     .snack,
     .popover {
       border: 1px solid;
+    }
+    /* (A drawing keeps a colour that it was given, which may be black on black.) */
+    .icon {
+      color: inherit !important;
+    }
+    .spinner {
+      border-color: CanvasText;
+      border-top-color: Canvas;
     }
     .field :is(input, textarea):focus,
     .menu > button:focus-visible {

@@ -27,11 +27,12 @@ export function themeOf({ mode, colors: c = {}, font, motion = {} }) {
     },
     typography: { fontFamily: font ?? look.typography.fontFamily },
     components: {
-      // (What is under the page, a note with a colour of its own say, shows through. Things that slide in from the side don't make it wider.)
+      // (What is under the page, a note with a colour of its own say, shows through. Things that slide in from the side don't make it wider: said on <body>, as
+      // MUI keeps the page still under a dialog there, and that counts only while <html> says nothing.)
       MuiCssBaseline: {
         styleOverrides: {
-          html: { backgroundColor: 'transparent', overflowX: 'clip' },
-          body: { backgroundColor: 'transparent', ...look.typography.body2 },
+          html: { backgroundColor: 'transparent' },
+          body: { backgroundColor: 'transparent', overflowX: 'clip', ...look.typography.body2 },
           // (With a mouse: bars as slim as those of the app, in the colours of the page.)
           '@media (hover: hover) and (pointer: fine)': { html: { scrollbarColor: `color-mix(in srgb, ${c.text ?? look.palette.text.primary} 32%, transparent) transparent` }, '*': { scrollbarWidth: 'thin' } },
         },

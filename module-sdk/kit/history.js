@@ -24,27 +24,32 @@ export function backIn(code, from, to) {
  */
 export function historyOf({ changes, change, took }) {
   const steps = { undo: [], redo: [] }; // what each of them can do, newest last
-  let later = null; // what was asked for while a change was still on its way
+  const asked = []; // what was asked for and not done yet: each waits for the changes from before it
 
   function step(way) {
-    later = changes().waiting.length ? way : null;
-    if (later) return;
     const last = steps[way].pop();
     if (!last) return;
     // (Someone else may have changed other lines since: those stay.)
     change((code) => backIn(code, last.next, last.code), { way });
     took?.(last);
   }
+  const next = () =>
+    changes().after(() => {
+      if (!asked.length) return;
+      step(asked[0]);
+      asked.shift();
+      if (asked.length) next();
+    });
+  const ask = (way) => asked.push(way) === 1 && next();
   return {
-    undo: () => step('undo'),
-    redo: () => step('redo'),
+    undo: () => ask('undo'),
+    redo: () => ask('redo'),
     saved({ way }, code, next) {
       steps[way === 'undo' ? 'redo' : 'undo'].push({ code, next });
       if (!way) steps.redo.length = 0;
-      if (later && !changes().waiting.length) step(later);
     },
     lost() {
-      later = null;
+      asked.length = 0;
     },
   };
 }

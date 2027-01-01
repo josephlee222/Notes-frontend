@@ -12,6 +12,8 @@ const compare = {
 };
 export const sorted = (books, by) => Object.entries(books).map(([id, book]) => ({ id, ...book })).sort(compare[by] || compare.at);
 
+const added = (book) => ({ state: 'want', at: Date.now(), ...book });
+
 export function useBooks() {
   const { value: books, set, ...rest } = useStored('books', {});
   const put = (id, book) => set((all) => ({ ...all, [id]: book }));
@@ -20,10 +22,11 @@ export function useBooks() {
     books,
     add(book) {
       const id = crypto.randomUUID().slice(0, 8);
-      put(id, { state: 'want', at: Date.now(), ...book });
+      put(id, added(book));
       return id;
     },
-    change: (id, fields) => set((all) => ({ ...all, [id]: { ...all[id], ...fields } })),
+    // (Deleted on another device while it was open here: then it is there again, as a book that was just added.)
+    change: (id, fields) => set((all) => ({ ...all, [id]: { ...(all[id] || added()), ...fields } })),
     remove(id) {
       const book = books[id];
       set((all) => Object.fromEntries(Object.entries(all).filter(([other]) => other !== id)));

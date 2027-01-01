@@ -1,5 +1,5 @@
 // The Mood garden page: reads the person's days and shows a month (month.js) or a year (year.js) of them.
-import { enter, hideSnack, isEscape, makeNotice, oncePerFrame, onNewDay, pageLife, retrying, say, start, t, today as dayNow, trouble } from 'notes-kit';
+import { enter, hideSnack, isEscape, makeNotice, oncePerFrame, onNewDay, pageLife, say, start, t, today as dayNow, trouble } from 'notes-kit';
 import { bar, storage } from 'notes-sdk';
 import { DAY_ENDS, monthOf } from './days.js';
 import { createMonthPage } from './month.js';
@@ -16,6 +16,9 @@ const today = () => day;
 let month = null;
 let year = null;
 let page = null; // the one on screen
+let failed = null; // why the days couldn't be read
+let again = 0;
+let tries = 0;
 let wanted = []; // the months that were asked for last: read as soon as anything can be
 
 /** What the pages need from here. */
@@ -30,18 +33,9 @@ const go = {
   /** Read these months, unless they are here. */
   read(names) {
     wanted = names;
-    if (go.loaded) store.open(names).catch(load);
+    if (go.loaded) store.open(names).catch(retry);
   },
 };
-
-const load = retrying(
-  async () => {
-    await store.refresh(month.month);
-    go.loaded = true;
-    await store.open([...new Set([monthOf(day), month.month, ...wanted])]);
-  },
-  { onChange: drawSoon },
-);
 
 function open(next, way) {
   if (page === next) return;
@@ -61,13 +55,39 @@ function open(next, way) {
 /** Why the days can't be read, or else why they aren't saved, in words. */
 function wrong() {
   const own = { storage_full: t('There is no room left to keep your days.'), consent_needed: t('Allow Mood garden to keep its own data first.') };
-  if (load.error) return trouble(load.error, t("Your garden can't be read right now. Trying again…"), own);
+  if (failed) return trouble(failed, t("Your garden can't be read right now. Trying again…"), own);
   return store.problem ? trouble(store.problem, t("Your last change isn't saved yet. Trying again…"), own) : '';
 }
 function draw() {
   if (notice.show(wrong())) document.body.style.setProperty('--notice', `${notice.el.offsetHeight}px`);
   page.draw();
 }
+
+// ---- Reading ---------------------------------------------------------------------------------------------------------
+// (Not with the kit's retrying(), which waits for a reading that is on its way. After a phone slept that one may never get an answer, and whoever comes
+// back wants to see what is there now.)
+
+function retry(e) {
+  failed = e;
+  clearTimeout(again);
+  again = setTimeout(load, e.code === 'rate_limited' ? 60_000 : Math.min(3_000 * 2 ** tries++, 60_000));
+  drawSoon();
+}
+async function load() {
+  clearTimeout(again);
+  try {
+    await store.refresh(month.month);
+    go.loaded = true;
+    await store.open([...new Set([monthOf(day), month.month, ...wanted])]);
+    failed = null;
+    tries = 0;
+    drawSoon();
+  } catch (e) {
+    retry(e);
+  }
+}
+
+// ---- Start -----------------------------------------------------------------------------------------------------------
 
 start({
   title: 'Mood garden',
@@ -96,7 +116,7 @@ start({
     onNewDay(
       (now, before) => {
         day = now;
-        if (go.loaded) store.open([monthOf(day)]).catch(load);
+        if (go.loaded) store.open([monthOf(day)]).catch(retry);
         month.newDay(before);
         if (page !== month) page.draw();
       },

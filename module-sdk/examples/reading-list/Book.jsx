@@ -1,10 +1,11 @@
-import { List, ListItemButton, ListItemText, ListSubheader, Rating, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { List, ListItemButton, ListItemText, ListSubheader, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import Edit from '@mui/icons-material/EditOutlined';
 import { goBack, Load, momentText, Page, show, t, titleOf, TopBar, useNotes } from 'notes-kit/react';
 import { ui } from 'notes-sdk';
 import { BookDialog } from './BookDialog.jsx';
 import { STATES, useBooks } from './books.js';
+import { Stars } from './Stars.jsx';
 
 export function Book({ id }) {
   const { books, change, remove } = useBooks();
@@ -38,7 +39,7 @@ export function Book({ id }) {
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        {book.state === 'done' && <Rating size="large" value={book.stars || null} onChange={(e, stars) => change(id, { stars })} />}
+        {book.state === 'done' && <Stars size="large" value={book.stars || null} onChange={(e, stars) => change(id, { stars })} />}
         {book.done && <Typography color="textSecondary">{t('Read on {day}', { day: momentText(book.done) })}</Typography>}
       </Stack>
       <Mentions of={book.title} />
@@ -48,7 +49,7 @@ export function Book({ id }) {
 
 /** The notes that have the book's title in them. */
 function Mentions({ of }) {
-  const found = useNotes({ query: of, limit: 10 });
+  const found = useNotes({ query: of.slice(0, 200), limit: 10 }); // (the longest it takes)
   return (
     <Load from={found} empty={null}>
       <List subheader={<ListSubheader sx={{ bgcolor: 'transparent' }}>{t('In your notes')}</ListSubheader>}>

@@ -12,15 +12,20 @@ const server = madeUpServer({ notes: had?.notes || freshNotes(), storage: had?.s
 /** Everything as it was at first. */
 export const startAfresh = () => server.startAfresh();
 
-/** One call of the module's, after a moment. `preview.fail` in the console ('rate_limited', say) makes the next ones fail. */
-export async function call(id, method, params) {
+/** A moment passes, as on the way to a server. `preview.fail` in the console ('rate_limited', say) makes the next calls fail. */
+async function onTheWay() {
   await new Promise((done) => setTimeout(done, window.preview?.slow ?? 40));
   const { fail } = window.preview || {};
   if (fail) throw new RefusedError(`The preview was told to fail: ${fail}`, fail);
-  return { result: server.answer(method, params) };
+}
+/** One call of the module's. (Each keeps its own.) */
+export async function call(id, method, params) {
+  await onTheWay();
+  return { result: server.answer(method, params, (server.data.storage[id] ||= {})) };
 }
 /** A picture of the module's, kept by preview.mjs as long as that runs. */
 export async function upload(id, file) {
+  await onTheWay();
   const { url } = await (await fetch('/uploads/', { method: 'POST', body: file, headers: { 'Content-Type': file.type } })).json();
   const picture = await createImageBitmap(file).catch(() => null);
   return { result: { id: url.split('/').pop(), url, width: picture?.width, height: picture?.height, size: file.size, mime_type: file.type } };

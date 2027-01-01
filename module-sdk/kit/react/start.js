@@ -1,7 +1,7 @@
 import { createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installFocusRing } from '../../../src/focusRing.js';
-import { connect, fitHeight } from '../../notes-sdk.js';
+import { connect } from '../../notes-sdk.js';
 import { speak } from '../texts.js';
 import { Alone, Frame } from './frame.jsx';
 
@@ -23,7 +23,6 @@ export async function start(App, { texts } = {}) {
     const it = await hello;
     await speak(it.language, texts);
     root.render(createElement(StrictMode, null, createElement(Frame, { hello: it }, createElement(App))));
-    if (it.slot?.type === 'note_action') fitHeight();
     return it;
   } catch (e) {
     if (e.code !== 'timeout') throw e;

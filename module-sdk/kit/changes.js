@@ -12,6 +12,7 @@
  */
 export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
   const waiting = []; // not in the app's text yet, oldest first
+  const next = []; // what to do once a change is through, { last, run }
   let sent = null; // the text on its way, with the first of them in it
   let heard = null;
   let busy = false;
@@ -36,6 +37,14 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
       return null;
     }
   };
+  /** (Nor must a page that can't be drawn: what comes after it would never be sent.) */
+  const tell = (fn, ...what) => {
+    try {
+      fn(...what);
+    } catch (error) {
+      console.error(error);
+    }
+  };
   async function save() {
     busy = true;
     while (waiting.length) {
@@ -54,8 +63,9 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
         if (error?.code === 'conflict' && (read() !== was || (await newer(was)))) continue;
       }
       waiting.shift();
-      if (error) lost(change, error);
-      else if (now !== was) saved(change, was, now);
+      if (error) tell(lost, change, error);
+      else if (now !== was) tell(saved, change, was, now);
+      while (next[0]?.last === change) tell(next.shift().run);
     }
     busy = false;
   }
@@ -67,6 +77,12 @@ export function changesTo({ read, write, saved, lost, patience = 10_000 }) {
     make(change) {
       waiting.push(change);
       if (!busy) save();
+    },
+    /** Run this once all that is waiting now is through, or is lost: at once when nothing is. */
+    after(run) {
+      const last = waiting.at(-1);
+      if (last) next.push({ last, run });
+      else run();
     },
     /** Call it when the app told us a new text. */
     heard: () => heard?.(),

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, needsBuild } from './build.mjs';
+import { build, needsBuild, pagesOf } from './build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Not part of a module, whatever the folder is also used for: notes about it, hidden files, tests, earlier packages.
@@ -32,8 +32,11 @@ export async function filesOf(root) {
   let manifest;
   try {
     manifest = JSON.parse(new TextDecoder().decode(files.get('module.json')));
+    if (!pagesOf(manifest).length) throw new TypeError('"entry" is no text');
   } catch {
-    return { files, leftOut }; // (rules.mjs says what is wrong with it)
+    // (rules.mjs says what is wrong with it. Nothing is wrong with the others: joined, they would be files that can be in a package.)
+    for (const path of files.keys()) if (/\.jsx$/.test(path)) files.delete(path);
+    return { files, leftOut };
   }
-  return { leftOut: [], ...(await build(root, manifest)) };
+  return { leftOut: leftOut.filter((path) => path.startsWith('public/')), ...(await build(root, manifest, files)) };
 }
