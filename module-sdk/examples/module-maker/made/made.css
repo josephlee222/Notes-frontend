@@ -433,9 +433,14 @@
     border-radius: 2px;
   }
   .chart.many .bar small {
-    display: flex;
-    justify-content: center;
-    overflow: visible;
+    position: relative;
+    left: 50%;
+    width: max-content;
+    max-width: 7rem;
+  }
+  .chart.many .bar small,
+  .names small {
+    transform: translateX(-50%);
   }
   /* What is pointed at, and the others. */
   .chart .near i {

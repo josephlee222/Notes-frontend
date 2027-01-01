@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 // A chart on the page: its three looks, what it says to who can't see it, and what is pointed at.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fitNames } from './names.js';
 import { makeShow, part } from './testing.js';
 
 vi.mock('notes-sdk', () => ({ notes: {}, context: () => ({}), connect: async () => ({}), block: {}, storage: {}, bar: {}, ui: {} }));
 let show;
 beforeAll(async () => void (show = await makeShow()));
+beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
 afterEach(() => vi.useRealTimers());
 const BILLS = [{ id: 'a', kind: 'Rent', price: 75 }, { id: 'b', kind: 'Food', price: 20 }, { id: 'c', kind: 'Food', price: 5 }];
 const says = (el) => el.querySelector('[role=img]').getAttribute('aria-label');
@@ -42,6 +44,11 @@ describe('a chart', () => {
     update();
     expect([says(el), el.querySelector('b').textContent]).toEqual(['Rent: 1 (33%), Food: 2 (67%)', '3']);
   });
+  it('has a year below it as it is, and not as a number of things', () => {
+    const years = [2025, 2026].map((year) => ({ id: `y${year}`, year, kg: 1200 }));
+    const { el } = show({ data: { years }, parts: ['bars', 'line', 'pie'].map((look) => part('chart', look, { look, values: 'years', field: 'kg', labels: 'names', nameField: 'year' })) });
+    expect([...el.querySelectorAll('[role=img]')].map((one) => one.getAttribute('aria-label'))).toEqual(['2025: 1,200, 2026: 1,200', '2025: 1,200, 2026: 1,200', '2025: 1,200 (50%), 2026: 1,200 (50%)']);
+  });
   it('counts texts, and has each number for itself', () => {
     const { el } = show({ data: { votes: ['Tea', 'Coffee', 'Tea'], parts: [1, 3] }, parts: [part('chart', 'one', { look: 'pie', values: 'votes' }), part('chart', 'two', { look: 'pie', values: 'parts' })] });
     expect([...el.querySelectorAll('[role=img]')].map((one) => one.getAttribute('aria-label'))).toEqual(['Tea: 2 (67%), Coffee: 1 (33%)', '1: 1 (25%), 2: 3 (75%)']);
@@ -65,6 +72,43 @@ describe('a chart', () => {
     const around = { design: true, samples: () => [{ kind: 'Kind 1' }, { kind: 'Kind 2' }] };
     const { el } = show({ data: { none: [] }, around, parts: ['bars', 'line', 'pie'].map((look) => part('chart', look, { look, values: 'none', nameField: 'kind' })) });
     expect([el.querySelectorAll('.bar').length, el.querySelectorAll('.dot').length, el.querySelector('.legend').textContent]).toEqual([7, 7, 'Kind 1267%Kind 2133%']);
+  });
+});
+
+describe('the names below a chart', () => {
+  // (jsdom has no layout: a letter is 7 wide, and where a name is for is said here.)
+  const names = (words, wide) => {
+    const room = Object.defineProperty(document.createElement('div'), 'clientWidth', { value: wide });
+    const all = words.map((word, i) => Object.defineProperties(document.createElement('small'), { offsetParent: { value: room }, offsetLeft: { value: (i * wide) / (words.length - 1) }, offsetWidth: { value: word.length * 7 } }));
+    fitNames(room, all);
+    return all.map(({ style }, i) => (style.visibility ? '' : `${words[i]} ${parseFloat(style.translate)}`)).filter(Boolean);
+  };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July'];
+  it('are all there when there is room, and inside at both ends', () => {
+    expect(names(MONTHS, 600)).toEqual(['January 24.5', 'February 0', 'March 0', 'April 0', 'May 0', 'June 0', 'July -14']);
+  });
+  it('are fewer in less room, counted from the last', () => {
+    expect(names(MONTHS, 300)).toEqual(['January 24.5', 'March 0', 'May 0', 'July -14']);
+    expect(names(MONTHS, 130)).toEqual(['March 0', 'July -14']);
+    expect(names(MONTHS, 60)).toEqual(['July -14']);
+  });
+  it('are left alone before they are on the page', () => {
+    expect(names(MONTHS, 0).length).toBe(7);
+  });
+  it('are chosen once the width is there, and again when it changes', () => {
+    let tell;
+    vi.stubGlobal('ResizeObserver', class { constructor(fn) { tell = fn; } observe() {} disconnect() {} });
+    const all = Array.from({ length: 21 }, (_, i) => ({ id: `c${i}`, name: `Chapter ${i + 1}`, n: i }));
+    for (const look of ['bars', 'line']) {
+      const { el } = show({ data: { all }, parts: [part('chart', 'one', { look, values: 'all', field: 'n', labels: 'names', nameField: 'name', most: 21 })] });
+      const shown = () => [...el.querySelectorAll('small')].filter((one) => /^Chap/.test(one.textContent) && !one.style.visibility).length;
+      expect([look, shown()]).toEqual([look, 7]);
+      const room = el.querySelector('[role=img]');
+      Object.defineProperty(room, 'clientWidth', { value: 200, configurable: true });
+      for (const one of el.querySelectorAll('small')) Object.defineProperties(one, { offsetParent: { value: room }, offsetWidth: { value: 60 }, offsetLeft: { value: (+one.textContent.slice(8) / 21) * 200 } });
+      tell();
+      expect([look, shown()]).toEqual([look, 2]);
+    }
   });
 });
 
