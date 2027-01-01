@@ -27,6 +27,8 @@ aside(name, num(count))                               // Edited a note (3)
 sentences(t('Note locked.'), t('Only you can open it.'))
 ```
 
+- **Short and simple.** Say a thing in as few words as possible, in every language: a button in one or two, a hint in one short sentence. Leave out
+  what one sees anyway, and the whole hint if nobody would miss it. Keep what people have to know before they decide.
 - **Whole sentences.** Other languages order words differently, so never build a sentence from pieces
   (`'Delete ' + n + ' notes'`, a word that changes inside a template, text split around an element). Two
   sentences side by side can be two texts.

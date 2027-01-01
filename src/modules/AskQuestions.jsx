@@ -89,7 +89,7 @@ export function InstallAsked({ open, asked, off, onYes, onClose }) {
       <About info={now} />
       {off && (
         <Box sx={{ mt: 2.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          <SwitchRow title={t('Turn on for {name}', { name: asked.by.name })} hint={on ? t('Others can turn it on in Settings') : t('Off for everyone until you change that in Admin › Features')} checked={on} onChange={setOn} />
+          <SwitchRow title={t('Turn on for {name}', { name: asked.by.name })} hint={on ? t('Others can turn it on in Settings') : t('Off for everyone. Change it in Admin › Features')} checked={on} onChange={setOn} />
         </Box>
       )}
     </Question>

@@ -1318,7 +1318,7 @@ export default {
   'For `when.notesChange()` and `notes.onChange()`, and for the part Notes. It says which note, not what is in it.': '用於 `when.notesChange()` 和 `notes.onChange()`，以及「筆記」元件。只會告知是哪些筆記，不包含內容。',
   'Hand over modules': '提供模組',
   'Offer a module that it made, as this maker does.': '提供它製作的模組，就像模組工坊一樣。',
-  'Offer module packages that it made. You decide each time whether to save or install one': '提供它製作的模組套件。是否儲存或安裝，每次都由你決定',
+  'Offer modules it made, and ask before saving or installing': '提供它製作的模組，儲存或安裝前會詢問',
   'For `packages.offer()`.': '用於 `packages.offer()`。',
   'Use the gallery': '使用作品庫',
   'Show what others shared in this module, and let people share too.': '顯示其他人在此模組中分享的內容，也讓使用者可以分享。',

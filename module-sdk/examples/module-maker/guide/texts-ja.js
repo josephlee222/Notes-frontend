@@ -1317,7 +1317,7 @@ export default {
   'For `when.notesChange()` and `notes.onChange()`, and for the part Notes. It says which note, not what is in it.': '`when.notesChange()`、`notes.onChange()`と、「ノート」のパーツに必要です。わかるのはどのノートかだけで、内容は含まれません。',
   'Hand over modules': 'モジュールを提供',
   'Offer a module that it made, as this maker does.': 'このモジュールメーカーのように、作ったモジュールを提示します。',
-  'Offer module packages that it made. You decide each time whether to save or install one': '作成したモジュールのパッケージを提示します。保存やインストールをするかどうかは、毎回自分で決められます',
+  'Offer modules it made, and ask before saving or installing': '作ったモジュールを提供します。保存やインストールの前に確認します',
   'For `packages.offer()`.': '`packages.offer()`に必要です。',
   'Use the gallery': 'ギャラリーを利用',
   'Show what others shared in this module, and let people share too.': 'このモジュールで共有されたものを表示し、使う人も共有できるようにします。',

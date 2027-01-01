@@ -151,7 +151,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
   };
 
   const question = info?.code && admin ? questionWords({ ...info, installed: info.installed.version }) : null;
-  const state = question ? question[1] : admin ? t('The server checked it. Ready to install.') : t('The server checked it.');
+  const state = question ? question[1] : admin ? t('Checked. Ready to install.') : t('Checked.');
   const title =
     phase === 'wrong' ? (cause?.code === 'bad_package' ? t("This file can't be installed") : t("The server couldn't check it")) : installed ? t('{name} {version} is installed', { name: info.name, version: installed }) : asked ? t('Asked for {name} {version}', { name: info.name, version: asked }) : info?.name || name;
   const about = () => {
@@ -316,8 +316,8 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
               {admin && !mine?.enabled && (
                 <Box sx={{ mt: 2.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
                   <SwitchRow
-                    title={t('Switch it on for me')}
-                    hint={wanted || !offForAll ? t('Others can turn it on in Settings') : t('Off for everyone until you change that in Admin › Features')}
+                    title={t('Turn on for me')}
+                    hint={wanted || !offForAll ? t('Others can turn it on in Settings') : t('Off for everyone. Change it in Admin › Features')}
                     checked={wanted}
                     onChange={setWanted}
                     disabled={working}
