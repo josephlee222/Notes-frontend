@@ -15,3 +15,13 @@ it('opens note links only where the page says how', () => {
   expect(plain).toContain('see <span>Trip to Rome</span> and <a href="https://example.com"');
   expect(plain).not.toContain('wiki-link"');
 });
+
+it('opens mail and phone addresses, never code', () => {
+  expect(html('[desk](tel:+81-75-1) [ana](mailto:ana@example.com)')).toMatch(/href="tel:\+81-75-1".*href="mailto:ana@example.com"/);
+  expect(html('[x](javascript:alert) [y](data:text/html,x)')).not.toMatch(/javascript|data:text/);
+});
+
+it('makes a link of a picture only when it has an address', () => {
+  expect(html('![lake](https://example.com/lake.jpg)', { linkImages: true })).toContain('class="image-full"');
+  expect(html('![x](data:image/png;base64,AAAA) ![y]()', { linkImages: true })).not.toContain('class="image-full"');
+});

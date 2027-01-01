@@ -86,6 +86,7 @@ export default function EditorFooter({ className, barTint, noteId, tools, wide, 
         position: 'sticky',
         // Above an on-screen keyboard where the browser doesn't resize the page (keyboardInset.js).
         bottom: 'var(--kb-inset, 0px)',
+        zIndex: 2, // (over what lies on the text: the bubble at a link, the buttons on cards)
         pb: 'env(safe-area-inset-bottom)',
         pl: 'var(--edge-l)',
         pr: 'var(--edge-r)',

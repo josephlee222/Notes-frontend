@@ -5,7 +5,8 @@ import { splitBlock } from '@tiptap/pm/commands';
 import { history, undo } from '@tiptap/pm/history';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { editorExtensions } from './index';
-import { isSafeAddress } from './links';
+import { isSafeAddress, linkAt } from './links';
+import { openNote } from '../editor.fake';
 import { MarkdownBridge } from '../markdown/bridge';
 
 const editor = new Editor({ element: null, content: { type: 'doc', content: [{ type: 'paragraph' }] }, extensions: editorExtensions() });
@@ -123,4 +124,22 @@ test('no code in an address', () => {
   expect(isSafeAddress('java\nscript:alert(1)')).toBe(false);
   expect(isSafeAddress(' javascript:alert(1)')).toBe(false);
   expect(isSafeAddress('data:text/html,x')).toBe(false);
+});
+
+describe('the link at the caret', () => {
+  const at = (note) => linkAt(openNote(note).editor.state);
+  const A = { from: 4, to: 7, href: 'https://a.example' };
+  test('in it and at both its edges, not beside it', () => {
+    expect(['to [on|e](https://a.example) go', 'to [|one](https://a.example) go', 'to [one|](https://a.example) go'].map(at)).toEqual([A, A, A]);
+    expect(['t|o [one](https://a.example) go', 'to [one](https://a.example) g|o', '|'].map(at)).toEqual([null, null, null]);
+  });
+  test('all of it when a part is bold', () => expect(at('to [o**n|e**](https://a.example) go')).toEqual(A));
+  test('for a selection only when that is all in it', () => {
+    expect(at('to [|on|e](https://a.example) go')).toEqual(A);
+    expect(at('to [o|ne](https://a.example) g|o')).toBe(null);
+  });
+  test('between two that touch: the one that begins where the tapped one does, or else the first', () => {
+    const { state } = openNote('to [one](https://a.example)|[two](https://b.example)').editor;
+    expect([undefined, 4, 7].map((begin) => linkAt(state, begin))).toEqual([A, A, { from: 7, to: 10, href: 'https://b.example' }]);
+  });
 });

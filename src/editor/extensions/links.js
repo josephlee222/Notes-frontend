@@ -82,6 +82,15 @@ function autolink(type) {
   });
 }
 
+/** The link that the caret is in or at the edge of, or that all of the selection is in: { from, to, href }, or null. Between
+ *  two links with nothing between them it is the one that begins at `begin`, or else the first. */
+export function linkAt({ selection: { $from, from, to } }, begin) {
+  const start = from - $from.parentOffset;
+  const links = $from.parent.inlineContent ? linksIn($from.parent).filter((l) => start + l.from <= from && to <= start + l.to) : [];
+  const link = links.find((l) => start + l.from === begin) || links[0];
+  return link ? { from: start + link.from, to: start + link.to, href: link.mark.attrs.href } : null;
+}
+
 const charBefore = ({ doc, selection: { from } }) => doc.textBetween(Math.max(0, from - 1), from, '\n', ' ');
 
 // The block whose end the caret has just left, with Enter.
@@ -94,8 +103,8 @@ function leftBlock(old, state) {
   return pos;
 }
 
-// The links in a text block: { from, to, mark, text }, from and to in the block.
-function linksIn(block) {
+/** The links in a text block: { from, to, mark, text }, from and to in the block. */
+export function linksIn(block) {
   const out = [];
   block.forEach((node, from) => {
     const mark = node.marks.find((m) => m.type.name === 'link');

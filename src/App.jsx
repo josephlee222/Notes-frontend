@@ -17,7 +17,8 @@ import { buildTheme } from './theme';
 import { sentences, t, tn } from './i18n';
 import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
-import { loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
+import { loadImageViewer, loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
+import { stayed } from './components/stayed';
 import NavMenu from './components/NavMenu';
 import NotesList from './pages/NotesList';
 import NavRail, { DOCK_QUERY, PANEL_WIDTH } from './components/NavRail';
@@ -62,6 +63,7 @@ const ShortcutsDialog = lazyDialog(() => import('./components/ShortcutsDialog'))
 const WaitingFiles = lazyDialog(() => import('./uploads/WaitingFiles'));
 const MakeFile = lazyDialog(loadMakeFile);
 const PdfViewer = lazyDialog(loadPdfViewer);
+const ImageViewer = lazyDialog(loadImageViewer);
 import { checkLocalReminders, keepPush } from './push';
 import { sendLabelChanges, syncLabelPrefs } from './labels';
 import { useLabelAddress } from './labelNow';
@@ -254,10 +256,12 @@ function Shell({ themePref, setThemePref }) {
   const [showFiles, setShowFiles] = useState(false);
   const [making, setMaking] = useState(null); // { kind, noteId, on }: a recording or drawing for a note (MakeFile.jsx)
   const [pdf, setPdf] = useState({ open: false }); // { url, name, open }: the PDF that is being read
+  const [picture, setPicture] = useState({ open: false }); // { from, open }: the picture that is being looked at
   const [path, setPath] = useState(loc.pathname);
   if (path !== loc.pathname) {
     setPath(loc.pathname);
     setPdf({ ...pdf, open: false });
+    setPicture({ ...picture, open: false });
     if (making?.on && path === `/note/${making.noteId}`) setMaking({ ...making, on: false }); // its note was left
   }
   const {
@@ -431,6 +435,9 @@ function Shell({ themePref, setThemePref }) {
       toast: (m, action, shown) => setMsg({ text: m, action, shown, key: Date.now() }),
       makeFile: (noteId, kind) => setMaking({ kind, noteId, on: true }),
       openPdf: (url, name) => setPdf({ url, name, open: true }),
+      // (What was in a locked note isn't to be seen any more once that closes.)
+      closeViews: () => [setPdf, setPicture].forEach((set) => set((v) => (v.open ? { ...v, open: false } : v))),
+      openPicture: (from) => stayed(from, ImageViewer.preload()).then((yes) => yes && setPicture({ from, open: true })),
       rail,
       taken, // what the rail and the docked Labels panel take from the page's width
       logout: () => logoutRef.current(),
@@ -520,6 +527,7 @@ function Shell({ themePref, setThemePref }) {
         </>
       )}
       <PdfViewer {...pdf} onClose={() => setPdf((p) => ({ ...p, open: false }))} />
+      <ImageViewer {...picture} onClose={() => setPicture((p) => ({ ...p, open: false }))} />
       {/* It stays until it is answered, so it leaves the + button and a note's bar free. On a phone it waits while something is
           typed, as it would lie over that. */}
       <Snackbar

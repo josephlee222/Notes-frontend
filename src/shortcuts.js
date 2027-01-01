@@ -16,8 +16,10 @@ export const SHORTCUTS = [
   [[`${MOD}+Alt+1  /  2  /  3`], msg('Large, medium or small heading')],
   [[`${MOD}+Shift+K`], msg('Link to another note')],
   [['[['], msg('Start a link to another note')],
+  [['Alt+Enter'], msg('Open the link at the cursor')],
   [['Tab  /  Shift+Tab'], msg('Indent / outdent list items and code')],
   [['Alt+↑  /  Alt+↓'], msg('Move a checklist item up / down')],
   [[`${MOD}+Enter`], msg('Tick or untick a checklist item')],
   [['Esc, Tab'], msg('Go from the text to the next button')],
+  [['←  /  →', '+  /  -  /  0'], msg('Next or previous picture, or zoom, while one is open')],
 ];

@@ -13,6 +13,7 @@ import { Box } from '@mui/material';
 import { remarkLazyLines } from '../markdown/lazyLines';
 import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
+import { useShell } from './shell';
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
 import { headingLook } from '../markdown/headingLook';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
@@ -58,7 +59,7 @@ function useExtras(md, math) {
 const MATH = ['math-inline', 'math-display'];
 const SCHEMA = {
   ...defaultSchema,
-  protocols: { ...defaultSchema.protocols, href: [...defaultSchema.protocols.href, 'wiki', 'due'] },
+  protocols: { ...defaultSchema.protocols, href: [...defaultSchema.protocols.href, 'tel', 'wiki', 'due'] },
   attributes: {
     ...defaultSchema.attributes,
     code: [['className', /^language-./, ...MATH]],
@@ -106,14 +107,21 @@ function WikiLink({ title, onOpen, children }) {
   );
 }
 
-// imageWidth: 960 for reading, 320 for small previews. linkImages: tap an uploaded image to open it full size.
+// imageWidth: 960 for reading, 320 for small previews. linkImages: a tap on a picture opens it over the whole screen. (It
+// stays a link to the picture, for a new tab.)
 function Img({ src, alt, resizeTo, link, ...props }) {
   const inLink = useContext(InLink);
+  const { openPicture } = useShell();
   const size = imageSize(src, useContext(Sizes));
   const img = <Picture key={src} {...props} src={sized(src, resizeTo)} original={src} alt={alt} size={size} maxWidth={isOwnUpload(src) ? resizeTo : Infinity} />;
-  if (!link || inLink || !isOwnUpload(src)) return img;
+  if (!link || inLink || !src) return img;
+  const open = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openPicture(e.currentTarget);
+  };
   return (
-    <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" aria-label={alt ? t('{name}, open full size', { name: alt }) : t('Open image full size')}>
+    <a href={src} target="_blank" rel="noopener noreferrer" className="image-full" onPointerDown={() => openPicture()} onClick={open} aria-label={alt ? t('{name}, open full size', { name: alt }) : t('Open image full size')}>
       {img}
     </a>
   );
@@ -242,6 +250,9 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
         lineHeight: 1.65,
         '& .pic': { borderRadius: '8px', my: 1 },
         '& a': { color: t.palette.primary.dark },
+        '& .image-full img': { cursor: 'zoom-in' },
+        // (Around the picture: round a line of text with a block in it the ring is drawn in pieces.)
+        '& .image-full:focus-visible': { outline: 'none', '& .pic': { outline: '2px solid var(--focus)', outlineOffset: '2px' } },
         '& pre': {
           p: 1.5,
           borderRadius: '8px',
@@ -301,7 +312,7 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
           ...(ex.math ? [[ex.math.rehypeKatex, KATEX]] : []),
         ]}
         skipHtml
-        urlTransform={(url) => (url.startsWith('wiki:') || /^due:\d{4}-\d{2}-\d{2}$/.test(url) ? url : defaultUrlTransform(url))}
+        urlTransform={(url) => (/^(?:wiki|tel):/.test(url) || /^due:\d{4}-\d{2}-\d{2}$/.test(url) ? url : defaultUrlTransform(url))}
         components={components}
       >
         {preprocessWiki(children)}

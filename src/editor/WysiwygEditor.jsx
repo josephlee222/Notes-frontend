@@ -22,6 +22,7 @@ import { rebase } from '../merge';
 import { LinkClicks } from './plugins/links';
 import { RawEdit } from './plugins/rawEdit';
 import { isListOn } from './lists';
+import { linkAt } from './extensions/links';
 import { useWideMath } from '../markdown/wideMath';
 import { closes } from './linkPicker';
 import { t } from '../i18n';
@@ -108,6 +109,9 @@ const WysiwygEditor = forwardRef(function WysiwygEditor(
         // ProseMirror scrolls within the layout viewport; where a keyboard covers the page without resizing
         // it (iOS), bring the caret up above the keyboard and the toolbar instead.
         handleScrollToSelection: (view) => {
+          // A press on a picture before the text had the caret: Firefox puts that at the beginning, ProseMirror back to
+          // where it was and would go there, away from the picture. (lastPos: what the press has chosen, nothing yet.)
+          if (view.input?.mouseDown?.lastPos < 0) return true;
           const inset = keyboardInset();
           if (!inset) return false;
           const limit = window.innerHeight - inset - 72;
@@ -397,10 +401,12 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       if (!empty || !$from.parent.isTextblock) return '';
       return $from.parent.textBetween(0, $from.parentOffset, '\n', leaf);
     },
+    // The link at the caret: { from, to, href } (editor positions), or null. begin: see linkAt.
+    link: (begin) => (ready() ? linkAt(editor.state, begin) : null),
     isActive: (name, attrs) => !!editor && (LISTS[name] ? isListOn(editor.state, name) : editor.isActive(name, attrs)),
     // Whether 'indent' or 'outdent' has something to move: a list item, or a line of code.
     can: (name) => !!editor && !!editor.can()[name]?.(),
-    command(name, arg) {
+    command(name, arg, begin) {
       if (!editor) return false;
       // A table cell holds lines of text: no lists, headings or code blocks in it.
       if ((BLOCKS[name] || name === 'heading') && isInTable(editor.state)) return false;
@@ -411,10 +417,12 @@ function editorApi(editor, bridgeRef, setMarkdown) {
       // (Level 0: ordinary text.)
       if (name === 'heading') return (arg === 0 ? chain.setParagraph() : chain.toggleHeading({ level: arg || 2 })).run();
       if (name === 'link') {
-        if (!arg) return chain.extendMarkRange('link').unsetLink().run();
-        const { empty } = editor.state.selection;
-        if (empty && !editor.isActive('link')) return chain.insertContent({ type: 'text', text: arg.text || arg.href, marks: [{ type: 'link', attrs: { href: arg.href } }] }).run();
-        return chain.extendMarkRange('link').setLink({ href: arg.href }).run();
+        const { empty, from, to } = editor.state.selection;
+        const link = linkAt(editor.state, begin);
+        if (arg && empty && !link) return chain.insertContent({ type: 'text', text: arg.text || arg.href, marks: [{ type: 'link', attrs: { href: arg.href } }] }).scrollIntoView().run();
+        if (link) chain.setTextSelection(link);
+        // (The caret goes back to where it was: with the link's words still selected, the next letter typed would replace them.)
+        return (arg ? chain.setLink({ href: arg.href }) : chain.unsetLink()).setTextSelection({ from, to }).scrollIntoView().run();
       }
       if (name === 'undo') return chain.undo().run();
       if (name === 'redo') return chain.redo().run();

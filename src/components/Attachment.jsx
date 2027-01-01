@@ -10,6 +10,7 @@ import FileButton from './FileButton';
 import { extOf, attachmentsIn, nameText } from './attachments';
 import FileIcon from './FileIcon';
 import { loadPdfViewer, useShell } from './shell';
+import { useDownload } from './useDownload';
 import { t, tn } from '../i18n';
 import { lazyDialog } from '../lazyDialog';
 
@@ -64,6 +65,7 @@ const BUTTON = { width: 40, height: 40, zIndex: 1 };
 export default function Attachment({ href, title, children, compact = false, onRename, onRemove }) {
   // (The viewer is in the shell: turning a phone can build the note anew, beside the list, and it is to stay open then.)
   const { openPdf } = useShell();
+  const onDownload = useDownload();
   const [pages, setPages] = useState(null); // in words
   const ext = extOf(href);
   const pdf = ext === 'pdf';
@@ -75,8 +77,9 @@ export default function Attachment({ href, title, children, compact = false, onR
   const openIt = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (pdf) openPdf(href, name);
-    else window.open(`${href}?download=1`, '_blank', 'noopener');
+    if (pdf) return openPdf(href, name);
+    onDownload(e);
+    if (navigator.onLine) window.open(`${href}?download=1`, '_blank', 'noopener');
   };
   return (
     <Box
@@ -130,7 +133,7 @@ export default function Attachment({ href, title, children, compact = false, onR
         )}
         {!compact && !onRemove && (
         <Tooltip title={t('Download')}>
-          <IconButton sx={BUTTON} component="a" href={`${href}?download=1`} aria-label={t('Download {name}', { name })} onClick={(e) => e.stopPropagation()}>
+          <IconButton sx={BUTTON} component="a" href={`${href}?download=1`} aria-label={t('Download {name}', { name })} onClick={onDownload}>
             <FileDownloadOutlined fontSize="small" />
           </IconButton>
         </Tooltip>

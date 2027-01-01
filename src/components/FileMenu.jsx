@@ -1,23 +1,27 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, ListItemIcon, Menu, MenuItem, TextField } from '@mui/material';
+import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import DriveFileRenameOutlineRounded from '@mui/icons-material/DriveFileRenameOutlineRounded';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import { extOf, fileName } from './attachments';
+import { useDownload } from './useDownload';
 import { isEnter } from '../keys';
 import { t } from '../i18n';
 
 /**
  * What can be done with a file, picture or voice note in a note. file: { name, href }.
  *
+ *   onView          shows a picture over the whole screen
  *   onOpen          shows it here; without it "Open" is a new tab (only for what browsers show: PDFs, and what isn't ours)
  *   onRename(name)  gives it another name in this note. Without it, or without onRemove, that isn't offered.
  *   onRemove        takes it out of the note
  */
-export default function FileMenu({ open, anchorEl, onClose, file, onOpen, onRename, onRemove }) {
+export default function FileMenu({ open, anchorEl, onClose, file, onView, onOpen, onRename, onRemove }) {
   const [name, setName] = useState(null); // being typed, in the window for it
+  const onDownload = useDownload();
   const href = file?.href || '';
   const ext = extOf(href); // none: a file from elsewhere, which our server can't hand out as a download
   const link = { component: 'a', target: '_blank', rel: 'noopener noreferrer', onClick: onClose };
@@ -33,7 +37,15 @@ export default function FileMenu({ open, anchorEl, onClose, file, onOpen, onRena
   return (
     <>
       <Menu anchorEl={anchorEl} open={open} onClose={onClose}>
-        {(ext === 'pdf' || !ext) && (
+        {onView && (
+          <MenuItem onClick={then(onView)}>
+            <ListItemIcon>
+              <OpenInFullRounded />
+            </ListItemIcon>
+            {t('View')}
+          </MenuItem>
+        )}
+        {(ext === 'pdf' || (!ext && !onView)) && (
           <MenuItem {...(onOpen && ext ? { onClick: then(onOpen) } : { ...link, href })}>
             <ListItemIcon>
               <OpenInNewRounded />
@@ -50,7 +62,14 @@ export default function FileMenu({ open, anchorEl, onClose, file, onOpen, onRena
           </MenuItem>
         )}
         {ext && (
-          <MenuItem {...link} href={`${href}?download=1`}>
+          <MenuItem
+            {...link}
+            href={`${href}?download=1`}
+            onClick={(e) => {
+              onClose();
+              onDownload(e);
+            }}
+          >
             <ListItemIcon>
               <FileDownloadOutlined />
             </ListItemIcon>

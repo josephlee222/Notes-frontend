@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { mdast } from '../editor/markdown/parse';
-import { addressesIn } from './addresses';
+import { addressesIn, canOpen } from './addresses';
 
 const found = (text, bare) => addressesIn(text, bare).map((a) => text.slice(a.start, a.end));
 // The addresses of the links in a note, and its text.
@@ -76,4 +76,11 @@ test('hundreds of addresses without a space between them are read once, not once
   expect(performance.now() - start).toBeLessThan(5000); // (70 ms here; 15 s before)
   // What the first look learned holds only up to the next space.
   expect(links('https://a.com/x https://b.com/y。次')).toEqual(['https://a.com/x', 'https://b.com/y']);
+});
+
+test('links are opened to the web, mail, phones and places in the app, and nowhere else', () => {
+  const yes = ['https://example.com', 'HTTP://example.com', 'mailto:ana@example.com', 'tel:+81', '/note/1', '#top'];
+  const no = ['javascript:alert(1)', ' javascript:x', 'JaVaScript:x', 'java\nscript:x', 'data:text/html,x', 'vbscript:x', 'file:///etc', 'blob:x', '//evil.example', '/\\evil.example', 'example.com', '', null];
+  expect(yes.filter(canOpen)).toEqual(yes);
+  expect(no.filter(canOpen)).toEqual([]);
 });
