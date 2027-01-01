@@ -95,7 +95,7 @@ export default [
     body: [
       'The window says who will see it. Nothing is shared without a press on "Share" there.',
       'Say before what goes along that people may not think of, such as names or pictures.',
-      { tip: 'Keep the `id` with the thing. Sharing it again with that brings it up to date, and its `takes` stay.' },
+      { tip: 'Keep the `id` with the thing. Sharing it again with that brings it up to date, and keeps its place and its `takes`.' },
     ],
     errors: [CLICK, PAGE, BUSY, no('too_big', 'It is over 300 KB, or its card over 6 KB.'), no('-32600', 'It has no title or no kind, or it can\'t be JSON.'), OLD],
     example: "when.pressed('share', async () => {\n  const shared = await gallery.share({\n    id: data.shared?.id,\n    kind: 'recipe',\n    title: data.title,\n    languages: ['en'],\n    card: { steps: data.steps.length },\n    content: { title: data.title, steps: data.steps },\n  });\n  if (shared) data.shared = shared;\n});",

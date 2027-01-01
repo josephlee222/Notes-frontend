@@ -66,7 +66,7 @@ export default [
   ], { find: 'security trust secret private safe data protection xss who user name account email login password api key', see: ['permission-how', 'a-note', 'data-places'] }),
   tip('tip-pictures', 'Pictures', 'There are pictures that belong to the module, and pictures that people add.', [
     { heading: 'Of the module' },
-    'Add them in the layout or under Details. They go into the package, smaller, and are called `pictures/cat.webp` in the part Picture.',
+    'Add them in the layout or under Details. They are made small for the package, which may have 10 MB, and are called `pictures/cat.webp` in the part Picture.',
     { heading: 'Of people' },
     'They choose one in a field of the browser, and `uploads.add()` puts it on the server. Keep the address, and show it in a Picture as `{photo}`.',
     { code: "const chooser = el('input', { type: 'file', accept: 'image/*', hidden: true });\nchooser.onchange = async () => {\n  const [file] = chooser.files;\n  if (file) data.photo = (await uploads.add(file)).url;\n};\nwhen.pressed('photo', () => chooser.click());" },

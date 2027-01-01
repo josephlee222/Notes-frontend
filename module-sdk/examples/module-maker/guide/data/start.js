@@ -20,7 +20,7 @@ export default [
 
   topic('first-module', 'Your first module', 'A counter for glasses of water, in seven steps.', [
     { steps: [
-      'Make a new, empty module. On the first page press "New module" and call it Water.',
+      'Press "Blank" on the first page, and call it Water.',
       'Make the data. In Details, under Data, add `glasses`, a number that begins with 0 every day, and `goal`, a number that begins with 8.',
       'Show it. In Layout add a text, `{glasses} of {goal} glasses`, and a progress bar: how far is `glasses`, out of `goal`.',
       'Put a button under it. Its text is "One more glass" and its name `add`.',
@@ -206,7 +206,8 @@ export default [
     'All data as it is now. What changes lights up.',
     { list: [
       'Press one to change it. The module follows, so you can look at the tenth glass without ten presses.',
-            'This changes only the preview. What data starts with is set in Details.',
+      '"Start afresh" sets it back to its first value.',
+      'This changes only the preview. What data starts with is set in Details.',
     ] },
     { heading: 'See it run' },
     'Switch this on, and press something in the preview.',

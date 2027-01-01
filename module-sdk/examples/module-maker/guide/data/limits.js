@@ -50,7 +50,7 @@ export default [
       ['Things from one `gallery.list()`', '60, and 24 when you don\'t say. Get more with `offset`.'],
       ['Things shared by one person in your module', '50'],
       ['How often one person can share', '20 times a day']),
-    'Anything larger fails with `too_big`. Leave out what nobody else needs, such as what was ticked off.',
+    'A larger `content` or `card` fails with `too_big`. Leave out what nobody else needs, such as what was ticked off.',
   ], { find: 'maximum size gallery', see: ['gallery.share', 'gallery.list'] }),
   topic('limits-package', 'How big a package can be', 'How big the zip of a module may be. The maker looks after this.', [
     table(['What', 'At most'],
