@@ -6,6 +6,7 @@ import { calendar } from './calendar.js';
 import { PARTS } from './index.js';
 import { WORDS } from './moreWords.js';
 import { rating } from './rating.js';
+import { tab, tabs } from './tabs.js';
 
-Object.assign(PARTS, { board, calendar, rating });
+Object.assign(PARTS, { board, calendar, rating, tab, tabs });
 addWords(WORDS);

@@ -87,7 +87,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
 
 /** What can be done to the part, beside its name. The handle takes it along, or opens a menu with the steps. */
 function Buttons({ onClose }) {
-  const { project, selected, select, drag, whatIs, do: act } = usePlanner();
+  const { project, selected, select, grab, do: act } = usePlanner();
   const at = selected && findPart(project, selected);
   const close = <IconButton size="small" aria-label={t('Close')} onClick={onClose} sx={{ mr: -1 }}><CloseRounded /></IconButton>;
   if (!at) return close;
@@ -105,7 +105,7 @@ function Buttons({ onClose }) {
     );
   return (
     <Box sx={{ display: 'flex', ml: 'auto', flex: 'none', mr: -1 }}>
-      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => drag.grab(e, whatIs(at.part), { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
+      <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => grab(e, at.part, { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
       <IconButton size="small" aria-label={t('Copy')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
       <IconButton size="small" aria-label={t('Delete')} disabled={!canRemove(project, selected)} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
       {close}

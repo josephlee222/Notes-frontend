@@ -171,16 +171,20 @@
   }
 
   /* ---- Board ---- */
-  /* (Each column is its pile and half of the gap on both sides, as tall as the board: so there is no place in it that belongs to none. What is wider than the room scrolls out to the edges of the page.) */
-  .board {
+  /* (--side: how far it is to the edges of the page. Each column is its pile and half of the gap on both sides, as tall as the board: so there is no place in it that belongs to none. What is wider than the room scrolls out to the edges of the page.) */
+  .board,
+  .tabset {
     --side: 0px;
     width: 100%;
   }
-  .screen > .board {
+  .screen > :is(.board, .tabset) {
     --side: 16px;
   }
-  body[data-slot='codeblock'] .screen > .board {
+  body[data-slot='codeblock'] .screen > :is(.board, .tabset) {
     --side: 12px;
+  }
+  .pane > :is(.board, .tabset) {
+    --side: inherit;
   }
   .lanes {
     position: relative;
@@ -342,6 +346,99 @@
     }
   }
 
+  /* ---- Tabs ---- */
+  .row > .tabset {
+    flex: 1 1 16rem;
+  }
+  .tab-bar {
+    position: relative;
+    display: flex;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px var(--notes-divider);
+  }
+  .tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-bar button {
+    flex: 1 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 2.75rem;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px 12px 0 0;
+    outline: none;
+    background: none;
+    color: var(--notes-text-muted);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--notes-short) linear, background-color var(--notes-short) linear;
+  }
+  .tab-bar .icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  @media (hover: hover) {
+    .tab-bar button:hover {
+      background: var(--notes-hover);
+    }
+  }
+  .tab-bar button:active {
+    background: var(--notes-divider);
+  }
+  .tab-bar button:focus-visible,
+  .tab-bar.by-keys button:focus {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
+  .tab-bar [aria-selected='true'] {
+    color: var(--notes-primary);
+  }
+  .under {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100px;
+    height: 3px;
+    background: var(--notes-accent);
+    transform: scaleX(0);
+    transform-origin: 0 0;
+    transition: transform var(--notes-medium) var(--notes-ease);
+  }
+  /* (A page that comes in from its side is cut off at the edges: the whole would be wider for a moment.) */
+  .panes {
+    margin-inline: calc(-1 * max(var(--side), 6px));
+    padding: 16px max(var(--side), 6px) 0;
+    overflow-x: clip;
+  }
+  .look-buttons > .tab-bar {
+    gap: 2px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--fill);
+    box-shadow: none;
+  }
+  .look-buttons > .tab-bar button {
+    min-height: 2.25rem;
+    border-radius: 10px;
+  }
+  .look-buttons > .tab-bar [aria-selected='true'] {
+    background: var(--notes-primary-container);
+    color: var(--notes-on-primary-container);
+  }
+  .look-buttons > .tab-bar > .under {
+    display: none;
+  }
+
   @media (forced-colors: active) {
     .week [aria-current] > span,
     .filled .week .has > span {
@@ -368,9 +465,15 @@
       outline: 1px solid;
       outline-offset: -1px;
     }
-    .lane-dots .on {
+    .lane-dots .on,
+    .under {
       forced-color-adjust: none;
       background: Highlight;
+    }
+    .look-buttons > .tab-bar,
+    .look-buttons > .tab-bar [aria-selected='true'] {
+      outline: 1px solid;
+      outline-offset: -1px;
     }
   }
 }

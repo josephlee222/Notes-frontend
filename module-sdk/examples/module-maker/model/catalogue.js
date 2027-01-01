@@ -251,7 +251,7 @@ export const CATALOGUE = [
     props: [
       { key: 'items', kind: 'list', of: ['records'], name: 'The cards', help: 'A list of things. Each is a card.' },
       { key: 'field', kind: 'field', in: 'items', of: ['text'], name: 'Field with the column', help: 'A card that is dragged gets the name of its new column there.' },
-      { key: 'columns', kind: 'options', name: 'Columns', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
+      { key: 'columns', kind: 'options', name: 'Columns', add: 'Add a column', start: ['To do', 'Doing', 'Done'], when: (props) => !props.from },
       OPENS,
       { key: 'look', kind: 'choice', name: 'Columns stand', options: [word('side', 'Beside each other'), word('under', 'Under each other')], start: 'side' },
       { key: 'empty', kind: 'text', name: 'In an empty column', start: 'Nothing here' },
@@ -259,6 +259,18 @@ export const CATALOGUE = [
       { key: 'only', kind: 'yesSum', name: 'Only those that', help: 'A sum for each thing, such as not done or contains(title, search).', more: true },
       { key: 'menu', kind: 'yesno', name: 'Button to move a card', start: true, help: "For people who can't drag.", more: true },
     ],
+  },
+  {
+    type: 'tabs', group: 'arrange', name: 'Tabs', icon: 'TabOutlined', about: 'Several pages in one place. One shows at a time.', holds: true, only: ['tab'], edited: 'When another tab opens', valued: 'text', wide: true, large: true,
+    starts: [{ type: 'tab', props: { text: 'First' } }, { type: 'tab', props: { text: 'Second' } }],
+    props: [
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('line', 'Line'), word('buttons', 'Buttons')], start: 'line' },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps the open tab in', help: 'It gets the name of the tab. Without one, the first is open again each time.', optional: true, more: true },
+    ],
+  },
+  {
+    type: 'tab', group: 'arrange', name: 'Tab', icon: 'TabOutlined', about: 'One page of the tabs.', holds: true, inside: 'tabs', tiles: [], does: ['open'], large: true,
+    props: [{ key: 'text', kind: 'text', name: 'Text', start: 'Tab' }, { key: 'icon', kind: 'icon', name: 'Icon' }, GAP],
   },
   {
     type: 'notes', group: 'arrange', name: 'Notes', icon: 'StickyNote2Outlined', about: "The person's notes. A press opens the note.", pressed: true, wide: true,
@@ -331,5 +343,5 @@ export const catalogueWords = () => {
   // (Also what is set in the tiles and in the parts that a new one has in it.)
   const given = CATALOGUE.flatMap(({ type, tiles = [], starts: inner = [] }) => [...tiles.map((tile) => ({ type, ...tile })), ...inner]).flatMap(({ type, props: set = {} }) => kindOf(type).props.filter(({ key, kind }) => set[key] && ['text', 'options'].includes(kind)).flatMap(({ key }) => set[key]));
   const events = CATALOGUE.flatMap(({ type }) => eventsOf(type).map(({ name }) => name));
-  return [...new Set([...[...GROUPS, ...CATALOGUE, ...TILES, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, options = [] }) => [name, help, ...options.map((o) => o.name)]), ...starts, ...given, ...Object.values(EVENTS), ...events])].filter(Boolean);
+  return [...new Set([...[...GROUPS, ...CATALOGUE, ...TILES, ...KINDS, ...KEEPS, ...PLACES].flatMap(({ name, about }) => [name, about]), ...props.flatMap(({ name, help, add, options = [] }) => [name, help, add, ...options.map((o) => o.name)]), ...starts, ...given, ...Object.values(EVENTS), ...events])].filter(Boolean);
 };

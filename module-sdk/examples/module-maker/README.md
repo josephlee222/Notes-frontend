@@ -66,8 +66,10 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
   2. Draw it in a file of its own, `made/parts/<type>.js`: `export const timer = { make(p) { … return { el, update, value, focus, does, remove } } }`, of which only `el` and `update` have to be there.
      What `p` has is in `made/screen.js`, and `does: { start() { … } }` is what `part('rest').start()` runs (a part that holds others can answer for them: `does: { open(name) { … } }`).
   3. Put it into `Object.assign(PARTS, { … })` of `made/parts/more.js`, and nowhere else. Its styles go into `made/more.css`, which comes after `made.css`, and the words that it has itself into `made/parts/moreWords.js`.
-  4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', column, before)`, which are the other two.
+  4. Code hears of it by `p.write(value)` (`when.edited`), `p.press(event)` (`when.pressed`) and `p.happened('done')` or `p.happened('moved', thing, column, before)`, which are the other two.
   5. The canvas always has all parts. The preview and the package take `made-all` as soon as one is on a screen (`needsAll()`), and `catalogue.test.js` fails when `large` and `more.js` don't agree.
+- **A part that shows one of its parts at a time**, as the tabs do: give it `only`, and each of those `inside`. On the canvas `p.pane` says which one shows, and an element with `data-tab`, the name of
+  the part, is its label: pressed it selects that part, and what is dragged over it opens it. Which one is open is `panes` in `layout/Planner.jsx`, and its list in the settings is `layout/PanesInput.jsx`.
 - **Something else that can happen to a part**: a line in `EVENTS` of `model/catalogue.js`, one in `made/when.js` and a block `when_<event>`, with its entry in the guide.
 - **A block**: one entry in `blocks/list/` and what it becomes in `blocks/write/`. Say with `guide` which entry of the guide it belongs to. `generate.test.js` finds a block without code.
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.

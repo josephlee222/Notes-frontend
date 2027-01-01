@@ -1,8 +1,8 @@
 // What the parts of the planner share: what is selected, what can be done to it, and dragging.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { commas, language, say, snack, t } from 'notes-kit/react';
 import { kindOf, tileOf } from '../model/catalogue.js';
-import { findPart, movePart } from '../model/project.js';
+import { canRemove, findPart, fitPlace, movePart, panesOf } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
 import { addNew, copy, moveIn, moveOut, neighbour, paste, pasteAt, placeFor, remove, step } from './actions.js';
 import { makeDrag } from './drag.js';
@@ -14,7 +14,9 @@ const Place = createContext(null);
  *   selected                 the name of the part or the button in the app bar that is selected, null for the screen itself
  *   select(name)
  *   do.add(tile), .drop(what, drop), .step(name, way), .out(name), .in(name), .remove(name), .copy(name), .take(name), .cut(name), .paste(), .walk(way, from)
- *   drag                     see drag.js. whatIs(part): what is told to drag.grab()
+ *   panes, openPane(name)    of parts that show one of theirs at a time which one that is, { tabs: 'second' }: the one with what is selected, or that was opened last. Opened while
+ *                            something is dragged, it shows only as long as that goes on
+ *   drag                     see drag.js. grab(event, part, { handle }): takes hold of one that is there, if it can go anywhere
  *   edit(text)               puts the cursor into the properties; text: into the words of the part, all of them selected
  */
 export const usePlanner = () => useContext(Place);
@@ -42,8 +44,19 @@ export function PlannerProvider({ children }) {
   const isThere = (name) => !!name && (bar.some((b) => b.name === name) || findPart(project, name)?.screen === screen);
   const selected = isThere(view.part) ? view.part : null;
 
-  const now = useRef({ screen, selected });
-  useLayoutEffect(() => void (now.current = { screen, selected }));
+  const [opened, setOpened] = useState([]); // the names of the tabs, the one that was opened last first
+  const [held, setHeld] = useState(null); // the one that is open for what is dragged
+  const around = selected && findPart(project, selected);
+  const within = around ? [...around.path, around.part].filter(({ type }) => kindOf(type).inside).map(({ name }) => name) : [];
+  const [seen, setSeen] = useState('');
+  if (within.join() !== seen) {
+    setSeen(within.join());
+    if (within.length) setOpened([...within, ...opened.filter((name) => !within.includes(name))]);
+  }
+  const panes = useMemo(() => panesOf(parts, held ? [held, ...opened] : opened), [parts, opened, held]);
+
+  const now = useRef({ screen, selected, panes });
+  useLayoutEffect(() => void (now.current = { screen, selected, panes }));
 
   // oxlint-disable-next-line react/refs -- what is in it is only read when something is pressed
   const value = useMemo(() => {
@@ -62,18 +75,19 @@ export function PlannerProvider({ children }) {
       return done.project !== before;
     };
     const isPart = (name) => !!name && !!findPart(editor.project, name);
+    const fit = (p, to, type) => fitPlace(p, to, type, now.current.panes) || to;
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
     const actions = {
-      add: (tile) => run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type), translated), () => t('{part} was added', { part: t(tile.name) })),
+      add: (tile) => run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type, now.current.panes), translated), () => t('{part} was added', { part: t(tile.name) })),
       drop: (what, { inside, at, same }) => {
         const to = { screen: now.current.screen, inside: inside ?? undefined, at };
-        if (what.tile) run((p) => addNew(p, what.tile, to, translated), () => t('{part} was added', { part: what.label }));
+        if (what.tile) run((p) => addNew(p, what.tile, fit(p, to, what.tile.type), translated), () => t('{part} was added', { part: what.label }));
         else if (same) select(what.name);
-        else run((p) => ({ project: movePart(p, what.name, to), name: what.name }), () => t('{part} was moved', { part: what.label }));
+        else run((p) => ({ project: movePart(p, what.name, fit(p, to, what.type)), name: what.name }), () => t('{part} was moved', { part: what.label }));
       },
       step: (name, way) => isPart(name) && run((p) => step(p, name, way), (to) => place(editor.project, to)),
       out: (name) => isPart(name) && run((p) => moveOut(p, name), (to) => place(editor.project, to)),
-      in: (name) => isPart(name) && run((p) => moveIn(p, name), (to) => place(editor.project, to)),
+      in: (name) => isPart(name) && run((p) => moveIn(p, name, now.current.panes), (to) => place(editor.project, to)),
       remove: (name, { told = false } = {}) => {
         if (!isPart(name)) return;
         const { part } = findPart(editor.project, name);
@@ -95,24 +109,28 @@ export function PlannerProvider({ children }) {
         actions.take(name);
         actions.remove(name);
       },
-      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected, taken.type)), () => t('{part} was added', { part: kindName(taken) })),
-      walk: (way, from = now.current.selected) => select(neighbour(editor.project, now.current.screen, from, way), { quiet: false }),
+      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected, taken.type, now.current.panes)), () => t('{part} was added', { part: kindName(taken) })),
+      walk: (way, from = now.current.selected) => select(neighbour(editor.project, now.current.screen, from, way, now.current.panes), { quiet: false }),
     };
     const drag = makeDrag({ onDrop: actions.drop });
-    return { select, do: actions, drag, whatIs: (part) => ({ name: part.name, label: wordsOf(part) || kindName(part), icon: iconOfPart(part) }), edit };
+    const openPane = (name) => (drag.state ? setHeld(name) : setOpened((was) => [name, ...was.filter((one) => one !== name)]));
+    const grab = (e, part, options) => canRemove(editor.project, part.name) && drag.grab(e, { name: part.name, type: part.type, label: wordsOf(part) || kindName(part), icon: iconOfPart(part) }, options);
+    return { select, do: actions, drag, grab, openPane, edit };
   }, [change, editor, setView, undo]);
 
   useEffect(() => {
     // (A finger that drags must not scroll the page. Only a listener that is there from the start of the touch can say so.)
     const hold = (e) => value.drag.state && e.cancelable && e.preventDefault();
     document.addEventListener('touchmove', hold, { passive: false });
+    const free = value.drag.onChange(() => !value.drag.state && setHeld(null));
     return () => {
+      free();
       document.removeEventListener('touchmove', hold);
       value.drag.cancel();
     };
   }, [value]);
 
-  return <Place value={useMemo(() => ({ ...value, project, screen, parts, bar, selected }), [value, project, screen, parts, bar, selected])}>{children}</Place>;
+  return <Place value={useMemo(() => ({ ...value, project, screen, parts, bar, selected, panes }), [value, project, screen, parts, bar, selected, panes])}>{children}</Place>;
 }
 
 let from = null; // what had the focus before the properties got it

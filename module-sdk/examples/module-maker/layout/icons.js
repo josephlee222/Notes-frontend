@@ -22,6 +22,7 @@ import SmartButtonOutlined from '@mui/icons-material/SmartButtonOutlined';
 import StarBorderOutlined from '@mui/icons-material/StarBorderOutlined';
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined';
 import TableRowsOutlined from '@mui/icons-material/TableRowsOutlined';
+import TabOutlined from '@mui/icons-material/TabOutlined';
 import TextFieldsOutlined from '@mui/icons-material/TextFieldsOutlined';
 import TitleOutlined from '@mui/icons-material/TitleOutlined';
 import ToggleOnOutlined from '@mui/icons-material/ToggleOnOutlined';
@@ -38,7 +39,7 @@ import { KINDS, placeOf, tileOf } from '../model/catalogue.js';
 const ICONS = {
   ...{ AccountTreeOutlined, AddCircleOutlineOutlined, ArrowDropDownCircleOutlined, BarChartOutlined, CalendarMonthOutlined, CheckBoxOutlined, Crop169Outlined, DonutLargeOutlined, EventOutlined, FormatListBulletedOutlined, GridViewOutlined },
   ...{ HighlightAltOutlined, HorizontalRuleOutlined, ImageOutlined, LinearScaleOutlined, NotesOutlined, PinOutlined, RadioButtonCheckedOutlined, ShowChartOutlined, SmartButtonOutlined, StarBorderOutlined, StickyNote2Outlined, TableRowsOutlined },
-  ...{ TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewKanbanOutlined, ViewWeekOutlined, WebAssetOutlined },
+  ...{ TabOutlined, TextFieldsOutlined, TitleOutlined, ToggleOnOutlined, TouchAppOutlined, TuneOutlined, VerticalSplitOutlined, ViewAgendaOutlined, ViewDayOutlined, ViewKanbanOutlined, ViewWeekOutlined, WebAssetOutlined },
 };
 /** The icon with this name in the catalogue. */
 export const iconNamed = (name) => ICONS[name] || HighlightAltOutlined;
