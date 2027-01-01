@@ -100,6 +100,7 @@ describe('what others write', () => {
     ['how long it is since', 'data.glasses = Math.floor((now() - data.since) / 1000);', 'set_data since data'],
     ['a text with something in it', 'data.draft = `${item.title}!`;', 'set_data join field name text'],
     ['a note of its own', "const mine = await notes.create({ title: 'My books', content: data.draft, tags: ['Books'] });\nawait ui.openNote(mine.id);", 'note_new text data text'],
+    ['to write in the note beside', "await notes.change(note(), (one) => ({ content: [one.content, data.draft].filter(Boolean).join('\\n') }));", 'note_append data note_beside'],
     ['to wait', "await new Promise((done) => setTimeout(done, 500));\ntoast('Now');", 'wait number say words'],
     ['to try', "try {\n  reset('draft');\n} catch (e) {\n  console.error(e);\n}", 'try reset'],
     ['several fields at once', "Object.assign(item, { title: 'A', pages: 3 });", 'set_field name text set_field name number'],
