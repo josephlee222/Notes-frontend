@@ -2,9 +2,11 @@
 // React, MUI): browsers can't read JSX, and "@mui/material" isn't an address. pack.mjs packs what comes out of it, and
 // preview.mjs shows the same module while it is being written. It needs this repository's own libraries (`npm ci`).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, posix, relative, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TextEncoder } from 'node:util';
+import { gzipSync } from 'node:zlib';
+import { outlineFrom } from './kit/shapes.js';
 
 const sdk = dirname(fileURLToPath(import.meta.url));
 
@@ -78,13 +80,8 @@ const ICON = /^notes-kit\/icons\/(\w+)$/;
 function outlineOf(name) {
   const file = join(ICONS, `${name}.js`);
   if (!existsSync(file)) throw new Error(`There is no icon ${name}${nearIcons(`notes-kit/icons/${name}`)}`);
-  const source = readFileSync(file, 'utf8');
-  return [...source.matchAll(/\("path", \{\s*d: "([^"]+)"|\("circle", \{\s*cx: "([\d.]+)",\s*cy: "([\d.]+)",\s*r: "([\d.]+)"/g)]
-    .map(([, path, ...circle]) => {
-      const [x, y, r] = circle.map(Number);
-      return path || `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-    })
-    .join('');
+  // (Read and not run: that would take React along.)
+  return outlineFrom([...readFileSync(file, 'utf8').matchAll(/\("(path|circle|ellipse)", \{([^}]*)\}/g)].map(([, type, props]) => ({ type, props: Object.fromEntries([...props.matchAll(/(\w+): "([^"]*)"/g)].map(([, k, v]) => [k, v])) })));
 }
 
 /** What the kit is called in modules. vitest.config.js has this too, for their tests. */
@@ -156,9 +153,36 @@ function* walk(folder, root = folder) {
   }
 }
 
+/** The licences of these fonts, as lie beside them or in the folder of their package. */
+function fontLicences(files, root) {
+  const all = new Map(); // licence -> the fonts that have it
+  for (const file of files) {
+    for (let at = dirname(file); ; at = dirname(at)) {
+      const name = readdirSync(at).find((n) => /^(?:licen[cs]e|copying|ofl)(?:\.(?:txt|md))?$/i.test(n));
+      if (name) all.set(join(at, name), [...(all.get(join(at, name)) || []), relative(root, file).split(sep).join('/').replace(/^.*node_modules\//, '')]);
+      if (name || at === root || existsSync(join(at, 'package.json')) || at === dirname(at)) break;
+    }
+  }
+  return [...all].map(([licence, fonts]) => `## ${fonts.join(', ')}\n\n${readFileSync(licence, 'utf8').trim()}\n`);
+}
+
+/** How much a page fetches before it can be used, as it goes over the line: { path, files, size }. (What it imports later, such as the texts of a language, isn't in it.) */
+function loadOf(page, output, root) {
+  const byName = new Map(output.map((file) => [file.fileName, file]));
+  const all = new Set([page.path]);
+  (function take(chunk) {
+    if (!chunk || all.has(chunk.fileName)) return;
+    all.add(chunk.fileName);
+    for (const css of chunk.viteMetadata?.importedCss || []) all.add(css);
+    for (const name of chunk.imports) take(byName.get(name));
+  })(output.find((file) => file.type === 'chunk' && file.facadeModuleId === join(root, page.path)));
+  const sizeOf = ({ code, source } = {}) => gzipSync(code ?? source ?? '').length;
+  return { path: page.path, files: all.size, size: [...all].reduce((n, name) => n + sizeOf(byName.get(name)), 0) };
+}
+
 /**
- * The module as browsers can run it: Map of path -> bytes. What the pages use is found by itself; module.json, the icon and the
- * files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt").
+ * The module as browsers can run it: { files: Map of path -> bytes, pages: what each page fetches }. What the pages use is found by itself; module.json, the icon and
+ * the files in a folder "public" are taken along as they are ("public/a.txt" becomes "a.txt").
  */
 export async function build(root, manifest) {
   let vite;
@@ -182,7 +206,12 @@ export async function build(root, manifest) {
       rolldownOptions: {
         input: pages.map((p) => join(root, p.path)),
         // (No part of a hash in the names: each package has an address of its own anyway.)
-        output: { entryFileNames: 'js/[name].js', chunkFileNames: 'js/[name].js', assetFileNames: 'assets/[name][extname]' },
+        // What several pages use is called shared.js and shared.css, not after one of the many files in it.
+        output: {
+          entryFileNames: 'js/[name].js',
+          chunkFileNames: ({ isDynamicEntry }) => (isDynamicEntry ? 'js/[name].js' : 'js/shared.js'),
+          assetFileNames: ({ names, originalFileNames }) => (names[0]?.endsWith('.css') && !originalFileNames.length ? 'assets/shared.css' : 'assets/[name][extname]'),
+        },
         onLog: (level, log, go) => log.code !== 'MODULE_LEVEL_DIRECTIVE' && go(level, log),
       },
     },
@@ -194,9 +223,11 @@ export async function build(root, manifest) {
   const files = new Map();
   const text = new TextEncoder();
   const styles = [];
+  const fonts = output.filter((file) => /\.(?:woff2|ttf|otf)$/.test(file.fileName) && file.originalFileNames?.[0]).map((file) => resolve(root, file.originalFileNames[0]));
   for (const file of output) {
     let body = file.code ?? file.source;
-    if (file.fileName === LICENSES && !/^## /m.test(body)) continue;
+    if (file.fileName === LICENSES) body = [/^## /m.test(body) && body, ...fontLicences(fonts, root)].filter(Boolean).join('\n');
+    if (!body) continue;
     if (file.fileName.endsWith('.css')) styles.push((body = String(body).replace(OLD_FONT, '')));
     files.set(file.fileName, typeof body === 'string' ? text.encode(body) : body);
   }
@@ -204,5 +235,5 @@ export async function build(root, manifest) {
   if (existsSync(join(root, 'public'))) for (const [path, file] of walk(join(root, 'public'))) files.set(path, readFileSync(file));
   if (typeof manifest.icon === 'string' && existsSync(join(root, manifest.icon))) files.set(manifest.icon, readFileSync(join(root, manifest.icon)));
   files.set('module.json', readFileSync(join(root, 'module.json')));
-  return files;
+  return { files, pages: pages.map((page) => loadOf(page, output, root)) };
 }

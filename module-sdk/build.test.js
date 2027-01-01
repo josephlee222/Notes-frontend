@@ -60,12 +60,15 @@ describe('packing', () => {
     const root = moduleOf('jsx', {
       'module.json': manifest({ icon: 'icon.svg', slots: [{ type: 'page' }, { type: 'panel', title: 'P', entry: 'panel.html' }] }),
       'icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
-      'index.jsx': "import { start } from 'notes-kit/react';\nimport { Button } from '@mui/material';\nimport { notes } from './notes-sdk.js';\nimport './a.css';\nimport '@fontsource/roboto/latin-400.css';\nstart(() => <Button onClick={() => notes.list()}>hi</Button>);",
+      'index.jsx': "import { start } from 'notes-kit/react';\nimport { Button } from '@mui/material';\nimport { notes } from './notes-sdk.js';\nimport './a.css';\nimport './b.css';\nimport '@fontsource/roboto/latin-400.css';\nstart(() => <Button onClick={() => notes.list()}>hi</Button>);",
       'panel.js': "import { el, icon } from 'notes-kit';\nimport ADD from 'notes-kit/icons/Add';\nimport { connect } from 'notes-sdk';\nconnect().then(() => document.body.append(el('p', null, icon(ADD))));",
       'a.css': '.mine { color: red }',
       'public/words/a.txt': 'as it is',
+      'b.css': "@font-face { font-family: Own; src: url('fonts/own.woff2') } .mine { font-family: Own }",
+      'fonts/own.woff2': 'x'.repeat(3000),
+      'fonts/OFL.txt': 'Own may be used by all',
     });
-    const { files } = await filesOf(root);
+    const { files, pages } = await filesOf(root);
     const names = [...files.keys()];
     expect(names).toEqual(expect.arrayContaining(['index.html', 'panel.html', 'icon.svg', 'module.json', 'licenses.txt', 'words/a.txt']));
     expect(names.length).toBeLessThan(14);
@@ -74,11 +77,19 @@ describe('packing', () => {
     for (const page of ['index.html', 'panel.html']) expect(text(files.get(page))).not.toMatch(/(?:src|href)="\//);
     const all = names.filter((n) => n.endsWith('.js')).map((n) => text(files.get(n))).join('\n');
     expect(all.split('host.hello').length).toBe(2); // one SDK, whichever way it was imported
-    expect(text(files.get('licenses.txt'))).toContain('react');
+    const licences = text(files.get('licenses.txt'));
+    expect(licences).toContain('react');
+    expect(licences).toMatch(/## fonts\/own\.woff2\n\nOwn may be used by all/);
+    expect(licences).toMatch(/## @fontsource\/roboto\/files\/roboto-latin-400-normal\.woff2\n\n[\s\S]*(?:OPEN FONT|Apache)/);
+    // (What the two pages share has no name of one of its parts, and each page's share is told.)
+    expect(names.filter((n) => n.startsWith('js/')).sort()).toEqual(['js/index.js', 'js/panel.js', expect.stringMatching(/^js\/shared\d?\.js$/)]);
+    expect(pages.map((p) => [p.path, p.files])).toEqual([['index.html', expect.any(Number)], ['panel.html', expect.any(Number)]]);
+    expect(pages[0].size).toBeGreaterThan(pages[1].size);
+    expect(pages[1].size).toBeGreaterThan(5000);
     const styles = names.filter((n) => n.endsWith('.css')).map((n) => text(files.get(n))).join('\n');
     expect(styles).toMatch(/\.mine/);
     expect(styles).toMatch(/@layer notes-kit/);
-    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([['assets/roboto-latin-400-normal.woff2'], ['url(./roboto-latin-400-normal.woff2)']]);
+    expect([names.filter((n) => /woff/.test(n)), styles.match(/url\([^)]*woff2?\)/g)]).toEqual([expect.arrayContaining(['assets/roboto-latin-400-normal.woff2', 'assets/own.woff2']), expect.arrayContaining(['url(./roboto-latin-400-normal.woff2)', 'url(./own.woff2)'])]);
   });
 
   it('says what is wrong, without the insides of the tools', async () => {

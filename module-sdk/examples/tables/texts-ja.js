@@ -8,6 +8,7 @@ export default {
   'Couldn’t save that. Try again.': '保存できませんでした。もう一度お試しください。',
   Total: '合計',
   Table: '表',
+  'Tables and charts': '表とグラフ',
   'Table with sums': '計算できる表',
   Chart: 'グラフ',
   Calculation: '計算',

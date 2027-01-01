@@ -73,12 +73,20 @@ export function makesNote(to) {
 }
 
 /**
+ * Whether the focus went from the app's own button into a module's frame, asked when the window lost it. Safari leaves it on that button as well,
+ * names that one when asked, and doesn't let it go: what is pressed in the module would count as nothing. (Which of the frames it is in it doesn't say.)
+ */
+export const wentInside = (doc = document) => doc.hasFocus() && !!doc.activeElement && doc.activeElement !== doc.body && doc.activeElement.tagName !== 'IFRAME';
+let inside = false;
+globalThis.addEventListener?.('blur', () => (inside = wentInside()));
+globalThis.addEventListener?.('focus', () => (inside = false));
+/**
  * Whether the person has just done something: in the app or the module (browsers count a click in a frame for the page
  * around it too). Inside a note only what they did in the module itself: they came to read or write, and typing isn't
  * asking to go elsewhere. A menu action is what they just asked for.
  */
 const justActed = (slot, frame) =>
-  slot?.type === 'note_action' || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame));
+  slot?.type === 'note_action' || ((navigator.userActivation?.isActive ?? true) && (!slot || slot.type === 'page' || document.activeElement === frame || inside));
 // What someone asks for may need a few answers from the server first, on a slow line. Browsers count a click for 5 s.
 const ACTED_FOR = 20_000;
 // Scrolling is an answer to that press or none: any later, and it takes the page out of the hands of whoever scrolls on.

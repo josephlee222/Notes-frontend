@@ -14,7 +14,7 @@ describe('the texts', () => {
   it('have a translation each in every language, and none is left over', () => {
     expect(Object.keys(TEXTS)).toEqual(['ja', 'zh-Hans', 'zh-Hant']);
     expect(NAMES).toContain('Wooden table');
-    expect(checkWords(import.meta.dirname, TEXTS, ['Sticker board', ...NAMES])).toEqual([]);
+    expect(checkWords(import.meta.dirname, TEXTS, NAMES)).toEqual([]);
   });
   it('name every set and every sticker', () => {
     for (const id of ['en', ...Object.keys(TEXTS)]) expect(PACKS.flatMap((p) => [p, ...p.stickers]).filter((it) => !it.name[id]).map((it) => it.id)).toEqual([]);

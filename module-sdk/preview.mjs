@@ -7,7 +7,7 @@
 import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -156,9 +156,23 @@ await server.listen();
 const [url] = server.resolvedUrls.local;
 console.log(`${manifest.name}: ${url}${packed ? '   (packed)' : ''}`);
 if (!packed) for (const file of ['module.json']) server.watcher.add(join(root, file));
-server.watcher.on('change', async (file) => {
-  if (packed && resolve(file).startsWith(root)) await pack();
-  if (packed || resolve(file) === join(root, 'module.json')) server.ws.send({ type: 'full-reload' });
+/** (What goes into the package. Anything else of this repository doesn't change it.) */
+const inPackage = (file) => [root + sep, join(here, 'kit') + sep, join(here, 'notes-sdk.js')].some((start) => file.startsWith(start));
+let packing = null;
+server.watcher.on('change', (name) => {
+  const file = resolve(name);
+  if (!packed) return file === join(root, 'module.json') && server.ws.send({ type: 'full-reload' });
+  if (!inPackage(file)) return;
+  // (Several files are often saved at once.)
+  clearTimeout(packing);
+  packing = setTimeout(async () => {
+    try {
+      await pack();
+      server.ws.send({ type: 'full-reload' });
+    } catch (e) {
+      console.error(e.message); // (half a change: the next one may put it right)
+    }
+  }, 150);
 });
 if (packed) server.watcher.add(root);
 if (!existsSync(join(root, 'module.json'))) stop('module.json is gone');

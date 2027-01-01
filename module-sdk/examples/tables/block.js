@@ -5,7 +5,7 @@
 import ADD from 'notes-kit/icons/Add';
 import CHART from 'notes-kit/icons/BarChart';
 import TABLE from 'notes-kit/icons/TableChartOutlined';
-import { button, changesTo, closePopover, compareText, el, historyOf, language, place, popoverOpen, start, t, undoKey } from 'notes-kit';
+import { button, changesTo, closePopover, compareText, el, historyOf, place, popoverOpen, start, t, undoKey } from 'notes-kit';
 import { block, context, onContext, ui } from 'notes-sdk';
 import { chartView } from './chart.js';
 import { fieldView } from './field.js';
@@ -762,6 +762,7 @@ root.addEventListener('focusout', () =>
 start({
   title: 'Table',
   texts: TEXTS,
+  compact: true,
   run() {
     writeAsHere();
     onContext(() => {
@@ -771,5 +772,5 @@ start({
       keep();
     });
   },
-  again: () => language() !== 'en' && draw(),
+  again: draw,
 });

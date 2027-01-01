@@ -3,7 +3,7 @@
 // any text; each line goes back into the block's text when it is left. Someone else may change that text at any moment, so
 // every change says which line it is about in its own words (changesTo).
 import ADD from 'notes-kit/icons/Add';
-import { button, changesTo, copyText, el, historyOf, isComposing, isEnter, isEscape, language, place, reveal, say, start, t, undoKey } from 'notes-kit';
+import { button, changesTo, copyText, el, historyOf, isComposing, isEnter, isEscape, place, reveal, say, start, t, undoKey } from 'notes-kit';
 import { block, context, onContext, ui } from 'notes-sdk';
 import { count, TEXTS, troubleText, writeAsHere } from './i18n.js';
 import { addAfter, insertAt, joinLine, lineNow, placeIn, plainText, readLines, removeLine, setLine, spotOf } from './sums.js';
@@ -613,6 +613,7 @@ list.addEventListener('keydown', (e) => {
 start({
   title: 'Calculation',
   texts: TEXTS,
+  compact: true,
   run() {
     writeAsHere();
     onContext(() => {
@@ -621,5 +622,5 @@ start({
       keep();
     });
   },
-  again: () => language() !== 'en' && draw(),
+  again: draw,
 });

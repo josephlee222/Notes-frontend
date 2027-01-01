@@ -30,7 +30,7 @@ try {
 } catch (e) {
   stop(`Not packed. ${e.message}`);
 }
-const { files, leftOut } = packed;
+const { files, leftOut, pages } = packed;
 
 const { errors, warnings, hints } = check(files);
 const bullets = (lines) => lines.map((line) => `  - ${line}`);
@@ -93,4 +93,6 @@ const zip = Buffer.concat([...locals, ...centrals, end]);
 if (zip.length > LIMITS.zipMB * 1024 * 1024) stop(`Not packed: the zip is ${(zip.length / 1024 / 1024).toFixed(1)} MB, and a package may be up to ${LIMITS.zipMB} MB`);
 const out = resolve(outArg || `${manifest.id}-${manifest.version}.zip`);
 writeFileSync(out, zip);
-console.log(`${basename(out)}: ${files.size} files, ${(zip.length / 1024).toFixed(1)} KB`);
+const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+console.log(`${basename(out)}: ${files.size} files, ${kb(zip.length)}`);
+if (pages) console.log(['To open, each page fetches:', ...pages.map((p) => `  ${p.path}  ${kb(p.size)} in ${p.files} files`)].join('\n'));
