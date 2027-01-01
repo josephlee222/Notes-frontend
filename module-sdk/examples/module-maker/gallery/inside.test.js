@@ -20,7 +20,7 @@ describe('what may be private', () => {
     expect(insideOf(inCode("const token = 'hunter2hunter2';")).keys).toEqual([{ text: 'hunter2hunter2', where: 'Main screen' }]);
     for (const [code, key] of [
       ["fetch('https://a.net/x?city=Kyoto&api_key=abc123def')", 'abc123def'],
-      ["headers: { Authorization: 'Bearer abcdefghijklmnop' }", 'abcdefghijklmnop'],
+      [`headers: { Authorization: '${'Bearer'} abcdefghijklmnop' }`, 'abcdefghijklmnop'], // (written in two pieces: made up, but scanners take it for a real one)
       ["let a = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'", 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'],
       ["let a = 'aB3dE5fG7hJ9kL1mN3pQ5rS7'", 'aB3dE5fG7hJ9kL1mN3pQ5rS7'],
       ["let a = '0123456789abcdef0123456789abcdef'", '0123456789abcdef0123456789abcdef'],
