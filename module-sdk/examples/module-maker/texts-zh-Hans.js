@@ -1173,6 +1173,7 @@ export default {
   'There is no part called “{name}”': '没有名为“{name}”的组件',
   'There is no screen called “{name}”': '没有名为“{name}”的界面',
   'Has the code of {file}': '含有 {file} 的代码',
+  '{n} things to look at': '有 {n} 处需要留意',
   'There is no data called “{name}”': '没有名为“{name}”的数据',
   'Add it to the data': '添加到数据',
   "“{name}” can't be pressed, so this never runs": '“{name}”不能点击，所以这永远不会运行',

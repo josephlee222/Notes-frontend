@@ -38,6 +38,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
   const [trying, setTrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const top = useRef(null);
+  const field = useRef(null);
   const { answer } = reading;
   const project = state.step === 'answer' ? answer?.project : null;
   const view = trying && project && !wide ? 'try' : state.step;
@@ -69,6 +70,10 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     await take(answer);
     setBusy(false);
   }
+  function goOn() {
+    talk.goOn(answer.all);
+    (wide ? field : top).current?.focus({ preventScroll: true }); // (the button rests while it is read. On a phone the keyboard stays down)
+  }
   const clear = () => snack(t('Cleared'), { undo: talk.end() });
   const steps = [first, t('Paste it into an AI app, such as Claude.'), t('Paste the whole answer here.')];
   const again = project && (answer.rest ? { name: t('Ask for the rest'), text: answer.rest } : answer.wrong ? { name: t('Copy what is wrong'), text: answer.wrong } : null);
@@ -83,7 +88,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     ],
     answer: [
       wide && <Button key="back" color="inherit" onClick={() => talk.set({ step: 'ask' })}>{t('Back')}</Button>,
-      again && <Button key="again" variant="outlined" startIcon={<ContentCopyOutlined />} disabled={reading.busy} onClick={() => copy(again.text, t('Copied. Paste it into the same chat.'), () => talk.goOn(answer.all))}>{again.name}</Button>,
+      again && <Button key="again" variant="outlined" startIcon={<ContentCopyOutlined />} disabled={reading.busy} onClick={() => copy(again.text, t('Copied. Paste it into the same chat.'), goOn)}>{again.name}</Button>,
       <Button key="take" variant="contained" disabled={!isReady} loading={busy} onClick={end}>{takes}</Button>,
     ],
     try: [<Button key="take" variant="contained" disabled={!isReady} loading={busy} onClick={end}>{takes}</Button>],
@@ -120,6 +125,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
               autoFocus={wide && !answer}
               minRows={answer ? (wide ? 4 : 2) : wide ? 9 : 6}
               maxRows={answer ? (wide ? 4 : 2) : 9}
+              inputRef={field}
               value={state.text}
               onChange={(e) => talk.set({ text: e.target.value })}
               onKeyDown={(e) => isDone(e) && (e.preventDefault(), end())}

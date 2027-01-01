@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { storage } from '../state/testing.js';
 import { answerOf } from './answer.js';
 import { changeRequest, newRequest } from './requests.js';
+import { stateOf } from './stateOf.js';
 
 vi.mock('notes-sdk', async (original) => ({ ...(await original()), storage }));
 
@@ -38,6 +39,19 @@ it('says what is not right for people, the worst first, and where', async () => 
   expect(told.map(({ level }) => order.indexOf(level))).toEqual(told.map(({ level }) => order.indexOf(level)).toSorted());
   expect(told.find((one) => one.text.includes('compass')).where).toMatch(/Layout$/);
   expect(wrong).toContain('compass');
+});
+it('only says that it works when nothing is left to look at', async () => {
+  const say = async (text, isChange, more) => stateOf({ answer: await read(text, more) }, isChange);
+  expect(await say(water)).toEqual({ kind: 'good', text: 'It works' });
+  // (What is only called differently now is no reason to look.)
+  expect(await say(water.replace('"WaterDrop"', '"Xyzzy"'))).toEqual({ kind: 'good', text: 'It works' });
+  const odd = water.replace('"parts": [', '"parts": [\n    { "type": "compass", "name": "g" },');
+  expect(await say(odd)).toEqual({ kind: 'warning', text: '1 thing to look at' });
+  expect(await say(odd.replace('"parts": [', '"parts": [\n    { "type": "map", "name": "h" },'))).toEqual({ kind: 'warning', text: '2 things to look at' });
+  expect(await say(water.replace('data.cheered = true;', 'data.cheered = ;'))).toMatchObject({ kind: 'error' });
+  expect(await say(water.slice(0, 900))).toMatchObject({ kind: 'warning', text: 'The answer was cut off' });
+  const { project } = await read(water);
+  expect(await say('```\n=== main.js ===\n\n=== end ===\n```', true, { base: { ...project, logic: {} } })).toMatchObject({ kind: 'same' });
 });
 it('tells what a change does, and what was changed by hand since it was asked for', async () => {
   const { project } = await read(water);

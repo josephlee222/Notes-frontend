@@ -9,7 +9,8 @@ const EMPTY = /^(?:local|access|set|all|add|new|on|off|my|the|for|and|with|what|
 const ENDS = /(?:Outlined?|Rounded|Sharp|TwoTone|Filled|Icon)+$/;
 const wordsIn = (text) => String(text ?? '').replace(/(\p{Ll})(\p{Lu}|\d)/gu, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !EMPTY.test(word.toLowerCase()));
 
-/** find(name, …others) -> { icon: { name, d }, isIt } or null. isIt: it is the one that was named, or a plainer one of it (Delete for DeleteSweep); others: words of what it is for, when nothing in the name helps. */
+/** find(name, …others) -> { icon: { name, d }, isIt } or null. isIt: it is the one that was named, or a plainer one of it (Delete for DeleteSweep); others: words of what it is for, when nothing in the name helps
+ *  and it has to have one. */
 export function iconFinder(icons) {
   const byName = new Map(icons.map((icon) => [plain(icon.name), icon]));
   const byWords = (words) => {
@@ -24,6 +25,9 @@ export function iconFinder(icons) {
     return found ? { icon: { name: found.name, d: found.d }, isIt: !!own || name.includes(found.name) } : null;
   };
 }
+
+/** An icon that is called like one of these words: Delete for "Delete all". (What is only near it would be wrong more often than right: a present for "Flip card".) */
+export const iconCalled = (find, words) => wordsIn(words).map((word) => find(word)).find((found) => found?.isIt);
 
 /** What to say of an icon that isn't here. found: what there is in its place, if anything. */
 export const iconNote = (name, found) => (found ? t('No icon “{name}”. Now “{other}”.', { name, other: found.icon.name }) : t('No icon “{name}”', { name }));

@@ -1194,6 +1194,7 @@ export default {
   'There is no part called “{name}”': '「{name}」というパーツはありません',
   'There is no screen called “{name}”': '「{name}」という画面はありません',
   'Has the code of {file}': '{file}のコードを含みます',
+  '{n} things to look at': '確認することが{n}件あります',
   'There is no data called “{name}”': '「{name}」というデータはありません',
   'Add it to the data': 'データに追加',
   "“{name}” can't be pressed, so this never runs": '「{name}」は押せないため、これは実行されません',

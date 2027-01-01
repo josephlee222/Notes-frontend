@@ -1,18 +1,8 @@
-// How an answer is, in one line.
+// The line that says how an answer is.
 import { Box, Button, CircularProgress } from '@mui/material';
 import { Icon, t } from 'notes-kit/react';
 import { STATE_ICONS, stateLook } from '../ui/stateLook.js';
-
-/** { kind, text }. answer: what useAnswer() gives; isChange: of a project that is there. */
-function stateOf({ answer, failed }, isChange) {
-  if (failed) return { kind: 'error', text: t("Couldn't load this. Try again.") };
-  if (!answer) return { text: t('Loading') };
-  if (answer.why === 'asked') return { kind: 'warning', text: t('This is the request. Paste the answer.') };
-  if (answer.why) return { kind: 'warning', text: t('No module in this. Paste the whole answer.') };
-  if (answer.rest) return { kind: 'warning', text: t('The answer was cut off') };
-  if (answer.problems.some(({ level }) => level === 'error')) return { kind: 'error', text: t("It doesn't run yet") };
-  return isChange && !answer.changes.length ? { kind: 'same', text: t('Nothing changes') } : { kind: 'good', text: t('It works') };
-}
+import { stateOf } from './stateOf.js';
 
 /** of: what useAnswer() gives. */
 export function State({ of, isChange }) {

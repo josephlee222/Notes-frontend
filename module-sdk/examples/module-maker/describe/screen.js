@@ -3,7 +3,7 @@ import { t } from '../../../kit/texts.js';
 import { kindOf, propsOf } from '../model/catalogue.js';
 import { nameFrom } from '../model/names.js';
 import { partNamed, propNamed } from './aliases.js';
-import { iconNote } from './icons.js';
+import { iconCalled, iconNote } from './icons.js';
 import { valueOf } from './values.js';
 
 const DEEP = 40; // as in model/tidy.js
@@ -24,11 +24,13 @@ const wordsOf = (raw) => [raw.label, raw.text, raw.title].find((v) => typeof v =
  *   say      (where, text, level) for what couldn't be taken
  */
 export function screenFrom(raw, { icon, before, say }) {
-  const iconFor = (where, v, was, ...words) => {
+  // (label: what a button says that shows nothing but its icon.)
+  const iconFor = (where, v, was, label) => {
     const name = text(isObject(v) ? v.name : v);
     if (was && was.name === name) return was; // (an outline of the person's own)
-    const found = icon(name, ...words);
-    if (name && !found?.isIt) say(where, iconNote(name, found), 'hint');
+    const own = icon(name);
+    const found = own || iconCalled(icon, label);
+    if (name && !own?.isIt) say(where, iconNote(name, found), 'hint');
     return found?.icon;
   };
 
@@ -45,7 +47,7 @@ export function screenFrom(raw, { icon, before, say }) {
       }
       // (A list of the module's own, where others write the choices themselves.)
       const from = prop.kind === 'options' && typeof v === 'string' && !/[,，、\n]/.test(v) && known.find((one) => one.kind === 'list' && one.key === 'from');
-      const value = prop.kind === 'icon' ? iconFor(name, v, was?.props[prop.key], given.label, given.text) : valueOf(v, from || prop);
+      const value = prop.kind === 'icon' ? iconFor(name, v, was?.props[prop.key], type === 'iconButton' ? given.label : '') : valueOf(v, from || prop);
       // (Empty words are as good as none, but for those that a new part has: "empty": "" of a list says that nothing is to stand there.)
       if (value === '' && (!prop.start || (was && !(prop.key in was.props)))) continue;
       if (value !== undefined) props[(from || prop).key] = value;
