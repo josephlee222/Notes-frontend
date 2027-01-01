@@ -204,7 +204,11 @@ export async function connect() {
   if (type === 'panel' || type === 'note_action') {
     window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !e.repeat && ui.close());
   }
-  if (type === 'note_action') for (const when of ['focus', 'keydown']) window.addEventListener(when, begin);
+  if (type === 'note_action') {
+    for (const when of ['focus', 'keydown']) window.addEventListener(when, begin);
+    // (Only until something in the page is pressed: whoever selects words in it to copy them would lose them with Ctrl+C.)
+    window.addEventListener('pointerdown', () => ['focus', 'keydown'].forEach((when) => window.removeEventListener(when, begin)), { capture: true, once: true });
+  }
   return hello;
 }
 /** In the dialog of a menu action the element with `data-focus` has the focus from the start. (The page can't give it that by itself: browsers refuse until the

@@ -259,6 +259,9 @@ it('know when it has become another day', async () => {
   expect([day.now, late.now]).toEqual(['2026-12-30', '2026-12-30']);
   await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
   expect([day.now, late.now]).toEqual(['2026-12-31', '2026-12-30']);
+  const asked = await use(useToday, { endsAt: 0 });
+  await asked.again({ endsAt: 4 }); // (a setting that was read only now)
+  expect(asked.now).toBe('2026-12-30');
   vi.useRealTimers();
 });
 
